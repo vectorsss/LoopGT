@@ -42,16 +42,26 @@ The certificate has the side's certificate type and holds the value as
 it, and the value is above the side's threshold. It lives with the result,
 never among a domain's fixtures.
 
+A *reduction* is a solution under a hypothesis: its JSON file also names
+``assuming``, a conjecture challenge ``<hypothesis>`` of the same domain, and
+it states ``Challenges.<Hypothesis>.stmt → ...``, what the solution would
+state without it. It takes a proof, never a certificate. Its statement
+imports both challenges, so its result takes the lower of their two levels
+(``seal.result_level``). Once the hypothesis is proved, the bound itself is a
+solution of its own.
+
 The claim's name is ``<question>_<side>``, and for a value
 ``<question>_<side>_<value>``, where the value is spelled out in words, so
 that no two values give the same Lean module: ``worst_ratio_lower_17_over_12``
-for ``17/12`` and ``worst_ratio_upper_minus_3_over_2`` for ``-3/2``.
+for ``17/12`` and ``worst_ratio_upper_minus_3_over_2`` for ``-3/2``. A
+reduction's name ends with ``_assuming_<hypothesis>``.
 """
 
 import dataclasses
 import fractions
 import json
 import pathlib
+import textwrap
 
 from loopgt.core import challenges
 from loopgt.core import domains
@@ -65,7 +75,8 @@ THEOREM = 'solution'
 STATEMENT = 'Stmt_solution'
 PROOF_FILE = 'Proof.lean'
 
-_KEYS = ('theorem', 'statement', 'challenge', 'side', 'value', 'certificate')
+_KEYS = ('theorem', 'statement', 'challenge', 'side', 'value', 'certificate',
+         'assuming')
 CERTIFICATE_FILE = 'certificate.json'
 # The Lean directory of claims and the namespace root: copies of the
 # scaffold's, since this module is frozen and imports no module that is not.
@@ -89,6 +100,8 @@ class Solution:
         value: The value of a side of a bound; None otherwise.
         certificate: The path of its certificate, from the root, if it gives
             one instead of a proof; None otherwise.
+        assuming: For a reduction, the question of the conjecture challenge
+            it assumes; None otherwise.
     """
     domain: str
     claim: str
@@ -96,6 +109,7 @@ class Solution:
     side: str
     value: fractions.Fraction | None = None
     certificate: str | None = None
+    assuming: str | None = None
 
     @property
     def unit(self) -> str:
@@ -106,6 +120,11 @@ class Solution:
     def challenge(self) -> str:
         """The challenge unit it solves, ``<domain>@<question>``."""
         return f'{self.domain}@{self.question}'
+
+    @property
+    def assumed(self) -> str | None:
+        """The challenge unit that a reduction assumes, or None."""
+        return f'{self.domain}@{self.assuming}' if self.assuming else None
 
 
 def camel_case(name: str) -> str:
@@ -142,16 +161,19 @@ def lean_value(value: fractions.Fraction) -> str:
     return str(value.numerator) if value >= 0 else f'({value.numerator})'
 
 
-def claim_name(question: str, side: str,
-               value: fractions.Fraction | None) -> str:
+def claim_name(question: str,
+               side: str,
+               value: fractions.Fraction | None,
+               assuming: str | None = None) -> str:
     """Returns the claim's name of a solution (module docstring)."""
-    if value is None:
-        return f'{question}_{side}'
-    words = ['minus'] if value < 0 else []
-    words.append(str(abs(value.numerator)))
-    if value.denominator != 1:
-        words += ['over', str(value.denominator)]
-    return f'{question}_{side}_{"_".join(words)}'
+    name = f'{question}_{side}'
+    if value is not None:
+        words = ['minus'] if value < 0 else []
+        words.append(str(abs(value.numerator)))
+        if value.denominator != 1:
+            words += ['over', str(value.denominator)]
+        name += '_' + '_'.join(words)
+    return f'{name}_assuming_{assuming}' if assuming else name
 
 
 def namespace(domain: str, claim: str) -> str:
@@ -178,21 +200,31 @@ def _expression(solution: Solution) -> str:
     """The proposition that a solution states, as Lean."""
     target = challenges.namespace(solution.domain, solution.question)
     if solution.side == PROOF:
-        return f'{target}.{challenges.STATEMENT}'
-    if solution.side == REFUTATION:
-        return f'¬ {target}.{challenges.STATEMENT}'
-    return f'{target}.{solution.side} {lean_value(solution.value)}'
+        found = f'{target}.{challenges.STATEMENT}'
+    elif solution.side == REFUTATION:
+        found = f'¬ {target}.{challenges.STATEMENT}'
+    else:
+        found = f'{target}.{solution.side} {lean_value(solution.value)}'
+    if not solution.assuming:
+        return found
+    hypothesis = challenges.namespace(solution.domain, solution.assuming)
+    return f'{hypothesis}.{challenges.STATEMENT} →\n    {found}'
 
 
 def _what(solution: Solution) -> str:
     """What a solution states, in words."""
     if solution.side == PROOF:
-        return f'The conjecture of the challenge `{solution.question}` holds.'
-    if solution.side == REFUTATION:
-        return (f'The conjecture of the challenge `{solution.question}` '
-                'fails.')
-    return (f'The challenge `{solution.question}`, side `{solution.side}`, at '
-            f'the value `{solution.value}`.')
+        found = f'The conjecture of the challenge `{solution.question}` holds'
+    elif solution.side == REFUTATION:
+        found = (f'The conjecture of the challenge `{solution.question}` '
+                 'fails')
+    else:
+        found = (f'The challenge `{solution.question}`, side '
+                 f'`{solution.side}`, at the value `{solution.value}`')
+    if solution.assuming:
+        found += (', if the conjecture of the challenge '
+                  f'`{solution.assuming}` holds')
+    return f'{found}.'
 
 
 def claim_text(solution: Solution) -> str:
@@ -207,6 +239,8 @@ def claim_text(solution: Solution) -> str:
     })
     if solution.certificate:
         record['certificate'] = solution.certificate
+    if solution.assuming:
+        record['assuming'] = solution.assuming
     return json.dumps(record, indent=2, ensure_ascii=False) + '\n'
 
 
@@ -219,12 +253,22 @@ def _evidence(solution: Solution) -> str:
             f'`{camel_case(solution.claim)}/{PROOF_FILE}`.\n')
 
 
+def _docstring(text: str) -> str:
+    """Returns a Lean docstring of one paragraph, wrapped at 100 columns."""
+    return textwrap.fill(f'/-- {text} -/',
+                         width=100,
+                         break_long_words=False,
+                         break_on_hyphens=False)
+
+
 def statement_text(domain: domains.Domain, solution: Solution) -> str:
     """Returns the text of a solution's statement file."""
     found = namespace(solution.domain, solution.claim)
-    challenge_module = challenges.module(domain, solution.question)
+    imports = ''.join(
+        f'public import {challenges.module(domain, question)}\n'
+        for question in filter(None, (solution.question, solution.assuming)))
     return ('module\n\n'
-            f'public import {challenge_module}\n\n'
+            f'{imports}\n'
             '/-!\n'
             f'# Solution `{solution.claim}`\n\n'
             'Written by `python -m loopgt new-solution`, and checked against '
@@ -233,7 +277,7 @@ def statement_text(domain: domains.Domain, solution: Solution) -> str:
             _evidence(solution) + '-/\n\n'
             '@[expose] public section\n\n'
             f'namespace {found}\n\n'
-            f'/-- {_what(solution)} -/\n'
+            f'{_docstring(_what(solution))}\n'
             f'def {STATEMENT} : Prop :=\n'
             f'  {_expression(solution)}\n\n'
             f'end {found}\n')
@@ -279,22 +323,42 @@ def parse_claim(raw: object, domain: str, claim: str) -> Solution | None:
     if side not in SIDES:
         raise SolutionError(
             f'{where}: the side is "{side}", not one of {", ".join(SIDES)}')
+    certificate, assuming = _parse_evidence(raw, claim, question, where)
+    return Solution(domain, claim, question, side,
+                    _parse_side_value(raw, side, where), certificate, assuming)
+
+
+def _parse_side_value(raw: dict, side: str,
+                      where: str) -> fractions.Fraction | None:
+    """Reads a solution's value: a bound's, and none for a conjecture."""
     if side in challenges.SIDES:
         try:
-            value = parse_value(raw.get('value'))
+            return parse_value(raw.get('value'))
         except SolutionError as error:
             raise SolutionError(f'{where}: {error}') from error
-    elif raw.get('value') is not None:
+    if raw.get('value') is not None:
         raise SolutionError(f'{where}: a {side} has no value')
-    else:
-        value = None
+    return None
+
+
+def _parse_evidence(raw: dict, claim: str, question: str,
+                    where: str) -> tuple[str | None, str | None]:
+    """Reads a solution's certificate and its hypothesis, either None."""
     certificate = raw.get('certificate')
     if certificate is not None and (certificate != certificate_path(claim) or
                                     'theorem' in raw):
         raise SolutionError(
             f'{where}: a solution with a certificate names no theorem, and '
             f'its certificate is {certificate_path(claim)}')
-    return Solution(domain, claim, question, side, value, certificate)
+    assuming = raw.get('assuming')
+    if assuming is not None and (not isinstance(assuming, str) or
+                                 not challenges.is_valid_question(assuming) or
+                                 assuming == question or
+                                 certificate is not None):
+        raise SolutionError(
+            f'{where}: "assuming" names the conjecture challenge of another '
+            'question, and a reduction gives a proof, not a certificate')
+    return certificate, assuming
 
 
 def load(root: pathlib.Path, domain: str, claim: str) -> Solution | None:
@@ -315,6 +379,20 @@ def load(root: pathlib.Path, domain: str, claim: str) -> Solution | None:
     return parse_claim(raw, domain, claim)
 
 
+def _hypothesis_problem(root: pathlib.Path, solution: Solution) -> str:
+    """What is wrong with a reduction's hypothesis, or ''."""
+    if not solution.assuming:
+        return ''
+    try:
+        assumed = challenges.load(root, solution.domain, solution.assuming)
+    except challenges.ChallengeError as error:
+        return str(error)
+    if assumed.kind != challenges.CONJECTURE:
+        return (f'{solution.unit}: a reduction assumes a conjecture, and '
+                f'{solution.assumed} is a {assumed.kind}')
+    return ''
+
+
 def check(root: pathlib.Path, domain_name: str, claim: str) -> list[str]:
     """Checks a solution against its challenge and its template.
 
@@ -326,8 +404,10 @@ def check(root: pathlib.Path, domain_name: str, claim: str) -> list[str]:
     Returns:
         One message per problem: the claim is not a solution, its challenge
         is missing, malformed or of another kind, its side or value does not
-        fit the challenge, its name is not the one its side and value give,
-        or a file of its claim unit is not exactly what ``files`` writes.
+        fit the challenge, a reduction's hypothesis is missing or not a
+        conjecture, its name is not the one its side, value and hypothesis
+        give, or a file of its claim unit is not exactly what ``files``
+        writes.
     """
     try:
         solution = load(root, domain_name, claim)
@@ -360,7 +440,11 @@ def check(root: pathlib.Path, domain_name: str, claim: str) -> list[str]:
         problem = _certified_problem(solution, challenge)
         if problem:
             return [f'{solution.unit}: {problem}']
-    expected = claim_name(solution.question, solution.side, solution.value)
+    problem = _hypothesis_problem(root, solution)
+    if problem:
+        return [problem]
+    expected = claim_name(solution.question, solution.side, solution.value,
+                          solution.assuming)
     if claim != expected:
         return [
             f'{solution.unit}: a solution of this side and value is '

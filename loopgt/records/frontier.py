@@ -160,3 +160,36 @@ def question_part(text: str, question_id: str, label: str) -> str | None:
                                  for line in content.split('\n')).strip()
         return None
     return None
+
+
+def with_question(text: str,
+                  title: str,
+                  parts: dict[str, str],
+                  heading: str = '') -> str:
+    """Returns a file's text with one more question, before ``PROPOSALS``.
+
+    Args:
+        text: The file's text; '' for a file that does not exist yet.
+        title: The question's heading, as Markdown.
+        parts: The text of each of ``PARTS``, by label, as Markdown; a part
+            of several lines is indented under its label.
+        heading: For a new file, the title of the file.
+
+    Returns:
+        The text, with the question as the last section before ``PROPOSALS``,
+        which a new file gets too.
+    """
+    lines = [f'## {title}', '']
+    for label in PARTS:
+        first, *rest = parts[label].split('\n')
+        lines.append(f'*   **{label}.** {first}')
+        lines += [f'    {line}' if line else '' for line in rest]
+    section = '\n'.join(lines) + '\n\n'
+    if not text:
+        text = (f'{FIRST_LINE}\n\n# {heading}\n\n## {PROPOSALS}\n\n'
+                'None.\n')
+    marker = f'## {PROPOSALS}'
+    at = text.rfind(f'\n{marker}')
+    if at < 0:
+        return text.rstrip('\n') + '\n\n' + section + f'{marker}\n\nNone.\n'
+    return text[:at + 1] + section + text[at + 1:]

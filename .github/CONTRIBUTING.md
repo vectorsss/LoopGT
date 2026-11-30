@@ -34,7 +34,9 @@ Besides a result (below) and a fix of the code, you can contribute:
 *   **A solution.** A pull request that proves what a sealed challenge
     asks: a better bound, or its conjecture settled. `new-solution` writes
     it, the gate and the audit check it, and nobody reviews it
-    (`agents/roles/solver.md`).
+    (`agents/roles/solver.md`). A reduction proves it from a conjecture,
+    whose challenge the same pull request may draft
+    (`docs/domain_packs.md`, "Reductions").
 *   **A problem with a question.** An issue, with the form "Problem with a
     question", for a question that is misstated or ill-posed.
 

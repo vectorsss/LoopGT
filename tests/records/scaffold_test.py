@@ -13,6 +13,7 @@ from loopgt.core import challenges
 from loopgt.core import domains
 from loopgt.core import seal
 from loopgt.core import solutions
+from loopgt.records import ledger
 from loopgt.records import scaffold
 from loopgt.records import solution_records
 from loopgt.records import sources
@@ -403,6 +404,96 @@ class CertificateScaffoldTest(fake_repo.TestCase):
                                   'upper',
                                   '5',
                                   certificate=True)
+
+
+class ReductionScaffoldTest(fake_repo.TestCase):
+    """Scaffolding a reduction, and its hypothesis if it has no challenge."""
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_solvable(self.root)
+
+    def test_it_drafts_a_new_hypothesis_first(self):
+        written = scaffold.new_solution(self.root,
+                                        'worst_ratio',
+                                        'upper',
+                                        '2',
+                                        assuming='big_conjecture')
+        paths = [path.relative_to(self.root).as_posix() for path in written]
+        self.assertEqual(paths[:2], [
+            'domains/toy/challenges/big_conjecture.json',
+            'lean/LoopGT/Domains/Toy/Challenges/BigConjecture.lean'
+        ])
+        hypothesis = challenges.load(self.root, 'toy', 'big_conjecture')
+        self.assertEqual(hypothesis.kind, challenges.CONJECTURE)
+        self.assertIn('def stmt : Prop', written[1].read_text())
+        record = json.loads(
+            (self.root / 'results/worst_ratio_upper_2_assuming_big_conjecture/'
+             'result.json').read_text())
+        self.assertEqual(record['title'],
+                         'Q1: upper bound 2, assuming big_conjecture')
+        self.assertEqual(record['solves']['assuming'], 'toy@big_conjecture')
+        for path in written:
+            if path.suffix == '.lean':
+                self.assertEqual(lean_lint.findings(path.read_text()), [], path)
+                self.assertLessEqual(
+                    max(map(len,
+                            path.read_text().splitlines())), 100, path)
+
+    def test_a_long_title_leaves_the_value_out(self):
+        hypothesis = 'a_conjecture_whose_id_is_forty_long_xyzw'
+        value = '1234567890123456789013/3'
+        self.assertEqual((len(hypothesis), len(value)), (40, 24))
+        scaffold.new_solution(self.root,
+                              'worst_ratio',
+                              'lower',
+                              value,
+                              assuming=hypothesis)
+        claim = solutions.claim_name('worst_ratio', 'lower',
+                                     solutions.parse_value(value), hypothesis)
+        record = json.loads(
+            (self.root / 'results' / claim / 'result.json').read_text())
+        self.assertEqual(record['title'], f'Q1: lower, assuming {hypothesis}')
+        self.assertIn(value, record['claim'])
+        self.assertIsNone(ledger.title_problem(record['title']))
+
+    def test_an_existing_hypothesis_is_used_as_it_is(self):
+        scaffold.new_solution(self.root,
+                              'worst_ratio',
+                              'upper',
+                              '2',
+                              assuming='big_conjecture')
+        written = scaffold.new_solution(self.root,
+                                        'worst_ratio',
+                                        'upper',
+                                        '3/2',
+                                        assuming='big_conjecture')
+        self.assertFalse(any('Challenges' in str(path) for path in written[:2]))
+
+    def test_refusals(self):
+        fake_repo.write_question(self.root, question='registered', number=2)
+        for kwargs, message in (
+            ({
+                'assuming': 'registered'
+            }, 'without a challenge'),
+            ({
+                'assuming': 'worst_ratio'
+            }, 'another question'),
+        ):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaisesRegex(domains.DomainError, message):
+                    scaffold.new_solution(self.root, 'worst_ratio', 'lower',
+                                          '2', **kwargs)
+        fake_repo.write_challenge(self.root,
+                                  question='bounded',
+                                  record=fake_repo.challenge_record('bounded'))
+        with self.assertRaisesRegex(domains.DomainError,
+                                    'assumes a conjecture'):
+            scaffold.new_solution(self.root,
+                                  'worst_ratio',
+                                  'lower',
+                                  '2',
+                                  assuming='bounded')
 
 
 if __name__ == '__main__':

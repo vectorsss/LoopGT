@@ -23,6 +23,7 @@ after its merge and sets it ``verified``.
 
 import json
 import pathlib
+import textwrap
 
 from loopgt.core import challenges
 from loopgt.core import domains
@@ -96,6 +97,31 @@ def _what(solution: solutions.Solution) -> str:
     return what if solution.value is None else f'{what}: {solution.value}'
 
 
+def _title(solution: solutions.Solution, label: str) -> str:
+    """The title of a solution's result, at most ``ledger.MAX_TITLE`` long.
+
+    A title that the value would make longer leaves the value out; the
+    claim's sentence still gives it.
+    """
+    if not solution.assuming:
+        title = f'{label}: {_what(solution)}'
+        short = f'{label}: {_SIDE_WORDS[solution.side]}'
+    else:
+        side = solution.side if solution.value is None else (
+            f'{solution.side} bound {solution.value}')
+        title = f'{label}: {side}, assuming {solution.assuming}'
+        short = f'{label}: {solution.side}, assuming {solution.assuming}'
+    return title if len(title) <= ledger.MAX_TITLE else short
+
+
+def _condition(solution: solutions.Solution) -> str:
+    """How a reduction's sentence ends: its hypothesis; '' otherwise."""
+    if not solution.assuming:
+        return ''
+    return (f', if the conjecture of the challenge {solution.assumed} '
+            'holds')
+
+
 def record(root: pathlib.Path, solution: solutions.Solution,
            declared: dict) -> dict:
     """Returns a solution's ``result.json``, as an object.
@@ -110,11 +136,11 @@ def record(root: pathlib.Path, solution: solutions.Solution,
     bound = solution.side in challenges.SIDES
     return {
         'id': solution.claim,
-        'title': f'{label}: {_what(solution)}',
+        'title': _title(solution, label),
         'domain': solution.domain,
         'result_class': 'bound' if bound else 'property',
         'claim': f'Solves the challenge {solution.challenge} of {label}: '
-                 f'{_what(solution)}.',
+                 f'{_what(solution)}{_condition(solution)}.',
         'trust_level': 'L4' if solution.certificate else 'L1',
         'status': 'candidate',
         'lean_theorem': theorem,
@@ -129,6 +155,9 @@ def record(root: pathlib.Path, solution: solutions.Solution,
             'challenge': solution.challenge,
             'side': solution.side,
             'value': None if solution.value is None else str(solution.value),
+            **({
+                'assuming': solution.assumed
+            } if solution.assuming else {}),
         },
         DECLARED: {
             key: declared.get(key, '') for key in DECLARED_KEYS
@@ -175,25 +204,35 @@ def texts(root: pathlib.Path, solution: solutions.Solution,
                if solution.certificate else 'the audit proves it')
     found[f'{folder}/{ledger.RECORD_NAME}'] = json.dumps(
         record(root, solution, declared), indent=2, ensure_ascii=False) + '\n'
+    hypothesis, sealed = '', ''
+    if solution.assuming:
+        hypothesis = (
+            '*   **Hypothesis.** The conjecture '
+            f'`{challenges.lean_file(domain, solution.assuming)}`, which a '
+            f'solution of `{solution.assumed}` would prove.\n')
+        sealed = ' and both challenges are sealed'
+
     found[f'{folder}/claim.md'] = (
-        f'# {label}: {_what(solution)}\n\n'
+        f'# {_title(solution, label)}\n\n'
         f'This result solves the challenge `{solution.challenge}` of the '
-        f'question {label}, `{solution.question}`: {_what(solution)}.\n\n'
+        f'question {label}, `{solution.question}`: {_what(solution)}'
+        f'{_condition(solution)}.\n\n'
         f'*   **Statement.** `{solutions.STATEMENT}` in `{statement}`.\n'
         f'*   **Challenge.** `{lean_file}` and '
         f'`{challenges.json_file(solution.domain, solution.question)}`.\n'
         f'*   **Baseline.** {_citation(challenge, solution.side)}\n'
-        f'{evidence}\n'
+        f'{hypothesis}{evidence}\n'
         '`python -m loopgt new-solution` wrote this file, and the gate checks '
         'it against what it writes.\n')
     found[f'{folder}/{ledger.SUMMARY_NAME}'] = (
-        f'# {label}: {_what(solution)}\n\n'
+        f'# {_title(solution, label)}\n\n'
         f'{_what(solution).capitalize()}, for the challenge '
-        f'`{solution.challenge}` of the question {label}. The statement is '
-        'the challenge\'s own, written from a template, so it needs no review: '
-        'the result is verified, at trust level '
-        f'{"L4" if solution.certificate else "L1"}, once {checked} and '
-        '`seal-solutions` seals it after the merge.\n')
+        f'`{solution.challenge}` of the question {label}'
+        f'{_condition(solution)}. The statement is the challenge\'s own, '
+        'written from a template, so it needs no review: the result is '
+        f'verified, at trust level {"L4" if solution.certificate else "L1"}, '
+        f'once {checked}{sealed} and `seal-solutions` seals it after the '
+        'merge.\n')
     return found
 
 
@@ -224,12 +263,13 @@ def proof_text(domain: domains.Domain, solution: solutions.Solution) -> str:
     return ('module\n\n'
             f'public import {module}\n\n'
             '/-!\n'
-            f'# Solution `{solution.claim}`: proof\n\n'
-            f'Prove `{solutions.STATEMENT}` here. Helper lemmas go in this '
-            'file or in other files of\n'
-            f'this folder, in the namespace `{found}` '
-            '(`agents/roles/solver.md`).\n'
-            '-/\n\n'
+            f'# Solution `{solution.claim}`: proof\n\n' + textwrap.fill(
+                f'Prove `{solutions.STATEMENT}` here. Helper lemmas go in '
+                'this file or in other files of this folder, in the namespace '
+                f'`{found}` (`agents/roles/solver.md`).',
+                width=100,
+                break_long_words=False,
+                break_on_hyphens=False) + '\n-/\n\n'
             '@[expose] public section\n\n'
             f'namespace {found}\n\n'
             f'theorem {solutions.THEOREM} : {solutions.STATEMENT} := by\n'

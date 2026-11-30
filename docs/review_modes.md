@@ -246,9 +246,21 @@ which, for every solution that is still a draft and `candidate`:
 
 A solution that fails stays a draft, and the outcome says why. A sealed
 solution is at level `agent`, like any seal. It is `verified` at trust
-level `L1`, or `L4` with a certificate; `approved` still needs the Reviewer and the grade
-`SUBSTANTIVE`, and `accepted` a human who freezes its two files at
-sign-off.
+level `L1`, or `L4` with a certificate; `approved` still needs the Reviewer
+and the grade `SUBSTANTIVE`, and `accepted` a human who freezes its two
+files at sign-off.
+
+A *reduction* is a solution under the hypothesis of a conjecture challenge
+(`docs/domain_packs.md`, "Reductions"). Its statement imports both
+challenges, so its review level is the lower of theirs, and it is sealed
+only once both are sealed or frozen; `seal-solutions` leaves it a draft
+until then. A new hypothesis arrives as a draft challenge with its first
+reduction. `auto-challenge` reviews it as it was submitted, without a
+Modeler, since the reductions rest on its statement: an approving review
+seals it and registers its question, and any other verdict ends the
+pipeline with the hypothesis a draft. The Setup Reviewer checks that it
+is a conjecture about the Setup worth stating, not false by an easy
+argument and not the reduction's conclusion in other words.
 
 ### Stall reports
 

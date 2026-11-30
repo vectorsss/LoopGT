@@ -148,5 +148,48 @@ class SealCertificatesTest(fake_repo.TestCase):
         self.assertEqual(seal.level(self.root, _UNIT), seal.DRAFT)
 
 
+class SealReductionsTest(fake_repo.TestCase):
+    """A reduction waits for its hypothesis."""
+
+    _CLAIM = 'worst_ratio_lower_17_over_12_assuming_big_conjecture'
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_solvable(self.root)
+        scaffold.new_solution(self.root,
+                              'worst_ratio',
+                              'lower',
+                              '17/12',
+                              assuming='big_conjecture')
+        (self.root / fake_repo.PROVED_FILE).write_text(
+            'LoopGT.Toy.WorstRatioLower17Over12AssumingBigConjecture.'
+            'solution\n')
+
+    def _seal(self):
+        return seal_solutions.seal_solutions(
+            self.root,
+            runner_factory=lambda env: fake_repo.lean_from_proved_file,
+            git_runner=fake_repo.git_runner,
+            environ={'PATH': '/usr/bin'},
+            log=lambda message: None)
+
+    def test_it_is_skipped_until_its_hypothesis_is_sealed(self):
+        fake_repo.init_git(self.root)
+        outcome = self._seal()
+        self.assertEqual(
+            outcome.skipped, {
+                f'toy:{self._CLAIM}':
+                    'the conjecture toy@big_conjecture that it assumes is a '
+                    'draft'
+            })
+        seal.seal(self.root,
+                  'toy@big_conjecture',
+                  fake_repo.review(self.root, 'toy@big_conjecture').run_id,
+                  runner=fake_repo.lean_ok)
+        fake_repo.git(self.root, 'add', '-A')
+        fake_repo.git(self.root, 'commit', '-q', '-m', 'Seal the hypothesis')
+        self.assertEqual(self._seal().sealed, (f'toy:{self._CLAIM}',))
+
+
 if __name__ == '__main__':
     unittest.main()

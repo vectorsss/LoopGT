@@ -439,6 +439,7 @@ BOUND_BASELINE = 'Baseline, {side}: {citation}'
 BOUND_SOLVED = ('{day}, {side}: {result}, trust level {trust_level}, added by '
                 '{author}; declared: {agent}, {model}')
 BOUND_UNKNOWN = 'not given'
+BOUND_ASSUMING = ', assuming the conjecture {assuming}'
 QUESTION_BOUNDS = 'Bounds'
 
 

@@ -70,7 +70,8 @@ not seen. ``seal_derived`` seals one without a review run, and with no LLM,
 after conditions 1 and 2 above and these:
 
 *   the claim's files are exactly what ``solutions.files`` writes for it, and
-    its challenge, in the same domain, is sealed or frozen;
+    its challenge, in the same domain, is sealed or frozen, and so is the
+    conjecture that a reduction assumes;
 *   the audit proves its theorem from the three standard axioms alone, on a
     tree that holds the same files of the claim, its proof's folder
     included; or, for a solution that gives a certificate, the certificate
@@ -682,9 +683,10 @@ def seal_derived(root: pathlib.Path,
     if problems:
         raise SealError(f'{unit.name}: ' + '; '.join(problems))
     solution = solutions.load(root, unit.domain, unit.claim)
-    if level(root, solution.challenge) == DRAFT:
-        raise SealError(f'{unit.name}: the challenge {solution.challenge} is '
-                        'still a draft. Seal or freeze it first')
+    for challenge in filter(None, (solution.challenge, solution.assumed)):
+        if level(root, challenge) == DRAFT:
+            raise SealError(f'{unit.name}: the challenge {challenge} is still '
+                            'a draft. Seal or freeze it first')
     if solution.certificate:
         evidence = _certified(root, unit, solution)
     else:
@@ -704,6 +706,9 @@ def seal_derived(root: pathlib.Path,
             'challenge': solution.challenge,
             'side': solution.side,
             'value': None if solution.value is None else str(solution.value),
+            **({
+                'assuming': solution.assuming
+            } if solution.assuming else {}),
             **evidence,
         },
     }

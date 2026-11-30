@@ -160,7 +160,8 @@ def _cmd_new_challenge(args: argparse.Namespace, root: pathlib.Path) -> int:
 def _cmd_new_solution(args: argparse.Namespace, root: pathlib.Path) -> int:
     side = args.side or ('proof' if args.proves else 'refutation')
     for path in scaffold.new_solution(root, args.question, side, args.value,
-                                      args.agent, args.model, args.certificate):
+                                      args.agent, args.model, args.certificate,
+                                      args.assuming):
         print(f'wrote {path.relative_to(root)}')
     print('Draft created. Next: ' +
           ('add the instance to the certificate\'s data, and check it with '
@@ -252,6 +253,11 @@ def _add_challenge_commands(commands) -> None:
         action='store_true',
         help='give a certificate instead of a proof, on a side that takes '
         'one (trust level L4)')
+    solution_parser.add_argument(
+        '--assuming',
+        metavar='QUESTION',
+        help='a reduction: assume the conjecture challenge of this question, '
+        'which is drafted if it has none')
     solution_parser.add_argument('--agent',
                                  default='',
                                  help='the agent you declare, for the site')

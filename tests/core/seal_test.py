@@ -559,5 +559,40 @@ class SealCertificateTest(fake_repo.TestCase):
                       runner=fake_repo.lean_ok)
 
 
+class SealReductionTest(fake_repo.TestCase):
+    """A reduction is sealed once its hypothesis is sealed too."""
+
+    _CLAIM = 'worst_ratio_lower_17_over_12_assuming_big_conjecture'
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_solvable(self.root)
+        scaffold.new_solution(self.root,
+                              'worst_ratio',
+                              'lower',
+                              '17/12',
+                              assuming='big_conjecture')
+        (self.root / fake_repo.PROVED_FILE).write_text(
+            'LoopGT.Toy.WorstRatioLower17Over12AssumingBigConjecture.'
+            'solution\n')
+
+    def test_a_draft_hypothesis_is_refused_then_sealed(self):
+        with self.assertRaisesRegex(seal.SealError,
+                                    'toy@big_conjecture is still a draft'):
+            seal.seal_derived(self.root,
+                              f'toy:{self._CLAIM}',
+                              runner=fake_repo.lean_from_proved_file)
+        seal.seal(self.root,
+                  'toy@big_conjecture',
+                  fake_repo.review(self.root, 'toy@big_conjecture').run_id,
+                  runner=fake_repo.lean_ok)
+        entry = seal.seal_derived(self.root,
+                                  f'toy:{self._CLAIM}',
+                                  runner=fake_repo.lean_from_proved_file)
+        self.assertEqual(entry['derived']['assuming'], 'big_conjecture')
+        self.assertEqual(seal.result_level(self.root, 'toy', self._CLAIM),
+                         seal.AGENT)
+
+
 if __name__ == '__main__':
     unittest.main()

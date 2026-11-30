@@ -286,11 +286,49 @@ def _challenge_lean(domain: domains.Domain, question: str, kind: str,
     return text
 
 
+def _check_certified(challenge: challenges.Challenge, side: str,
+                     value: fractions.Fraction) -> None:
+    """Checks that a side takes a certificate of the value."""
+    taken = challenge.sides.get(side)
+    if taken is None or taken.certificate is None:
+        raise domains.DomainError(f'the challenge {challenge.unit} takes no '
+                                  f'certificate on the side "{side}"')
+    if value <= taken.certificate.threshold:
+        raise domains.DomainError(
+            f'a certified value is above the threshold '
+            f'{taken.certificate.threshold}, which {value} is not')
+
+
+def _check_assumable(root: pathlib.Path, domain_name: str, question: str,
+                     assuming: str) -> None:
+    """Checks that a reduction may assume the conjecture ``assuming``."""
+    if not challenges.is_valid_question(assuming) or assuming == question:
+        raise domains.DomainError(
+            f'"{assuming}" is not the id of another question')
+    if (root / challenges.json_file(domain_name, assuming)).exists():
+        try:
+            found = challenges.load(root, domain_name, assuming)
+        except challenges.ChallengeError as error:
+            raise domains.DomainError(str(error)) from error
+        if found.kind != challenges.CONJECTURE:
+            raise domains.DomainError(f'a reduction assumes a conjecture, and '
+                                      f'{found.unit} is a {found.kind}')
+        return
+    try:
+        solution_records.find_domain(root, assuming)
+    except solution_records.SolutionRecordsError:
+        return
+    raise domains.DomainError(
+        f'"{assuming}" is a question of a register without a challenge: draft '
+        'its challenge in a pull request of its own first')
+
+
 def _solution(root: pathlib.Path,
               question: str,
               side: str,
               value: str | None,
-              certificate: bool = False) -> solutions.Solution:
+              certificate: bool = False,
+              assuming: str | None = None) -> solutions.Solution:
     """Checks the arguments of ``new_solution`` and returns the solution."""
     try:
         domain_name = solution_records.find_domain(root, question)
@@ -320,28 +358,41 @@ def _solution(root: pathlib.Path,
             raise domains.DomainError(problem)
     elif value is not None:
         raise domains.DomainError(f'a {side} takes no value')
-    claim = solutions.claim_name(question, side, parsed)
-    if not certificate:
-        return solutions.Solution(domain_name, claim, question, side, parsed)
-    found = solutions.Solution(domain_name, claim, question, side, parsed,
-                               solutions.certificate_path(claim))
-    taken = challenge.sides.get(side)
-    if taken is None or taken.certificate is None:
-        raise domains.DomainError(f'the challenge {challenge.unit} takes no '
-                                  f'certificate on the side "{side}"')
-    if parsed <= taken.certificate.threshold:
-        raise domains.DomainError(
-            f'a certified value is above the threshold '
-            f'{taken.certificate.threshold}, which {parsed} is not')
-    return found
+    if certificate and assuming:
+        raise domains.DomainError('a reduction gives a proof, not a '
+                                  'certificate')
+    if certificate:
+        _check_certified(challenge, side, parsed)
+    if assuming:
+        _check_assumable(root, domain_name, question, assuming)
+    claim = solutions.claim_name(question, side, parsed, assuming)
+    return solutions.Solution(
+        domain_name, claim, question, side, parsed,
+        solutions.certificate_path(claim) if certificate else None, assuming)
 
 
 def _solution_files(root: pathlib.Path, solution: solutions.Solution,
                     declared: dict) -> dict[str, str]:
-    """The files of a new solution, its proof last, and their texts."""
+    """The files of a new solution, its proof last, and their texts.
+
+    For a reduction whose conjecture has no challenge yet, the files of a
+    draft conjecture challenge come first.
+    """
     domain = domains.load(root, solution.domain)
+    files = {}
+    if solution.assuming and not (root / challenges.json_file(
+            solution.domain, solution.assuming)).exists():
+        files[challenges.json_file(solution.domain,
+                                   solution.assuming)] = (_challenge_json(
+                                       solution.assuming, challenges.CONJECTURE,
+                                       challenges.VALUE_TYPES[0]))
+        files[challenges.lean_file(domain,
+                                   solution.assuming)] = (_challenge_lean(
+                                       domain, solution.assuming,
+                                       challenges.CONJECTURE,
+                                       challenges.VALUE_TYPES[0]))
     try:
-        files = solution_records.texts(root, solution, declared)
+        files.update(solution_records.texts(root, solution, declared))
     except solution_records.SolutionRecordsError as error:
         raise domains.DomainError(str(error)) from error
     if solution.certificate:
@@ -360,7 +411,8 @@ def new_solution(root: pathlib.Path,
                  value: str | None = None,
                  agent: str = '',
                  model: str = '',
-                 certificate: bool = False) -> list[pathlib.Path]:
+                 certificate: bool = False,
+                 assuming: str | None = None) -> list[pathlib.Path]:
     """Creates a solution of a sealed or frozen challenge.
 
     Args:
@@ -373,18 +425,23 @@ def new_solution(root: pathlib.Path,
         model: The model that the contributor declares.
         certificate: Give a certificate instead of a proof, on a side that
             takes one (trust level L4).
+        assuming: Write a reduction that assumes the conjecture challenge
+            of this question, in the same domain. If it has no challenge,
+            a draft conjecture challenge comes first, for a question that no
+            register has yet.
 
     Returns:
-        The files that were written: the claim unit and the records, which
-        the gate compares with what this writes, and last the proof,
-        ``sorry``, or the certificate, which holds only the value.
+        The files that were written: a new hypothesis's challenge, the claim
+        unit and the records, which the gate compares with what this writes,
+        and last the proof, ``sorry``, or the certificate, which holds only
+        the value.
 
     Raises:
         domains.DomainError: If the question has no challenge, the challenge
             is a draft, the side or the value does not fit it, or a file of
             the solution already exists.
     """
-    solution = _solution(root, question, side, value, certificate)
+    solution = _solution(root, question, side, value, certificate, assuming)
     files = _solution_files(root, solution, {'agent': agent, 'model': model})
     existing = sorted(
         path for path in (*files, solution_records.result_dir(solution.claim))
