@@ -13,12 +13,16 @@ by its fixed form:
     ``frontier.PARTS``, and a last section that is none. The register,
     ``questions.json``, gives each question its number and keeps the
     questions that left the list (``questions``).
+
+A question's review level is that of its challenge, the question stated in
+Lean (``challenges``), and ``draft`` while it has none.
 """
 
 import dataclasses
 import pathlib
 import re
 
+from loopgt.core import challenges
 from loopgt.core import domains
 from loopgt.core import paths
 from loopgt.core import seal
@@ -82,6 +86,29 @@ class FindingKind:
 
 
 @dataclasses.dataclass(frozen=True)
+class Challenge:
+    """The challenge of a question: the question stated in Lean.
+
+    Attributes:
+        unit: Its unit, ``<domain>@<question>``.
+        level: Its review level.
+        lean_file: Its Lean file, from the root.
+        namespace: The Lean namespace of its definitions.
+        kind: ``bound`` or ``conjecture``; '' if its JSON file does not
+            have its form.
+        sides: For a bound, each side's predicate, value type and baseline.
+        definitions: The full names of what a solution proves.
+    """
+    unit: str
+    level: str
+    lean_file: str
+    namespace: str
+    kind: str = ''
+    sides: dict[str, challenges.Side] = dataclasses.field(default_factory=dict)
+    definitions: tuple[str, ...] = ()
+
+
+@dataclasses.dataclass(frozen=True)
 class Question:
     """A question that a survey listed.
 
@@ -96,6 +123,7 @@ class Question:
         question_id: Its id; '' if it has none.
         status: ``register_lib.OPEN``, or why it left the list.
         record: Its record in the register; empty if it has none.
+        challenge: Its challenge, or None if it has none.
     """
     title: str
     anchor: str
@@ -104,11 +132,17 @@ class Question:
     question_id: str = ''
     status: str = register_lib.OPEN
     record: dict = dataclasses.field(default_factory=dict)
+    challenge: Challenge | None = None
 
     @property
     def label(self) -> str:
         """Its number as it is written, ``Q13``, or '' if it has none."""
         return register_lib.label(self.number) if self.number else ''
+
+    @property
+    def level(self) -> str:
+        """Its review level: its challenge's, or ``draft`` without one."""
+        return self.challenge.level if self.challenge else seal.DRAFT
 
 
 @dataclasses.dataclass(frozen=True)
@@ -278,6 +312,46 @@ def retired(register: dict[str, dict]) -> tuple[Question, ...]:
         if record.get('status') != register_lib.OPEN)
 
 
+def _challenge(root: pathlib.Path, domain: domains.Domain,
+               question: str) -> Challenge:
+    """Reads the challenge of a question, which has its JSON file."""
+    unit = f'{domain.name}@{question}'
+    found = Challenge(unit=unit,
+                      level=seal.level(root, unit),
+                      lean_file=challenges.lean_file(domain, question),
+                      namespace=challenges.namespace(domain.name, question))
+    try:
+        parsed = challenges.load(root, domain.name, question)
+    except challenges.ChallengeError:
+        return found
+    return dataclasses.replace(found,
+                               kind=parsed.kind,
+                               sides=parsed.sides,
+                               definitions=tuple(
+                                   f'{found.namespace}.{name}'
+                                   for name in challenges.definitions(parsed)))
+
+
+def with_challenges(root: pathlib.Path, domain: domains.Domain,
+                    found: tuple[Question, ...]) -> tuple[Question, ...]:
+    """Gives each question with a challenge its challenge.
+
+    Args:
+        root: The repository root.
+        domain: The questions' domain.
+        found: The questions.
+
+    Returns:
+        The questions, each with the challenge of its id if the domain has
+        one.
+    """
+    ids = set(challenges.ids(domain.path))
+    return tuple(
+        dataclasses.replace(
+            question, challenge=_challenge(root, domain, question.question_id)
+        ) if question.question_id in ids else question for question in found)
+
+
 def _dedent(content: str) -> str:
     """Removes the indentation of a list item."""
     return '\n'.join(line[4:] if line.startswith('    ') else line
@@ -332,9 +406,9 @@ def load(root: pathlib.Path, name: str) -> Model:
                  lean_dir=domain.lean_dir,
                  targets=tuple(targets),
                  kinds=parse_findings(_read(root, name, ledger.FINDINGS_NAME)),
-                 questions=questions,
+                 questions=with_challenges(root, domain, questions),
                  about=about,
                  entries=tuple(entries),
                  runs=unit_runs.readable(
                      unit_runs.path(root, f'{paths.DOMAINS_DIR}/{name}')),
-                 retired=retired(register))
+                 retired=with_challenges(root, domain, retired(register)))

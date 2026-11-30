@@ -36,6 +36,11 @@ module, if the file exists. A proof module therefore cannot bring in a
 statement of its own under the same name, because two modules that declare
 one name do not load together.
 
+The audit of a whole domain also builds the module of each of its
+challenges (``challenges``), which nothing else imports, and reports one
+that does not build as ``build_failed`` under the module's name. A challenge
+has no theorem of its own: a solution to it is a claim.
+
 This is weaker than leanprover/comparator, which also replays the proofs in
 the kernel, in a sandbox. Moving to Comparator is planned
 (``docs/verification.md``).
@@ -47,6 +52,7 @@ import json
 import pathlib
 import subprocess
 
+from loopgt.core import challenges
 from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import paths
@@ -90,7 +96,9 @@ class TargetResult:
     """Outcome of auditing one target.
 
     Attributes:
-        theorem: The audited theorem, or '' when the build itself failed.
+        theorem: The audited theorem, '' when the build of the domain's
+            module failed, or the module of a challenge that does not
+            build.
         status: One of the status constants of this module.
         axioms: Axioms the theorem depends on.
         literature_axioms: The subset of ``axioms`` that comes from the
@@ -286,6 +294,29 @@ def _audit_target(target: domains.Target, imports: Sequence[str],
                             sorted(set(names) - STANDARD_AXIOMS)))
 
 
+def _build_challenges(root: pathlib.Path, domain: domains.Domain,
+                      runner: Runner) -> list[TargetResult]:
+    """Builds the module of every challenge of a domain.
+
+    Returns:
+        One ``BUILD_FAILED`` result per challenge whose module does not
+        build or whose Lean file is missing, named by the module.
+    """
+    failed = []
+    for question in challenges.ids(domain.path):
+        module = challenges.module(domain, question)
+        file = challenges.lean_file(domain, question)
+        if not (root / file).is_file():
+            failed.append(
+                TargetResult(module, BUILD_FAILED, log=f'{file} is missing'))
+            continue
+        returncode, output = runner(['lake', 'build', module], root)
+        if returncode != 0:
+            failed.append(
+                TargetResult(module, BUILD_FAILED, log=output[-_LOG_TAIL:]))
+    return failed
+
+
 def audit(root: pathlib.Path,
           domain: domains.Domain,
           only: str | None = None,
@@ -295,7 +326,8 @@ def audit(root: pathlib.Path,
     Args:
         root: Repository root.
         domain: The domain to audit.
-        only: If given, audit only targets whose theorem name ends with it.
+        only: If given, audit only targets whose theorem name ends with it,
+            and build no challenge.
         runner: Command runner; tests replace it with a fake.
 
     Returns:
@@ -303,7 +335,8 @@ def audit(root: pathlib.Path,
         module yields a single ``BUILD_FAILED`` result with an empty theorem
         name, and a failed build of a claim's proof module, or a check
         that ends without exactly one report, yields ``BUILD_FAILED`` for
-        that target.
+        that target. A challenge whose module does not build adds a
+        ``BUILD_FAILED`` result named by the module.
 
     Raises:
         FrozenFilesChangedError: If the frozen files changed or are not
@@ -333,6 +366,8 @@ def audit(root: pathlib.Path,
                 continue
         results.append(
             _audit_target(target, imports, root, literature, frozen, runner))
+    if only is None:
+        results += _build_challenges(root, domain, runner)
     return results
 
 

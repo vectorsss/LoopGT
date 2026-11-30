@@ -239,6 +239,52 @@ class LeanAuditTest(_ToyDomainTestCase):
         ])
 
 
+class ChallengeBuildTest(_ToyDomainTestCase):
+    """The audit of a domain builds its challenges, which nothing imports."""
+
+    _MODULE = 'LoopGT.Domains.Toy.Challenges.WorstRatio'
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_challenge(self.root)
+
+    def test_a_challenge_that_builds_adds_nothing(self):
+        fake = FakeLean(fake_repo.checked_output('propext'))
+        results = lean_audit.audit(self.root, self.domain, runner=fake)
+        self.assertEqual([result.theorem for result in results], [_THEOREM])
+        self.assertIn(['lake', 'build', self._MODULE], fake.commands)
+
+    def test_a_challenge_that_does_not_build_fails_alone(self):
+        fake = FakeLean(fake_repo.checked_output('propext'),
+                        failing_builds=frozenset({self._MODULE}))
+        results = lean_audit.audit(self.root, self.domain, runner=fake)
+        self.assertEqual(
+            [(result.theorem, result.status) for result in results],
+            [(_THEOREM, lean_audit.PROVED),
+             (self._MODULE, lean_audit.BUILD_FAILED)])
+        self.assertIn(f'{self._MODULE} failed', results[1].log)
+        self.assertFalse(lean_audit.all_proved(results))
+
+    def test_a_challenge_without_its_lean_file_fails(self):
+        (self.root /
+         'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.lean').unlink()
+        fake = FakeLean(fake_repo.checked_output('propext'))
+        results = lean_audit.audit(self.root, self.domain, runner=fake)
+        self.assertEqual(results[-1].theorem, self._MODULE)
+        self.assertIn('is missing', results[-1].log)
+        self.assertNotIn(['lake', 'build', self._MODULE], fake.commands)
+
+    def test_only_builds_no_challenge(self):
+        fake = FakeLean(fake_repo.checked_output('propext'),
+                        failing_builds=frozenset({self._MODULE}))
+        results = lean_audit.audit(self.root,
+                                   self.domain,
+                                   only='main',
+                                   runner=fake)
+        self.assertTrue(lean_audit.all_proved(results))
+        self.assertNotIn(['lake', 'build', self._MODULE], fake.commands)
+
+
 class ReportTest(_ToyDomainTestCase):
     """Only one well-formed report line from the check program counts."""
 

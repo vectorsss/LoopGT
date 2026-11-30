@@ -417,6 +417,21 @@ CARD_MODEL_LEVEL = 'Review level of the model'
 CARD_LEAN = 'Lean files of the model'
 CARD_PAGE = 'Page'
 CARD_OPEN = 'Open pull requests that name it'
+CARD_CHALLENGE = 'Challenge'
+CARD_CHALLENGE_NONE = ('none yet: the question is not stated in Lean, so its '
+                       'review level is draft')
+CARD_CHALLENGE_LEAD = ('The question stated in Lean, from the Setup: {file}. A '
+                       'solution proves one of these.')
+CARD_CHALLENGE_BOUND = ('`{name} c`, with `c : {value_type}`: {side} through '
+                        '`{predicate}`. It beats {baseline}')
+CARD_CHALLENGE_CONJECTURE = '`{name}`, or its negation.'
+CARD_CHALLENGE_MALFORMED = ('Its JSON file does not have its form yet, so '
+                            'nothing can be solved against it.')
+CARD_SIDES = {
+    'lower': 'a lower bound above the published one',
+    'upper': 'an upper bound below the published one',
+}
+QUESTION_CHALLENGE = 'Challenge'
 
 
 def cite(label: str) -> str:

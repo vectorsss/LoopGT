@@ -48,6 +48,8 @@ PROPOSALS = 'Proposals'
 
 _SECTION = re.compile(r'^## +(.+?) *$', re.MULTILINE)
 _ID_VALUE = re.compile(r'^\*\s+\*\*Id\.\*\*\s*(.*?)\s*$', re.MULTILINE)
+# The start of a part, ``*   **<label>.**``; the label is captured.
+_PART = re.compile(r'^\*   \*\*([^*\n]+)\.\*\*', re.MULTILINE)
 
 
 def path(domain: str) -> str:
@@ -132,3 +134,29 @@ def ids(text: str) -> list[tuple[str, str]]:
         if question_id is not None:
             found.append((title, question_id))
     return found
+
+
+def question_part(text: str, question_id: str, label: str) -> str | None:
+    """Returns one part of the question with an id, as Markdown.
+
+    Args:
+        text: The file's text.
+        question_id: The question's id.
+        label: One of ``PARTS``, such as ``QUESTION_PART``.
+
+    Returns:
+        The part without its label and indentation, or None if the file has
+        no question with that id or the question lacks the part.
+    """
+    pieces = _SECTION.split(text)
+    for title, body in zip(pieces[1::2], pieces[2::2]):
+        value = _id_value(body) if title != PROPOSALS else None
+        if value is None or _id_of(value) != question_id:
+            continue
+        found = _PART.split(body)
+        for name, content in zip(found[1::2], found[2::2]):
+            if name == label:
+                return '\n'.join(line[4:] if line.startswith('    ') else line
+                                 for line in content.split('\n')).strip()
+        return None
+    return None

@@ -11,6 +11,7 @@ import sys
 
 from loopgt.cli import common
 from loopgt.core import certificates
+from loopgt.core import challenges
 from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import lean_audit
@@ -146,6 +147,16 @@ def _cmd_new_claim(args: argparse.Namespace, root: pathlib.Path) -> int:
     return 0
 
 
+def _cmd_new_challenge(args: argparse.Namespace, root: pathlib.Path) -> int:
+    for path in scaffold.new_challenge(root, args.domain, args.question,
+                                       args.kind, args.type):
+        print(f'wrote {path.relative_to(root)}')
+    print('Draft created. Next: cite each baseline with a link in the JSON '
+          'file, and state the challenge in the Lean file from the Setup '
+          '(docs/domain_packs.md, "Challenges").')
+    return 0
+
+
 def _claim_level(root: pathlib.Path, domain: str, claim: str) -> str:
     """Returns the line of ``levels`` for a claim: its result's level.
 
@@ -168,6 +179,9 @@ def _cmd_levels(args: argparse.Namespace, root: pathlib.Path) -> int:
         pack_dir = root / paths.DOMAINS_DIR / name
         for claim in domains.claim_ids(pack_dir):
             print(f'{name}:{claim}\t{_claim_level(root, name, claim)}')
+        for question in challenges.ids(pack_dir):
+            unit = f'{name}@{question}'
+            print(f'{unit}\t{seal.level(root, unit)}')
     return 0
 
 
@@ -243,12 +257,28 @@ def add_commands(commands) -> None:
     claim_parser.add_argument('claim', help='snake_case; also the result id')
     claim_parser.set_defaults(run=_cmd_new_claim)
 
+    challenge_parser = commands.add_parser(
+        'new-challenge', help='scaffold a challenge of an open question')
+    challenge_parser.add_argument('domain')
+    challenge_parser.add_argument('question', help='the question\'s id')
+    challenge_parser.add_argument('--kind',
+                                  choices=challenges.KINDS,
+                                  default=challenges.BOUND)
+    challenge_parser.add_argument(
+        '--type',
+        choices=challenges.VALUE_TYPES,
+        default=challenges.VALUE_TYPES[0],
+        help='for a bound: the type of a solution\'s value (default: '
+        f'{challenges.VALUE_TYPES[0]})')
+    challenge_parser.set_defaults(run=_cmd_new_challenge)
+
     commands.add_parser('levels',
                         help='show review levels').set_defaults(run=_cmd_levels)
 
     seal_parser = commands.add_parser('seal',
                                       help='seal a unit after an agent review')
-    seal_parser.add_argument('unit', help='<domain> or <domain>:<claim>')
+    seal_parser.add_argument(
+        'unit', help='<domain>, <domain>:<claim> or <domain>@<question>')
     seal_parser.add_argument('--review-run',
                              required=True,
                              help='id of the completed review run')

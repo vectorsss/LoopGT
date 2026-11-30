@@ -11,8 +11,10 @@ it to ``FROZEN``, or an agent reviews it and ``seal`` seals it.
 ``new_claim`` writes a claim of a domain from ``templates/claim``: its
 ``claims/<claim>.json``, its statement file ``Claims/<Claim>.lean`` and its
 proof module ``Claims/<Claim>/Proof.lean``, with every name in the claim's
-namespace (``claim_namespace``). ``docs/domain_packs.md`` describes the
-layout.
+namespace (``claim_namespace``). ``new_challenge`` writes a challenge of an
+open question from ``templates/challenge``: its ``challenges/<question>.json``
+and its Lean file ``Challenges/<Question>.lean`` (``challenges``).
+``docs/domain_packs.md`` describes the layout.
 
 The templates are package data, next to this module
 (``loopgt/records/templates``), so that the scaffold works from
@@ -22,8 +24,10 @@ an installed package too.
 import json
 import pathlib
 
+from loopgt.core import challenges
 from loopgt.core import domains
 from loopgt.core import paths
+from loopgt.records import questions
 
 TEMPLATES = pathlib.Path(__file__).resolve().parent / 'templates'
 _NAME_PLACEHOLDER = '__NAME__'
@@ -185,3 +189,91 @@ def new_claim(root: pathlib.Path, domain_name: str,
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding='utf-8')
     return list(files)
+
+
+def _challenge_json(question: str, kind: str, value_type: str) -> str:
+    """The JSON file of a new challenge, with its baselines left empty."""
+    record: dict = {'question': question, 'kind': kind}
+    if kind == challenges.BOUND:
+        for side in challenges.SIDES:
+            record[side] = {
+                'predicate': challenges.PREDICATES[side][0],
+                'type': value_type,
+                'baseline': '',
+            }
+    return json.dumps(record, indent=2, ensure_ascii=False) + '\n'
+
+
+def new_challenge(
+        root: pathlib.Path,
+        domain_name: str,
+        question: str,
+        kind: str = challenges.BOUND,
+        value_type: str = challenges.VALUE_TYPES[0]) -> list[pathlib.Path]:
+    """Creates a draft challenge of an open question.
+
+    Args:
+        root: Repository root.
+        domain_name: The question's domain.
+        question: The question's id, open in the domain's register.
+        kind: ``bound`` or ``conjecture``.
+        value_type: For a bound, the type of a solution's value.
+
+    Returns:
+        The files that were written: the JSON file, whose baselines are
+        empty until the drafter cites them, and the Lean file, whose
+        definitions are ``sorry``.
+
+    Raises:
+        domains.DomainError: If the domain does not load, the question is not
+            open in its register, an argument is not one of its choices, or
+            a file of the challenge already exists.
+    """
+    domain = domains.load(root, domain_name)
+    if kind not in challenges.KINDS:
+        raise domains.DomainError(
+            f'"{kind}" is not a kind: use {" or ".join(challenges.KINDS)}')
+    if value_type not in challenges.VALUE_TYPES:
+        raise domains.DomainError(f'"{value_type}" is not a type: use one of '
+                                  f'{", ".join(challenges.VALUE_TYPES)}')
+    try:
+        record = questions.load(root, domain_name).get(question)
+    except questions.QuestionsError as error:
+        raise domains.DomainError(
+            f'{questions.path(domain_name)}: {error}') from error
+    if record is None or record.get('status') != questions.OPEN:
+        raise domains.DomainError(f'"{question}" is not an open question in '
+                                  f'{questions.path(domain_name)}')
+    files = {
+        root / challenges.json_file(domain_name, question):
+            _challenge_json(question, kind, value_type),
+        root / challenges.lean_file(domain, question):
+            _challenge_lean(domain, question, kind, value_type),
+    }
+    existing = [
+        path.relative_to(root).as_posix() for path in files if path.exists()
+    ]
+    if existing:
+        raise domains.DomainError(
+            f'Challenge "{question}" already exists: {", ".join(existing)}')
+    for path, text in files.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding='utf-8')
+    return list(files)
+
+
+def _challenge_lean(domain: domains.Domain, question: str, kind: str,
+                    value_type: str) -> str:
+    """The Lean file of a new challenge."""
+    template = 'Bound.lean' if kind == challenges.BOUND else 'Conjecture.lean'
+    text = (TEMPLATES / 'challenge' / template).read_text(encoding='utf-8')
+    values = {
+        '__DOMAIN_MODULE__': domain.lean_module,
+        '__NAMESPACE__': challenges.namespace(domain.name, question),
+        '__QUESTION__': question,
+        '__DOMAIN__': domain.name,
+        '__TYPE__': value_type,
+    }
+    for placeholder, value in values.items():
+        text = text.replace(placeholder, value)
+    return text

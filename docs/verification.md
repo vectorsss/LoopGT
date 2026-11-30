@@ -72,6 +72,10 @@ report it, and the ledger caps the status of `agent`-level results.
 *   The program prints one line, `loopgt-audit: ` and a JSON report. The
     audit reads that line and nothing else, and a second such line fails
     the target.
+*   The audit of a domain also builds the module of each of its challenges
+    (`docs/domain_packs.md`, "Challenges"), which nothing else imports, and
+    reports one that does not build as `build_failed`, under the module's
+    name.
 
 Statuses: `proved`, `sorry`, `forbidden_axioms`, `statement_mismatch`,
 `build_failed`.

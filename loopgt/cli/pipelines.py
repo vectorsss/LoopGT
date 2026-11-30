@@ -1,7 +1,7 @@
-"""The unattended commands: ``auto-setup``, ``auto-research``,
-``blind-review``, ``calibrate``, ``seal-claim``, ``redeliver`` and
-``record-runs``. The operator runs them, never an agent from inside
-its run (``docs/agents.md``).
+"""The unattended commands: ``auto-setup``, ``auto-challenge``,
+``auto-research``, ``blind-review``, ``calibrate``, ``seal-claim``,
+``redeliver`` and ``record-runs``. The operator runs them, never an agent
+from inside its run (``docs/agents.md``).
 """
 
 import argparse
@@ -11,8 +11,10 @@ import pathlib
 import sys
 
 from loopgt.cli import common
+from loopgt.core import challenges
 from loopgt.pipelines import blind_review
 from loopgt.pipelines import calibration
+from loopgt.pipelines import challenge
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import redelivery
@@ -44,6 +46,52 @@ def _cmd_auto_setup(args: argparse.Namespace, root: pathlib.Path) -> int:
             'left as a draft; run auto-setup again to continue.',
             file=sys.stderr)
     return 0 if outcome.sealed else 1
+
+
+def _cmd_auto_challenge(args: argparse.Namespace, root: pathlib.Path) -> int:
+    outcome = challenge.auto_challenge(
+        root, args.domain, args.question,
+        challenge.ChallengeOptions(max_rounds=args.max_rounds,
+                                   kind=args.kind,
+                                   permission=common.permission_flag(args),
+                                   skip_build=args.skip_build,
+                                   allow_unlocked=args.allow_unlocked,
+                                   deliver=args.deliver,
+                                   bot=args.bot))
+    print(json.dumps(dataclasses.asdict(outcome), indent=2))
+    if not outcome.sealed:
+        print(stall.render(f'{args.domain}@{args.question}',
+                           outcome.review_rounds),
+              file=sys.stderr)
+        print(
+            f'NOT SEALED after {outcome.rounds} round(s). The challenge is '
+            'left as a draft; run auto-challenge again to continue.',
+            file=sys.stderr)
+    return 0 if outcome.sealed else 1
+
+
+def _add_challenge_command(commands) -> None:
+    """Adds ``auto-challenge``."""
+    challenge_parser = commands.add_parser(
+        'auto-challenge',
+        help='draft, review and seal the challenge of an open question '
+        'unattended')
+    challenge_parser.add_argument('domain')
+    challenge_parser.add_argument('question', help='the question\'s id')
+    challenge_parser.add_argument(
+        '--kind',
+        choices=challenges.KINDS,
+        default=challenges.BOUND,
+        help='the kind of a new challenge (default: bound)')
+    challenge_parser.add_argument('--max-rounds',
+                                  type=int,
+                                  default=challenge.DEFAULT_MAX_ROUNDS)
+    challenge_parser.add_argument('--skip-build', action='store_true')
+    common.add_pipeline_flags(
+        challenge_parser, 'commit: commit the draft and then the seal, on a '
+        'seal/ branch when on main', 'the agents act on GitHub as the bot; '
+        'the draft and the seal are still committed and delivered as you')
+    challenge_parser.set_defaults(run=_cmd_auto_challenge)
 
 
 def _survey(args: argparse.Namespace, root: pathlib.Path) -> int:
@@ -310,6 +358,7 @@ def add_commands(commands) -> None:
         'the revision and the seal are still committed and delivered as you')
     auto_parser.set_defaults(run=_cmd_auto_setup)
 
+    _add_challenge_command(commands)
     _add_research_command(commands)
     _add_blind_review_command(commands)
 

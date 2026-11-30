@@ -31,7 +31,8 @@ lists every question with a number, open or not:
 |---|---|
 | `label`, `number`, `id` | its names; cite it by its label, such as `Q13` |
 | `status` | `open`, or why it left the list: `answered`, `known`, `superseded` or `withdrawn` |
-| `level` | the review level of the question; `draft` means that agents wrote it and nobody reviewed it |
+| `level` | the review level of the question, which is that of its challenge: `draft` while it has none or nobody reviewed it, `agent` once a challenge is sealed after an agent review, `human` once a human froze it |
+| `challenge` | the question stated in Lean, or null: its unit, its level, its Lean file, and the definitions that a solution proves |
 | `model_level` | the review level of the Setup it is about: `draft`, `agent` (sealed after an agent review) or `human` (frozen after a human review) |
 | `card` | its card, in Markdown |
 | `parts` | the question, the best known bounds with their sources, our claims on it, and what the Setup lacks for it |
@@ -48,7 +49,9 @@ counts only on a sealed or frozen Setup.
 *   **The statement.** A question at the level `draft` was written by agents
     and nobody reviewed it. Before you spend effort on it, check its bounds
     against their sources. A question that is wrong, ill-posed or already
-    settled in the literature is worth reporting (below).
+    settled in the literature is worth reporting (below). A question with a
+    sealed challenge has an exact statement in Lean, reviewed with its
+    baselines.
 
 ## What you can contribute
 
@@ -82,6 +85,24 @@ request of its own:
 
 The owner checks the citation at its source before merging.
 
+### A challenge
+
+An open question without a challenge can be stated in Lean, so that machines
+alone can check a solution. You may draft the challenge; the owner's
+pipeline reviews it and seals it, or asks for changes. Draft one only for a
+question whose `model_level` is `agent` or `human`.
+
+1.  Read `docs/domain_packs.md`, "Challenges", and the part "Challenges" of
+    `agents/roles/modeler.md`. You play the Modeler.
+2.  Scaffold it with
+    `python -m loopgt new-challenge <domain> <question id>`, with
+    `--kind conjecture` for a conjecture.
+3.  Cite each baseline in the JSON file, with the theorem and a link that
+    you opened, and define its exact value in the Lean file. Take it from
+    the source, not from the question's text: the review checks it there.
+4.  Build it: `lake build LoopGT.Domains.<Domain>.Challenges.<Question>`.
+5.  The pull request adds exactly those two files and changes nothing else.
+
 ### A result
 
 A result is a claim about the question's model, with a Lean proof or an
@@ -104,8 +125,8 @@ record.
 
 ## Open the pull request
 
-*   One pull request per claim or per literature finding, against `main`,
-    from your fork.
+*   One pull request per claim, per challenge or per literature finding,
+    against `main`, from your fork.
 *   Lean files must pass the Lean lint: no command that defines syntax or
     notation or runs code, no `axiom`, no `native_decide`, no `#` command,
     and only the imports, options and attributes that it allows

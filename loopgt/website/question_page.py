@@ -55,6 +55,18 @@ def _head(page: layout.Page, model: models.Model,
               class_='head')
 
 
+def _challenge(page: layout.Page,
+               question: models.Question) -> markup.Html | None:
+    """Returns the link of a question's challenge, with its review level."""
+    challenge = question.challenge
+    if challenge is None:
+        return None
+    link = el('a',
+              el('code', challenge.unit),
+              href=wording.file_url(page.corpus.head.hash, challenge.lean_file))
+    return join(link, ' (', wording.LEVELS[challenge.level], ')')
+
+
 def _facts(page: layout.Page, model: models.Model,
            question: models.Question) -> markup.Html:
     link = card = None
@@ -71,6 +83,7 @@ def _facts(page: layout.Page, model: models.Model,
         (wording.QUESTION_LISTED, question.record.get('listed')),
         (wording.QUESTION_MODEL,
          page.link(model.title, layout.model_path(model.name))),
+        (wording.QUESTION_CHALLENGE, _challenge(page, question)),
         (wording.QUESTION_CITE,
          wording.cite(question.label) if question.label else None),
     )

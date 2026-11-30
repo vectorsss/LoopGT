@@ -224,6 +224,85 @@ class SealTest(SealTestCase):
             seal.unseal(self.root, 'toy')
 
 
+class ChallengeSealTest(SealTestCase):
+    """Challenge units: their names, files, levels and seals."""
+
+    _UNIT = 'toy@worst_ratio'
+
+    def test_parse_unit_reads_a_challenge(self):
+        unit = seal.parse_unit(self._UNIT)
+        self.assertEqual((unit.kind, unit.domain, unit.question, unit.claim),
+                         (seal.CHALLENGE, 'toy', 'worst_ratio', None))
+        self.assertEqual(unit.reviewer_role, seal.SETUP_REVIEWER_ROLE)
+        self.assertEqual(seal.review_file(unit),
+                         'domains/toy/challenges/worst_ratio_review_agent.md')
+        for name in ('toy@', '@q', 'toy@Q', 'toy@q:x', 'Toy@q'):
+            with self.subTest(name=name):
+                with self.assertRaises(seal.SealError):
+                    seal.parse_unit(name)
+
+    def test_seal_a_challenge_on_a_sealed_setup(self):
+        files = fake_repo.write_challenge(self.root)
+        self.assertEqual(seal.level(self.root, self._UNIT), seal.DRAFT)
+        with self.assertRaisesRegex(seal.SealError, 'still a draft'):
+            self._seal(self._UNIT)
+        self._seal()
+        builds = []
+
+        def build(command, cwd):
+            del cwd  # Unused.
+            builds.append(command[-1])
+            return 0, ''
+
+        entry = self._seal(self._UNIT, runner=build)
+        self.assertEqual(entry['kind'], seal.CHALLENGE)
+        self.assertEqual(sorted(entry['files']), sorted(files))
+        self.assertEqual(entry['review']['file'],
+                         'domains/toy/challenges/worst_ratio_review_agent.md')
+        self.assertEqual(
+            builds,
+            ['LoopGT.Domains.Toy', 'LoopGT.Domains.Toy.Challenges.WorstRatio'])
+        self.assertEqual(seal.level(self.root, self._UNIT), seal.AGENT)
+        self.assertEqual(freeze.check(self.root), [])
+
+    def test_seal_refuses_a_malformed_challenge(self):
+        self._seal()
+        record = fake_repo.challenge_record()
+        record['lower']['baseline'] = 'no link'
+        fake_repo.write_challenge(self.root, record=record)
+        with self.assertRaisesRegex(seal.SealError, 'baseline'):
+            self._seal(self._UNIT)
+
+    def test_seal_refuses_a_challenge_that_does_not_build(self):
+        self._seal()
+        fake_repo.write_challenge(self.root)
+
+        def build(command, cwd):
+            del cwd  # Unused.
+            return (1, 'error') if 'Challenges' in command[-1] else (0, '')
+
+        with self.assertRaisesRegex(seal.SealError, 'Challenges.WorstRatio'):
+            self._seal(self._UNIT, runner=build)
+
+    def test_a_claim_that_imports_a_challenge_takes_its_level(self):
+        self._seal()
+        fake_repo.write_challenge(self.root)
+        fake_repo.write_claim(self.root)
+        statement = (self.root /
+                     'lean/LoopGT/Domains/Toy/Claims/BetterBound.lean')
+        statement.write_text(
+            'module\n\npublic import LoopGT.Domains.Toy.Challenges.WorstRatio\n'
+            '\ndef Stmt_claim : Prop := True\n')
+        self._seal('toy:better_bound')
+        levels = seal.statement_levels(self.root, 'toy', 'better_bound')
+        self.assertEqual(levels[self._UNIT], seal.DRAFT)
+        self.assertEqual(seal.result_level(self.root, 'toy', 'better_bound'),
+                         seal.DRAFT)
+        self._seal(self._UNIT)
+        self.assertEqual(seal.result_level(self.root, 'toy', 'better_bound'),
+                         seal.AGENT)
+
+
 class SealedProtectionTest(SealTestCase):
     """Sealed files are protected like frozen files."""
 

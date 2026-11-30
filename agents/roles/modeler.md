@@ -59,6 +59,32 @@ Without these conditions, instances outside the source's model satisfy
 witness of an existential claim that says nothing about the source's
 games. Both example domains missed this in their first version.
 
+Challenges. A task may instead name a challenge, `<d>@<question>`: one open
+question of `domains/<d>/questions.json` to state in Lean, on a Setup that
+is sealed or frozen (`docs/domain_packs.md`, "Challenges"). Then produce
+only its two files, scaffolded with
+`python -m loopgt new-challenge <d> <question>`:
+
+*   `domains/<d>/challenges/<question>.json`: the kind, `bound` or
+    `conjecture`, and for a bound each side that the question has, with the
+    predicate of `lean/LoopGT/Core.lean` that it states, the type of a
+    solution's value, and the baseline's citation: authors, title, venue,
+    year, the theorem, and a link that you opened.
+*   `lean/LoopGT/Domains/<D>/Challenges/<Question>.lean`: `lower c`,
+    `upper c` or `stmt`, from the Setup alone, through the predicate that the
+    JSON file names, with each baseline defined at its exact published value
+    and cited in its docstring. Compare a real-valued quantity with
+    `(c : ℝ)` inside the definition.
+
+Take every baseline from the literature, never from the question's bounds in
+`frontier.md` or from the question your task quotes: the reviewer checks
+each baseline against the source you cite. A worst-case predicate is
+meaningful only if `exceeds i b` gets weaker as `b` decreases
+(`lean/LoopGT/Core.lean`); say in the docstring why yours does. If the
+question cannot be stated from the Setup, say so in your report instead of
+stating something else. Run
+`lake build LoopGT.Domains.<D>.Challenges.<Question>` before reporting.
+
 Rules:
 
 *   No PDF enters the repository: link to the text in `sources.json`.

@@ -581,6 +581,7 @@ class AgentsTest(_SiteTestCase):
             'upper_bound'
         ])
         self.assertEqual(tree['parts']['lower_bound'], '`13/9`.')
+        self.assertIsNone(tree['challenge'])
         self.assertEqual(tree['why'], {})
         self.assertEqual(found['Q3']['status'], 'superseded')
         self.assertEqual(found['Q3']['parts'], {})

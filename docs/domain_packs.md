@@ -21,6 +21,8 @@ domains/<name>/
   runs.json            the agent runs that made the model; only pipelines
                        write it (docs/agents.md, "Records of runs")
   claims/<claim>.json  one research statement per file: theorem, statement
+  challenges/<question>.json
+                       one open question stated in Lean, per file
   checkers.py          only if asked: certificate checkers (CHECKERS dict)
   fixtures/valid/      with checkers: certificates they must accept
   fixtures/forged/     with checkers: certificates they must reject
@@ -31,6 +33,8 @@ lean/LoopGT/Domains/<Name>/Statements.lean Stmt_* targets
 lean/LoopGT/Domains/<Name>/Proofs.lean     agent-editable proofs
 lean/LoopGT/Domains/<Name>/Claims/<Claim>.lean  definitions of one claim
 lean/LoopGT/Domains/<Name>/Claims/<Claim>/      its proof and lemmas
+lean/LoopGT/Domains/<Name>/Challenges/<Question>.lean
+                                           definitions of one challenge
 ```
 
 `<name>` is `snake_case` and `<Name>` is its `UpperCamelCase` form.
@@ -119,6 +123,82 @@ adds names its theorem and statement in the claim's namespace
 The claim name is also the result id, so `results/<claim>/` holds its
 record, its source records (`docs/source_records.md`), its review and its
 summary.
+
+## Challenges
+
+A *challenge* states one open question of the register in Lean, so that
+anyone can solve it and machines alone can check the solution. It is a unit
+of its own, `<name>@<question>`, reviewed and sealed after the Setup
+(`docs/review_modes.md`, "Challenge"):
+
+```
+domains/<name>/challenges/<question>.json
+lean/LoopGT/Domains/<Name>/Challenges/<Question>.lean
+```
+
+`<question>` is the question's id in `questions.json`, and `<Question>` its
+`UpperCamelCase` form. `python -m loopgt new-challenge <name> <question>`
+writes both, for an open question, with `--kind conjecture` for a
+conjecture and `--type Int` or `--type Nat` for a bound whose values are not
+rational.
+
+The JSON file says what the challenge asks:
+
+```json
+{
+  "question": "worst_case_ratio",
+  "kind": "bound",
+  "lower": {
+    "predicate": "RaisesLowerBoundInLimit",
+    "type": "Rat",
+    "baseline": "<authors>, <title>, <venue> <year>, Theorem <n>, https://doi.org/<doi>"
+  }
+}
+```
+
+*   `kind`: `bound`, with a `lower` side, an `upper` side or both, or
+    `conjecture`, with neither.
+*   A side's `predicate` is the predicate of `lean/LoopGT/Core.lean` that
+    its definition states: `RaisesLowerBound` or `RaisesLowerBoundInLimit`
+    for `lower`, `LowersUpperBound` for `upper`. Its `type` is the type of
+    a solution's value: `Rat`, `Int` or `Nat`.
+*   A side's `baseline` cites the published bound that a solution must
+    beat, with the theorem and a link: a DOI, an arXiv id or a web address.
+    It comes from the literature, never from the question's bounds in
+    `frontier.md`. The value itself is defined only in the Lean file, so a
+    baseline need not be rational.
+
+The Lean file defines what a solution proves, from the Setup alone, in the
+namespace `LoopGT.<Name>.Challenges.<Question>`:
+
+*   for a bound, `lower (c : Rat) : Prop`, which says that `c` is a lower
+    bound above the baseline, through the side's predicate, and
+    `upper (c : Rat) : Prop` likewise; a real-valued quantity is compared
+    with `(c : ℝ)` inside the definition, so that the value stays exact;
+*   for a conjecture, `stmt : Prop`.
+
+```lean
+/-- The published lower bound on the worst case: <authors> (<year>),
+Theorem <n>. -/
+def lowerBaseline : ℝ := 3 / 2
+
+/-- `c` is a lower bound above `lowerBaseline` on the worst case of the
+ratio, over the valid instances. -/
+def lower (c : Rat) : Prop :=
+  LoopGT.RaisesLowerBoundInLimit family (fun _ => True) exceedsRatio (c : ℝ)
+    lowerBaseline
+```
+
+The domain's module does not import the file, so a draft that does not
+build breaks nothing else; the audit builds it on its own and reports it
+as `build_failed` if it does not build (`docs/verification.md`). Like a
+claim's statement file, it imports only what no later change can alter:
+the Setup, the Core and libraries.
+
+Anyone may draft a challenge, in a pull request of its own that adds
+exactly these two files for an open question on a sealed or frozen Setup
+(`docs/ci.md`, "Result review"). The draft stays at the level `draft` until
+the owner's pipeline, `auto-challenge`, has it reviewed and seals it.
 
 ## Life cycle
 
