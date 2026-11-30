@@ -23,6 +23,7 @@ whole instruction set for the role, whichever agent plays it.
 | Prover | `agents/roles/prover.md` | closes one named `sorry` | change statements |
 | Reviewer | `agents/roles/reviewer.md` | independent literature search, then falsification | read the Researcher's notes before its own search |
 | Setup Reviewer | `agents/roles/setup_reviewer.md` | compares a Setup with its source, definition by definition | edit the Setup it reviews |
+| Solver | `agents/roles/solver.md` | proves a better bound on a sealed challenge, or settles its conjecture, as a solution | change a file of the solution but its proof |
 | Verifier | not an LLM | `python -m loopgt audit`, `verify`, `selftest`, `freeze check` | |
 
 Play one role per session. To start a role in a separate process, with any
@@ -75,7 +76,10 @@ See `docs/agents.md` for backends, models and endpoints.
     unit of its own (`domains/<d>/challenges/<question>.json` and
     `Challenges/<Question>.lean`, `python -m loopgt new-challenge`), drafted
     by the Modeler and sealed only by the owner's pipeline,
-    `auto-challenge`.
+    `auto-challenge`. A solution of a sealed or frozen challenge
+    (`python -m loopgt new-solution`) is a claim generated from it, so it
+    needs no review: after its merge, `seal-solutions` seals it once the
+    audit proves it, and it is `verified`.
 5.  No new `axiom`, no `native_decide`, no `sorry` in a submitted result.
     Published theorems you want to rely on go through `registry/` (human
     approval).
@@ -102,6 +106,7 @@ python -m loopgt status                                    # validate and list t
 python -m loopgt new-domain <name>                         # scaffold a domain pack
 python -m loopgt new-claim <d> <id>                        # scaffold a claim and its proof
 python -m loopgt new-challenge <d> <question>              # scaffold the challenge of a question
+python -m loopgt new-solution <question> ...               # scaffold a solution of a challenge
 python -m loopgt backends                                  # list agent backends
 python -m loopgt run --role <role> ...                     # start a role in a new process
 python -m loopgt levels                                    # review level of each unit
@@ -111,11 +116,12 @@ python -m loopgt calibrate [<d>...]                        # unattended calibrat
 python -m loopgt auto-research <d>                         # unattended research rounds
 python -m loopgt blind-review <id>                         # second review, not recorded
 python -m loopgt seal-claim <id>                           # seal an approved claim after its merge
+python -m loopgt seal-solutions                            # seal merged solutions the audit proves
 python -m loopgt redeliver <branch>                        # rebase onto main, audit, force-push
 python -m loopgt record-runs <unit> <run>...               # record runs made by hand
 ```
 
-The last eight start agents, seal, force-push or record runs, so the
+The last nine start agents, seal, force-push or record runs, so the
 operator runs them, never an agent from inside its run (`docs/agents.md`).
 
 Lean: run every `lake` command at the repository root, for example
@@ -154,7 +160,10 @@ it is acceptable (`docs/ci.md`).
 *   A pull request that adds or changes a result contains its review in a
     later commit: `results/<id>/review.md`, ending with a `SIGNIFICANCE:`
     line and then a `VERDICT:` line. Keep the history linear; rebase, do
-    not merge.
+    not merge. A solution is the exception: its pull request adds one
+    solution and nothing else, in any number of commits, with no review,
+    and the files that `new-solution` wrote unchanged but the proof
+    (`docs/ci.md`, "Solutions").
 *   From an agent, a claim keeps one branch and one pull request through
     all of its review rounds, at most five. Each round is two commits: the
     research, with no review file, then its review, with nothing but

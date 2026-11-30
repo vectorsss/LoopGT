@@ -15,15 +15,20 @@ by its fixed form:
     questions that left the list (``questions``).
 
 A question's review level is that of its challenge, the question stated in
-Lean (``challenges``), and ``draft`` while it has none.
+Lean (``challenges``), and ``draft`` while it has none. A challenge's history
+of bounds lists its baselines, then each solution of it that is verified
+(``solutions``), with the day of its seal.
 """
 
+from collections.abc import Callable
 import dataclasses
+import json
 import pathlib
 import re
 
 from loopgt.core import challenges
 from loopgt.core import domains
+from loopgt.core import freeze
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.records import frontier
@@ -85,6 +90,39 @@ class FindingKind:
     findings: tuple[Finding, ...]
 
 
+# The statuses of a solution that the history of bounds shows.
+_SHOWN = frozenset({'verified', 'approved', 'accepted'})
+
+
+@dataclasses.dataclass(frozen=True)
+class Bound:
+    """A step of a challenge's history of bounds.
+
+    A baseline has a citation; a solution has a result.
+
+    Attributes:
+        side: ``lower`` or ``upper``, or for a solution of a conjecture
+            ``proof`` or ``refutation``.
+        value: A solution's value, as written; '' otherwise.
+        citation: A baseline's citation; '' for a solution.
+        result_id: A solution's result; '' for a baseline.
+        day: The day a solution was sealed, ``YYYY-MM-DD``; '' otherwise.
+        trust_level: A solution's trust level.
+        author: Who added a solution's record, as git says.
+        agent: The agent its contributor declares.
+        model: The model its contributor declares.
+    """
+    side: str
+    value: str = ''
+    citation: str = ''
+    result_id: str = ''
+    day: str = ''
+    trust_level: str = ''
+    author: str = ''
+    agent: str = ''
+    model: str = ''
+
+
 @dataclasses.dataclass(frozen=True)
 class Challenge:
     """The challenge of a question: the question stated in Lean.
@@ -98,6 +136,7 @@ class Challenge:
             have its form.
         sides: For a bound, each side's predicate, value type and baseline.
         definitions: The full names of what a solution proves.
+        history: Its baselines, then its verified solutions, oldest first.
     """
     unit: str
     level: str
@@ -106,6 +145,7 @@ class Challenge:
     kind: str = ''
     sides: dict[str, challenges.Side] = dataclasses.field(default_factory=dict)
     definitions: tuple[str, ...] = ()
+    history: tuple[Bound, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -312,8 +352,48 @@ def retired(register: dict[str, dict]) -> tuple[Question, ...]:
         if record.get('status') != register_lib.OPEN)
 
 
-def _challenge(root: pathlib.Path, domain: domains.Domain,
-               question: str) -> Challenge:
+def _solved(root: pathlib.Path, unit: str,
+            author: Callable[[str], str]) -> list[Bound]:
+    """Returns the verified solutions of a challenge, oldest first."""
+    try:
+        seals = freeze.read_seals(root)
+    except ValueError:
+        seals = {}
+    found = []
+    for file in sorted((root / paths.RESULTS_DIR).glob('*/result.json')):
+        try:
+            record = json.loads(file.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        solves = record.get('solves') if isinstance(record, dict) else None
+        if (not isinstance(solves, dict) or solves.get('challenge') != unit or
+                record.get('status') not in _SHOWN):
+            continue
+        declared = record.get('declared')
+        declared = declared if isinstance(declared, dict) else {}
+        entry = seals.get(f'{record.get("domain")}:{record.get("id")}') or {}
+        found.append(
+            Bound(side=str(solves.get('side')),
+                  value=str(solves.get('value') or ''),
+                  result_id=str(record.get('id')),
+                  day=str(entry.get('sealed_at', ''))[:10],
+                  trust_level=str(record.get('trust_level', '')),
+                  author=author(file.relative_to(root).as_posix()),
+                  agent=str(declared.get('agent', '')),
+                  model=str(declared.get('model', ''))))
+    return sorted(found, key=lambda bound: (bound.day, bound.result_id))
+
+
+def _no_author(file: str) -> str:
+    """Names nobody: the author of files when no history is at hand."""
+    del file  # Unused.
+    return ''
+
+
+def _challenge(root: pathlib.Path,
+               domain: domains.Domain,
+               question: str,
+               author: Callable[[str], str] = _no_author) -> Challenge:
     """Reads the challenge of a question, which has its JSON file."""
     unit = f'{domain.name}@{question}'
     found = Challenge(unit=unit,
@@ -324,22 +404,31 @@ def _challenge(root: pathlib.Path, domain: domains.Domain,
         parsed = challenges.load(root, domain.name, question)
     except challenges.ChallengeError:
         return found
-    return dataclasses.replace(found,
-                               kind=parsed.kind,
-                               sides=parsed.sides,
-                               definitions=tuple(
-                                   f'{found.namespace}.{name}'
-                                   for name in challenges.definitions(parsed)))
+    baselines = [
+        Bound(side=side, citation=side_found.baseline)
+        for side, side_found in parsed.sides.items()
+    ]
+    return dataclasses.replace(
+        found,
+        kind=parsed.kind,
+        sides=parsed.sides,
+        definitions=tuple(f'{found.namespace}.{name}'
+                          for name in challenges.definitions(parsed)),
+        history=tuple(baselines + _solved(root, unit, author)))
 
 
-def with_challenges(root: pathlib.Path, domain: domains.Domain,
-                    found: tuple[Question, ...]) -> tuple[Question, ...]:
+def with_challenges(
+        root: pathlib.Path,
+        domain: domains.Domain,
+        found: tuple[Question, ...],
+        author: Callable[[str], str] = _no_author) -> tuple[Question, ...]:
     """Gives each question with a challenge its challenge.
 
     Args:
         root: The repository root.
         domain: The questions' domain.
         found: The questions.
+        author: Returns who added a file of the repository, or ''.
 
     Returns:
         The questions, each with the challenge of its id if the domain has
@@ -347,9 +436,11 @@ def with_challenges(root: pathlib.Path, domain: domains.Domain,
     """
     ids = set(challenges.ids(domain.path))
     return tuple(
-        dataclasses.replace(
-            question, challenge=_challenge(root, domain, question.question_id)
-        ) if question.question_id in ids else question for question in found)
+        dataclasses.replace(question,
+                            challenge=_challenge(root, domain, question.
+                                                 question_id, author)
+                           ) if question.question_id in ids else question
+        for question in found)
 
 
 def _dedent(content: str) -> str:
@@ -363,12 +454,16 @@ def _read(root: pathlib.Path, name: str, file: str) -> str:
     return found.read_text(encoding='utf-8') if found.is_file() else ''
 
 
-def load(root: pathlib.Path, name: str) -> Model:
+def load(root: pathlib.Path,
+         name: str,
+         author: Callable[[str], str] = _no_author) -> Model:
     """Reads a model.
 
     Args:
         root: The repository root.
         name: The domain's name.
+        author: Returns who added a file of the repository, or ''; the
+            history of a challenge's bounds names who added each solution.
 
     Returns:
         The model. Its entries have no age yet.
@@ -406,9 +501,10 @@ def load(root: pathlib.Path, name: str) -> Model:
                  lean_dir=domain.lean_dir,
                  targets=tuple(targets),
                  kinds=parse_findings(_read(root, name, ledger.FINDINGS_NAME)),
-                 questions=with_challenges(root, domain, questions),
+                 questions=with_challenges(root, domain, questions, author),
                  about=about,
                  entries=tuple(entries),
                  runs=unit_runs.readable(
                      unit_runs.path(root, f'{paths.DOMAINS_DIR}/{name}')),
-                 retired=with_challenges(root, domain, retired(register)))
+                 retired=with_challenges(root, domain, retired(register),
+                                         author))

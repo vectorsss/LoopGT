@@ -60,6 +60,24 @@ revision (``freeze.check_against_ref``).
 A seal does not say that the Setup matches the source. Only a human review
 says that. It says that an independent agent approved exactly these bytes
 and that they cannot change afterwards.
+
+Derived seals
+=============
+
+A solution (``solutions``) is a claim whose statement is generated from a
+sealed or frozen challenge: it says nothing that the challenge's review has
+not seen. ``seal_derived`` seals one without a review run, and with no LLM,
+after conditions 1 and 2 above and these:
+
+*   the claim's files are exactly what ``solutions.files`` writes for it, and
+    its challenge, in the same domain, is sealed or frozen;
+*   the audit proves its theorem from the three standard axioms alone, on a
+    tree that holds the same files of the claim, its proof's folder
+    included.
+
+Its entry in ``sealed.lock`` has no ``review``; it records the challenge,
+the side, the value, the theorem and its axioms under ``derived``. The
+level of the claim is ``agent``, like that of any seal.
 """
 
 import dataclasses
@@ -74,6 +92,7 @@ from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import lean_audit
 from loopgt.core import paths
+from loopgt.core import solutions
 
 SETUP = 'setup'
 CLAIM = 'claim'
@@ -590,6 +609,100 @@ def seal(root: pathlib.Path,
             'endpoint': record.get('endpoint'),
             'file': review_file(unit),
             'sha256': freeze.digest(review_path),
+        },
+    }
+    units = _read_units(root)
+    units[unit.name] = entry
+    _write_units(root, units)
+    return entry
+
+
+def _claim_tree(root: pathlib.Path, unit: Unit) -> dict[str, str | None]:
+    """Hashes a claim's files and the files of its proof's folder."""
+    domain = domains.load(root, unit.domain)
+    folder = f'{domain.lean_dir}/Claims/{camel_case(unit.claim)}/'
+    found = hashes(root, unit)
+    found.update({
+        name: freeze.digest(root / name)
+        for name in freeze.expand_entries(root, [folder])
+    })
+    return found
+
+
+def seal_derived(root: pathlib.Path,
+                 unit_name: str,
+                 runner: lean_audit.Runner = lean_audit.run_subprocess,
+                 audit_root: pathlib.Path | None = None) -> dict:
+    """Seals a solution without a review. Contains no LLM.
+
+    Args:
+        root: Repository root, whose ``sealed.lock`` gets the seal.
+        unit_name: ``<domain>:<claim>``, a solution.
+        runner: Command runner for the audit; tests replace it with a fake.
+        audit_root: Where the audit runs, for example a fresh work tree of
+            the same commit; defaults to ``root``. It must hold the same files
+            of the claim, its proof's folder included.
+
+    Returns:
+        The entry written to ``sealed.lock``.
+
+    Raises:
+        SealError: If a condition of the module docstring, "Derived seals",
+            fails. Nothing is written in that case.
+        domains.DomainError: If the unit's domain cannot be loaded.
+    """
+    unit = parse_unit(unit_name)
+    if unit.kind != CLAIM:
+        raise SealError(f'{unit.name} is not a claim: only a solution is '
+                        'sealed without a review')
+    _require_sealable(root, unit)
+    problems = solutions.check(root, unit.domain, unit.claim)
+    if problems:
+        raise SealError(f'{unit.name}: ' + '; '.join(problems))
+    solution = solutions.load(root, unit.domain, unit.claim)
+    if level(root, solution.challenge) == DRAFT:
+        raise SealError(f'{unit.name}: the challenge {solution.challenge} is '
+                        'still a draft. Seal or freeze it first')
+    audit_root = root if audit_root is None else audit_root
+    if _claim_tree(audit_root, unit) != _claim_tree(root, unit):
+        raise SealError(f'{unit.name}: the tree of the audit holds other files '
+                        'of the claim than the repository')
+    theorem = (f'{solutions.namespace(unit.domain, unit.claim)}.'
+               f'{solutions.THEOREM}')
+    try:
+        results = lean_audit.audit(audit_root,
+                                   domains.load(audit_root, unit.domain),
+                                   only=theorem,
+                                   runner=runner)
+    except (lean_audit.FrozenFilesChangedError,
+            lean_audit.LeanNotFoundError) as error:
+        raise SealError(
+            f'{unit.name}: the audit did not run: {error}') from error
+    proved = [
+        result for result in results if result.theorem == theorem and
+        result.status == lean_audit.PROVED and not result.literature_axioms
+    ]
+    if len(results) != 1 or len(proved) != 1:
+        found = ', '.join(f'{result.theorem or "(build)"}: {result.status}'
+                          for result in results) or 'nothing audited'
+        raise SealError(f'{unit.name}: the audit does not prove {theorem} '
+                        f'from the standard axioms alone: {found}')
+    entry = {
+        'kind':
+            unit.kind,
+        'domain':
+            unit.domain,
+        'sealed_at':
+            datetime.datetime.now(datetime.timezone.utc
+                                 ).isoformat(timespec='seconds'),
+        'files':
+            hashes(root, unit),
+        'derived': {
+            'challenge': solution.challenge,
+            'side': solution.side,
+            'value': None if solution.value is None else str(solution.value),
+            'theorem': theorem,
+            'axioms': list(proved[0].axioms),
         },
     }
     units = _read_units(root)

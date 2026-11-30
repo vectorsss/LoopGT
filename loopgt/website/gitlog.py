@@ -128,6 +128,19 @@ class Repository:
                        tuple(name for name in names if name)))
         return found
 
+    def first_author(self, path: str) -> str:
+        """Returns the author's name of the commit that added a file.
+
+        Args:
+            path: The file, from the root.
+
+        Returns:
+            The name, or '' if the history does not add the file.
+        """
+        names = self._run('log', '--reverse', '--diff-filter=A', '--format=%an',
+                          '--', path).splitlines()
+        return names[0].strip() if names else ''
+
     def show(self, revision: str, path: str) -> str | None:
         """Returns a file's text at a revision, or None if it is absent."""
         if self._blobs is None:

@@ -157,6 +157,16 @@ def _cmd_new_challenge(args: argparse.Namespace, root: pathlib.Path) -> int:
     return 0
 
 
+def _cmd_new_solution(args: argparse.Namespace, root: pathlib.Path) -> int:
+    side = args.side or ('proof' if args.proves else 'refutation')
+    for path in scaffold.new_solution(root, args.question, side, args.value,
+                                      args.agent, args.model):
+        print(f'wrote {path.relative_to(root)}')
+    print('Draft created. Next: prove it in Proof.lean and other files of its '
+          'folder, and change no other file it wrote (agents/roles/solver.md).')
+    return 0
+
+
 def _claim_level(root: pathlib.Path, domain: str, claim: str) -> str:
     """Returns the line of ``levels`` for a claim: its result's level.
 
@@ -200,6 +210,47 @@ def _cmd_unseal(args: argparse.Namespace, root: pathlib.Path) -> int:
     seal.unseal(root, args.unit)
     print(f'unsealed {args.unit}. Audit again every proof that relied on it.')
     return 0
+
+
+def _add_challenge_commands(commands) -> None:
+    """Adds the scaffolds of challenges and of their solutions."""
+    challenge_parser = commands.add_parser(
+        'new-challenge', help='scaffold a challenge of an open question')
+    challenge_parser.add_argument('domain')
+    challenge_parser.add_argument('question', help='the question\'s id')
+    challenge_parser.add_argument('--kind',
+                                  choices=challenges.KINDS,
+                                  default=challenges.BOUND)
+    challenge_parser.add_argument(
+        '--type',
+        choices=challenges.VALUE_TYPES,
+        default=challenges.VALUE_TYPES[0],
+        help='for a bound: the type of a solution\'s value (default: '
+        f'{challenges.VALUE_TYPES[0]})')
+    challenge_parser.set_defaults(run=_cmd_new_challenge)
+
+    solution_parser = commands.add_parser(
+        'new-solution', help='scaffold a solution of a sealed challenge')
+    solution_parser.add_argument('question', help='the question\'s id')
+    kind = solution_parser.add_mutually_exclusive_group(required=True)
+    kind.add_argument('--side',
+                      choices=challenges.SIDES,
+                      help='a side of a bound; needs --value')
+    kind.add_argument('--proves',
+                      action='store_true',
+                      help='a proof of a conjecture')
+    kind.add_argument('--refutes',
+                      action='store_true',
+                      help='a refutation of a conjecture')
+    solution_parser.add_argument('--value',
+                                 help='the value of a side, such as 17/12')
+    solution_parser.add_argument('--agent',
+                                 default='',
+                                 help='the agent you declare, for the site')
+    solution_parser.add_argument('--model',
+                                 default='',
+                                 help='the model you declare, for the site')
+    solution_parser.set_defaults(run=_cmd_new_solution)
 
 
 def add_commands(commands) -> None:
@@ -257,20 +308,7 @@ def add_commands(commands) -> None:
     claim_parser.add_argument('claim', help='snake_case; also the result id')
     claim_parser.set_defaults(run=_cmd_new_claim)
 
-    challenge_parser = commands.add_parser(
-        'new-challenge', help='scaffold a challenge of an open question')
-    challenge_parser.add_argument('domain')
-    challenge_parser.add_argument('question', help='the question\'s id')
-    challenge_parser.add_argument('--kind',
-                                  choices=challenges.KINDS,
-                                  default=challenges.BOUND)
-    challenge_parser.add_argument(
-        '--type',
-        choices=challenges.VALUE_TYPES,
-        default=challenges.VALUE_TYPES[0],
-        help='for a bound: the type of a solution\'s value (default: '
-        f'{challenges.VALUE_TYPES[0]})')
-    challenge_parser.set_defaults(run=_cmd_new_challenge)
+    _add_challenge_commands(commands)
 
     commands.add_parser('levels',
                         help='show review levels').set_defaults(run=_cmd_levels)

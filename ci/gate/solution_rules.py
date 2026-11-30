@@ -1,0 +1,344 @@
+"""Solutions in pull requests: checked by machines, without a review.
+
+A solution (``loopgt.core.solutions``) is a result whose claim unit and
+records are generated from a sealed or frozen challenge, and whose proof the
+audit checks (``ci/lean/audit_gate.py``). A pull request that touches
+solutions and no other result follows these rules in place of the review
+rules of ``review_gate``, whoever its author is:
+
+1.  It adds one solution, new at the base: its claim unit, its records and
+    the files of its proof's folder, which holds ``Proof.lean``, and nothing
+    else: no review, no source records, no record of runs. None of them is
+    a symbolic link or a submodule.
+2.  Its claim unit and its records are what ``new-solution`` writes for it:
+    the claim unit and the Markdown files byte for byte, and ``result.json``
+    key for key, but for what its contributor declares
+    (``solution_records``). Its status is ``candidate``.
+3.  Its challenge, in the same domain, is sealed or frozen.
+4.  It beats every solution of the same challenge and side on the base that
+    is not rejected: a larger lower bound, a smaller upper bound. A
+    conjecture is solved once, by a proof or by a refutation.
+5.  It does not contradict a solution of the other side on the base: a lower
+    bound above the best upper bound, or equal to it while the lower side's
+    predicate is strict (``RaisesLowerBound``). Both cannot hold for a
+    challenge that is right, so the pull request fails and says that the
+    challenge needs a look.
+
+The first solution that passes counts: the branch rulesets keep a pull
+request up to date with ``main``, so two solutions never pass against the
+same base. A pull request under the owner's rules may instead change
+solutions that the base has: ``seal-solutions`` sets their status after it
+sealed them without a review (``seal.seal_derived``), and changes nothing of
+them but ``status`` in ``result.json``.
+"""
+
+from collections.abc import Sequence
+import json
+import pathlib
+
+from loopgt.core import challenges
+from loopgt.core import domains
+from loopgt.core import paths
+from loopgt.core import seal
+from loopgt.core import solutions
+from loopgt.records import ledger
+from loopgt.records import solution_records
+from ci import git
+
+_LINK = '120000'
+_SUBMODULE = '160000'
+_STRICT = 'RaisesLowerBound'
+_STATUSES = ('candidate', 'verified')
+
+
+def _json_at(root: pathlib.Path, revision: str, path: str) -> object:
+    content = git.show(root, revision, path)
+    if content is None:
+        return None
+    try:
+        return json.loads(content)
+    except ValueError:
+        return None
+
+
+def solution_at(root: pathlib.Path, revision: str,
+                result_id: str) -> tuple[str, dict] | None:
+    """Returns the domain and the claim's JSON of a solution at a revision.
+
+    Args:
+        root: Any directory inside the repository.
+        revision: The revision.
+        result_id: A result's id, which is also its claim's name.
+
+    Returns:
+        None unless the result's record names a domain whose claim of that
+        name names a challenge.
+    """
+    record = _json_at(root, revision,
+                      f'{paths.RESULTS_DIR}/{result_id}/{ledger.RECORD_NAME}')
+    domain = record.get('domain') if isinstance(record, dict) else None
+    if not isinstance(domain, str) or not domains.is_valid_name(domain):
+        return None
+    claim = _json_at(root, revision, solutions.json_file(domain, result_id))
+    if isinstance(claim, dict) and 'challenge' in claim:
+        return domain, claim
+    return None
+
+
+def _solutions_at(root: pathlib.Path, revision: str,
+                  domain: str) -> list[solutions.Solution]:
+    """Returns the solutions of a domain at a revision that are not
+    rejected."""
+    found = []
+    prefix = f'{paths.DOMAINS_DIR}/{domain}/{domains.CLAIMS_DIR}/'
+    for path in git.files_at(root, revision, prefix):
+        claim = path[len(prefix):-len('.json')]
+        if not path.endswith('.json') or '/' in claim:
+            continue
+        try:
+            solution = solutions.parse_claim(_json_at(root, revision, path),
+                                             domain, claim)
+        except solutions.SolutionError:
+            continue
+        record = _json_at(root, revision,
+                          f'{paths.RESULTS_DIR}/{claim}/{ledger.RECORD_NAME}')
+        status = record.get('status') if isinstance(record, dict) else None
+        if solution is not None and status != 'rejected':
+            found.append(solution)
+    return found
+
+
+def _modes(root: pathlib.Path, head: str,
+           changed: Sequence[str]) -> dict[str, str]:
+    """Returns the git mode of each changed path that the head has."""
+    if not changed:
+        return {}
+    found = {}
+    output = git.run(root, 'ls-tree', '-r', '-z', head, '--', *changed)
+    for line in output.split('\0'):
+        if line:
+            info, _, path = line.partition('\t')
+            found[path] = info.split()[0]
+    return found
+
+
+def _race(new: solutions.Solution, lower_predicate: str | None,
+          others: Sequence[solutions.Solution]) -> list[str]:
+    """Applies rules 4 and 5 of the module docstring."""
+    same = [other for other in others if other.question == new.question]
+    if new.side in (solutions.PROOF, solutions.REFUTATION):
+        settled = [
+            other.claim
+            for other in same
+            if other.side in (solutions.PROOF, solutions.REFUTATION)
+        ]
+        return [
+            f'{new.unit}: the conjecture of {new.challenge} is already '
+            f'settled by {", ".join(settled)}'
+        ] if settled else []
+    problems = []
+    values = [other.value for other in same if other.side == new.side]
+    if values:
+        best = max(values) if new.side == challenges.LOWER else min(values)
+        if (new.side == challenges.LOWER and new.value <= best or
+                new.side == challenges.UPPER and new.value >= best):
+            problems.append(f'{new.unit}: the {new.side} bound {new.value} '
+                            f'does not beat {best}, which a solution on the '
+                            'base proves')
+    other_side = (challenges.UPPER
+                  if new.side == challenges.LOWER else challenges.LOWER)
+    values = [other.value for other in same if other.side == other_side]
+    if values:
+        lower, upper = ((new.value,
+                         min(values)) if new.side == challenges.LOWER else
+                        (max(values), new.value))
+        if lower > upper or (lower == upper and lower_predicate == _STRICT):
+            problems.append(
+                f'{new.unit}: the lower bound {lower} and the upper bound '
+                f'{upper} of {new.challenge} cannot both hold. If both proofs '
+                'pass the audit, the challenge itself is wrong: report it '
+                '(agents/prompts/join.md, "A problem with a question")')
+    return problems
+
+
+def _check_records(root: pathlib.Path, solution: solutions.Solution,
+                   expected: dict[str, str]) -> list[str]:
+    """Applies rule 2 of the module docstring to the records."""
+    problems = []
+    record_path = (f'{solution_records.result_dir(solution.claim)}/'
+                   f'{ledger.RECORD_NAME}')
+    for path, text in expected.items():
+        found = root / path
+        if path == record_path:
+            continue
+        if not found.is_file() or found.read_text(encoding='utf-8',
+                                                  errors='replace') != text:
+            problems.append(f'{path} is not what `new-solution` writes for '
+                            f'{solution.unit}')
+    try:
+        record = json.loads((root / record_path).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return problems + [f'{record_path} is missing or not JSON']
+    declared = record.get(solution_records.DECLARED) if isinstance(
+        record, dict) else None
+    problems += [
+        f'{record_path}: {problem}'
+        for problem in solution_records.declared_problems(declared)
+    ]
+    if not problems and record != json.loads(expected[record_path]):
+        problems.append(f'{record_path} is not what `new-solution` writes for '
+                        f'{solution.unit}, apart from what it declares')
+    return problems
+
+
+def _load_new(
+    root: pathlib.Path, head: str, result_id: str
+) -> tuple[solutions.Solution, challenges.Challenge, dict[str, str]]:
+    """Reads a new solution, its challenge and the files it should have.
+
+    Raises:
+        ValueError: If one of them cannot be read; the message says why.
+    """
+    found = solution_at(root, head, result_id)
+    if found is None:
+        raise ValueError('not a solution at the head')
+    try:
+        solution = solutions.parse_claim(found[1], found[0], result_id)
+        challenge = challenges.load(root, found[0], solution.question)
+        record = json.loads((root / solution_records.result_dir(result_id) /
+                             ledger.RECORD_NAME).read_text(encoding='utf-8'))
+        declared = (record.get(solution_records.DECLARED) if isinstance(
+            record, dict) else None)
+        expected = solution_records.texts(
+            root, solution, declared if isinstance(declared, dict) else {})
+    except (solutions.SolutionError, domains.DomainError,
+            challenges.ChallengeError, solution_records.SolutionRecordsError,
+            OSError) as error:
+        raise ValueError(str(error)) from error
+    return solution, challenge, expected
+
+
+def _check_files(root: pathlib.Path, base: str, head: str,
+                 solution: solutions.Solution, expected: dict[str, str],
+                 changed: Sequence[str]) -> list[str]:
+    """Applies rule 1 of the module docstring."""
+    statement = solutions.statement_file(domains.load(root, solution.domain),
+                                         solution.claim)
+    folder = f'{statement[:-len(".lean")]}/'
+    problems = [
+        f'{path}: a pull request that adds the solution {solution.unit} '
+        'changes nothing but its claim, its records and its proof\'s folder'
+        for path in changed
+        if path not in expected and not path.startswith(folder)
+    ]
+    problems += [
+        f'{path}: the solution {solution.unit} exists at the base'
+        for path in expected
+        if git.show(root, base, path) is not None
+    ]
+    if not (root / folder / solutions.PROOF_FILE).is_file():
+        problems.append(f'{folder}{solutions.PROOF_FILE} is missing')
+    problems += [
+        f'{path}: a symbolic link or a submodule'
+        for path, mode in _modes(root, head, changed).items()
+        if mode in (_LINK, _SUBMODULE)
+    ]
+    return problems
+
+
+def _check_new(root: pathlib.Path, base: str, head: str, result_id: str,
+               changed: Sequence[str]) -> list[str]:
+    """Applies rules 1 to 5 of the module docstring to a new solution."""
+    try:
+        solution, challenge, expected = _load_new(root, head, result_id)
+    except ValueError as error:
+        return [f'{result_id}: {error}']
+    problems = _check_files(root, base, head, solution, expected, changed)
+    problems += solutions.check(root, solution.domain, result_id)
+    problems += _check_records(root, solution, expected)
+    if seal.level(root, solution.challenge) == seal.DRAFT:
+        problems.append(f'{solution.unit}: the challenge {solution.challenge} '
+                        'is a draft; a solution counts only against a sealed '
+                        'or frozen challenge')
+    lower = challenge.sides.get(challenges.LOWER)
+    problems += _race(solution, lower.predicate if lower else None,
+                      _solutions_at(root, base, solution.domain))
+    return problems
+
+
+def _owned(root: pathlib.Path, domain_name: str, result_id: str,
+           path: str) -> bool:
+    """Whether a path is a file of a solution: its claim, records or proof."""
+    if path.startswith(f'{solution_records.result_dir(result_id)}/'):
+        return True
+    try:
+        domain = domains.load(root, domain_name)
+    except domains.DomainError:
+        return False
+    statement = solutions.statement_file(domain, result_id)
+    return path in (solutions.json_file(domain_name, result_id),
+                    statement) or path.startswith(statement[:-len('.lean')] +
+                                                  '/')
+
+
+def _check_sealed(root: pathlib.Path, base: str, head: str, result_id: str,
+                  changed: Sequence[str]) -> list[str]:
+    """Checks a pull request that changes a solution of the base."""
+    record_path = f'{paths.RESULTS_DIR}/{result_id}/{ledger.RECORD_NAME}'
+    domain_name = solution_at(root, base, result_id)[0]
+    problems = [
+        f'{path}: a pull request may change only the status of the solution '
+        f'{result_id}, in {record_path}'
+        for path in changed
+        if path != record_path and _owned(root, domain_name, result_id, path)
+    ]
+    before = _json_at(root, base, record_path)
+    after = _json_at(root, head, record_path)
+    if not isinstance(before, dict) or not isinstance(after, dict):
+        return problems + [f'{record_path} is missing or not JSON']
+    if {
+            k: v for k, v in before.items() if k != 'status'
+    } != {
+            k: v for k, v in after.items() if k != 'status'
+    }:
+        problems.append(f'{record_path}: a pull request changes nothing of a '
+                        'solution of the base but its status')
+    if after.get('status') not in _STATUSES:
+        problems.append(f'{record_path}: a solution is {" or ".join(_STATUSES)}'
+                        f', not {after.get("status")}')
+    return problems
+
+
+def check(root: pathlib.Path, base: str, head: str, result_ids: Sequence[str],
+          changed: Sequence[str], strict: bool) -> list[str]:
+    """Applies the rules of the module docstring.
+
+    Args:
+        root: A work tree of the pull request's head commit.
+        base: The commit the pull request started from.
+        head: The pull request's head commit.
+        result_ids: The solutions that the pull request touches, each a
+            solution at the head (``solution_at``).
+        changed: The paths that the pull request changes.
+        strict: Whether the pull request gets the strict rules.
+
+    Returns:
+        One message per problem.
+    """
+    new = [
+        result_id for result_id in result_ids
+        if solution_at(root, base, result_id) is None
+    ]
+    old = [result_id for result_id in result_ids if result_id not in new]
+    problems = []
+    if len(new) > 1 or (new and old):
+        problems.append('a pull request adds one solution, and changes no '
+                        'other: this one touches ' + ', '.join(result_ids))
+    for result_id in new:
+        problems += _check_new(root, base, head, result_id, changed)
+    if old and strict:
+        problems.append('under the strict rules a pull request does not change '
+                        'a solution that the base has: ' + ', '.join(old))
+    for result_id in old if not strict else ():
+        problems += _check_sealed(root, base, head, result_id, changed)
+    return problems

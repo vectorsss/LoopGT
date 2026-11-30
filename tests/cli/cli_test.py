@@ -13,6 +13,7 @@ from loopgt.pipelines import challenge
 from loopgt.pipelines import interruption
 from loopgt.pipelines import research
 from loopgt.pipelines import research_outcome
+from loopgt.pipelines import seal_solutions
 from loopgt.pipelines import revision
 from loopgt.pipelines import survey
 from tests import fake_repo
@@ -243,6 +244,40 @@ class ChallengeCommandsTest(fake_repo.TestCase):
                                        kind='conjecture',
                                        permission=None,
                                        deliver='pr'))
+
+
+class SolutionCommandsTest(fake_repo.TestCase):
+    """``new-solution`` and ``seal-solutions``."""
+
+    def _main(self, *argv: str) -> tuple[int, str]:
+        output = io.StringIO()
+        with mock.patch.dict(os.environ, {'LOOPGT_ROOT': str(self.root)}), \
+                contextlib.redirect_stdout(output):
+            code = cli.main(list(argv))
+        return code, output.getvalue()
+
+    def test_new_solution_of_each_kind(self):
+        fake_repo.write_solvable(self.root)
+        code, output = self._main('new-solution', 'worst_ratio', '--side',
+                                  'upper', '--value', '7/4', '--agent', 'a',
+                                  '--model', 'm')
+        self.assertEqual(code, 0)
+        self.assertIn('wrote results/worst_ratio_upper_7_over_4/result.json',
+                      output)
+        with self.assertRaises(SystemExit):
+            self._main('new-solution', 'worst_ratio', '--proves', '--side',
+                       'lower')
+
+    def test_seal_solutions_reports_its_outcome(self):
+        outcome = seal_solutions.SealSolutionsOutcome(sealed=('toy:a',),
+                                                      failed={'toy:b': 'sorry'})
+        with mock.patch.object(seal_solutions,
+                               'seal_solutions',
+                               return_value=outcome) as sealing:
+            code, output = self._main('seal-solutions', '--deliver', 'pr')
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads(output)['failed'], {'toy:b': 'sorry'})
+        sealing.assert_called_once_with(self.root.resolve(), 'pr')
 
 
 class BlindReviewTest(fake_repo.TestCase):

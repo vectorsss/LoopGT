@@ -1,7 +1,7 @@
 """The unattended commands: ``auto-setup``, ``auto-challenge``,
 ``auto-research``, ``blind-review``, ``calibrate``, ``seal-claim``,
-``redeliver`` and ``record-runs``. The operator runs them, never an agent
-from inside its run (``docs/agents.md``).
+``seal-solutions``, ``redeliver`` and ``record-runs``. The operator runs
+them, never an agent from inside its run (``docs/agents.md``).
 """
 
 import argparse
@@ -22,6 +22,7 @@ from loopgt.pipelines import research
 from loopgt.pipelines import research_outcome
 from loopgt.pipelines import revision
 from loopgt.pipelines import seal_claim
+from loopgt.pipelines import seal_solutions
 from loopgt.pipelines import setup
 from loopgt.pipelines import stall
 from loopgt.pipelines import survey
@@ -199,6 +200,12 @@ def _cmd_seal_claim(args: argparse.Namespace, root: pathlib.Path) -> int:
             f'{outcome.reason}',
             file=sys.stderr)
     return 0 if outcome.holds else 1
+
+
+def _cmd_seal_solutions(args: argparse.Namespace, root: pathlib.Path) -> int:
+    outcome = seal_solutions.seal_solutions(root, args.deliver)
+    print(json.dumps(dataclasses.asdict(outcome), indent=2))
+    return 1 if outcome.failed else 0
 
 
 def _cmd_redeliver(args: argparse.Namespace, root: pathlib.Path) -> int:
@@ -385,5 +392,17 @@ def add_commands(commands) -> None:
         help='commit: one commit on a seal/ branch when on main; push: also '
         'push it; pr: also open a pull request (default: none)')
     seal_claim_parser.set_defaults(run=_cmd_seal_claim)
+
+    solutions_parser = commands.add_parser(
+        'seal-solutions',
+        help='seal the merged solutions that the audit proves, without a '
+        'review')
+    solutions_parser.add_argument(
+        '--deliver',
+        choices=delivery.LEVELS,
+        default=delivery.NONE,
+        help='commit: one commit on a seal/ branch when on main; push: also '
+        'push it; pr: also open a pull request (default: none)')
+    solutions_parser.set_defaults(run=_cmd_seal_solutions)
     _add_redeliver_command(commands)
     _add_record_runs_command(commands)

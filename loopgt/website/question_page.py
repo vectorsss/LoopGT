@@ -8,6 +8,7 @@ so that links and citations keep working after the question left the list.
 
 from loopgt.records import frontier
 from loopgt.records import questions
+from loopgt.website import agents
 from loopgt.website import layout
 from loopgt.website import markdown
 from loopgt.website import markup
@@ -124,11 +125,31 @@ def parts(page: layout.Page, model: models.Model,
          if label in question.parts and label != frontier.ID_PART), 'uses')
 
 
+def _bounds(page: layout.Page, question: models.Question) -> markup.Html | None:
+    """Returns the history of the bounds of a question's challenge."""
+    history = question.challenge.history if question.challenge else ()
+    if not history:
+        return None
+    items = []
+    for bound in history:
+        result = page.corpus.result(bound.result_id)
+        shown = (page.result(result)
+                 if result else el('code', bound.result_id or '-'))
+        line = agents.bound_line(bound, '\0')
+        before, _, after = line.partition('\0')
+        items.append(el('li', before, shown if bound.result_id else '', after))
+    return layout.section(wording.QUESTION_BOUNDS,
+                          el('p', wording.CARD_BOUNDS_LEAD), el('ul', *items))
+
+
 def render(page: layout.Page, model: models.Model,
            question: models.Question) -> str:
     """Returns the page of a question."""
     body = (parts(page, model, question) if question.status == questions.OPEN
             else _why(page, model, question))
+    bounds = _bounds(page, question)
+    if bounds is not None:
+        body = join(body, bounds)
     return page.render(_title(question),
                        _head(page, model, question),
                        el('div',

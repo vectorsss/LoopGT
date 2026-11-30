@@ -70,11 +70,16 @@ class ChallengeTest(fixture.SiteTestCase):
         head = self.corpus().head.hash
         self.assertEqual(
             tree['challenge'], {
-                'unit': 'toy@toy_tree_games',
-                'level': 'agent',
-                'kind': 'bound',
-                'lean_file': wording.file_url(head, _CHALLENGE_LEAN),
-                'namespace': 'LoopGT.Toy.Challenges.ToyTreeGames',
+                'unit':
+                    'toy@toy_tree_games',
+                'level':
+                    'agent',
+                'kind':
+                    'bound',
+                'lean_file':
+                    wording.file_url(head, _CHALLENGE_LEAN),
+                'namespace':
+                    'LoopGT.Toy.Challenges.ToyTreeGames',
                 'definitions': ['LoopGT.Toy.Challenges.ToyTreeGames.lower'],
                 'sides': {
                     'lower': {
@@ -83,6 +88,11 @@ class ChallengeTest(fixture.SiteTestCase):
                         'baseline': fake_repo.BASELINE,
                     }
                 },
+                'history': [{
+                    'kind': 'baseline',
+                    'side': 'lower',
+                    'citation': fake_repo.BASELINE
+                }],
             })
         self.assertEqual(found['Q2']['level'], 'draft')
         self.assertIsNone(found['Q2']['challenge'])
@@ -100,6 +110,77 @@ class ChallengeTest(fixture.SiteTestCase):
                       _text(files['questions/toy_tree_games.html']))
         self.assertIn(f'**Challenge.** {wording.CARD_CHALLENGE_NONE}',
                       files['q/2.md'])
+
+    def test_the_history_of_bounds_lists_verified_solutions(self):
+        self._add_challenge(sealed=True)
+        solved = {
+            'id': 'tree_lower_7_over_4',
+            'domain': 'toy',
+            'result_class': 'bound',
+            'claim': 'A lower bound.',
+            'trust_level': 'L1',
+            'status': 'verified',
+            'lean_theorem': 'LoopGT.Toy.TreeLower7Over4.solution',
+            'solves': {
+                'challenge': 'toy@toy_tree_games',
+                'side': 'lower',
+                'value': '7/4'
+            },
+            'declared': {
+                'agent': 'some agent 1.0',
+                'model': 'some-model'
+            },
+        }
+        open_one = {
+            **solved, 'id': 'tree_lower_2',
+            'status': 'candidate',
+            'solves': {
+                **solved['solves'], 'value': '2'
+            }
+        }
+        seals = json.loads((self.root / 'sealed.lock').read_text())
+        seals['units']['toy:tree_lower_7_over_4'] = {
+            'kind': 'claim',
+            'sealed_at': '2026-12-01T10:00:00+00:00',
+            'files': {},
+            'derived': {}
+        }
+        self.commit({
+            'results/tree_lower_7_over_4/result.json': json.dumps(solved),
+            'results/tree_lower_2/result.json': json.dumps(open_one),
+            'sealed.lock': json.dumps(seals),
+        })
+        files = self._files()
+        entry = json.loads(files['index.json'])['questions'][0]
+        site = wording.pages_url()
+        self.assertEqual(entry['challenge']['history'], [{
+            'kind': 'baseline',
+            'side': 'lower',
+            'citation': fake_repo.BASELINE
+        }, {
+            'kind': 'solution',
+            'side': 'lower',
+            'value': '7/4',
+            'result': 'tree_lower_7_over_4',
+            'page': f'{site}results/tree_lower_7_over_4.html',
+            'day': '2026-12-01',
+            'trust_level': 'L1',
+            'author': 'Test',
+            'declared': {
+                'agent': 'some agent 1.0',
+                'model': 'some-model'
+            },
+        }])
+        card = files['q/1.md']
+        self.assertIn(f'\n## {wording.CARD_BOUNDS}\n', card)
+        self.assertIn(
+            '*   2026-12-01, lower 7/4: '
+            f'{site}results/tree_lower_7_over_4.html, trust level L1, added '
+            'by Test; declared: some agent 1.0, some-model\n', card)
+        self.assertNotIn('tree_lower_2', card)
+        page = _text(files['questions/toy_tree_games.html'])
+        self.assertIn(wording.QUESTION_BOUNDS, page)
+        self.assertIn('2026-12-01, lower 7/4:', page)
 
     def test_a_challenge_that_does_not_have_its_form_is_shown_as_such(self):
         self.commit({

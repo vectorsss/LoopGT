@@ -713,8 +713,9 @@ headless runs of `agy` 1.5.18:
 
 ## Unattended pipelines
 
-Four commands chain runs without a human, a fifth finishes what one of
-them started, and `blind-review` starts a single run for a second opinion.
+Four commands chain runs without a human, two more finish what one of
+them or a merged pull request started, and `blind-review` starts a single
+run for a second opinion.
 Every agent in them runs headless at `auto` unless `--permission` or
 `LOOPGT_PERMISSION` says otherwise. Each prints progress lines on standard error
 and a JSON outcome on standard output; for `auto-research` it is a list, one
@@ -727,6 +728,7 @@ entry per candidate, and with `--survey` one object.
 | `auto-research <d>` | one round of `agents/prompts/research_loop.md`: a Researcher, then a Reviewer on its claim (below). `--candidates <n>`: after a final outcome below `SUBSTANTIVE`, a new candidate on a new branch, up to `n` (default 1). `--re-review <claim>`: first a new review of a claim judged under an earlier rubric (`docs/review_modes.md`). `--revise <claim> <review>`: first a revision of an unsealed claim by the required changes in a review file, whatever its last review says (`docs/review_modes.md`). `--survey`: no claim and no review, but a survey of the open questions (below) | on an `agent/` branch per candidate: the Researcher the research, then `auto-research` itself the review, with the record of runs; with `--survey`, the Researcher `frontier.md`, then `auto-research` the record of runs |
 | `blind-review <claim>` | one Reviewer on a claim, at one commit and without its earlier reviews (below) | nothing |
 | `calibrate [<d>...]` | one Prover per domain on the open `nonempty` and `calibration` targets, then a report in `runs/calibration_report.md` built from the audit and the run records | the Prover, on an `agent/` branch: one commit per proved target; then `calibrate` the record of runs |
+| `seal-solutions` | after solutions are merged: seals each that is still a draft without a review, after an audit in a fresh work tree of HEAD with no credentials, sets it `verified` and regenerates `results/README.md`; starts no agent (`docs/review_modes.md`, "Solutions") | itself, with `--deliver commit` or more: one commit on a `seal/` branch |
 | `seal-claim <id>` | after an approved claim is merged: seals it from the review run named in `result.json`, audits it and, if it holds, sets `approved` for the grade `SUBSTANTIVE` and `verified` otherwise, and regenerates `results/README.md` (`docs/review_modes.md`) | itself, with `--deliver commit` or more: one commit on a `seal/` branch |
 
 `--deliver` says how far the work goes: `none` (default), `commit`, `push`

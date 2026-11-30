@@ -217,6 +217,37 @@ seal, with the index of the results, `results/README.md`, if the seal
 raises the level of a result whose statement imports the challenge. A human raises a challenge to `human` by reviewing its two files and
 freezing them.
 
+### Solutions
+
+A solution proves what a sealed or frozen challenge asks: `lower c` or
+`upper c` for a value `c`, its conjecture or the negation
+(`docs/domain_packs.md`, "Solutions"). `new-solution` writes its claim and
+its records from the challenge, so its statement says nothing that the
+challenge's review has not seen, and only its proof needs checking. The
+gate checks the files byte for byte, CI's audit requires the proof, and
+nobody reviews it (`docs/ci.md`, "Solutions").
+
+After its merge the operator runs
+
+```bash
+python -m loopgt seal-solutions --deliver pr
+```
+
+which, for every solution that is still a draft and `candidate`:
+
+1.  checks HEAD out into a fresh work tree that shares only the built Lean
+    packages, and runs Lean there with no credentials in its environment;
+2.  seals the claim without a review run (`seal.seal_derived`): its files
+    are what `new-solution` writes, its challenge is sealed or frozen, and
+    the audit proves its theorem from the three standard axioms alone;
+3.  sets it `verified` and regenerates `results/README.md`.
+
+A solution that fails stays a draft, and the outcome says why. A sealed
+solution is at level `agent`, like any seal. It is `verified` at trust
+level `L1`; `approved` still needs the Reviewer and the grade
+`SUBSTANTIVE`, and `accepted` a human who freezes its two files at
+sign-off.
+
 ### Stall reports
 
 A unit that does not get approved within its round limit has stalled. The
@@ -261,7 +292,7 @@ the ledger ties the status to them:
 
 | Status | Needs |
 |---|---|
-| `verified` | `APPROVE`, any grade; a sealed or frozen claim on a sealed or frozen Setup; the audit or the certificates hold |
+| `verified` | `APPROVE`, any grade; a sealed or frozen claim on a sealed or frozen Setup; the audit or the certificates hold. Or, for a solution of a challenge, no review: a derived seal (below, "Solutions") at trust level `L1` |
 | `approved` | the same, and the grade `SUBSTANTIVE` |
 | `accepted` | the same, a human-reviewed specification, a human sign-off and no unverified source |
 

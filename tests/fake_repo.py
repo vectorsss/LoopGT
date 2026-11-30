@@ -198,6 +198,39 @@ def write_challenge(root: pathlib.Path,
     return [json_file, lean_file]
 
 
+def write_solvable(root: pathlib.Path,
+                   kind: str = 'bound',
+                   lower: str | None = 'RaisesLowerBound',
+                   upper: bool = True,
+                   value_type: str = 'Rat') -> None:
+    """Writes a sealed Setup, an open question and its sealed challenge.
+
+    Args:
+        root: Repository root.
+        kind: The challenge's kind.
+        lower: For a bound, the predicate of its lower side; None for none.
+        upper: For a bound, whether it has an upper side.
+        value_type: The type of the sides' values.
+    """
+    write_domain(root)
+    seal.seal(root, 'toy', review(root, 'toy').run_id, runner=lean_ok)
+    write_question(root)
+    record = {'question': 'worst_ratio', 'kind': kind}
+    sides = {'lower': lower, 'upper': 'LowersUpperBound' if upper else None}
+    for side, predicate in sides.items():
+        if kind == 'bound' and predicate:
+            record[side] = {
+                'predicate': predicate,
+                'type': value_type,
+                'baseline': BASELINE
+            }
+    write_challenge(root, record=record)
+    seal.seal(root,
+              'toy@worst_ratio',
+              review(root, 'toy@worst_ratio').run_id,
+              runner=lean_ok)
+
+
 def source(**fields) -> dict:
     """Returns a complete source record of a result."""
     return {

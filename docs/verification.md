@@ -72,6 +72,8 @@ report it, and the ledger caps the status of `agent`-level results.
 *   The program prints one line, `loopgt-audit: ` and a JSON report. The
     audit reads that line and nothing else, and a second such line fails
     the target.
+*   In CI, a solution that a pull request touches must be `proved`
+    (`docs/ci.md`, "Solutions").
 *   The audit of a domain also builds the module of each of its challenges
     (`docs/domain_packs.md`, "Challenges"), which nothing else imports, and
     reports one that does not build as `build_failed`, under the module's
@@ -97,7 +99,8 @@ Statuses: `proved`, `sorry`, `forbidden_axioms`, `statement_mismatch`,
 `python -m loopgt status` validates `results/*/result.json` against
 the trust policy: no verified status for L5, a Lean theorem for L1 and L3, a
 certificate for L4, a Reviewer `APPROVE` and a sealed or frozen claim before
-`verified`, the grade `SUBSTANTIVE` before `approved`, and a human sign-off
+`verified` (or, for a solution of a challenge, a seal without a review at
+L1, `seal.seal_derived`), the grade `SUBSTANTIVE` before `approved`, and a human sign-off
 before `accepted`. `status --write` regenerates the index of the models and
 the results, `results/README.md`, from the domain packs and the records
 (`docs/ci.md`, "Results index"). It runs no Lean: the index counts the

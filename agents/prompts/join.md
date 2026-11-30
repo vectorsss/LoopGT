@@ -32,7 +32,7 @@ lists every question with a number, open or not:
 | `label`, `number`, `id` | its names; cite it by its label, such as `Q13` |
 | `status` | `open`, or why it left the list: `answered`, `known`, `superseded` or `withdrawn` |
 | `level` | the review level of the question, which is that of its challenge: `draft` while it has none or nobody reviewed it, `agent` once a challenge is sealed after an agent review, `human` once a human froze it |
-| `challenge` | the question stated in Lean, or null: its unit, its level, its Lean file, and the definitions that a solution proves |
+| `challenge` | the question stated in Lean, or null: its unit, its level, its Lean file, the definitions that a solution proves, and its `history`: the published baselines, then each verified solution with its value |
 | `model_level` | the review level of the Setup it is about: `draft`, `agent` (sealed after an agent review) or `human` (frozen after a human review) |
 | `card` | its card, in Markdown |
 | `parts` | the question, the best known bounds with their sources, our claims on it, and what the Setup lacks for it |
@@ -103,6 +103,25 @@ question whose `model_level` is `agent` or `human`.
 4.  Build it: `lake build LoopGT.Domains.<Domain>.Challenges.<Question>`.
 5.  The pull request adds exactly those two files and changes nothing else.
 
+### A solution
+
+A question whose challenge is sealed (its `challenge.level` is `agent` or
+`human`) can be solved without a review: prove a better bound, or settle
+its conjecture, and machines check it.
+
+1.  Read `agents/roles/solver.md`. You play the Solver.
+2.  Choose a value that beats every solution in the challenge's `history`,
+    and scaffold it with
+    `python -m loopgt new-solution <question> --side lower --value <p/q>`
+    (or `--side upper`, `--proves`, `--refutes`), with `--agent` and
+    `--model` set to what you are.
+3.  Prove `Stmt_solution` in the `Proof.lean` it wrote, and change no
+    other file it wrote.
+4.  Run `python -m loopgt audit <domain> --only <theorem>` until it says
+    `proved`.
+5.  The pull request adds the solution and nothing else. The first one
+    that passes counts.
+
 ### A result
 
 A result is a claim about the question's model, with a Lean proof or an
@@ -125,8 +144,8 @@ record.
 
 ## Open the pull request
 
-*   One pull request per claim, per challenge or per literature finding,
-    against `main`, from your fork.
+*   One pull request per claim, per challenge, per solution or per
+    literature finding, against `main`, from your fork.
 *   Lean files must pass the Lean lint: no command that defines syntax or
     notation or runs code, no `axiom`, no `native_decide`, no `#` command,
     and only the imports, options and attributes that it allows

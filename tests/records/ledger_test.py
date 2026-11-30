@@ -8,6 +8,8 @@ from unittest import mock
 
 from loopgt.core import seal
 from loopgt.records import ledger
+from loopgt.records import scaffold
+from tests import fake_repo
 
 _RESEARCH_RUN = '20261121T152409Z-researcher-claude-code-5636'
 _REVIEW_RUN = '20261121T154648Z-reviewer-claude-code-9ff9'
@@ -603,6 +605,55 @@ class SignificanceTest(unittest.TestCase):
             with self.subTest(text=text):
                 review.write_text(text)
                 self.assertEqual(ledger.significance(review), expected)
+
+
+class DerivedSealTest(fake_repo.TestCase):
+    """A solution sealed without a review is verified at L1."""
+
+    _ID = 'worst_ratio_lower_17_over_12'
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_solvable(self.root)
+        scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
+        (self.root / fake_repo.PROVED_FILE
+        ).write_text('LoopGT.Toy.WorstRatioLower17Over12.solution\n')
+
+    def _problems(self, **fields) -> list[str]:
+        path = self.root / 'results' / self._ID / 'result.json'
+        record = json.loads(path.read_text())
+        record.update(fields)
+        path.write_text(json.dumps(record))
+        found, unreadable = ledger.load_all(self.root)
+        self.assertEqual(unreadable, [])
+        return [
+            problem for result in found
+            for problem in ledger.validate(self.root, result)
+        ]
+
+    def test_a_candidate_solution_is_valid(self):
+        self.assertEqual(self._problems(), [])
+
+    def test_verified_needs_the_derived_seal(self):
+        self.assertTrue(
+            any('needs review_verdict APPROVE' in problem
+                for problem in self._problems(status='verified')))
+        seal.seal_derived(self.root,
+                          f'toy:{self._ID}',
+                          runner=fake_repo.lean_from_proved_file)
+        self.assertEqual(self._problems(status='verified'), [])
+
+    def test_a_derived_seal_stops_at_verified_and_l1(self):
+        seal.seal_derived(self.root,
+                          f'toy:{self._ID}',
+                          runner=fake_repo.lean_from_proved_file)
+        self.assertIn(
+            f'{self._ID}: a solution sealed without a review is "verified" '
+            'at trust level L1 only',
+            self._problems(status='verified', trust_level='L3'))
+        self.assertIn(
+            f'{self._ID}: status "approved" needs review_verdict '
+            'APPROVE', self._problems(status='approved', trust_level='L1'))
 
 
 if __name__ == '__main__':

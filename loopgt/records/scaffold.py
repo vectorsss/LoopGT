@@ -14,7 +14,9 @@ proof module ``Claims/<Claim>/Proof.lean``, with every name in the claim's
 namespace (``claim_namespace``). ``new_challenge`` writes a challenge of an
 open question from ``templates/challenge``: its ``challenges/<question>.json``
 and its Lean file ``Challenges/<Question>.lean`` (``challenges``).
-``docs/domain_packs.md`` describes the layout.
+``new_solution`` writes a solution of a sealed or frozen challenge: a claim
+generated from it, with its records (``solution_records``) and a proof left
+as ``sorry``. ``docs/domain_packs.md`` describes the layout.
 
 The templates are package data, next to this module
 (``loopgt/records/templates``), so that the scaffold works from
@@ -24,10 +26,15 @@ an installed package too.
 import json
 import pathlib
 
+import fractions
+
 from loopgt.core import challenges
 from loopgt.core import domains
 from loopgt.core import paths
+from loopgt.core import seal
+from loopgt.core import solutions
 from loopgt.records import questions
+from loopgt.records import solution_records
 
 TEMPLATES = pathlib.Path(__file__).resolve().parent / 'templates'
 _NAME_PLACEHOLDER = '__NAME__'
@@ -277,3 +284,96 @@ def _challenge_lean(domain: domains.Domain, question: str, kind: str,
     for placeholder, value in values.items():
         text = text.replace(placeholder, value)
     return text
+
+
+def _solution(root: pathlib.Path, question: str, side: str,
+              value: str | None) -> solutions.Solution:
+    """Checks the arguments of ``new_solution`` and returns the solution."""
+    try:
+        domain_name = solution_records.find_domain(root, question)
+        challenge = challenges.load(root, domain_name, question)
+    except (solution_records.SolutionRecordsError,
+            challenges.ChallengeError) as error:
+        raise domains.DomainError(str(error)) from error
+    if seal.level(root, challenge.unit) == seal.DRAFT:
+        raise domains.DomainError(
+            f'the challenge {challenge.unit} is a draft: a solution counts '
+            'only against a sealed or frozen challenge')
+    sides = (challenge.sides if challenge.kind == challenges.BOUND else
+             (solutions.PROOF, solutions.REFUTATION))
+    if side not in sides:
+        raise domains.DomainError(
+            f'the challenge {challenge.unit} is solved by '
+            f'{" or ".join(sides)}, not by {side}')
+    parsed: fractions.Fraction | None = None
+    if side in challenges.SIDES:
+        try:
+            parsed = solutions.parse_value(value)
+        except solutions.SolutionError as error:
+            raise domains.DomainError(str(error)) from error
+        problem = solutions.type_problem(parsed,
+                                         challenge.sides[side].value_type)
+        if problem:
+            raise domains.DomainError(problem)
+    elif value is not None:
+        raise domains.DomainError(f'a {side} takes no value')
+    return solutions.Solution(domain_name,
+                              solutions.claim_name(question, side, parsed),
+                              question, side, parsed)
+
+
+def _solution_files(root: pathlib.Path, solution: solutions.Solution,
+                    declared: dict) -> dict[str, str]:
+    """The files of a new solution, its proof last, and their texts."""
+    domain = domains.load(root, solution.domain)
+    try:
+        files = solution_records.texts(root, solution, declared)
+    except solution_records.SolutionRecordsError as error:
+        raise domains.DomainError(str(error)) from error
+    statement = solutions.statement_file(domain, solution.claim)
+    proof = f'{statement[:-len(".lean")]}/{solutions.PROOF_FILE}'
+    files[proof] = solution_records.proof_text(domain, solution)
+    return files
+
+
+def new_solution(root: pathlib.Path,
+                 question: str,
+                 side: str,
+                 value: str | None = None,
+                 agent: str = '',
+                 model: str = '') -> list[pathlib.Path]:
+    """Creates a solution of a sealed or frozen challenge.
+
+    Args:
+        root: Repository root.
+        question: The id of the challenge's question.
+        side: ``lower`` or ``upper`` for a bound, ``proof`` or ``refutation``
+            for a conjecture.
+        value: For a bound, the value, such as ``17/12``.
+        agent: The agent that the contributor declares, for ``declared``.
+        model: The model that the contributor declares.
+
+    Returns:
+        The files that were written: the claim unit and the records, which
+        the gate compares with what this writes, and the proof, ``sorry``.
+
+    Raises:
+        domains.DomainError: If the question has no challenge, the challenge
+            is a draft, the side or the value does not fit it, or a file of
+            the solution already exists.
+    """
+    solution = _solution(root, question, side, value)
+    files = _solution_files(root, solution, {'agent': agent, 'model': model})
+    existing = sorted(
+        path for path in (*files, solution_records.result_dir(solution.claim))
+        if (root / path).exists())
+    if existing:
+        raise domains.DomainError(
+            f'Solution "{solution.claim}" already exists: '
+            f'{", ".join(existing)}')
+    written = []
+    for path, text in files.items():
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text(text, encoding='utf-8')
+        written.append(root / path)
+    return written
