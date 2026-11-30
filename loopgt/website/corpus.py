@@ -20,9 +20,11 @@ from loopgt.website import relations as relations_lib
 from loopgt.website import results as results_lib
 
 METHOD_PATH = 'docs/method.md'
+# The instructions for an agent that wants to contribute (``agents``).
+JOIN_PATH = 'agents/prompts/join.md'
 # What the site is built from, for ``gitlog.Repository.is_changed``.
 INPUTS = (paths.RESULTS_DIR, paths.DOMAINS_DIR, paths.LEAN_DIR, METHOD_PATH,
-          freeze.SEAL_NAME, freeze.LIST_NAME, freeze.LOCK_NAME,
+          JOIN_PATH, freeze.SEAL_NAME, freeze.LIST_NAME, freeze.LOCK_NAME,
           'loopgt/website')
 
 _GRADES = {grade: rank for rank, grade in enumerate(ledger.GRADES)}
@@ -46,6 +48,8 @@ class Corpus:
         relations: How the results relate to the papers.
         events: What happened, newest first.
         method: The document about the method, as Markdown.
+        join: The instructions for agents, as Markdown; '' if there are
+            none.
     """
     head: gitlog.Commit
     is_changed: bool
@@ -56,6 +60,7 @@ class Corpus:
     relations: tuple[relations_lib.Relation, ...]
     events: tuple[history.Event, ...]
     method: str
+    join: str = ''
 
     @property
     def all_papers(self) -> tuple[papers_lib.Paper, ...]:
@@ -222,14 +227,19 @@ def _load(root: pathlib.Path, repository: gitlog.Repository) -> Corpus:
         events += [e for e in result.events if e.kind != history.CHANGED]
     table = papers_lib.table(
         entry for unit in (*all_models, *all_results) for entry in unit.entries)
-    method = root / METHOD_PATH
-    return Corpus(
-        head=head,
-        is_changed=repository.is_changed(INPUTS),
-        models=tuple(all_models),
-        results=tuple(r for r in all_results if not r.is_rejected),
-        rejected=tuple(r for r in all_results if r.is_rejected),
-        table=table,
-        relations=tuple(relations_lib.of_papers(table.papers)),
-        events=_newest_first(events, repository.positions()),
-        method=method.read_text(encoding='utf-8') if method.is_file() else '')
+    return Corpus(head=head,
+                  is_changed=repository.is_changed(INPUTS),
+                  models=tuple(all_models),
+                  results=tuple(r for r in all_results if not r.is_rejected),
+                  rejected=tuple(r for r in all_results if r.is_rejected),
+                  table=table,
+                  relations=tuple(relations_lib.of_papers(table.papers)),
+                  events=_newest_first(events, repository.positions()),
+                  method=_text(root, METHOD_PATH),
+                  join=_text(root, JOIN_PATH))
+
+
+def _text(root: pathlib.Path, path: str) -> str:
+    """Returns the text of a file of the repository; '' if it is missing."""
+    found = root / path
+    return found.read_text(encoding='utf-8') if found.is_file() else ''

@@ -106,6 +106,7 @@ REGISTER = {
     },
 }
 METHOD = '# Method\n\nHow it *works*. [More](trust_levels.md)\n'
+JOIN = '# Instructions for agents\n\nRead the index first.\n'
 
 
 def claim_files(result_id: str) -> tuple[str, str]:
@@ -252,6 +253,8 @@ def model_files() -> dict[str, str]:
             sources_json(model),
         'docs/method.md':
             METHOD,
+        'agents/prompts/join.md':
+            JOIN,
         f'{_LEAN}/Setup.lean':
             'def setup := 1\n',
         f'{_LEAN}/Statements.lean':

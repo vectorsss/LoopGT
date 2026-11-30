@@ -57,14 +57,17 @@ def _head(page: layout.Page, model: models.Model,
 
 def _facts(page: layout.Page, model: models.Model,
            question: models.Question) -> markup.Html:
-    link = None
+    link = card = None
     if question.number:
         link = page.link(wording.short_link(question.number),
                          layout.short_path(question.number))
+        card = page.link(wording.QUESTION_CARD_LINK,
+                         layout.card_path(question.number))
     rows = (
         (wording.QUESTION_NUMBER,
          join(question.label, ' (', link, ')') if link else None),
         (wording.QUESTION_ID, el('code', question.question_id)),
+        (wording.QUESTION_CARD, card),
         (wording.QUESTION_LISTED, question.record.get('listed')),
         (wording.QUESTION_MODEL,
          page.link(model.title, layout.model_path(model.name))),

@@ -1,0 +1,233 @@
+"""What an agent reads: ``llms.txt``, the index of the questions and the cards.
+
+An agent that a person sends to the site starts from ``llms.txt``. It leads
+to the instructions for agents, ``join.md``, which ``agents/prompts/join.md``
+holds, and to the index of the questions, ``index.json``. Each question with
+a number has a card, ``q/<number>.md``: the question in Markdown with every
+address absolute, so that one link is enough to start from.
+
+Only ``join.md`` instructs. The index and the cards are data, and each card
+says so. A question is a draft: agents wrote it and nobody reviewed it.
+"""
+
+from collections.abc import Callable
+import json
+import posixpath
+import re
+from typing import Any
+
+from loopgt.core import seal
+from loopgt.records import frontier
+from loopgt.records import questions as questions_lib
+from loopgt.website import layout
+from loopgt.website import markdown
+from loopgt.website import models
+from loopgt.website import wording
+
+# The address of a link of Markdown, ``[text](address)``.
+_LINK = re.compile(r'\]\(([^()\s]+)\)')
+
+
+def _address(path: str) -> str:
+    """Returns the absolute address of a path of the site."""
+    return wording.pages_url() + path
+
+
+def _absolute(page: layout.Page, base: str) -> Callable[[str], str]:
+    """Returns what makes every link of a document absolute.
+
+    Args:
+        page: The file that shows the document.
+        base: The path of the document in the repository.
+
+    Returns:
+        A function from Markdown to Markdown. A link that leads nowhere stays
+        as it is.
+    """
+    resolve = page.resolver(base)
+    directory = posixpath.dirname(page.path)
+
+    def replace(match: re.Match) -> str:
+        found = resolve(match[1])
+        if found is None:
+            return match[0]
+        if not markdown.web_only(found):
+            found = _address(
+                posixpath.normpath(posixpath.join(directory, found)))
+        return f']({found})'
+
+    return lambda text: _LINK.sub(replace, text)
+
+
+def _key(label: str) -> str:
+    """Returns the key of a part of a question, ``lower_bound``."""
+    return label.lower().replace(' ', '_')
+
+
+def _parts(page: layout.Page, model: models.Model,
+           question: models.Question) -> dict[str, str]:
+    """Returns the parts of a question but its id, by key."""
+    absolute = _absolute(page, models.path(model.name, frontier.NAME))
+    return {
+        _key(label): absolute(question.parts[label])
+        for label in frontier.PARTS
+        if label in question.parts and label != frontier.ID_PART
+    }
+
+
+def _why(page: layout.Page, model: models.Model,
+         question: models.Question) -> tuple[str, Any]:
+    """Returns the field that says why a question left the list, and its value.
+
+    Both are empty for an open question.
+    """
+    field = questions_lib.RETIRED.get(question.status, '')
+    value = question.record.get(field) if field else None
+    if isinstance(value, str):
+        value = _absolute(page, questions_lib.path(model.name))(value)
+    return field, value
+
+
+def _numbered(page: layout.Page) -> list[tuple[models.Model, models.Question]]:
+    """Returns every question with a number, open or not, by number."""
+    found = [(model, question)
+             for model in page.corpus.models
+             for question in model.questions + model.retired
+             if question.number and question.question_id]
+    return sorted(found, key=lambda pair: pair[1].number)
+
+
+def llms(page: layout.Page) -> str:
+    """Returns ``llms.txt``: what the site is, and where an agent starts."""
+    start = []
+    if page.corpus.join:
+        start.append(f'- [{wording.AGENTS_JOIN}]({_address(layout.JOIN)}): '
+                     f'{wording.AGENTS_JOIN_NOTE}')
+    start.append(f'- [{wording.AGENTS_CATALOGUE}]'
+                 f'({_address(layout.CATALOGUE)}): '
+                 f'{wording.AGENTS_CATALOGUE_NOTE}')
+    browse = [
+        f'- [{name}]({_address(path)})' for name, path in wording.SECTIONS
+    ]
+    repository = f'[{wording.AGENTS_REPOSITORY}]({wording.REPOSITORY_URL})'
+    browse.append(f'- {repository}')
+    return '\n'.join([
+        f'# {wording.SITE_NAME}',
+        '',
+        f'> {wording.SITE_DESCRIPTION}',
+        '',
+        wording.AGENTS_LEAD,
+        '',
+        f'## {wording.AGENTS_START}',
+        '',
+        *start,
+        '',
+        f'## {wording.AGENTS_BROWSE}',
+        '',
+        *browse,
+    ]) + '\n'
+
+
+def catalogue(page: layout.Page) -> str:
+    """Returns ``index.json``: every question with a number, as data.
+
+    Args:
+        page: The file of the index, for the corpus.
+
+    Returns:
+        A JSON object: the site, the instructions, the commit the site is
+        built from, and one entry per question, by number.
+    """
+    entries = []
+    for model, question in _numbered(page):
+        field, value = _why(page, model, question)
+        why = {field: value} if field else {}
+        entries.append({
+            'number': question.number,
+            'label': question.label,
+            'id': question.question_id,
+            'title': markdown.plain(question.title),
+            'domain': model.name,
+            'status': question.status,
+            'level': seal.DRAFT,
+            'model_level': model.level,
+            'listed': question.record.get('listed'),
+            'card': _address(layout.card_path(question.number)),
+            'page': _address(layout.question_path(question.question_id)),
+            'parts': _parts(page, model, question),
+            'why': why,
+        })
+    index = {
+        'site': wording.pages_url(),
+        'join': _address(layout.JOIN) if page.corpus.join else None,
+        'commit': page.corpus.head.hash,
+        'questions': entries,
+    }
+    return json.dumps(index, ensure_ascii=False, sort_keys=True,
+                      indent=1) + '\n'
+
+
+def _reason(page: layout.Page, question: models.Question, value: Any) -> str:
+    """Returns why a question left the list, as Markdown."""
+    if question.status == questions_lib.ANSWERED and isinstance(value, str):
+        if page.corpus.result(value):
+            return _address(layout.result_path(value))
+        return f'`{value}`'
+    if question.status == questions_lib.SUPERSEDED and isinstance(value, list):
+        return ', '.join(f'`{other}` ({_address(layout.question_path(other))})'
+                         for other in value)
+    return str(value) if value else ''
+
+
+def card(page: layout.Page, model: models.Model,
+         question: models.Question) -> str:
+    """Returns the card of a question, ``q/<number>.md``.
+
+    Args:
+        page: The file of the card.
+        model: The question's model.
+        question: The question, with a number and an id.
+
+    Returns:
+        Markdown: what the question is, where it stands and where its model
+        is, then its parts, or why it left the list.
+    """
+    facts = (
+        (wording.CARD_STATUS,
+         wording.QUESTION_STATUS.get(question.status, question.status)),
+        (wording.CARD_LEVEL, wording.LEVELS[seal.DRAFT]),
+        (wording.CARD_ID, f'`{question.question_id}`'),
+        (wording.CARD_LISTED, question.record.get('listed')),
+        (wording.CARD_MODEL, f'`{model.name}`, {model.title}'),
+        (wording.CARD_MODEL_LEVEL, wording.LEVELS.get(model.level,
+                                                      model.level)),
+        (wording.CARD_LEAN,
+         wording.directory_url(page.corpus.head.hash, model.lean_dir)),
+        (wording.CARD_PAGE,
+         _address(layout.question_path(question.question_id))),
+        (wording.CARD_OPEN, wording.pull_requests_url(question.question_id)),
+    )
+    lines = [
+        f'# {wording.question_title(question.label, question.title)}',
+        '',
+        wording.CARD_DATA.format(join=_address(layout.JOIN)),
+        '',
+        *(f'*   **{label}.** {value}' for label, value in facts if value),
+    ]
+    if question.status == questions_lib.OPEN:
+        parts = _parts(page, model, question)
+        for label in frontier.PARTS:
+            if _key(label) in parts:
+                lines += ['', f'## {label}', '', parts[_key(label)]]
+    else:
+        field, value = _why(page, model, question)
+        lines += [
+            '',
+            f'## {wording.QUESTION_STATUS.get(question.status, field)}',
+            '',
+            wording.QUESTION_LEFT,
+            '',
+            f'*   **{wording.QUESTION_WHY.get(question.status, field)}.** '
+            f'{_reason(page, question, value)}',
+        ]
+    return '\n'.join(lines) + '\n'
