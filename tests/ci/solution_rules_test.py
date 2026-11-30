@@ -306,5 +306,59 @@ class AuditGateTest(_SolutionTestCase):
             audit_gate.solutions_touched(self.root, self.base, head), {})
 
 
+class CertificateSolutionTest(_SolutionTestCase):
+    """A solution that gives a certificate, checked without its checker."""
+
+    _CERTIFICATE = f'results/{_CLAIM}/certificate.json'
+
+    def _setup(self) -> None:
+        fake_repo.write_solvable(self.root, certified=True)
+
+    def _new(self) -> None:
+        scaffold.new_solution(self.root,
+                              'worst_ratio',
+                              'lower',
+                              '17/12',
+                              certificate=True)
+        (self.root / self._CERTIFICATE).write_text(
+            json.dumps(fake_repo.certificate('17/12', '2')))
+
+    def test_a_certificate_solution_passes(self):
+        self._new()
+        self.assertEqual(self._check(), [])
+        head = self._head()
+        self.assertEqual(
+            audit_gate.solutions_touched(self.root, self.base, head), {})
+
+    def test_its_certificate_names_the_type_and_the_value(self):
+        self._new()
+        certificate = fake_repo.certificate('2', '3', kind='other')
+        (self.root / self._CERTIFICATE).write_text(json.dumps(certificate))
+        problems = self._check()
+        self._assert_problem(problems, 'its type is not big_instance')
+        self._assert_problem(problems, 'its data.value is not "17/12"')
+
+    def test_a_missing_certificate_fails(self):
+        self._new()
+        (self.root / self._CERTIFICATE).unlink()
+        self._assert_problem(self._check(), 'unreadable')
+
+    def test_a_proof_folder_is_another_file(self):
+        self._new()
+        (self.root / _PROOF).parent.mkdir(parents=True)
+        (self.root / _PROOF).write_text('-- a proof\n')
+        self._assert_problem(
+            self._check(), f'{_PROOF}: a pull request that '
+            'adds the solution')
+
+    def test_a_fixture_cannot_pass_for_its_certificate(self):
+        self._new()
+        path = self.root / _RECORD
+        record = json.loads(path.read_text())
+        record['certificates'] = ['domains/toy/fixtures/valid/one.json']
+        path.write_text(json.dumps(record, indent=2) + '\n')
+        self._assert_problem(self._check(), f'{_RECORD} is not what')
+
+
 if __name__ == '__main__':
     unittest.main()

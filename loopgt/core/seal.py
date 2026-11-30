@@ -73,11 +73,15 @@ after conditions 1 and 2 above and these:
     its challenge, in the same domain, is sealed or frozen;
 *   the audit proves its theorem from the three standard axioms alone, on a
     tree that holds the same files of the claim, its proof's folder
-    included.
+    included; or, for a solution that gives a certificate, the certificate
+    names the side's type and the solution's value, and its checker
+    accepts it (``certificates.verify_file``).
 
 Its entry in ``sealed.lock`` has no ``review``; it records the challenge,
-the side, the value, the theorem and its axioms under ``derived``. The
-level of the claim is ``agent``, like that of any seal.
+the side and the value under ``derived``, and the theorem and its axioms or
+the certificate. A certificate belongs to its solution's claim unit, so the
+seal protects it too. The level of the claim is ``agent``, like that of any
+seal.
 """
 
 import dataclasses
@@ -227,7 +231,8 @@ def unit_files(root: pathlib.Path, unit: Unit) -> list[str]:
     """Lists every file that belongs to a unit.
 
     For a setup unit this adds the checkers and all fixtures to the required
-    files, when they exist.
+    files, when they exist, and for a solution that gives a certificate the
+    certificate (``solutions``).
 
     Args:
         root: Repository root.
@@ -246,6 +251,13 @@ def unit_files(root: pathlib.Path, unit: Unit) -> list[str]:
             files.add(f'{pack}/{domains.CHECKERS_NAME}')
         files.update(
             freeze.expand_entries(root, [f'{pack}/{domains.FIXTURES_DIR}/']))
+    if unit.kind == CLAIM:
+        try:
+            solution = solutions.load(root, unit.domain, unit.claim)
+        except solutions.SolutionError:
+            solution = None
+        if solution is not None and solution.certificate:
+            files.add(solution.certificate)
     return sorted(files)
 
 
@@ -533,9 +545,19 @@ def _require_sealable(root: pathlib.Path, unit: Unit) -> None:
             'Seal or freeze the Setup first')
     if unit.kind == CHALLENGE:
         try:
-            challenges.load(root, unit.domain, unit.question)
+            challenge = challenges.load(root, unit.domain, unit.question)
         except challenges.ChallengeError as error:
             raise SealError(f'{unit.name}: {error}') from error
+        named = {
+            side.certificate.certificate_type
+            for side in challenge.sides.values()
+            if side.certificate is not None
+        }
+        missing = named - set(
+            certificates.load_checkers(domains.load(root, unit.domain)))
+        if missing:
+            raise SealError(f'{unit.name}: the domain checks no certificate of '
+                            f'the type {", ".join(sorted(missing))}')
 
 
 def _write_units(root: pathlib.Path, units: dict[str, dict]) -> None:
@@ -663,7 +685,60 @@ def seal_derived(root: pathlib.Path,
     if level(root, solution.challenge) == DRAFT:
         raise SealError(f'{unit.name}: the challenge {solution.challenge} is '
                         'still a draft. Seal or freeze it first')
-    audit_root = root if audit_root is None else audit_root
+    if solution.certificate:
+        evidence = _certified(root, unit, solution)
+    else:
+        evidence = _proved(root, unit, runner,
+                           root if audit_root is None else audit_root)
+    entry = {
+        'kind':
+            unit.kind,
+        'domain':
+            unit.domain,
+        'sealed_at':
+            datetime.datetime.now(datetime.timezone.utc
+                                 ).isoformat(timespec='seconds'),
+        'files':
+            hashes(root, unit),
+        'derived': {
+            'challenge': solution.challenge,
+            'side': solution.side,
+            'value': None if solution.value is None else str(solution.value),
+            **evidence,
+        },
+    }
+    units = _read_units(root)
+    units[unit.name] = entry
+    _write_units(root, units)
+    return entry
+
+
+def _certified(root: pathlib.Path, unit: Unit,
+               solution: solutions.Solution) -> dict:
+    """Checks a solution's certificate. Returns what the seal records.
+
+    Raises:
+        SealError: If the certificate does not name the side's type and the
+            solution's value, or its checker rejects it.
+    """
+    problems = solutions.certificate_problems(root, solution)
+    if problems:
+        raise SealError(f'{unit.name}: ' + '; '.join(problems))
+    checked = certificates.verify_file(root, root / solution.certificate)
+    if not checked.valid:
+        raise SealError(f'{unit.name}: the checker rejects '
+                        f'{solution.certificate}: {checked.reason}')
+    return {'certificate': solution.certificate, 'checked': checked.reason}
+
+
+def _proved(root: pathlib.Path, unit: Unit, runner: lean_audit.Runner,
+            audit_root: pathlib.Path) -> dict:
+    """Audits a solution's proof. Returns what the seal records.
+
+    Raises:
+        SealError: If the audit does not prove the theorem from the standard
+            axioms alone, or ``audit_root`` holds other files of the claim.
+    """
     if _claim_tree(audit_root, unit) != _claim_tree(root, unit):
         raise SealError(f'{unit.name}: the tree of the audit holds other files '
                         'of the claim than the repository')
@@ -687,28 +762,7 @@ def seal_derived(root: pathlib.Path,
                           for result in results) or 'nothing audited'
         raise SealError(f'{unit.name}: the audit does not prove {theorem} '
                         f'from the standard axioms alone: {found}')
-    entry = {
-        'kind':
-            unit.kind,
-        'domain':
-            unit.domain,
-        'sealed_at':
-            datetime.datetime.now(datetime.timezone.utc
-                                 ).isoformat(timespec='seconds'),
-        'files':
-            hashes(root, unit),
-        'derived': {
-            'challenge': solution.challenge,
-            'side': solution.side,
-            'value': None if solution.value is None else str(solution.value),
-            'theorem': theorem,
-            'axioms': list(proved[0].axioms),
-        },
-    }
-    units = _read_units(root)
-    units[unit.name] = entry
-    _write_units(root, units)
-    return entry
+    return {'theorem': theorem, 'axioms': list(proved[0].axioms)}
 
 
 def unseal(root: pathlib.Path, unit_name: str) -> None:

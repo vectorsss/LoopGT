@@ -76,6 +76,12 @@ only its two files, scaffolded with
     and cited in its docstring. Compare a real-valued quantity with
     `(c : ℝ)` inside the definition.
 
+If the domain's `checkers.py` checks a certificate that an instance has a
+value above `c`, a `lower` side stated with `RaisesLowerBound` may take it:
+add `"certificate": {"type": "<type>", "threshold": "<value>"}`, with a
+threshold of the side's type at or above the baseline. Name only a checker
+that decides exactly what `exceeds` and the standing assumptions say.
+
 Take every baseline from the literature, never from the question's bounds in
 `frontier.md` or from the question your task quotes: the reviewer checks
 each baseline against the source you cite. A worst-case predicate is

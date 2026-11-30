@@ -81,6 +81,9 @@ jobs:
       - name: CODEOWNERS is up to date
         working-directory: ${{ env.TRUSTED }}
         run: python -m ci.gate.protected --root "${LOOPGT_ROOT}" check-codeowners
+      # The certificates of solutions, results/<id>/certificate.json, are
+      # checked here with the checking code of the base (docs/ci.md,
+      # "Solutions"); the gate only reads what they name.
       - name: Checker self-tests and valid certificates
         working-directory: ${{ env.TRUSTED }}
         run: |
@@ -93,6 +96,10 @@ jobs:
               python -m loopgt verify "${fixtures[@]}"
             fi
           done < "${RUNNER_TEMP}/domains"
+          certificates=("${LOOPGT_ROOT}/results/"*/certificate.json)
+          if (( ${#certificates[@]} > 0 )); then
+            python -m loopgt verify "${certificates[@]}"
+          fi
       - name: Result ledger
         working-directory: ${{ env.TRUSTED }}
         run: python -m loopgt status

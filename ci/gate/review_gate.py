@@ -563,6 +563,8 @@ def _check_strict_names(root: pathlib.Path, base: str, changed: Sequence[str],
             continue
         for key in ('theorem', 'statement'):
             name = claim.get(key)
+            if key == 'theorem' and name is None and 'certificate' in claim:
+                continue  # A solution with a certificate names no theorem.
             if not isinstance(name,
                               str) or not name.startswith(namespace + '.'):
                 report.problems.append(

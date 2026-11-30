@@ -7,9 +7,14 @@ solutions and no other result follows these rules in place of the review
 rules of ``review_gate``, whoever its author is:
 
 1.  It adds one solution, new at the base: its claim unit, its records and
-    the files of its proof's folder, which holds ``Proof.lean``, and nothing
-    else: no review, no source records, no record of runs. None of them is
-    a symbolic link or a submodule.
+    its evidence, and nothing else: no review, no source records, no record
+    of runs. The evidence is the files of its proof's folder, which holds
+    ``Proof.lean``, or for a solution at trust level L4 its certificate,
+    ``results/<claim>/certificate.json``, which names the side's type and
+    the solution's value (``solutions.certificate_problems``); CI runs its
+    checker with the base branch's tools, as for every certificate of a
+    result (``docs/ci.md``). None of the files is a symbolic link or a
+    submodule.
 2.  Its claim unit and its records are what ``new-solution`` writes for it:
     the claim unit and the Markdown files byte for byte, and ``result.json``
     key for key, but for what its contributor declares
@@ -227,16 +232,19 @@ def _check_files(root: pathlib.Path, base: str, head: str,
     folder = f'{statement[:-len(".lean")]}/'
     problems = [
         f'{path}: a pull request that adds the solution {solution.unit} '
-        'changes nothing but its claim, its records and its proof\'s folder'
+        'changes nothing but its claim, its records and its evidence'
         for path in changed
-        if path not in expected and not path.startswith(folder)
+        if path not in expected and path != solution.certificate and
+        (solution.certificate or not path.startswith(folder))
     ]
     problems += [
         f'{path}: the solution {solution.unit} exists at the base'
         for path in expected
         if git.show(root, base, path) is not None
     ]
-    if not (root / folder / solutions.PROOF_FILE).is_file():
+    if solution.certificate:
+        problems += solutions.certificate_problems(root, solution)
+    elif not (root / folder / solutions.PROOF_FILE).is_file():
         problems.append(f'{folder}{solutions.PROOF_FILE} is missing')
     problems += [
         f'{path}: a symbolic link or a submodule'

@@ -27,7 +27,17 @@ The JSON file is an object:
         ``Nat``;
     *   ``baseline``: the citation of the bound to beat, with a link: a DOI,
         an arXiv id or a web address. The value itself lives only in the
-        Lean file, so that a baseline need not be a rational number.
+        Lean file, so that a baseline need not be a rational number;
+    *   ``certificate``, optional, only on a ``lower`` side that states
+        ``RaisesLowerBound``: an object with the ``type`` of a certificate
+        that the domain's ``checkers.py`` checks, and a ``threshold``, a
+        value of the side's type at or above the baseline. A solution at
+        trust level L4 (``solutions``) then gives a certificate of that type
+        instead of a proof: its checker decides that a valid instance has a
+        value above the solution's, and the solution's value must be above
+        the threshold. The review of the challenge checks that the checker
+        decides exactly that, and that the threshold is at or above the
+        baseline.
 
 The Lean file defines, for each side of a bound, ``lower c`` or ``upper c``:
 the value ``c`` of the JSON's ``type`` is a better bound than the baseline;
@@ -36,6 +46,7 @@ and for a conjecture, ``stmt``. A solution proves one of them
 """
 
 import dataclasses
+import fractions
 import json
 import pathlib
 import re
@@ -70,11 +81,32 @@ _QUESTION = re.compile(r'[a-z][a-z0-9_]{0,39}')
 _LINK = re.compile(
     r'https?://\S|(?<![\w.])10\.\d{4,9}/\S|'
     r'(?<![\w.])(?:arXiv:\s*)?\d{4}\.\d{4,5}(?:v\d+)?(?![\w.])', re.I)
-_SIDE_KEYS = frozenset({'predicate', 'type', 'baseline'})
+_SIDE_KEYS = frozenset({'predicate', 'type', 'baseline', 'certificate'})
+_CERTIFICATE_KEYS = frozenset({'type', 'threshold'})
+# The one predicate whose side a certificate can witness: an instance attains
+# a value above the bound.
+CERTIFIED_PREDICATE = 'RaisesLowerBound'
+# A value: an integer or a fraction in lowest terms (``parse_value``).
+_VALUE = re.compile(r'-?(?:0|[1-9][0-9]*)(?:/[1-9][0-9]*)?')
+_CERTIFICATE_TYPE = re.compile(r'[a-z][a-z0-9_]*')
 
 
 class ChallengeError(ValueError):
     """A challenge's file is missing or malformed."""
+
+
+@dataclasses.dataclass(frozen=True)
+class Certificate:
+    """How a side takes a certificate in place of a proof.
+
+    Attributes:
+        certificate_type: The type of certificate that the domain's
+            checkers check.
+        threshold: A value at or above the baseline, which a certified
+            value must exceed.
+    """
+    certificate_type: str
+    threshold: fractions.Fraction
 
 
 @dataclasses.dataclass(frozen=True)
@@ -85,10 +117,13 @@ class Side:
         predicate: The Core predicate its definition states.
         value_type: The type of a solution's value.
         baseline: The citation of the bound to beat.
+        certificate: How a solution may give a certificate instead of a
+            proof, or None if it may not.
     """
     predicate: str
     value_type: str
     baseline: str
+    certificate: Certificate | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -155,6 +190,61 @@ def namespace(domain: str, question: str) -> str:
     return f'LoopGT.{camel_case(domain)}.{LEAN_DIR}.{camel_case(question)}'
 
 
+def parse_value(text: object) -> fractions.Fraction:
+    """Reads a value in its one written form.
+
+    Args:
+        text: An integer or a fraction in lowest terms with a positive
+            denominator, such as ``5``, ``17/12`` or ``-3/2``.
+
+    Returns:
+        The value.
+
+    Raises:
+        ChallengeError: If the text is not a value in that form.
+    """
+    if not isinstance(text, str) or not _VALUE.fullmatch(text):
+        raise ChallengeError(f'"{text}" is not a value such as 5, 17/12 or '
+                             '-3/2')
+    value = fractions.Fraction(text)
+    if str(value) != text:
+        raise ChallengeError(f'"{text}" is not in lowest terms: write '
+                             f'"{value}"')
+    return value
+
+
+def type_problem(value: fractions.Fraction, value_type: str) -> str | None:
+    """Says why a value is not of a type of ``VALUE_TYPES``."""
+    if value_type in ('Int', 'Nat') and value.denominator != 1:
+        return (f'{value} is not an integer, but the side\'s type is '
+                f'{value_type}')
+    if value_type == 'Nat' and value < 0:
+        return f'{value} is negative, but the side\'s type is Nat'
+    return None
+
+
+def _certificate(raw, where: str, name: str, predicate: str,
+                 value_type: str) -> Certificate:
+    if name != LOWER or predicate != CERTIFIED_PREDICATE:
+        raise ChallengeError(
+            f'{where}: only a "{LOWER}" side that states '
+            f'{CERTIFIED_PREDICATE} takes a certificate: an instance attains '
+            'a value above it')
+    if not isinstance(raw, dict) or set(raw) != _CERTIFICATE_KEYS:
+        raise ChallengeError(
+            f'{where}: the certificate of "{name}" is an object with the keys '
+            f'{", ".join(sorted(_CERTIFICATE_KEYS))}')
+    if not isinstance(raw['type'], str) or not _CERTIFICATE_TYPE.fullmatch(
+            raw['type']):
+        raise ChallengeError(f'{where}: "{raw["type"]}" is not a certificate '
+                             'type')
+    threshold = parse_value(raw['threshold'])
+    problem = type_problem(threshold, value_type)
+    if problem:
+        raise ChallengeError(f'{where}: the threshold: {problem}')
+    return Certificate(raw['type'], threshold)
+
+
 def _side(raw, where: str, name: str) -> Side:
     if not isinstance(raw, dict):
         raise ChallengeError(f'{where}: "{name}" is not an object')
@@ -176,7 +266,16 @@ def _side(raw, where: str, name: str) -> Side:
         raise ChallengeError(
             f'{where}: the baseline of "{name}" must cite its source with a '
             'link: a DOI, an arXiv id or a web address')
-    return Side(predicate, value_type, baseline.strip())
+    certificate = None
+    if 'certificate' in raw:
+        try:
+            certificate = _certificate(raw['certificate'], where, name,
+                                       predicate, value_type)
+        except ChallengeError as error:
+            if str(error).startswith(where):
+                raise
+            raise ChallengeError(f'{where}: {error}') from error
+    return Side(predicate, value_type, baseline.strip(), certificate)
 
 
 def parse(raw, domain: str, question: str) -> Challenge:

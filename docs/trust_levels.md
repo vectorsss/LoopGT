@@ -8,7 +8,7 @@ component it depends on.
 | L1 | Lean kernel via `python -m loopgt audit`, standard axioms only (`propext`, `Classical.choice`, `Quot.sound`) | the Lean kernel and the frozen Setup | `lean/` |
 | L2 | another proof assistant (Isabelle/HOL, Coq, KeYmaera X) | that system's kernel | not set up |
 | L3 | Lean plus a human-approved literature axiom | the cited theorem and its transcription | `registry/` |
-| L4 | a frozen checker with exact or outward-rounded arithmetic, via `python -m loopgt verify` | the checker's implementation | `domains/<d>/checkers.py` |
+| L4 | a frozen checker with exact or outward-rounded arithmetic, via `python -m loopgt verify` | the checker's implementation | `domains/<d>/checkers.py`; the certificates in `results/<id>/` |
 | L5 | floating point, sampling, local optimisation | nothing | `runs/` |
 
 Rules:

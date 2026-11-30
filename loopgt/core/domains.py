@@ -10,7 +10,9 @@ the Setup itself: non-emptiness and calibration statements. A research
 statement is a *claim*: one target in its own file
 ``domains/<name>/claims/<claim>.json``, with its definitions in its own Lean
 file, so that it can be reviewed and made immutable on its own, after the
-Setup (``docs/review_modes.md``).
+Setup (``docs/review_modes.md``). A claim that names a ``certificate`` and
+no ``theorem``, a solution at trust level L4 (``solutions``), is no audit
+target: a checker decides it, not Lean.
 """
 
 import dataclasses
@@ -131,6 +133,9 @@ def _load_claims(name: str, pack_dir: pathlib.Path) -> list[Target]:
             raw = json.loads(claim_file.read_text(encoding='utf-8'))
         except json.JSONDecodeError as error:
             raise DomainError(f'{claim_file}: {error}') from error
+        if (isinstance(raw, dict) and 'theorem' not in raw and
+                isinstance(raw.get('certificate'), str)):
+            continue
         targets.append(_parse_target(raw, claim_file, f'{name}:{claim}'))
     return targets
 

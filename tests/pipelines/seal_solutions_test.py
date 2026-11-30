@@ -112,5 +112,41 @@ class SealSolutionsTest(fake_repo.TestCase):
             self._seal()
 
 
+class SealCertificatesTest(fake_repo.TestCase):
+    """Sealing a merged solution that gives a certificate."""
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_solvable(self.root, certified=True)
+        scaffold.new_solution(self.root,
+                              'worst_ratio',
+                              'lower',
+                              '17/12',
+                              certificate=True)
+
+    def _seal(self, number: str):
+        (self.root / 'results' / _CLAIM / 'certificate.json').write_text(
+            json.dumps(fake_repo.certificate('17/12', number)))
+        fake_repo.init_git(self.root)
+        return seal_solutions.seal_solutions(
+            self.root,
+            runner_factory=lambda env: fake_repo.lean_ok,
+            git_runner=fake_repo.git_runner,
+            environ={'PATH': '/usr/bin'},
+            log=lambda message: None)
+
+    def test_an_accepted_certificate_is_sealed(self):
+        outcome = self._seal('2')
+        self.assertEqual(outcome.sealed, (_UNIT,))
+        record = json.loads((self.root / _RECORD).read_text())
+        self.assertEqual((record['status'], record['trust_level']),
+                         ('verified', 'L4'))
+
+    def test_a_rejected_certificate_is_not_sealed(self):
+        outcome = self._seal('1')
+        self.assertIn('the checker rejects', outcome.failed[_UNIT])
+        self.assertEqual(seal.level(self.root, _UNIT), seal.DRAFT)
+
+
 if __name__ == '__main__':
     unittest.main()

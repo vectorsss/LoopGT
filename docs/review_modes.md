@@ -239,12 +239,14 @@ which, for every solution that is still a draft and `candidate`:
     packages, and runs Lean there with no credentials in its environment;
 2.  seals the claim without a review run (`seal.seal_derived`): its files
     are what `new-solution` writes, its challenge is sealed or frozen, and
-    the audit proves its theorem from the three standard axioms alone;
+    the audit proves its theorem from the three standard axioms alone, or,
+    for a solution that gives a certificate, the checker of the side's type
+    accepts it;
 3.  sets it `verified` and regenerates `results/README.md`.
 
 A solution that fails stays a draft, and the outcome says why. A sealed
 solution is at level `agent`, like any seal. It is `verified` at trust
-level `L1`; `approved` still needs the Reviewer and the grade
+level `L1`, or `L4` with a certificate; `approved` still needs the Reviewer and the grade
 `SUBSTANTIVE`, and `accepted` a human who freezes its two files at
 sign-off.
 

@@ -137,5 +137,71 @@ class FilesTest(fake_repo.TestCase):
             challenges.load(self.root, 'toy', 'worst_ratio')
 
 
+class CertificateSideTest(unittest.TestCase):
+    """A lower side that takes a certificate in place of a proof."""
+
+    def _record(self, **certificate) -> dict:
+        record = fake_repo.challenge_record()
+        record['lower']['certificate'] = {
+            'type': 'big_instance',
+            'threshold': '4/3',
+            **certificate
+        }
+        return record
+
+    def test_a_certificate_side(self):
+        side = challenges.parse(self._record(), 'toy',
+                                'worst_ratio').sides['lower']
+        self.assertEqual(side.certificate.certificate_type, 'big_instance')
+        self.assertEqual(str(side.certificate.threshold), '4/3')
+
+    def test_malformed_certificates_are_refused(self):
+        for change, message in (
+            ({
+                'threshold': '8/6'
+            }, 'lowest terms'),
+            ({
+                'threshold': 1
+            }, 'not a value'),
+            ({
+                'type': 'Big'
+            }, 'not a certificate type'),
+            ({
+                'extra': 'x'
+            }, 'keys threshold, type'),
+        ):
+            with self.subTest(change=change):
+                with self.assertRaisesRegex(challenges.ChallengeError, message):
+                    challenges.parse(self._record(**change), 'toy',
+                                     'worst_ratio')
+
+    def test_only_a_strict_lower_side_takes_one(self):
+        record = self._record()
+        record['lower']['predicate'] = 'RaisesLowerBoundInLimit'
+        with self.assertRaisesRegex(challenges.ChallengeError,
+                                    'only a "lower" side'):
+            challenges.parse(record, 'toy', 'worst_ratio')
+        record = fake_repo.challenge_record()
+        record['upper'] = {
+            'predicate': 'LowersUpperBound',
+            'type': 'Rat',
+            'baseline': fake_repo.BASELINE,
+            'certificate': {
+                'type': 'big_instance',
+                'threshold': '2'
+            }
+        }
+        with self.assertRaisesRegex(challenges.ChallengeError,
+                                    'only a "lower" side'):
+            challenges.parse(record, 'toy', 'worst_ratio')
+
+    def test_the_threshold_has_the_sides_type(self):
+        record = self._record()
+        record['lower']['type'] = 'Int'
+        with self.assertRaisesRegex(challenges.ChallengeError,
+                                    'not an integer'):
+            challenges.parse(record, 'toy', 'worst_ratio')
+
+
 if __name__ == '__main__':
     unittest.main()

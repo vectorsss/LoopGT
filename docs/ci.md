@@ -387,10 +387,13 @@ A solution of a challenge is checked by machines alone
 and no other result skips the review rules above and follows these
 (`ci/gate/solution_rules.py`), whoever its author is:
 
-1.  It adds one solution, new at the base: its claim, its records and the
-    files of its proof's folder, `Claims/<Id>/`, which holds `Proof.lean`,
-    and nothing else. No review, no `sources.json`, no `runs.json`, no
-    symbolic link and no submodule. It has any number of commits.
+1.  It adds one solution, new at the base: its claim, its records and its
+    evidence, and nothing else. The evidence is the files of its proof's
+    folder, `Claims/<Id>/`, which holds `Proof.lean`, or, on a side that
+    takes a certificate, `results/<id>/certificate.json`, which names the
+    side's certificate type and the solution's value. No review, no
+    `sources.json`, no `runs.json`, no symbolic link and no submodule. It
+    has any number of commits.
 2.  Its claim and its records are what `new-solution` writes for it: the
     claim's JSON file, its statement file, `claim.md` and `summary.md` byte
     for byte, and `result.json` key for key, but for `declared`, the agent
@@ -407,7 +410,10 @@ The first solution that passes counts: the rulesets keep a pull request up
 to date with `main`, so two never pass against the same base. The Lean lint
 reads its Lean files, and the Lean job fails it unless the audit proves its
 theorem (above, `ci.yml`): CI's audit gate reads from git which solutions
-the diff touches. A seal without a review, `seal.seal_derived`, is accepted
+the diff touches. The gate runs no checker: *Verification checks* in
+`ci.yml` runs `verify`, with the checking code of the base, on every
+`results/<id>/certificate.json`, so a certificate that its checker rejects
+fails there. A seal without a review, `seal.seal_derived`, is accepted
 only for a solution whose files are as written and whose challenge is
 sealed or frozen; `seal-solutions` delivers it, under the owner's rules,
 with the status `verified` and nothing else of the solution changed.

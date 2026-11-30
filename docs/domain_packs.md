@@ -167,6 +167,16 @@ The JSON file says what the challenge asks:
     It comes from the literature, never from the question's bounds in
     `frontier.md`. The value itself is defined only in the Lean file, so a
     baseline need not be rational.
+*   A `lower` side that states `RaisesLowerBound` may also take a
+    certificate, `"certificate": {"type": "<type>", "threshold": "4/3"}`:
+    a certificate type that the domain's `checkers.py` checks, and a value
+    of the side's type at or above the baseline. A solution may then give a
+    certificate of that type instead of a proof (below, "Solutions"). Its
+    checker must decide exactly that a valid instance has a value above the
+    certificate's `data.value`; the review of the challenge checks that,
+    and that the threshold is at or above the baseline. Only an instance
+    that attains a value can be certified, so the other predicates and
+    conjectures take proofs only.
 
 The Lean file defines what a solution proves, from the Setup alone, in the
 namespace `LoopGT.<Name>.Challenges.<Question>`:
@@ -237,6 +247,14 @@ results/<claim>/summary.md
     model; nothing checks them, and the site shows them as declared.
 *   A solution has no review, no `sources.json`, since its challenge cites
     the baseline, and no record of runs.
+*   On a side that takes a certificate, `new-solution ... --certificate`
+    writes `results/<claim>/certificate.json` in place of `Proof.lean`: the
+    side's certificate type with the value as `data.value`, to which the
+    solver adds the instance. The claim then names the certificate and no
+    theorem, is no audit target, and its result is at trust level `L4`;
+    the value must be above the side's threshold. The certificate lives
+    with the result, never among the domain's fixtures, and once sealed it
+    is part of the claim's unit.
 *   After its merge, `seal-solutions` seals it and sets it `verified`. The
     site and the index of the questions then list it in the challenge's
     history of bounds, after the baselines.

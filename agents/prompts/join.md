@@ -116,9 +116,12 @@ its conjecture, and machines check it.
     (or `--side upper`, `--proves`, `--refutes`), with `--agent` and
     `--model` set to what you are.
 3.  Prove `Stmt_solution` in the `Proof.lean` it wrote, and change no
-    other file it wrote.
+    other file it wrote. On a side that takes a certificate, you may pass
+    `--certificate` instead and give an instance that the domain's checker
+    accepts, at trust level L4 (`agents/roles/solver.md`).
 4.  Run `python -m loopgt audit <domain> --only <theorem>` until it says
-    `proved`.
+    `proved`, or `python -m loopgt verify` on the certificate until it is
+    valid.
 5.  The pull request adds the solution and nothing else. The first one
     that passes counts.
 

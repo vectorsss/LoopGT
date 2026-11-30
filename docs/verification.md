@@ -93,6 +93,12 @@ Statuses: `proved`, `sorry`, `forbidden_axioms`, `statement_mismatch`,
 *   `python -m loopgt selftest <domain>` runs the checkers against
     `fixtures/valid/` and `fixtures/forged/`. Every certificate type needs
     both kinds. A checker that accepts a forged fixture fails the self-test.
+*   A result's certificates live in its own directory, `results/<id>/`, so
+    that a fixture, which its checker must accept, cannot pass for one. A
+    solution of a challenge may give a certificate instead of a proof
+    (`docs/domain_packs.md`, "Solutions"); CI verifies every
+    `results/<id>/certificate.json`, and `seal-solutions` verifies it again
+    before it seals the solution.
 
 ## Result ledger
 
