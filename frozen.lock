@@ -1,0 +1,17 @@
+{
+  "agents/prompts/review_rubric.md": "5e911ec5d4b2112ffdb6f2d29e3282ee9d2be22cd0c45fe28ed10ec70f67ed07",
+  "agents/review_examples/negative_examples.md": "ba4cc694fa753d810731319a8824c749f48565bfdbda66f1206a4180e1569bbb",
+  "agents/review_examples/positive_examples.md": "05fc13f7fba64da6edef28f095b59d990c7142471c34a1be5a150b17dced90f2",
+  "lake-manifest.json": "a2bd2d01b685a9624d3bcd8ffd4c40069a1168a49e63dc5385a0bc256aa5833b",
+  "lakefile.toml": "b77dab1010e865ba058cc862fffd4789445daedd39ae86a5e484c7461684dd6e",
+  "lean-toolchain": "582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a",
+  "lean/LoopGT/Core.lean": "65e652726a3432f0127513aba8a4fceb9e27f9bf54ee157973d15ac149c2a2a8",
+  "loopgt/core/__init__.py": "9b095e5602834d71d8122cc6a31b091fb84883ea2c6400c5e85a7dc50e9dfa24",
+  "loopgt/core/certificates.py": "07cc400fa8bca68cb2e3011bead9511c180d6da5ab705debca209e2dca8c70b2",
+  "loopgt/core/domains.py": "9a65422b5ebd9faacfa9bd65df7ec51630a70deff3e0672f8b37db99c5029ca5",
+  "loopgt/core/freeze.py": "058c62b9e8d1579dc4357d686c59c0385eb550246e9289137783a319e51ef00d",
+  "loopgt/core/lean_audit.py": "b3d509342e35c3ae4e5b56d300998f316fb4f30af9a1660ea39c526d35dff5e7",
+  "loopgt/core/paths.py": "7efc67b54265ff9dca1de15394cc098e1d938671407c2f134618ff042c2dc352",
+  "loopgt/core/seal.py": "4b19bbad4e025029ca684188b54bab3a6e845ccafb02c74e40031f6e3f594a70",
+  "registry/literature_axioms.json": "3e2693cac2add438c33f97d8e6537f43dcc506d0e85883b2f48e6188cf4773af"
+}

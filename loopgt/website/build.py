@@ -1,0 +1,107 @@
+"""Puts the files of the site together."""
+
+import pathlib
+
+from loopgt.website import corpus as corpus_lib
+from loopgt.website import feed
+from loopgt.website import layout
+from loopgt.website import model_page
+from loopgt.website import pages
+from loopgt.website import paper_page
+from loopgt.website import question_page
+from loopgt.website import result_page
+from loopgt.website import search_index
+
+_STATIC = pathlib.Path(__file__).resolve().parent / 'static'
+
+
+class BuildError(ValueError):
+    """The site cannot be written."""
+
+
+def files(corpus: corpus_lib.Corpus) -> dict[str, str]:
+    """Returns the files of the site.
+
+    Args:
+        corpus: What the site shows.
+
+    Returns:
+        The text of each file, by its path in the site.
+    """
+
+    def page(path: str) -> layout.Page:
+        return layout.Page(corpus, path)
+
+    found = {
+        layout.OVERVIEW:
+            pages.overview(page(layout.OVERVIEW)),
+        layout.PAPERS:
+            pages.paper_list(page(layout.PAPERS)),
+        layout.RESULTS:
+            pages.result_list(page(layout.RESULTS)),
+        layout.MODELS:
+            pages.model_list(page(layout.MODELS)),
+        layout.QUESTIONS:
+            pages.question_list(page(layout.QUESTIONS)),
+        layout.TIMELINE:
+            pages.timeline(page(layout.TIMELINE)),
+        layout.METHOD:
+            pages.method(page(layout.METHOD), corpus_lib.METHOD_PATH),
+        layout.INDEX:
+            search_index.build(page(layout.PAPERS)),
+        layout.FEED:
+            feed.build(page(layout.TIMELINE)),
+    }
+    for paper in corpus.all_papers:
+        path = layout.paper_path(paper)
+        found[path] = paper_page.render(page(path), paper)
+    for result in corpus.results + corpus.rejected:
+        path = layout.result_path(result.result_id)
+        found[path] = result_page.render(page(path), result)
+    for model in corpus.models:
+        path = layout.model_path(model.name)
+        found[path] = model_page.render(page(path), model)
+        for question in model.questions + model.retired:
+            if not question.question_id:
+                continue
+            path = layout.question_path(question.question_id)
+            found[path] = question_page.render(page(path), model, question)
+            if question.number:
+                path = layout.short_path(question.number)
+                found[path] = question_page.short(page(path), model, question)
+    for name in (layout.STYLE, layout.SCRIPT):
+        found[name] = (_STATIC / name).read_text(encoding='utf-8')
+    return found
+
+
+def write(corpus: corpus_lib.Corpus, out: pathlib.Path) -> int:
+    """Writes the site.
+
+    Args:
+        corpus: What the site shows.
+        out: The directory, which must be empty or not there.
+
+    Returns:
+        The number of files.
+
+    Raises:
+        BuildError: If the directory holds something. A page of an earlier
+            build would stay there.
+    """
+    if out.exists() and (not out.is_dir() or any(out.iterdir())):
+        raise BuildError(f'{out} is not an empty directory')
+    found = files(corpus)
+    for name, content in sorted(found.items()):
+        path = out / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content.encode('utf-8'))
+    return len(found)
+
+
+def report(corpus: corpus_lib.Corpus) -> list[str]:
+    """Returns what a build says about the pairs of papers it did not join."""
+    return [
+        f'NOT JOINED ({reason}): "{first.title}" ({first.slug}) and '
+        f'"{second.title}" ({second.slug})'
+        for first, second, reason in corpus.table.lookalikes
+    ]

@@ -1,0 +1,39 @@
+name: Pull request as data
+description: >-
+  For pull_request_target workflows. The workspace holds the default
+  branch, which is the trusted code. This action fetches the pull request's head
+  commit and writes its files to a separate work tree, as data: nothing in
+  that tree is ever executed. Sets PR_TREE, PR_HEAD and PR_BASE (the merge
+  base).
+inputs:
+  token:
+    description: Token with read access to the repository contents.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Fetch the pull request's head commit
+      shell: bash
+      env:
+        TOKEN: ${{ inputs.token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        BASE_REF: ${{ github.event.pull_request.base.ref }}
+        GIT_LFS_SKIP_SMUDGE: '1'
+      run: |
+        # The checkout did not persist credentials, so pass them to this one
+        # fetch only. Nothing from the pull request runs while they exist.
+        auth="$(printf 'x-access-token:%s' "${TOKEN}" | base64 --wrap=0)"
+        echo "::add-mask::${auth}"
+        git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" \
+          fetch --quiet --no-tags origin "+refs/pull/${PR_NUMBER}/head:refs/remotes/pull/head"
+        git cat-file -e "${HEAD_SHA}^{commit}"
+        tree="${RUNNER_TEMP}/pull-request"
+        git worktree add --quiet --detach "${tree}" "${HEAD_SHA}"
+        base="$(git merge-base "origin/${BASE_REF}" "${HEAD_SHA}")"
+        {
+          echo "PR_TREE=${tree}"
+          echo "PR_HEAD=${HEAD_SHA}"
+          echo "PR_BASE=${base}"
+        } >> "${GITHUB_ENV}"
+        echo "Pull request head ${HEAD_SHA}, merge base ${base}."

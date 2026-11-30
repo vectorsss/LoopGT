@@ -1,0 +1,340 @@
+"""The models: the domain packs, as the site shows them.
+
+A model is a pack's manifest, its source records, and what agents wrote about
+it: ``calibration.md``, ``findings.md`` and ``frontier.md``. Each file is read
+by its fixed form:
+
+*   ``calibration.md`` has a section ``## `<theorem>` (<kind>)`` per target.
+    As in the index of the results, a target counts as proved if it has one
+    (``ledger``); the audit is what certifies a proof.
+*   ``findings.md`` has a section per kind of finding and a subsection per
+    finding.
+*   ``frontier.md`` has a section per question with the parts
+    ``frontier.PARTS``, and a last section that is none. The register,
+    ``questions.json``, gives each question its number and keeps the
+    questions that left the list (``questions``).
+"""
+
+import dataclasses
+import pathlib
+import re
+
+from loopgt.core import domains
+from loopgt.core import paths
+from loopgt.core import seal
+from loopgt.records import frontier
+from loopgt.records import ledger
+from loopgt.records import questions as register_lib
+from loopgt.records import sources
+from loopgt.records import unit_runs
+from loopgt.website import papers
+from loopgt.website import text
+
+_TARGET = re.compile(r'^## `([^`\n]+)`[^\n]*\n(.*?)(?=^## |\Z)', re.M | re.S)
+_SECTION = re.compile(r'^## +(.+?) *$', re.M)
+_SUBSECTION = re.compile(r'^### +(.+?) *$', re.M)
+_PART = re.compile(r'^\*   \*\*([^*\n]+)\.\*\*', re.M)
+_PARAGRAPH = re.compile(r'\n[ \t]*\n')
+
+
+@dataclasses.dataclass(frozen=True)
+class Target:
+    """A statement that the model's manifest asks to prove.
+
+    Attributes:
+        name: The theorem's last name.
+        theorem: Its full name.
+        is_calibration: Whether it is a known result of the source.
+        is_proved: Whether ``calibration.md`` records its proof.
+        text: The first paragraph of its section there, as Markdown.
+    """
+    name: str
+    theorem: str
+    is_calibration: bool
+    is_proved: bool
+    text: str
+
+
+@dataclasses.dataclass(frozen=True)
+class Finding:
+    """A finding.
+
+    Attributes:
+        title: Its heading, as Markdown.
+        anchor: Its id on the model's page.
+        body: Its text, as Markdown.
+    """
+    title: str
+    anchor: str
+    body: str
+
+
+@dataclasses.dataclass(frozen=True)
+class FindingKind:
+    """The findings of one kind.
+
+    Attributes:
+        title: The kind, as Markdown.
+        findings: The findings.
+    """
+    title: str
+    findings: tuple[Finding, ...]
+
+
+@dataclasses.dataclass(frozen=True)
+class Question:
+    """A question that a survey listed.
+
+    Attributes:
+        title: Its heading, as Markdown.
+        anchor: Its id on the page of the questions: its own id, or else one
+            from the heading. Never its place: a survey rewrites the file,
+            and a link should still lead to the same question.
+        parts: The text of each of ``frontier.PARTS``, as Markdown; none for
+            a question that left the list.
+        number: Its number in the register, as in ``Q13``; 0 if it has none.
+        question_id: Its id; '' if it has none.
+        status: ``register_lib.OPEN``, or why it left the list.
+        record: Its record in the register; empty if it has none.
+    """
+    title: str
+    anchor: str
+    parts: dict[str, str]
+    number: int = 0
+    question_id: str = ''
+    status: str = register_lib.OPEN
+    record: dict = dataclasses.field(default_factory=dict)
+
+    @property
+    def label(self) -> str:
+        """Its number as it is written, ``Q13``, or '' if it has none."""
+        return register_lib.label(self.number) if self.number else ''
+
+
+@dataclasses.dataclass(frozen=True)
+class Model:
+    """A model.
+
+    Attributes:
+        name: The domain's name.
+        title: Its one-line description.
+        level: The review level of its Setup.
+        lean_dir: The directory of its Lean files.
+        targets: The statements of its manifest.
+        kinds: Its findings, by kind.
+        questions: Its open questions.
+        about: What ``frontier.md`` says about the model, as Markdown.
+        retired: The questions that left the list, from the register.
+        entries: Its source records.
+        runs: The entries of its record of runs (``unit_runs``).
+    """
+    name: str
+    title: str
+    level: str
+    lean_dir: str
+    targets: tuple[Target, ...]
+    kinds: tuple[FindingKind, ...]
+    questions: tuple[Question, ...]
+    about: str
+    entries: tuple[papers.Entry, ...]
+    runs: tuple[dict, ...] = ()
+    retired: tuple[Question, ...] = ()
+
+    @property
+    def calibration(self) -> tuple[Target, ...]:
+        """The known results of the source."""
+        return tuple(t for t in self.targets if t.is_calibration)
+
+    @property
+    def proved(self) -> int:
+        """How many known results of the source are proved."""
+        return sum(target.is_proved for target in self.calibration)
+
+    @property
+    def findings(self) -> int:
+        """How many findings there are."""
+        return sum(len(kind.findings) for kind in self.kinds)
+
+
+def path(name: str, file: str) -> str:
+    """Returns the path of a file of a domain pack."""
+    return f'{paths.DOMAINS_DIR}/{name}/{file}'
+
+
+def recorded(calibration: str) -> dict[str, str]:
+    """Returns the targets that a ``calibration.md`` records.
+
+    Args:
+        calibration: The file's text.
+
+    Returns:
+        By the last name of the theorem, the first paragraph of its section.
+    """
+    return {
+        match[1]: _PARAGRAPH.split(match[2].strip(), maxsplit=1)[0]
+        for match in _TARGET.finditer(calibration)
+    }
+
+
+def progress(manifest: domains.Domain, calibration: str) -> tuple[int, int]:
+    """Returns how many known results are recorded as proved, of how many."""
+    names = [
+        target.theorem.rsplit('.', 1)[-1]
+        for target in manifest.targets
+        if target.unit == manifest.name and target.kind == domains.CALIBRATION
+    ]
+    found = recorded(calibration)
+    return sum(name in found for name in names), len(names)
+
+
+def _anchor(title: str, taken: set[str], prefix: str) -> str:
+    """Returns an id for a heading that no other heading has."""
+    base = f'{prefix}-{text.slug(title)}'
+    anchor, number = base, 2
+    while anchor in taken:
+        anchor, number = f'{base}-{number}', number + 1
+    taken.add(anchor)
+    return anchor
+
+
+def parse_findings(content: str) -> tuple[FindingKind, ...]:
+    """Reads a ``findings.md``; a kind without a finding is left out."""
+    taken: set[str] = set()
+    kinds = []
+    pieces = _SECTION.split(content)
+    for title, body in zip(pieces[1::2], pieces[2::2]):
+        parts = _SUBSECTION.split(body)
+        findings = tuple(
+            Finding(heading, _anchor(heading, taken, 'finding'), found.strip())
+            for heading, found in zip(parts[1::2], parts[2::2]))
+        if findings:
+            kinds.append(FindingKind(title, findings))
+    return tuple(kinds)
+
+
+def parse_questions(
+        content: str,
+        name: str,
+        register: dict[str, dict] | None = None) -> tuple[str, tuple]:
+    """Reads a ``frontier.md``.
+
+    Args:
+        content: The file's text.
+        name: The model's name, for the anchors of questions without an id.
+        register: The register of the questions, for their numbers.
+
+    Returns:
+        What it says about the model, and the questions.
+    """
+    register = register or {}
+    taken: set[str] = set()
+    pieces = _SECTION.split(content)
+    about = pieces[0].split('\n# ', 1)[-1].partition('\n')[2].strip()
+    questions = []
+    for title, body in zip(pieces[1::2], pieces[2::2]):
+        if title == frontier.PROPOSALS:
+            continue
+        found = _PART.split(body)
+        parts = {
+            label: _dedent(content).strip()
+            for label, content in zip(found[1::2], found[2::2])
+            if label in frontier.PARTS
+        }
+        question_id = _id(parts.get(frontier.ID_PART, ''))
+        record = register.get(question_id, {}) if question_id else {}
+        if question_id:
+            taken.add(question_id)
+        questions.append(
+            Question(title,
+                     question_id or _anchor(title, taken, name),
+                     parts,
+                     _number(record),
+                     question_id,
+                     record=record))
+    return about, tuple(questions)
+
+
+def _id(value: str) -> str:
+    """Returns the id that an ``Id`` part holds, or ''."""
+    inner = value.strip()[1:-1] if value.strip()[:1] == '`' else ''
+    return inner if frontier.ID.fullmatch(inner) else ''
+
+
+def _number(record: dict) -> int:
+    number = record.get('number')
+    return number if isinstance(number, int) and number > 0 else 0
+
+
+def retired(register: dict[str, dict]) -> tuple[Question, ...]:
+    """Returns the questions of a register that left the list."""
+    return tuple(
+        Question(str(record.get('title', question_id)),
+                 question_id, {},
+                 _number(record),
+                 question_id,
+                 str(record.get('status')),
+                 record=record)
+        for question_id, record in register.items()
+        if record.get('status') != register_lib.OPEN)
+
+
+def _dedent(content: str) -> str:
+    """Removes the indentation of a list item."""
+    return '\n'.join(line[4:] if line.startswith('    ') else line
+                     for line in content.split('\n'))
+
+
+def _read(root: pathlib.Path, name: str, file: str) -> str:
+    found = root / path(name, file)
+    return found.read_text(encoding='utf-8') if found.is_file() else ''
+
+
+def load(root: pathlib.Path, name: str) -> Model:
+    """Reads a model.
+
+    Args:
+        root: The repository root.
+        name: The domain's name.
+
+    Returns:
+        The model. Its entries have no age yet.
+
+    Raises:
+        domains.DomainError: If the pack cannot be loaded.
+        sources.SourcesError: If its source records cannot be read.
+        register_lib.QuestionsError: If its register cannot be read.
+    """
+    domain = domains.load(root, name)
+    found = recorded(_read(root, name, ledger.CALIBRATION_NAME))
+    targets = []
+    for target in domain.targets:
+        if target.unit != name:
+            continue
+        last = target.theorem.rsplit('.', 1)[-1]
+        targets.append(
+            Target(name=last,
+                   theorem=target.theorem,
+                   is_calibration=target.kind == domains.CALIBRATION,
+                   is_proved=last in found,
+                   text=found.get(last, '')))
+    register = register_lib.load(root, name)
+    about, questions = parse_questions(_read(root, name, frontier.NAME), name,
+                                       register)
+    records = _read(root, name, sources.FILE_NAME)
+    entries = [
+        papers.Entry(record, name, False, position)
+        for position, record in enumerate(
+            sources.parse(records) if records else ())
+    ]
+    return Model(name=name,
+                 title=domain.title,
+                 level=seal.level(root, name),
+                 lean_dir=domain.lean_dir,
+                 targets=tuple(targets),
+                 kinds=parse_findings(_read(root, name, ledger.FINDINGS_NAME)),
+                 questions=questions,
+                 about=about,
+                 entries=tuple(entries),
+                 runs=unit_runs.readable(
+                     unit_runs.path(root, f'{paths.DOMAINS_DIR}/{name}')),
+                 retired=retired(register))

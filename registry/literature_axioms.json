@@ -1,0 +1,11 @@
+{
+  "rules": [
+    "Only a human adds entries. Agents may PROPOSE an entry in results/<id>/proposed_axioms.md.",
+    "Each entry is a published theorem stated as a Lean axiom in lean/LoopGT/Registry/<Name>.lean.",
+    "State it as narrowly as possible: the exact hypotheses of the cited theorem, no extra generality.",
+    "An entry counts only when approved_by and reviewed_on are filled in.",
+    "Results that use an entry are reported at trust level L3 and list the entry by name.",
+    "Entry format: {\"name\": \"<Lean axiom name>\", \"citation\": \"<full reference with theorem number>\", \"approved_by\": \"<human>\", \"reviewed_on\": \"<date>\"}."
+  ],
+  "axioms": []
+}

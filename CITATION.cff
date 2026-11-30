@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "LoopGT: A Discovery Loop for Game Theory Research"
+abstract: >-
+  Agent and verifier tooling for automated research in game theory. Agents
+  propose models, conjectures and proofs, machines verify them in Lean and
+  with exact certificate checkers, and humans decide what the specification
+  is and whether a result matters.
+type: software
+authors:
+  - family-names: Zhao
+    given-names: Chi
+version: 0.1.0
+license: Apache-2.0
+repository-code: "https://github.com/vectorsss/LoopGT"
+keywords:
+  - game theory
+  - formal verification
+  - Lean 4
+  - automated research
+  - AI agents

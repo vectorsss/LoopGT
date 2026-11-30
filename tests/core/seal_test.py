@@ -1,0 +1,334 @@
+"""Tests for loopgt.core.seal and the sealed-file checks in freeze."""
+
+import json
+import shutil
+import subprocess
+import unittest
+
+from loopgt.core import freeze
+from loopgt.core import lean_audit
+from loopgt.core import seal
+from loopgt.launcher import backends
+from loopgt.launcher import run_record
+from loopgt.launcher import runner
+from tests import fake_repo
+
+_SETUP = 'lean/LoopGT/Domains/Toy/Setup.lean'
+
+
+class SealTestCase(fake_repo.TestCase):
+    """Base class: a fake repository with one draft domain."""
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_domain(self.root)
+
+    def _seal(self, unit: str = 'toy', **kwargs) -> dict:
+        record = kwargs.pop('record', None) or fake_repo.review(self.root, unit)
+        return seal.seal(self.root,
+                         unit,
+                         record.run_id,
+                         runner=kwargs.pop('runner', fake_repo.lean_ok),
+                         **kwargs)
+
+
+class LevelTest(SealTestCase):
+    """Review levels of setups and claims."""
+
+    def test_level_of_new_domain_is_draft(self):
+        self.assertEqual(seal.level(self.root, 'toy'), seal.DRAFT)
+
+    def test_level_of_unknown_or_malformed_unit_is_draft(self):
+        for name in ('nope', 'Bad Name', 'toy:nope', 'toy:'):
+            with self.subTest(name=name):
+                self.assertEqual(seal.level(self.root, name), seal.DRAFT)
+
+    def test_level_after_seal_is_agent(self):
+        self._seal()
+        self.assertEqual(seal.level(self.root, 'toy'), seal.AGENT)
+
+    def test_level_after_human_freeze_is_human(self):
+        with (self.root / 'FROZEN').open('a') as frozen:
+            frozen.write('domains/toy/domain.json\n'
+                         'lean/LoopGT/Domains/Toy/Setup.lean\n'
+                         'lean/LoopGT/Domains/Toy/Statements.lean\n')
+        self.assertEqual(seal.level(self.root, 'toy'), seal.DRAFT)
+        freeze.lock(self.root)
+        self.assertEqual(seal.level(self.root, 'toy'), seal.HUMAN)
+
+    def test_level_human_needs_every_file_of_the_unit(self):
+        with (self.root / 'FROZEN').open('a') as frozen:
+            frozen.write('domains/toy/domain.json\n')
+        freeze.lock(self.root)
+        self.assertEqual(seal.level(self.root, 'toy'), seal.DRAFT)
+
+    def test_level_drops_to_draft_when_a_file_joins_a_sealed_unit(self):
+        self._seal()
+        (self.root / 'domains' / 'toy' /
+         'checkers.py').write_text('CHECKERS = {}\n')
+        self.assertEqual(seal.level(self.root, 'toy'), seal.DRAFT)
+
+    def test_agents_notes_on_a_domain_are_not_part_of_a_sealed_unit(self):
+        self._seal()
+        for name in ('findings.md', 'frontier.md'):
+            for text in ('First.\n', 'Second.\n'):
+                with self.subTest(name=name, text=text):
+                    (self.root / 'domains' / 'toy' / name).write_text(text)
+                    self.assertEqual(seal.level(self.root, 'toy'), seal.AGENT)
+                    self.assertEqual(freeze.check(self.root), [])
+
+    def test_result_level_is_the_lowest_of_setup_and_claim(self):
+        self._seal()
+        self.assertEqual(seal.result_level(self.root, 'toy', 'calibration_1'),
+                         seal.AGENT)
+        fake_repo.write_claim(self.root)
+        self.assertEqual(seal.result_level(self.root, 'toy', 'better_bound'),
+                         seal.DRAFT)
+        self._seal('toy:better_bound')
+        self.assertEqual(seal.result_level(self.root, 'toy', 'better_bound'),
+                         seal.AGENT)
+
+
+class SealTest(SealTestCase):
+    """What ``seal`` accepts and what it refuses."""
+
+    def test_seal_records_files_and_reviewer(self):
+        entry = self._seal()
+        self.assertEqual(entry['kind'], 'setup')
+        self.assertEqual(sorted(entry['files']), [
+            'domains/toy/domain.json',
+            'lean/LoopGT/Domains/Toy/Setup.lean',
+            'lean/LoopGT/Domains/Toy/Statements.lean',
+        ])
+        self.assertEqual(entry['review']['backend'], 'fake')
+        self.assertEqual(entry['review']['file'],
+                         'domains/toy/setup_review_agent.md')
+        self.assertEqual(freeze.read_seals(self.root), {'toy': entry})
+        self.assertEqual(freeze.check(self.root), [])
+
+    def test_seal_includes_checkers_and_fixtures(self):
+        pack = self.root / 'domains' / 'toy'
+        (pack / 'checkers.py').write_text('CHECKERS = {}\n')
+        (pack / 'fixtures' / 'valid').mkdir(parents=True)
+        (pack / 'fixtures' / 'valid' / '.gitkeep').write_text('')
+        entry = self._seal()
+        self.assertIn('domains/toy/checkers.py', entry['files'])
+        self.assertIn('domains/toy/fixtures/valid/.gitkeep', entry['files'])
+
+    def test_seal_refuses_without_nonempty_or_calibration_target(self):
+        for kinds in (('calibration',), ('nonempty',), ('research',)):
+            with self.subTest(kinds=kinds):
+                fake_repo.write_domain(self.root, kinds=kinds)
+                with self.assertRaisesRegex(seal.SealError, 'target'):
+                    self._seal()
+
+    def test_seal_refuses_failing_checker_selftest(self):
+        (self.root / 'domains' / 'toy' / 'checkers.py'
+        ).write_text('CHECKERS = {"t": lambda data: (True, "ok")}\n')
+        with self.assertRaisesRegex(seal.SealError, 'self-test failed'):
+            self._seal()
+
+    def test_seal_refuses_review_that_does_not_approve(self):
+        for verdict in ('REVISE', 'REJECT', ''):
+            with self.subTest(verdict=verdict):
+                record = fake_repo.review(self.root, 'toy', verdict=verdict)
+                with self.assertRaisesRegex(seal.SealError, 'does not end'):
+                    self._seal(record=record)
+                (self.root / 'domains' / 'toy' /
+                 'setup_review_agent.md').unlink(missing_ok=True)
+
+    def test_seal_refuses_when_files_changed_after_the_review(self):
+        record = fake_repo.review(self.root, 'toy')
+        (self.root / _SETUP).write_text('def setup := 2\n')
+        with self.assertRaisesRegex(seal.SealError, 'changed since review'):
+            self._seal(record=record)
+
+    def test_seal_refuses_when_the_reviewer_edited_the_unit(self):
+
+        def edit(cwd):
+            (cwd / _SETUP).write_text('def setup := 2\n')
+
+        record = fake_repo.review(self.root, 'toy', during=edit)
+        with self.assertRaisesRegex(seal.SealError, 'changed since review'):
+            self._seal(record=record)
+
+    def test_seal_refuses_run_of_another_role_or_unit(self):
+        fake_repo.write_domain(self.root, 'other')
+        other = fake_repo.review(self.root, 'other')
+        with self.assertRaisesRegex(seal.SealError, 'reviewed "other"'):
+            self._seal(record=other)
+        prover = runner.run(self.root,
+                            'prover',
+                            fake_repo.BACKEND,
+                            backends.Settings(),
+                            executor=lambda *args: 0,
+                            environ={})
+        with self.assertRaisesRegex(seal.SealError, 'played "prover"'):
+            self._seal(record=prover)
+
+    def test_seal_refuses_unknown_or_unfinished_review_run(self):
+        with self.assertRaisesRegex(seal.SealError, 'cannot read review run'):
+            seal.seal(self.root, 'toy', 'no-such-run')
+        record = fake_repo.review(self.root, 'toy')
+        path = self.root / 'runs' / record.run_id / 'run.json'
+        data = json.loads(path.read_text())
+        data['status'] = 'failed'
+        path.write_text(json.dumps(data))
+        with self.assertRaisesRegex(seal.SealError, 'status "failed"'):
+            self._seal(record=record)
+
+    def test_seal_refuses_when_lean_build_fails_or_lean_is_missing(self):
+        record = fake_repo.review(self.root, 'toy')
+        with self.assertRaisesRegex(seal.SealError, 'lake build'):
+            self._seal(record=record, runner=lambda command, cwd: (1, 'boom'))
+
+        def no_lean(command, cwd):
+            raise lean_audit.LeanNotFoundError('lake not found.')
+
+        with self.assertRaisesRegex(seal.SealError, '--skip-build'):
+            self._seal(record=record, runner=no_lean)
+        self.assertEqual(seal.level(self.root, 'toy'), seal.DRAFT)
+        self._seal(record=record, runner=no_lean, skip_build=True)
+        self.assertEqual(seal.level(self.root, 'toy'), seal.AGENT)
+
+    def test_seal_refuses_unit_that_is_not_a_draft(self):
+        record = fake_repo.review(self.root, 'toy')
+        self._seal(record=record)
+        with self.assertRaisesRegex(seal.SealError, 'already at level'):
+            self._seal(record=record)
+
+    def test_seal_claim_needs_a_sealed_setup(self):
+        fake_repo.write_claim(self.root)
+        with self.assertRaisesRegex(seal.SealError, 'still a draft'):
+            self._seal('toy:better_bound')
+        self._seal()
+        entry = self._seal('toy:better_bound')
+        self.assertEqual(entry['kind'], 'claim')
+        self.assertEqual(entry['review']['file'],
+                         'results/better_bound/review.md')
+        self.assertEqual(sorted(entry['files']), [
+            'domains/toy/claims/better_bound.json',
+            'lean/LoopGT/Domains/Toy/Claims/BetterBound.lean',
+        ])
+
+    def test_review_run_must_use_the_reviewing_role(self):
+        with self.assertRaisesRegex(run_record.RunRefusedError,
+                                    'setup_reviewer'):
+            fake_repo.review(self.root, 'toy', role='prover')
+
+    def test_unseal_returns_the_unit_to_draft(self):
+        self._seal()
+        seal.unseal(self.root, 'toy')
+        self.assertEqual(seal.level(self.root, 'toy'), seal.DRAFT)
+        with self.assertRaisesRegex(seal.SealError, 'not sealed'):
+            seal.unseal(self.root, 'toy')
+
+
+class SealedProtectionTest(SealTestCase):
+    """Sealed files are protected like frozen files."""
+
+    def setUp(self):
+        super().setUp()
+        self._seal()
+
+    def _run(self, action) -> run_record.RunRecord:
+
+        def executor(argv, cwd, env, stdin):
+            del argv, env, stdin  # Unused.
+            action(cwd)
+            return 0
+
+        return runner.run(self.root,
+                          'prover',
+                          fake_repo.BACKEND,
+                          backends.Settings(),
+                          executor=executor,
+                          environ={})
+
+    def test_check_reports_modified_sealed_file(self):
+        (self.root / _SETUP).write_text('def setup := 2\n')
+        self.assertEqual(freeze.check(self.root),
+                         [f'{_SETUP}: MODIFIED (sealed)'])
+
+    def test_check_reports_unreadable_seal_file(self):
+        (self.root / 'sealed.lock').write_text('not json')
+        problems = freeze.check(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn('sealed.lock is unreadable', problems[0])
+
+    def test_run_that_edits_a_sealed_file_is_voided(self):
+
+        def edit(cwd):
+            path = cwd / _SETUP
+            path.chmod(0o644)
+            path.write_text('def setup := 2\n')
+
+        record = self._run(edit)
+        self.assertEqual(record.status, run_record.VOIDED)
+        self.assertEqual(record.frozen_violations, (f'{_SETUP}: MODIFIED',))
+
+    def test_run_that_unseals_is_voided(self):
+
+        def unseal(cwd):
+            (cwd / 'sealed.lock').chmod(0o644)
+            seal.unseal(cwd, 'toy')
+
+        record = self._run(unseal)
+        self.assertEqual(record.status, run_record.VOIDED)
+        self.assertIn('sealed.lock: MODIFIED', record.frozen_violations)
+
+    def test_run_that_seals_something_is_voided(self):
+        fake_repo.write_domain(self.root, 'other')
+
+        def self_seal(cwd):
+            (cwd / 'sealed.lock').chmod(0o644)
+            units = freeze.read_seals(cwd)
+            units['other'] = {'files': {}}
+            (cwd / 'sealed.lock').write_text(json.dumps({'units': units}))
+
+        record = self._run(self_seal)
+        self.assertEqual(record.status, run_record.VOIDED)
+
+    def test_clean_run_leaves_sealed_files_alone(self):
+        self.assertTrue(self._run(lambda cwd: None).ok)
+
+
+@unittest.skipUnless(shutil.which('git'), 'git is not installed')
+class SealAgainstRefTest(SealTestCase):
+    """Seals are append-only with respect to a trusted revision."""
+
+    def setUp(self):
+        super().setUp()
+        self._seal()
+        self._git('init', '-q')
+        self._git('add', '-A')
+        self._git('-c', 'user.name=t', '-c', 'user.email=t@example.com',
+                  'commit', '-q', '-m', 'baseline')
+
+    def _git(self, *args: str) -> None:
+        subprocess.run(['git', *args],
+                       cwd=self.root,
+                       check=True,
+                       capture_output=True)
+
+    def test_new_seal_is_accepted(self):
+        fake_repo.write_domain(self.root, 'other')
+        self._seal('other')
+        self.assertEqual(freeze.check_against_ref(self.root, 'HEAD'), [])
+
+    def test_resealing_an_existing_unit_is_reported(self):
+        seal.unseal(self.root, 'toy')
+        (self.root / _SETUP).write_text('def setup := 2\n')
+        self._seal()
+        self.assertEqual(freeze.check(self.root), [])
+        self.assertEqual(freeze.check_against_ref(self.root, 'HEAD'),
+                         ['sealed.lock: unit "toy" differs from revision HEAD'])
+
+    def test_removing_a_seal_is_reported(self):
+        seal.unseal(self.root, 'toy')
+        self.assertEqual(freeze.check_against_ref(self.root, 'HEAD'),
+                         ['sealed.lock: unit "toy" differs from revision HEAD'])
+
+
+if __name__ == '__main__':
+    unittest.main()

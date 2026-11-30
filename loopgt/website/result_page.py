@@ -1,0 +1,274 @@
+"""The page of a result."""
+
+from loopgt.core import paths
+from loopgt.records import ledger
+from loopgt.website import history
+from loopgt.website import layout
+from loopgt.website import markup
+from loopgt.website.markup import el
+from loopgt.website.markup import join
+from loopgt.website import relations
+from loopgt.website import results
+from loopgt.website import runs
+from loopgt.website import text
+from loopgt.website import wording
+
+
+def _head(page: layout.Page, result: results.Result) -> markup.Html:
+    record = result.record
+    tags = [
+        layout.badge(wording.TRUST.get(record.trust_level, record.trust_level),
+                     'green' if record.trust_level != 'L5' else 'amber'),
+        layout.badge(wording.STATEMENT_LEVELS[result.level],
+                     layout.level_colour(result.level)),
+        layout.badge(wording.graded(result.grade),
+                     layout.grade_colour(result.grade)),
+    ]
+    if result.is_rejected:
+        tags.append(layout.badge(wording.REJECTED, 'amber'))
+    elif not result.is_proved:
+        tags.append(layout.badge(wording.NOT_VERIFIED, 'amber'))
+    if result.sealed is not None:
+        tags.append(
+            layout.badge(wording.SEALED_ON.format(date=result.sealed.at[:10])))
+    return el('section',
+              el('p',
+                 page.link(wording.RESULTS, layout.RESULTS),
+                 ' / ',
+                 page.model(record.domain),
+                 ' / ',
+                 el('code', result.result_id),
+                 class_='crumbs'),
+              el('h1', result.title),
+              el('p', join(*tags, sep=' ')),
+              class_='head')
+
+
+def _file_link(file: results.File) -> markup.Html:
+    return el('a',
+              wording.file_lines(file.label, file.lines)
+              if file.lines else file.label,
+              href=wording.file_url(file.commit, file.path))
+
+
+def _statement(result: results.Result) -> markup.Html:
+    content = [el('p', result.record.claim, class_='lead')]
+    if result.statement:
+        content.append(el('pre', el('code', result.statement)))
+    for file in result.files:
+        if file.label == wording.FILE_STATEMENT:
+            link = el('a',
+                      wording.file_lines(wording.STATEMENT_FILE, file.lines),
+                      href=wording.file_url(file.commit, file.path))
+            content.append(el('p', link, class_='note'))
+    return layout.section(wording.STATEMENT, *content)
+
+
+def _literature(page: layout.Page, result: results.Result) -> markup.Html:
+    """Returns the table of the sources, in the order of the records."""
+    rows = []
+    for entry in result.entries:
+        paper = page.corpus.table.paper_of(entry)
+        record = entry.record
+        place = join(
+            page.link(paper.label, layout.paper_path(paper), title=paper.title),
+            page.unread(record.get('read'), ' '))
+        uses = record.get('uses') or ()
+        for use in uses:
+            label = relations.label(use)
+            if label is None:
+                continue
+            value = relations.value(use)
+            rows.append(
+                el(
+                    'tr', el('th', label, scope='row'),
+                    el('td', place, ', ' if use.get('place') else '',
+                       use.get('place')), el('td', value)))
+        if not uses and record.get('note'):
+            rows.append(
+                el('tr', el('th', '', scope='row'), el('td', place),
+                   el('td', record['note'])))
+    for entry in result.record.unverified_sources:
+        rows.append(
+            el('tr',
+               el('th', wording.NOT_READ_IN_FULL, scope='row'),
+               el('td', entry, colspan=2),
+               class_='warn'))
+    return layout.section(
+        wording.LITERATURE, el('p', wording.LITERATURE_NOTE, class_='note'),
+        layout.table((wording.ROLE, wording.SOURCE, wording.GIVES), rows))
+
+
+def _review(result: results.Result) -> markup.Html | None:
+    """Returns the last review."""
+    reviews = [e for e in result.events if e.kind == history.REVIEWED]
+    if not reviews:
+        return None
+    last = reviews[-1]
+    links = [
+        el('a', file.label, href=wording.file_url(file.commit, file.path))
+        for file in (result.review, result.literature)
+        if file is not None
+    ]
+    return layout.section(
+        wording.REVIEW,
+        el('div',
+           el(
+               'p',
+               el('strong',
+                  wording.review_round(last.number, last.verdict, last.grade)),
+               ' ',
+               el('span',
+                  wording.agent(wording.ROLE_REVIEWER, last.backend, last.model)
+                  if last.backend else None,
+                  ' ',
+                  layout.time(last.at),
+                  class_='aside')),
+           el('p', join(*links, sep=' · ')),
+           class_='card'))
+
+
+def event_text(event: history.Event) -> markup.Html:
+    """Returns what happened to a result, for its own page."""
+    if event.kind == history.SEALED:
+        return markup.escape(wording.EVENT_SEALED)
+    if event.kind == history.CHANGED:
+        files = text.listing(event.details)
+        return markup.escape(wording.EVENT_AFTER.format(files=files))
+    role = wording.ROLE_RESEARCHER
+    if event.kind == history.REVIEWED:
+        role = wording.ROLE_REVIEWER
+        what = wording.review_round(event.number, event.verdict, event.grade)
+        if event.details:
+            changes = '; '.join(event.details)
+            what = f'{what} {wording.REQUIRED}{changes}.'
+    else:
+        what = (wording.EVENT_PROPOSED
+                if event.kind == history.PROPOSED else wording.EVENT_REVISED)
+    who = (el('span',
+              wording.agent(role, event.backend, event.model),
+              class_='aside') if event.backend else None)
+    return join(what, ' ', who)
+
+
+def _history(result: results.Result) -> markup.Html:
+    rows = [
+        el('li', layout.time(event.at, minutes=True),
+           el('span', event_text(event))) for event in result.events
+    ]
+    return layout.section(wording.HISTORY, el('ol', *rows, class_='events'),
+                          el('p', wording.HISTORY_NOTE, class_='note'))
+
+
+def _summary(page: layout.Page, result: results.Result) -> markup.Html | None:
+    if not result.summary:
+        return None
+    base = f'{paths.RESULTS_DIR}/{result.result_id}/{ledger.SUMMARY_NAME}'
+    body = result.summary
+    if body.startswith('# '):
+        body = body.partition('\n')[2]
+    return layout.section(
+        wording.SUMMARY,
+        el('details', el('summary',
+                         f'{wording.SUMMARY} ({ledger.SUMMARY_NAME})'),
+           page.markdown(body, base, level=1)))
+
+
+def _verification(page: layout.Page, result: results.Result) -> markup.Html:
+    record = result.record
+    model = page.corpus.model(record.domain)
+    sealed = None
+    if result.sealed is not None:
+        sealed = join(
+            result.sealed.at[:10], ' ', result.sealed.at[11:16], ' UTC, ',
+            el('a',
+               result.sealed.commit[:7],
+               href=f'{wording.REPOSITORY_URL}/commit/{result.sealed.commit}',
+               class_='mono'))
+    rows = [
+        (wording.LEAN_THEOREM,
+         el('code', record.lean_theorem) if record.lean_theorem else None),
+        (wording.TRUST_LEVEL,
+         wording.TRUST.get(record.trust_level, record.trust_level)),
+        (wording.STATUS, record.status),
+        (wording.STATEMENT_REVIEW, wording.LEVELS[result.level]),
+        (wording.MODEL_REVIEW,
+         join(wording.LEVELS[model.level], ', ', page.model(model.name))
+         if model else None),
+        (wording.SEALED_AT, sealed),
+    ]
+    return layout.section(wording.VERIFICATION,
+                          layout.definitions(rows),
+                          class_='side boxed')
+
+
+def _who(result: results.Result) -> markup.Html:
+    record = result.record
+    research = history.run_backend(record.research_run)
+    review = history.run_backend(record.review_run)
+    models_used = [
+        e.model
+        for e in result.events
+        if e.kind == history.REVIEWED and e.number == result.rounds
+    ]
+    model = (result.sealed.model if result.sealed else
+             None) or (models_used[0] if models_used else None)
+    rows = [
+        (wording.RESEARCH, research or wording.NOT_RECORDED),
+        (wording.REVIEW_OF_RECORD, ', '.join(filter(None, (review, model))) or
+         wording.NOT_RECORDED),
+        (wording.REVIEW_ROUNDS, str(result.rounds)),
+        (wording.UNREAD_SOURCES, str(len(record.unverified_sources))),
+    ]
+    return layout.section(wording.WHO,
+                          layout.definitions(rows),
+                          class_='side boxed')
+
+
+def _files(result: results.Result) -> markup.Html:
+    note = wording.FILES_SEALED if result.sealed else wording.FILES_BUILT
+    return layout.section(
+        wording.FILES,
+        el('ul',
+           *(el('li', _file_link(file)) for file in result.files),
+           class_='links'),
+        el('p', note, class_='note'),
+        class_='side boxed')
+
+
+def _also(page: layout.Page, result: results.Result) -> markup.Html | None:
+    others = [
+        other for other in page.corpus.results
+        if other.record.domain == result.record.domain and other is not result
+    ]
+    if not others:
+        return None
+    return layout.section(
+        wording.ALSO_ON_MODEL,
+        el('ul',
+           *(el('li', page.result(other)) for other in others),
+           class_='links'),
+        class_='side')
+
+
+def render(page: layout.Page, result: results.Result) -> str:
+    """Returns the page of a result."""
+    main = el('div',
+              _statement(result),
+              _literature(page, result),
+              _review(result),
+              _history(result),
+              runs.section(result.runs, wording.RUNS_OF_RESULT),
+              _summary(page, result),
+              class_='main')
+    side = el('aside',
+              _verification(page, result),
+              _who(result),
+              _files(result),
+              _also(page, result),
+              class_='aside')
+    return page.render(result.title,
+                       _head(page, result),
+                       el('div', main, side, class_='columns'),
+                       description=result.record.claim,
+                       current=wording.RESULTS)

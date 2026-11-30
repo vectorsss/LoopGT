@@ -1,0 +1,199 @@
+# LoopGT: agent instructions
+
+This file is the single source of truth for every coding agent that works in
+this repository (Claude Code, Codex, or any other). Tool-specific files such
+as `CLAUDE.md` only point here.
+
+LoopGT, a discovery loop for game theory research, is tooling for
+automated research in game theory. Agents propose results, machines
+verify them, humans judge whether the specification is right and whether
+a result matters. This repository is the domain-independent core plus
+domain packs under `domains/`.
+
+## Roles
+
+Each role is defined in one file under `agents/roles/`. That file is the
+whole instruction set for the role, whichever agent plays it.
+
+| Role | File | Does | Never does |
+|---|---|---|---|
+| Researcher | `agents/roles/researcher.md` | picks candidates, writes claims, drives the loop | edit frozen files, self-approve |
+| Modeler | `agents/roles/modeler.md` | turns a source into a domain pack draft and a review checklist | write proofs, freeze anything |
+| Explorer | `agents/roles/explorer.md` | experiments, conjectures with evidence, certificates | call a numerical result a theorem |
+| Prover | `agents/roles/prover.md` | closes one named `sorry` | change statements |
+| Reviewer | `agents/roles/reviewer.md` | independent literature search, then falsification | read the Researcher's notes before its own search |
+| Setup Reviewer | `agents/roles/setup_reviewer.md` | compares a Setup with its source, definition by definition | edit the Setup it reviews |
+| Verifier | not an LLM | `python -m loopgt audit`, `verify`, `selftest`, `freeze check` | |
+
+Play one role per session. To start a role in a separate process, with any
+supported agent:
+
+```bash
+python -m loopgt run --role prover --backend codex \
+  --task "Close the sorry in ..."
+```
+
+See `docs/agents.md` for backends, models and endpoints.
+
+## Hard rules
+
+1.  Frozen files (listed in `FROZEN`) and sealed files (recorded in
+    `sealed.lock`) are read-only. Do not edit them, do not change their
+    permissions, and never run `freeze lock`, `seal` or `unseal`. If one of
+    them looks wrong, write the issue to `notes/frozen_issues.md` and stop.
+    Every run and every audit checks these files, and a change voids the
+    run.
+    One exception, the maintainer session: when the owner asks for a
+    change to frozen files in a session the owner started with
+    `LOOPGT_MAINTAINER=1`, never in an agent run, the agent may edit the
+    files `FROZEN` lists and `FROZEN` itself, and run `freeze lock`, on a
+    branch for a pull request that the owner reviews. Sealed files,
+    `sealed.lock`, `seal` and `unseal` stay out of bounds, and a Setup or
+    claim goes into `FROZEN` only when the owner says its review is done.
+2.  State every claim through a predicate in `lean/LoopGT/Core.lean`
+    (`Holds`, `Bounded`, `Witness`, `Weaker`, `StrictlyWeaker`, `Tighter`)
+    where one fits. A claimed generalisation needs `StrictlyWeaker` proved
+    in Lean. A claimed better bound needs `Tighter`. A claim about a worst
+    case over a family is stated with `Exceeds`, `ExceedsInLimit` or
+    `NeverExceeds`, and a better bound on it with `RaisesLowerBound`,
+    `RaisesLowerBoundInLimit` or `LowersUpperBound`. A refutation is the
+    negation of a statement. A statement the Core cannot express may be
+    stated directly if every definition it uses is frozen and a human signs
+    it off. Report such cases: they show what the Core lacks.
+3.  Every result carries a trust level (`docs/trust_levels.md`) and a
+    review level (`docs/review_modes.md`). Never report an L5 observation
+    as anything stronger, and never present a result as final while its
+    specification is below review level `human`.
+4.  A research statement goes into its own claim unit
+    (`domains/<d>/claims/<id>.json` and its statement file
+    `Claims/<Id>.lean`), and its proof into the claim's own folder
+    `Claims/<Id>/`, all in the namespace `LoopGT.<D>.<Id>`
+    (`python -m loopgt new-claim <d> <id>`,
+    `docs/domain_packs.md`). It counts only after the Reviewer approved it
+    and it was frozen by a human or sealed (`docs/review_modes.md`). Until
+    then it is a draft.
+5.  No new `axiom`, no `native_decide`, no `sorry` in a submitted result.
+    Published theorems you want to rely on go through `registry/` (human
+    approval).
+6.  Certificates use exact numbers only. A checker decides, not the tool
+    that produced the certificate.
+7.  Read `agents/review_examples/negative_examples.md` before proposing
+    anything.
+8.  Code follows the Google style guides, with all comments in English
+    (`docs/style.md`). Lean follows Mathlib conventions.
+9.  Never print, log or commit an API key or any other credential.
+
+## Commands
+
+Run everything from the repository root.
+
+```bash
+python -m unittest discover -s tests -t . -p '*_test.py'   # unit tests
+python -m loopgt domains                                   # list domain packs
+python -m loopgt freeze check                              # frozen files unchanged?
+python -m loopgt selftest <domain>                         # checkers vs valid/forged fixtures
+python -m loopgt verify <certificate>...                   # re-check certificates (L4)
+python -m loopgt audit <domain>                            # Lean audit (L1/L3)
+python -m loopgt status                                    # validate and list the ledger
+python -m loopgt new-domain <name>                         # scaffold a domain pack
+python -m loopgt new-claim <d> <id>                        # scaffold a claim and its proof
+python -m loopgt backends                                  # list agent backends
+python -m loopgt run --role <role> ...                     # start a role in a new process
+python -m loopgt levels                                    # review level of each Setup and claim
+python -m loopgt auto-setup <d> ...                        # unattended Setup review and seal
+python -m loopgt calibrate [<d>...]                        # unattended calibration
+python -m loopgt auto-research <d>                         # unattended research rounds
+python -m loopgt blind-review <id>                         # second review, not recorded
+python -m loopgt seal-claim <id>                           # seal an approved claim after its merge
+python -m loopgt redeliver <branch>                        # rebase onto main, audit, force-push
+python -m loopgt record-runs <unit> <run>...               # record runs made by hand
+```
+
+The last seven start agents, seal, force-push or record runs, so the
+operator runs them, never an agent from inside its run (`docs/agents.md`).
+
+Lean: run every `lake` command at the repository root, for example
+`lake build`. `lakefile.toml` and `lean-toolchain` live there and the
+sources are in `lean/`. elan picks the toolchain from the working
+directory, so do not run `lake` or `lean` from outside the repository.
+
+Every Lean source file uses Lean's module system: it starts with `module`,
+its imports are `public import`, and `@[expose] public section` follows
+the module docstring (`docs/style.md`). Copy the header of an existing
+file when you create one, for example for `Lemmas/` or `Claims/`.
+
+## Git
+
+`main` on GitHub is the trusted reference and holds reviewed baselines.
+Nobody pushes to it: work arrives as a pull request, and CI decides whether
+it is acceptable (`docs/ci.md`).
+
+*   Agents work on a branch named `agent/<task>`. A pull request from an
+    agent fails if it changes a protected path: anything under `.github/`
+    or `ci/`, `AGENTS.md`, `agents/roles/`, `FROZEN`, the lock files, the
+    Lean configuration, or any frozen or sealed file. If such a change seems
+    necessary, write it to `notes/frozen_issues.md` and stop.
+*   An agent pull request also fails if it changes `results/README.md`,
+    the index of the results. It is generated, so that two open claims
+    never conflict on it, and `seal-claim` regenerates it after the merge.
+*   No agent writes a record of runs, `runs.json`: the pipelines do, from
+    the run records, and the operator with `record-runs` for runs started
+    by hand (`docs/agents.md`). An agent commit that changes one fails the
+    gate.
+*   A pull request that adds or changes a result contains its review in a
+    later commit: `results/<id>/review.md`, ending with a `SIGNIFICANCE:`
+    line and then a `VERDICT:` line. Keep the history linear; rebase, do
+    not merge.
+*   From an agent, a claim keeps one branch and one pull request through
+    all of its review rounds, at most five. Each round is two commits: the
+    research, with no review file, then its review, with nothing but
+    review files, `summary.md`, the record of runs `runs.json`, the
+    bookkeeping fields of `result.json` and unread sources appended to
+    `sources.json`.
+    A later round is pushed to the same branch. The pull request is
+    complete only at a final verdict: `APPROVE`, whatever the grade, or
+    the status `rejected`.
+*   An approved claim graded `SUBSTANTIVE` or `INCREMENTAL` is merged with
+    the status `candidate`, because an agent pull request cannot change
+    `sealed.lock`. After the merge, on the machine that holds the review
+    run's record, `python -m loopgt seal-claim <id> --deliver pr`
+    seals it, audits it and sets `approved` (`SUBSTANTIVE`) or `verified`
+    (`INCREMENTAL`) in a pull request of its own. An approved claim graded
+    `KNOWN` is by default closed without merging, after the owner has
+    recorded its lesson in `agents/review_examples/negative_examples.md`
+    (`docs/review_modes.md`).
+*   A commit message is a subject of at most 72 characters, then, after a
+    blank line, at most two sentences. On an agent pull request the gate
+    fails a longer subject and reports the rest (`docs/ci.md`).
+*   Run `python -m loopgt freeze check` before every commit, and
+    `python -m loopgt freeze check --ref origin/main` before
+    opening a pull request.
+*   An agent pull request that touches a result changes Lean files only
+    inside its own claim: `Claims/<Id>.lean` and the folder `Claims/<Id>/`.
+    `Proofs.lean`, `Lemmas/` and other claims are out of bounds, so that
+    two open claims never edit the same file (`docs/ci.md`).
+*   `runs/` and build output are not committed.
+
+## Where things go
+
+*   `runs/<id>/`: run records and Explorer output (not committed).
+*   `results/<id>/`: one directory per candidate result: `result.json`,
+    `claim.md`, `evidence.md`, `sources.json`, `review.md`, `summary.md`,
+    `runs.json`.
+*   `results/<id>/runs.json` and `domains/<d>/runs.json`: the agent runs
+    that made the result or the model: backend, version, model, effort,
+    times and tokens (`docs/agents.md`, "Records of runs").
+*   `results/<id>/sources.json` and `domains/<d>/sources.json`: what the
+    result or the model cites, as records (`docs/source_records.md`). A new
+    result or model needs its file, and no PDF enters the repository.
+*   `results/README.md`: the index of the results, generated from the
+    records by `python -m loopgt status --write`. Agents leave
+    it alone (Git).
+*   `notes/`: scratch notes, checkpoints, open questions, frozen-file
+    issues, items waiting for a human (`notes/pending_human.md`), and
+    `notes/sources/`, where a human leaves PDFs that agents could not
+    fetch. Create it when needed; it is not committed.
+
+## Current status
+
+See the Status table in `README.md`.

@@ -1,0 +1,140 @@
+"""Tests for seal_claim: sealing an approved claim after its merge."""
+
+import json
+import shutil
+import unittest
+
+from loopgt.core import seal
+from loopgt.pipelines import delivery
+from loopgt.pipelines import pipeline
+from loopgt.pipelines import seal_claim
+from tests import fake_repo
+
+_CLAIM = 'better_bound'
+_RESULT = f'results/{_CLAIM}'
+_OLD_RESEARCH_RUN = '20261121T000000Z-researcher-fake-0000'
+
+
+@unittest.skipUnless(shutil.which('git'), 'git is not installed')
+class SealClaimTest(fake_repo.TestCase):
+    """Sealing an approved claim after its pull request was merged."""
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_domain(self.root)
+        review_run = fake_repo.review(self.root, 'toy').run_id
+        seal.seal(self.root, 'toy', review_run, skip_build=True)
+        fake_repo.write_claim(self.root)
+        (self.root / _RESULT).mkdir(parents=True)
+        self._review('SUBSTANTIVE')
+        fake_repo.init_git(self.root)
+
+    def _review(self, grade, recorded=None):
+        """Writes an approving review with this grade, and the record."""
+        self.review_run = fake_repo.review(self.root,
+                                           f'toy:{_CLAIM}',
+                                           significance=grade).run_id
+        (self.root / _RESULT / 'result.json').write_text(
+            fake_repo.result_record('APPROVE', _OLD_RESEARCH_RUN,
+                                    self.review_run,
+                                    grade if recorded is None else recorded))
+
+    def _seal_claim(self, deliver=delivery.NONE):
+        return seal_claim.seal_claim(
+            self.root,
+            _CLAIM,
+            deliver,
+            build_runner=fake_repo.lean_from_proved_file,
+            git_runner=fake_repo.git_runner,
+            log=lambda message: None)
+
+    def _status(self):
+        record = json.loads((self.root / _RESULT / 'result.json').read_text())
+        return record['status']
+
+    def _prove(self):
+        (self.root /
+         fake_repo.PROVED_FILE).write_text('LoopGT.Toy.better_bound\n')
+
+    def test_proved_claim_is_sealed_approved_and_committed(self):
+        self._prove()
+        outcome = self._seal_claim(delivery.PR)
+        self.assertTrue(outcome.holds)
+        self.assertEqual(outcome.review_run, self.review_run)
+        self.assertEqual(outcome.significance, 'SUBSTANTIVE')
+        self.assertEqual(seal.level(self.root, f'toy:{_CLAIM}'), seal.AGENT)
+        self.assertEqual(self._status(), 'approved')
+        delivered = outcome.delivered
+        self.assertTrue(delivered.branch.startswith('seal/better-bound-'))
+        self.assertEqual(len(delivered.commits), 1)
+        files = fake_repo.git(self.root, 'show', '--name-only', '--format=',
+                              delivered.commits[0]).split()
+        self.assertEqual(
+            sorted(files),
+            ['results/README.md', f'{_RESULT}/result.json', 'sealed.lock'])
+        self.assertIn(
+            '| approved | SUBSTANTIVE | agent |',
+            fake_repo.git(self.root, 'show',
+                          f'{delivered.commits[0]}:results/README.md'))
+        self.assertEqual(delivered.pull_request,
+                         'https://github.com/o/r/pull/9')
+
+    def test_claim_graded_below_substantive_is_verified(self):
+        for grade in ('INCREMENTAL', 'KNOWN'):
+            with self.subTest(grade=grade):
+                self._review(grade)
+                self._prove()
+                outcome = self._seal_claim()
+                self.assertTrue(outcome.holds)
+                self.assertEqual(outcome.significance, grade)
+                self.assertEqual(self._status(), 'verified')
+                seal.unseal(self.root, f'toy:{_CLAIM}')
+
+    def test_unproved_claim_is_sealed_but_stays_a_candidate(self):
+        outcome = self._seal_claim()
+        self.assertFalse(outcome.holds)
+        self.assertIn('reports: sorry', outcome.reason)
+        self.assertEqual(seal.level(self.root, f'toy:{_CLAIM}'), seal.AGENT)
+        self.assertEqual(self._status(), 'candidate')
+        self.assertIn('| candidate | SUBSTANTIVE | agent |',
+                      (self.root / 'results' / 'README.md').read_text())
+
+    def test_review_without_a_grade_needs_a_new_review(self):
+        self._review('', recorded='SUBSTANTIVE')
+        with self.assertRaisesRegex(pipeline.PipelineError, 'earlier rubric'):
+            self._seal_claim()
+        self.assertEqual(seal.level(self.root, f'toy:{_CLAIM}'), seal.DRAFT)
+
+    def test_grade_that_differs_from_the_record_is_refused(self):
+        self._review('KNOWN', recorded='SUBSTANTIVE')
+        with self.assertRaisesRegex(pipeline.PipelineError, 'grades KNOWN'):
+            self._seal_claim()
+
+    def test_missing_record_points_to_the_unmerged_pull_request(self):
+        (self.root / _RESULT / 'result.json').unlink()
+        with self.assertRaisesRegex(pipeline.PipelineError,
+                                    'probably not merged yet'):
+            self._seal_claim()
+        self.assertEqual(seal.level(self.root, f'toy:{_CLAIM}'), seal.DRAFT)
+
+    def test_missing_run_record_needs_a_new_review(self):
+        shutil.rmtree(self.root / 'runs' / self.review_run)
+        with self.assertRaisesRegex(pipeline.PipelineError, 'new review'):
+            self._seal_claim()
+
+    def test_claim_under_revision_is_refused(self):
+        (self.root / _RESULT / 'result.json').write_text(
+            fake_repo.result_record('REVISE', _OLD_RESEARCH_RUN,
+                                    self.review_run, 'SUBSTANTIVE'))
+        with self.assertRaisesRegex(pipeline.PipelineError, 'not approved'):
+            self._seal_claim()
+
+    def test_agent_branch_cannot_take_the_seal(self):
+        fake_repo.git(self.root, 'switch', '-q', '-c', 'agent/x')
+        with self.assertRaisesRegex(pipeline.PipelineError, 'agent/'):
+            self._seal_claim(delivery.COMMIT)
+        self.assertEqual(seal.level(self.root, f'toy:{_CLAIM}'), seal.DRAFT)
+
+
+if __name__ == '__main__':
+    unittest.main()

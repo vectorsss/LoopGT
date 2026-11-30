@@ -1,0 +1,340 @@
+"""The unattended commands: ``auto-setup``, ``auto-research``,
+``blind-review``, ``calibrate``, ``seal-claim``, ``redeliver`` and
+``record-runs``. The operator runs them, never an agent from inside
+its run (``docs/agents.md``).
+"""
+
+import argparse
+import dataclasses
+import json
+import pathlib
+import sys
+
+from loopgt.cli import common
+from loopgt.pipelines import blind_review
+from loopgt.pipelines import calibration
+from loopgt.pipelines import delivery
+from loopgt.pipelines import pipeline
+from loopgt.pipelines import redelivery
+from loopgt.pipelines import research
+from loopgt.pipelines import research_outcome
+from loopgt.pipelines import revision
+from loopgt.pipelines import seal_claim
+from loopgt.pipelines import setup
+from loopgt.pipelines import stall
+from loopgt.pipelines import survey
+from loopgt.records import unit_runs
+
+
+def _cmd_auto_setup(args: argparse.Namespace, root: pathlib.Path) -> int:
+    outcome = setup.auto_setup(
+        root, args.domain, args.source,
+        setup.SetupOptions(max_rounds=args.max_rounds,
+                           permission=common.permission_flag(args),
+                           skip_build=args.skip_build,
+                           allow_unlocked=args.allow_unlocked,
+                           deliver=args.deliver,
+                           checkers=args.checkers,
+                           bot=args.bot))
+    print(json.dumps(dataclasses.asdict(outcome), indent=2))
+    if not outcome.sealed:
+        print(stall.render(args.domain, outcome.review_rounds), file=sys.stderr)
+        print(
+            f'NOT SEALED after {outcome.rounds} round(s). The Setup is '
+            'left as a draft; run auto-setup again to continue.',
+            file=sys.stderr)
+    return 0 if outcome.sealed else 1
+
+
+def _survey(args: argparse.Namespace, root: pathlib.Path) -> int:
+    if args.candidates != 1:
+        raise pipeline.PipelineError(
+            '--survey develops no claim, so it takes no --candidates')
+    outcome = survey.survey(
+        root, args.domain,
+        survey.SurveyOptions(permission=common.permission_flag(args),
+                             allow_unlocked=args.allow_unlocked,
+                             deliver=args.deliver,
+                             bot=args.bot))
+    print(json.dumps(dataclasses.asdict(outcome), indent=2))
+    for problem in outcome.problems:
+        print(f'NOT DELIVERED: {problem}', file=sys.stderr)
+    return 1 if outcome.problems else 0
+
+
+def _cmd_auto_research(args: argparse.Namespace, root: pathlib.Path) -> int:
+    if args.survey:
+        return _survey(args, root)
+    revise = None
+    if args.revise:
+        claim, review = args.revise
+        revise = revision.read(root, claim, pathlib.Path(review))
+    outcomes = research.auto_research(
+        root, args.domain,
+        research_outcome.ResearchOptions(
+            permission=common.permission_flag(args),
+            allow_unlocked=args.allow_unlocked,
+            deliver=args.deliver,
+            candidates=args.candidates,
+            re_review=args.re_review,
+            revise=revise,
+            bot=args.bot))
+    print(
+        json.dumps([dataclasses.asdict(outcome) for outcome in outcomes],
+                   indent=2))
+    for outcome in outcomes:
+        for result_id, rounds in outcome.stalled.items():
+            print(stall.render(f'{args.domain}:{result_id}', rounds),
+                  file=sys.stderr)
+        prefix = ''
+        if outcome.interrupted:
+            prefix = 'INTERRUPTED, not failed: '
+        elif outcome.waiting:
+            prefix = 'NOT REVIEWED: '
+        for step in outcome.next_steps:
+            print(f'{prefix}{step}', file=sys.stderr)
+        if outcome.no_claim:
+            notes = outcome.no_claim
+            if not (root / notes).is_file():
+                notes += ' (not written)'
+            print(
+                f'NO CLAIM: run {outcome.run_id} ended its round without a '
+                f'claim; the reasons are in {notes}',
+                file=sys.stderr)
+        for result_id, entry in outcome.negative_examples.items():
+            print(
+                f'Entry for {research_outcome.NEGATIVE_EXAMPLES} ({result_id}, '
+                f'graded KNOWN; only the owner adds it):\n\n{entry}\n',
+                file=sys.stderr)
+    if outcomes[-1].interrupted or outcomes[-1].waiting:
+        return common.EXIT_UNFINISHED
+    return 1 if any(outcome.problems for outcome in outcomes) else 0
+
+
+def _cmd_blind_review(args: argparse.Namespace, root: pathlib.Path) -> int:
+    outcome = blind_review.blind_review(
+        root, args.claim,
+        blind_review.BlindReviewOptions(commit=args.commit,
+                                        permission=common.permission_flag(args),
+                                        allow_unlocked=args.allow_unlocked,
+                                        bot=args.bot))
+    print(json.dumps(dataclasses.asdict(outcome), indent=2))
+    return 0
+
+
+def _cmd_calibrate(args: argparse.Namespace, root: pathlib.Path) -> int:
+    outcome = calibration.calibrate(
+        root, args.domains,
+        calibration.CalibrateOptions(permission=common.permission_flag(args),
+                                     allow_unlocked=args.allow_unlocked,
+                                     deliver=args.deliver,
+                                     bot=args.bot))
+    print(outcome.report, end='')
+    print(json.dumps(dataclasses.asdict(outcome.delivered), indent=2),
+          file=sys.stderr)
+    if outcome.voided:
+        print(
+            'RUN VOIDED: an agent changed protected files or your own '
+            'credentials. Restore them from a trusted state before using any '
+            'of its output.',
+            file=sys.stderr)
+        return common.EXIT_FROZEN_VIOLATION
+    return 0 if outcome.proved == outcome.total else 1
+
+
+def _cmd_seal_claim(args: argparse.Namespace, root: pathlib.Path) -> int:
+    outcome = seal_claim.seal_claim(root, args.result, args.deliver)
+    print(json.dumps(dataclasses.asdict(outcome), indent=2))
+    if not outcome.holds:
+        print(
+            f'SEALED, but the status stays "{outcome.status}": '
+            f'{outcome.reason}',
+            file=sys.stderr)
+    return 0 if outcome.holds else 1
+
+
+def _cmd_redeliver(args: argparse.Namespace, root: pathlib.Path) -> int:
+    outcome = redelivery.redeliver(root, args.branch, args.bot)
+    print(json.dumps(dataclasses.asdict(outcome), indent=2))
+    return 0
+
+
+def _cmd_record_runs(args: argparse.Namespace, root: pathlib.Path) -> int:
+    written = unit_runs.record_by_hand(root, args.unit, args.runs, args.round)
+    if written.added:
+        print(f'added {len(written.added)} run(s) to {written.file}: ' +
+              ', '.join(written.added))
+    else:
+        print(f'{written.file} already has every one of these runs')
+    for run_id, fields in written.incomplete.items():
+        print(f'note: {run_id} was not recorded with {", ".join(fields)}; '
+              'the gate refuses that in a new entry, unless a maintainer adds '
+              'it to a unit that is already sealed or frozen')
+    for run_id in written.unnamed:
+        print(f'note: result.json names {run_id}, which {written.file} still '
+              'lacks; the gate refuses the pull request until it has it')
+    if ':' in args.unit:
+        print(f'Commit {written.file} with the review commit of the round: '
+              'under the strict rules the gate accepts a result\'s record '
+              'only in a commit that also changes its review.md. If HEAD is '
+              f'that commit and is not pushed: git add {written.file} && git '
+              'commit --amend --no-edit')
+    else:
+        print(f'Commit {written.file} on its own, as the last commit of the '
+              'pull request.')
+    return 0
+
+
+def _add_research_command(commands) -> None:
+    """Adds ``auto-research``, the rounds of research and the survey."""
+    research_parser = commands.add_parser(
+        'auto-research',
+        help='unattended rounds of the research loop, one per candidate')
+    research_parser.add_argument('domain')
+    research_parser.add_argument(
+        '--candidates',
+        type=int,
+        default=1,
+        help='after a final outcome below SUBSTANTIVE (approved but graded '
+        'INCREMENTAL or KNOWN, or rejected), go on with a new candidate on a '
+        'new branch with its own pull request, up to this many candidates '
+        '(default: 1)')
+    kind_group = research_parser.add_mutually_exclusive_group()
+    kind_group.add_argument(
+        '--survey',
+        action='store_true',
+        help='develop no claim: rewrite the domain\'s open questions, '
+        'domains/<domain>/frontier.md, from the literature, the results on '
+        'main and the local notes, in a pull request of its own; run it on '
+        'main')
+    kind_group.add_argument(
+        '--re-review',
+        metavar='CLAIM',
+        help='first ask for a new review of CLAIM, whose last review was '
+        'written under an earlier rubric, instead of developing a claim; run '
+        'it on the branch of its pull request (docs/review_modes.md)')
+    kind_group.add_argument(
+        '--revise',
+        nargs=2,
+        metavar=('CLAIM', 'REVIEW'),
+        help='first revise CLAIM, which must be unsealed, by the required '
+        'changes in the file REVIEW, whatever its last review says, instead of '
+        'developing a claim; run it on the branch of its pull request '
+        '(docs/review_modes.md)')
+    common.add_pipeline_flags(
+        research_parser, 'the research and the review are committed on an '
+        'agent/ branch in any case, so none and commit are the same',
+        'the Researcher, every run it starts and the Reviewer act on GitHub as '
+        'the bot, which also commits the review, pushes and opens the pull '
+        'request; deliver every later round of that pull request with --bot '
+        'too')
+    research_parser.set_defaults(run=_cmd_auto_research)
+
+
+def _add_blind_review_command(commands) -> None:
+    """Adds ``blind-review``, a second review that is not recorded."""
+    blind_parser = commands.add_parser(
+        'blind-review',
+        help='have a claim reviewed again by a Reviewer who does not see the '
+        'earlier reviews; records nothing')
+    blind_parser.add_argument('claim', help='the result id')
+    blind_parser.add_argument(
+        '--commit',
+        help='the commit to review (default: the last research commit of the '
+        'claim on HEAD)')
+    common.add_start_flags(blind_parser, 'the Reviewer',
+                           'the Reviewer acts on GitHub as the bot')
+    blind_parser.set_defaults(run=_cmd_blind_review)
+
+
+def _add_redeliver_command(commands) -> None:
+    """Adds ``redeliver``, which rebases and force-pushes an agent branch."""
+    redeliver_parser = commands.add_parser(
+        'redeliver',
+        help='rebase an agent branch onto main, audit it and push it again')
+    redeliver_parser.add_argument(
+        'branch',
+        nargs='?',
+        help='the agent/ branch (default: the current branch)')
+    redeliver_parser.add_argument(
+        '--bot',
+        action='store_true',
+        help='rebase and push as the bot; required when the bot opened the '
+        'pull request')
+    redeliver_parser.set_defaults(run=_cmd_redeliver)
+
+
+def _add_record_runs_command(commands) -> None:
+    """Adds ``record-runs``, which records runs that no pipeline recorded."""
+    record_parser = commands.add_parser(
+        'record-runs',
+        help='add runs started by hand to the runs.json of a result or a '
+        'model (docs/agents.md, "Records of runs")')
+    record_parser.add_argument(
+        'unit', help='<domain> for a model, <domain>:<claim> for a result')
+    record_parser.add_argument(
+        'runs',
+        nargs='+',
+        help='run ids in runs/; the runs they started and the interrupted '
+        'runs they resumed come with them')
+    record_parser.add_argument(
+        '--round',
+        type=int,
+        help='the review round, or auto-setup round, of the runs (default: '
+        'none)')
+    record_parser.set_defaults(run=_cmd_record_runs)
+
+
+def add_commands(commands) -> None:
+    """Adds the commands that run unattended pipelines."""
+    auto_parser = commands.add_parser(
+        'auto-setup', help='model, review and seal a Setup unattended')
+    auto_parser.add_argument('domain')
+    auto_parser.add_argument(
+        '--source',
+        required=True,
+        help='what to formalise: a path to a paper or notes, or a short '
+        'description')
+    auto_parser.add_argument('--max-rounds',
+                             type=int,
+                             default=setup.DEFAULT_MAX_ROUNDS)
+    auto_parser.add_argument('--skip-build', action='store_true')
+    auto_parser.add_argument(
+        '--checkers',
+        action='store_true',
+        help='ask the Modeler for certificate checkers and fixtures (default: '
+        'none)')
+    common.add_pipeline_flags(
+        auto_parser, 'commit: commit the revision and then the seal, on a '
+        'seal/ branch when on main', 'the agents act on GitHub as the bot; '
+        'the revision and the seal are still committed and delivered as you')
+    auto_parser.set_defaults(run=_cmd_auto_setup)
+
+    _add_research_command(commands)
+    _add_blind_review_command(commands)
+
+    calibrate_parser = commands.add_parser(
+        'calibrate', help='prove the open calibration targets unattended')
+    calibrate_parser.add_argument('domains',
+                                  nargs='*',
+                                  help='domains in order (default: all)')
+    common.add_pipeline_flags(
+        calibrate_parser, 'the Provers commit on an agent/ branch in any '
+        'case, so none and commit are the same',
+        'the Provers act on GitHub as the bot, which also pushes and opens the '
+        'pull request')
+    calibrate_parser.set_defaults(run=_cmd_calibrate)
+
+    seal_claim_parser = commands.add_parser(
+        'seal-claim',
+        help='seal an approved claim after its pull request was merged')
+    seal_claim_parser.add_argument('result', help='the result id')
+    seal_claim_parser.add_argument(
+        '--deliver',
+        choices=delivery.LEVELS,
+        default=delivery.NONE,
+        help='commit: one commit on a seal/ branch when on main; push: also '
+        'push it; pr: also open a pull request (default: none)')
+    seal_claim_parser.set_defaults(run=_cmd_seal_claim)
+    _add_redeliver_command(commands)
+    _add_record_runs_command(commands)

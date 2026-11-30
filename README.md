@@ -1,0 +1,136 @@
+# LoopGT: A Discovery Loop for Game Theory Research
+
+Agent + verifier tooling for automated research in game theory. Agents
+propose models, conjectures and proofs. Machines verify them. Humans
+decide what the specification is and whether a result matters.
+
+LoopGT is the domain-independent core. Each class of games plugs in as a
+*domain pack* (`docs/domain_packs.md`). It works with any coding agent CLI
+(Claude Code, Codex, others) through one adapter table (`docs/agents.md`).
+
+## How it works
+
+```
+        human: reviews the Setup, signs off statements and results
+                              |
+  Modeler -> Explorer -> Researcher -> Prover -> Reviewer        (agents)
+                              |
+  freeze check -> Lean audit (L1/L3) -> certificate check (L4)   (no LLM)
+                              |
+                       result ledger
+```
+
+*   **Frozen files.** The verifier, the rubric and every reviewed
+    specification are hash-locked. Agents cannot edit what they are judged
+    against.
+*   **Statements versus proofs.** Targets are `Prop` definitions in a frozen
+    file. The audit checks each proof against the frozen statement and
+    allows only the standard axioms.
+*   **Certificates.** Facts that are hard to find but easy to check are
+    re-checked by frozen checkers with exact arithmetic. Each checker must
+    reject a set of forged certificates.
+*   **Trust levels.** Every result carries the level of its weakest
+    component (`docs/trust_levels.md`).
+*   **Review levels.** A specification is reviewed by a human (gated mode)
+    or by an agent (autonomous mode, no waiting). The ledger shows which,
+    and only human-reviewed results can be accepted
+    (`docs/review_modes.md`).
+*   **Agent-neutral.** Rules live in `AGENTS.md`, roles in `agents/roles/`.
+    `python -m loopgt run` starts any supported agent with the same
+    frozen-file protection and the same run record.
+
+## Layout
+
+```
+loopgt/  the package (standard library only)
+  core/            the verification layer, frozen as a whole: repository
+                   layout, frozen-file hashes, domain packs, Lean audit (L1,
+                   L3), certificates (L4), review levels and seals
+  launcher/        starts a role with an agent: backend table, run and its
+                   record, the agent's environment, what stops a run
+  bot/             bot identity: the GitHub App unattended agents act as, and
+                   the watch over the owner's credentials during a bot run
+  pipelines/       unattended pipelines: Setup, research rounds and their
+                   reviews, calibration, survey, sealing a claim, delivery
+  records/         result ledger, source and run records, open questions,
+                   scaffolds of new domains and claims
+  website/         the public site, generated from the records (site)
+  cli/             python -m loopgt <command>, one module per group
+agents/            everything an agent reads
+  roles/           role prompts
+  prompts/         calibration task, research loop, review rubric
+  review_examples/ negative and positive examples (human-curated)
+  backends.json    agent adapter table
+  claude-code/     optional Claude Code subagents, hook and settings
+domains/           domain packs: demo_nfg (finite two-player games)
+lean/              Lean sources: LoopGT/Core.lean and Domains/*
+lakefile.toml      Lean package configuration (with lean-toolchain)
+registry/          human-approved literature axioms (L3)
+results/           one directory per candidate result
+ci/                checks that decide whether a pull request is acceptable
+.github/           workflows, CODEOWNERS, branch rulesets
+docs/              quickstart, domain packs, architecture, agents, review
+                   modes, verification, CI, style, and the method as the
+                   public site explains it
+tests/             unit tests
+```
+
+## Quickstart
+
+Python 3.10 or newer and [elan](https://lean-lang.org/install/). The core has
+no third-party dependencies and needs no installation.
+
+```bash
+python -m unittest discover -s tests -t . -p '*_test.py'   # unit tests
+lake exe cache get && lake build                           # Lean library
+python -m loopgt audit demo_nfg                            # every target: "proved"
+```
+
+`docs/quickstart.md` walks through these steps, then reopens a demo target
+and lets an agent prove it again, with the expected output and what to do
+when a step fails. `docs/domain_packs.md` describes a domain pack, and the
+Modeler (`agents/roles/modeler.md`) drafts one from a paper.
+
+The public site is generated from the records and their git history, without
+an agent and without a network:
+
+```bash
+python -m loopgt site --out /tmp/site
+python -m http.server --directory /tmp/site           # the search needs http
+```
+
+## Status
+
+| Part | State |
+|---|---|
+| Core package and CLI | implemented, unit-tested |
+| Agent launcher and adapter table | implemented, unit-tested; Claude Code, Codex and Antigravity CLI through one table (`docs/agents.md`) |
+| Unattended pipelines (`auto-setup`, `calibrate`, `auto-research`, `seal-claim`) | implemented, unit-tested with scripted agents |
+| Bot identity (`docs/agents.md`) | unattended agents act on GitHub as a GitHub App, not as the owner: they push and open pull requests as the bot, and the gate applies the strict rules to them |
+| Demo domain checkers and fixtures | implemented, self-test passes |
+| Lean `Core.lean` and demo domain | builds on Lean v4.36.0; the three demo targets are proved (`domains/demo_nfg/calibration.md`); Setup not reviewed |
+| Lean audit | runs on every domain in CI and nightly; builds a claim's own proof module on its own, and checks every proof against the statement of its target |
+| Verification layer | `freeze lock` and `seal` implemented; nothing is sealed yet, and no human has reviewed a Setup, so no result can be `accepted` |
+| Models from papers | none yet |
+| Research results ([`results/README.md`](results/README.md), generated by `python -m loopgt status --write`) | none yet |
+| Public site (`docs/method.md`, `docs/ci.md`) | generator implemented, unit-tested, and built by CI; deployed by `pages.yml` once Pages uses GitHub Actions |
+| CI (`docs/ci.md`) | unit tests, lint, frozen files, checkers, ledger and Lean audit on every pull request; a gate from `main` that fails pull requests touching protected files unless a maintainer opened them, and checks result reviews and commit messages; a nightly fresh build. The branch rulesets are in `.github/rulesets/` |
+
+## Style
+
+Google style guides throughout, with comments in English (`docs/style.md`).
+
+## Contributing
+
+People and agents contribute through pull requests to `main`, which CI
+checks, from a fork if they are not maintainers (`.github/CONTRIBUTING.md`).
+
+## Citing
+
+`CITATION.cff` says how to cite LoopGT.
+
+## License
+
+Copyright 2026 Chi Zhao. The code is licensed under the Apache License,
+Version 2.0 (`Apache-2.0`): see `LICENSE` for the terms and `NOTICE` for
+the notice that copies and derived works must carry.

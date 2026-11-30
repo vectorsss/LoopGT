@@ -1,0 +1,243 @@
+# Checks that build or run the code of a pull request. The checks that only
+# read a pull request, and therefore run the base branch's code, are in
+# gate.yml. docs/ci.md explains both.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tests:
+    name: Unit tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.x']
+    steps:
+      # The site is built from the whole history.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python --version
+      - run: python -m unittest discover -s tests -t . -p '*_test.py'
+      - name: Build the site
+        run: python -m loopgt site --out "${RUNNER_TEMP}/site"
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Install the pinned lint tools
+        run: python -m pip install --require-hashes --no-deps -r ci/lint-requirements.txt
+      - name: yapf
+        run: |
+          yapf --diff --recursive loopgt ci domains tests \
+            agents/claude-code
+      - name: pylint
+        run: pylint loopgt ci domains tests agents/claude-code/hooks
+
+  checks:
+    name: Verification checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.14'
+      - uses: ./.github/actions/trusted-tools
+      - name: Frozen and sealed files
+        working-directory: ${{ env.TRUSTED }}
+        run: python -m loopgt freeze check
+      - name: CODEOWNERS is up to date
+        working-directory: ${{ env.TRUSTED }}
+        run: python -m ci.gate.protected --root "${LOOPGT_ROOT}" check-codeowners
+      - name: Checker self-tests and valid certificates
+        working-directory: ${{ env.TRUSTED }}
+        run: |
+          shopt -s nullglob
+          python -m loopgt domains | cut -f1 > "${RUNNER_TEMP}/domains"
+          while read -r domain; do
+            python -m loopgt selftest "${domain}"
+            fixtures=("${LOOPGT_ROOT}/domains/${domain}/fixtures/valid/"*.json)
+            if (( ${#fixtures[@]} > 0 )); then
+              python -m loopgt verify "${fixtures[@]}"
+            fi
+          done < "${RUNNER_TEMP}/domains"
+      - name: Result ledger
+        working-directory: ${{ env.TRUSTED }}
+        run: python -m loopgt status
+
+  lean:
+    name: Lean build and audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      # To find the run of the base revision on main.
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.14'
+      - uses: ./.github/actions/trusted-tools
+
+      # What the job reads is listed by ci/lean/lean_inputs.py, from the
+      # trusted tree. If nothing of it differs from the base, the base is not
+      # audited: the two audits cannot differ. A pull request then also
+      # reuses the run of its base on main, if that run passed, instead of
+      # repeating it. Anything unexpected runs the job in full.
+      - name: Compare with the base revision
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base=''
+          if [[ "${EVENT}" == pull_request ]]; then
+            base="$(git rev-parse HEAD^1)"
+          elif [[ -n "${BEFORE}" && ! "${BEFORE}" =~ ^0+$ ]] \
+              && git cat-file -e "${BEFORE}^{commit}" 2> /dev/null; then
+            base="${BEFORE}"
+          fi
+          same=false
+          if [[ -n "${base}" && -f "${TRUSTED}/ci/lean/lean_inputs.py" ]] \
+              && (cd "${TRUSTED}" && python -m ci.lean.lean_inputs \
+                    --root "${LOOPGT_ROOT}" "${base}" "${GITHUB_SHA}"); then
+            same=true
+          fi
+          reuse=''
+          if [[ "${EVENT}" == pull_request && "${same}" == true ]]; then
+            # On an error gh prints the error, so only a run's URL counts.
+            reuse="$(gh api "repos/${REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${base}&branch=main&event=push&status=success" \
+              --jq "[.workflow_runs[] | select(.head_sha == \"${base}\" and .head_branch == \"main\" and .event == \"push\" and .conclusion == \"success\")][0].html_url // empty" \
+              2> /dev/null || true)"
+            if [[ ! "${reuse}" =~ ^https://[^[:space:]]+/actions/runs/[0-9]+$ ]]; then
+              echo "No passed run of ${base} on main was found, so the job runs in full."
+              reuse=''
+            fi
+          fi
+          audit_base="${base}"
+          if [[ "${same}" == true ]]; then
+            audit_base=''
+          fi
+          {
+            echo "base=${base}"
+            echo "audit_base=${audit_base}"
+            echo "reuse=${reuse}"
+          } >> "${GITHUB_OUTPUT}"
+          echo "Base revision: ${base:-none}; base to audit: ${audit_base:-none}; run reused: ${reuse:-none}"
+      - name: Reuse the run of the base revision
+        if: steps.plan.outputs.reuse != ''
+        env:
+          BASE: ${{ steps.plan.outputs.base }}
+          RUN: ${{ steps.plan.outputs.reuse }}
+        run: |
+          echo "Nothing the Lean job reads differs from the base revision ${BASE}, whose run on main built and audited the same files and passed: ${RUN}. The build and the audit are not repeated." \
+            | tee -a "${GITHUB_STEP_SUMMARY}"
+
+      - uses: ./.github/actions/install-elan
+        if: steps.plan.outputs.reuse == ''
+
+      # Only what Mathlib's cache does not provide: the builds of this
+      # library and of GameTheory, about 110 MB. `lake exe cache get`
+      # downloads Mathlib and its dependencies anyway, and the whole of
+      # .lake (about 7 GB) does not fit on the runner's disk next to its
+      # compressed copy.
+      - name: Restore the Lake cache
+        id: cache
+        if: steps.plan.outputs.reuse == ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            .lake/build
+            .lake/packages/GameTheory/.lake/build
+            .lake/packages/fixed-point-theorems/.lake/build
+          key: lake-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}
+      - name: lake exe cache get
+        if: steps.plan.outputs.reuse == ''
+        run: lake exe cache get
+      - name: lake build
+        if: steps.plan.outputs.reuse == ''
+        run: |
+          set -o pipefail
+          lake build 2>&1 | tee "${RUNNER_TEMP}/lake-build.log"
+      - name: Save the Lake cache
+        if: steps.plan.outputs.reuse == '' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            .lake/build
+            .lake/packages/GameTheory/.lake/build
+            .lake/packages/fixed-point-theorems/.lake/build
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      # The script is copied out of the trusted tree, which the base audit
+      # below may check out to a revision without it.
+      - name: Audit every domain
+        if: steps.plan.outputs.reuse == ''
+        run: |
+          cp "${TRUSTED}/ci/lean/audit_domains.sh" "${RUNNER_TEMP}/audit_domains.sh"
+          bash "${RUNNER_TEMP}/audit_domains.sh" "${RUNNER_TEMP}/audit/head"
+      - name: Audit the base revision
+        if: steps.plan.outputs.audit_base != ''
+        env:
+          BASE: ${{ steps.plan.outputs.audit_base }}
+        run: |
+          git checkout --quiet --detach "${BASE}"
+          if ! git diff --quiet "${BASE}" "${GITHUB_SHA}" -- lake-manifest.json lean-toolchain; then
+            lake exe cache get
+          fi
+          bash "${RUNNER_TEMP}/audit_domains.sh" "${RUNNER_TEMP}/audit/base"
+          git checkout --quiet --detach "${GITHUB_SHA}"
+      - name: Audit gate
+        if: steps.plan.outputs.reuse == ''
+        working-directory: ${{ env.TRUSTED }}
+        run: |
+          python -m ci.lean.audit_gate --head-dir "${RUNNER_TEMP}/audit/head" \
+            --base-dir "${RUNNER_TEMP}/audit/base" --summary "${GITHUB_STEP_SUMMARY}"
+      - name: Upload the audit reports and the build log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: lean-audit
+          path: |
+            ${{ runner.temp }}/audit
+            ${{ runner.temp }}/lake-build.log
+          if-no-files-found: ignore
+          retention-days: 14

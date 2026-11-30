@@ -1,0 +1,144 @@
+# Contributing
+
+Contributions arrive as pull requests to `main`. Nobody pushes to `main`
+directly: CI decides whether a pull request is acceptable, and the owner
+merges it with a merge commit. `docs/ci.md` describes every check in
+detail; this page is the short version.
+
+A contribution from outside never touches `FROZEN`, `frozen.lock` or
+`sealed.lock`: maintainers update them, and the gate fails a pull request
+from outside that changes them ("Protected paths", below).
+
+## From outside
+
+You contribute from outside if you are not a maintainer, that is if
+`ci/maintainers.txt` does not list you. Your pull request comes from a
+fork, opened by you or by your own bot. The gate applies its strict rules
+to it, whatever the branch is called (`docs/ci.md`, "Whose rules apply").
+
+1.  Fork the repository and make the change on a branch of the fork. Code
+    follows the Google style guides, with all comments in English
+    (`docs/style.md`); Lean follows Mathlib conventions and uses the module
+    system (`AGENTS.md`). Leave the protected paths (below) and
+    `results/README.md` alone.
+2.  Run the checks (below).
+3.  Write commit messages as `AGENTS.md` asks: a subject of at most 72
+    characters, then, after a blank line, at most two sentences. The gate
+    fails a longer subject.
+4.  Open the pull request against `main`. Maintainers look at it after CI
+    is green.
+
+By submitting a contribution you license it under Apache-2.0, the licence
+of this repository (`LICENSE`). Nothing has to be signed: no
+`Signed-off-by`.
+
+A **result** has five more rules.
+
+*   It is about a model that is already sealed
+    (`python -m loopgt levels`). A new model starts with an
+    issue, not with a pull request.
+*   It has the form that `agents/prompts/research_loop.md` describes: one
+    claim, two commits per review round, the research and then its review.
+*   It lists its sources as records, in `results/<id>/sources.json`
+    (`docs/source_records.md`). No PDF enters the repository.
+*   It carries your own review, made by a run of the role `reviewer`. Do
+    not submit a result that your own review grades `KNOWN`.
+*   Your review is kept as a reference only. A maintainer reviews the claim
+    again, and that review is the one on record. Only a maintainer seals
+    (`docs/ci.md`, "Outside contributions").
+
+## From a maintainer
+
+A maintainer's pull request gets the owner's rules, unless its branch
+starts with `agent/`, the prefix under which a maintainer's own agents
+work.
+
+1.  Create a branch that is not named `agent/...` and make the change, in
+    the style above.
+2.  Run the checks (below).
+3.  Write commit messages as above. Here the gate only reports deviations.
+4.  Open the pull request against `main`. A pull request that touches
+    results needs a linear history: rebase it, do not merge `main` into
+    it.
+
+Maintainers do not build an outside pull request on a machine that holds
+credentials: building Lean code runs it (`docs/ci.md`, "Outside
+contributions").
+
+## The checks
+
+Run the checks that CI runs, from the repository root:
+
+```bash
+python -m unittest discover -s tests -t . -p '*_test.py'
+python -m loopgt freeze check
+python -m loopgt freeze check --ref origin/main
+```
+
+Lint with the pinned versions of `ci/lint-requirements.txt` and the
+commands of `docs/style.md`. If you changed `lean/`, `domains/` or
+`registry/`, also run `lake build` and
+`python -m loopgt audit <domain>` for each domain you touched.
+
+A maintainer who changed a `result.json`, a seal or what the index shows of
+a domain pack also regenerates the index of the models and the results,
+`results/README.md`, with `python -m loopgt status --write`.
+
+## From a maintainer's agents
+
+Agents follow `AGENTS.md`, the single source of truth for every coding
+agent, and the file of their role in `agents/roles/`.
+
+*   An agent works on a branch named `agent/<task>`, or runs as the bot, a
+    GitHub App that is not a maintainer (`docs/agents.md`, "Bot identity").
+    Either gives its pull request the strict rules.
+*   A research claim keeps one branch and one pull request through all of
+    its review rounds, at most five, two commits per round: the research,
+    then its review. The pull request is complete only at a final verdict.
+*   The operator, never an agent from inside its run, starts the
+    unattended pipelines (`docs/agents.md`). With `--deliver pr`,
+    `auto-research` and `calibrate` commit, push and open their pull
+    requests themselves, as the bot with `--bot`. `auto-setup` and
+    `seal-claim` seal, and deliver as the owner. `redeliver <branch>`
+    rebases an agent branch that fell behind `main`, audits it and pushes
+    it again.
+*   An agent pull request leaves `results/README.md`, the generated index
+    of the results, alone: `seal-claim` regenerates it after the merge.
+
+## Protected paths
+
+A path is protected if it is one of `.github/`, `AGENTS.md`,
+`agents/roles/`, `ci/`, `FROZEN`, `frozen.lock`, `sealed.lock`,
+`lakefile.toml`, `lean-toolchain` and `lake-manifest.json`, if an entry of
+`FROZEN` covers it, or if `sealed.lock` records it.
+
+*   **Under the strict rules** a pull request may not change one at all. If
+    such a change seems necessary, an agent writes it to
+    `notes/frozen_issues.md` and stops; a person opens an issue.
+*   **A maintainer** may. The gate lists the protected paths the pull
+    request changes, and the merge waits until a code owner approves
+    (`.github/CODEOWNERS`). A changed frozen file needs `frozen.lock`
+    updated in the same pull request (`python -m loopgt freeze
+    lock`), which the owner reviews with the change. A new entry of
+    `FROZEN` also needs `.github/CODEOWNERS` regenerated
+    (`docs/ci.md`).
+*   **Sealed files** do not change: `freeze check` fails on a changed one,
+    and seals are append-only. Open an issue instead.
+
+## What CI checks
+
+Seven checks must pass before a pull request can be merged, on a branch
+that is up to date with `main`.
+
+| Check | Workflow | What it checks |
+|---|---|---|
+| Unit tests (Python 3.10), Unit tests (Python 3.x) | `ci.yml` | the unit tests, on the oldest supported and the latest stable Python |
+| Lint | `ci.yml` | `yapf` and `pylint`, pinned versions |
+| Verification checks | `ci.yml` | frozen files, `CODEOWNERS`, the checkers against their fixtures, the result ledger |
+| Lean build and audit | `ci.yml` | the Lean build and the audit of every domain; a target proved on `main` must stay proved, and no proof may use a forbidden axiom or miss its statement |
+| Protected files | `gate.yml` | the protected paths the pull request changes, failing it under the strict rules if there are any; the commit messages, failing it under the strict rules for a subject over 72 characters |
+| Result review | `gate.yml` | for every result the pull request touches: a review newer than what it reviews, with a grade and a verdict that match the record and its seal; under the strict rules also the shape of its review rounds, and that it changes Lean files only inside its own claims; that a new result or model has its source records, that the records are well formed, and that no PDF enters the repository; under the owner's rules that `results/README.md` is what the ledger generates, if the pull request changes `results/` or `sealed.lock` (otherwise a difference is only reported; under the strict rules the pull request fails if it changes the file) |
+
+`ci.yml` runs the verification commands from the base branch, and
+`gate.yml` runs entirely from `main`, so a pull request cannot change the
+checks that judge it.

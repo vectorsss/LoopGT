@@ -1,0 +1,335 @@
+"""Tests for loopgt.cli: how flags and environment combine."""
+
+import contextlib
+import io
+import json
+import os
+import unittest
+from unittest import mock
+
+from loopgt import cli
+from loopgt.pipelines import blind_review
+from loopgt.pipelines import interruption
+from loopgt.pipelines import research
+from loopgt.pipelines import research_outcome
+from loopgt.pipelines import revision
+from loopgt.pipelines import survey
+from tests import fake_repo
+
+# Variables of an enclosing run that would change what ``run`` does.
+_INHERITED = ('LOOPGT_PERMISSION', 'LOOPGT_HEADLESS', 'LOOPGT_BOT',
+              'LOOPGT_RUN_DIR')
+
+
+class RunPermissionTest(fake_repo.TestCase):
+    """The permission level of ``run`` with and without ``--headless``."""
+
+    def _main(self, *argv: str, **environ: str) -> tuple[int, str]:
+        output = io.StringIO()
+        with mock.patch.dict(os.environ, {
+                'LOOPGT_ROOT': str(self.root),
+                **fake_repo.ENVIRON,
+                **environ
+        }):
+            for name in _INHERITED:
+                if name not in environ:
+                    os.environ.pop(name, None)
+            with contextlib.redirect_stdout(output):
+                code = cli.main(list(argv))
+        return code, output.getvalue()
+
+    def _dry_run_argv(self, *flags: str) -> list[str]:
+        code, output = self._main('run', '--role', 'prover', '--dry-run',
+                                  *flags)
+        self.assertEqual(code, 0, output)
+        return json.loads(output.split('\n---', 1)[0])['argv']
+
+    def test_headless_run_defaults_to_auto(self):
+        self.assertIn('--auto', self._dry_run_argv('--headless'))
+
+    def test_interactive_run_defaults_to_guarded(self):
+        self.assertIn('--guarded', self._dry_run_argv())
+
+    def test_inherited_headless_defaults_to_auto(self):
+        code, output = self._main('run',
+                                  '--role',
+                                  'prover',
+                                  '--dry-run',
+                                  LOOPGT_HEADLESS='1')
+        self.assertEqual(code, 0, output)
+        self.assertIn('--auto', output)
+
+    def test_headless_guarded_is_refused_up_front(self):
+        code, output = self._main('run', '--role', 'prover', '--headless',
+                                  '--permission', 'guarded', '--task', 'x')
+        self.assertEqual(code, 2)
+        self.assertIn('nobody answers', output)
+        self.assertFalse((self.root / 'runs').exists())
+
+    def test_headless_guarded_from_the_environment_is_refused(self):
+        code, output = self._main('run',
+                                  '--role',
+                                  'prover',
+                                  '--headless',
+                                  '--dry-run',
+                                  LOOPGT_PERMISSION='guarded')
+        self.assertEqual(code, 2)
+        self.assertIn('--permission auto', output)
+
+
+class AutoResearchReportTest(fake_repo.TestCase):
+    """What ``auto-research`` reports for a round that did not end."""
+
+    def _main(self,
+              outcome: research_outcome.ResearchOutcome) -> tuple[int, str]:
+        errors = io.StringIO()
+        with mock.patch.dict(os.environ, {'LOOPGT_ROOT': str(self.root)}), \
+                mock.patch.object(research, 'auto_research',
+                                  return_value=(outcome,)), \
+                contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(errors):
+            code = cli.main(['auto-research', 'toy'])
+        return code, errors.getvalue()
+
+    def test_interrupted_round_is_reported_with_how_to_continue(self):
+        left = interruption.Interruption(runs=('r1',),
+                                         status='completed',
+                                         exit_code=0,
+                                         branch='agent/x',
+                                         head='c1',
+                                         changes=('results/c/claim.md',),
+                                         checkpoints=(),
+                                         task='Develop a claim.')
+        code, errors = self._main(
+            research_outcome.ResearchOutcome(
+                run_id='r1',
+                branch='agent/x',
+                commits=(),
+                verdicts={},
+                grades={},
+                statuses={},
+                problems=(),
+                next_steps=('Continue with this.',),
+                interrupted=left))
+        self.assertEqual(code, 4)
+        self.assertIn('INTERRUPTED, not failed: Continue with this.', errors)
+
+    def test_round_without_a_review_is_reported_with_how_to_continue(self):
+        code, errors = self._main(
+            research_outcome.ResearchOutcome(run_id='r1',
+                                             branch='agent/x',
+                                             commits=('c1',),
+                                             verdicts={'c': None},
+                                             grades={'c': None},
+                                             statuses={'c': 'candidate'},
+                                             problems=(),
+                                             next_steps=('Run the review.',),
+                                             waiting='c'))
+        self.assertEqual(code, 4)
+        self.assertEqual(errors, 'NOT REVIEWED: Run the review.\n')
+
+    def test_round_with_no_claim_is_reported_with_its_notes(self):
+        outcome = research_outcome.ResearchOutcome(
+            run_id='r1',
+            branch='agent/x',
+            commits=(),
+            verdicts={},
+            grades={},
+            statuses={},
+            problems=(),
+            next_steps=(),
+            no_claim='notes/no_claim_r1.md')
+        code, errors = self._main(outcome)
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            errors, 'NO CLAIM: run r1 ended its round without a claim; the '
+            'reasons are in notes/no_claim_r1.md (not written)\n')
+        (self.root / 'notes').mkdir()
+        (self.root / 'notes' / 'no_claim_r1.md').write_text('Known.\n')
+        code, errors = self._main(outcome)
+        self.assertEqual(code, 0)
+        self.assertTrue(errors.endswith('are in notes/no_claim_r1.md\n'),
+                        errors)
+
+
+class ReviseTest(fake_repo.TestCase):
+    """``auto-research --revise`` asks for a revision by a review file."""
+
+    def setUp(self):
+        super().setUp()
+        outcome = research_outcome.ResearchOutcome(run_id='r1',
+                                                   branch='agent/x',
+                                                   commits=(),
+                                                   verdicts={},
+                                                   grades={},
+                                                   statuses={},
+                                                   problems=(),
+                                                   next_steps=())
+        patcher = mock.patch.object(research,
+                                    'auto_research',
+                                    return_value=(outcome,))
+        self.addCleanup(patcher.stop)
+        self.rounds = patcher.start()
+
+    def _main(self, *flags: str) -> tuple[int, str]:
+        output = io.StringIO()
+        with mock.patch.dict(os.environ, {'LOOPGT_ROOT': str(self.root)}), \
+                contextlib.redirect_stdout(output), \
+                contextlib.redirect_stderr(io.StringIO()):
+            code = cli.main(['auto-research', 'toy', *flags])
+        return code, output.getvalue()
+
+    def test_review_is_read_and_passed_on(self):
+        path = self.root / 'review.md'
+        path.write_text('## Required changes\n\n1.  [proof] Close it.\n')
+        code, _ = self._main('--revise', 'better_bound', str(path))
+        self.assertEqual(code, 0)
+        self.rounds.assert_called_once_with(
+            self.root.resolve(), 'toy',
+            research_outcome.ResearchOptions(revise=revision.Revision(
+                'better_bound', 'review.md', '1.  [proof] Close it.')))
+
+    def test_unusable_review_is_an_error(self):
+        code, output = self._main('--revise', 'better_bound', 'no/review.md')
+        self.assertEqual(code, 2)
+        self.assertIn('error: no/review.md is outside the repository', output)
+        self.rounds.assert_not_called()
+
+    def test_it_excludes_the_other_kinds_of_first_round(self):
+        for flags in (['--survey'], ['--re-review', 'better_bound']):
+            with self.assertRaises(SystemExit):
+                self._main('--revise', 'better_bound', 'review.md', *flags)
+        self.rounds.assert_not_called()
+
+
+class BlindReviewTest(fake_repo.TestCase):
+    """``blind-review`` prints the review files, the verdict and the grade."""
+
+    def _main(self, *flags: str) -> tuple[int, str, mock.Mock]:
+        outcome = blind_review.BlindReview(run_id='r1',
+                                           claim='better_bound',
+                                           commit='c1',
+                                           verdict='REVISE',
+                                           grade='KNOWN',
+                                           files=('runs/r1/review.md',))
+        output = io.StringIO()
+        with mock.patch.dict(os.environ, {'LOOPGT_ROOT': str(self.root)}), \
+                mock.patch.object(blind_review, 'blind_review',
+                                  return_value=outcome) as review, \
+                contextlib.redirect_stdout(output):
+            code = cli.main(['blind-review', 'better_bound', *flags])
+        return code, output.getvalue(), review
+
+    def test_it_prints_the_outcome(self):
+        code, output, review = self._main()
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            json.loads(output), {
+                'run_id': 'r1',
+                'claim': 'better_bound',
+                'commit': 'c1',
+                'verdict': 'REVISE',
+                'grade': 'KNOWN',
+                'files': ['runs/r1/review.md']
+            })
+        review.assert_called_once_with(self.root.resolve(), 'better_bound',
+                                       blind_review.BlindReviewOptions())
+
+    def test_it_passes_its_options_on(self):
+        _, _, review = self._main('--commit', 'c1', '--unrestricted', '--bot',
+                                  '--allow-unlocked')
+        review.assert_called_once_with(
+            self.root.resolve(), 'better_bound',
+            blind_review.BlindReviewOptions(commit='c1',
+                                            permission='unrestricted',
+                                            allow_unlocked=True,
+                                            bot=True))
+
+    def test_it_delivers_nothing(self):
+        with self.assertRaises(SystemExit):
+            self._main('--deliver', 'pr')
+
+
+class SurveyTest(fake_repo.TestCase):
+    """``auto-research --survey`` starts a survey and nothing else."""
+
+    def setUp(self):
+        super().setUp()
+        self.survey = self._patch(survey, 'survey')
+        self.rounds = self._patch(research, 'auto_research')
+
+    def _patch(self, module, name: str) -> mock.Mock:
+        patcher = mock.patch.object(module, name)
+        self.addCleanup(patcher.stop)
+        return patcher.start()
+
+    def _main(self, *flags: str, problems=()) -> tuple[int, str, str]:
+        self.survey.return_value = survey.SurveyOutcome(run_id='r1',
+                                                        branch='agent/x',
+                                                        commits=('c1',),
+                                                        problems=problems)
+        output, errors = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, {'LOOPGT_ROOT': str(self.root)}), \
+                contextlib.redirect_stdout(output), \
+                contextlib.redirect_stderr(errors):
+            code = cli.main(['auto-research', 'toy', '--survey', *flags])
+        return code, output.getvalue(), errors.getvalue()
+
+    def test_survey_passes_its_options_on(self):
+        code, output, _ = self._main('--deliver', 'pr', '--bot', '--permission',
+                                     'auto')
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output)['branch'], 'agent/x')
+        self.survey.assert_called_once_with(
+            self.root.resolve(), 'toy',
+            survey.SurveyOptions(permission='auto', deliver='pr', bot=True))
+        self.rounds.assert_not_called()
+
+    def test_problems_are_reported(self):
+        code, _, errors = self._main(problems=('x.txt changed',))
+        self.assertEqual(code, 1)
+        self.assertEqual(errors, 'NOT DELIVERED: x.txt changed\n')
+
+    def test_survey_takes_no_candidates(self):
+        code, output, _ = self._main('--candidates', '2')
+        self.assertEqual(code, 2)
+        self.assertIn('takes no --candidates', output)
+        self.survey.assert_not_called()
+
+    def test_survey_takes_no_re_review(self):
+        with self.assertRaises(SystemExit):
+            self._main('--re-review', 'better_bound')
+        self.survey.assert_not_called()
+
+
+class BotCommandsTest(fake_repo.TestCase):
+    """The ``bot`` commands, which ``bot_cli`` adds to the parser."""
+
+    def _main(self, *argv: str) -> tuple[int, str]:
+        output = io.StringIO()
+        with mock.patch.dict(
+                os.environ, {
+                    'LOOPGT_ROOT': str(self.root),
+                    'LOOPGT_BOT_DIR': str(self.root / 'no_bot'),
+                }), contextlib.redirect_stdout(output):
+            code = cli.main(list(argv))
+        return code, output.getvalue()
+
+    def test_credential_store_and_erase_do_nothing(self):
+        for action in ('store', 'erase'):
+            with self.subTest(action=action):
+                self.assertEqual(self._main('bot', 'credential', action),
+                                 (0, ''))
+
+    def test_commands_without_a_bot_say_how_to_set_one_up(self):
+        for argv in (('token',), ('status',), ('credential', 'get'),
+                     ('install', '--repo', 'owner/name')):
+            with self.subTest(argv=argv):
+                code, output = self._main('bot', *argv)
+                self.assertEqual(code, 2)
+                self.assertIn('no bot is set up in', output)
+                self.assertIn('bot create', output)
+
+
+if __name__ == '__main__':
+    unittest.main()

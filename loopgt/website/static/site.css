@@ -1,0 +1,1068 @@
+/* The one style sheet of the site. It loads nothing.
+
+   Every colour is a variable with the same role in both themes. The light
+   theme is the default; the dark one follows the reader's system setting,
+   unless the reader chose a theme with the button in the header, which
+   sets data-theme on the root element (site.js). The two dark blocks hold
+   the same values: tests/website_theme_test.py checks that, and the
+   contrast of every pair of text and background. */
+
+:root {
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono",
+    monospace;
+  --page: #fff;
+  --surface: #fff;
+  --ink: #16181d;
+  --soft: #3f4754;
+  --faint: #5b6472;
+  --line: #e3e6eb;
+  --edge: #c5cad3;
+  --link: #1d4ed8;
+  --link-hover: #1e3a8a;
+  --focus: #1d4ed8;
+  --shade: #f7f8fa;
+  --on-ink: #fff;
+  --shadow: rgba(22, 24, 29, 0.12);
+  --mark: #fdf0d5;
+  --green-bg: #e7f5ec;
+  --green-fg: #14532d;
+  --green-edge: #a9d6b9;
+  --blue-bg: #e6eefb;
+  --blue-fg: #1e3a8a;
+  --blue-edge: #b4c8ee;
+  --grey-bg: #eef0f3;
+  --grey-fg: #3f4754;
+  --grey-edge: #c5cad3;
+  --amber-bg: #fdf0d5;
+  --amber-fg: #7a4a00;
+  --warn-bg: #fffbf2;
+  --warn-fg: #7a4a00;
+  --canvas: #fafbfc;
+  --graph-line: #687180;
+  --strong-bg: #16181d;
+  --strong-fg: #fff;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #0f1115;
+    --surface: #171a20;
+    --ink: #e6e8ec;
+    --soft: #c3c9d2;
+    --faint: #9ba4b0;
+    --line: #262b33;
+    --edge: #3b424d;
+    --link: #8ab4ff;
+    --link-hover: #b8d1ff;
+    --focus: #8ab4ff;
+    --shade: #1b1f26;
+    --on-ink: #0f1115;
+    --shadow: rgba(0, 0, 0, 0.5);
+    --mark: #4a3910;
+    --green-bg: #11301e;
+    --green-fg: #9fe0b6;
+    --green-edge: #2e6a44;
+    --blue-bg: #15254a;
+    --blue-fg: #b7cdf8;
+    --blue-edge: #34528c;
+    --grey-bg: #252a32;
+    --grey-fg: #cdd3db;
+    --grey-edge: #4a525e;
+    --amber-bg: #3a2b0b;
+    --amber-fg: #f2c879;
+    --warn-bg: #261e0e;
+    --warn-fg: #f2c879;
+    --canvas: #13161b;
+    --graph-line: #8d97a5;
+    --strong-bg: #e6e8ec;
+    --strong-fg: #0f1115;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --page: #0f1115;
+  --surface: #171a20;
+  --ink: #e6e8ec;
+  --soft: #c3c9d2;
+  --faint: #9ba4b0;
+  --line: #262b33;
+  --edge: #3b424d;
+  --link: #8ab4ff;
+  --link-hover: #b8d1ff;
+  --focus: #8ab4ff;
+  --shade: #1b1f26;
+  --on-ink: #0f1115;
+  --shadow: rgba(0, 0, 0, 0.5);
+  --mark: #4a3910;
+  --green-bg: #11301e;
+  --green-fg: #9fe0b6;
+  --green-edge: #2e6a44;
+  --blue-bg: #15254a;
+  --blue-fg: #b7cdf8;
+  --blue-edge: #34528c;
+  --grey-bg: #252a32;
+  --grey-fg: #cdd3db;
+  --grey-edge: #4a525e;
+  --amber-bg: #3a2b0b;
+  --amber-fg: #f2c879;
+  --warn-bg: #261e0e;
+  --warn-fg: #f2c879;
+  --canvas: #13161b;
+  --graph-line: #8d97a5;
+  --strong-bg: #e6e8ec;
+  --strong-fg: #0f1115;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 16px/1.5 var(--sans);
+}
+
+a {
+  color: var(--link);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+dl,
+dd,
+pre,
+blockquote {
+  margin: 0;
+}
+
+h1 {
+  text-wrap: balance;
+  font-size: 34px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  max-width: 900px;
+}
+
+h2 {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+h3 {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+h4 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+code,
+pre,
+.mono,
+.date {
+  font-family: var(--mono);
+  font-size: 0.86em;
+}
+
+code {
+  overflow-wrap: anywhere;
+}
+
+pre {
+  overflow-x: auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--shade);
+  line-height: 1.6;
+}
+
+pre code {
+  font-size: 13px;
+  overflow-wrap: normal;
+}
+
+mark {
+  border-radius: 2px;
+  padding: 0 1px;
+  background: var(--mark);
+  color: inherit;
+}
+
+.wide,
+.narrow {
+  max-width: 1184px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+
+.narrow {
+  max-width: 944px;
+}
+
+.skip {
+  position: absolute;
+  left: -9999px;
+}
+
+.skip:focus {
+  left: 8px;
+  top: 8px;
+  padding: 8px 12px;
+  background: var(--surface);
+}
+
+/* The header and the footer. */
+
+header {
+  border-bottom: 1px solid var(--line);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+  padding-top: 14px;
+  padding-bottom: 14px;
+  font-size: 14px;
+}
+
+.bar a {
+  color: var(--ink);
+}
+
+.bar .name {
+  font: 500 17px var(--mono);
+}
+
+/* The theme button: system, light or dark; site.js shows it. */
+
+.theme {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 14px var(--sans);
+  cursor: pointer;
+}
+
+.search {
+  display: flex;
+  flex: 999 1 320px;
+  gap: 8px;
+  min-width: 0;
+}
+
+.search .box {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.search input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 15px var(--sans);
+}
+
+.search button {
+  height: 46px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font: 500 15px var(--sans);
+  cursor: pointer;
+}
+
+/* The panel under the search box. */
+
+.panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 10;
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  padding: 6px 0;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px var(--shadow);
+}
+
+.panel p {
+  padding: 8px 14px;
+  color: var(--faint);
+}
+
+.panel .group {
+  padding: 10px 14px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.panel [role="option"] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 14px;
+  color: var(--ink);
+}
+
+.panel [role="option"]:hover,
+.panel [aria-selected="true"] {
+  background: var(--shade);
+  text-decoration: none;
+}
+
+.panel [aria-selected="true"] {
+  box-shadow: inset 3px 0 0 var(--link);
+}
+
+.panel .title {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.panel .note {
+  color: var(--faint);
+  font-size: 13px;
+}
+
+.sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 28px;
+  font-size: 15px;
+}
+
+.sections a {
+  padding: 12px 0 10px;
+  border-bottom: 2px solid transparent;
+  color: var(--soft);
+}
+
+.sections [aria-current] {
+  border-color: var(--ink);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+footer {
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+  color: var(--faint);
+  font-size: 13px;
+}
+
+footer .wide {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 24px;
+  padding-bottom: 24px;
+}
+
+/* Parts of a page. */
+
+.lists {
+  padding: 32px 0 24px;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 32px 0 24px;
+}
+
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 48px;
+  min-width: 0;
+  scroll-margin-top: 16px;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.side h2 {
+  font-size: 16px;
+}
+
+.boxed {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 16px 20px;
+}
+
+.columns,
+.halves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 48px;
+}
+
+.columns .main {
+  flex: 999 1 560px;
+  min-width: 0;
+}
+
+.columns > .aside {
+  flex: 1 1 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+  padding-bottom: 48px;
+}
+
+.halves > .part {
+  flex: 1 1 400px;
+}
+
+.lead {
+  color: var(--soft);
+  font-size: 18px;
+  max-width: 860px;
+}
+
+.note,
+.crumbs {
+  color: var(--faint);
+  font-size: 14px;
+}
+
+.byline {
+  color: var(--faint);
+  font-size: 13px;
+}
+
+.head .byline {
+  color: var(--soft);
+  font-size: 17px;
+}
+
+.badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.head .badge {
+  padding: 3px 10px;
+  font-size: 13px;
+}
+
+.badge a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.green {
+  background: var(--green-bg);
+  color: var(--green-fg);
+}
+
+.blue {
+  background: var(--blue-bg);
+  color: var(--blue-fg);
+}
+
+.grey {
+  background: var(--grey-bg);
+  color: var(--grey-fg);
+}
+
+.amber {
+  background: var(--amber-bg);
+  color: var(--amber-fg);
+}
+
+.date {
+  color: var(--faint);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.title {
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* Lists. */
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  scroll-margin-top: 16px;
+}
+
+.plain,
+.links,
+.rows,
+.events {
+  padding: 0;
+  list-style: none;
+}
+
+.plain {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.links {
+  font-size: 14px;
+}
+
+.links li {
+  padding: 5px 0;
+}
+
+.rows,
+.events {
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+
+.rows > li,
+.events > li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.events > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.events > li > span {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.events .date {
+  padding-top: 2px;
+}
+
+.events .aside {
+  color: var(--faint);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.row .title {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.rows .title {
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.row .aside {
+  white-space: nowrap;
+}
+
+.numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-bottom: 48px;
+}
+
+.number {
+  flex: 1 1 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--soft);
+  font-size: 14px;
+}
+
+.number strong {
+  color: var(--ink);
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 14px;
+}
+
+nav.pills {
+  padding-bottom: 32px;
+}
+
+.pills > * {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--edge);
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 14px var(--sans);
+  cursor: pointer;
+}
+
+.pills [aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+dt {
+  color: var(--faint);
+}
+
+.facts dd {
+  margin-top: 2px;
+}
+
+.uses {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.uses > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+
+.uses dt {
+  flex: 0 0 170px;
+}
+
+.uses dd {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.uses.boxed {
+  gap: 14px;
+}
+
+.uses ul:not(.plain) {
+  padding-left: 18px;
+}
+
+/* Formulas: MathML, which the browser lays out with a mathematics font of the
+   system. */
+
+math {
+  font-family: "STIX Two Math", "Cambria Math", "Latin Modern Math", math;
+}
+
+/* Tables. */
+
+.scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+table {
+  width: 100%;
+  min-width: 600px;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+th,
+td {
+  padding: 12px 16px;
+  text-align: left;
+  vertical-align: top;
+}
+
+thead th {
+  padding: 10px 16px;
+  background: var(--shade);
+  color: var(--faint);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+tbody th {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+td > code:only-child {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+td:nth-child(2):nth-last-child(2) {
+  width: 45%;
+}
+
+td:nth-child(2):nth-last-child(2):has(> code) {
+  width: auto;
+}
+
+tbody tr {
+  border-top: 1px solid var(--line);
+}
+
+.warn {
+  background: var(--warn-bg);
+}
+
+.warn th {
+  color: var(--warn-fg);
+}
+
+/* The runs of a result or a model: many short columns. */
+
+#runs table {
+  min-width: 860px;
+  font-size: 13px;
+}
+
+#runs th,
+#runs td {
+  padding: 8px 10px;
+}
+
+#runs tbody th {
+  white-space: normal;
+}
+
+#runs .aside {
+  color: var(--faint);
+}
+
+#runs .small {
+  font-size: 12px;
+}
+
+/* Documents that agents wrote. */
+
+.document {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.narrow > .document {
+  padding-bottom: 40px;
+}
+
+.document ul,
+.document ol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 22px;
+}
+
+.document li > * + * {
+  margin-top: 8px;
+}
+
+.document h2,
+.document h3 {
+  margin-top: 12px;
+}
+
+details > summary {
+  padding: 8px 0;
+  color: var(--link);
+  cursor: pointer;
+}
+
+/* What a search found. */
+
+#found {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 880px;
+}
+
+#found h1 {
+  font-size: 26px;
+}
+
+.found h2 {
+  padding: 24px 0 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--soft);
+  font-size: 14px;
+}
+
+.found > p {
+  padding-top: 12px;
+}
+
+.found article {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+#listed {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* The picture of a paper. */
+
+.canvas {
+  overflow-x: auto;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--canvas);
+}
+
+.graph {
+  display: block;
+  font: 14px var(--sans);
+}
+
+.graph .lines path {
+  fill: none;
+  stroke: var(--graph-line);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.graph marker path {
+  fill: var(--graph-line);
+}
+
+.graph .strong {
+  font-weight: 600;
+}
+
+.graph a:hover {
+  text-decoration: none;
+}
+
+.graph a:hover rect {
+  stroke-width: 2;
+}
+
+.box text {
+  fill: currentColor;
+}
+
+.box.black rect {
+  fill: var(--strong-bg);
+}
+
+.box.black {
+  color: var(--strong-fg);
+}
+
+.box.green rect {
+  fill: var(--green-bg);
+  stroke: var(--green-edge);
+}
+
+.box.blue rect {
+  fill: var(--blue-bg);
+  stroke: var(--blue-edge);
+}
+
+.box.grey rect {
+  fill: var(--grey-bg);
+  stroke: var(--grey-edge);
+}
+
+.box.white rect {
+  fill: var(--surface);
+  stroke: var(--grey-edge);
+}
+
+.box.white {
+  color: var(--ink);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.key {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--grey-edge);
+  border-radius: 3px;
+  vertical-align: -1px;
+}
+
+.key.green {
+  border-color: var(--green-edge);
+}
+
+.key.blue {
+  border-color: var(--blue-edge);
+}
+
+.key.white {
+  background: var(--surface);
+}
+
+@media (max-width: 640px) {
+  .wide,
+  .narrow {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  h1 {
+    font-size: 26px;
+  }
+
+  .columns,
+  .halves {
+    gap: 0 32px;
+  }
+
+  .canvas {
+    padding: 12px;
+  }
+
+  /* A table of few columns: one block per row, its head kept for screen
+     readers only. */
+  .stack table {
+    min-width: 0;
+  }
+
+  .stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .stack tr,
+  .stack th,
+  .stack td {
+    display: block;
+  }
+
+  .stack tbody tr {
+    padding: 8px 0;
+  }
+
+  .stack tbody th,
+  .stack td,
+  .stack td:nth-child(2):nth-last-child(2) {
+    width: auto;
+    padding: 4px 16px;
+    white-space: normal;
+  }
+
+  .stack tbody th:empty {
+    display: none;
+  }
+}

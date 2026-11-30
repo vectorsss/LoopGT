@@ -1,0 +1,21 @@
+# Python.
+__pycache__/
+*.egg-info/
+
+# OS files.
+.DS_Store
+
+# Lean build output and generated audit files.
+.lake/
+lean/Audit/
+
+# Run output (agent run records, Explorer output). Reproducible from the
+# recorded commands.
+runs/*
+!runs/.gitkeep
+
+# Agent scratch notes and checkpoints (AGENTS.md, "Where things go").
+notes/
+
+# Installed copy of agents/claude-code/ (see agents/claude-code/install.sh).
+.claude/

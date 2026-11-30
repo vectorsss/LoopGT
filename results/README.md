@@ -1,0 +1,47 @@
+# Models and results
+
+Generated from the domain packs `domains/<d>/` and the records
+`results/<id>/result.json` by `python -m loopgt status --write`.
+Do not edit it by hand: `seal-claim` and `auto-setup` regenerate it when
+they seal.
+
+## Models
+
+One row per domain pack, by name:
+
+*   **Source**: the source of the model, as `setup_review.md` cites it.
+*   **Review level**: who compared the Setup with its source: `human`,
+    `agent` (sealed after an agent review only) or `draft` (nobody yet).
+*   **Calibration targets proved**: how many of the manifest's targets of
+    kind `calibration`, known results of the source, `calibration.md`
+    records as proved, out of how many. The audit, which CI runs on every
+    pull request, is what certifies a proof.
+*   **Findings**: what formalising the source showed about it, written by
+    agents and not reviewed by a human; `-` if nothing is recorded.
+
+| Domain | Source | Review level | Calibration targets proved | Findings |
+|---|---|---|---|---|
+| demo_nfg | textbook definitions (no paper) | draft | [2 / 2](../domains/demo_nfg/calibration.md) | - |
+
+## Results
+
+One row per result, graded `SUBSTANTIVE` first, then `INCREMENTAL`, `KNOWN`
+and ungraded, by id within a grade. The id links to the result's summary.
+[docs/review_modes.md](../docs/review_modes.md) explains the columns:
+
+*   **Status**: `candidate` (not verified), `evidence` (a numerical
+    observation, not a theorem), `verified` (approved by the Reviewer,
+    sealed or frozen, and confirmed by the non-LLM verifier), `approved`
+    (verified and graded `SUBSTANTIVE`), `accepted` (approved, on a
+    human-reviewed specification, and signed off by a human) or
+    `rejected`.
+*   **Grade**: the Reviewer's grade of significance, `SUBSTANTIVE`,
+    `INCREMENTAL` or `KNOWN`; `-` before the first review.
+*   **Review level**: who compared the specification, the Setup and the
+    claim, with its source: `human`, `agent` (sealed after an agent review
+    only) or `draft` (nobody yet).
+*   **Trust**: the trust level, `L1` to `L5`
+    ([docs/trust_levels.md](../docs/trust_levels.md)).
+
+| Result | Domain | Class | Status | Grade | Review level | Trust | Claim |
+|---|---|---|---|---|---|---|---|

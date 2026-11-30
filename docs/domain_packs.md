@@ -1,0 +1,209 @@
+# Domain packs
+
+The core knows nothing about any particular class of games. Everything
+specific lives in a domain pack. A pack is the unit of reuse: adding a
+research direction means adding a pack, not changing the core.
+
+## Layout
+
+```
+domains/<name>/
+  domain.json          manifest: title, Lean module, result classes, targets
+  setup_review.md      human review checklist for the Setup
+  setup_review_agent.md  the Setup Reviewer's review (autonomous mode)
+  sources.json         the sources of the model, as records
+  calibration.md       how each calibration target was proved, for readers
+  findings.md          what formalising showed about the source
+  frontier.md          open questions on the model; only a survey writes it
+  questions.json       the register of the open questions: each id and its
+                       number for good (Q13), and why a question left the
+                       list; a survey retires, its pipeline numbers
+  runs.json            the agent runs that made the model; only pipelines
+                       write it (docs/agents.md, "Records of runs")
+  claims/<claim>.json  one research statement per file: theorem, statement
+  checkers.py          only if asked: certificate checkers (CHECKERS dict)
+  fixtures/valid/      with checkers: certificates they must accept
+  fixtures/forged/     with checkers: certificates they must reject
+  explore/             optional: numerical toolkit of the domain
+lean/LoopGT/Domains/<Name>.lean            imports the three files below
+lean/LoopGT/Domains/<Name>/Setup.lean      definitions only
+lean/LoopGT/Domains/<Name>/Statements.lean Stmt_* targets
+lean/LoopGT/Domains/<Name>/Proofs.lean     agent-editable proofs
+lean/LoopGT/Domains/<Name>/Claims/<Claim>.lean  definitions of one claim
+lean/LoopGT/Domains/<Name>/Claims/<Claim>/      its proof and lemmas
+```
+
+`<name>` is `snake_case` and `<Name>` is its `UpperCamelCase` form.
+
+## Manifest
+
+```json
+{
+  "name": "demo_nfg",
+  "title": "One line for humans",
+  "lean_module": "LoopGT.Domains.DemoNfg",
+  "result_classes": ["construction", "property"],
+  "targets": [
+    {
+      "theorem": "LoopGT.DemoNfg.someTheorem",
+      "statement": "LoopGT.DemoNfg.Stmt_someTheorem",
+      "kind": "calibration"
+    }
+  ]
+}
+```
+
+*   `result_classes`: any of `property`, `bound`, `complexity`,
+    `construction`.
+*   `kind`: `nonempty` (a valid instance exists, so results are not
+    vacuous), `calibration` (a known result from the source), or a
+    free-form label such as `refutation`. A Setup needs at least one
+    `nonempty` and one `calibration` target before it can be sealed.
+*   The manifest lists only the targets that belong to the Setup. Research
+    statements are claims (below).
+*   `statement` is a Lean term of type `Prop` built from frozen
+    definitions. A refutation is written as a negation, for example
+    `"¬ LoopGT.DemoNfg.Stmt_claimFromPaper"`.
+*   The manifest is frozen with the Setup, because it decides what the
+    audit checks.
+
+## Claims
+
+A research statement is a *claim*: a unit of its own, so that it can be
+reviewed and protected after the Setup.
+
+```
+domains/<name>/claims/<claim>.json
+lean/LoopGT/Domains/<Name>/Claims/<Claim>.lean        the statement
+lean/LoopGT/Domains/<Name>/Claims/<Claim>/Proof.lean  the theorem
+lean/LoopGT/Domains/<Name>/Claims/<Claim>/*.lean      its lemmas
+results/<claim>/
+```
+
+`python -m loopgt new-claim <name> <claim>` writes the first
+three, with the statement and the proof left as `sorry`. `<claim>.json` is
+one target:
+
+```json
+{
+  "theorem": "LoopGT.DemoNfg.BetterBound.betterBound",
+  "statement": "LoopGT.DemoNfg.BetterBound.Stmt_betterBound"
+}
+```
+
+A claim is self-contained, so that two open claims of one domain never
+edit the same file or declare the same name:
+
+*   `Claims/<Claim>.lean` contains only what the statement needs:
+    definitions and the `Stmt_*`. It imports only what no later change can
+    alter (the Setup, the Core, libraries), never the claim's folder,
+    `Proofs.lean` or `Lemmas/`.
+*   The proof is the theorem in `Claims/<Claim>/Proof.lean`, with its
+    helper lemmas there or in other files of that folder. They may import
+    the domain's files, but never change them. The domain's module does
+    not import the claim's folder; the audit builds `Proof.lean` on its own
+    and checks the theorem against the statement (`docs/verification.md`).
+*   Every declaration of the claim lives in its namespace,
+    `LoopGT.<Name>.<Claim>`. Lean finds the domain's names from
+    there, but dot notation does not reach a definition of the claim: for
+    a predicate on the Setup's `Game`, write `IsFoo G`, not `G.IsFoo`.
+
+The gate enforces the first and the last under the strict rules: such a
+pull request changes Lean files only inside its own claims, and a claim it
+adds names its theorem and statement in the claim's namespace
+(`docs/ci.md`). The claims sealed before this layout keep their proofs in
+`Proofs.lean`.
+
+The claim name is also the result id, so `results/<claim>/` holds its
+record, its source records (`docs/source_records.md`), its review and its
+summary.
+
+## Life cycle
+
+1.  `python -m loopgt new-domain <name>` creates a draft from
+    `loopgt/records/templates/`, without certificate checkers. `--checkers` adds
+    `checkers.py` and empty fixture directories from
+    `loopgt/records/templates/checkers/`.
+2.  The Modeler writes the Setup, the calibration statements, the review
+    checklist and the source records (`docs/source_records.md`). It writes checkers and fixtures only when its task asks for
+    them or a claim needs a certificate (`agents/roles/modeler.md`);
+    `auto-setup --checkers` asks for them.
+3.  The Setup is reviewed and protected, in one of two ways
+    (`docs/review_modes.md`):
+    *   gated: a human reviews it against the source, ticks every box in
+        `setup_review.md`, adds the spec files to `FROZEN` and locks;
+    *   autonomous: the Setup Reviewer agent reviews it and `seal` seals
+        it. `python -m loopgt auto-setup` runs steps 2 and 3
+        unattended.
+4.  Calibration (`agents/prompts/calibration.md`): agents re-prove known
+    results and record what that showed about the source in `findings.md`.
+    `python -m loopgt calibrate <name>` runs the Provers
+    unattended.
+5.  Open research (`agents/prompts/research_loop.md`). The Researcher
+    starts from the open questions in `frontier.md`, which
+    `python -m loopgt auto-research <name> --survey` writes
+    (`agents/prompts/survey.md`). Nobody reviews that file: a claim's pull
+    request must not change it (`docs/ci.md`), and the Reviewer does not
+    take its baseline from it.
+
+## What a pack freezes
+
+`seal` protects these files automatically. After a human review, list them
+in `FROZEN` (`checkers.py` and `fixtures/` only if the pack has them):
+
+```
+domains/<name>/domain.json
+domains/<name>/checkers.py
+domains/<name>/fixtures/
+lean/LoopGT/Domains/<Name>/Setup.lean
+lean/LoopGT/Domains/<Name>/Statements.lean
+```
+
+`Proofs.lean`, `Lemmas/`, `calibration.md`, `findings.md`, `frontier.md`
+and `explore/` stay editable. `sources.json` only grows once the Setup is
+sealed or frozen (`docs/source_records.md`).
+
+## Adding a checker later
+
+Checkers are part of the Setup unit: its files are the manifest,
+`Setup.lean`, `Statements.lean`, and `checkers.py` and `fixtures/` if they
+exist. So the time to add a checker is while the Setup is a draft: copy
+`loopgt/records/templates/checkers/` into the pack (replace `__NAME__`), write the
+checker and one forged fixture per check, and let the Setup review cover
+it.
+
+A Setup that is already sealed cannot gain a checker without a human:
+
+*   Adding `checkers.py` or a fixture changes the unit's set of files, so
+    the Setup drops back to `draft`, and with it every result on it;
+    `auto-research` refuses to start. Editing an existing sealed
+    `checkers.py` voids every run (`freeze check` reports it as modified).
+*   Sealing the Setup again does not help: `seal` would replace the unit's
+    entry in `sealed.lock`, and seals are append-only, so
+    `freeze check --ref origin/main` and CI refuse it.
+*   What works today is the gated path (`docs/review_modes.md`, "From
+    `agent` to `human`"): a human reviews the Setup with its new checker
+    and fixtures, lists the unit's files in `FROZEN` and locks them. The
+    sealed files do not change, so the proofs stay valid, and the Setup's
+    level becomes `human`.
+
+An autonomous way to add a checker to a sealed Setup is not built yet. Do
+not add a checker to a sealed pack from an agent run; record the need in
+`notes/pending_human.md`.
+
+## Design rules
+
+*   Make the standing assumptions (`Valid` or its equivalent) exclude
+    every instance the source's model does not have: no players, a player
+    without strategies, a parameter of a sign the model fixes. Otherwise
+    those instances satisfy `Valid`, every theorem is also about them, and
+    they can witness existential claims about nothing in the source. The
+    Setup Reviewer checks this first (`agents/roles/setup_reviewer.md`).
+*   State results through the predicates in `lean/LoopGT/Core.lean`
+    where they fit, so that "better" is machine-checkable. Report any result
+    shape the Core cannot express: that is how the Core grows.
+*   Make the solution concept explicit in the Setup: pure or mixed, Nash or
+    correlated, the information structure, and for learning dynamics which
+    information each player may use.
+*   Prefer facts that are hard to find and easy to check. They make good
+    certificates.

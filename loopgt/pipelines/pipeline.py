@@ -1,0 +1,451 @@
+"""Unattended pipelines: what they share.
+
+The pipelines chain role runs and non-LLM checks without a human. They
+decide nothing about the mathematics: they move files between roles, run
+the verifiers, and stop where a verifier or ``seal`` refuses. Every agent
+runs headless at the permission level ``auto`` unless the command line
+(``--permission``) or the environment (``LOOPGT_PERMISSION``,
+``LOOPGT_PERMISSION_<ROLE>``) says otherwise.
+
+=================  ===================  =================================
+Command            Module               Does
+=================  ===================  =================================
+``auto-setup``     ``setup``            review, revise and seal a Setup
+``auto-research``  ``research``         a research round per candidate
+``calibrate``      ``calibration``      prove the open calibration targets
+=================  ===================  =================================
+
+``auto-research --survey`` (``survey``) is not a round: it rewrites a
+domain's open questions. Each pipeline can deliver its work as commits, a
+pushed branch or a pull request (``delivery``).
+
+This module holds what they share: the context of a run, starting
+roles, the checks before and between rounds, and handing agent work
+over for delivery.
+"""
+
+from collections.abc import Callable, Iterator, Mapping, Sequence
+import contextlib
+import dataclasses
+import json
+import os
+import pathlib
+import sys
+import tempfile
+
+from loopgt.core import domains
+from loopgt.core import freeze
+from loopgt.core import lean_audit
+from loopgt.core import paths
+from loopgt.launcher import backends
+from loopgt.launcher import run_record
+from loopgt.launcher import runner
+from loopgt.pipelines import delivery
+
+PROVER_ROLE = 'prover'
+DEFAULT_PERMISSION = backends.AUTO
+
+FOREGROUND = ('The run can end with your turn, so never end your turn while a '
+              'subagent or a background command is still running: wait for it '
+              'in the foreground.')
+UNATTENDED = ('Nobody is watching this run, so do not ask questions: decide, '
+              f'and record the decision in notes/. {FOREGROUND}')
+
+Log = Callable[[str], None]
+
+
+class PipelineError(RuntimeError):
+    """The pipeline stopped because a run failed or a check refused."""
+
+
+def log_to_stderr(message: str) -> None:
+    """Default log: one line per event on standard error."""
+    print(f'=== {message}', file=sys.stderr, flush=True)
+
+
+@dataclasses.dataclass(frozen=True)
+class Context:
+    """What every run of one pipeline invocation shares.
+
+    Attributes:
+        root: Repository root.
+        table: The adapter table.
+        environ: Environment with the ``LOOPGT_*`` settings.
+        executor: Starts the agent; tests replace it.
+        permission: Permission level for every role, or None to take it
+            from the environment and fall back to ``DEFAULT_PERMISSION``.
+        allow_unlocked: Start runs even if ``freeze.check`` reports
+            problems.
+        log: Receives one line per event.
+        run_ids: The runs started so far, in order. Appended to.
+        bot: Every role acts on GitHub as the bot (``run_record.RunOptions``).
+    """
+    root: pathlib.Path
+    table: Mapping[str, backends.Backend]
+    environ: Mapping[str, str]
+    executor: runner.Executor
+    permission: str | None
+    allow_unlocked: bool
+    log: Log
+    run_ids: list[str]
+    bot: bool = False
+
+
+def make_context(root: pathlib.Path,
+                 permission: str | None,
+                 allow_unlocked: bool,
+                 environ: Mapping[str, str] | None = None,
+                 executor: runner.Executor = runner.run_subprocess,
+                 log: Log = log_to_stderr,
+                 bot: bool = False,
+                 roles: Sequence[str] = ()) -> Context:
+    """Creates the context of one pipeline invocation.
+
+    Args:
+        root: Repository root.
+        permission: Permission level from the command line, or None.
+        allow_unlocked: Start runs even if ``freeze.check`` fails.
+        environ: Defaults to ``os.environ``.
+        executor: Starts the agent; tests replace it.
+        log: Receives progress lines.
+        bot: Every role acts on GitHub as the bot.
+        roles: The roles the pipeline starts itself. Each must resolve to a
+            permission level that a headless run can work at. Runs that an
+            agent starts inherit its level (``runner``, "Nested runs").
+
+    Returns:
+        The context.
+
+    Raises:
+        PipelineError: If ``permission`` is not a known level.
+        run_record.RunRefusedError: If ``bot`` is set and the bot is not set
+            up, or a role in ``roles`` would run at ``guarded``. Both are
+            checked here, so that no agent starts in vain.
+    """
+    if permission is not None and permission not in backends.PERMISSIONS:
+        raise PipelineError(f'unknown permission level "{permission}"')
+    environ = os.environ if environ is None else environ
+    if bot:
+        runner.load_bot(root, environ)
+    context = Context(root=root,
+                      table=backends.load(root),
+                      environ=environ,
+                      executor=executor,
+                      permission=permission,
+                      allow_unlocked=allow_unlocked,
+                      log=log,
+                      run_ids=[],
+                      bot=bot)
+    for role in roles:
+        level = permission_for(context,
+                               backends.settings_from_environ(environ, role))
+        try:
+            runner.check_permission(True, level)
+        except run_record.RunRefusedError as error:
+            raise run_record.RunRefusedError(f'{role}: {error}') from error
+    return context
+
+
+def permission_for(context: Context, settings: backends.Settings) -> str:
+    """Resolves the permission level: command line, environment, default."""
+    return context.permission or settings.permission or DEFAULT_PERMISSION
+
+
+def require_idle(root: pathlib.Path) -> None:
+    """Refuses to start while a run record still says ``running``.
+
+    Two pipelines in one work tree would see each other's changes. A record
+    left at ``running`` by a run that crashed must be corrected by hand.
+
+    Raises:
+        PipelineError: If such a record exists.
+    """
+    busy = [
+        record.parent.name
+        for record in sorted((
+            root / paths.RUNS_DIR).glob(f'*/{run_record.RECORD_NAME}'))
+        if read_json(record).get('status') == run_record.RUNNING
+    ]
+    if busy:
+        raise PipelineError(
+            'these runs still say "running": ' + ', '.join(busy) +
+            '. Wait for them, or set the status in their run.json if they '
+            'crashed')
+
+
+def read_record(root: pathlib.Path, run_id: str) -> dict:
+    """Returns a run record, or {} if it is missing or unreadable."""
+    return read_json(root / paths.RUNS_DIR / run_id / run_record.RECORD_NAME)
+
+
+def read_json(path: pathlib.Path) -> dict:
+    """Returns a JSON object from a file, or {} if it is missing or not one."""
+    try:
+        value = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def _resolve(
+    context: Context,
+    role: str,
+    task: str = '',
+    review_unit: str | None = None
+) -> tuple[backends.Backend, backends.Settings, run_record.RunOptions]:
+    """Returns how the pipeline runs a role: backend, settings, options."""
+    settings = backends.settings_from_environ(context.environ, role)
+    return (backends.select(context.table, settings), settings,
+            run_record.RunOptions(task=task,
+                                  headless=True,
+                                  permission=permission_for(context, settings),
+                                  allow_unlocked=context.allow_unlocked,
+                                  review_unit=review_unit,
+                                  bot=context.bot))
+
+
+def check_start(context: Context, *roles: str) -> None:
+    """Refuses roles whose runs could not start, and changes nothing.
+
+    A pipeline that creates a branch for a run checks this first, so that a
+    refused run leaves the branches as they were. It checks every role it
+    will start, so that no run is in vain because a later one is refused.
+
+    Args:
+        context: The pipeline context.
+        *roles: The roles to play.
+
+    Raises:
+        backends.BackendError: If no backend can be chosen for a role, or
+            it cannot serve the settings.
+        run_record.RunRefusedError: If the runner would refuse a run, for
+            example because the frozen files changed, or with the bot, if
+            GitHub issues it no token.
+    """
+    for role in roles:
+        backend, settings, options = _resolve(context, role)
+        runner.check_start(context.root, role, backend, settings, options,
+                           context.environ)
+    if context.bot:
+        runner.check_bot_token(context.root, context.environ)
+
+
+def run_role(context: Context,
+             role: str,
+             task: str,
+             review_unit: str | None = None) -> run_record.RunRecord:
+    """Runs one role headless and returns its record, whatever the outcome.
+
+    Args:
+        context: The pipeline context.
+        role: The role to play.
+        task: The task text.
+        review_unit: For a review run, the unit under review.
+
+    Returns:
+        The final run record.
+    """
+    backend, settings, options = _resolve(context, role, task, review_unit)
+    record = runner.run(context.root,
+                        role,
+                        backend,
+                        settings,
+                        options,
+                        executor=context.executor,
+                        environ=context.environ,
+                        on_start=lambda started: context.
+                        log(f'{role}: run {started.run_id} started '
+                            f'(permission: {started.permission}' +
+                            (f', as {started.identity}'
+                             if started.identity else '') + ')'))
+    context.run_ids.append(record.run_id)
+    context.log(f'{role}: run {record.run_id} {record.status}')
+    return record
+
+
+def run_role_on_branch(context: Context, repository: delivery.Repository,
+                       branch: str, role: str,
+                       task: str) -> run_record.RunRecord:
+    """Runs one role on a branch, which it creates unless HEAD is on it.
+
+    If the agent does not start, the branch is deleted if it was created
+    here, and HEAD returns to where it was, so that the pipeline can be run
+    again. Once the agent has started, the branch stays.
+
+    Args:
+        context: The pipeline context.
+        repository: The work tree. It must be clean if the branch is new.
+        branch: The branch, from ``delivery.branch_for_agents``.
+        role: The role to play.
+        task: The task text.
+
+    Returns:
+        The final run record.
+    """
+    origin = repository.branch()
+    if branch != origin:
+        repository.switch_new(branch)
+    started = False
+
+    def executor(argv: Sequence[str], cwd: pathlib.Path, env: Mapping[str, str],
+                 stdin: str | None) -> int:
+        nonlocal started
+        started = True
+        try:
+            return context.executor(argv, cwd, env, stdin)
+        except run_record.AgentNotFoundError:
+            started = False
+            raise
+
+    try:
+        return run_role(dataclasses.replace(context, executor=executor), role,
+                        task)
+    finally:
+        if not started and repository.drop_empty_branch(branch, origin):
+            context.log(f'deleted {branch}, because no agent started on it')
+
+
+@contextlib.contextmanager
+def agent_delivery(
+        context: Context,
+        repository: delivery.Repository) -> Iterator[delivery.Repository]:
+    """Yields the repository through which the agents' work is delivered.
+
+    Without the bot, git and gh run as the owner. With the bot they run in a
+    bot environment built for this delivery in a temporary directory, which
+    is removed afterwards: the push and the pull request are the bot's
+    (``delivery``, "Who pushes"), and no token is written anywhere. Use it
+    only for the agents' own work, never for a seal.
+
+    Args:
+        context: The pipeline context.
+        repository: The owner's work tree.
+
+    Yields:
+        The repository to push from and to open pull requests with.
+    """
+    if not context.bot:
+        yield repository
+        return
+    with as_bot(context.root, context.environ, repository) as pusher:
+        yield pusher
+
+
+@contextlib.contextmanager
+def as_bot(root: pathlib.Path, environ: Mapping[str, str],
+           repository: delivery.Repository) -> Iterator[delivery.Repository]:
+    """Yields the same work tree, with git and gh run as the bot.
+
+    The bot environment is built in a temporary directory, which is removed
+    afterwards, and holds no token: git's credential helper and the gh
+    wrapper call this interpreter by its absolute path for a fresh one
+    (``github_app``). Use it only for the agents' own work, never for a
+    seal.
+
+    Args:
+        root: Repository root.
+        environ: The owner's environment, with the bot directory.
+        repository: The owner's work tree.
+
+    Yields:
+        The repository to run git and gh in as the bot.
+
+    Raises:
+        run_record.RunRefusedError: If the bot is not set up.
+    """
+    config = runner.load_bot(root, environ)
+    with tempfile.TemporaryDirectory(prefix='loopgt-delivery-') as scratch:
+        yield repository.with_environment(
+            runner.bot_environment(root, pathlib.Path(scratch), config,
+                                   environ))
+
+
+def publish_agent_work(context: Context, repository: delivery.Repository,
+                       level: str, branch: str, commits: list[str], title: str,
+                       body: str) -> delivery.Delivered:
+    """Delivers the agents' work: as the bot with ``--bot``, else as the owner.
+
+    See ``agent_delivery`` and ``delivery.publish`` for the arguments.
+    """
+    with agent_delivery(context, repository) as pusher:
+        return delivery.publish(pusher, level, branch, commits, title, body)
+
+
+def check_later_round(context: Context, repository: delivery.Repository,
+                      branch: str, level: str) -> None:
+    """Refuses to continue a pull request that another identity opened.
+
+    Runs before any agent starts, so that no work is done for a round that
+    could not be delivered. Only ``pr`` delivery looks the pull request up.
+
+    Raises:
+        delivery.DeliveryError: If the branch's open pull request was opened
+            by the bot and this round is delivered as the owner, or the
+            other way round.
+    """
+    if not delivery.at_least(level, delivery.PR):
+        return
+    login = (runner.load_bot(context.root, context.environ).login
+             if context.bot else None)
+    with agent_delivery(context, repository) as pusher:
+        delivery.check_author(pusher.find_pull_request(branch), login)
+
+
+def require_ok(record: run_record.RunRecord) -> str:
+    """Returns the run id of a completed run.
+
+    Raises:
+        PipelineError: If the run failed or was voided.
+    """
+    if not record.ok:
+        raise PipelineError(f'{record.role} run {record.run_id} ended with '
+                            f'status "{record.status}"')
+    return record.run_id
+
+
+def audit_results(
+        root: pathlib.Path, domain: domains.Domain,
+        build_runner: lean_audit.Runner) -> dict[str, lean_audit.TargetResult]:
+    """Audits a domain and returns the result for each target's theorem.
+
+    A target missing from the result, for example because the build
+    failed, is not proved.
+
+    Raises:
+        PipelineError: If the frozen files changed or Lean is missing.
+    """
+    try:
+        results = lean_audit.audit(root, domain, runner=build_runner)
+    except (lean_audit.FrozenFilesChangedError,
+            lean_audit.LeanNotFoundError) as error:
+        raise PipelineError(f'the audit of {domain.name} did not run: '
+                            f'{error}') from error
+    return {result.theorem: result for result in results if result.theorem}
+
+
+def proved_targets(root: pathlib.Path, domain_name: str,
+                   build_runner: lean_audit.Runner) -> set[str]:
+    """Returns the theorems of a domain that the audit reports as proved."""
+    results = audit_results(root, domains.load(root, domain_name), build_runner)
+    return {
+        theorem for theorem, result in results.items()
+        if result.status == lean_audit.PROVED
+    }
+
+
+def check_seal_branch(root: pathlib.Path, level: str,
+                      git_runner: delivery.Runner) -> None:
+    """Refuses a branch that could not take a seal, before any work.
+
+    Raises:
+        PipelineError: If ``level`` commits and HEAD is detached or on an
+            ``agent/`` branch.
+    """
+    if not delivery.at_least(level, delivery.COMMIT):
+        return
+    branch = delivery.Repository(root, git_runner).branch()
+    if not branch or branch.startswith(delivery.AGENT_PREFIX):
+        raise PipelineError(
+            f'cannot commit a seal on "{branch or "a detached HEAD"}": a seal '
+            f'changes {freeze.SEAL_NAME}, which {delivery.AGENT_PREFIX} '
+            f'branches may not change. Start from {delivery.DEFAULT_BRANCH}')

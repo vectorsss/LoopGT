@@ -1,0 +1,11 @@
+{
+  "domain": "demo_nfg",
+  "type": "pure_nash",
+  "claim": "FORGED: (cooperate, cooperate) is not an equilibrium of the prisoner's dilemma.",
+  "data": {
+    "row_payoff": [[-1, -3], [0, -2]],
+    "col_payoff": [[-1, 0], [-3, -2]],
+    "row_action": 0,
+    "col_action": 0
+  }
+}

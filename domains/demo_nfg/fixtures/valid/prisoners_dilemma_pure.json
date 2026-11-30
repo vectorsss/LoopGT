@@ -1,0 +1,11 @@
+{
+  "domain": "demo_nfg",
+  "type": "pure_nash",
+  "claim": "(defect, defect) is a pure Nash equilibrium of the prisoner's dilemma.",
+  "data": {
+    "row_payoff": [[-1, -3], [0, -2]],
+    "col_payoff": [[-1, 0], [-3, -2]],
+    "row_action": 1,
+    "col_action": 1
+  }
+}

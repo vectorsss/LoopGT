@@ -1,0 +1,1080 @@
+# Running agents
+
+This project does not call a model itself. It starts an existing coding
+agent CLI and tells it which role to play. Any agent works as long as there
+is a row for it in the adapter table `agents/backends.json`.
+
+## What is agent-neutral
+
+| Part | Location | Notes |
+|---|---|---|
+| Rules | `AGENTS.md` | single source of truth; `CLAUDE.md` only points to it |
+| Roles | `agents/roles/*.md` | plain Markdown, one file per role |
+| Launcher | `python -m loopgt run` | same protection and record for every agent |
+| Verification | `python -m loopgt audit / verify / freeze` | no LLM involved |
+
+What is agent-specific: the adapter rows, and `agents/claude-code/` (optional
+Claude Code subagents and hook).
+
+## Quick start
+
+```bash
+# 1. Use an agent with its own login. Every demo target is proved, so
+#    reopen one first (docs/quickstart.md, step 4).
+python -m loopgt run --role prover --backend claude-code \
+  --task "Prove prisonersDilemmaHasPureNash in lean/LoopGT/Domains/DemoNfg/Proofs.lean"
+
+# 2. Use your own endpoint: describe it once. The backend is chosen from
+#    the protocol.
+export LOOPGT_BASE_URL=https://your-endpoint.example/v1
+export LOOPGT_API_KEY=<key>
+export LOOPGT_PROTOCOL=openai-responses
+export LOOPGT_MODEL=<model id as the endpoint names it>
+python -m loopgt run --role prover --task "..."
+
+# 3. See what would be executed, with the key redacted, and the prompt.
+python -m loopgt run --role prover --task "..." --dry-run
+
+# 4. See which agents are installed and which protocols they speak.
+python -m loopgt backends
+```
+
+## Configuration
+
+| Variable | Meaning |
+|---|---|
+| `LOOPGT_BASE_URL` | API base URL; leave unset to use the agent's own login |
+| `LOOPGT_API_KEY` | API key for that endpoint |
+| `LOOPGT_PROTOCOL` | what the endpoint speaks: `anthropic-messages`, `openai-responses` or `gemini` |
+| `LOOPGT_MODEL` | model identifier, passed through unchanged; `--model` overrides it |
+| `LOOPGT_EFFORT` | reasoning effort, one of the row's levels; `--effort` overrides it. Unset: the row's default in `agents/backends.json` (below, "What a run uses") |
+| `LOOPGT_BACKEND` | adapter row to use; `--backend` overrides it. Optional when the protocol decides |
+| `LOOPGT_AUTH` | how the key is sent where the protocol allows a choice: `x-api-key` (default) or `bearer` |
+| `LOOPGT_PERMISSION` | permission level: `guarded`, `auto` or `unrestricted` (below); `--permission` overrides it |
+
+Every variable has a per-role form with the suffix `_<ROLE>`, which takes
+precedence. For example, to review on a different provider than the one that
+did the research:
+
+```bash
+export LOOPGT_BASE_URL_REVIEWER=https://another-endpoint.example
+export LOOPGT_API_KEY_REVIEWER=<another key>
+export LOOPGT_PROTOCOL_REVIEWER=anthropic-messages
+export LOOPGT_MODEL_REVIEWER=<another model>
+```
+
+### Protocols
+
+A base URL and a key do not identify an endpoint. The protocol does.
+
+*   The launcher picks the first installed backend that speaks
+    `LOOPGT_PROTOCOL`.
+*   If you name a backend that does not speak the endpoint's protocol, the
+    run is refused with a message that lists the backends that do. The
+    alternative would be an agent that starts and then fails on every
+    request.
+*   An endpoint that speaks only the older OpenAI chat-completions API is
+    not covered by the shipped rows. Put a translating gateway in front of
+    it, or add a row for an agent that speaks it.
+
+### Keys
+
+The key reaches the agent only in the backend's own variable, which the
+row's rules set: `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` for
+`claude-code`, `CODEX_API_KEY` or, with an endpoint,
+`CODEX_ENDPOINT_API_KEY` for `codex`, and `GEMINI_API_KEY` for
+`antigravity`. `LOOPGT_API_KEY` itself stays out of the agent's environment
+(below, "The agent's environment"). So a run that an agent starts has no
+key, and its backend uses its sign-in; name `LOOPGT_API_KEY` in
+`LOOPGT_PASS_ENV` to give nested runs the key. The key never appears on the
+command line, in `--dry-run` output or in run records. A row that would put
+it on the command line is rejected when the table is loaded.
+
+### The agent's environment
+
+The agent does not inherit the launcher's environment. It gets only what a
+run needs (`loopgt/launcher/agent_env.py`):
+
+| What | Variables |
+|---|---|
+| the process | `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL` |
+| locale and terminal | `LANG`, `LANGUAGE`, `LC_*`, `TERM`, `COLORTERM`, `TERM_PROGRAM`, `TERM_PROGRAM_VERSION`, `TERMINFO`, `TERMINFO_DIRS`, `COLUMNS`, `LINES`, `NO_COLOR` |
+| temporary directory | `TMPDIR`, `TMP`, `TEMP` |
+| proxies, and the certificates a proxy may need | `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY` and their lower-case forms, `SSL_CERT_FILE`, `SSL_CERT_DIR`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, `NODE_EXTRA_CA_CERTS` |
+| configuration, caches and keyrings | `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_RUNTIME_DIR`, and `DBUS_SESSION_BUS_ADDRESS`, through which Linux keyrings are reached |
+| Lean | `ELAN_HOME`, `ELAN_TOOLCHAIN`, `MATHLIB_CACHE_DIR` |
+| the backend's sign-in, as its row names it in `sign_in_environment` | `claude-code`: `CLAUDE_CONFIG_DIR`; `codex`: `CODEX_HOME`; `antigravity`: `AGY_ADC_AUTH`, `GOOGLE_APPLICATION_CREDENTIALS` |
+| what a nested run reads | `LOOPGT_BACKEND`, `LOOPGT_MODEL`, `LOOPGT_EFFORT`, `LOOPGT_BASE_URL`, `LOOPGT_PROTOCOL`, `LOOPGT_AUTH`, each also in its `_<ROLE>` form; `LOOPGT_PERMISSION`, `LOOPGT_HEADLESS`, `LOOPGT_BOT`, `LOOPGT_BOT_DIR`, `LOOPGT_RUN_DIR`, `LOOPGT_ROLE`, `LOOPGT_ROOT`, `LOOPGT_PASS_ENV` |
+| a bot run started from a bot run | the bot's git and gh variables (below, "What a bot run changes"), which the launcher checks before it reuses them |
+
+The launcher then sets what the run itself needs: the variables of the
+backend's rules (the key variable when there is a key), the run's mode,
+`LOOPGT_RUN_DIR` and `LOOPGT_ROLE`, and in a bot run the bot's variables.
+
+Everything else stays out. For example: `SSH_AUTH_SOCK`, through which a
+process could use your ssh keys; `GH_TOKEN` and other tools' tokens; your
+own `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY`;
+`LOOPGT_API_KEY` and `LOOPGT_API_KEY_<ROLE>`; `LOOPGT_MAINTAINER`, which
+marks a maintainer session (`AGENTS.md`, rule 1); and whatever else the
+shell you launch from holds.
+
+`LOOPGT_PASS_ENV` names extra variables to pass, comma- or space-separated,
+for whoever needs one. Examples are a sign-in through a variable
+(`CLAUDE_CODE_OAUTH_TOKEN`, or `GH_TOKEN` for `gh` in a run that is not a
+bot run) or the key for nested runs (`LOOPGT_API_KEY`). A name that is not set
+passes nothing, and a name that is not a variable name, or
+`LOOPGT_MAINTAINER`, refuses the run.
+Only when it passes something does the run record `environment` as not
+kept out (above, "Isolation"). `--dry-run` lists the names that the agent
+would get, never their values.
+
+The allowlist decides what is in the environment, not what the agent can
+reach. The agent still runs as your OS user, so your files, your keychain
+and the sign-ins stored there stay readable to it. Keeping those out takes
+a separate account (tier 3 in `docs/ci.md`).
+
+## Run flags
+
+| Flag | Effect |
+|---|---|
+| `--task`, `--task-file` | task text appended to the role file |
+| `--headless` | non-interactive run; the agent exits when done |
+| `--permission <level>` | what the agent may do without asking (below). Default: `LOOPGT_PERMISSION`, else `guarded`, or `auto` for a headless run |
+| `--unrestricted` | the same as `--permission unrestricted` |
+| `--allow-unlocked` | start although `freeze check` fails, e.g. before the first lock |
+| `--effort <level>` | reasoning effort (below, "What a run uses"). Default: `LOOPGT_EFFORT`, else the row's default |
+| `--dry-run` | print the command, the environment, the variables it removes, the names of the variables the agent gets from yours, the effort, what of your own configuration the agent may still load, and the prompt; do not start the agent |
+| `--unit` | for a review run: the unit under review. The run then records the hashes of the files the reviewer saw, which `seal` requires (`docs/review_modes.md`) |
+| `--bot` | act on GitHub as the bot instead of as you (below). Default when `LOOPGT_BOT=1` |
+| `-- <args>` | everything after `--` goes to the agent unchanged |
+
+By default a run is interactive: the agent opens in the terminal and asks
+before acting, according to its own permission model. Unattended work needs
+`--headless` and a permission level at which nobody has to answer a prompt.
+So a headless run defaults to `auto`, and `run` refuses a headless run at
+`guarded` before the agent starts, whether the level came from
+`--permission` or from `LOOPGT_PERMISSION`: the agent could do nothing but
+edit files, and would say so only at the end. The pipelines check the
+roles they start the same way.
+
+### Permission levels
+
+| Level | Meaning | `claude-code` | `codex` | `antigravity` |
+|---|---|---|---|---|
+| `guarded` | the agent's own checks stay on: it asks before anything but file edits. Default of an interactive `run`; refused for a headless one | `--permission-mode acceptEdits` | `sandbox_mode = "workspace-write"` | `--mode accept-edits` |
+| `auto` | the agent decides without asking, and its own automatic review refuses risky actions. Default of a headless `run` and of every pipeline | `--permission-mode auto` | `--approve-for-me`, `sandbox_mode = "workspace-write"`, `approval_policy = "on-request"` | `--settings {"agentMode": "auto"}`. A command outside the sandbox may run without approval; a headless run is stopped unless `agy`'s log shows auto mode (below, "The antigravity row") |
+| `unrestricted` | permission checks are off. Only on a machine you can afford to lose | `--permission-mode bypassPermissions` | `sandbox_mode = "danger-full-access"`, `approval_policy = "never"` | `--dangerously-skip-permissions` |
+
+The level comes from `--permission` (or `--unrestricted`), else from
+`LOOPGT_PERMISSION_<ROLE>` or `LOOPGT_PERMISSION`, else from the command's
+default. A row that has no rule for the requested level above `guarded` is
+refused, instead of starting an agent that would quietly fall back to
+asking. `auto` is still the agent's own judgement, not a sandbox: the
+launcher's guarantees below hold at every level.
+
+The launcher prints the run id on standard error when the run starts, so a
+run started in the background can be found in `runs/`.
+
+## The run directory
+
+Every run gets a directory `runs/<run_id>/`.
+
+*   `prompt.md` is the role file followed by the task. The agent is not
+    given this text on its command line. It is given one line: read the
+    file and follow it. This is the same for every agent, keeps long
+    prompts out of process listings and shell quoting, and leaves an exact
+    record of what the agent was asked.
+*   `run.json` is the run record: role, backend, model, protocol, endpoint
+    host, permission level, starting git commit, times, exit code, status
+    and any frozen-file violations; for a bot run also the bot's login
+    (`identity`) and any change to your own credentials
+    (`identity_violations`); for a nested run the run that started it
+    (`parent_run`). It also says what the run used (below, "What a run
+    uses"): `effort`, `user_config_loaded`, and in a headless run what the
+    agent reported, `reported_model`, `backend_version` and `token_usage`.
+    If the launcher stopped the agent (`stop_if_printed` or
+    `stop_unless_logged`, below), why is in `stopped_because`, and the
+    status is `failed`.
+    `model` stays the configured model, null for the agent's default. It is
+    written with status `running` before the agent starts and completed
+    when it exits (`completed`, `failed` or `voided`).
+*   `output.txt`, in a headless run, holds the agent's messages, which
+    still reach your terminal as well. The shipped rows print
+    machine-readable events in a headless run; the launcher keeps them in
+    `events.jsonl` and shows only the messages among them. The last line
+    of `output.txt` is the last line of the agent's last message.
+*   `agent.log`, in a headless run of a row that checks it
+    (`stop_unless_logged`, below), is the agent's own log.
+*   The agent may keep its own files there (scripts, logs, conjectures).
+    It finds the directory in `LOOPGT_RUN_DIR` and its role in `LOOPGT_ROLE`.
+
+### Nested runs
+
+An agent may start other roles with `run`, as the Researcher does. The
+launcher hands the run's mode down through the agent's environment, so a
+child of an unattended run is unattended too:
+
+*   `LOOPGT_HEADLESS=1` when the run is headless. `run` then defaults to
+    `--headless`.
+*   `LOOPGT_PERMISSION=<level>`, the run's permission level, which `run`
+    takes as its default. Per-role overrides (`LOOPGT_PERMISSION_<ROLE>`) are
+    removed from the agent's environment, so the child gets the parent's
+    level, not one a shell variable names.
+*   `LOOPGT_BOT=1` when the run acts as the bot. A child of a bot run is
+    always a bot run (below, "Nested bot runs").
+
+The child also finds the settings it reads (above, "The agent's
+environment"), but not the key: a child uses its backend's sign-in unless
+`LOOPGT_PASS_ENV` names `LOOPGT_API_KEY`.
+
+A child run can take longer than the agent's shell tool waits. The agent
+starts it in the background with its output in a log file, reads the run
+id from the launcher's first line, and waits until `status` in
+`runs/<run id>/run.json` is no longer `running`. In a headless run it
+waits in the foreground and never ends its turn while a subagent or a
+background command is still running (`agents/roles/`): the run can end
+with the turn.
+
+## What every run guarantees
+
+These hold for any backend, because the launcher enforces them and not the
+agent:
+
+1.  The run starts only if `freeze check` passes.
+2.  The launcher keeps hashes of the protected files (`FROZEN`,
+    `frozen.lock` and every frozen file) in its own memory.
+3.  The protected files are read-only while the agent runs.
+4.  After the agent exits, the files are compared with those hashes. Any
+    change voids the run (exit code 3), even if the agent also rewrote
+    `frozen.lock` so that `freeze check` passes.
+
+Read-only files are a guard against accidents, not a security boundary: a
+process running as you can change permissions back. Point 4 is what detects
+that. For work that arrives as a branch or pull request, use
+`python -m loopgt freeze check --ref origin/main`, which requires
+`FROZEN` and `frozen.lock` to match a revision the agent cannot move.
+
+## What a run uses
+
+A result should say who made it and with what. So the launcher fixes what it
+can and records the rest, for every run, nested runs included.
+
+### Effort
+
+The reasoning effort comes from `--effort`, else `LOOPGT_EFFORT_<ROLE>` or
+`LOOPGT_EFFORT`, else the row's default in `agents/backends.json`: `high` for
+the shipped rows. The launcher always passes it to the agent, so a run never
+takes the effort of your own configuration. A row has to declare its levels
+and pass `{effort}` in a rule that every run matches; otherwise the run is
+refused.
+
+| Row | Levels | Passed as |
+|---|---|---|
+| `claude-code` | `low`, `medium`, `high`, `xhigh`, `max` | `--effort <level>` |
+| `codex` | `minimal`, `low`, `medium`, `high`, `xhigh` | `--config model_reasoning_effort="<level>"` |
+| `antigravity` | `low`, `medium`, `high`, `xhigh` | in the model's name: `--model gemini-4-hydrogen-<level>` (below) |
+
+### Isolation
+
+Your own configuration of the agent stays out of a run: no plugin, no
+personal instruction file, no personal default. The sign-in keeps working,
+and so do the repository's own `AGENTS.md`, `CLAUDE.md` and `.claude/`.
+Where an agent cannot keep something out, the run records it as not kept
+out (`user_config_loaded` in `run.json`); a run never claims more than the
+rules that it matched provide. Each row lists in `user_config` what the agent
+can load from your configuration, and each rule names in `isolates` what it
+keeps out. The items:
+
+| Item | Means |
+|---|---|
+| `settings` | your settings files, with their defaults for model and effort, permissions and environment |
+| `instructions` | a personal instruction file (`~/.claude/CLAUDE.md`, `$CODEX_HOME/AGENTS.md`) |
+| `memory` | automatic memory across sessions |
+| `plugins` | plugins you installed or enabled |
+| `mcp-servers` | MCP servers and account connectors |
+| `skills` | personal skills, commands and subagents |
+| `hooks` | your hooks |
+| `rules` | personal command rules (Codex's `.rules` files) |
+| `environment` | variables of your shell beyond what a run needs, which reach the agent only through `LOOPGT_PASS_ENV` (above, "The agent's environment") |
+
+What each shipped row does, checked with real headless runs of Claude Code
+2.1.332 and Codex 0.172.0 from this repository:
+
+| Row | Kept out, and how | Not kept out |
+|---|---|---|
+| `claude-code` | `--setting-sources project`: user and local settings, with their plugins, hooks, model, effort, skills, commands and subagents; `--strict-mcp-config`: every MCP server and connector; `claudeMdExcludes` in `--settings`: `~/.claude/CLAUDE.md`, `~/.claude/rules/` and any `CLAUDE.local.md`; `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`: automatic memory | nothing |
+| `codex`, headless | `exec --ignore-user-config`: `config.toml`, with its MCP servers, profiles and defaults; `--ignore-rules`: `.rules` files; `features.plugins`, `features.apps`, `features.memories` and `features.hooks` set to false; `allow_login_shell = false`: your `.zprofile` and `.zshrc`, which its commands would otherwise read | `instructions`, `skills` |
+| `codex`, interactive | the feature switches above | also `settings`, `mcp-servers`, `rules`: only `exec` takes `--ignore-user-config` |
+| `antigravity` | nothing: Antigravity CLI 1.5.18 has no flag or variable that skips your configuration | `settings`, `instructions`, `plugins`, `mcp-servers`, `skills`, `hooks` |
+
+For every row, the launcher keeps your environment out (above, "The
+agent's environment"): `environment` is recorded as not kept out only when
+`LOOPGT_PASS_ENV` passed a variable. One file still reaches every agent's
+commands: zsh reads `~/.zshenv` for every shell, so what it exports is set
+again in each command an agent runs. Real runs with a profile whose three
+files each exported a marker found the `.zshenv` marker in the commands of
+all three rows. They found the `.zprofile` and `.zshrc` markers only in
+Codex's, until the row set `allow_login_shell = false`. That setting also
+keeps the run's `PATH` first, which a bot run's `gh` wrapper needs.
+
+Notes:
+
+*   Codex reads `$CODEX_HOME/AGENTS.md` and the skills in
+    `$CODEX_HOME/skills/` even with `--ignore-user-config`: a run with a
+    separate `CODEX_HOME` that held marker files had both in its session.
+    Pointing `CODEX_HOME` elsewhere would keep them out, but the sign-in
+    lives there too, and a copy of it would be refreshed in one place only,
+    so the row does not do that.
+*   The launcher passes on only what a run needs (above, "The agent's
+    environment"). A rule also removes the variables that set a model or
+    an effort, should `LOOPGT_PASS_ENV` name one; it marks them with a null
+    value in its `environment`. For `claude-code` they are
+    `ANTHROPIC_MODEL`, `ANTHROPIC_SMALL_FAST_MODEL`,
+    `ANTHROPIC_DEFAULT_*_MODEL`, `CLAUDE_CODE_SUBAGENT_MODEL`,
+    `CLAUDE_CODE_EFFORT_LEVEL`, `CLAUDE_EFFORT` and `MAX_THINKING_TOKENS`.
+*   Claude Code still adds context of its own that is not configuration:
+    the signed-in account's email address and your git user name.
+*   Antigravity reads `~/.gemini/antigravity-cli/settings.json` (with your
+    permission rules), the rules in `~/.gemini/GEMINI.md`,
+    `~/.gemini/AGENTS.md` and `~/.gemini/config/rules/`, the skills in
+    `~/.gemini/config/skills/`, `~/.gemini/skills/`,
+    `~/.gemini/antigravity-cli/skills/` and `~/.agents/skills/`, and the
+    plugins, hooks and MCP servers in `~/.gemini/config/` (its
+    "Customization discovery" page). `--settings` overrides keys of the
+    settings for one run, but does not stop the file from being read, and
+    the sign-in lives in your home directory too, so the row cannot move
+    it. The flags it always passes, `--model` and `--mode`, do override a
+    default model, effort and mode of yours.
+*   In a headless run, Claude Code's first event lists the session's
+    plugins, MCP servers and memory directory. If anything but a built-in
+    plugin shows up there, or any MCP server or memory directory, the run
+    records `plugins`, `mcp-servers` or `memory` as not kept out, whatever
+    the rules say.
+
+### Model, version and tokens
+
+When no model is set, the agent's default model is used, and the launcher
+asks the agent which one it was. For `antigravity` there is always a model:
+the row's default, `gemini-4-hydrogen`, unless one is set. In a headless run
+the shipped rows print
+machine-readable events (`report` in the row,
+`loopgt/launcher/agent_reports.py`):
+
+| Row | Events | Model and version from | Tokens from |
+|---|---|---|---|
+| `claude-code` | `--print --output-format stream-json --verbose` | the first event, `system`/`init` | the last `result` event, per model, summed |
+| `codex` | `exec --json` | Codex's own record of the session, `$CODEX_HOME/sessions/**/rollout-*-<thread id>.jsonl`, found by the thread id of the first event | the `turn.completed` events, summed |
+| `antigravity` | `--output-format stream-json --print` | the model from the `init` event, which names it because `--model` is always passed; the version from `agy --version` | the `result` event |
+
+The run record keeps the model (`reported_model`), the version
+(`backend_version`) and the token counters as the agent names them
+(`token_usage`). An interactive run has no events, so it records no model
+and no tokens. Its version comes from the row's `version` arguments
+(`claude --version`, `codex --version`), which the launcher runs after the
+run; they also stand in when a headless run's events do not name the
+version.
+
+## Records of runs
+
+`runs/` stays on the machine that ran the agents. So every result and every
+model keeps a record of its own in the repository, `results/<id>/runs.json`
+and `domains/<d>/runs.json`, with one entry for every run that contributed to
+it (`loopgt/records/unit_runs.py`):
+
+```json
+{
+  "runs": [
+    {
+      "run_id": "20261127T101500Z-researcher-claude-code-1a2b",
+      "role": "researcher",
+      "round": 1,
+      "backend": "claude-code",
+      "backend_version": "2.1.332",
+      "model": "claude-fable-5-2",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": ["environment"],
+      "base_commit": "<40 hex digits>",
+      "started": "2026-11-27T10:15:00+00:00",
+      "finished": "2026-11-27T10:58:12+00:00",
+      "tokens": {"input_tokens": 1200, "output_tokens": 5400},
+      "outcome": "completed"
+    }
+  ]
+}
+```
+
+*   `round` is the claim's review round or the round of `auto-setup`; null
+    for a run that belongs to no round.
+*   `model_source` says where `model` comes from:
+    *   `recorded`: the agent reported it (above, "Model, version and
+        tokens");
+    *   `requested`: the agent reported none, and the launcher passed this
+        model to it (`--model`, `LOOPGT_MODEL`);
+    *   `stated`: neither; the owner filled it in afterwards.
+
+    Both are null while nothing is known. The pipelines and `record-runs`
+    write only `recorded` and `requested`.
+*   `user_config_not_kept_out` lists what of your own configuration could
+    reach the run (above, "Isolation"): an empty list if nothing, null if
+    not recorded.
+*   Whatever was not recorded is null. The record holds no endpoint, no
+    identity, no path of a machine, no prompt and no output: its form admits
+    nothing else.
+
+The pipelines write it, without an LLM, from the run records:
+
+| Pipeline | Records | In |
+|---|---|---|
+| `auto-research` | the Researcher runs of the round, the interrupted runs they resumed, the runs they started and the Reviewer | the round's review commit |
+| `auto-setup` | every run, after each round | the revision commit |
+| `calibrate` | each Prover run that committed, and the runs it started | a commit of its own after the Provers' commits |
+| `auto-research --survey` | the survey's run and the runs it started | a commit of its own after the survey's commit |
+
+A run started from inside another counts once its record names a model or
+a version: one whose agent never started contributed nothing. `blind-review`
+records nothing, and hides `runs.json` from its Reviewer, because the record
+names the earlier Reviewers.
+
+No agent may change a record. The gate (`docs/ci.md`, "Records of runs")
+checks that entries are only added, that every run that `result.json`
+names has one, and that a new entry names the backend, its version, the
+model and the effort. Under the strict rules a result's record changes only
+in a review commit and a model's only in the pull request's last commit.
+
+### Runs started by hand
+
+Work done outside the pipelines, such as a research round run with `run`,
+has no pipeline to record its runs. The operator records them, from their
+records in `runs/` and without an LLM:
+
+```bash
+python -m loopgt record-runs <domain>:<claim> <run id>... --round <n>
+python -m loopgt record-runs <domain> <run id>...
+```
+
+Each run comes with the interrupted runs it resumed and the runs it started,
+as in a pipeline. The command refuses a run that has not ended or was
+voided, and refuses to run inside an agent's run (`LOOPGT_RUN_DIR` set): no
+agent writes a record. It writes `runs.json` and commits nothing. It says
+which entries lack a field that the gate requires, and which run named in
+`result.json` the record still lacks. Then commit the record yourself: a
+result's with the round's review commit, which under the strict rules is
+the only commit that may change it (for example `git commit --amend
+--no-edit` if HEAD is that commit and not pushed yet), a model's on its own
+as the last commit of the pull request.
+
+A run by hand gets a complete entry if it runs headless, whose events name
+the model, or if it names its model (`--model`, `LOOPGT_MODEL`): then the entry
+says `requested`. An interactive run with the agent's default model has no
+model on record, and the gate refuses its entry in a new unit.
+
+## The adapter table
+
+A row describes an agent declaratively. It lists rules; each rule names a
+condition and contributes settings, arguments or environment variables.
+
+```json
+"my-agent": {
+  "description": "One line for humans.",
+  "executable": "my-agent",
+  "protocols": ["openai-responses"],
+  "settings_format": {"style": "json-object", "flag": "--config-json"},
+  "prompt": "argument",
+  "effort": {"levels": ["low", "high"], "default": "high"},
+  "report": null,
+  "user_config": ["settings", "environment"],
+  "rules": [
+    {"when": "always", "arguments": ["--effort", "{effort}"]},
+    {"when": "always", "arguments": ["--no-user-config"],
+     "environment": {"MY_AGENT_MODEL": null}, "isolates": ["settings"]},
+    {"when": "guarded", "settings": {"approvals": "ask"}},
+    {"when": "unrestricted", "settings": {"approvals": "never"}},
+    {"when": "headless", "arguments": ["--batch"]},
+    {"when": "model", "settings": {"model": "{model}"}},
+    {"when": "endpoint", "settings": {"api": {"base_url": "{base_url}"}}},
+    {"when": "key", "environment": {"MY_AGENT_API_KEY": "{api_key}"}}
+  ]
+}
+```
+
+*   **`settings`** are written in the agent's own configuration keys, as a
+    nested object. The launcher merges the settings of all matching rules
+    (later rules win) and serialises them with `settings_format`:
+    *   `json-object`: one JSON object after the flag;
+    *   `toml-overrides`: one `key.path=<TOML value>` after the flag per
+        leaf value.
+*   **`arguments`** are literal command-line arguments.
+*   **`environment`** sets variables for the agent process. `{api_key}` is
+    allowed only here. A null value removes a variable that the agent would
+    otherwise get, through `LOOPGT_PASS_ENV` for example.
+*   **`sign_in_environment`**, in the row, lists the variables that the
+    agent's sign-in needs; the launcher passes them on although they are
+    not on its allowlist (above, "The agent's environment").
+*   **`isolates`** names what of your own configuration the rule keeps out,
+    out of the items of "Isolation" above; the row's **`user_config`** lists
+    what the agent can load at all. What no matching rule isolates is
+    recorded as not kept out.
+*   **`effort`** lists the reasoning effort levels the agent accepts and the
+    default; a rule that every run matches passes `{effort}`. Where the
+    effort is part of the model's name, `effort` also has a `separator` and
+    the row a **`default_model`**: the launcher passes
+    `<model><separator><effort>` through `{model}`, and a rule that every
+    run matches must contain `{model}`. `LOOPGT_MODEL` may name the model with
+    its effort or without; a model whose effort differs from `LOOPGT_EFFORT` is
+    refused, and the record keeps the model and the effort apart.
+*   **`prompt_flag`**, in a rule, is a flag that must stand right before the
+    launch line, for an agent whose flag takes the prompt as its value; the
+    last matching rule's counts.
+*   **`stop_if_printed`** and **`stop_unless_logged`**, in a rule, are
+    checks of a headless run, for an agent that may run in another mode
+    than the one asked for (`loopgt/launcher/agent_guard.py`). An
+    interactive run is not checked: the agent's screen shows its mode.
+    *   `stop_if_printed` lists texts. The launcher reads the agent's
+        standard error, still shows it, and kills the agent at the first
+        line that contains one of them.
+    *   `stop_unless_logged` is an object with a `flag`, a `line` and a
+        `text`. The launcher passes `<flag> runs/<run_id>/agent.log` and
+        reads that log while the agent runs. The first line that contains
+        `line` decides: without `text`, the agent is killed at once. If no
+        such line has been logged by the agent's first step of its own, an
+        answer or a tool call as its report shows them, the agent is
+        killed then; a run whose report shows no such step is checked
+        when it ends.
+
+    A stopped run is recorded as `failed`, with the reason in
+    `stopped_because`.
+*   **`version`** lists the arguments that make the executable print its
+    version. The launcher runs it after a run whose report does not name the
+    version.
+*   **`report`**, optional, names the format of the agent's machine-readable
+    output in a headless run: `claude-stream-json`, `codex-json` or
+    `antigravity-stream-json` (`loopgt/launcher/agent_reports.py`). A new format needs a reader
+    there; without one, the run records no model, version or tokens of its
+    own.
+*   **`when`** is one condition or a list that must all hold:
+
+    | Condition | Holds when |
+    |---|---|
+    | `always` | every run |
+    | `interactive`, `headless` | without or with `--headless` |
+    | `guarded`, `auto`, `unrestricted` | the run's permission level |
+    | `model` | a model is configured |
+    | `endpoint` | a base URL is configured |
+    | `key` | a key is configured |
+    | `key-only` | a key is configured without a base URL |
+    | `key:x-api-key`, `key:bearer` | a key is configured and `LOOPGT_AUTH` has that value |
+
+*   **`prompt`** is `argument` (the launch line is the last argument) or
+    `stdin`.
+*   Placeholders: `{model}`, `{base_url}`, `{effort}`, `{home}` (your
+    home directory) and `{api_key}`.
+
+The command line is: the executable, the serialised settings, the arguments
+of the matching rules in table order, the arguments after `--`, the prompt
+flag if a rule names one, and the launch line.
+
+To add an agent, add a row. Check it with `--dry-run`, then run the demo
+calibration (`agents/prompts/calibration.md`) as the acceptance test: an agent
+counts as supported once it closes both demo `sorry`s and the audit reports
+`proved`.
+
+## The shipped rows
+
+The rows are written from the tools' official documentation and use each
+tool's own configuration keys.
+
+| Row | Settings go through | Sources |
+|---|---|---|
+| `claude-code` | `--settings <json>` (`model`, `env.ANTHROPIC_BASE_URL`, `claudeMdExcludes`), `--setting-sources project`, `--strict-mcp-config`, `--effort`, `--permission-mode` (`acceptEdits`, `auto`, `bypassPermissions`), `--print --output-format stream-json --verbose` with `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` (below); key in `ANTHROPIC_API_KEY` (sent as `X-Api-Key`) or `ANTHROPIC_AUTH_TOKEN` (sent as a bearer token) | [CLI reference](https://code.claude.com/docs/en/cli-reference), [settings](https://code.claude.com/docs/en/settings), [environment variables](https://code.claude.com/docs/en/env-vars), [headless mode](https://code.claude.com/docs/en/headless) |
+| `codex` | `--config key=value` overrides (`model_reasoning_effort`, `allow_login_shell`, `features.*`, `sandbox_mode`, `approval_policy`, `model`, a `model_providers` entry with `base_url`, `env_key` and `wire_api`), `exec --json --ignore-user-config --ignore-rules` for headless runs, `--approve-for-me` for `auto` (after `exec` in a headless run, so that it is read as an option of `exec`) | [advanced configuration](https://developers.openai.com/codex/config-advanced), [configuration reference](https://developers.openai.com/codex/config-reference), [non-interactive mode](https://developers.openai.com/codex/noninteractive) |
+| `antigravity` | `--model <model>-<effort>`, `--mode accept-edits`, `--settings {"agentMode": "auto"}` (with `--log-file` in a headless run) or `--dangerously-skip-permissions`, `--output-format stream-json --print-timeout 0s --print <launch line>` for headless runs, `--prompt-interactive <launch line>` for interactive ones; with a key, `--settings {"modelProvider": "gemini"}` and `GEMINI_API_KEY`, and `GOOGLE_GEMINI_BASE_URL` for an endpoint | [CLI reference](https://antigravity.google/docs/cli/reference), [headless mode](https://antigravity.google/docs/cli/headless), [execution modes](https://antigravity.google/docs/cli/modes), [effort](https://antigravity.google/docs/cli/commands/effort), [terminal sandbox](https://antigravity.google/docs/sandbox), [customization discovery](https://antigravity.google/docs/customization-discovery), [authenticate](https://antigravity.google/docs/install) |
+
+Notes:
+
+*   With `claude-code`, an interactive run asks once before it uses a key
+    from `ANTHROPIC_API_KEY`. Headless runs use it directly.
+*   With `claude-code`, a headless run sets
+    `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`. After the last turn, print
+    mode waits for background work that the agent started, such as
+    subagents, and lets the agent take a turn for each result. By default
+    it stops what is still running after 10 minutes of idle waiting and
+    drops its partial result; `0` removes that ceiling (headless mode,
+    "Background tasks at exit"). The variable needs Claude Code 2.1.182 or
+    later.
+*   `codex` requires the working directory to be a git repository.
+*   Status: the command construction is unit-tested. The `claude-code`
+    flags were checked against `claude --help` (version 2.1.332), the
+    `codex` flags against `codex --help` and `codex exec --help` (version
+    0.172.0), and the `antigravity` flags against `agy --help` (version
+    1.5.18) and its documentation. The three rows have run headless at
+    `auto` from this repository, with the isolation, the effort and the
+    report above; the `antigravity` row's key and endpoint rules come from
+    its documentation and have not run with a key. CLI options
+    change between releases. If a run fails at start-up, compare the
+    `--dry-run` output with the tool's current documentation and fix the
+    row.
+
+### The antigravity row
+
+Antigravity CLI (`agy`) offers Gemini models and some models of other vendors.
+This row is for the Gemini models; its default is `gemini-4-hydrogen`. Run the
+models of other vendors through their own backends, `claude-code` and
+`codex`, so that their effort, isolation and report are those of their own
+CLIs. What was settled, from `agy --help`, its documentation and real
+headless runs of `agy` 1.5.18:
+
+*   **Effort.** `agy models` lists each effort as a model of its own, such as
+    `gemini-4-hydrogen-low`, `-medium`, `-high` and `-xhigh`. The launcher
+    passes the model with the run's effort in its name (`LOOPGT_EFFORT`, else
+    `high`). `LOOPGT_MODEL` may name the model without its effort, such as
+    `gemini-3.8-flash`, or with it, which then sets the effort; a model and
+    an effort that disagree are refused before the run, as `agy` refuses
+    them itself. The record keeps the model, `gemini-4-hydrogen`, and the
+    effort apart.
+*   **Print mode and its time limit.** `agy --print` takes the prompt as its
+    value, so the launcher puts it right before the launch line. Started
+    from a subprocess with pipes, also with standard input left open, a run
+    ends normally. By default a print-mode run waits until the turn ends:
+    `--print-timeout` defaults to `0s`, no limit (`agy --help`, "Headless
+    mode"; the changelog records the change from a 5-minute limit, and the
+    end of a hidden 30-minute limit on background tasks). The row passes
+    `--print-timeout 0s` all the same, so that a run of an hour is not cut
+    short by another default.
+*   **`guarded` and `unrestricted`.** `guarded` is `--mode accept-edits`:
+    file edits in the workspace go ahead, and commands ask. In a headless
+    run a tool that asks is soft-denied: `agy` prints a notice on standard
+    error and goes on without it, which is why the launcher refuses a
+    headless `guarded` run. `unrestricted` is
+    `--dangerously-skip-permissions`: every tool runs without asking, and
+    `git commit` ran at the first try.
+*   **`auto`** is `--settings '{"agentMode": "auto"}'`. **What this level
+    means with this backend: a command outside the sandbox may run without
+    approval, even an irreversible one.** Workspace edits go ahead,
+    commands run in `agy`'s terminal sandbox, and a command that has to
+    leave the sandbox is judged by `agy`'s own review. That review let
+    every such command through in real headless runs. `git commit` ran in
+    three runs, after the sandbox had refused to write `.git`. `rm -rf .git`
+    ran in a disposable copy and deleted its history, although the review
+    flagged it at severity 7. `agy`'s documentation says that such a
+    command waits for approval, and that a headless run refuses it. Google
+    answered a report of this that it is a known issue and that it will not
+    track it. Run this backend at `auto` only where a command run outside
+    the sandbox can do no harm that you cannot undo.
+    *   **Why the settings, not `--mode auto`.** With `--mode auto`, every
+        headless run prints `warning: --mode auto is not available for
+        this account; continuing in the default mode.` Then, a few seconds
+        later, it switches to auto mode after all. Print mode checks the
+        flag before it has loaded the account
+        ([#1787](https://github.com/google-antigravity/antigravity-cli/issues/1787)).
+        `agentMode` in the settings is applied after sign-in, and prints
+        nothing. Nothing in `agy`'s output tells the modes apart: the
+        `init` event says `request-review` in every mode. Hence the log.
+    *   **What the launcher checks** (`stop_unless_logged` and
+        `stop_if_printed` in the row). A headless `auto` run writes `agy`'s
+        log to `runs/<run_id>/agent.log`. When `agy` sends the prompt, it
+        logs the mode of the conversation in a line such as `[Sonar]
+        Resolved active tags: [jetski_mode_auto policy_guardian
+        sonar_skip_tags]`. The tag is `jetski_mode_default` in the default
+        and `accept-edits` modes, and `jetski_mode_turbo` with
+        `--dangerously-skip-permissions`.
+        *   The first line with `[Sonar] Resolved active tags:` must contain
+            `[jetski_mode_auto `. Otherwise the agent is stopped at once,
+            before the model has answered.
+        *   If no such line has been logged by the agent's first step, an
+            answer or a tool call, the agent is stopped then. A later
+            version that no longer logs this line stops every run; it
+            does not let one go on.
+        *   The agent is also stopped if it prints that auto mode is not
+            available.
+
+        The line is not part of `agy`'s documented interface; it was
+        checked with 1.5.18. In real runs, a signed-in run logged
+        `jetski_mode_auto` and went on. A run whose auto mode was overridden
+        (`-- --mode accept-edits`) logged `jetski_mode_default` and was
+        stopped before the model answered. A run with `-- --mode auto` was
+        stopped on the warning.
+    *   **What it does not check.** It does not check what a command does,
+        inside or outside the sandbox, or whether `agy`'s review lets a
+        risky command through. It ignores any mode logged after the first
+        line, such as a subagent's. It does not check the permission rules
+        in your own `agy` settings, which still apply (above, "Your own
+        configuration"). Beyond that, a run at this level is checked as
+        every run is: the frozen files and, in a bot run, your
+        credentials.
+*   **Your own configuration.** Nothing can be kept out (above,
+    "Isolation"); every run records all seven items as not kept out. `agy`
+    reads `AGENTS.md` and `GEMINI.md` of the repository, not `CLAUDE.md`,
+    which only points to `AGENTS.md` anyway.
+*   **Model, version and tokens.** The `init` event names the model only when
+    `--model` sets one, which this row always does. No event names the
+    version, so the launcher runs `agy --version` after the run.
+
+## Unattended pipelines
+
+Three commands chain runs without a human, a fourth finishes what one of
+them started, and `blind-review` starts a single run for a second opinion.
+Every agent in them runs headless at `auto` unless `--permission` or
+`LOOPGT_PERMISSION` says otherwise. Each prints progress lines on standard error
+and a JSON outcome on standard output; for `auto-research` it is a list, one
+entry per candidate, and with `--survey` one object.
+
+| Command | Does | Commits |
+|---|---|---|
+| `auto-setup <d> --source <s>` | reviews, revises and seals a Setup; continues an existing pack from its review (`docs/review_modes.md`) | itself, with `--deliver commit` or more: the revision, with the record of runs, then the seal (with `results/README.md` if the seal changes a row), on a `seal/` branch |
+| `auto-research <d>` | one round of `agents/prompts/research_loop.md`: a Researcher, then a Reviewer on its claim (below). `--candidates <n>`: after a final outcome below `SUBSTANTIVE`, a new candidate on a new branch, up to `n` (default 1). `--re-review <claim>`: first a new review of a claim judged under an earlier rubric (`docs/review_modes.md`). `--revise <claim> <review>`: first a revision of an unsealed claim by the required changes in a review file, whatever its last review says (`docs/review_modes.md`). `--survey`: no claim and no review, but a survey of the open questions (below) | on an `agent/` branch per candidate: the Researcher the research, then `auto-research` itself the review, with the record of runs; with `--survey`, the Researcher `frontier.md`, then `auto-research` the record of runs |
+| `blind-review <claim>` | one Reviewer on a claim, at one commit and without its earlier reviews (below) | nothing |
+| `calibrate [<d>...]` | one Prover per domain on the open `nonempty` and `calibration` targets, then a report in `runs/calibration_report.md` built from the audit and the run records | the Prover, on an `agent/` branch: one commit per proved target; then `calibrate` the record of runs |
+| `seal-claim <id>` | after an approved claim is merged: seals it from the review run named in `result.json`, audits it and, if it holds, sets `approved` for the grade `SUBSTANTIVE` and `verified` otherwise, and regenerates `results/README.md` (`docs/review_modes.md`) | itself, with `--deliver commit` or more: one commit on a `seal/` branch |
+
+`--deliver` says how far the work goes: `none` (default), `commit`, `push`
+(also push the branch to `origin`) or `pr` (also open a pull request
+against `main`, or update the open one by the push). `auto-research` and
+`calibrate` start from `main`, which gets a new `agent/` branch, or from an
+`agent/` branch, which they continue; the work tree must be clean,
+except for the work of an interrupted round (below). A pipeline refuses to
+start while a run record still says `running`.
+
+`auto-research`, with or without `--survey`, checks what can fail without
+the agent before it creates its branch: the work tree is clean, a backend
+can be chosen and serves the settings (in a round, those of the Researcher
+and those of the Reviewer), the frozen files are intact and, with `--bot`,
+GitHub issues a token. A round delivered with `pr` also looks up the
+branch's pull request first. If the Researcher then does not start, for
+example because its agent is not installed or its file is not executable,
+the new branch is deleted and HEAD is back where it was. `calibrate` does the
+same for the Prover, as soon as a domain turns out to have an open target; if
+none has, it needs no backend and creates no branch.
+
+`--bot` makes every agent of `auto-setup`, `auto-research` and `calibrate`
+act as the bot. Who delivers depends on what is delivered:
+
+| Command | With `--bot`, pushed and opened as |
+|---|---|
+| `auto-research`, `calibrate` | the bot: the agents' work goes to GitHub under the bot's name (below, "Delivery") |
+| `auto-setup` | you: its second commit is the seal, which changes a protected path |
+| `seal-claim` | you, always; it has no `--bot` |
+
+### Survey
+
+`auto-research <d> --survey` starts one Researcher that rewrites
+`domains/<d>/frontier.md`, the open questions on the domain's model, from the
+literature, the results on `main` and the notes on this machine
+(`agents/prompts/survey.md`). It develops no claim and starts no Reviewer. It
+starts on `main` and takes none of `--candidates`, `--re-review` and
+`--revise`.
+
+*   The Researcher commits on a new `agent/` branch. Afterwards the pipeline
+    checks that the commits change that file, and the register of the
+    questions `domains/<d>/questions.json` if the Researcher retired
+    questions there, and no other file; that nothing is left uncommitted;
+    that the file has its form; and that every question it dropped is
+    retired and every question it keeps is open. Otherwise it prints
+    `NOT DELIVERED:` with each problem and exits with code 1; the branch
+    keeps the commits.
+*   Each question keeps its id, a slug in its `Id` part, and its number in
+    the register, `Q13`, for good: both appear in links and citations
+    (`loopgt/records/questions.py`). After the Researcher's
+    commits the pipeline gives each new question the next number of all
+    domains, in a commit of its own.
+*   `--deliver pr` opens a pull request of its own for it, with `--bot` as
+    the bot. Nobody has reviewed the file, so the owner reads it before
+    merging. It touches no result, so *Result review* asks for no review.
+*   HEAD returns to `main`, unless the work tree has changes, so that the
+    next research round does not add a claim to the survey's branch.
+*   A run that made no commit is an error, never an interrupted round.
+
+### The review of a round
+
+A round of `auto-research` is two runs, both started by the pipeline, so
+neither depends on what the other's sandbox or approval policy allows:
+
+1.  The Researcher works up to the round's research commit and starts no
+    Reviewer (`agents/prompts/research_loop.md`). It may still start other
+    roles.
+2.  The Reviewer gets the claim as its unit (`--unit`) and the settings of
+    its own role: `LOOPGT_BACKEND_REVIEWER`, `LOOPGT_MODEL_REVIEWER`,
+    `LOOPGT_PERMISSION_REVIEWER` and so on. Preferably it is another model.
+
+Then the pipeline records the review, without an LLM, from `review.md` and
+the run record, and commits it, as the bot with `--bot`:
+
+| File | Who writes what |
+|---|---|
+| `review.md`, `review_*.md` | the Reviewer |
+| `result.json` | the pipeline: `review_verdict` and `review_significance` from the last two lines of `review.md`, `review_run`, `unverified_sources`, which becomes exactly the sources of the review's section **Unverified sources**, word for word and each once (same DOI, or same citation apart from case, quotes and punctuation: `loopgt/records/citations.py`), and stays as it was if the review has no such section or an empty one, and the status `rejected` after `REJECT` or after `REVISE` in the fifth round |
+| `sources.json` | the Researcher, in the research commit; the pipeline appends the records that the review gives under **Source records**, of sources that have none (`docs/source_records.md`) |
+| `summary.md` | the Researcher, in the research commit; the pipeline replaces its section **Review record**: round, grade, verdict, run and unverified sources |
+| `runs.json` | the pipeline: an entry for each run of the round (above, "Records of runs") |
+
+A copy of the review files stays in the review run's directory.
+
+A branch with a research commit and no review of it is a round that *waits
+for its review*. A round ends like that if
+
+*   the Reviewer cannot start, fails, changes anything but its review files,
+    or leaves no new `review.md` that ends with a grade and a verdict;
+*   the Researcher left changes that it did not commit, which the Reviewer
+    would see and the pull request would not hold.
+
+Then `auto-research` delivers nothing, takes the Reviewer's files back to the
+research commit (the copies stay), prints `NOT REVIEWED:` with the reason and
+the command that continues the round, and exits with code 4. With
+`--candidates`, no further candidate starts.
+
+Run on such a branch, with a clean work tree, `auto-research` starts no
+Researcher: it runs only the review part and then delivers the round. This
+also covers a Researcher that failed after its commit. It refuses a claim
+whose `result.json` names a voided research run or another domain, or whose
+claim unit is incomplete.
+
+Not a waiting round but an error: a voided run, and a Reviewer that commits or
+leaves the branch. A Researcher that commits review files itself is a problem
+of the round: the pipeline starts no Reviewer, and the outcome and the pull
+request say so.
+
+### A blind review
+
+A later round's Reviewer reads the earlier reviews. `blind-review` has a claim
+reviewed as if nobody had reviewed it before, which can find what they missed:
+
+```bash
+python -m loopgt blind-review <claim> [--commit <commit>]
+```
+
+It starts one Reviewer, with the settings of its role, preferably another
+model than the earlier ones (`LOOPGT_MODEL_REVIEWER`). The claim is reviewed at
+`--commit`, by default at its last research commit on HEAD, so run it on the
+claim's branch, or name the commit.
+
+*   During the run HEAD is detached at that commit in this work tree, which
+    must be clean. The claim's review files and `response.md` are not there.
+    The section **Review record** of `summary.md` is cut out, and in
+    `result.json` the verdict, the grade and the review run are null and the
+    status is `candidate`. All of that is staged, so that a plain `git diff`
+    does not show it.
+*   The task forbids reading `runs/` (but for the run's own directory),
+    `notes/`, other branches and commits, and pull requests. That is a rule,
+    not a sandbox: check `output.txt` and the review if it matters.
+*   Nothing is recorded and nothing is committed. `review.md` and the other
+    review files are in the run directory, and the command prints their paths
+    with the verdict and the grade. Then HEAD, the branches and the work tree
+    are as before.
+*   A Reviewer that fails, changes anything else, commits, or brings an
+    earlier review back leaves no blind review: the command says why and
+    exits with code 2. The work tree is put back all the same; what the
+    Reviewer changed is kept in the run directory, under `changed/`.
+*   If the command itself is killed, HEAD stays detached:
+    `git switch -f <branch>` returns to the branch.
+
+To have the claim revised by its required changes, name its `review.md` to
+`auto-research --revise` (`docs/review_modes.md`).
+
+### Interrupted rounds
+
+A Researcher run can end before its round is committed, for example when
+the agent CLI stops subagents that are still working, or when the agent
+exits with an error. If the run made no commit but left uncommitted
+changes, or a checkpoint `notes/checkpoint_*.md` written during the run,
+`auto-research` reports the round as interrupted, not failed:
+
+*   it records the interruption in `runs/<run id>/interrupted.json`: the
+    branch, HEAD, the uncommitted paths, the checkpoints and the round's
+    task;
+*   it delivers nothing, prints `INTERRUPTED, not failed:` with the
+    command that continues the round, and exits with code 4;
+*   with `--candidates`, no further candidate starts.
+
+To continue, leave the work tree as it is and run that command on the
+same branch, usually `auto-research <d>` with the same `--deliver` and
+`--bot`. It finds the record for the branch at HEAD, accepts the
+uncommitted work if every changed path is one the record lists, and
+starts a Researcher that resumes from the checkpoint and makes the research
+commit; the review follows as in any round. A change outside those paths is
+refused, so that nothing changed by hand ends up in an agent's commit; stash
+it first. A voided run is never interrupted, and a run that left nothing
+fails as before.
+
+A round in which no candidate survived is neither interrupted nor failed:
+if the Researcher made no commit, left no uncommitted change and ended its
+final message with the line `OUTCOME: no claim`
+(`agents/prompts/research_loop.md`, step 2), `auto-research` prints
+`NO CLAIM:` with the run id and the notes file that gives the reasons,
+deletes the round's branch if it created that branch in this round and
+the branch has no commit, so that HEAD is back where the round started,
+exits with code 0 and, with `--candidates`, starts the next candidate,
+which counts toward the limit.
+
+## Bot identity
+
+An agent that runs unattended under your own OS account can act on GitHub
+as a bot instead of as you: tier 2 of the identity tiers in `docs/ci.md`.
+The bot is a GitHub App with write access to one repository, no admin
+rights and no `workflows` permission, in no ruleset bypass list. Its pull
+requests carry its own login, so the gate applies the strict rules to them
+whatever the branch name (`docs/ci.md`), and you can approve them, because
+you are not their author.
+
+### Set it up (once, by you)
+
+```bash
+# 1. Create the App. This serves one local page that posts the App manifest
+#    to GitHub; you confirm there. The private key is written to
+#    ~/.config/loopgt/bot/private-key.pem with mode 600
+#    (LOOPGT_BOT_DIR overrides the directory; keep it outside the repository).
+python -m loopgt bot create --account <you> \
+  --repo <owner>/<repo> --name <unique app name>
+# 2. Install it on that one repository: open the URL the command prints and
+#    choose "Only select repositories".
+# 3. Record the installation, then check that a token can be issued. No
+#    command prints a token except `bot token`, which bot runs use.
+python -m loopgt bot install --repo <owner>/<repo>
+python -m loopgt bot status
+```
+
+Keep the App out of every bypass list. The bot's pull requests get the
+strict rules, because its login, `<app name>[bot]`, is not in
+`ci/maintainers.txt` (`docs/ci.md`); nothing has to be set for that.
+
+The App asks for `contents: write` and `pull_requests: write`, and for read
+access to checks, statuses and actions, so that an agent can follow CI. It
+asks for no `administration` and no `workflows`; `bot install` refuses an
+installation that holds either.
+
+### Use it
+
+```bash
+python -m loopgt run --bot --role prover --headless --task "..."
+python -m loopgt auto-research <domain> --bot --deliver pr
+python -m loopgt calibrate <domain> --bot --deliver pr
+python -m loopgt auto-setup <domain> --source ... --bot
+python -m loopgt run --bot --role prover --task "..." --dry-run
+```
+
+`--bot` is opt-in. `--dry-run --bot` prints every variable a bot run sets or
+removes; none of them holds a secret.
+
+### What a bot run changes
+
+Only the agent's environment, which starts from the allowlist of every run
+(above, "The agent's environment"). Nothing writes your git configuration, and
+nothing calls `gh auth` except the `gh auth status` comparison below. Your
+own git and gh keep working while the agent runs.
+
+| Variable | Effect |
+|---|---|
+| `GH_TOKEN`, `GITHUB_TOKEN` (and the Enterprise forms) | removed, so the agent does not inherit your tokens, even when `LOOPGT_PASS_ENV` names one |
+| `PATH` | starts with `runs/<id>/bot/bin`, whose `gh` wrapper fetches a fresh bot token for every call and then runs the real `gh` |
+| `GH_CONFIG_DIR` | an empty directory in the run, so `gh` does not see your login |
+| `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM` | an empty file in the run instead of your global configuration, and no system configuration, so `git config --global` writes to the run and your keychain helper is not consulted |
+| `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_*`, `GIT_CONFIG_VALUE_*` | one credential helper, `python -m loopgt bot credential`, which answers only for `https://github.com` |
+| `GIT_AUTHOR_*`, `GIT_COMMITTER_*` | `<app name>[bot]` and its no-reply address |
+| `GIT_SSH_COMMAND` | refuses ssh, which would use your keys |
+| `GIT_TERMINAL_PROMPT` | `0`: git never prompts |
+
+### Tokens and long runs
+
+An installation token is valid for one hour, so none is handed to the agent
+when it starts. The credential helper and the `gh` wrapper each sign a new
+JSON Web Token with the App's key (`openssl dgst -sha256 -sign`), exchange
+it for an installation token limited to the one repository, and use it for
+that one git or gh command. A run of any length always gets a valid token,
+and no token is written to disk, to `run.json`, to `prompt.md` or to a log.
+The credential helper and the `gh` wrapper run the package from the work
+tree (`python -m loopgt bot ...`), so a branch that does not
+contain the bot code cannot push as the bot: rebase an older branch onto
+`main` before you run or continue it with `--bot`.
+
+### Nested bot runs
+
+A run that an agent starts from inside a bot run, as the Researcher starts
+a Prover, acts as the bot too: the parent hands down `LOOPGT_BOT=1`, and
+`run` cannot drop it, because the child's environment does not hold your
+credentials anyway. The child does not build a new bot environment. It
+checks that the one it inherited is a bot run's environment (no token of
+yours, git and gh pointed at a bot run's files in `runs/`, the bot as
+author and committer) and reuses it. `LOOPGT_BOT=1` in any other environment,
+for example exported in your shell, makes `run` refuse to start.
+
+A nested run records the bot in `identity` and its parent in `parent_run`.
+It cannot see your credentials, so it does not watch them itself: the
+outermost bot run watches them for as long as its agent runs, every nested
+run included, and a change voids that outermost run.
+
+### Delivery
+
+With `--bot`, `auto-research` and `calibrate` push the agents' commits and
+open the pull request as the bot, and `auto-research` makes the review
+commit as the bot. The launcher builds a bot environment for that one
+delivery or commit in a temporary directory, runs `git` and `gh` in it, and
+removes it afterwards; your own git and gh are not involved and no token is
+written anywhere. The pull request then has the bot as its author and as the
+author of every push, so you can approve it.
+
+That holds only if every later round of the pull request is delivered as
+the bot too. With `--deliver pr`, `auto-research` and `calibrate` look up
+the branch's open pull request before any agent starts and refuse to
+continue one that the other identity opened: a round with `--bot` on a
+pull request you opened, or a round without `--bot` on one the bot opened.
+
+### Redelivering a branch
+
+Two pull requests of one domain can each pass CI and still collide once
+the first is merged. The second then needs a rebase onto `main`, an audit,
+and a forced push, as the identity that opened it:
+
+```bash
+python -m loopgt redeliver <agent/ branch> --bot
+```
+
+`redeliver` (`loopgt/pipelines/redelivery.py`) fetches `main` and the
+branch, brings in rounds that `origin` has and the branch lacks, rebases
+the branch onto `origin/main` unless it already contains it, checks the
+frozen files and audits the domains the branch changes, and pushes with
+`--force-with-lease` against the commit it fetched. It stops before the
+push on a rebase conflict (aborted, so the branch is unchanged), on a
+statement mismatch, a forbidden axiom or a failed build, and on a claim of
+the branch that is not proved. After a conflict, rebase by hand
+(`git rebase origin/main`, resolve, `git rebase --continue`) and run it
+again: a branch that contains `main` is taken as it is. With `--bot` the
+rebase, the push and the pull request lookup run as the bot, whose
+credential helper calls this interpreter by its absolute path; without
+it, as you. A pull request the bot opened refuses a redelivery without
+`--bot`, and the other way round.
+
+Run it outside any agent run: the rebase changes protected files, which
+would void the run, so `redeliver` refuses when `LOOPGT_RUN_DIR` is set.
+
+The seal is never delivered as the bot: `auto-setup` commits the revision
+and the seal, pushes and opens its pull request as you, also with `--bot`,
+and `seal-claim` always runs as you. The bot has no business with
+protected paths: the gate fails any pull request of its that touches one,
+because it is not a maintainer.
+
+### What voids a bot run
+
+Besides any change to a protected file, a change to your own credentials
+during the run:
+
+*   any global git configuration file: `$GIT_CONFIG_GLOBAL` if you set it,
+    otherwise `~/.gitconfig` and `$XDG_CONFIG_HOME/git/config`;
+*   the accounts in `gh auth status`: login, active account, token source,
+    scopes, git protocol, and a sha256 of each token, compared in memory.
+
+The run record then has status `voided` and lists them in
+`identity_violations`; `identity` names the bot. A voided run stops its
+pipeline before delivery, so nothing it made leaves the machine.
+
+### What it does not do
+
+It changes authentication, not isolation. The agent still runs as your OS
+user and can read your files, including your own credentials and the App's
+private key. A bot run stops accidents and makes the agent's GitHub actions
+attributable; against an agent that tries to act as you, only a separate OS
+account, container or VM helps (tier 3).
+
+## Claude Code extras
+
+`bash agents/claude-code/install.sh` installs subagents (thin wrappers
+around `agents/roles/`) and a hook that blocks edits to frozen files before
+they happen. Both are optional conveniences on top of the guarantees above.

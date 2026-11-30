@@ -1,0 +1,122 @@
+# Verification layer
+
+The verification layer contains no LLM. Agents propose. These mechanisms
+decide.
+
+## Frozen files
+
+`FROZEN` lists the files only a human may change: the verifier itself, the
+review rubric, the curated examples and every reviewed specification.
+
+*   `python -m loopgt freeze lock` (human only) stores sha256 hashes
+    in `frozen.lock`.
+*   `python -m loopgt freeze check` runs first in every audit and
+    every certificate check. A changed frozen file aborts verification.
+*   `python -m loopgt freeze check --ref <revision>` also requires
+    `FROZEN` and `frozen.lock` to match a trusted git revision. Use it for work
+    that arrives as a branch or pull request: without it, an agent that rewrites
+    both a frozen file and the lock passes the plain check.
+*   `python -m loopgt run` holds hashes of the protected files in its
+    own memory while an agent runs, makes the files read-only, and voids the run
+    if any of them changed (`docs/agents.md`). This works for every agent.
+*   In Claude Code, the optional hook `.claude/hooks/guard_frozen.py`
+    blocks writes up front; in a maintainer session (`AGENTS.md`,
+    rule 1) it lets the frozen files and `freeze lock` through, never the
+    sealed files or `unseal`. Nothing depends on it.
+
+## Sealed files
+
+`sealed.lock` is the machine-written counterpart of `frozen.lock`. A
+specification can be made immutable without a human, after an agent review
+and a set of non-LLM checks (`python -m loopgt seal`,
+`docs/review_modes.md`). Sealed files are protected exactly like frozen
+ones: `freeze check` verifies their hashes, every run treats them as
+read-only and is voided if they change, and `freeze check --ref` accepts
+new seals but no change to a seal that exists at the trusted revision.
+
+What differs is not the protection but the *review level*: `human` for
+frozen specifications, `agent` for sealed ones. The audit and the ledger
+report it, and the ledger caps the status of `agent`-level results.
+
+## Lean audit (L1, L3)
+
+`python -m loopgt audit <domain>`:
+
+*   Targets are `Prop` definitions (`Stmt_*`) in a frozen `Statements.lean`
+    or in a claim's sealed `Claims/<Claim>.lean`. Proofs live in an
+    agent-editable `Proofs.lean`, or, for a claim, in its own module
+    `Claims/<Claim>/Proof.lean`, which the domain's module does not import.
+    The audit builds that module on its own, so a claim whose proof does
+    not build fails alone (`docs/domain_packs.md`).
+*   The audit compiles `example : <statement> := <theorem>`, so weakening
+    the type of a theorem in the proof file does not help. The check also
+    imports the file that states the target, `Statements.lean` or the
+    claim's statement file, so a proof that brings its own declaration of
+    the statement's name fails to load.
+*   `#print axioms` must list only the three standard axioms plus approved
+    registry entries. `sorryAx` means unfinished. A custom `axiom` or
+    `native_decide` shows up as a forbidden axiom.
+*   The library uses Lean's module system, but the generated check file
+    `lean/Audit/Check.lean` is a plain file. A plain file that imports
+    modules ignores their visibility annotations, so the axiom check sees
+    every proof the theorem depends on, private helpers included.
+
+Statuses: `proved`, `sorry`, `forbidden_axioms`, `statement_mismatch`,
+`build_failed`.
+
+## Certificates (L4)
+
+`python -m loopgt verify <file>...`:
+
+*   The agent finds a certificate with any tool. A frozen checker
+    re-checks it from the certificate data alone.
+*   Floating-point literals are rejected when the file is parsed.
+*   A checker that raises counts as a rejection.
+*   `python -m loopgt selftest <domain>` runs the checkers against
+    `fixtures/valid/` and `fixtures/forged/`. Every certificate type needs
+    both kinds. A checker that accepts a forged fixture fails the self-test.
+
+## Result ledger
+
+`python -m loopgt status` validates `results/*/result.json` against
+the trust policy: no verified status for L5, a Lean theorem for L1 and L3, a
+certificate for L4, a Reviewer `APPROVE` and a sealed or frozen claim before
+`verified`, the grade `SUBSTANTIVE` before `approved`, and a human sign-off
+before `accepted`. `status --write` regenerates the index of the models and
+the results, `results/README.md`, from the domain packs and the records
+(`docs/ci.md`, "Results index"). It runs no Lean: the index counts the
+calibration targets that `calibration.md` records as proved, and the audit
+is what certifies them.
+
+## What the layer does not catch
+
+*   **A wrong Setup.** If the specification does not match the source, all
+    proofs are about the wrong model and every check passes. A human Setup
+    review is the only real protection. An agent review (autonomous mode)
+    lowers the risk but does not remove it, which is why its results stay
+    at review level `agent`.
+*   **A result that is true but known or uninteresting.** That is the
+    Reviewer's and the human's job.
+*   **Environment manipulation in Lean.** The audit trusts the `lake build`
+    environment. Comparator closes this gap (below).
+
+## CI
+
+Every pull request runs the unit tests, lint, `freeze check` and
+`freeze check --ref origin/main`, `selftest` and `verify`, `status`, the
+result-review gate and the Lean audit of every domain, with the checking
+code taken from `main` (`docs/ci.md`). A pull request that is not a
+maintainer's, or that comes from an agent's branch, fails if it changes a
+protected file.
+
+## Planned upgrades
+
+*   Replace the `#print axioms` check with
+    [leanprover/comparator](https://github.com/leanprover/comparator),
+    which replays the proof in a sandbox. In CI it replaces the per-target
+    check in `ci/lean/audit_domains.sh` (`docs/ci.md`).
+*   Setup audit automation: a non-emptiness proof for every `Family`, so
+    that contradictory assumptions cannot produce vacuous theorems.
+*   A lean-lsp MCP server for the Prover.
+*   Record the research run of every result, so that CI can check that
+    the review came from a different run.

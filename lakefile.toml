@@ -1,0 +1,27 @@
+name = "LoopGT"
+defaultTargets = ["LoopGT"]
+
+# elazarg/GameTheory: finite and discrete game theory on top of Mathlib.
+# Pinned to a commit and bumped deliberately. LoopGT/Core.lean does
+# not import it; a domain may. See docs/dependencies.md.
+[[require]]
+name = "GameTheory"
+git = "https://github.com/elazarg/GameTheory"
+rev = "8aab006efb7d7242bf1920856443fdfca25f1f43"
+
+# Toolchain and Mathlib are pinned together (lean-toolchain: v4.36.0), on the
+# release that GameTheory builds with. Keep this requirement last, so that
+# Mathlib's own pins win over the ones GameTheory inherits.
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.36.0"
+
+[leanOptions]
+autoImplicit = false
+
+# Lean sources live in lean/. This file and lean-toolchain sit at the
+# repository root so that lake and elan work from the root.
+[[lean_lib]]
+name = "LoopGT"
+srcDir = "lean"

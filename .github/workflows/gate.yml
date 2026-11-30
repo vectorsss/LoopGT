@@ -1,0 +1,134 @@
+# The gate: checks that only read a pull request.
+#
+# pull_request_target runs this file, and all code in it, from the default
+# branch, whatever the pull request's base (GitHub's behaviour since
+# 2025-12-08). A pull request therefore cannot change the checks it is judged
+# by, not even by editing this workflow. The price of that guarantee is a
+# rule: nothing from the pull request may be executed here. Its commits are
+# fetched and its files written to a separate work tree as data; the default
+# branch's loopgt and ci packages read them. Nothing is built,
+# imported or run from the pull request. Code that must be run is checked in
+# ci.yml.
+#
+# `edited` re-runs the gate when a pull request is moved to another base.
+name: Gate
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  protected:
+    name: Protected files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the default branch (the trusted code)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.14'
+      - uses: ./.github/actions/pull-request-tree
+        with:
+          token: ${{ github.token }}
+      - name: Frozen and sealed files match their locks
+        env:
+          LOOPGT_ROOT: ${{ env.PR_TREE }}
+        run: python -m loopgt freeze check
+      - name: Lock files against the base branch
+        env:
+          LOOPGT_ROOT: ${{ env.PR_TREE }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          if python -m loopgt freeze check --ref "origin/${BASE_REF}"; then
+            echo 'FROZEN, frozen.lock and the existing seals are unchanged.'
+          else
+            echo '::warning::This pull request changes FROZEN, frozen.lock or a seal. See the next step.'
+          fi
+      - name: Protected paths
+        env:
+          BRANCH: ${{ github.head_ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          python -m ci.gate.protected --root "${PR_TREE}" changed \
+            --base "${PR_BASE}" --head "${PR_HEAD}" --branch "${BRANCH}" \
+            --author "${AUTHOR}" --summary "${GITHUB_STEP_SUMMARY}"
+      - name: Commit messages
+        env:
+          BRANCH: ${{ github.head_ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          python -m ci.gate.commit_messages --root "${PR_TREE}" \
+            --base "${PR_BASE}" --head "${PR_HEAD}" --branch "${BRANCH}" \
+            --author "${AUTHOR}" --summary "${GITHUB_STEP_SUMMARY}"
+
+  review:
+    name: Result review
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the default branch (the trusted code)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.14'
+      - uses: ./.github/actions/pull-request-tree
+        with:
+          token: ${{ github.token }}
+      - name: Result ledger
+        env:
+          LOOPGT_ROOT: ${{ env.PR_TREE }}
+        run: python -m loopgt status
+      - name: Reviews of the results this pull request touches
+        env:
+          BRANCH: ${{ github.head_ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          python -m ci.gate.review_gate --root "${PR_TREE}" --base "${PR_BASE}" \
+            --head "${PR_HEAD}" --branch "${BRANCH}" --author "${AUTHOR}"
+      # These run even if a step above failed, so that the pull request
+      # still gets their reports.
+      - name: Source records
+        if: ${{ !cancelled() && env.PR_TREE != '' }}
+        env:
+          BRANCH: ${{ github.head_ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          python -m ci.gate.source_records --root "${PR_TREE}" --base "${PR_BASE}" \
+            --head "${PR_HEAD}" --branch "${BRANCH}" --author "${AUTHOR}" \
+            --summary "${GITHUB_STEP_SUMMARY}"
+      - name: Records of runs
+        if: ${{ !cancelled() && env.PR_TREE != '' }}
+        env:
+          BRANCH: ${{ github.head_ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          python -m ci.gate.run_records --root "${PR_TREE}" --base "${PR_BASE}" \
+            --head "${PR_HEAD}" --branch "${BRANCH}" --author "${AUTHOR}" \
+            --summary "${GITHUB_STEP_SUMMARY}"
+      - name: Results index
+        if: ${{ !cancelled() && env.PR_TREE != '' }}
+        env:
+          BRANCH: ${{ github.head_ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          python -m ci.gate.results_index --root "${PR_TREE}" --base "${PR_BASE}" \
+            --head "${PR_HEAD}" --branch "${BRANCH}" --author "${AUTHOR}" \
+            --summary "${GITHUB_STEP_SUMMARY}"

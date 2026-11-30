@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "loopgt"
+version = "0.1.0"
+description = "LoopGT: A Discovery Loop for Game Theory Research"
+readme = "README.md"
+authors = [{ name = "Chi Zhao" }]
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.10"
+# The core is standard library only, so the verifier has no supply chain.
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pylint>=3", "yapf>=0.40"]
+
+[project.scripts]
+loopgt = "loopgt.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["loopgt*"]
+
+[tool.setuptools.package-data]
+"loopgt.website" = ["static/*"]
+"loopgt.records" = ["templates/**/*", "templates/**/.gitkeep"]
+
+# Google Python Style Guide: https://google.github.io/styleguide/pyguide.html
+[tool.yapf]
+based_on_style = "google"
+column_limit = 80
+indent_width = 4
+
+[tool.pylint.format]
+max-line-length = 80
+indent-string = "    "
+
+[tool.pylint.basic]
+# Test methods follow the guide's test_<method>_<state> pattern.
+method-rgx = "(([a-z_][a-z0-9_]{2,})|(test_[A-Za-z0-9_]+))$"
+good-names = ["i", "j", "k", "p", "r", "_"]
+# Per the guide, tests and private helpers need no docstring when obvious.
+no-docstring-rgx = "^(_|test_|setUp$|tearDown$)"
+
+[tool.pylint."messages control"]
+disable = [
+    # Google style groups `import x` and `from x import y` together and
+    # sorts by module path, which pylint's ordering check does not model.
+    "wrong-import-order",
+    "ungrouped-imports",
+    "too-few-public-methods",
+    "too-many-instance-attributes",
+    "too-many-arguments",
+    "too-many-positional-arguments",
+    "too-many-return-statements",
+    # Each domain pack's checkers.py is self-contained on purpose, so that
+    # it can be reviewed and frozen on its own; similar helpers in two packs
+    # are not a defect.
+    "duplicate-code",
+]

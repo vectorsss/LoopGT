@@ -1,0 +1,74 @@
+# Architecture
+
+## Principle
+
+An agent that can change the question, the checker or the definition of
+"better" will eventually do so. The architecture therefore separates three
+kinds of things:
+
+| Kind | Owner | Examples |
+|---|---|---|
+| Specification and judgement | human, frozen | Setup, statements, checkers, rubric, examples |
+| Verification | machine, no LLM | freeze check, Lean audit, certificate check, ledger rules |
+| Search | agents | model drafts, conjectures, proofs, certificates, reviews |
+
+Agents work only in the third row. Their output counts only after it passes
+the second row against the first.
+
+## Layers
+
+| Layer | Content | Location |
+|---|---|---|
+| Specification | Lean result classes; per-domain Setup and statements | `lean/LoopGT/Core.lean`, `lean/LoopGT/Domains/*` |
+| Verification | frozen files, Lean audit, certificates, axiom registry | `loopgt/`, `registry/` |
+| Exploration | per-domain numerical and symbolic tools | `domains/<d>/explore/`, `runs/` |
+| Agents | rules, role definitions, prompts, rubric, examples | `AGENTS.md`, `agents/roles/`, `agents/prompts/`, `agents/review_examples/` |
+| Launcher | starts a role with any agent CLI, guards frozen files, records the run | `loopgt/launcher/runner.py`, `agents/backends.json` |
+| Orchestration | the loop that connects the roles | a Researcher session today; headless loop planned |
+| Ledger | one record per result, with trust level and status | `results/`, `loopgt/records/ledger.py` |
+
+## Result classes
+
+Every claim has a shape, and the shape fixes what "better" means.
+
+| Class | Shape | Better means | Verified by |
+|---|---|---|---|
+| property | for all instances under a condition, `P` holds (existence, uniqueness, stability) | a strictly weaker condition | Lean |
+| bound | for all instances, a quantity is at most a bound (price of anarchy, convergence time, error) | a strictly tighter bound | Lean |
+| complexity | an algorithm reaches a target within a budget of oracle calls | a smaller budget | Lean |
+| construction | there is an instance with a property (counterexample, lower-bound instance) | exists at all, or is smaller | certificate or Lean |
+
+The Core covers property, bound and construction. Complexity needs an
+oracle model and is added when a domain needs it.
+
+## The life of a result
+
+1.  **Model.** The Modeler drafts a domain pack. The Setup is then reviewed
+    against its source and made immutable: by a human who freezes it, or by
+    the Setup Reviewer agent followed by an automatic seal
+    (`docs/review_modes.md`). The second way needs no person and gives
+    results a lower review level.
+2.  **Calibrate.** Agents re-prove known results. Failures here are
+    pipeline or Setup problems, found cheaply.
+3.  **Explore.** The Explorer produces conjectures (L5) and certificates
+    (L4).
+4.  **Propose.** The Researcher surveys the literature, picks candidates
+    and writes the claim.
+5.  **Prove.** Provers close the Lean goals.
+6.  **Verify.** The audit and the certificate check run. No LLM is
+    involved.
+7.  **Review.** The Reviewer searches the literature independently, then
+    tries to reject the claim. It gives a verdict on soundness and a grade
+    for significance; only the grade `SUBSTANTIVE` reaches `approved`.
+8.  **Protect and sign off.** The approved statement (a claim) is frozen by
+    a human or sealed automatically, and the audit is re-run against it.
+    Only a human sets the ledger status to `accepted`, and only for a
+    human-reviewed specification.
+
+## Why domain packs
+
+Game theory results do not share one shape the way oracle-complexity bounds
+in optimization do. Existence theorems, price-of-anarchy bounds, convergence
+times and counterexamples need different specifications and different
+verifiers. The core therefore fixes only the protocol (freeze, audit,
+certify, record) and leaves the mathematics to the packs.

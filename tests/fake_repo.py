@@ -1,0 +1,357 @@
+"""A minimal repository on disk, for tests that need domains and runs."""
+
+from collections.abc import Callable, Sequence
+import json
+import pathlib
+import shutil
+import tempfile
+import unittest
+from unittest import mock
+
+from loopgt.bot import github_app
+from loopgt.core import freeze
+from loopgt.core import seal
+from loopgt.launcher import backends
+from loopgt.launcher import run_record
+from loopgt.launcher import runner
+from loopgt.pipelines import delivery
+from loopgt.records import sources
+from tests import git_fixture
+
+# Every row passes an effort; the fake one through its environment, so that
+# its command line stays the executable and the launch line.
+EFFORT_RULE = backends.Rule(when=('always',),
+                            settings={},
+                            arguments=(),
+                            environment={'FAKE_EFFORT': '{effort}'})
+BACKEND = backends.Backend(name='fake',
+                           description='',
+                           executable='fake-agent',
+                           protocols=('openai-responses',),
+                           rules=(EFFORT_RULE,),
+                           efforts=('low', 'high'),
+                           default_effort='high')
+ENVIRON = {'LOOPGT_BACKEND': 'fake'}
+
+BOT = github_app.AppConfig(app_id=42,
+                           slug='example-bot',
+                           owner='someone',
+                           repository='o/r',
+                           installation_id=7,
+                           bot_user_id=99)
+
+_ROLES = ('modeler', 'setup_reviewer', 'reviewer', 'prover', 'researcher')
+_LEAN_BASE = 'lean/LoopGT/Domains'
+
+
+class TestCase(unittest.TestCase):
+    """A test case with a fresh fake repository in ``self.root``."""
+
+    def setUp(self):
+        super().setUp()
+        # pylint: disable-next=consider-using-with
+        temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(temp_dir.cleanup)
+        self.root = pathlib.Path(temp_dir.name)
+        make(self.root)
+
+
+def make(root: pathlib.Path) -> None:
+    """Creates roles, a backend table and a locked verification layer."""
+    roles = root / 'agents' / 'roles'
+    roles.mkdir(parents=True)
+    for role in _ROLES:
+        (roles / f'{role}.md').write_text(f'# Role: {role}\n')
+    (root / 'agents' / 'backends.json').write_text(
+        json.dumps({
+            'backends': {
+                'fake': {
+                    'executable':
+                        'fake-agent',
+                    'protocols': ['openai-responses'],
+                    'effort': {
+                        'levels': ['low', 'high'],
+                        'default': 'high'
+                    },
+                    'rules': [{
+                        'when': 'always',
+                        'environment': {
+                            'FAKE_EFFORT': '{effort}'
+                        },
+                    }] + [{
+                        'when': level,
+                        'arguments': [f'--{level}'],
+                    } for level in backends.PERMISSIONS],
+                }
+            }
+        }))
+    (root / 'verifier.py').write_text('VERSION = 1\n')
+    (root / 'FROZEN').write_text('verifier.py\n')
+    freeze.lock(root)
+
+
+def write_domain(root: pathlib.Path,
+                 name: str = 'toy',
+                 kinds: Sequence[str] = ('nonempty', 'calibration'),
+                 setup_text: str = 'def setup := 1\n') -> None:
+    """Writes a draft domain pack with one target per kind."""
+    camel = name.capitalize()
+    pack = root / 'domains' / name
+    pack.mkdir(parents=True, exist_ok=True)
+    (pack / 'domain.json').write_text(
+        json.dumps({
+            'name':
+                name,
+            'title':
+                'A toy domain',
+            'lean_module':
+                f'LoopGT.Domains.{camel}',
+            'result_classes': ['property'],
+            'targets': [{
+                'theorem': f'LoopGT.{camel}.{kind}',
+                'statement': f'LoopGT.{camel}.Stmt_{kind}',
+                'kind': kind,
+            } for kind in kinds],
+        }))
+    lean = root / _LEAN_BASE / camel
+    lean.mkdir(parents=True, exist_ok=True)
+    (lean / 'Setup.lean').write_text(setup_text)
+    (lean / 'Statements.lean').write_text('def Stmt_x : Prop := True\n')
+
+
+def write_claim(root: pathlib.Path,
+                domain: str = 'toy',
+                claim: str = 'better_bound') -> None:
+    """Writes a draft claim: its target file and its Lean statement file."""
+    camel_domain = domain.capitalize()
+    camel_claim = ''.join(part.capitalize() for part in claim.split('_'))
+    claims = root / 'domains' / domain / 'claims'
+    claims.mkdir(parents=True, exist_ok=True)
+    (claims / f'{claim}.json').write_text(
+        json.dumps({
+            'theorem': f'LoopGT.{camel_domain}.{claim}',
+            'statement': f'LoopGT.{camel_domain}.Stmt_{claim}',
+        }))
+    lean = root / _LEAN_BASE / camel_domain / 'Claims'
+    lean.mkdir(parents=True, exist_ok=True)
+    (lean / f'{camel_claim}.lean').write_text('def Stmt_claim : Prop := True\n')
+
+
+def source(**fields) -> dict:
+    """Returns a complete source record of a result."""
+    return {
+        'authors': ['A. Smith'],
+        'title': 'A bound',
+        'venue': 'Journal of Bounds 1, 1-10',
+        'year': 2010,
+        'doi': None,
+        'arxiv': None,
+        'links': ['https://example.org/bound'],
+        'read': 'full',
+        'uses': [{
+            'role': 'lower_bound',
+            'place': 'Theorem 1',
+            'value': '1'
+        }],
+        **fields
+    }
+
+
+def write_sources(directory: pathlib.Path, *records: dict) -> None:
+    """Writes the source records of a result, by default one."""
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / 'sources.json').write_text(
+        sources.render(records or (source(),)))
+
+
+def result_record(verdict: str | None,
+                  research_run: str | None = None,
+                  review_run: str | None = None,
+                  grade: str | None = None,
+                  status: str = 'candidate') -> str:
+    """Returns a result.json for the claim that ``write_claim`` writes."""
+    return json.dumps({
+        'id': 'better_bound',
+        'domain': 'toy',
+        'result_class': 'bound',
+        'claim': 'A better bound.',
+        'trust_level': 'L1',
+        'status': status,
+        'lean_theorem': 'LoopGT.Toy.better_bound',
+        'certificates': [],
+        'review_verdict': verdict,
+        'review_significance': grade,
+        'human_signoff': None,
+        'research_run': research_run,
+        'review_run': review_run,
+    })
+
+
+def review(root: pathlib.Path,
+           unit_name: str,
+           verdict: str = 'APPROVE',
+           during: Callable[[pathlib.Path], None] | None = None,
+           role: str | None = None,
+           significance: str | None = None,
+           body: str = 'Looks right.') -> run_record.RunRecord:
+    """Runs a stand-in reviewer on a unit and returns the run record.
+
+    Args:
+        root: Repository root.
+        unit_name: The unit to review.
+        verdict: The verdict the stand-in writes; '' writes no review file.
+        during: Extra action the stand-in performs, given the root.
+        role: Role to play; defaults to the unit's reviewing role.
+        significance: The grade written on the line before the verdict.
+            Defaults to ``SUBSTANTIVE`` for a claim and to none for a Setup;
+            '' writes none, as a review under the earlier rubric did.
+        body: The text of the review before the grade and the verdict.
+    """
+    unit = seal.parse_unit(unit_name)
+    if significance is None:
+        significance = 'SUBSTANTIVE' if unit.kind == seal.CLAIM else ''
+    grade = f'SIGNIFICANCE: {significance}\n' if significance else ''
+
+    def executor(argv, cwd, env, stdin):
+        del argv, env, stdin  # Unused.
+        if during is not None:
+            during(cwd)
+        if verdict:
+            path = cwd / seal.review_file(unit)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f'{body}\n\n{grade}VERDICT: {verdict}\n')
+        return 0
+
+    return runner.run(root,
+                      role or unit.reviewer_role,
+                      BACKEND,
+                      backends.Settings(),
+                      run_record.RunOptions(review_unit=unit_name),
+                      executor=executor,
+                      environ={})
+
+
+def lean_ok(command, cwd):
+    """A Lean runner whose builds always succeed."""
+    del command, cwd  # Unused.
+    return 0, ''
+
+
+PROVED_FILE = 'proved.txt'
+
+
+def lean_from_proved_file(command, cwd):
+    """A Lean runner that reports as proved the theorems in ``proved.txt``.
+
+    Builds always succeed. A target's theorem counts as proved if its name
+    is a line of ``proved.txt`` in the root, so a test (or a scripted
+    agent) breaks or repairs a proof by editing that file.
+    """
+    if list(command[:2]) == ['lake', 'build']:
+        return 0, ''
+    check = (cwd / command[-1]).read_text()
+    theorem = check.split('#print axioms ')[1].strip()
+    proved_file = cwd / PROVED_FILE
+    proved = proved_file.read_text().split() if proved_file.is_file() else []
+    if theorem in proved:
+        return 0, f"'{theorem}' does not depend on any axioms"
+    return 0, f"'{theorem}' depends on axioms: [sorryAx]"
+
+
+def git(root: pathlib.Path, *args: str) -> str:
+    """Runs git with a fixed identity and returns its standard output."""
+    code, output = git_runner(['git', *args], root)
+    if code != 0:
+        raise AssertionError(output)
+    return output.strip()
+
+
+def git_runner(argv, cwd, env=None):
+    """A delivery runner for tests: real git with a fixed identity.
+
+    ``git push`` and ``gh`` are not run; they succeed, and ``gh pr create``
+    answers with a fake URL. A command run in the launcher's own environment
+    (``env`` None) does not inherit git identity variables, so that the
+    identity stays ``Test`` even when the suite runs inside a bot run. An
+    explicit environment, such as a bot environment, is used unchanged.
+    """
+    argv = list(argv)
+    if argv[:2] == ['git', 'push']:
+        return 0, ''
+    if argv[0] == 'gh':
+        if argv[1:3] == ['pr', 'create']:
+            return 0, 'https://github.com/o/r/pull/9\n'
+        return 0, ''
+    if argv[0] == 'git':
+        # By its full path: the PATH of a bot environment need not have git.
+        argv = [
+            shutil.which('git') or 'git', '-c', 'user.name=Test', '-c',
+            'user.email=test@example.com', '-c', 'commit.gpgsign=false',
+            *argv[1:]
+        ]
+    return delivery.run_subprocess(
+        argv, cwd,
+        git_fixture.environment() if env is None else env)
+
+
+def init_git(root: pathlib.Path) -> None:
+    """Makes the repository a git work tree with one commit on main."""
+    (root / '.gitignore').write_text('runs/\nnotes/\nlean/Audit/\n')
+    git(root, 'init', '-q', '-b', 'main')
+    git(root, 'add', '-A')
+    git(root, 'commit', '-q', '-m', 'base')
+
+
+def bot_environ(test: unittest.TestCase) -> dict[str, str]:
+    """Sets up the bot ``BOT`` outside the repository for one test.
+
+    GitHub is not asked for a token: ``github_app.installation_token`` is
+    replaced for the test.
+
+    Returns:
+        ``ENVIRON`` with the bot directory. ``HOME`` and ``PATH`` point to
+        empty places, so that the watch on the owner's credentials sees no
+        git configuration and no gh, the same before and after every run.
+    """
+    # pylint: disable-next=consider-using-with
+    outside = tempfile.TemporaryDirectory()
+    test.addCleanup(outside.cleanup)
+    base = pathlib.Path(outside.name)
+    github_app.save_config(base / 'bot', BOT)
+    github_app.save_key(base / 'bot', 'not a real key')
+    patcher = mock.patch.object(github_app,
+                                'installation_token',
+                                return_value={'token': 'not a real token'})
+    patcher.start()
+    test.addCleanup(patcher.stop)
+    return {
+        **ENVIRON, github_app.BOT_DIR_ENV: str(base / 'bot'),
+        'HOME': str(base / 'home'),
+        'PATH': str(base / 'no-bin')
+    }
+
+
+class RecordingRunner:
+    """``git_runner`` that records each command with its environment.
+
+    Attributes:
+        calls: ``(argv, env)`` of every command, in order.
+        open_pull_request: What ``gh pr list`` reports as the branch's open
+            pull request, or None.
+    """
+
+    def __init__(self, open_pull_request: dict | None = None):
+        self.calls: list[tuple[list[str], dict | None]] = []
+        self.open_pull_request = open_pull_request
+
+    def __call__(self, argv, cwd, env=None):
+        self.calls.append((list(argv), None if env is None else dict(env)))
+        if list(argv[:3]) == ['gh', 'pr', 'list'] and self.open_pull_request:
+            return 0, json.dumps(self.open_pull_request)
+        return git_runner(argv, cwd, env)
+
+    def remote_calls(self) -> list[tuple[list[str], dict | None]]:
+        """Returns the calls that reach GitHub: git push and gh."""
+        return [(argv, env)
+                for argv, env in self.calls
+                if argv[:2] == ['git', 'push'] or argv[0] == 'gh']

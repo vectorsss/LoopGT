@@ -1,0 +1,531 @@
+# Continuous integration
+
+The default branch `main` on GitHub is the trusted reference. Agents deliver
+work as pull requests, and CI decides whether a pull request is acceptable.
+This page says what each workflow checks, why, and what it cannot check.
+
+## Workflows
+
+| Workflow | Runs on | Runs code from | Checks |
+|---|---|---|---|
+| `ci.yml` | every pull request, every push to `main` | the pull request, judged by the base branch's checking code | unit tests, lint, frozen files, checkers, ledger, Lean build and audit |
+| `gate.yml` | every pull request (`pull_request_target`) | `main` only | protected files, result reviews, source records, results index |
+| `nightly.yml` | daily at 03:17 UTC, and by hand | `main` | a fresh clone built exactly as `docs/quickstart.md` says |
+| `pages.yml` | every push to `main`, and by hand | `main` | builds the public site and deploys it to GitHub Pages |
+
+### `ci.yml`
+
+| Job | What it checks |
+|---|---|
+| Unit tests (Python 3.10, 3.x) | `python -m unittest discover -s tests -t . -p '*_test.py'` on the oldest supported and the latest stable Python; then `python -m loopgt site`, so a pull request that breaks the public site is red |
+| Lint | `yapf --diff` and `pylint` with the commands of `docs/style.md`, tool versions pinned with hashes in `ci/lint-requirements.txt` |
+| Verification checks | `freeze check`; that `.github/CODEOWNERS` is up to date; `selftest` and `verify` of the valid fixtures of every domain; `status` |
+| Lean build and audit | `lake exe cache get`, `lake build`, then `audit` of every domain on the revision under test and on its base. `ci/lean/audit_gate.py` fails on `forbidden_axioms`, `statement_mismatch` and `build_failed`, and on any target that is `proved` on the base and is not `proved`, or no longer audited, now. `sorry` passes: open targets are expected. A pull request that changes nothing the job reads reuses the run of its base on `main` (below) |
+
+The base is the target branch for a pull request and the previous commit
+for a push.
+
+**What the Lean job does not repeat.** `ci/lean/lean_inputs.py` lists what the
+job reads: `lean/`, the Lean configuration, `domains/`, `registry/`,
+`FROZEN` and the lock files, every frozen or sealed file wherever it is,
+and the job's own definition (`.github/workflows/ci.yml` and
+`.github/actions/`). The checking code is not on the list: in a pull
+request it comes from the base anyway (below, "The judge comes from the
+base branch"). The list itself is taken from the trusted tree. If nothing
+on it differs from the base:
+
+*   the base is not audited, because the two audits cannot differ;
+*   in a pull request, the job does not build or audit either. It reuses
+    the run of `ci.yml` on `main` for the base revision, if that run
+    passed, and names it in the job's summary. A pull request that changes
+    only Python code or documentation then does not wait about ten minutes
+    for a build and an audit whose result is already known.
+
+A push to `main` always builds and audits, so that every revision of `main`
+has the run that later pull requests reuse. If the comparison or the lookup
+fails, or no passed run of the base is found, the job runs in full. The
+required checks pass only on a branch that is up to date with `main`
+(below, "Branch rulesets"), so the base whose run is reused is the `main` that
+the pull request merges into.
+
+The Lake cache holds only what
+Mathlib's cache does not provide, the builds of this library and of
+GameTheory: `lake exe cache get` downloads Mathlib anyway, and all of
+`.lake` (about 7 GB) does not fit on the runner's disk next to its
+compressed copy. It is keyed on `lean-toolchain` and `lake-manifest.json`
+and saved right after `lake build`, so a failed audit does not throw the
+build away.
+
+**The judge comes from the base branch.** `loopgt/cli/` and
+`loopgt/records/ledger.py` are not frozen, so a pull request could rewrite `freeze check` or `status` to always
+pass. Every verification command therefore runs from a work tree of the base
+revision (`.github/actions/trusted-tools`) against the pull request's files
+(`LOOPGT_ROOT`). Only the unit tests, the build of the site and lint run the pull
+request's own code, because that code is what they test. The one exception is the pull request
+that introduces `ci/`: its base has no checking code, so it uses its own.
+
+### `gate.yml`
+
+`pull_request_target` takes the workflow file and the checked-out code from
+the default branch, `main`, whatever the pull request's base: GitHub has
+done so since 2025-12-08. A pull request cannot change these checks, not
+even by editing a workflow, because the edited workflow is not the one that
+runs. The rule that makes this safe: nothing from the pull request is
+executed. `.github/actions/pull-request-tree` fetches its head commit and
+writes its files to a separate work tree, where the code from `main` reads
+them as data. No secrets are used, and the token can only read.
+
+Two consequences. A change to `gate.yml` or to `ci/` takes effect only once
+it is merged; the pull request that changes them is still judged by the old
+version. And from 2026-12-02 GitHub blocks `pull_request_target` in *public*
+repositories unless an Actions event policy allows it; this repository is
+private and not affected, but making it public requires allowing
+`gate.yml` in that policy.
+
+| Job | What it checks |
+|---|---|
+| Protected files | `freeze check` on the pull request's files; `freeze check --ref origin/main`, reported as a warning; then `ci/gate/protected.py` lists the protected paths the pull request changes and fails under the strict rules (below) if there are any; then `ci/gate/commit_messages.py` checks the commit messages (below) |
+| Result review | `status`; then `ci/gate/review_gate.py` (below); then `ci/gate/source_records.py`, `ci/gate/run_records.py` and `ci/gate/results_index.py` (below), even if a step before them failed |
+
+### `nightly.yml`
+
+A fresh checkout with an empty cache on Python 3.10, then quickstart steps 1
+to 3 command by command (`lake exe cache get`, `lake build` and no
+`lake update`), a check that the build log ends as the guide says, and the
+audit of every domain through the same gate as CI, without a base. It
+catches what a cached CI run cannot: a dependency that no longer downloads,
+a missing Mathlib cache, a guide that no longer works.
+
+### `pages.yml`
+
+Builds the public site (`python -m loopgt site`) from `main` and
+deploys it to GitHub Pages. The site is generated from the records and their
+git history alone, so the checkout fetches all of it.
+
+The site is deployed only if Pages is on with "GitHub Actions" as its source,
+which the owner decides in the repository's settings. Before that the workflow
+builds the site, says that it is not deployed, and passes. It is no required
+check: *Unit tests* builds the site of every pull request. The deploying job
+alone has the permissions `pages: write` and `id-token: write`, and it runs no
+code of the repository.
+
+## Whose rules apply
+
+The gate has two sets of rules. `ci/gate/maintainers.py` decides which one a pull
+request gets, and every step that depends on it prints the answer with the
+reason.
+
+| Rules | Pull requests |
+|---|---|
+| the owner's rules | opened by a maintainer, on a branch that does not start with `agent/` |
+| the strict rules | every other one, whatever its branch is called: from an outside user, from an outside bot, from our own bot, or with no author the gate can name |
+
+A maintainer's own agents work on `agent/` branches (`AGENTS.md`), which is
+why those get the strict rules even from a maintainer.
+
+The strict rules are the ones that this page states for a pull request
+"under the strict rules": no protected path, the form of the commit
+messages, review rounds of two commits, Lean files only inside its own
+claims, and no change to `results/README.md`.
+
+`ci/maintainers.txt` lists the maintainers, one GitHub login per line. The
+gate reads it from `main`, next to the code that reads it, never from the
+pull request. It is a file and not a repository variable, so that no
+setting that is missing, empty or misspelt can open the gate to everybody
+or shut the maintainers out. `ci/` is a protected path, so only a
+maintainer's pull request can change the list, and a code owner approves
+it.
+
+If `main`'s list cannot be read, the steps that depend on it fail for
+everybody, and they would fail the pull request that repairs it too: the
+required checks have no bypass. *Protected files* therefore refuses a pull
+request whose list is missing or malformed, names a bot or nobody, or keeps
+none of the present maintainers. To replace them all, add the new ones
+first and remove the old ones in a later pull request.
+
+What the author does not say: who pushed. Someone else with write access
+to the branch, the owner of a fork included, can push to a maintainer's
+pull request, and it keeps the owner's rules. The second ruleset (below)
+therefore asks for an approval of the last push.
+
+## Outside contributions
+
+A contribution from outside comes from a fork, as a person or as the
+contributor's own bot. It gets the strict rules. `.github/CONTRIBUTING.md` says
+what a contributor does. This section says what the project does with it,
+and which part a machine checks.
+
+| Rule | Checked by |
+|---|---|
+| no protected path, the form of the commit messages, two commits per review round, Lean files only inside its own claims | the gate |
+| results only on models that are already sealed; a new model starts with an issue | a maintainer |
+| a result that the contributor's own review grades `KNOWN` is not submitted | a maintainer |
+| the review on record is a maintainer's | a maintainer, and `seal`, which needs that review run's record in `runs/` |
+| only a maintainer seals | the gate: `sealed.lock` is a protected path |
+
+*   **The review.** The contribution carries the contributor's review,
+    because *Result review* asks every result for one. It is kept as a
+    reference only, in the review commits of the pull request: nothing
+    shows how it came about, and the run it names is on a machine nobody
+    here has seen. A maintainer reviews the claim again with a run of the
+    role `reviewer` and commits that review over the contributor's, in a
+    pull request of the maintainer's, because the strict rules allow a
+    round no third commit. That review, its run and its grade are then the
+    ones on record in `results/<id>/`, and the seal names them.
+*   **The order.** Maintainers look at an outside pull request after its CI
+    is green, not before. GitHub may hold the runs of `ci.yml` on a fork's
+    pull request until a maintainer approves them; `gate.yml` always runs.
+*   **Building.** Building Lean code runs it: a file can run arbitrary
+    commands while it is elaborated. `audit` builds, `verify` and the unit
+    tests run Python code of the work tree, and a Reviewer runs the first
+    two. Maintainers do not build an outside pull request on a machine that
+    holds credentials. CI builds it on a runner whose token can only read.
+    A maintainer's own build or review of it happens in an account or on a
+    machine that holds none (tier 3, below).
+*   **Licence.** A contribution is licensed under Apache-2.0 by being
+    submitted. It needs no `Signed-off-by`.
+
+## Protected files
+
+A path is protected if it is
+
+*   one of `.github/` (including `CODEOWNERS` and the rulesets), `AGENTS.md`,
+    `agents/roles/`, `ci/`, `FROZEN`, `frozen.lock`, `sealed.lock`,
+    `lakefile.toml`, `lean-toolchain`, `lake-manifest.json`;
+*   covered by an entry of `FROZEN`; or
+*   recorded in `sealed.lock`.
+
+Two layers protect them.
+
+1.  **The gate (the real one).** A pull request under the strict rules
+    fails *Protected files* if it changes any protected path, whatever
+    approvals it has. The branch name is a convention that a misbehaving
+    agent can ignore; the author login is not, once agents have their own
+    identity (tiers, below).
+2.  **CODEOWNERS (the second layer).** `.github/CODEOWNERS` names the owner
+    of every fixed path and every `FROZEN` entry, so the ruleset requires
+    the owner's approval for any other pull request that changes one.
+    GitHub reads `CODEOWNERS` from the base branch, so a pull request
+    cannot remove itself from it. The file is generated by
+    `python -m ci.gate.protected codeowners --owners @<owner>`, and CI fails when
+    it differs from the generator's output: a pull request that freezes a
+    new path must update `CODEOWNERS` in the same pull request. The check
+    runs from the base branch, so a change of the header takes two pull
+    requests: the first changes the generator, whose check accepts both
+    headers, and the second regenerates the file. Sealed files have no line
+    of their own. A sealed file cannot change unless `sealed.lock` changes
+    too, otherwise `freeze check` fails, and `sealed.lock` has a line.
+
+Under the owner's rules a pull request may change protected paths. The gate
+then lists the paths, and the second ruleset holds the merge until a code
+owner approves.
+
+## Commit messages
+
+`AGENTS.md` asks for commit messages of one form: a subject of at most 72
+characters, then, after a blank line, at most two sentences.
+`ci/gate/commit_messages.py` checks every commit of a pull request, as a
+step of *Protected files*. It fails a pull request under the strict rules
+only for a subject of more than 72 characters. A second
+line that is not blank and a body of more than two sentences are reported,
+never a failure, because the sentence count is a heuristic. Under the
+owner's rules everything is only reported.
+
+*   The subject is the first line; a body starts after a blank line.
+*   A sentence ends at `.`, `!` or `?`, possibly followed by closing
+    quotes, brackets or backticks, where whitespace and then anything but
+    a lower-case letter follows, or at the end. A dot after an initial
+    (`B.`) or after `e.g.`, `i.e.`, `cf.`, `et al.`, `vs.`, `resp.`,
+    `Fig.`, `Eq.`, `Thm.`, `Prop.`, `Lem.`, `Cor.`, `Def.`, `Sec.`, `Ch.`,
+    `No.`, `Vol.` or `pp.` ends none, nor does a dot inside a word or a
+    number (`Proofs.lean`, `1.43`). Any other abbreviation counts as an
+    end, so the count can be too high; citations belong in the files, not
+    in the message.
+*   Trailers do not count as sentences. A trailer is a line `Key: value`
+    in the last paragraph whose key has a hyphen (`Signed-off-by`,
+    `Reviewed-by`, co-author lines) or is `Fixes`, `Closes`, `Resolves`,
+    `Refs`, `Bug` or `Cc`.
+
+A failing pull request is fixed by rewording its commits and pushing the
+branch again; an agent's branch is delivered with `redeliver`
+(`docs/agents.md`).
+
+## Result review
+
+`ci/gate/review_gate.py`, for every result a pull request touches (anything
+under `results/<id>/`, the claim file `domains/<d>/claims/<id>.json`, the
+claim's statement file `Claims/<Id>.lean` or a file in its folder
+`Claims/<Id>/`):
+
+1.  `results/<id>/review.md` exists and ends with two lines: the grade,
+    `SIGNIFICANCE: SUBSTANTIVE`, `INCREMENTAL` or `KNOWN`, and then the
+    verdict, `VERDICT: APPROVE`, `REVISE` or `REJECT`
+    (`agents/prompts/review_rubric.md`). A review without the grade was
+    written under an earlier rubric and needs a new review
+    (`docs/review_modes.md`).
+2.  The review is newer than what it reviews. The reviewed files are the
+    claim unit (not the proof in `Claims/<Id>/`, which the audit checks)
+    and everything in `results/<id>/` except the review files,
+    `summary.md`, the record of runs `runs.json` (below), and the fields
+    `status`, `review_verdict`,
+    `review_significance`, `human_signoff`, `review_run` and
+    `unverified_sources` of `result.json`, which are updated after the
+    review: by `auto-research` in an unattended round, otherwise as
+    `agents/prompts/research_loop.md` says. The last commit that changes
+    `review.md` must come after the last commit that changes a reviewed
+    file. `sources.json` is a reviewed file, with the two exceptions below
+    ("Source records").
+3.  A record with status `verified`, `approved` or `accepted` needs
+    `VERDICT: APPROVE`, and `approved` and `accepted` also need
+    `SIGNIFICANCE: SUBSTANTIVE`. Once the record has `review_verdict` or
+    `review_significance`, both must equal what `review.md` says.
+4.  A seal records this review: same file, same sha256, an approving
+    verdict, and a review run that played the reviewing role. This also
+    holds for every Setup or claim the pull request seals.
+
+A pull request that touches results needs a linear history, so that the
+order of its commits is defined. It must not change a
+`domains/<d>/frontier.md` or a `domains/<d>/questions.json`: a claim does not
+edit the list of open questions it was chosen from. A survey changes those
+files alone, in a pull request of its own (`docs/agents.md`), which touches
+no result.
+
+Any pull request that changes a `questions.json`, or a `frontier.md`, keeps
+the ids and numbers of the open questions, which links and citations use. It
+may add questions above the largest number, change titles and retire open
+questions; it never removes a question, changes its id, number or day, or
+opens it again. Ids and numbers stay unique across all domains, every
+question of a `frontier.md` is open in its register, and every open one is
+listed (`loopgt/records/questions.py`).
+
+A pull request under the strict rules that touches results carries one
+claim through all of its review rounds, at most five. Each round is two
+commits: the research, which may not contain review files, and then its
+review, which changes `review.md` and may change only review files,
+`summary.md`, `runs.json` and the bookkeeping fields of `result.json`, and
+append unread sources to `sources.json`. So the pull request has 2, 4, ... or 10 commits
+that alternate. A later round is pushed
+to the same branch. The pull request passes only at a final verdict: the
+last review says `APPROVE`, whatever the grade, or the status is `rejected`
+(after `REJECT`, or a candidate dropped after `REVISE`). A claim under
+revision therefore fails *Result review* until its next round arrives,
+which keeps it off `main`. Pull
+requests that touch no result, for example a Prover closing a calibration
+`sorry`, have no fixed number of commits: calibration targets need a
+reviewed Setup but no result review.
+
+Two more rules keep the open claims of a domain apart
+(`docs/domain_packs.md`). Under the strict rules, a pull request that
+touches results changes Lean files only inside its own claims, those whose
+`results/<id>/` it changes: their `Claims/<Id>.lean` and the files in
+`Claims/<Id>/`. And a claim it adds declares its theorem and statement in
+the claim's namespace, `LoopGT.<D>.<Id>`.
+
+An approved claim arrives with the status `candidate`, because a pull
+request under the strict rules cannot seal it. `seal-claim` seals it after
+the merge, in a pull request of its own that changes `sealed.lock`, the
+index `results/README.md` and the status: `approved` for the grade
+`SUBSTANTIVE`, `verified` for another grade (`docs/review_modes.md`).
+
+**Runs.** `result.json` names the research run and the review run. The
+ledger (`status`, which this job runs first) requires both once a review
+exists, requires the review run to be a `reviewer` run and the research run
+to be of another role, requires the review to have started no earlier than
+the research, and requires a seal to name the same review run. It reads
+only committed files, so it checks consistency, not that the runs
+happened; for a sealed claim, `seal` read the review run's record.
+
+## Source records
+
+Every result and every model lists what it cites in a `sources.json` of its
+own (`docs/source_records.md`). `status` checks the form of the records and
+that every entry of `unverified_sources` matches one, however far that one
+says it was read. `ci/gate/source_records.py`, a step of *Result review*, checks
+for every author that
+
+1.  a result or a model that the pull request adds has its file, and a file
+    stays as long as its unit does;
+2.  the records that the pull request adds or changes are well formed, and
+    complete unless their unit was already sealed or frozen;
+3.  the records of a unit that was already sealed or frozen only grow, and
+    only in a pull request under the owner's rules;
+4.  the `title` in `result.json` of a result that was already sealed or
+    frozen is at most filled in, likewise, and not changed or removed;
+5.  no added or changed file is a PDF, by its name or its first bytes.
+
+Two exceptions to rule 2 of *Result review* go with it. A commit that only
+appends sources that were not read in full is bookkeeping: that is how
+`auto-research` records what the Reviewer could not read. And a pull request
+that adds the records of a result that is already sealed or frozen, fills in
+its title, or both, needs no new review, if it changes nothing else about that
+result.
+
+## Records of runs
+
+Every result and every model keeps a record of the agent runs that made it,
+`results/<id>/runs.json` and `domains/<d>/runs.json`: backend and version,
+model, effort, whether the operator's own configuration was kept out,
+times, tokens and outcome (`docs/agents.md`, "Records of runs"). The
+pipelines write it from the run records, and `record-runs` those of runs
+started by hand; no agent does. `status` checks the
+form of every record, and that a result's record names the runs of its
+`result.json`. `ci/gate/run_records.py`, a step of *Result review*, checks for
+every author that
+
+1.  the records that the pull request adds or changes are well formed, and
+    a record stays as long as its unit does;
+2.  entries are only added: an entry of the base stays, in its place, as it
+    was; under the owner's rules an entry without a model may get one, with
+    `model_source` set to `stated`;
+3.  a new entry names the backend, its version, the model and the effort,
+    unless its unit was already sealed or frozen and the pull request is
+    under the owner's rules: there what was never recorded stays null, and
+    the check lists it;
+4.  only a pull request under the owner's rules adds a `stated` model;
+5.  every run that the `result.json` of a result the pull request touches
+    names has an entry in that result's record;
+
+and under the strict rules that the record is the pipeline's:
+
+6.  a result's record changes only in a commit that also changes the
+    result's `review.md`, the review commit, and a model's record only in
+    the last commit of the pull request, which changes nothing but records
+    of runs.
+
+## Results index
+
+`results/README.md` lists every domain pack (the Models table) and every
+result, one row each, and is generated from the packs and the records
+(`python -m loopgt status --write`). Every claim pull request
+would change it, so two open ones would conflict on it. Only the
+owner's tools therefore write it: `seal-claim` in its seal commit, and
+`auto-setup` when its seal changes a row. `ci/gate/results_index.py`, the last
+step of *Result review*:
+
+1.  fails a pull request under the strict rules that changes
+    `results/README.md`;
+2.  compares `results/README.md` with what the base branch's ledger
+    generates from the pull request's records, and prints the diff. Under
+    the owner's rules a pull request fails if they differ and it changes
+    something under `results/` or `sealed.lock`. Any other difference is
+    only reported: under the strict rules, and under the owner's rules if
+    the pull request changes neither, for example one that changes only
+    what a row of the Models table shows of `domains/`. There the report
+    says whether the row can be the pull request's own or comes from its
+    base.
+
+A claim therefore reaches `main` without its row, and `main`'s index stays
+behind until `seal-claim` regenerates it. A maintainer's pull request
+opened in between is not blocked by that unless it changes `results/` or
+`sealed.lock` itself; then it regenerates the index too. The
+check runs from `main`, so a pull request that changes the format of the
+index and regenerates it fails. Such a pull request leaves
+`results/README.md` as it is, and a second one regenerates it after the
+merge.
+
+## Branch rulesets
+
+Two rulesets, so that the owner can bypass the code-owner review but not
+the required checks. Their definitions are in `.github/rulesets/`.
+
+| Ruleset | Rules | Bypass |
+|---|---|---|
+| `main: required checks` | changes only through pull requests; the seven checks below must pass on a branch that is up to date; no force push, no deletion; merge or rebase, no squash, so that the research and review commits survive | nobody |
+| `main: code-owner review` | a code owner approves pull requests that change an owned path; new pushes dismiss the approval, and the last push must be approved by someone other than its author | repository admins, for pull requests only |
+
+Required checks: `Unit tests (Python 3.10)`, `Unit tests (Python 3.x)`,
+`Lint`, `Verification checks`, `Lean build and audit`, `Protected files`,
+`Result review`. They are pinned to the GitHub Actions app, so a status
+posted through the API cannot stand in for one.
+
+To create them (admin rights):
+
+```bash
+gh api -X POST repos/<owner>/<repo>/rulesets --input .github/rulesets/main-checks.json
+gh api -X POST repos/<owner>/<repo>/rulesets --input .github/rulesets/main-code-owners.json
+```
+
+**Availability.** Rulesets, required checks and code-owner review are
+enforced on private repositories only with GitHub Pro, Team or Enterprise.
+On GitHub Free they are available for public repositories only; there,
+`GET repos/<owner>/<repo>/branches/main/protection` answers
+`403 Upgrade to GitHub Pro or make this repository public`, and on a plan
+that has them it answers `404 Branch not protected`. That endpoint covers
+classic branch protection only, so `404` says nothing about rulesets.
+
+**State.** Both rulesets are active on this repository (private, GitHub
+Pro) and have been since 2026-11-19. To see the rules in force on `main`,
+which is what decides a merge:
+
+```bash
+gh api repos/<owner>/<repo>/rulesets --jq '.[] | {name, enforcement}'
+gh api repos/<owner>/<repo>/rules/branches/main
+```
+
+Checked on 2026-11-23: both answer `enforcement: active`, and the rules
+match `.github/rulesets/` with one addition. GitHub fills in
+`require_extra_approval_for_unattributed_changes: true` in the pull
+request rule of both rulesets, which the committed files do not list. Two
+consequences of `require_last_push_approval`: it holds for every pull
+request to `main`, not only for those that change an owned path, so a
+pull request the owner opened and pushed last shows as blocked until
+someone else approves it; and the owner merges such a pull request
+through the admin bypass (`gh pr merge <n> --merge --admin`). The GraphQL
+fields `reviewDecision` and `viewerCanMergeAsAdmin` do not reflect
+rulesets; the second command above does.
+
+## Identity tiers
+
+GitHub cannot tell two users of one credential apart. Who is behind a pull
+request therefore depends on how an agent is run.
+
+| Tier | When | GitHub identity | Isolation |
+|---|---|---|---|
+| 1. Attended | an interactive session the owner watches | the owner's own credentials | none needed: the owner sees every action |
+| 2. Unattended, owner's machine | an agent runs alone under the owner's OS account | a bot: a GitHub App the launcher injects into the agent's environment | none: this changes authentication, not isolation |
+| 3. Batch or long runs | many or long unattended runs | the bot only | a separate OS account, container or VM that holds the bot's key and nothing of the owner's |
+
+What each tier means for the mechanism above:
+
+*   **Tier 1.** The gate fails agent branches that touch protected paths.
+    The owner is the author of every pull request, cannot approve their
+    own, and merges changes to owned paths through the admin bypass of
+    `main: code-owner review`, which GitHub records on the pull request.
+    The required checks have no bypass. Anything holding the owner's token
+    can do what the owner can, including the bypass and editing the
+    rulesets: in tier 1 the layers catch mistakes, not a misbehaving agent.
+*   **Tier 2.** The bot is a GitHub App with write access, no admin rights,
+    in no bypass list and without the `workflows` permission, so GitHub
+    refuses its pushes to `.github/workflows/` outright. It is not a
+    maintainer, so its pull requests get the strict rules whatever the
+    branch, and the owner can approve them because the owner is not their
+    author. The agent still runs as the owner's OS
+    user and could read the owner's credentials and the App's key; tier 2
+    makes the agent's actions attributable and keeps its credentials
+    separate by default, which stops accidents, not intent. The launcher
+    implements it with `--bot` (`docs/agents.md`, "Bot identity"): on
+    `run`, on every run an agent starts from a bot run, and on the
+    pipelines. `auto-research` and `calibrate` also push and open their
+    pull requests as the bot, round after round, so the bot is both the
+    author and the last pusher and the owner's approval satisfies
+    `main: code-owner review` without the admin bypass. Seals stay the
+    owner's: `auto-setup` and `seal-claim` deliver as the owner even when
+    the agents ran as the bot, and are merged as before.
+*   **Tier 3.** The agent's account cannot read the owner's credentials,
+    so the bot's limits hold even against an agent that tries.
+
+## What CI does not check
+
+*   **That the runs in `result.json` happened.** The ledger checks that
+    they are consistent (above); `runs/` is not committed.
+*   **Environment manipulation in Lean.** The audit trusts the `lake build`
+    environment and `#print axioms`. leanprover/comparator would replace
+    the per-target check in `ci/lean/audit_domains.sh`: build as now, then
+    replay each target's proof in comparator's sandbox, and report the same
+    statuses to `ci/lean/audit_gate.py`.
+*   **Workflow edits in a maintainer's pull request.** `ci.yml` runs the
+    workflow file of the pull request. The owner reviews every change to
+    `.github/`; `gate.yml` is immune because it always runs from `main`.
+*   **Duplicate check names.** A pull request that edits a workflow could
+    add a job named like a required check. Under the strict rules it fails
+    the gate, and the owner reviews every other one.

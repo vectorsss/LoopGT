@@ -1,0 +1,28 @@
+# Files only a human may change. Agents: read-only.
+#
+# An entry is a file, a directory ending in "/" (every file below it), or a
+# glob. After editing this list or any file in it, a human runs:
+#     python -m loopgt freeze lock
+
+# Verification layer: every module of the package core.
+loopgt/core/
+lakefile.toml
+lake-manifest.json
+lean-toolchain
+registry/literature_axioms.json
+
+# Human-owned judgement.
+agents/prompts/review_rubric.md
+agents/review_examples/negative_examples.md
+agents/review_examples/positive_examples.md
+
+# Core result classes.
+lean/LoopGT/Core.lean
+
+# Demo domain. NOT reviewed yet: uncomment after the human review in
+# domains/demo_nfg/setup_review.md, then lock again.
+# domains/demo_nfg/domain.json
+# domains/demo_nfg/checkers.py
+# domains/demo_nfg/fixtures/
+# lean/LoopGT/Domains/DemoNfg/Setup.lean
+# lean/LoopGT/Domains/DemoNfg/Statements.lean

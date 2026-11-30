@@ -1,0 +1,83 @@
+"""Tests for the runs on the pages of a result and of a model."""
+
+import re
+
+from loopgt.records import unit_runs
+from loopgt.website import build
+from tests.records import unit_runs_test
+from tests import website_fixture as fixture
+
+_RESULT = 'results/better_bound'
+
+
+def _text(html: str) -> str:
+    """Returns the text of a page, without its markup."""
+    return ' '.join(re.sub(r'<[^>]*>', ' ', html).split())
+
+
+def _runs(html: str) -> str:
+    """Returns the text of the section of the runs."""
+    found = re.search(r'<section id="runs".*?</section>', html, re.S)
+    return _text(found.group(0)) if found else ''
+
+
+class RunsTest(fixture.SiteTestCase):
+    """The pages show the record of runs, and what it does not record."""
+
+    def test_result_page_shows_recorded_requested_and_stated_runs(self):
+        recorded = unit_runs_test.entry(
+            fixture.RESEARCH_RUN,
+            role='researcher',
+            backend='codex',
+            model='gpt-6.2-sol',
+            user_config_not_kept_out=['instructions', 'environment'],
+            tokens={
+                'input_tokens': 1200,
+                'output_tokens': 34
+            })
+        stated = unit_runs_test.entry(fixture.REVIEW_RUN,
+                                      round=2,
+                                      backend_version=None,
+                                      model_source='stated',
+                                      effort=None,
+                                      user_config_not_kept_out=None,
+                                      tokens=None)
+        requested = unit_runs_test.entry('20261121T120000Z-explorer-codex-0b0b',
+                                         model='gpt-6.2-astra',
+                                         model_source='requested',
+                                         user_config_not_kept_out=[],
+                                         tokens=None)
+        self.commit({
+            f'{_RESULT}/runs.json':
+                unit_runs.dump([recorded, stated, requested])
+        })
+        shown = _runs(build.files(self.corpus())[f'{_RESULT}.html'])
+        for words in (
+                'Every agent run that contributed to this result',
+                f'Researcher, round 1 {fixture.RESEARCH_RUN} codex 2.1.332 '
+                'gpt-6.2-sol high personal instructions and shell '
+                'environment 2026-11-27 10:00 30 minutes input 1,200, '
+                'output 34 completed',
+                f'Reviewer, round 2 {fixture.REVIEW_RUN} claude-code not '
+                'recorded claude-fable-5-2 stated not recorded not recorded '
+                '2026-11-27 10:00 30 minutes not recorded completed',
+                'Explorer, round 1 20261121T120000Z-explorer-codex-0b0b codex '
+                '2.1.332 '
+                'gpt-6.2-astra requested high nothing 2026-11-27'):
+            self.assertIn(words, shown)
+        self.assertIn('Not kept out', shown)
+
+    def test_model_page_shows_its_runs_and_nothing_without_a_record(self):
+        modeler = unit_runs_test.entry('20261127T090000Z-modeler-codex-1a2b',
+                                       round=None,
+                                       user_config_not_kept_out=[])
+        files = build.files(self.corpus())
+        self.assertEqual(_runs(files['models/toy.html']), '')
+        self.assertEqual(_runs(files[f'{_RESULT}.html']), '')
+        self.commit({'domains/toy/runs.json': unit_runs.dump([modeler])})
+        shown = _runs(build.files(self.corpus())['models/toy.html'])
+        self.assertIn('Every agent run that contributed to this model', shown)
+        self.assertIn('Modeler 20261127T090000Z-modeler-codex-1a2b codex',
+                      shown)
+        self.assertIn('codex 2.1.332 claude-fable-5-2 high nothing', shown)
+        self.assertNotIn('round', shown.split('Modeler', 1)[1])

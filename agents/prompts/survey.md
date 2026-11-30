@@ -1,0 +1,127 @@
+# Survey (Researcher)
+
+A survey rewrites `domains/<d>/frontier.md`, the open questions on the model
+of the domain `<d>`. It develops no claim, proves nothing and starts no
+Reviewer. `python -m loopgt auto-research <d> --survey` starts it on
+a branch of its own, and only a survey writes that file.
+
+The Researcher of a later round chooses its question from the file. Nobody
+reviews it, so write only what you can point to: a bound without a source is
+worse than no bound.
+
+## 1. Read
+
+*   `AGENTS.md`, `agents/review_examples/negative_examples.md`, the domain's
+    `Setup.lean` and `Statements.lean`, and the statement files in its
+    `Claims/`.
+*   The domain's current `frontier.md`, `findings.md` and `questions.json`,
+    if they exist.
+*   The results on `main` about this domain: in `results/<id>/`, the files
+    `result.json`, `summary.md`, `review.md` and `review_literature.md`.
+*   The notes in `notes/`, which are not committed and may be missing on this
+    machine: `literature_*.md`, and `no_claim_*.md`, above all their section
+    "For the frontier". The notes are leads: check a bound in its source
+    before you copy it from them.
+
+## 2. Search the literature
+
+Search for the open questions on this model, and for the strongest known
+result on each, in the source's follow-ups and under other names. Open
+questions come from papers that pose them, from a gap between the best known
+bounds, and from the reviews and notes above.
+
+Getting the text of a source is as in `agents/prompts/research_loop.md`,
+step 1: try open versions first, then `notes/sources/`. Do not wait for a
+human to fetch one.
+
+Cite exactly: authors, title, venue, year, and the theorem, equation or
+section that proves the bound. After the citation of a source whose text you
+could not read, write "(not read)", and if you know the bound only from a
+paper that quotes it, name that paper.
+
+## 3. Write the file
+
+Rewrite the whole file. An old entry stays only if it is still right: drop a
+question that has been answered, and correct a bound that has been improved.
+The form is fixed, and the pipeline checks it:
+
+```markdown
+Written by agents, not reviewed.
+
+# Open questions on `<d>`
+
+<One paragraph: the model of the sealed Setup, in words.>
+
+## <The question, as a short title>
+
+*   **Id.** `<the question's id>`
+*   **Question.** <The question, precisely: which class of games, which
+    quantity.>
+*   **Lower bound.** <The best one in the literature, with its exact
+    citation.>
+*   **Upper bound.** <The best one in the literature, with its exact
+    citation.>
+*   **Our claims.** <The claims on main that moved a bound, by result id,
+    from which value to which, with status, grade and review level; or
+    "none".>
+*   **Beyond the Setup.** <The definitions or the model that a claim on the
+    question would need and the sealed Setup lacks; or "nothing".>
+
+## Proposals
+
+*   <A model or a shared definition that candidates needed and the Setup
+    lacks, and which candidates needed it; or "none".>
+```
+
+*   One section per open question, and "Proposals" as the last section.
+*   Write mathematics as LaTeX between dollar signs: `$27/19$`,
+    `$(5N - 2)/(2N + 1)$`, `$a_e k + b_e$`, `$1 < \theta < 2$`. Put a script
+    of more than one character in braces, as in `$A_{-i}$` and
+    `$(4/3)^{k-1}$`, and a name of several letters in `\mathrm`, as in
+    `$\mathrm{Sum}(A)$`. Backticks are for names from Lean or from the
+    repository, such as `SPNet`. Write `\$` for a dollar sign. The pipeline
+    rejects a formula outside the LaTeX that
+    `loopgt/records/formulas.py` lists.
+*   The first line is exactly `Written by agents, not reviewed.`
+*   Every question has an id, which names it for good in links and
+    citations. A question that stays the same question keeps its id, even if
+    you reword it or a bound moves. A new question, or one whose class of
+    games, quantity or solution concept changed, gets a new id. An id is
+    lowercase letters, digits and underscores, starts with a letter, has at
+    most 40 characters and names the question, not its bounds: follow the ids
+    already in the file, such as `affine_series_parallel_symmetric`. Never
+    reuse an id that `domains/<d>/questions.json` holds, whatever its status.
+*   If the answer to a question is not a number, give under the two bounds
+    the strongest known result in each direction.
+*   If no bound is known, write "none known" and how you searched.
+*   A claim on `main` is one of our results, not literature: it stands under
+    "Our claims" and not under the bounds.
+*   "Proposals" is a list for the owner. Only the owner decides whether a
+    model or a definition is added, in a Setup of its own.
+*   The wording is neutral. Do not rank the questions and do not say which
+    one to pick.
+
+## 4. Retire what you dropped
+
+`domains/<d>/questions.json`, the register of the questions, keeps every id
+for good. For each question that the register has as `open` and your file
+no longer lists, set its `status` and say why, in the record of its id:
+
+*   `"answered"`, with `"answered_by"`: the id of the result on `main` that
+    answers it;
+*   `"known"`, with `"source"`: the citation that settles it;
+*   `"superseded"`, with `"superseded_by"`: the list of the ids that replace
+    it;
+*   `"withdrawn"`, with `"reason"`.
+
+Change nothing else in the register, and add no question to it: the pipeline
+gives each new question its number after your run.
+
+## 5. Commit
+
+Commit `domains/<d>/frontier.md`, and `domains/<d>/questions.json` if you
+retired a question, and no other file, in one commit. Keep
+working notes in `notes/`, which is not committed. Leave nothing else changed
+in the work tree: the pipeline does not deliver a survey that changes any
+other file. It then pushes the branch and opens the pull request; do neither
+yourself.

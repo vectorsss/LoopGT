@@ -1,0 +1,23 @@
+{
+  "name": "demo_nfg",
+  "title": "Demo: finite two-player normal-form games with exact Nash certificates",
+  "lean_module": "LoopGT.Domains.DemoNfg",
+  "result_classes": ["construction", "property"],
+  "targets": [
+    {
+      "theorem": "LoopGT.DemoNfg.familyNonempty",
+      "statement": "LoopGT.DemoNfg.Stmt_nonempty",
+      "kind": "nonempty"
+    },
+    {
+      "theorem": "LoopGT.DemoNfg.prisonersDilemmaHasPureNash",
+      "statement": "LoopGT.DemoNfg.Stmt_prisonersDilemmaHasPureNash",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.DemoNfg.matchingPenniesNoPureNash",
+      "statement": "LoopGT.DemoNfg.Stmt_matchingPenniesNoPureNash",
+      "kind": "calibration"
+    }
+  ]
+}

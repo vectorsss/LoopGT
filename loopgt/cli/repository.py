@@ -1,0 +1,263 @@
+"""The commands on the repository itself: the domain packs, the frozen
+files, the audits and checks, the ledger, the site, the scaffolds and
+the review levels.
+"""
+
+import argparse
+import dataclasses
+import json
+import pathlib
+import sys
+
+from loopgt.cli import common
+from loopgt.core import certificates
+from loopgt.core import domains
+from loopgt.core import freeze
+from loopgt.core import lean_audit
+from loopgt.core import paths
+from loopgt.core import seal
+from loopgt.records import ledger
+from loopgt.records import scaffold
+from loopgt.records import sources
+from loopgt.records import unit_runs
+from loopgt.website import build as site_build
+from loopgt.website import corpus as site_corpus
+from loopgt.website import gitlog as site_gitlog
+from loopgt.website import links as site_links
+
+
+def _cmd_domains(args: argparse.Namespace, root: pathlib.Path) -> int:
+    del args  # Unused.
+    for name in domains.list_names(root):
+        domain = domains.load(root, name)
+        print(f'{name}\t{domain.title}')
+    return 0
+
+
+def _cmd_freeze(args: argparse.Namespace, root: pathlib.Path) -> int:
+    if args.action == 'lock':
+        print(f'locked {freeze.lock(root)} files')
+        return 0
+    problems = freeze.check(root)
+    if args.ref:
+        problems += freeze.check_against_ref(root, args.ref)
+    return common.print_problems(problems, 'frozen files OK')
+
+
+def _cmd_audit(args: argparse.Namespace, root: pathlib.Path) -> int:
+    domain = domains.load(root, args.domain)
+    try:
+        results = lean_audit.audit(root, domain, only=args.only)
+    except lean_audit.FrozenFilesChangedError as error:
+        print(error)
+        print('ABORT: frozen files changed or not locked')
+        return 1
+    except lean_audit.LeanNotFoundError as error:
+        print(f'ABORT: {error}')
+        return 2
+    units = {target.unit for target in domain.targets}
+    levels = {unit: seal.level(root, unit) for unit in sorted(units)}
+    print(
+        json.dumps(
+            {
+                'domain': domain.name,
+                'review_levels': levels,
+                'targets': [dataclasses.asdict(r) for r in results],
+            },
+            indent=2))
+    drafts = [unit for unit, level in levels.items() if level == seal.DRAFT]
+    if drafts:
+        print('WARNING: these units are drafts, so their statements can still '
+              'change and their proofs do not count yet: ' + ', '.join(drafts),
+              file=sys.stderr)
+    return 0 if lean_audit.all_proved(results) else 1
+
+
+def _cmd_verify(args: argparse.Namespace, root: pathlib.Path) -> int:
+    problems = freeze.check(root)
+    if problems:
+        common.print_problems(problems, '')
+        print('ABORT: frozen files changed or not locked')
+        return 1
+    all_valid = True
+    for name in args.files:
+        verdict = certificates.verify_file(root, pathlib.Path(name))
+        print(json.dumps(dataclasses.asdict(verdict)))
+        all_valid = all_valid and verdict.valid
+    return 0 if all_valid else 1
+
+
+def _cmd_selftest(args: argparse.Namespace, root: pathlib.Path) -> int:
+    domain = domains.load(root, args.domain)
+    return common.print_problems(
+        certificates.selftest(root, domain),
+        f'{domain.name}: checkers pass their fixtures')
+
+
+def _cmd_status(args: argparse.Namespace, root: pathlib.Path) -> int:
+    results, problems = ledger.load_all(root)
+    for result in results:
+        problems.extend(ledger.validate(root, result))
+    problems.extend(
+        sources.model_problems(root, [
+            name for name in domains.list_names(root)
+            if seal.level(root, name) == seal.DRAFT
+        ]))
+    problems.extend(unit_runs.record_problems(root))
+    print(ledger.render_table(root, results))
+    if args.write:
+        ledger.write_index(root, results)
+        print(f'wrote {ledger.INDEX_PATH}')
+    return common.print_problems(problems,
+                                 f'{len(results)} result(s), ledger OK')
+
+
+def _cmd_site(args: argparse.Namespace, root: pathlib.Path) -> int:
+    with site_gitlog.Repository(root) as repository:
+        if repository.is_shallow():
+            print('error: the history is cut off, so the dates would be wrong. '
+                  'Fetch all of it: git fetch --unshallow')
+            return 2
+    corpus = site_corpus.load(root)
+    out = pathlib.Path(args.out)
+    number = site_build.write(corpus, out)
+    for line in site_build.report(corpus):
+        print(line)
+    if corpus.is_changed:
+        print('WARNING: the work tree has changes, so this is not the site of '
+              f'commit {corpus.head.hash[:12]}')
+    return common.print_problems(site_links.broken(out),
+                                 f'wrote {number} files')
+
+
+def _cmd_new_domain(args: argparse.Namespace, root: pathlib.Path) -> int:
+    for path in scaffold.new_domain(root, args.name, args.checkers):
+        print(f'wrote {path.relative_to(root)}')
+    print('Draft created. Next: write the Setup, have a human review it '
+          '(setup_review.md), then add the spec files to FROZEN.')
+    return 0
+
+
+def _cmd_new_claim(args: argparse.Namespace, root: pathlib.Path) -> int:
+    for path in scaffold.new_claim(root, args.domain, args.claim):
+        print(f'wrote {path.relative_to(root)}')
+    print('Draft created. Next: write the definitions and the statement, '
+          'then the proof in Proof.lean and other files of its folder.')
+    return 0
+
+
+def _claim_level(root: pathlib.Path, domain: str, claim: str) -> str:
+    """Returns the line of ``levels`` for a claim: its result's level.
+
+    That is the level the ledger and the site show (``seal.result_level``).
+    If it is below the claim's own level, the line names what lowers it.
+    """
+    found = seal.statement_levels(root, domain, claim)
+    lowest = min(found.values(), key=seal.LEVELS.index)
+    own = found[f'{domain}:{claim}']
+    if lowest == own:
+        return lowest
+    below = [name for name, value in found.items() if value == lowest]
+    return f'{lowest}\t(the claim itself: {own}; {lowest}: {", ".join(below)})'
+
+
+def _cmd_levels(args: argparse.Namespace, root: pathlib.Path) -> int:
+    del args  # Unused.
+    for name in domains.list_names(root):
+        print(f'{name}\t{seal.level(root, name)}')
+        pack_dir = root / paths.DOMAINS_DIR / name
+        for claim in domains.claim_ids(pack_dir):
+            print(f'{name}:{claim}\t{_claim_level(root, name, claim)}')
+    return 0
+
+
+def _cmd_seal(args: argparse.Namespace, root: pathlib.Path) -> int:
+    entry = seal.seal(root,
+                      args.unit,
+                      args.review_run,
+                      skip_build=args.skip_build)
+    print(json.dumps(entry, indent=2))
+    print(f'sealed {args.unit} at review level "{seal.AGENT}": no human has '
+          'compared it with its source')
+    return 0
+
+
+def _cmd_unseal(args: argparse.Namespace, root: pathlib.Path) -> int:
+    seal.unseal(root, args.unit)
+    print(f'unsealed {args.unit}. Audit again every proof that relied on it.')
+    return 0
+
+
+def add_commands(commands) -> None:
+    """Adds the commands that check, list and scaffold the repository."""
+    commands.add_parser('domains',
+                        help='list domain packs').set_defaults(run=_cmd_domains)
+
+    freeze_parser = commands.add_parser('freeze', help='frozen-file checks')
+    freeze_parser.add_argument('action', choices=('check', 'lock'))
+    freeze_parser.add_argument(
+        '--ref',
+        help='with check: also require FROZEN and frozen.lock to match this '
+        'trusted git revision, for example origin/main')
+    freeze_parser.set_defaults(run=_cmd_freeze)
+
+    audit_parser = commands.add_parser('audit', help='audit Lean targets')
+    audit_parser.add_argument('domain')
+    audit_parser.add_argument(
+        '--only', help='audit only theorems whose name ends with this')
+    audit_parser.set_defaults(run=_cmd_audit)
+
+    verify_parser = commands.add_parser('verify', help='re-check certificates')
+    verify_parser.add_argument('files', nargs='+')
+    verify_parser.set_defaults(run=_cmd_verify)
+
+    selftest_parser = commands.add_parser(
+        'selftest', help='run checkers on valid and forged fixtures')
+    selftest_parser.add_argument('domain')
+    selftest_parser.set_defaults(run=_cmd_selftest)
+
+    status_parser = commands.add_parser('status', help='result ledger')
+    status_parser.add_argument('--write',
+                               action='store_true',
+                               help='also write the index, results/README.md')
+    status_parser.set_defaults(run=_cmd_status)
+
+    site_parser = commands.add_parser('site', help='write the public site')
+    site_parser.add_argument('--out',
+                             required=True,
+                             help='the directory; it must be empty or not '
+                             'there')
+    site_parser.set_defaults(run=_cmd_site)
+
+    new_parser = commands.add_parser('new-domain', help='scaffold a domain')
+    new_parser.add_argument('name')
+    new_parser.add_argument(
+        '--checkers',
+        action='store_true',
+        help='also scaffold checkers.py and fixtures/ (default: none)')
+    new_parser.set_defaults(run=_cmd_new_domain)
+
+    claim_parser = commands.add_parser(
+        'new-claim', help='scaffold a claim and its proof module')
+    claim_parser.add_argument('domain')
+    claim_parser.add_argument('claim', help='snake_case; also the result id')
+    claim_parser.set_defaults(run=_cmd_new_claim)
+
+    commands.add_parser('levels',
+                        help='show review levels').set_defaults(run=_cmd_levels)
+
+    seal_parser = commands.add_parser('seal',
+                                      help='seal a unit after an agent review')
+    seal_parser.add_argument('unit', help='<domain> or <domain>:<claim>')
+    seal_parser.add_argument('--review-run',
+                             required=True,
+                             help='id of the completed review run')
+    seal_parser.add_argument('--skip-build',
+                             action='store_true',
+                             help='do not require the Lean module to build')
+    seal_parser.set_defaults(run=_cmd_seal)
+
+    unseal_parser = commands.add_parser('unseal',
+                                        help='HUMAN ONLY: remove a seal')
+    unseal_parser.add_argument('unit')
+    unseal_parser.set_defaults(run=_cmd_unseal)

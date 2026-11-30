@@ -1,0 +1,18 @@
+{
+  "name": "__NAME__",
+  "title": "TODO: one-line description of the class of games",
+  "lean_module": "LoopGT.Domains.__CAMEL__",
+  "result_classes": ["property"],
+  "targets": [
+    {
+      "theorem": "LoopGT.__CAMEL__.familyNonempty",
+      "statement": "LoopGT.__CAMEL__.Stmt_nonempty",
+      "kind": "nonempty"
+    },
+    {
+      "theorem": "LoopGT.__CAMEL__.calibrationExample",
+      "statement": "LoopGT.__CAMEL__.Stmt_calibrationExample",
+      "kind": "calibration"
+    }
+  ]
+}

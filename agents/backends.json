@@ -1,0 +1,244 @@
+{
+  "backends": {
+    "claude-code": {
+      "description": "Claude Code CLI.",
+      "executable": "claude",
+      "protocols": ["anthropic-messages"],
+      "settings_format": {"style": "json-object", "flag": "--settings"},
+      "prompt": "argument",
+      "effort": {
+        "levels": ["low", "medium", "high", "xhigh", "max"],
+        "default": "high"
+      },
+      "report": "claude-stream-json",
+      "version": ["--version"],
+      "user_config": [
+        "settings", "instructions", "memory", "plugins", "mcp-servers",
+        "skills", "hooks", "environment"
+      ],
+      "sign_in_environment": ["CLAUDE_CONFIG_DIR"],
+      "rules": [
+        {
+          "when": "always",
+          "arguments": [
+            "--setting-sources", "project", "--strict-mcp-config"
+          ],
+          "settings": {
+            "claudeMdExcludes": [
+              "{home}/.claude/CLAUDE.md",
+              "{home}/.claude/rules/**",
+              "**/CLAUDE.local.md"
+            ]
+          },
+          "environment": {
+            "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+            "ANTHROPIC_MODEL": null,
+            "ANTHROPIC_SMALL_FAST_MODEL": null,
+            "ANTHROPIC_DEFAULT_FABLE_MODEL": null,
+            "ANTHROPIC_DEFAULT_OPUS_MODEL": null,
+            "ANTHROPIC_DEFAULT_SONNET_MODEL": null,
+            "ANTHROPIC_DEFAULT_HAIKU_MODEL": null,
+            "CLAUDE_CODE_SUBAGENT_MODEL": null,
+            "CLAUDE_CODE_EFFORT_LEVEL": null,
+            "CLAUDE_EFFORT": null,
+            "MAX_THINKING_TOKENS": null
+          },
+          "isolates": [
+            "settings", "instructions", "memory", "plugins", "mcp-servers",
+            "skills", "hooks"
+          ]
+        },
+        {
+          "when": "always",
+          "arguments": ["--effort", "{effort}"]
+        },
+        {
+          "when": "guarded",
+          "arguments": ["--permission-mode", "acceptEdits"]
+        },
+        {
+          "when": "auto",
+          "arguments": ["--permission-mode", "auto"]
+        },
+        {
+          "when": "unrestricted",
+          "arguments": ["--permission-mode", "bypassPermissions"]
+        },
+        {
+          "when": "headless",
+          "arguments": [
+            "--print", "--output-format", "stream-json", "--verbose"
+          ],
+          "environment": {"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS": "0"}
+        },
+        {
+          "when": "model",
+          "settings": {"model": "{model}"}
+        },
+        {
+          "when": "endpoint",
+          "settings": {"env": {"ANTHROPIC_BASE_URL": "{base_url}"}}
+        },
+        {
+          "when": "key:x-api-key",
+          "environment": {"ANTHROPIC_API_KEY": "{api_key}"}
+        },
+        {
+          "when": "key:bearer",
+          "environment": {"ANTHROPIC_AUTH_TOKEN": "{api_key}"}
+        }
+      ]
+    },
+    "codex": {
+      "description": "OpenAI Codex CLI.",
+      "executable": "codex",
+      "protocols": ["openai-responses"],
+      "settings_format": {"style": "toml-overrides", "flag": "--config"},
+      "prompt": "argument",
+      "effort": {
+        "levels": ["minimal", "low", "medium", "high", "xhigh"],
+        "default": "high"
+      },
+      "report": "codex-json",
+      "version": ["--version"],
+      "user_config": [
+        "settings", "instructions", "memory", "plugins", "mcp-servers",
+        "skills", "hooks", "rules", "environment"
+      ],
+      "sign_in_environment": ["CODEX_HOME"],
+      "rules": [
+        {
+          "when": "always",
+          "settings": {
+            "model_reasoning_effort": "{effort}",
+            "allow_login_shell": false,
+            "features": {
+              "plugins": false,
+              "apps": false,
+              "memories": false,
+              "hooks": false
+            }
+          },
+          "isolates": ["memory", "plugins", "hooks"]
+        },
+        {
+          "when": "guarded",
+          "settings": {"sandbox_mode": "workspace-write"}
+        },
+        {
+          "when": "interactive",
+          "settings": {"approval_policy": "on-request"}
+        },
+        {
+          "when": "headless",
+          "arguments": [
+            "exec", "--json", "--ignore-user-config", "--ignore-rules"
+          ],
+          "settings": {"approval_policy": "never"},
+          "isolates": ["settings", "mcp-servers", "rules"]
+        },
+        {
+          "when": "auto",
+          "arguments": ["--approve-for-me"],
+          "settings": {
+            "sandbox_mode": "workspace-write",
+            "approval_policy": "on-request"
+          }
+        },
+        {
+          "when": "unrestricted",
+          "settings": {
+            "sandbox_mode": "danger-full-access",
+            "approval_policy": "never"
+          }
+        },
+        {
+          "when": "model",
+          "settings": {"model": "{model}"}
+        },
+        {
+          "when": "endpoint",
+          "settings": {
+            "model_provider": "loopgt",
+            "model_providers": {
+              "loopgt": {
+                "name": "LoopGT endpoint",
+                "base_url": "{base_url}",
+                "env_key": "CODEX_ENDPOINT_API_KEY",
+                "wire_api": "responses"
+              }
+            }
+          },
+          "environment": {"CODEX_ENDPOINT_API_KEY": "{api_key}"}
+        },
+        {
+          "when": "key-only",
+          "environment": {"CODEX_API_KEY": "{api_key}"}
+        }
+      ]
+    },
+    "antigravity": {
+      "description": "Antigravity CLI (agy), for Gemini models.",
+      "executable": "agy",
+      "protocols": ["gemini"],
+      "settings_format": {"style": "json-object", "flag": "--settings"},
+      "prompt": "argument",
+      "effort": {
+        "levels": ["low", "medium", "high", "xhigh"],
+        "default": "high",
+        "separator": "-"
+      },
+      "default_model": "gemini-4-hydrogen",
+      "report": "antigravity-stream-json",
+      "version": ["--version"],
+      "user_config": [
+        "settings", "instructions", "plugins", "mcp-servers", "skills",
+        "hooks", "environment"
+      ],
+      "sign_in_environment": ["AGY_ADC_AUTH", "GOOGLE_APPLICATION_CREDENTIALS"],
+      "rules": [
+        {
+          "when": "model",
+          "arguments": ["--model", "{model}"]
+        },
+        {
+          "when": "guarded",
+          "arguments": ["--mode", "accept-edits"]
+        },
+        {
+          "when": "auto",
+          "settings": {"agentMode": "auto"},
+          "stop_if_printed": ["auto is not available", "auto mode is not available"],
+          "stop_unless_logged": {
+            "flag": "--log-file",
+            "line": "[Sonar] Resolved active tags:",
+            "text": "[jetski_mode_auto "
+          }
+        },
+        {
+          "when": "unrestricted",
+          "arguments": ["--dangerously-skip-permissions"]
+        },
+        {
+          "when": "headless",
+          "arguments": ["--output-format", "stream-json", "--print-timeout", "0s"],
+          "prompt_flag": "--print"
+        },
+        {
+          "when": "interactive",
+          "prompt_flag": "--prompt-interactive"
+        },
+        {
+          "when": "endpoint",
+          "settings": {"modelProvider": "gemini"},
+          "environment": {"GOOGLE_GEMINI_BASE_URL": "{base_url}"}
+        },
+        {
+          "when": "key",
+          "settings": {"modelProvider": "gemini"},
+          "environment": {"GEMINI_API_KEY": "{api_key}"}
+        }
+      ]
+    }
+  }
+}

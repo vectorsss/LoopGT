@@ -1,0 +1,35 @@
+name: Trusted tools
+description: >-
+  Provides the checking code that a run may trust. For a pull request this
+  is a work tree of the base revision, so that a pull request that edits
+  the command line, the ledger or ci/ is still judged by the code on the
+  base branch.
+  For a push to the default branch it is the pushed revision itself. Sets
+  TRUSTED to the directory and LOOPGT_ROOT to the tree under test.
+outputs:
+  dir:
+    description: Directory that holds the trusted loopgt and ci.
+    value: ${{ steps.trusted.outputs.dir }}
+runs:
+  using: composite
+  steps:
+    - name: Check out the trusted checking code
+      id: trusted
+      shell: bash
+      env:
+        EVENT: ${{ github.event_name }}
+      run: |
+        dir="${GITHUB_WORKSPACE}"
+        if [[ "${EVENT}" == pull_request ]]; then
+          base="$(git rev-parse HEAD^1)"
+          if git cat-file -e "${base}:ci/__init__.py" 2> /dev/null; then
+            dir="${RUNNER_TEMP}/trusted"
+            git worktree add --quiet --detach "${dir}" "${base}"
+            echo "Checking code from the base revision ${base}."
+          else
+            echo "::warning::The base revision has no ci/ package, so this run uses the pull request's own checking code. This happens only for the pull request that introduces CI."
+          fi
+        fi
+        echo "dir=${dir}" >> "${GITHUB_OUTPUT}"
+        echo "TRUSTED=${dir}" >> "${GITHUB_ENV}"
+        echo "LOOPGT_ROOT=${GITHUB_WORKSPACE}" >> "${GITHUB_ENV}"

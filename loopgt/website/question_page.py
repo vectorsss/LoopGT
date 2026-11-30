@@ -1,0 +1,147 @@
+"""The page of a question that a survey listed, and its short link.
+
+A question with an id has a page of its own, ``questions/<id>.html``, open
+or not. A question with a number also has a short link, ``q/<number>.html``,
+a page that leads to the first at once (``layout.Page.render``). Both stay,
+so that links and citations keep working after the question left the list.
+"""
+
+from loopgt.records import frontier
+from loopgt.records import questions
+from loopgt.website import layout
+from loopgt.website import markdown
+from loopgt.website import markup
+from loopgt.website.markup import el
+from loopgt.website.markup import join
+from loopgt.website import models
+from loopgt.website import wording
+
+# The colour of the badge of each status.
+_COLOURS = {questions.OPEN: 'green'}
+
+
+def _base(model: models.Model) -> str:
+    """Returns the file that relative links of the question start from."""
+    return models.path(model.name, frontier.NAME)
+
+
+def _title(question: models.Question) -> str:
+    return wording.question_title(question.label,
+                                  markdown.plain(question.title))
+
+
+def _description(question: models.Question) -> str:
+    stated = question.parts.get(frontier.QUESTION_PART)
+    return markdown.plain(stated, False) if stated else _title(question)
+
+
+def _head(page: layout.Page, model: models.Model,
+          question: models.Question) -> markup.Html:
+    tags = [
+        layout.badge(question.label, 'blue') if question.label else None,
+        layout.badge(
+            wording.QUESTION_STATUS.get(question.status, question.status),
+            _COLOURS.get(question.status, 'grey')),
+        layout.badge(wording.NOT_REVIEWED, 'amber'),
+    ]
+    return el('section',
+              el('p',
+                 page.link(wording.QUESTIONS, layout.QUESTIONS),
+                 ' / ',
+                 page.link(model.name, f'{layout.QUESTIONS}#{model.name}'),
+                 class_='crumbs'),
+              el('h1', page.inline(question.title, _base(model))),
+              el('p', join(*(tag for tag in tags if tag), sep=' ')),
+              class_='head')
+
+
+def _facts(page: layout.Page, model: models.Model,
+           question: models.Question) -> markup.Html:
+    link = None
+    if question.number:
+        link = page.link(wording.short_link(question.number),
+                         layout.short_path(question.number))
+    rows = (
+        (wording.QUESTION_NUMBER,
+         join(question.label, ' (', link, ')') if link else None),
+        (wording.QUESTION_ID, el('code', question.question_id)),
+        (wording.QUESTION_LISTED, question.record.get('listed')),
+        (wording.QUESTION_MODEL,
+         page.link(model.title, layout.model_path(model.name))),
+        (wording.QUESTION_CITE,
+         wording.cite(question.label) if question.label else None),
+    )
+    return layout.section(wording.RECORD,
+                          layout.definitions(rows),
+                          class_='side boxed')
+
+
+def _why(page: layout.Page, model: models.Model,
+         question: models.Question) -> markup.Html:
+    """Returns what says why a question left the list."""
+    field = questions.RETIRED.get(question.status)
+    value = question.record.get(field) if field else None
+    if question.status == questions.ANSWERED and isinstance(value, str):
+        result = page.corpus.result(value)
+        shown = page.result(result) if result else el('code', value)
+    elif question.status == questions.SUPERSEDED and isinstance(value, list):
+        shown = join(*(page.link(el('code', other), layout.question_path(other))
+                       for other in value),
+                     sep=', ')
+    elif isinstance(value, str):
+        shown = page.inline(value, _base(model))
+    else:
+        shown = None
+    return layout.section(
+        wording.QUESTION_STATUS.get(question.status, question.status),
+        el('p', wording.QUESTION_LEFT),
+        layout.definitions(((wording.QUESTION_WHY.get(question.status,
+                                                      ''), shown),)))
+
+
+def parts(page: layout.Page, model: models.Model,
+          question: models.Question) -> markup.Html:
+    """Returns the parts of an open question, but its id."""
+    return layout.definitions(
+        ((label, page.markdown(question.parts[label], _base(model)))
+         for label in frontier.PARTS
+         if label in question.parts and label != frontier.ID_PART), 'uses')
+
+
+def render(page: layout.Page, model: models.Model,
+           question: models.Question) -> str:
+    """Returns the page of a question."""
+    body = (parts(page, model, question) if question.status == questions.OPEN
+            else _why(page, model, question))
+    return page.render(_title(question),
+                       _head(page, model, question),
+                       el('div',
+                          el('div', body, class_='main'),
+                          el('aside',
+                             _facts(page, model, question),
+                             class_='aside'),
+                          class_='columns'),
+                       description=_description(question),
+                       current=wording.QUESTIONS)
+
+
+def short(page: layout.Page, model: models.Model,
+          question: models.Question) -> str:
+    """Returns the short link of a question, which leads to its page."""
+    target = layout.question_path(question.question_id)
+    return page.render(_title(question),
+                       el('section',
+                          el('h1', question.label),
+                          el('p',
+                             wording.QUESTION_MOVED,
+                             ' ',
+                             page.link(
+                                 page.inline(question.title, _base(model)),
+                                 target),
+                             '.',
+                             class_='lead'),
+                          class_='head'),
+                       description=_description(question),
+                       current=wording.QUESTIONS,
+                       narrow=True,
+                       moved_to=target)

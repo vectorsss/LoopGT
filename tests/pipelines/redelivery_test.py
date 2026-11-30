@@ -1,0 +1,279 @@
+"""Tests for loopgt.pipelines.redelivery.
+
+Against a local bare remote.
+"""
+
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+from loopgt.pipelines import delivery
+from loopgt.pipelines import pipeline
+from loopgt.pipelines import redelivery
+from tests import fake_repo
+from tests import git_fixture
+
+_BRANCH = 'agent/toy-research-1123-0900'
+_CLAIM_THEOREM = 'LoopGT.Toy.better_bound'
+_BY_BOT = {
+    'url': 'https://github.com/o/r/pull/8',
+    'author': {
+        'login': 'app/example-bot',
+        'is_bot': True
+    }
+}
+
+
+def _git(cwd: pathlib.Path, *args: str) -> str:
+    completed = subprocess.run([
+        'git', '-c', 'user.name=Other', '-c', 'user.email=other@example.com',
+        '-c', 'commit.gpgsign=false', *args
+    ],
+                               cwd=cwd,
+                               env=git_fixture.environment(),
+                               check=True,
+                               capture_output=True,
+                               text=True)
+    return completed.stdout.strip()
+
+
+@unittest.skipUnless(shutil.which('git'), 'git is not installed')
+class RedeliverTest(fake_repo.TestCase):
+    """An agent branch whose pull request fell behind main."""
+
+    def setUp(self):
+        super().setUp()
+        # pylint: disable-next=consider-using-with
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        self.outside = pathlib.Path(outside.name)
+        self.pull_request = None
+        self.calls = []
+        self.before_push = None
+        fake_repo.write_domain(self.root)
+        (self.root / fake_repo.PROVED_FILE
+        ).write_text('LoopGT.Toy.nonempty\nLoopGT.Toy.calibration\n' +
+                     _CLAIM_THEOREM + '\n')
+        fake_repo.init_git(self.root)
+        self.origin = self.outside / 'origin.git'
+        _git(self.outside, 'init', '-q', '--bare', '-b', 'main',
+             str(self.origin))
+        fake_repo.git(self.root, 'remote', 'add', 'origin', str(self.origin))
+        _git(self.root, 'push', '-q', '-u', 'origin', 'main')
+        fake_repo.git(self.root, 'switch', '-q', '-c', _BRANCH)
+        fake_repo.write_claim(self.root)
+        result = self.root / 'results' / 'better_bound'
+        result.mkdir(parents=True)
+        (result / 'result.json').write_text(
+            json.dumps({
+                'id': 'better_bound',
+                'domain': 'toy',
+                'status': 'candidate'
+            }))
+        fake_repo.git(self.root, 'add', '-A')
+        fake_repo.git(self.root, 'commit', '-q', '-m', 'Add the claim.')
+        _git(self.root, 'push', '-q', '-u', 'origin', _BRANCH)
+        self.pushed = self._remote(_BRANCH)
+
+    def _git_runner(self, argv, cwd, env=None):
+        """Real git, pushes included; gh reports ``self.pull_request``."""
+        argv = list(argv)
+        self.calls.append((argv, env))
+        if argv[:2] == ['git', 'push'] and self.before_push:
+            self.before_push()
+            self.before_push = None
+        if argv[0] == 'gh':
+            return 0, json.dumps(self.pull_request) if self.pull_request else ''
+        if argv[0] == 'git':
+            argv = [
+                'git', '-c', 'user.name=Test', '-c',
+                'user.email=test@example.com', '-c', 'commit.gpgsign=false',
+                *argv[1:]
+            ]
+        return delivery.run_subprocess(
+            argv, cwd,
+            git_fixture.environment() if env is None else env)
+
+    def _remote(self, branch: str) -> str:
+        return _git(self.origin, 'rev-parse', branch)
+
+    def _advance_main(self, files: dict[str, str]) -> str:
+        """Merges another pull request into main on origin."""
+        other = self.outside / 'other'
+        if not other.exists():
+            _git(self.outside, 'clone', '-q', str(self.origin), str(other))
+        _git(other, 'switch', '-q', 'main')
+        _git(other, 'pull', '-q', '--ff-only')
+        for name, text in files.items():
+            (other / name).parent.mkdir(parents=True, exist_ok=True)
+            (other / name).write_text(text)
+        _git(other, 'add', '-A')
+        _git(other, 'commit', '-q', '-m', 'Merge another claim.')
+        _git(other, 'push', '-q', 'origin', 'main')
+        return _git(other, 'rev-parse', 'HEAD')
+
+    def _redeliver(self, **kwargs) -> redelivery.Redelivered:
+        options = {'environ': fake_repo.ENVIRON, **kwargs}
+        return redelivery.redeliver(
+            self.root,
+            build_runner=fake_repo.lean_from_proved_file,
+            git_runner=self._git_runner,
+            log=lambda message: None,
+            **options)
+
+    def test_rebases_audits_and_pushes_with_a_lease(self):
+        main = self._advance_main({'other.txt': 'other\n'})
+        outcome = self._redeliver()
+        self.assertTrue(outcome.rebased)
+        self.assertEqual(outcome.base, main)
+        self.assertEqual(outcome.replaced, self.pushed)
+        self.assertEqual(self._remote(_BRANCH), outcome.head)
+        self.assertEqual(_git(self.origin, 'merge-base', 'main', _BRANCH), main)
+        self.assertEqual(outcome.audits['toy'][_CLAIM_THEOREM], 'proved')
+        self.assertIsNone(outcome.identity)
+        push = [argv for argv, env in self.calls if argv[1:2] == ['push']]
+        self.assertIn(f'--force-with-lease={_BRANCH}:{self.pushed}', push[0])
+
+    def test_branch_that_contains_main_is_taken_as_it_is(self):
+        self._advance_main({'other.txt': 'other\n'})
+        fake_repo.git(self.root, 'fetch', '-q', 'origin')
+        fake_repo.git(self.root, 'rebase', '-q', 'origin/main')
+        outcome = self._redeliver(branch=_BRANCH)
+        self.assertFalse(outcome.rebased)
+        self.assertEqual(self._remote(_BRANCH), outcome.head)
+
+    def test_conflict_aborts_the_rebase_and_leaves_the_branch(self):
+        self._advance_main({'results/better_bound/result.json': '{}\n'})
+        head = fake_repo.git(self.root, 'rev-parse', 'HEAD')
+        with self.assertRaisesRegex(delivery.DeliveryError, 'aborted'):
+            self._redeliver()
+        self.assertEqual(fake_repo.git(self.root, 'rev-parse', 'HEAD'), head)
+        self.assertEqual(fake_repo.git(self.root, 'status', '--porcelain'), '')
+        self.assertEqual(self._remote(_BRANCH), self.pushed)
+
+    def test_failed_audit_pushes_nothing(self):
+        self._advance_main({'other.txt': 'other\n'})
+        (self.root / fake_repo.PROVED_FILE).write_text('LoopGT.Toy.nonempty\n')
+        fake_repo.git(self.root, 'commit', '-q', '-am', 'Break the proof.')
+        with self.assertRaisesRegex(pipeline.PipelineError,
+                                    'better_bound is not proved'):
+            self._redeliver()
+        self.assertEqual(self._remote(_BRANCH), self.pushed)
+
+    def test_rejected_claim_need_not_be_proved(self):
+        record = self.root / 'results' / 'better_bound' / 'result.json'
+        record.write_text(json.dumps({'domain': 'toy', 'status': 'rejected'}))
+        (self.root / fake_repo.PROVED_FILE).write_text('')
+        fake_repo.git(self.root, 'commit', '-q', '-am', 'Reject the claim.')
+        outcome = self._redeliver()
+        self.assertEqual(self._remote(_BRANCH), outcome.head)
+
+    def _push_round_from_elsewhere(self, name: str = 'Round 2.') -> str:
+        """Delivers another round of the branch from another clone."""
+        other = self.outside / 'elsewhere'
+        if not other.exists():
+            _git(self.outside, 'clone', '-q', str(self.origin), str(other))
+            _git(other, 'switch', '-q', _BRANCH)
+        _git(other, 'pull', '-q', '--ff-only')
+        (other / 'round.txt').write_text(name)
+        _git(other, 'add', '-A')
+        _git(other, 'commit', '-q', '-m', name)
+        _git(other, 'push', '-q', 'origin', _BRANCH)
+        return self._remote(_BRANCH)
+
+    def test_branch_behind_its_remote_is_brought_up_to_date(self):
+        theirs = self._push_round_from_elsewhere()
+        self._advance_main({'other.txt': 'other\n'})
+        outcome = self._redeliver()
+        self.assertEqual(outcome.replaced, theirs)
+        self.assertEqual(
+            _git(self.origin, 'log', '--format=%s', f'main..{_BRANCH}'),
+            'Round 2.\nAdd the claim.')
+
+    def test_diverged_branch_without_a_remote_round_is_refused(self):
+        self._push_round_from_elsewhere()
+        fake_repo.git(self.root, 'commit', '-q', '--allow-empty', '-m',
+                      'Local round.')
+        with self.assertRaisesRegex(delivery.DeliveryError, 'lacks: Round 2.'):
+            self._redeliver()
+        self.assertEqual(fake_repo.git(self.root, 'log', '-1', '--format=%s'),
+                         'Local round.')
+
+    def test_lease_keeps_a_push_made_during_the_redelivery(self):
+        self._advance_main({'other.txt': 'other\n'})
+        pushed = []
+        self.before_push = lambda: pushed.append(
+            self._push_round_from_elsewhere('Round 3.'))
+        with self.assertRaisesRegex(delivery.DeliveryError, 'stale info'):
+            self._redeliver()
+        self.assertEqual(self._remote(_BRANCH), pushed[0])
+
+    def test_bot_rebases_and_pushes_as_the_bot(self):
+        self._advance_main({'other.txt': 'other\n'})
+        self.pull_request = _BY_BOT
+        environ = {**fake_repo.bot_environ(self), 'PATH': os.environ['PATH']}
+        outcome = self._redeliver(bot=True, environ=environ)
+        self.assertEqual(outcome.identity, 'example-bot[bot]')
+        self.assertEqual(outcome.pull_request, _BY_BOT['url'])
+        for argv, env in self.calls:
+            if argv[1:2] in (['push'], ['rebase'], ['fetch']):
+                self.assertEqual(env['GIT_COMMITTER_NAME'], 'example-bot[bot]')
+        self.assertEqual(
+            _git(self.origin, 'log', '-1', '--format=%cn %an', _BRANCH),
+            'example-bot[bot] Test')
+
+    def test_pull_request_of_the_bot_needs_the_bot(self):
+        self.pull_request = _BY_BOT
+        with self.assertRaisesRegex(delivery.DeliveryError, 'add --bot'):
+            self._redeliver()
+
+    def test_refusals_before_anything_changes(self):
+        with self.assertRaisesRegex(pipeline.PipelineError, 'agent run'):
+            self._redeliver(environ={'LOOPGT_RUN_DIR': 'runs/x'})
+        (self.root / 'stray.txt').write_text('x\n')
+        with self.assertRaisesRegex(delivery.DeliveryError, 'uncommitted'):
+            self._redeliver()
+        (self.root / 'stray.txt').unlink()
+        with self.assertRaisesRegex(delivery.DeliveryError, 'not an agent/'):
+            self._redeliver(branch='main')
+        self.assertEqual(self._remote(_BRANCH), self.pushed)
+
+
+class TouchedTest(fake_repo.TestCase):
+    """Which domains a branch's changes make the redelivery audit."""
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_domain(self.root)
+        fake_repo.write_domain(self.root, 'other')
+        result = self.root / 'results' / 'r'
+        result.mkdir(parents=True)
+        (result / 'result.json').write_text(json.dumps({'domain': 'other'}))
+
+    def _touched(self, *changed: str):
+        return redelivery.touched(self.root, changed, ['other', 'toy'])
+
+    def test_files_of_one_domain(self):
+        self.assertEqual(
+            self._touched('domains/toy/claims/c.json', 'results/r/claim.md',
+                          'lean/LoopGT/Domains/Toy/Proofs.lean'),
+            (['other', 'toy'], {'toy:c', 'other:r'}))
+        self.assertEqual(self._touched('lean/LoopGT/Domains/Toy.lean'),
+                         (['toy'], set()))
+
+    def test_shared_lean_files_audit_every_domain(self):
+        for path in ('lean/LoopGT/Core.lean', 'lakefile.toml',
+                     'registry/literature_axioms.json'):
+            self.assertEqual(self._touched(path), (['other', 'toy'], set()))
+
+    def test_other_files_audit_nothing(self):
+        self.assertEqual(self._touched('docs/x.md', 'results/README.md'),
+                         ([], set()))
+
+
+if __name__ == '__main__':
+    unittest.main()

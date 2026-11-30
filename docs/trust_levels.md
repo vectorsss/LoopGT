@@ -1,0 +1,26 @@
+# Trust levels
+
+Every reported result carries exactly one level: that of the weakest
+component it depends on.
+
+| Level | Checked by | Trusts | Here |
+|---|---|---|---|
+| L1 | Lean kernel via `python -m loopgt audit`, standard axioms only (`propext`, `Classical.choice`, `Quot.sound`) | the Lean kernel and the frozen Setup | `lean/` |
+| L2 | another proof assistant (Isabelle/HOL, Coq, KeYmaera X) | that system's kernel | not set up |
+| L3 | Lean plus a human-approved literature axiom | the cited theorem and its transcription | `registry/` |
+| L4 | a frozen checker with exact or outward-rounded arithmetic, via `python -m loopgt verify` | the checker's implementation | `domains/<d>/checkers.py` |
+| L5 | floating point, sampling, local optimisation | nothing | `runs/` |
+
+Rules:
+
+*   An L5 observation is evidence. It is never reported as a theorem, and
+    the ledger refuses the statuses `verified`, `approved` and `accepted`
+    for it.
+*   A result that combines components takes the weakest level. A Lean
+    theorem that relies on a certified numerical bound is L4, not L1.
+*   Every level also trusts that the Setup matches the source. If the
+    Setup is wrong, every audit still passes. The trust level says nothing
+    about that. The *review level* does (`docs/review_modes.md`): `human`
+    if a person compared the Setup with the source, `agent` if only an
+    agent did. Report both: "L1, review level agent" is a machine-checked
+    proof about a specification no human has read.

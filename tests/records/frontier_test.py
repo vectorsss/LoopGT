@@ -1,0 +1,98 @@
+"""Tests for loopgt.records.frontier.
+
+The form of the open questions.
+"""
+
+import pathlib
+import unittest
+
+from loopgt.records import frontier
+
+_REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+
+def entry(question_id: str) -> str:
+    """Returns the parts of a question with an id."""
+    return ''.join(f'*   **{part}.** `{question_id}`\n' if part ==
+                   frontier.ID_PART else f'*   **{part}.** Text.\n'
+                   for part in frontier.PARTS)
+
+
+GOOD = (f'{frontier.FIRST_LINE}\n\n# Open questions on `toy`\n\nThe model.\n\n'
+        f'## The gap\n\n{entry("the_gap")}\n## Another gap\n\n'
+        f'{entry("another_gap")}\n## {frontier.PROPOSALS}\n\n*   None.\n')
+
+
+class FrontierTest(unittest.TestCase):
+    """What the form of the file requires, and which path it has."""
+
+    def test_good_file_has_no_problem(self):
+        self.assertEqual(frontier.problems(GOOD), [])
+
+    def test_formulas_are_checked(self):
+        self.assertEqual(
+            frontier.problems(GOOD.replace('Text.', 'Text $x_{i$.', 1)),
+            ['the formula "$x_{i$" has a missing "}"'])
+
+    def test_no_open_question_is_allowed(self):
+        self.assertEqual(
+            frontier.problems(f'{frontier.FIRST_LINE}\n\n## Proposals\n'), [])
+
+    def test_first_line_is_fixed(self):
+        for text in (f'\n{GOOD}', f'# Title\n{GOOD}', ''):
+            self.assertIn(f'the first line is not "{frontier.FIRST_LINE}"',
+                          frontier.problems(text))
+
+    def test_proposals_is_the_last_section(self):
+        expected = ['the last section is not "## Proposals"']
+        self.assertEqual(
+            frontier.problems(GOOD.replace('## Proposals', '### Proposals')),
+            expected)
+        self.assertEqual(
+            frontier.problems(f'{GOOD}\n## More\n\n{entry("more")}'), expected)
+
+    def test_question_needs_every_part(self):
+        text = GOOD.replace('*   **Upper bound.** Text.\n', '', 1)
+        self.assertEqual(frontier.problems(text),
+                         ['the question "The gap" lacks: Upper bound'])
+
+    def test_ids(self):
+        self.assertEqual(frontier.ids(GOOD), [('The gap', 'the_gap'),
+                                              ('Another gap', 'another_gap')])
+
+    def test_every_question_has_an_id_of_its_own(self):
+        for text, expected in (
+            (GOOD.replace('*   **Id.** `the_gap`\n',
+                          ''), 'the question "The gap" lacks: Id'),
+            (GOOD.replace('`the_gap`', '`The-Gap`'),
+             'the question "The gap" has the id `The-Gap`, which is not one'),
+            (GOOD.replace('`the_gap`', 'the_gap'),
+             'the question "The gap" has the id the_gap, which is not one'),
+            (GOOD.replace('`the_gap`',
+                          f'`{"a" * 41}`'), 'which is not one in backticks'),
+            (GOOD.replace('`another_gap`', '`the_gap`'),
+             'the questions "The gap" and "Another gap" have the same id'),
+        ):
+            with self.subTest(expected=expected):
+                found = frontier.problems(text)
+                self.assertEqual(len(found), 1, found)
+                self.assertIn(expected, found[0])
+
+    def test_path(self):
+        self.assertEqual(frontier.path('toy'), 'domains/toy/frontier.md')
+        self.assertTrue(frontier.is_frontier('domains/toy/frontier.md'))
+        for name in ('domains/frontier.md', 'domains/toy/x/frontier.md',
+                     'results/toy/frontier.md', 'domains/toy/findings.md'):
+            self.assertFalse(frontier.is_frontier(name), name)
+
+    def test_survey_prompt_shows_the_form_that_is_checked(self):
+        prompt = (_REPO_ROOT / 'agents' / 'prompts' /
+                  'survey.md').read_text(encoding='utf-8')
+        example = prompt.split('```markdown\n')[1].split('```')[0]
+        self.assertIn("`<the question's id>`", example)
+        example = example.replace("<the question's id>", 'an_id')
+        self.assertEqual(frontier.problems(example), [])
+
+
+if __name__ == '__main__':
+    unittest.main()

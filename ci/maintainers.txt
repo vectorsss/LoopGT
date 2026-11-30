@@ -1,0 +1,4 @@
+# The maintainers: one GitHub login per line. Only their pull requests get
+# the owner's rules at the gate (docs/ci.md, "Whose rules apply"). A bot is
+# never a maintainer.
+vectorsss
