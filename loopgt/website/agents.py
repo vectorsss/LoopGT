@@ -7,7 +7,8 @@ a number has a card, ``q/<number>.md``: the question in Markdown with every
 address absolute, so that one link is enough to start from.
 
 Only ``join.md`` instructs. The index and the cards are data, and each card
-says so. A question is a draft: agents wrote it and nobody reviewed it.
+says so. A question's review level is that of its challenge, the question
+stated in Lean, and ``draft`` while it has none (``models``).
 """
 
 from collections.abc import Callable
@@ -16,7 +17,6 @@ import posixpath
 import re
 from typing import Any
 
-from loopgt.core import seal
 from loopgt.records import frontier
 from loopgt.records import questions as questions_lib
 from loopgt.website import layout
@@ -88,6 +88,61 @@ def _why(page: layout.Page, model: models.Model,
     return field, value
 
 
+def _challenge(page: layout.Page, question: models.Question) -> dict | None:
+    """Returns the challenge of a question as data, or None without one."""
+    challenge = question.challenge
+    if challenge is None:
+        return None
+    return {
+        'unit':
+            challenge.unit,
+        'level':
+            challenge.level,
+        'kind':
+            challenge.kind or None,
+        'lean_file':
+            wording.file_url(page.corpus.head.hash, challenge.lean_file),
+        'namespace':
+            challenge.namespace,
+        'definitions':
+            list(challenge.definitions),
+        'sides': {
+            name: {
+                'predicate': side.predicate,
+                'type': side.value_type,
+                'baseline': side.baseline,
+            } for name, side in challenge.sides.items()
+        },
+    }
+
+
+def _challenge_lines(page: layout.Page, question: models.Question) -> list[str]:
+    """Returns the section of a card about the question's challenge."""
+    challenge = question.challenge
+    if challenge is None:
+        return []
+    file = wording.file_url(page.corpus.head.hash, challenge.lean_file)
+    lines = [
+        '', f'## {wording.CARD_CHALLENGE}', '',
+        wording.CARD_CHALLENGE_LEAD.format(file=file), ''
+    ]
+    if not challenge.definitions:
+        return lines + [wording.CARD_CHALLENGE_MALFORMED]
+    for name in challenge.definitions:
+        side = challenge.sides.get(name.rsplit('.', 1)[-1])
+        if side is None:
+            lines.append(
+                f'*   {wording.CARD_CHALLENGE_CONJECTURE.format(name=name)}')
+            continue
+        lines.append('*   ' + wording.CARD_CHALLENGE_BOUND.format(
+            name=name,
+            value_type=side.value_type,
+            side=wording.CARD_SIDES[name.rsplit('.', 1)[-1]],
+            predicate=side.predicate,
+            baseline=side.baseline))
+    return lines
+
+
 def _numbered(page: layout.Page) -> list[tuple[models.Model, models.Question]]:
     """Returns every question with a number, open or not, by number."""
     found = [(model, question)
@@ -149,7 +204,8 @@ def catalogue(page: layout.Page) -> str:
             'title': markdown.plain(question.title),
             'domain': model.name,
             'status': question.status,
-            'level': seal.DRAFT,
+            'level': question.level,
+            'challenge': _challenge(page, question),
             'model_level': model.level,
             'listed': question.record.get('listed'),
             'card': _address(layout.card_path(question.number)),
@@ -165,6 +221,13 @@ def catalogue(page: layout.Page) -> str:
     }
     return json.dumps(index, ensure_ascii=False, sort_keys=True,
                       indent=1) + '\n'
+
+
+def challenge_file(page: layout.Page, question: models.Question) -> str | None:
+    """Returns the address of a question's challenge, or None without one."""
+    if question.challenge is None:
+        return None
+    return wording.file_url(page.corpus.head.hash, question.challenge.lean_file)
 
 
 def _reason(page: layout.Page, question: models.Question, value: Any) -> str:
@@ -195,7 +258,9 @@ def card(page: layout.Page, model: models.Model,
     facts = (
         (wording.CARD_STATUS,
          wording.QUESTION_STATUS.get(question.status, question.status)),
-        (wording.CARD_LEVEL, wording.LEVELS[seal.DRAFT]),
+        (wording.CARD_LEVEL, wording.LEVELS[question.level]),
+        (wording.CARD_CHALLENGE, challenge_file(page, question) or
+         wording.CARD_CHALLENGE_NONE),
         (wording.CARD_ID, f'`{question.question_id}`'),
         (wording.CARD_LISTED, question.record.get('listed')),
         (wording.CARD_MODEL, f'`{model.name}`, {model.title}'),
@@ -219,6 +284,7 @@ def card(page: layout.Page, model: models.Model,
         for label in frontier.PARTS:
             if _key(label) in parts:
                 lines += ['', f'## {label}', '', parts[_key(label)]]
+        lines += _challenge_lines(page, question)
     else:
         field, value = _why(page, model, question)
         lines += [

@@ -72,6 +72,39 @@ Procedure (the order matters):
     *   as the last line, exactly one of `VERDICT: APPROVE` or
         `VERDICT: REVISE`.
 
+Challenges. If the unit under review is a challenge, `<domain>@<question>`
+(`docs/domain_packs.md`, "Challenges"), your task quotes the question and
+the unit is its JSON file and its Lean file. The Setup is already sealed or
+frozen; do not review it again. Instead:
+
+1.  Read the question first, and write down, in your run directory, what a
+    faithful statement must say: the quantity, over which instances, and,
+    for a bound, what a better lower or upper bound means.
+2.  For each baseline, open the source that the JSON file cites, before
+    you read the Lean file. Write down the bound it proves, its exact value
+    and its hypotheses.
+3.  Now read the two files. Check:
+    *   that `lower c`, `upper c` or `stmt` states the question, from the
+        Setup alone, through the predicate that the JSON file names, with
+        a value of the type it names;
+    *   that each baseline is the value your notes found, under the same
+        hypotheses; a value from anywhere else, or a source that does not
+        prove it, is a required change;
+    *   for a worst-case predicate, that `exceeds i b` gets weaker as `b`
+        decreases (`lean/LoopGT/Core.lean`);
+    *   that a solution cannot satisfy the definition trivially: a
+        condition that excludes every instance, or a quantity that is
+        constant;
+    *   that the file imports only the Setup, the Core and libraries.
+4.  Run `lake build LoopGT.Domains.<D>.Challenges.<Question>`.
+5.  Write the review to the file `seal.review_file` names,
+    `domains/<domain>/challenges/<question>_review_agent.md`, in the form
+    of step 7 above, with a table of the sides and the baselines (the
+    side, the value in the Lean file, the value in the source, the verdict)
+    in place of the tables of degenerate instances, checkers and source
+    records. Its required changes have the kind `statement` (the Lean file
+    or the JSON file) or `wording` (a citation or a docstring).
+
 Required changes:
 
 *   A required change is something an agent can do, and it says when it is

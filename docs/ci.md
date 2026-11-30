@@ -162,6 +162,8 @@ and which part a machine checks.
 | a result that the contributor's own review grades `KNOWN` is not submitted | a maintainer |
 | the review on record is a maintainer's | a maintainer, and `seal`, which needs that review run's record in `runs/` |
 | only a maintainer seals | the gate: `sealed.lock` is a protected path |
+| a challenge is drafted alone, as two new files, for an open question on a sealed or frozen Setup | the gate (above, "Result review") |
+| a drafted challenge is reviewed and sealed by the owner's pipeline | a maintainer, with `auto-challenge` |
 
 *   **The review.** The contribution carries the contributor's review,
     because *Result review* asks every result for one. It is kept as a
@@ -318,7 +320,9 @@ order of its commits is defined. It must not change a
 `domains/<d>/frontier.md` or a `domains/<d>/questions.json`: a claim does not
 edit the list of open questions it was chosen from. A survey changes those
 files alone, in a pull request of its own (`docs/agents.md`), which touches
-no result.
+no result. Nor does it change a challenge: a file in a
+`domains/<d>/challenges/` or a Lean file in a `Challenges/` directory
+(`ci/gate/challenge_drafts.py`).
 
 Any pull request that changes a `questions.json`, or a `frontier.md`, keeps
 the ids and numbers of the open questions, which links and citations use. It
@@ -334,6 +338,16 @@ those of one domain and nothing but its `frontier.md`, its `questions.json`
 and its record of runs: a survey, or a literature finding that retires one
 question as `known` (`agents/prompts/join.md`). The owner checks the
 citation of a literature finding at its source before merging it.
+
+Under the strict rules, a pull request that changes a challenge drafts one
+new challenge and does nothing else (`docs/domain_packs.md`, "Challenges"):
+it adds exactly its `domains/<d>/challenges/<question>.json` and its Lean
+file, which the base does not have, and no review. The JSON file has the
+form of `loopgt/core/challenges.py` and names a question that is open in
+the domain's register, the domain's Setup is sealed or frozen, and the
+Lean file opens the challenge's namespace. The draft stays a draft until
+the owner's pipeline, `auto-challenge`, reviews and seals it in a pull
+request of its own.
 
 A pull request under the strict rules that touches results carries one
 claim through all of its review rounds, at most five. Each round is two
@@ -436,8 +450,8 @@ result, one row each, and is generated from the packs and the records
 (`python -m loopgt status --write`). Every claim pull request
 would change it, so two open ones would conflict on it. Only the
 owner's tools therefore write it: `seal-claim` in its seal commit, and
-`auto-setup` when its seal changes a row. `ci/gate/results_index.py`, the last
-step of *Result review*:
+`auto-setup` and `auto-challenge` when their seal changes a row.
+`ci/gate/results_index.py`, the last step of *Result review*:
 
 1.  fails a pull request under the strict rules that changes
     `results/README.md`;

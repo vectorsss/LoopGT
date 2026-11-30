@@ -138,6 +138,66 @@ def write_claim(root: pathlib.Path,
     (lean / f'{camel_claim}.lean').write_text('def Stmt_claim : Prop := True\n')
 
 
+BASELINE = ('A. Smith, A bound, Journal of Bounds 2010, Theorem 1, '
+            'https://example.org/bound')
+
+
+def write_question(root: pathlib.Path,
+                   domain: str = 'toy',
+                   question: str = 'worst_ratio',
+                   status: str = 'open',
+                   number: int = 1) -> None:
+    """Adds a question to a domain's register."""
+    register = root / 'domains' / domain / 'questions.json'
+    found = json.loads(register.read_text()) if register.is_file() else {}
+    found[question] = {
+        'number': number,
+        'title': f'The question {question}',
+        'listed': '2026-11-30',
+        'status': status,
+    }
+    if status == 'known':
+        found[question]['source'] = BASELINE
+    register.write_text(json.dumps(found, indent=2) + '\n')
+
+
+def challenge_record(question: str = 'worst_ratio',
+                     kind: str = 'bound') -> dict:
+    """Returns a well-formed JSON record of a challenge."""
+    record = {'question': question, 'kind': kind}
+    if kind == 'bound':
+        record['lower'] = {
+            'predicate': 'RaisesLowerBound',
+            'type': 'Rat',
+            'baseline': BASELINE,
+        }
+    return record
+
+
+def write_challenge(root: pathlib.Path,
+                    domain: str = 'toy',
+                    question: str = 'worst_ratio',
+                    record: dict | None = None) -> list[str]:
+    """Writes a draft challenge: its JSON file and its Lean file.
+
+    Returns:
+        The two paths, from the root.
+    """
+    camel_domain = domain.capitalize()
+    camel = ''.join(part.capitalize() for part in question.split('_'))
+    json_file = f'domains/{domain}/challenges/{question}.json'
+    lean_file = f'{_LEAN_BASE}/{camel_domain}/Challenges/{camel}.lean'
+    (root / json_file).parent.mkdir(parents=True, exist_ok=True)
+    (root / json_file).write_text(
+        json.dumps(record or challenge_record(question), indent=2) + '\n')
+    (root / lean_file).parent.mkdir(parents=True, exist_ok=True)
+    (root / lean_file).write_text(
+        f'namespace LoopGT.{camel_domain}.Challenges.{camel}\n\n'
+        'def lower (c : Rat) : Prop := True\n\n'
+        f'end LoopGT.{camel_domain}.Challenges.{camel}\n')
+    return [json_file, lean_file]
+
+
 def source(**fields) -> dict:
     """Returns a complete source record of a result."""
     return {

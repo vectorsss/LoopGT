@@ -8,9 +8,12 @@ import tempfile
 import unittest
 
 from loopgt.core import certificates
+from loopgt.core import challenges
 from loopgt.core import domains
 from loopgt.records import scaffold
 from loopgt.records import sources
+from ci.gate import lean_lint
+from tests import fake_repo
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
@@ -135,6 +138,83 @@ class ScaffoldTest(unittest.TestCase):
                     scaffold.new_claim(self.root, 'opinion_poa', name)
         with self.assertRaises(domains.DomainError):
             scaffold.new_claim(self.root, 'no_such_domain', 'other')
+
+
+class ChallengeScaffoldTest(unittest.TestCase):
+    """Scaffolding the challenge of an open question."""
+
+    def setUp(self):
+        super().setUp()
+        # pylint: disable-next=consider-using-with
+        temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(temp_dir.cleanup)
+        self.root = pathlib.Path(temp_dir.name)
+        (self.root / 'lean').mkdir()
+        (self.root / 'lean' /
+         'LoopGT.lean').write_text('module\n\npublic import LoopGT.Core\n')
+        scaffold.new_domain(self.root, 'opinion_poa')
+        fake_repo.write_question(self.root, 'opinion_poa', 'worst_ratio')
+
+    def test_a_bound_has_both_sides_and_empty_baselines(self):
+        written = scaffold.new_challenge(self.root, 'opinion_poa',
+                                         'worst_ratio')
+        self.assertEqual(
+            [path.relative_to(self.root).as_posix() for path in written], [
+                'domains/opinion_poa/challenges/worst_ratio.json',
+                'lean/LoopGT/Domains/OpinionPoa/Challenges/WorstRatio.lean'
+            ])
+        with self.assertRaisesRegex(challenges.ChallengeError, 'baseline'):
+            challenges.load(self.root, 'opinion_poa', 'worst_ratio')
+        lean = written[1].read_text()
+        self.assertIn('public import LoopGT.Domains.OpinionPoa.Setup', lean)
+        self.assertIn('namespace LoopGT.OpinionPoa.Challenges.WorstRatio', lean)
+        self.assertIn('def lower (c : Rat) : Prop', lean)
+        self.assertIn('def upper (c : Rat) : Prop', lean)
+        self.assertNotIn('__', lean)
+        self.assertEqual(lean_lint.findings(lean), [])
+
+    def test_a_conjecture_defines_its_statement(self):
+        written = scaffold.new_challenge(self.root,
+                                         'opinion_poa',
+                                         'worst_ratio',
+                                         kind=challenges.CONJECTURE)
+        found = challenges.load(self.root, 'opinion_poa', 'worst_ratio')
+        self.assertEqual(found.kind, challenges.CONJECTURE)
+        lean = written[1].read_text()
+        self.assertIn('def stmt : Prop', lean)
+        self.assertNotIn('__', lean)
+        self.assertEqual(lean_lint.findings(lean), [])
+
+    def test_the_value_type_is_chosen(self):
+        written = scaffold.new_challenge(self.root,
+                                         'opinion_poa',
+                                         'worst_ratio',
+                                         value_type='Nat')
+        self.assertIn('def lower (c : Nat) : Prop', written[1].read_text())
+
+    def test_only_an_open_question_gets_a_challenge(self):
+        fake_repo.write_question(self.root,
+                                 'opinion_poa',
+                                 'settled',
+                                 status='known',
+                                 number=2)
+        for question in ('settled', 'unknown'):
+            with self.subTest(question=question):
+                with self.assertRaisesRegex(domains.DomainError, 'not an open'):
+                    scaffold.new_challenge(self.root, 'opinion_poa', question)
+
+    def test_refuses_an_existing_challenge_and_bad_choices(self):
+        scaffold.new_challenge(self.root, 'opinion_poa', 'worst_ratio')
+        with self.assertRaisesRegex(domains.DomainError, 'already exists'):
+            scaffold.new_challenge(self.root, 'opinion_poa', 'worst_ratio')
+        with self.assertRaisesRegex(domains.DomainError, 'not a kind'):
+            scaffold.new_challenge(self.root, 'opinion_poa', 'worst_ratio',
+                                   'theorem')
+        with self.assertRaisesRegex(domains.DomainError, 'not a type'):
+            scaffold.new_challenge(self.root,
+                                   'opinion_poa',
+                                   'worst_ratio',
+                                   value_type='Real')
 
 
 class DomainsTest(unittest.TestCase):

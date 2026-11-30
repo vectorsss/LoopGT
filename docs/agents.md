@@ -404,8 +404,8 @@ it (`loopgt/records/unit_runs.py`):
 }
 ```
 
-*   `round` is the claim's review round or the round of `auto-setup`; null
-    for a run that belongs to no round.
+*   `round` is the claim's review round or the round of `auto-setup` or
+    `auto-challenge`; null for a run that belongs to no round.
 *   `model_source` says where `model` comes from:
     *   `recorded`: the agent reported it (above, "Model, version and
         tokens");
@@ -428,6 +428,7 @@ The pipelines write it, without an LLM, from the run records:
 |---|---|---|
 | `auto-research` | the Researcher runs of the round, the interrupted runs they resumed, the runs they started and the Reviewer | the round's review commit |
 | `auto-setup` | every run, after each round | the revision commit |
+| `auto-challenge` | every run, after each round, in the domain's record | the draft commit |
 | `calibrate` | each Prover run that committed, and the runs it started | a commit of its own after the Provers' commits |
 | `auto-research --survey` | the survey's run and the runs it started | a commit of its own after the survey's commit |
 
@@ -712,7 +713,7 @@ headless runs of `agy` 1.5.18:
 
 ## Unattended pipelines
 
-Three commands chain runs without a human, a fourth finishes what one of
+Four commands chain runs without a human, a fifth finishes what one of
 them started, and `blind-review` starts a single run for a second opinion.
 Every agent in them runs headless at `auto` unless `--permission` or
 `LOOPGT_PERMISSION` says otherwise. Each prints progress lines on standard error
@@ -722,6 +723,7 @@ entry per candidate, and with `--survey` one object.
 | Command | Does | Commits |
 |---|---|---|
 | `auto-setup <d> --source <s>` | reviews, revises and seals a Setup; continues an existing pack from its review (`docs/review_modes.md`) | itself, with `--deliver commit` or more: the revision, with the record of runs, then the seal (with `results/README.md` if the seal changes a row), on a `seal/` branch |
+| `auto-challenge <d> <question>` | drafts, reviews and seals the challenge of an open question, on a sealed or frozen Setup; continues an existing draft from its review (`docs/review_modes.md`, "Challenge") | itself, with `--deliver commit` or more: the draft, with the domain's record of runs, then the seal (with `results/README.md` if the seal changes a row), on a `seal/` branch |
 | `auto-research <d>` | one round of `agents/prompts/research_loop.md`: a Researcher, then a Reviewer on its claim (below). `--candidates <n>`: after a final outcome below `SUBSTANTIVE`, a new candidate on a new branch, up to `n` (default 1). `--re-review <claim>`: first a new review of a claim judged under an earlier rubric (`docs/review_modes.md`). `--revise <claim> <review>`: first a revision of an unsealed claim by the required changes in a review file, whatever its last review says (`docs/review_modes.md`). `--survey`: no claim and no review, but a survey of the open questions (below) | on an `agent/` branch per candidate: the Researcher the research, then `auto-research` itself the review, with the record of runs; with `--survey`, the Researcher `frontier.md`, then `auto-research` the record of runs |
 | `blind-review <claim>` | one Reviewer on a claim, at one commit and without its earlier reviews (below) | nothing |
 | `calibrate [<d>...]` | one Prover per domain on the open `nonempty` and `calibration` targets, then a report in `runs/calibration_report.md` built from the audit and the run records | the Prover, on an `agent/` branch: one commit per proved target; then `calibrate` the record of runs |
@@ -746,13 +748,14 @@ the new branch is deleted and HEAD is back where it was. `calibrate` does the
 same for the Prover, as soon as a domain turns out to have an open target; if
 none has, it needs no backend and creates no branch.
 
-`--bot` makes every agent of `auto-setup`, `auto-research` and `calibrate`
-act as the bot. Who delivers depends on what is delivered:
+`--bot` makes every agent of `auto-setup`, `auto-challenge`,
+`auto-research` and `calibrate` act as the bot. Who delivers depends on what
+is delivered:
 
 | Command | With `--bot`, pushed and opened as |
 |---|---|
 | `auto-research`, `calibrate` | the bot: the agents' work goes to GitHub under the bot's name (below, "Delivery") |
-| `auto-setup` | you: its second commit is the seal, which changes a protected path |
+| `auto-setup`, `auto-challenge` | you: the second commit is the seal, which changes a protected path |
 | `seal-claim` | you, always; it has no `--bot` |
 
 ### Survey

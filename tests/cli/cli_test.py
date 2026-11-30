@@ -9,6 +9,7 @@ from unittest import mock
 
 from loopgt import cli
 from loopgt.pipelines import blind_review
+from loopgt.pipelines import challenge
 from loopgt.pipelines import interruption
 from loopgt.pipelines import research
 from loopgt.pipelines import research_outcome
@@ -200,6 +201,48 @@ class ReviseTest(fake_repo.TestCase):
             with self.assertRaises(SystemExit):
                 self._main('--revise', 'better_bound', 'review.md', *flags)
         self.rounds.assert_not_called()
+
+
+class ChallengeCommandsTest(fake_repo.TestCase):
+    """``new-challenge``, ``levels`` and ``auto-challenge``."""
+
+    def _main(self, *argv: str) -> tuple[int, str]:
+        output = io.StringIO()
+        with mock.patch.dict(os.environ, {'LOOPGT_ROOT': str(self.root)}), \
+                contextlib.redirect_stdout(output):
+            code = cli.main(list(argv))
+        return code, output.getvalue()
+
+    def test_new_challenge_and_levels(self):
+        fake_repo.write_domain(self.root)
+        fake_repo.write_question(self.root)
+        code, output = self._main('new-challenge', 'toy', 'worst_ratio',
+                                  '--kind', 'conjecture')
+        self.assertEqual(code, 0)
+        self.assertIn('wrote domains/toy/challenges/worst_ratio.json', output)
+        code, output = self._main('levels')
+        self.assertEqual(code, 0)
+        self.assertEqual(output.splitlines(),
+                         ['toy\tdraft', 'toy@worst_ratio\tdraft'])
+
+    def test_auto_challenge_passes_its_options_on(self):
+        outcome = challenge.ChallengeOutcome(sealed=True,
+                                             rounds=1,
+                                             run_ids=('r1', 'r2'))
+        with mock.patch.object(challenge,
+                               'auto_challenge',
+                               return_value=outcome) as auto:
+            code, output = self._main('auto-challenge', 'toy', 'worst_ratio',
+                                      '--kind', 'conjecture', '--max-rounds',
+                                      '2', '--deliver', 'pr')
+        self.assertEqual(code, 0)
+        self.assertTrue(json.loads(output)['sealed'])
+        auto.assert_called_once_with(
+            self.root.resolve(), 'toy', 'worst_ratio',
+            challenge.ChallengeOptions(max_rounds=2,
+                                       kind='conjecture',
+                                       permission=None,
+                                       deliver='pr'))
 
 
 class BlindReviewTest(fake_repo.TestCase):

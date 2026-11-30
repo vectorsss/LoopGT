@@ -37,6 +37,12 @@ A *unit* is what gets reviewed and protected as a whole.
     name is also the id of its result directory `results/<claim>/`. Its
     proof, in the folder `Claims/<Claim>/`, is not part of the unit: the
     audit checks it against the sealed statement.
+*   A **challenge** unit, named `<domain>@<question>`: one open question
+    stated in Lean, in `domains/<domain>/challenges/<question>.json` and
+    `lean/LoopGT/Domains/<Domain>/Challenges/<Question>.lean`
+    (`docs/domain_packs.md`, "Challenges"). A question's review level is
+    the level of its challenge, and `draft` while it has none; the site and
+    the index of the questions show it.
 
 Every unit is at one level:
 
@@ -48,8 +54,8 @@ Every unit is at one level:
 
 `python -m loopgt levels` lists them. A result takes the lowest
 level among its domain's Setup, its claim and every unit that the claim's
-statement file imports, at any depth: Setups and the statement files of other
-claims (`seal.result_level`). A module of the library that belongs to no
+statement file imports, at any depth: Setups, challenges and the statement
+files of other claims (`seal.result_level`). A module of the library that belongs to no
 unit, such as a shared lemma or a proof, counts as `draft`; the Core, which a
 human froze, and modules outside the library, such as Mathlib, do not lower
 it. For a claim, `levels` prints the level of its result, which the ledger
@@ -142,12 +148,14 @@ python -m loopgt seal <domain> --review-run <run id>
 2.  for a Setup, the manifest has a `nonempty` target (the assumptions are
     satisfiable, so theorems are not vacuous) and a `calibration` target (a
     known result is reproduced), and the checkers accept their valid
-    fixtures and reject their forged ones;
+    fixtures and reject their forged ones; for a claim or a challenge, the
+    domain's Setup is sealed or frozen, and a challenge's JSON file has its
+    form;
 3.  a completed run of the reviewing role recorded the hashes of the unit's
     files when it started, and the files still have those hashes, so the
     reviewer saw exactly the bytes being sealed;
 4.  the review file ends with `VERDICT: APPROVE`;
-5.  the domain's Lean module builds.
+5.  the domain's Lean module builds, and so does a challenge's module.
 
 Sealing fixes the *statements* of the `nonempty` and `calibration` targets.
 Their *proofs* come afterwards, from Provers, and the audit checks them.
@@ -176,6 +184,38 @@ only at a final verdict: `APPROVE`, whatever the grade, or the status
 `auto-research` prints a stall report (below) of the claim's rounds, read
 from the review commits on the branch, and adds it to the pull request
 description.
+
+### Challenge
+
+An open question becomes a challenge before anyone can solve it on machine
+checks alone (`docs/domain_packs.md`, "Challenges"). A challenge can be
+sealed only on a Setup that is itself sealed or frozen.
+
+```bash
+python -m loopgt auto-challenge <domain> <question> --deliver pr
+```
+
+works like `auto-setup`, on the unit `<domain>@<question>`, and continues a
+draft that exists, for example one that an outside pull request added
+(`agents/prompts/join.md`). Round by round:
+
+1.  The **Modeler** drafts the challenge, or answers a review or a failed
+    check. It takes each baseline from the literature and cites it with a
+    link, never from the question's bounds in `frontier.md`: otherwise the
+    question and the bound to beat would come from the same hand.
+2.  The challenge's JSON file must have its form.
+3.  The **Setup Reviewer** compares the challenge with the question, and
+    each baseline with the source it cites, in a fresh context, and ends
+    with a verdict. Its review is
+    `domains/<domain>/challenges/<question>_review_agent.md`.
+4.  On `APPROVE`, `seal` runs. On anything else, the objections go back to
+    the Modeler.
+
+With `--deliver commit` or more, a sealed challenge becomes two commits on
+a `seal/` branch: the draft, with the domain's record of runs, then the
+seal, with the index of the results, `results/README.md`, if the seal
+raises the level of a result whose statement imports the challenge. A human raises a challenge to `human` by reviewing its two files and
+freezing them.
 
 ### Stall reports
 

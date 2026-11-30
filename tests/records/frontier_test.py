@@ -60,6 +60,27 @@ class FrontierTest(unittest.TestCase):
         self.assertEqual(frontier.ids(GOOD), [('The gap', 'the_gap'),
                                               ('Another gap', 'another_gap')])
 
+    def test_question_part(self):
+        text = GOOD.replace(
+            '*   **Question.** Text.\n*   **Lower bound.** Text.\n'
+            '*   **Upper bound.** Text.\n*   **Our claims.** Text.\n'
+            '*   **Beyond the Setup.** Text.\n\n## Proposals',
+            '*   **Question.** How large is it?\n    Exactly.\n'
+            '*   **Lower bound.** 3/2.\n*   **Upper bound.** 2.\n'
+            '*   **Our claims.** None.\n*   **Beyond the Setup.** No.\n\n'
+            '## Proposals')
+        self.assertEqual(
+            frontier.question_part(text, 'another_gap', frontier.QUESTION_PART),
+            'How large is it?\nExactly.')
+        self.assertEqual(
+            frontier.question_part(text, 'another_gap', 'Lower bound'), '3/2.')
+        self.assertEqual(
+            frontier.question_part(text, 'the_gap', frontier.QUESTION_PART),
+            'Text.')
+        self.assertIsNone(
+            frontier.question_part(text, 'no_gap', frontier.QUESTION_PART))
+        self.assertIsNone(frontier.question_part(text, 'the_gap', 'Nothing'))
+
     def test_every_question_has_an_id_of_its_own(self):
         for text, expected in (
             (GOOD.replace('*   **Id.** `the_gap`\n',

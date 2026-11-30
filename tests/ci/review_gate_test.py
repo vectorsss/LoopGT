@@ -11,6 +11,7 @@ from loopgt.records import frontier
 from loopgt.records import questions
 from ci.gate import maintainers
 from ci.gate import review_gate
+from tests import fake_repo
 from tests import git_fixture
 from tests.records import frontier_test
 
@@ -373,6 +374,129 @@ class OpenQuestionsTest(_GateTestCase):
             report = self._check(strict)
             self.assertEqual(report.problems, [])
             self.assertIn('This pull request touches no result.', report.notes)
+
+
+_CHALLENGE_JSON = 'domains/toy/challenges/worst_ratio.json'
+_CHALLENGE_LEAN = 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.lean'
+_CHALLENGE_NAMESPACE = 'LoopGT.Toy.Challenges.WorstRatio'
+
+
+def _challenge(question: str = 'worst_ratio',
+               record: dict | None = None,
+               namespace: str | None = None) -> dict[str, str]:
+    camel = ''.join(part.capitalize() for part in question.split('_'))
+    namespace = namespace or f'LoopGT.Toy.Challenges.{camel}'
+    return {
+        f'domains/toy/challenges/{question}.json':
+            json.dumps(record or fake_repo.challenge_record(question)) + '\n',
+        f'lean/LoopGT/Domains/Toy/Challenges/{camel}.lean':
+            f'namespace {namespace}\n\ndef lower (c : Rat) : Prop := True\n'
+            f'\nend {namespace}\n',
+    }
+
+
+class ChallengeDraftTest(_GateTestCase):
+    """Under the strict rules, a challenge is drafted alone."""
+
+    def setUp(self):
+        super().setUp()
+        register = {
+            question: {
+                'number': number,
+                'title': question,
+                'listed': '2026-11-30',
+                'status': status,
+                **({
+                    'source': fake_repo.BASELINE
+                } if status == 'known' else {})
+            } for number, (question,
+                          status) in enumerate((('worst_ratio', 'open'),
+                                                ('second_one', 'open'),
+                                                ('settled', 'known')), 1)
+        }
+        self.write({
+            'lean/LoopGT/Domains/Toy/Setup.lean': 'def setup := 1\n',
+            'lean/LoopGT/Domains/Toy/Statements.lean': 'def s := 1\n',
+            _REGISTER: json.dumps(register),
+            freeze.LIST_NAME: 'domains/toy/domain.json\n'
+                              'lean/LoopGT/Domains/Toy/Setup.lean\n'
+                              'lean/LoopGT/Domains/Toy/Statements.lean\n',
+        })
+        self.lock()
+        self.base = self.commit({})
+
+    def test_a_new_challenge_alone_passes(self):
+        self.commit(_challenge())
+        report = self._check(strict=True)
+        self.assertEqual(report.problems, [])
+
+    def test_a_maintainer_is_not_bound_by_the_strict_rule(self):
+        self.commit({**_challenge(), 'docs/x.md': 'x\n'})
+        self.assertEqual(self._check().problems, [])
+
+    def test_another_file_fails(self):
+        self.commit({**_challenge(), 'docs/x.md': 'x\n'})
+        self._assert_problem(self._check(strict=True),
+                             'docs/x.md: a pull request that drafts')
+
+    def test_a_review_fails(self):
+        review = 'domains/toy/challenges/worst_ratio_review_agent.md'
+        self.commit({**_challenge(), review: 'VERDICT: APPROVE\n'})
+        self._assert_problem(self._check(strict=True), '_review_agent.md')
+
+    def test_two_challenges_fail(self):
+        self.commit({**_challenge(), **_challenge('second_one')})
+        self._assert_problem(self._check(strict=True), 'exactly one new')
+
+    def test_a_lean_file_alone_fails(self):
+        self.commit({_CHALLENGE_LEAN: _challenge()[_CHALLENGE_LEAN]})
+        self._assert_problem(self._check(strict=True), 'exactly one new')
+
+    def test_a_missing_lean_file_fails(self):
+        self.commit({_CHALLENGE_JSON: _challenge()[_CHALLENGE_JSON]})
+        self._assert_problem(self._check(strict=True), 'is missing')
+
+    def test_changing_a_challenge_of_the_base_fails(self):
+        self.base = self.commit(_challenge())
+        files = _challenge()
+        files[_CHALLENGE_LEAN] += '-- changed\n'
+        self.commit(files)
+        self._assert_problem(self._check(strict=True), 'exists at the base')
+
+    def test_a_malformed_challenge_fails(self):
+        record = fake_repo.challenge_record()
+        record['lower']['predicate'] = 'Tighter'
+        self.commit(_challenge(record=record))
+        self._assert_problem(self._check(strict=True), 'predicate')
+
+    def test_a_question_that_is_not_open_fails(self):
+        self.commit(_challenge('settled'))
+        self._assert_problem(self._check(strict=True), 'not an open question')
+        self.base = self.commit({}, 'reset')
+        self.commit(_challenge('nowhere'))
+        self._assert_problem(self._check(strict=True), 'not an open question')
+
+    def test_a_draft_setup_fails(self):
+        self.base = self.commit({freeze.LIST_NAME: ''})
+        self.lock()
+        self.base = self.commit({})
+        self.commit(_challenge())
+        self._assert_problem(self._check(strict=True),
+                             'Setup of toy is a draft')
+
+    def test_the_lean_file_opens_the_challenges_namespace(self):
+        self.commit(_challenge(namespace='LoopGT.Toy.Elsewhere'))
+        self._assert_problem(self._check(strict=True),
+                             f'namespace {_CHALLENGE_NAMESPACE}')
+
+    def test_a_claim_that_changes_a_challenge_fails(self):
+        self.commit({**_research(), **_challenge()})
+        self.commit(_reviewed())
+        for strict in (False, True):
+            with self.subTest(strict=strict):
+                self._assert_problem(
+                    self._check(strict), f'{_CHALLENGE_JSON}: a pull request '
+                    'that touches a result must not change a challenge')
 
 
 class StrictRulesTest(_GateTestCase):

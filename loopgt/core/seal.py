@@ -10,7 +10,10 @@ A *unit* is a set of files that is reviewed and made immutable as a whole:
 * a **claim** unit, named ``<domain>:<claim>``: one research statement, in
   ``domains/<domain>/claims/<claim>.json`` and
   ``lean/.../<Domain>/Claims/<Claim>.lean``. The claim name is also the id
-  of its result directory ``results/<claim>/``.
+  of its result directory ``results/<claim>/``;
+* a **challenge** unit, named ``<domain>@<question>``: one open question
+  stated in Lean, in ``domains/<domain>/challenges/<question>.json`` and
+  ``lean/.../<Domain>/Challenges/<Question>.lean`` (``challenges``).
 
 Review levels
 =============
@@ -24,12 +27,12 @@ unit can raise it:
     human   listed in ``FROZEN`` and locked by a human
 
 A result takes the lowest level among its domain's Setup, its claim and
-every unit that the claim's statement file imports, at any depth: Setups and
-the statement files of other claims (``result_level``). A module of the
-library that belongs to no unit counts as a draft; the Core and modules
-outside the library, such as Mathlib, do not lower it. The ledger, ``levels``
-and the site show that level, and the ledger refuses ``accepted`` below
-``human``, so results of the two kinds are never mixed
+every unit that the claim's statement file imports, at any depth: Setups,
+challenges and the statement files of other claims (``result_level``). A
+module of the library that belongs to no unit counts as a draft; the Core and
+modules outside the library, such as Mathlib, do not lower it. The ledger,
+``levels`` and the site show that level, and the ledger refuses ``accepted``
+below ``human``, so results of the two kinds are never mixed
 (``docs/review_modes.md``).
 
 What a seal guarantees
@@ -40,12 +43,14 @@ What a seal guarantees
 1.  The unit is a draft and all its files exist.
 2.  For a Setup: the manifest has a non-emptiness target and a calibration
     target, and the checkers pass their valid and forged fixtures. For a
-    claim: its domain's Setup is already sealed or frozen.
+    claim or a challenge: its domain's Setup is already sealed or frozen,
+    and a challenge's JSON file has the form of ``challenges``.
 3.  A completed run of the reviewing role recorded the hashes of the unit's
     files when it started, and the files still have exactly those hashes.
     The reviewer therefore saw the bytes that are being sealed.
 4.  The review file ends with ``VERDICT: APPROVE``.
-5.  The domain's Lean module builds (unless skipped explicitly).
+5.  The domain's Lean module builds, and so does a challenge's own module
+    (unless skipped explicitly).
 
 After that, the unit's files are protected like frozen files: every run
 treats them as read-only and is voided if they change, and every audit
@@ -64,6 +69,7 @@ import pathlib
 import re
 
 from loopgt.core import certificates
+from loopgt.core import challenges
 from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import lean_audit
@@ -71,6 +77,7 @@ from loopgt.core import paths
 
 SETUP = 'setup'
 CLAIM = 'claim'
+CHALLENGE = 'challenge'
 
 DRAFT = 'draft'
 AGENT = 'agent'
@@ -87,6 +94,8 @@ SETUP_REVIEWER_ROLE = 'setup_reviewer'
 CLAIM_REVIEWER_ROLE = 'reviewer'
 SETUP_REVIEW_FILE = 'setup_review_agent.md'
 CLAIM_REVIEW_FILE = 'review.md'
+# Next to the challenge's JSON file: ``<question>_review_agent.md``.
+CHALLENGE_REVIEW_SUFFIX = '_review_agent.md'
 
 _VERDICT_PREFIX = 'VERDICT:'
 APPROVE = 'APPROVE'
@@ -105,28 +114,31 @@ class Unit:
     """A review unit.
 
     Attributes:
-        name: ``<domain>`` or ``<domain>:<claim>``.
-        kind: ``setup`` or ``claim``.
+        name: ``<domain>``, ``<domain>:<claim>`` or ``<domain>@<question>``.
+        kind: ``setup``, ``claim`` or ``challenge``.
         domain: The domain pack the unit belongs to.
-        claim: The claim name, or None for a setup unit.
+        claim: The claim name, or None for a setup or challenge unit.
+        question: The question's id, for a challenge unit; otherwise None.
     """
     name: str
     kind: str
     domain: str
     claim: str | None = None
+    question: str | None = None
 
     @property
     def reviewer_role(self) -> str:
         """The role whose approval the unit needs."""
-        return SETUP_REVIEWER_ROLE if self.kind == SETUP else (
-            CLAIM_REVIEWER_ROLE)
+        return CLAIM_REVIEWER_ROLE if self.kind == CLAIM else (
+            SETUP_REVIEWER_ROLE)
 
 
 def parse_unit(name: str) -> Unit:
     """Parses a unit name.
 
     Args:
-        name: ``<domain>`` or ``<domain>:<claim>``, both in snake_case.
+        name: ``<domain>``, ``<domain>:<claim>`` or ``<domain>@<question>``,
+            all in snake_case.
 
     Returns:
         The unit.
@@ -134,11 +146,18 @@ def parse_unit(name: str) -> Unit:
     Raises:
         SealError: If the name is malformed.
     """
+    malformed = SealError(f'"{name}" is not a unit name: use <domain>, '
+                          '<domain>:<claim> or <domain>@<question>')
+    if '@' in name:
+        domain, _, question = name.partition('@')
+        if not domains.is_valid_name(domain) or (
+                not challenges.is_valid_question(question)):
+            raise malformed
+        return Unit(name=name, kind=CHALLENGE, domain=domain, question=question)
     domain, _, claim = name.partition(':')
     if not domains.is_valid_name(domain) or (':' in name and
                                              not domains.is_valid_name(claim)):
-        raise SealError(
-            f'"{name}" is not a unit name: use <domain> or <domain>:<claim>')
+        raise malformed
     if claim:
         return Unit(name=name, kind=CLAIM, domain=domain, claim=claim)
     return Unit(name=name, kind=SETUP, domain=domain)
@@ -173,6 +192,11 @@ def required_files(root: pathlib.Path, unit: Unit) -> list[str]:
             f'{pack}/{domains.MANIFEST_NAME}',
             f'{domain.lean_dir}/Setup.lean',
             f'{domain.lean_dir}/Statements.lean',
+        ]
+    if unit.kind == CHALLENGE:
+        return [
+            challenges.json_file(unit.domain, unit.question),
+            challenges.lean_file(domain, unit.question),
         ]
     return [
         f'{pack}/{domains.CLAIMS_DIR}/{unit.claim}.json',
@@ -229,7 +253,8 @@ def level(root: pathlib.Path, unit_name: str) -> str:
 
     Args:
         root: Repository root.
-        unit_name: ``<domain>`` or ``<domain>:<claim>``.
+        unit_name: ``<domain>``, ``<domain>:<claim>`` or
+            ``<domain>@<question>``.
 
     Returns:
         ``human`` if every file of the unit is frozen and locked, ``agent``
@@ -293,11 +318,16 @@ def module_imports(path: pathlib.Path) -> list[str]:
 
 
 def _lean_units(root: pathlib.Path) -> dict[str, str]:
-    """Maps the Lean file of every Setup and claim unit to the unit."""
+    """Maps the Lean file of every unit to the unit."""
     units = {}
     for name in domains.list_names(root):
-        claims = domains.claim_ids(root / paths.DOMAINS_DIR / name)
-        for unit_name in [name, *(f'{name}:{claim}' for claim in claims)]:
+        pack = root / paths.DOMAINS_DIR / name
+        unit_names = [
+            name, *(f'{name}:{claim}' for claim in domains.claim_ids(pack)),
+            *(f'{name}@{question}' for question in challenges.ids(pack)
+              if challenges.is_valid_question(question))
+        ]
+        for unit_name in unit_names:
             try:
                 files = required_files(root, parse_unit(unit_name))
             except domains.DomainError:
@@ -316,8 +346,8 @@ def statement_levels(root: pathlib.Path, domain: str,
     claim of the domain, of that claim and of everything that its statement
     file imports, at any depth:
 
-    * a module of a Setup or of another claim's statement file counts with
-      the level of its unit;
+    * a module of a Setup, of a challenge or of another claim's statement
+      file counts with the level of its unit;
     * any other module of the library (``LoopGT``), such as a proof,
       a shared lemma or the library's root, belongs to no unit and counts as
       a draft, and so does a module whose file is missing;
@@ -380,6 +410,9 @@ def review_file(unit: Unit) -> str:
     """Returns where the reviewing role writes its review, from the root."""
     if unit.kind == SETUP:
         return f'{paths.DOMAINS_DIR}/{unit.domain}/{SETUP_REVIEW_FILE}'
+    if unit.kind == CHALLENGE:
+        return (f'{paths.DOMAINS_DIR}/{unit.domain}/{challenges.DIR}/'
+                f'{unit.question}{CHALLENGE_REVIEW_SUFFIX}')
     return f'{paths.RESULTS_DIR}/{unit.claim}/{CLAIM_REVIEW_FILE}'
 
 
@@ -445,16 +478,20 @@ def _check_setup(root: pathlib.Path, unit: Unit) -> None:
 
 def _check_build(root: pathlib.Path, unit: Unit,
                  runner: lean_audit.Runner) -> None:
-    module = domains.load(root, unit.domain).lean_module
-    try:
-        returncode, output = runner(['lake', 'build', module], root)
-    except lean_audit.LeanNotFoundError as error:
-        raise SealError(
-            f'{error} Pass --skip-build to seal without building; the audit '
-            'will still build before it accepts any proof') from error
-    if returncode != 0:
-        raise SealError(f'{unit.name}: `lake build {module}` failed:\n' +
-                        output[-_LOG_TAIL:])
+    domain = domains.load(root, unit.domain)
+    modules = [domain.lean_module]
+    if unit.kind == CHALLENGE:
+        modules.append(challenges.module(domain, unit.question))
+    for module in modules:
+        try:
+            returncode, output = runner(['lake', 'build', module], root)
+        except lean_audit.LeanNotFoundError as error:
+            raise SealError(
+                f'{error} Pass --skip-build to seal without building; the '
+                'audit will still build before it accepts any proof') from error
+        if returncode != 0:
+            raise SealError(f'{unit.name}: `lake build {module}` failed:\n' +
+                            output[-_LOG_TAIL:])
 
 
 def _require_sealable(root: pathlib.Path, unit: Unit) -> None:
@@ -470,10 +507,16 @@ def _require_sealable(root: pathlib.Path, unit: Unit) -> None:
         raise SealError(f'{unit.name}: missing files: {", ".join(missing)}')
     if unit.kind == SETUP:
         _check_setup(root, unit)
-    elif level(root, unit.domain) == DRAFT:
+        return
+    if level(root, unit.domain) == DRAFT:
         raise SealError(
             f'{unit.name}: the Setup of "{unit.domain}" is still a draft. '
             'Seal or freeze the Setup first')
+    if unit.kind == CHALLENGE:
+        try:
+            challenges.load(root, unit.domain, unit.question)
+        except challenges.ChallengeError as error:
+            raise SealError(f'{unit.name}: {error}') from error
 
 
 def _write_units(root: pathlib.Path, units: dict[str, dict]) -> None:
@@ -498,10 +541,12 @@ def seal(root: pathlib.Path,
 
     Args:
         root: Repository root.
-        unit_name: ``<domain>`` or ``<domain>:<claim>``.
+        unit_name: ``<domain>``, ``<domain>:<claim>`` or
+            ``<domain>@<question>``.
         review_run: Id of the completed run in which the reviewing role
             reviewed this unit.
-        skip_build: Do not require the domain's Lean module to build.
+        skip_build: Do not require the domain's Lean module, or a
+            challenge's module, to build.
         runner: Command runner for the build; tests replace it with a fake.
 
     Returns:

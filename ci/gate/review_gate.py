@@ -42,7 +42,8 @@ order of its commits is well defined. It must not change a domain's open
 questions, ``domains/<d>/frontier.md``, or their register,
 ``domains/<d>/questions.json``: a claim does not edit the list it was chosen
 from, and only a survey writes those files, in a pull request of its own
-(``loopgt.pipelines.survey``).
+(``loopgt.pipelines.survey``). Nor does it change a challenge
+(``challenge_drafts``).
 
 Any pull request that changes a register keeps every id and number it held:
 it may add questions, change titles and retire questions, and the ids and
@@ -51,7 +52,9 @@ numbers stay unique across all domains (``questions``). Every question of a
 listed. Under the strict rules, such a pull request changes nothing but one
 domain's ``frontier.md``, its register and its record of runs: a survey, or
 a literature finding that retires a question as ``known``
-(``agents/prompts/join.md``).
+(``agents/prompts/join.md``). Under the strict rules, a pull request that
+changes challenges drafts one new challenge and nothing else
+(``challenge_drafts``).
 
 A pull request under the strict rules, which is every one that does not come
 from a maintainer (``maintainers``), and that touches results carries a claim
@@ -100,6 +103,7 @@ from loopgt.records import questions
 from loopgt.records import scaffold
 from loopgt.records import sources
 from loopgt.records import unit_runs
+from ci.gate import challenge_drafts
 from ci.gate import maintainers
 from ci.gate import source_records
 from ci import git
@@ -540,7 +544,8 @@ def _check_final(root: pathlib.Path, result_id: str, report: Report) -> None:
 
 
 def _check_frontier(changed: Sequence[str], report: Report) -> None:
-    """A pull request that touches results leaves the open questions alone."""
+    """A pull request that touches results leaves the open questions and
+    the challenges alone."""
     for path in changed:
         if frontier.is_frontier(path) or questions.is_register(path):
             report.problems.append(
@@ -548,6 +553,11 @@ def _check_frontier(changed: Sequence[str], report: Report) -> None:
                 'change a domain\'s open questions. Only a survey writes '
                 'them, in a pull request of its own (auto-research --survey, '
                 'docs/agents.md)')
+        elif challenge_drafts.belongs_to_challenges(path):
+            report.problems.append(
+                f'{path}: a pull request that touches a result must not '
+                'change a challenge. A challenge is drafted in a pull request '
+                'of its own (docs/domain_packs.md, "Challenges")')
 
 
 def _check_questions(root: pathlib.Path, base: str, changed: Sequence[str],
@@ -666,6 +676,8 @@ def check(root: pathlib.Path,
         report.notes.append('This pull request touches no result.')
         if strict:
             _check_strict_questions(changed, report)
+            report.problems.extend(
+                challenge_drafts.check_strict(root, base, changed))
         _check_seals(root, base, touched, report)
         return report
     _check_frontier(changed, report)

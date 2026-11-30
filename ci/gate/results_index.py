@@ -3,8 +3,8 @@
 The index lists every result, one row each (``ledger``, "The index"). Every
 claim pull request would change it, and two open ones would then conflict
 on it. So only the owner's tools write it: ``seal-claim`` in its seal
-commit, ``auto-setup`` when its seal changes a row, and
-``status --write``. Two rules keep it that way:
+commit, ``auto-setup`` and ``auto-challenge`` when their seal changes a row,
+and ``status --write``. Two rules keep it that way:
 
 1.  A pull request under the strict rules (``maintainers``) fails if it
     changes the index.

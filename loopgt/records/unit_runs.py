@@ -27,8 +27,8 @@ of its own in the repository, ``results/<id>/runs.json`` and
 
 The fields come from the run's record (``run_record.RunRecord``):
 
-* ``round``: the review round of a claim, the round of ``auto-setup``, or
-  null where a run belongs to no round.
+* ``round``: the review round of a claim, the round of ``auto-setup`` or
+  ``auto-challenge``, or null where a run belongs to no round.
 * ``model`` and ``model_source``, one of ``MODEL_SOURCES``:
 
   * ``recorded``: the model that the agent reported (``agent_reports``);
@@ -56,7 +56,8 @@ The pipelines, without an LLM, from the run records:
 * a research round: in its review commit, the Researcher runs of the round
   (with the interrupted runs it resumed), the runs they started, and the
   Reviewer (``claim_review``);
-* ``auto-setup``: every run, after each round, in ``domains/<d>/``;
+* ``auto-setup`` and ``auto-challenge``: every run, after each round, in
+  ``domains/<d>/``;
 * ``calibrate`` and ``auto-research --survey``: the runs whose work they
   deliver, in a commit of their own after the agents' commits;
 * ``record-runs``, run by the operator, never by an agent: the runs of work

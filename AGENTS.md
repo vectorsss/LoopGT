@@ -71,7 +71,11 @@ See `docs/agents.md` for backends, models and endpoints.
     (`python -m loopgt new-claim <d> <id>`,
     `docs/domain_packs.md`). It counts only after the Reviewer approved it
     and it was frozen by a human or sealed (`docs/review_modes.md`). Until
-    then it is a draft.
+    then it is a draft. An open question stated in Lean is a challenge
+    unit of its own (`domains/<d>/challenges/<question>.json` and
+    `Challenges/<Question>.lean`, `python -m loopgt new-challenge`), drafted
+    by the Modeler and sealed only by the owner's pipeline,
+    `auto-challenge`.
 5.  No new `axiom`, no `native_decide`, no `sorry` in a submitted result.
     Published theorems you want to rely on go through `registry/` (human
     approval).
@@ -97,10 +101,12 @@ python -m loopgt audit <domain>                            # Lean audit (L1/L3)
 python -m loopgt status                                    # validate and list the ledger
 python -m loopgt new-domain <name>                         # scaffold a domain pack
 python -m loopgt new-claim <d> <id>                        # scaffold a claim and its proof
+python -m loopgt new-challenge <d> <question>              # scaffold the challenge of a question
 python -m loopgt backends                                  # list agent backends
 python -m loopgt run --role <role> ...                     # start a role in a new process
-python -m loopgt levels                                    # review level of each Setup and claim
+python -m loopgt levels                                    # review level of each unit
 python -m loopgt auto-setup <d> ...                        # unattended Setup review and seal
+python -m loopgt auto-challenge <d> <question>             # unattended challenge review and seal
 python -m loopgt calibrate [<d>...]                        # unattended calibration
 python -m loopgt auto-research <d>                         # unattended research rounds
 python -m loopgt blind-review <id>                         # second review, not recorded
@@ -109,7 +115,7 @@ python -m loopgt redeliver <branch>                        # rebase onto main, a
 python -m loopgt record-runs <unit> <run>...               # record runs made by hand
 ```
 
-The last seven start agents, seal, force-push or record runs, so the
+The last eight start agents, seal, force-push or record runs, so the
 operator runs them, never an agent from inside its run (`docs/agents.md`).
 
 Lean: run every `lake` command at the repository root, for example
