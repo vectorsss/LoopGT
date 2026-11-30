@@ -109,7 +109,8 @@ no longer lists, set its `status` and say why, in the record of its id:
 
 *   `"answered"`, with `"answered_by"`: the id of the result on `main` that
     answers it;
-*   `"known"`, with `"source"`: the citation that settles it;
+*   `"known"`, with `"source"`: the citation that settles it, with a link:
+    a DOI, an arXiv id or a web address;
 *   `"superseded"`, with `"superseded_by"`: the list of the ids that replace
     it;
 *   `"withdrawn"`, with `"reason"`.

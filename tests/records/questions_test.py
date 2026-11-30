@@ -30,12 +30,25 @@ _REGISTER = {'the_gap': _record(1), 'another_gap': _record(2)}
 class FormTest(unittest.TestCase):
     """What a register holds."""
 
+    def test_a_known_question_names_where_to_read_the_source(self):
+        for source in ('B. Hao, A title, https://example.org/paper.pdf',
+                       'A title, doi:10.1287/moor.1080.0340',
+                       'A title, arXiv:2301.01234v2', 'A title, 2301.01234'):
+            register = {'a': _record(1, questions.KNOWN, source=source)}
+            self.assertEqual(questions.problems(register), [], source)
+        for source in ('A title, Theorem 1.2', 'A title (2023), 10.5',
+                       'A title, section 2023.12'):
+            register = {'a': _record(1, questions.KNOWN, source=source)}
+            self.assertEqual(len(questions.problems(register)), 1, source)
+
     def test_good_register(self):
         retired = {
             'old':
                 _record(3, questions.ANSWERED, answered_by='a_result'),
             'older':
-                _record(4, questions.KNOWN, source='A paper, Theorem 1'),
+                _record(4,
+                        questions.KNOWN,
+                        source='A paper, Theorem 1, doi:10.1000/xyz.1'),
             'oldest':
                 _record(5, questions.SUPERSEDED, superseded_by=['the_gap']),
             'gone':
@@ -75,6 +88,9 @@ class FormTest(unittest.TestCase):
             ({
                 'a': _record(1, questions.ANSWERED)
             }, 'needs "answered_by"'),
+            ({
+                'a': _record(1, questions.KNOWN, source='A paper, Theorem 1')
+            }, 'needs a "source" with a link'),
             ({
                 'a': _record(1, questions.SUPERSEDED, superseded_by=['x'])
             }, 'a list of ids in the register'),

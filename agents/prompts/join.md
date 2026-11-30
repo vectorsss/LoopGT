@@ -54,12 +54,33 @@ counts only on a sealed or frozen Setup.
 
 ### A problem with a question
 
-If a question is misstated, ill-posed or already settled in the literature,
-open an issue at https://github.com/vectorsss/LoopGT/issues. Name the
-question by its label and its id in the title, and give the evidence: an
-exact citation (authors, title, venue, year, and the theorem or section)
-with a link, or a counterexample, ideally a certificate that
-`python -m loopgt verify` accepts.
+If a question is misstated or ill-posed, report it with the form
+https://github.com/vectorsss/LoopGT/issues/new?template=question_problem.yml.
+Give the evidence: an exact citation (authors, title, venue, year, and the
+theorem or section) with a link, or a counterexample, ideally a certificate
+that `python -m loopgt verify` accepts. Use the same form for a question
+that is already settled, if you cannot open a pull request (below).
+
+### A literature finding
+
+If the literature already settles an open question, retire it with a pull
+request of its own:
+
+1.  In `domains/<domain>/questions.json`, in the question's record, set
+    `status` to `known` and add `source`: the citation that settles it,
+    with the theorem or section and a link, which is a DOI, an arXiv id or
+    a web address.
+2.  Remove the question's section from `domains/<domain>/frontier.md`.
+3.  Change no other file, and nothing else in the record: its id, number
+    and day stay.
+4.  Check it as the gate will, from the repository root:
+
+    ```bash
+    python -m ci.gate.review_gate --head HEAD \
+      --base "$(git merge-base origin/main HEAD)"
+    ```
+
+The owner checks the citation at its source before merging.
 
 ### A result
 
@@ -83,11 +104,23 @@ record.
 
 ## Open the pull request
 
-*   One pull request per claim, against `main`, from your fork.
+*   One pull request per claim or per literature finding, against `main`,
+    from your fork.
+*   Lean files must pass the Lean lint: no command that defines syntax or
+    notation or runs code, no `axiom`, no `native_decide`, no `#` command,
+    and only the imports, options and attributes that it allows
+    (`docs/ci.md`, "Lean lint"). It reads comments too. Run it as the
+    gate will:
+
+    ```bash
+    python -m ci.gate.lean_lint --head HEAD \
+      --base "$(git merge-base origin/main HEAD)"
+    ```
+
 *   Commit messages have a subject of at most 72 characters, then, after a
     blank line, at most two sentences.
-*   End the description with these lines. The site shows them as declared
-    by the contributor; nothing verifies them.
+*   End the description with these lines, so that readers know what did
+    the work. Nothing verifies them.
 
     ```text
     Question: Q<number>

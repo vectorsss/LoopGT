@@ -15,9 +15,10 @@ The register maps each id to a record:
 *   ``listed``: the day it was listed, ``YYYY-MM-DD``;
 *   ``status``: ``open`` while ``frontier.md`` lists the question, or why it
     left the list: ``answered`` by a result (``answered_by``, a result id),
-    ``known`` from the literature (``source``, a citation), ``superseded`` by
-    other questions (``superseded_by``, a list of ids), or ``withdrawn``
-    (``reason``).
+    ``known`` from the literature (``source``, a citation with a link: a
+    DOI, an arXiv id or a web address, so that a reader can check it at its
+    source), ``superseded`` by other questions (``superseded_by``, a list of
+    ids), or ``withdrawn`` (``reason``).
 
 A survey's agent retires the questions that it drops, by setting their
 status; the survey pipeline then registers the new ones (``update``). Who
@@ -52,6 +53,11 @@ PREFIX = 'Q'
 
 _FIELDS = ('number', 'title', 'listed', 'status')
 _DAY = re.compile(r'\d{4}-\d{2}-\d{2}')
+# Where the text of a source can be found: a web address, a DOI or an arXiv
+# id, in the form of ``sources.py``.
+_LINK = re.compile(
+    r'https?://\S|(?<![\w.])10\.\d{4,9}/\S|'
+    r'(?<![\w.])(?:arXiv:\s*)?\d{4}\.\d{4,5}(?:v\d+)?(?![\w.])', re.I)
 
 
 class QuestionsError(ValueError):
@@ -173,6 +179,11 @@ def _status_problems(record: dict, known: Collection[str]) -> list[str]:
         return []
     if not isinstance(value, str) or not value.strip():
         return [f'the status "{status}" needs "{field}"']
+    if status == KNOWN and not _LINK.search(value):
+        return [
+            f'the status "{status}" needs a "{field}" with a link: a DOI, an '
+            'arXiv id or a web address'
+        ]
     return []
 
 

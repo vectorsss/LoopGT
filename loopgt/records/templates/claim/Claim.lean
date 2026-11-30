@@ -10,7 +10,7 @@ What the claim says, in one paragraph, and the strongest known baseline with its
 Definitions and the statement only. The proof is `__THEOREM__` in `__CAMEL__/Proof.lean`, which
 this file never imports. Import nothing that a later change could alter: the Setup, the Core,
 libraries. Everything lives in the claim's namespace, so that no other claim shares a name. A
-definition there cannot be used with dot notation on a Setup type: write `IsFoo G`, not
+definition there cannot be called with a dot on a Setup type: write `IsFoo G`, not
 `G.IsFoo`.
 -/
 

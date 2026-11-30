@@ -149,8 +149,8 @@ class GateWorkflowTest(unittest.TestCase):
         calls = re.findall(r'python -m ci\.gate\.(\w+) (.+?)(?:\n\n|\n +- |\Z)',
                            text, re.S)
         self.assertEqual(sorted(name for name, _ in calls), [
-            'commit_messages', 'protected', 'results_index', 'review_gate',
-            'run_records', 'source_records'
+            'commit_messages', 'lean_lint', 'protected', 'results_index',
+            'review_gate', 'run_records', 'source_records'
         ])
         for name, arguments in calls:
             self.assertIn('--branch "${BRANCH}"', arguments, name)

@@ -84,7 +84,7 @@ private and not affected, but making it public requires allowing
 
 | Job | What it checks |
 |---|---|
-| Protected files | `freeze check` on the pull request's files; `freeze check --ref origin/main`, reported as a warning; then `ci/gate/protected.py` lists the protected paths the pull request changes and fails under the strict rules (below) if there are any; then `ci/gate/commit_messages.py` checks the commit messages (below) |
+| Protected files | `freeze check` on the pull request's files; `freeze check --ref origin/main`, reported as a warning; then `ci/gate/protected.py` lists the protected paths the pull request changes and fails under the strict rules (below) if there are any; then `ci/gate/commit_messages.py` checks the commit messages (below); then `ci/gate/lean_lint.py` reads the Lean files (below, "Lean lint"), even if a step before it failed |
 | Result review | `status`; then `ci/gate/review_gate.py` (below); then `ci/gate/source_records.py`, `ci/gate/run_records.py` and `ci/gate/results_index.py` (below), even if a step before them failed |
 
 ### `nightly.yml`
@@ -250,6 +250,36 @@ A failing pull request is fixed by rewording its commits and pushing the
 branch again; an agent's branch is delivered with `redeliver`
 (`docs/agents.md`).
 
+## Lean lint
+
+Building Lean code runs it: a Lean file can run code while it is
+elaborated, change how the files after it are read, or switch off the
+kernel's check. `ci.yml` builds a pull request on a runner whose token can
+only read, but the audit's verdict comes from that runner too.
+`ci/gate/lean_lint.py` therefore reads every `.lean` file that a pull
+request adds or changes, as text, in the gate, which builds nothing. Under
+the strict rules it fails a file that holds:
+
+*   a command that defines syntax or notation or runs code while a file is
+    elaborated (`macro`, `elab`, `syntax`, `notation`, `infix`, `run_cmd`,
+    `initialize`, `simproc` and their relatives, `meta`, and every command
+    named `register_...` or `declare_...`), unsafe or external code
+    (`unsafe`, `extern`, `implemented_by`), `native_decide` and what it
+    rests on, `sorryAx`, or `axiom` (`AGENTS.md`, rule 5);
+*   a command that starts with `#`, such as `#eval` or `#print`;
+*   an import outside Mathlib, LoopGT, GameTheory, Batteries and Aesop;
+*   an option of `set_option` other than `maxHeartbeats`, `maxRecDepth`,
+    `synthInstance.maxHeartbeats`, `synthInstance.maxSize`, `autoImplicit`,
+    `relaxedAutoImplicit`, `linter.*` and `pp.*`;
+*   an attribute outside a short list (`simp`, `ext`, `instance`,
+    `reducible`, `norm_cast`, `gcongr`, `aesop` and a few more, as
+    `ATTRIBUTES` lists), in `@[...]` or `attribute [...]`.
+
+It reads the text as it is, comments and strings included, because Lean's
+comments nest and its strings have escapes: removing them could hide code
+from the check. A comment that names a banned word has to be reworded.
+Under the owner's rules the findings are only reported.
+
 ## Result review
 
 `ci/gate/review_gate.py`, for every result a pull request touches (anything
@@ -296,7 +326,14 @@ may add questions above the largest number, change titles and retire open
 questions; it never removes a question, changes its id, number or day, or
 opens it again. Ids and numbers stay unique across all domains, every
 question of a `frontier.md` is open in its register, and every open one is
-listed (`loopgt/records/questions.py`).
+listed (`loopgt/records/questions.py`). A question retired as `known` names
+its source with a link: a DOI, an arXiv id or a web address.
+
+Under the strict rules, a pull request that changes open questions changes
+those of one domain and nothing but its `frontier.md`, its `questions.json`
+and its record of runs: a survey, or a literature finding that retires one
+question as `known` (`agents/prompts/join.md`). The owner checks the
+citation of a literature finding at its source before merging it.
 
 A pull request under the strict rules that touches results carries one
 claim through all of its review rounds, at most five. Each round is two
@@ -519,7 +556,9 @@ What each tier means for the mechanism above:
 *   **That the runs in `result.json` happened.** The ledger checks that
     they are consistent (above); `runs/` is not committed.
 *   **Environment manipulation in Lean.** The audit trusts the `lake build`
-    environment and `#print axioms`. leanprover/comparator would replace
+    environment and `#print axioms`. The Lean lint (above) keeps the
+    commands that could change them out of pull requests under the strict
+    rules, but it reads words, not Lean. leanprover/comparator would replace
     the per-target check in `ci/lean/audit_domains.sh`: build as now, then
     replay each target's proof in comparator's sandbox, and report the same
     statuses to `ci/lean/audit_gate.py`.

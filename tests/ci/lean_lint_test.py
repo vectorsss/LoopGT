@@ -1,0 +1,156 @@
+"""Tests for ci.gate.lean_lint: what a strict pull request may write in Lean."""
+
+import contextlib
+import io
+import unittest
+from unittest import mock
+
+from ci.gate import lean_lint
+from ci.gate import maintainers
+from tests import git_fixture
+
+_CLAIM = 'lean/LoopGT/Domains/Toy/Claims/BetterBound/Proof.lean'
+_PROOFS = 'lean/LoopGT/Domains/Toy/Proofs.lean'
+_OLD = 'lean/LoopGT/Domains/Toy/Old.lean'
+_GOOD = '''\
+module
+
+public import Mathlib
+public import LoopGT.Domains.Toy.Claims.BetterBound
+
+/-!
+# The proof
+
+It uses `Finset.sum_le_sum` and nothing else. See #[1, 2] for arrays.
+-/
+
+@[expose] public section
+
+namespace LoopGT.Toy.BetterBound
+
+attribute [local instance] Classical.propDecidable
+
+set_option maxHeartbeats 400000 in
+@[simp, aesop safe (rule_sets := [Foo])]
+theorem helper' (n : Nat) : n ≤ n + 1 := by
+  set_option linter.unusedVariables false in
+  omega
+
+theorem betterBound : Stmt_betterBound := fun n _ => by omega
+
+end LoopGT.Toy.BetterBound
+'''
+
+
+class FindingsTest(unittest.TestCase):
+    """What the lint finds in one file."""
+
+    def test_a_good_proof_passes(self):
+        self.assertEqual(lean_lint.findings(_GOOD), [])
+
+    def test_every_banned_word_is_found(self):
+        for word in (*lean_lint.BANNED, 'register_simp_attr',
+                     'declare_syntax_cat'):
+            with self.subTest(word=word):
+                found = lean_lint.findings(
+                    f'theorem a : True := by\n  {word}\n')
+                self.assertEqual(found, [f'line 2: "{word}"'])
+
+    def test_a_name_that_contains_a_banned_word_passes(self):
+        text = ('theorem axioms_ok : True := trivial\n'
+                'theorem macro\' : True := trivial\n'
+                'def elaborate := 1\ndef nativeLike := 2\n')
+        self.assertEqual(lean_lint.findings(text), [])
+
+    def test_a_banned_word_in_a_comment_is_found(self):
+        found = lean_lint.findings('/- We use no axiom. -/\n')
+        self.assertEqual(found, ['line 1: "axiom"'])
+
+    def test_commands_that_start_with_a_hash_are_found(self):
+        for command in ('#eval', '#print', '#check', '#exit', '#guard_msgs'):
+            with self.subTest(command=command):
+                found = lean_lint.findings(f'{command} foo\n')
+                self.assertEqual(found, [f'line 1: the command "{command}"'])
+
+    def test_imports_outside_the_libraries_are_found(self):
+        for module in ('Lake', 'Lean.Elab.Command', 'Init.Prelude'):
+            with self.subTest(module=module):
+                found = lean_lint.findings(
+                    f'module\n\npublic import\n  {module}\n')
+                self.assertEqual(len(found), 1)
+                self.assertIn(f'an import of "{module}"', found[0])
+
+    def test_options_outside_the_list_are_found(self):
+        found = lean_lint.findings('set_option debug.skipKernelTC true in\n'
+                                   'set_option maxRecDepth 2000 in\n'
+                                   'set_option pp.all true in\n')
+        self.assertEqual(found, ['line 1: the option "debug.skipKernelTC"'])
+
+    def test_attributes_outside_the_list_are_found(self):
+        for text in ('@[init] def a := 1\n',
+                     '@[simp, aesop safe (rule_sets := [Foo]), init]\n',
+                     'attribute [local simp, -ext, init] foo\n',
+                     'attribute\n  [scoped init] foo\n'):
+            with self.subTest(text=text):
+                self.assertEqual(lean_lint.findings(text),
+                                 ['line 1: the attribute "init"'])
+
+    def test_sorry_passes(self):
+        self.assertEqual(lean_lint.findings('theorem a : True := sorry\n'), [])
+
+
+class CheckTest(git_fixture.GitTestCase):
+    """The lint over the Lean files of a pull request."""
+
+    def setUp(self):
+        super().setUp()
+        self.base = self.commit({
+            _PROOFS: 'theorem a : True := sorry\n',
+            _OLD: 'axiom x : False\n'
+        })
+        patcher = mock.patch.object(maintainers,
+                                    'load',
+                                    return_value=frozenset({'owner'}))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _main(self, branch: str, author: str = 'owner') -> tuple[int, str]:
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = lean_lint.main([
+                '--root',
+                str(self.root), '--base', self.base, '--head', 'HEAD',
+                '--branch', branch, '--author', author
+            ])
+        return code, output.getvalue()
+
+    def test_only_changed_lean_files_are_read(self):
+        self.commit({
+            _CLAIM: _GOOD.replace('by omega\n\nend', 'by native_decide\n\nend'),
+            'notes.md': 'axiom\n',
+            _OLD: None,
+        })
+        found = lean_lint.check(self.root, self.base, 'HEAD')
+        self.assertEqual(list(found), [_CLAIM])
+        self.assertEqual(found[_CLAIM], ['line 24: "native_decide"'])
+
+    def test_a_finding_fails_only_under_the_strict_rules(self):
+        self.commit({_CLAIM: '#eval 1\n'})
+        for branch, author, expected in (('agent/x', 'owner', 1),
+                                         ('work', 'someone', 1), ('work',
+                                                                  'owner', 0)):
+            with self.subTest(branch=branch, author=author):
+                code, output = self._main(branch, author)
+                self.assertEqual(code, expected, output)
+                self.assertIn(_CLAIM, output)
+                self.assertEqual('FAIL' in output, bool(expected))
+
+    def test_a_clean_pull_request_passes(self):
+        self.commit({_CLAIM: _GOOD})
+        code, output = self._main('agent/x')
+        self.assertEqual(code, 0, output)
+        self.assertIn('No Lean file holds', output)
+
+
+if __name__ == '__main__':
+    unittest.main()

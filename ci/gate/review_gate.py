@@ -48,7 +48,10 @@ Any pull request that changes a register keeps every id and number it held:
 it may add questions, change titles and retire questions, and the ids and
 numbers stay unique across all domains (``questions``). Every question of a
 ``frontier.md`` it changes must be open in the register, and every open one
-listed.
+listed. Under the strict rules, such a pull request changes nothing but one
+domain's ``frontier.md``, its register and its record of runs: a survey, or
+a literature finding that retires a question as ``known``
+(``agents/prompts/join.md``).
 
 A pull request under the strict rules, which is every one that does not come
 from a maintainer (``maintainers``), and that touches results carries a claim
@@ -96,6 +99,7 @@ from loopgt.records import ledger
 from loopgt.records import questions
 from loopgt.records import scaffold
 from loopgt.records import sources
+from loopgt.records import unit_runs
 from ci.gate import maintainers
 from ci.gate import source_records
 from ci import git
@@ -578,6 +582,34 @@ def _check_questions(root: pathlib.Path, base: str, changed: Sequence[str],
     report.problems.extend(questions.collisions(registers))
 
 
+def _check_strict_questions(changed: Sequence[str], report: Report) -> None:
+    """Under the strict rules, open questions change in a pull request of their
+    own."""
+    domains_changed = sorted({
+        path.split('/')[1]
+        for path in changed
+        if frontier.is_frontier(path) or questions.is_register(path)
+    })
+    if not domains_changed:
+        return
+    if len(domains_changed) > 1:
+        report.problems.append(
+            'a pull request that changes open questions changes those of one '
+            f'domain, not of {", ".join(domains_changed)}')
+        return
+    domain = domains_changed[0]
+    allowed = {
+        frontier.path(domain),
+        questions.path(domain),
+        f'{paths.DOMAINS_DIR}/{domain}/{unit_runs.FILE_NAME}',
+    }
+    for path in sorted(set(changed) - allowed):
+        report.problems.append(
+            f'{path}: a pull request that changes the open questions of '
+            f'{domain} changes nothing but {frontier.path(domain)}, '
+            f'{questions.path(domain)} and its record of runs')
+
+
 def _sealed_units(text: bytes | None) -> dict[str, dict]:
     if text is None:
         return {}
@@ -632,6 +664,8 @@ def check(root: pathlib.Path,
     _check_questions(root, base, changed, report)
     if not touched:
         report.notes.append('This pull request touches no result.')
+        if strict:
+            _check_strict_questions(changed, report)
         _check_seals(root, base, touched, report)
         return report
     _check_frontier(changed, report)
