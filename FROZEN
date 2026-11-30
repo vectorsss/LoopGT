@@ -10,6 +10,9 @@ lakefile.toml
 lake-manifest.json
 lean-toolchain
 registry/literature_axioms.json
+# The Lean files of the registry's axioms: the audit accepts an approved
+# axiom only from a frozen file.
+lean/LoopGT/Registry/
 
 # Human-owned judgement.
 agents/prompts/review_rubric.md

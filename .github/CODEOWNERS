@@ -17,6 +17,7 @@
 /lake-manifest.json                          @vectorsss
 /loopgt/core/                                @vectorsss
 /registry/literature_axioms.json             @vectorsss
+/lean/LoopGT/Registry/                       @vectorsss
 /agents/prompts/review_rubric.md             @vectorsss
 /agents/review_examples/negative_examples.md @vectorsss
 /agents/review_examples/positive_examples.md @vectorsss

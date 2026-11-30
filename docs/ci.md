@@ -556,8 +556,9 @@ What each tier means for the mechanism above:
 *   **That the runs in `result.json` happened.** The ledger checks that
     they are consistent (above); `runs/` is not committed.
 *   **Environment manipulation in Lean.** The audit trusts the `lake build`
-    environment and `#print axioms`. The Lean lint (above) keeps the
-    commands that could change them out of pull requests under the strict
+    environment: its check reads the built modules without replaying them
+    in the kernel (`docs/verification.md`). The Lean lint (above) keeps the
+    commands that could forge them out of pull requests under the strict
     rules, but it reads words, not Lean. leanprover/comparator would replace
     the per-target check in `ci/lean/audit_domains.sh`: build as now, then
     replay each target's proof in comparator's sandbox, and report the same
