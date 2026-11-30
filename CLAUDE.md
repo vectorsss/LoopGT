@@ -8,8 +8,8 @@ rules and commands, shared with every other coding agent.
 What is specific to Claude Code:
 
 *   **Subagents.** `bash agents/claude-code/install.sh` installs the
-    subagents `modeler`, `explorer`, `prover`, `reviewer` and
-    `setup-reviewer` into
+    subagents `modeler`, `explorer`, `prover`, `reviewer`,
+    `setup-reviewer` and `solver` into
     `.claude/agents/`. Each is a thin wrapper around the matching file in
     `agents/roles/`.
 *   **Hook.** The same script installs a PreToolUse hook that blocks

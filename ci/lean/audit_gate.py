@@ -9,13 +9,18 @@ and optionally for its base. The gate fails on:
 *   a target with status ``forbidden_axioms``, ``statement_mismatch`` or
     ``build_failed``, or with an unknown status;
 *   a target that is ``proved`` at the base and is not ``proved``, or is no
-    longer audited at all, in the revision under test.
+    longer audited at all, in the revision under test;
+*   a solution (``loopgt.core.solutions``) that the revision touches, as
+    the diff from ``--base`` to ``--head`` in the repository at ``--root``
+    says, whose theorem is not ``proved``: a solution is checked by the
+    audit alone, so it is complete when it is submitted.
 
-``sorry`` is accepted: open targets are expected.
+``sorry`` is accepted otherwise: open targets are expected.
 
 Usage::
 
     python -m ci.lean.audit_gate --head-dir H [--base-dir B] [--summary FILE]
+      [--root R --base B --head H]
 """
 
 import argparse
@@ -25,6 +30,9 @@ import pathlib
 import sys
 
 from loopgt.core import lean_audit
+from ci import git
+from ci.gate import review_gate
+from ci.gate import solution_rules
 
 FAILING = frozenset({
     lean_audit.FORBIDDEN_AXIOMS,
@@ -63,17 +71,53 @@ def load(directory: pathlib.Path) -> tuple[Statuses, list[str]]:
     return statuses, problems
 
 
-def compare(head: Statuses, base: Statuses) -> list[str]:
+def solutions_touched(root: pathlib.Path, base: str,
+                      head: str) -> dict[str, set[str]]:
+    """Returns the theorems of the solutions that a diff touches, by domain.
+
+    A solution is touched if the diff changes its claim, its records or a
+    file of its proof's folder.
+
+    Args:
+        root: A work tree of the repository; git reads the revisions.
+        base: The revision the diff starts from.
+        head: The revision under test.
+    """
+    claim_lean = review_gate.claim_lean_files(root, (base, head))
+    touched = {
+        review_gate.result_of(path, claim_lean)
+        for path in git.changed_between(root, base, head)
+    }
+    found: dict[str, set[str]] = {}
+    for result_id in sorted(touched - {None}):
+        solution = solution_rules.solution_at(root, head, result_id)
+        if solution is not None:
+            domain, claim = solution
+            found.setdefault(domain, set()).add(str(claim.get('theorem')))
+    return found
+
+
+def compare(head: Statuses,
+            base: Statuses,
+            required: dict[str, set[str]] | None = None) -> list[str]:
     """Applies the rules of the module docstring.
 
     Args:
         head: Statuses of the revision under test.
         base: Statuses of its base; empty if there is none.
+        required: The theorems of the touched solutions, by domain, which
+            must be ``proved``.
 
     Returns:
         One message per violation.
     """
     problems = []
+    for domain, theorems in sorted((required or {}).items()):
+        for theorem in sorted(theorems):
+            status = head.get(domain, {}).get(theorem, 'not audited')
+            if status != lean_audit.PROVED:
+                problems.append(f'{domain}: {theorem}: a solution is proved '
+                                f'when it is submitted, but it is {status}')
     for domain, targets in sorted(head.items()):
         for theorem, status in sorted(targets.items()):
             name = f'{domain}: {theorem or "(build)"}'
@@ -113,7 +157,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument('--base-dir')
     parser.add_argument('--summary',
                         help='Markdown file to append the table to')
+    parser.add_argument('--root', help='the tree under test, a git work tree')
+    parser.add_argument('--base', help='with --root: the base revision')
+    parser.add_argument('--head', help='with --root: the revision under test')
     args = parser.parse_args(argv)
+    if bool(args.root) != bool(args.base and args.head):
+        parser.error('--root, --base and --head go together')
     head, problems = load(pathlib.Path(args.head_dir))
     base: Statuses = {}
     if args.base_dir:
@@ -123,7 +172,14 @@ def main(argv: Sequence[str] | None = None) -> int:
                   'domain are not checked')
     if not head and not problems:
         problems.append('no audit output found')
-    problems += compare(head, base)
+    required = {}
+    if args.root:
+        try:
+            required = solutions_touched(pathlib.Path(args.root), args.base,
+                                         args.head)
+        except git.GitError as error:
+            problems.append(f'the touched solutions cannot be found: {error}')
+    problems += compare(head, base, required)
     table = render(head, base)
     print(table)
     if args.summary:

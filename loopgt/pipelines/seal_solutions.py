@@ -1,0 +1,295 @@
+"""Sealing solutions after their merge, without a review and without an LLM.
+
+A solution (``loopgt.core.solutions``) is generated from a sealed or frozen
+challenge, so its statement needs no review: only its proof needs checking,
+and the audit checks it. An agent pull request may not change
+``sealed.lock``, so a solution reaches ``main`` with the status
+``candidate``, and ``seal_solutions`` runs after the merge, outside any agent
+run:
+
+1.  It finds every solution on HEAD that is still a draft, has the status
+    ``candidate`` and solves a sealed or frozen challenge.
+2.  It checks out HEAD again into a fresh work tree, which shares only the
+    built Lean packages of the repository, and runs Lean there with an
+    environment that holds no credentials (``sandbox_environment``). A
+    proof's code that runs while Lean builds it then finds neither the
+    owner's tokens in its environment nor a build output of the owner's
+    work tree to change.
+3.  For each solution, ``seal.seal_derived`` checks its files against the
+    template, audits its proof in that work tree and seals it.
+4.  It sets each sealed solution ``verified``, and regenerates the index of
+    the results, ``results/README.md``.
+5.  With delivery, it commits ``sealed.lock``, the records and the index as
+    one commit on a ``seal/`` branch, for the owner to merge.
+
+A solution that does not hold stays a draft and ``candidate``; the outcome
+says why.
+"""
+
+from collections.abc import Callable, Iterator, Mapping
+import contextlib
+import dataclasses
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import tempfile
+
+from loopgt.core import domains
+from loopgt.core import freeze
+from loopgt.core import lean_audit
+from loopgt.core import paths
+from loopgt.core import seal
+from loopgt.core import solutions
+from loopgt.pipelines import delivery
+from loopgt.pipelines import pipeline
+from loopgt.records import ledger
+
+# What the environment of the audit keeps: what finds the programs and the
+# toolchain, and nothing that could hold a credential.
+SANDBOX_KEEP = ('PATH', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TZ')
+_TIMEOUT_SECONDS = 3600
+_LAKE_PACKAGES = '.lake/packages'
+
+# A factory of runners: given the environment, returns a runner for Lean.
+RunnerFactory = Callable[[Mapping[str, str]], lean_audit.Runner]
+
+
+@dataclasses.dataclass(frozen=True)
+class SealSolutionsOutcome:
+    """What ``seal_solutions`` did.
+
+    Attributes:
+        sealed: The solutions it sealed, as claim units.
+        failed: Each solution it could not seal, with the reason.
+        skipped: Each draft solution it left alone, with the reason.
+        delivered: What delivery did.
+    """
+    sealed: tuple[str, ...] = ()
+    failed: dict[str, str] = dataclasses.field(default_factory=dict)
+    skipped: dict[str, str] = dataclasses.field(default_factory=dict)
+    delivered: delivery.Delivered = delivery.Delivered()
+
+
+def sandbox_environment(
+        environ: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Returns the environment of Lean in the fresh work tree.
+
+    It keeps ``SANDBOX_KEEP`` and points ``HOME`` at an empty directory, so
+    that nothing of the owner's home is found through it. ``ELAN_HOME`` names
+    the toolchains, which elan otherwise looks for in the home.
+
+    Args:
+        environ: The environment to start from. Defaults to ``os.environ``.
+    """
+    environ = os.environ if environ is None else environ
+    found = {key: environ[key] for key in SANDBOX_KEEP if key in environ}
+    found['ELAN_HOME'] = environ.get('ELAN_HOME') or str(
+        pathlib.Path(environ.get('HOME', str(pathlib.Path.home()))) / '.elan')
+    found['HOME'] = tempfile.mkdtemp(prefix='loopgt-home-')
+    return found
+
+
+def subprocess_runner(env: Mapping[str, str]) -> lean_audit.Runner:
+    """Returns a runner of Lean that runs with exactly ``env``."""
+
+    def run(command, cwd):
+        try:
+            completed = subprocess.run(command,
+                                       cwd=cwd,
+                                       env=dict(env),
+                                       capture_output=True,
+                                       text=True,
+                                       timeout=_TIMEOUT_SECONDS,
+                                       check=False)
+        except FileNotFoundError as error:
+            raise lean_audit.LeanNotFoundError(
+                f'`{command[0]}` not found. Install Lean with elan: '
+                'https://lean-lang.org/install/') from error
+        return completed.returncode, completed.stdout + completed.stderr
+
+    return run
+
+
+def _candidates(root: pathlib.Path, skipped: dict[str, str],
+                log: pipeline.Log) -> list[solutions.Solution]:
+    """Returns the solutions of step 1 of the module docstring.
+
+    Args:
+        root: Repository root.
+        skipped: Receives each draft solution it leaves alone, with why.
+        log: Receives a line per solution it leaves alone.
+    """
+    found = []
+    for domain in domains.list_names(root):
+        pack = root / paths.DOMAINS_DIR / domain
+        for claim in domains.claim_ids(pack):
+            unit = f'{domain}:{claim}'
+            try:
+                solution = solutions.load(root, domain, claim)
+            except solutions.SolutionError as error:
+                skipped[unit] = str(error)
+                continue
+            if solution is None or seal.level(root, unit) != seal.DRAFT:
+                continue
+            record = _read_record(root, claim)
+            if record.get('status') != 'candidate':
+                skipped[unit] = f'its status is {record.get("status")}'
+            elif seal.level(root, solution.challenge) == seal.DRAFT:
+                skipped[unit] = f'the challenge {solution.challenge} is a draft'
+            else:
+                found.append(solution)
+    for unit, reason in skipped.items():
+        log(f'{unit}: skipped, {reason}')
+    return found
+
+
+def _record_path(root: pathlib.Path, claim: str) -> pathlib.Path:
+    return root / paths.RESULTS_DIR / claim / ledger.RECORD_NAME
+
+
+def _read_record(root: pathlib.Path, claim: str) -> dict:
+    try:
+        found = json.loads(_record_path(root, claim).read_text('utf-8'))
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+@contextlib.contextmanager
+def _fresh_tree(root: pathlib.Path,
+                repository: delivery.Repository) -> Iterator[pathlib.Path]:
+    """Checks HEAD out into a fresh work tree that shares the Lean packages.
+
+    Yields:
+        The work tree, which is removed afterwards.
+    """
+    parent = pathlib.Path(tempfile.mkdtemp(prefix='loopgt-solutions-'))
+    tree = parent / 'tree'
+    try:
+        repository.git('worktree', 'add', '--detach', str(tree), 'HEAD')
+        packages = root / _LAKE_PACKAGES
+        if packages.is_dir():
+            (tree / '.lake').mkdir(parents=True, exist_ok=True)
+            (tree / _LAKE_PACKAGES).symlink_to(packages,
+                                               target_is_directory=True)
+        yield tree
+    finally:
+        if tree.exists():
+            repository.git('worktree', 'remove', '--force', str(tree))
+        shutil.rmtree(parent, ignore_errors=True)
+
+
+@contextlib.contextmanager
+def _sandbox(environ: Mapping[str, str] | None) -> Iterator[dict[str, str]]:
+    """Yields ``sandbox_environment``, and removes its home afterwards."""
+    env = sandbox_environment(environ)
+    try:
+        yield env
+    finally:
+        shutil.rmtree(env['HOME'], ignore_errors=True)
+
+
+def _seal_each(
+        root: pathlib.Path, found: list[solutions.Solution],
+        runner: lean_audit.Runner, tree: pathlib.Path,
+        log: pipeline.Log) -> tuple[list[solutions.Solution], dict[str, str]]:
+    """Seals each solution that holds and sets it ``verified``.
+
+    Returns:
+        The sealed solutions, and why each other one was not sealed.
+    """
+    sealed, failed = [], {}
+    for solution in found:
+        try:
+            seal.seal_derived(root,
+                              solution.unit,
+                              runner=runner,
+                              audit_root=tree)
+        except (seal.SealError, domains.DomainError) as error:
+            failed[solution.unit] = str(error)
+            log(f'{solution.unit}: not sealed: {error}')
+            continue
+        record = _read_record(root, solution.claim)
+        record['status'] = 'verified'
+        _record_path(root, solution.claim).write_text(
+            json.dumps(record, indent=2, ensure_ascii=False) + '\n',
+            encoding='utf-8')
+        sealed.append(solution)
+        log(f'{solution.unit}: sealed, status verified')
+    return sealed, failed
+
+
+def seal_solutions(
+        root: pathlib.Path,
+        deliver: str = delivery.NONE,
+        runner_factory: RunnerFactory = subprocess_runner,
+        git_runner: delivery.Runner = delivery.run_subprocess,
+        environ: Mapping[str, str] | None = None,
+        log: pipeline.Log = pipeline.log_to_stderr) -> SealSolutionsOutcome:
+    """Seals the merged solutions that hold (module docstring).
+
+    Args:
+        root: Repository root, a clean work tree.
+        deliver: One of ``delivery.LEVELS``.
+        runner_factory: Returns the runner of Lean for an environment;
+            tests replace it.
+        git_runner: Replaces git and gh in tests.
+        environ: The environment that the sandbox starts from. Defaults to
+            ``os.environ``.
+        log: Receives progress lines.
+
+    Returns:
+        The outcome.
+
+    Raises:
+        PipelineError: If the work tree is not clean or HEAD cannot take a
+            seal.
+        delivery.DeliveryError: If a git or gh command fails.
+    """
+    repository = delivery.Repository(root, git_runner)
+    if not repository.is_clean():
+        raise pipeline.PipelineError(
+            'the work tree is not clean: seal-solutions audits HEAD, so '
+            'commit or stash your changes first')
+    pipeline.check_seal_branch(root, deliver, git_runner)
+    skipped: dict[str, str] = {}
+    found = _candidates(root, skipped, log)
+    if not found:
+        log('no solution to seal')
+        return SealSolutionsOutcome(skipped=skipped)
+    with _sandbox(environ) as env, _fresh_tree(root, repository) as tree:
+        sealed, failed = _seal_each(root, found, runner_factory(env), tree, log)
+    if sealed and ledger.update_index(root):
+        log(f'regenerated {ledger.INDEX_PATH}')
+    outcome = SealSolutionsOutcome(sealed=tuple(s.unit for s in sealed),
+                                   failed=failed,
+                                   skipped=skipped)
+    return dataclasses.replace(outcome,
+                               delivered=_deliver(sealed, deliver, repository))
+
+
+def _deliver(sealed: list[solutions.Solution], level: str,
+             repository: delivery.Repository) -> delivery.Delivered:
+    """Commits the seals, the records and the index in one commit; pushes."""
+    if level == delivery.NONE or not sealed:
+        return delivery.Delivered()
+    branch = repository.branch()
+    if branch == delivery.DEFAULT_BRANCH:
+        branch = f'{delivery.SEAL_PREFIX}solutions-{delivery.stamp()}'
+        repository.switch_new(branch)
+    message = f'Seal {len(sealed)} solution(s) without a review'
+    units = ', '.join(solution.unit for solution in sealed)
+    commit = repository.commit(
+        f'{message}\n\nThe audit proves {units} from the standard axioms, on '
+        'a fresh work tree of HEAD.', [
+            freeze.SEAL_NAME,
+            *(f'{paths.RESULTS_DIR}/{solution.claim}/{ledger.RECORD_NAME}'
+              for solution in sealed), ledger.INDEX_PATH
+        ])
+    body = (f'Seals {units} without a review (`seal.seal_derived`): each is '
+            'written from its challenge\'s template, and the audit proves it. '
+            f'Review level: `{seal.AGENT}`. Status: `verified`.\n')
+    return delivery.publish(repository, level, branch,
+                            [commit] if commit else [], message, body)

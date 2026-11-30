@@ -31,6 +31,10 @@ Besides a result (below) and a fix of the code, you can contribute:
     question, its statement in Lean, and adds nothing but its two files
     (`docs/domain_packs.md`, "Challenges"). The owner's pipeline reviews it
     against its sources and seals it.
+*   **A solution.** A pull request that proves what a sealed challenge
+    asks: a better bound, or its conjecture settled. `new-solution` writes
+    it, the gate and the audit check it, and nobody reviews it
+    (`agents/roles/solver.md`).
 *   **A problem with a question.** An issue, with the form "Problem with a
     question", for a question that is misstated or ill-posed.
 
@@ -120,7 +124,8 @@ agent, and the file of their role in `agents/roles/`.
     unattended pipelines (`docs/agents.md`). With `--deliver pr`,
     `auto-research` and `calibrate` commit, push and open their pull
     requests themselves, as the bot with `--bot`. `auto-setup`,
-    `auto-challenge` and `seal-claim` seal, and deliver as the owner. `redeliver <branch>`
+    `auto-challenge`, `seal-claim` and `seal-solutions` seal, and deliver
+    as the owner. `redeliver <branch>`
     rebases an agent branch that fell behind `main`, audits it and pushes
     it again.
 *   An agent pull request leaves `results/README.md`, the generated index

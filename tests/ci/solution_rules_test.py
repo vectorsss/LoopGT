@@ -1,0 +1,310 @@
+"""Tests for ci.gate.solution_rules, through ci.gate.review_gate."""
+
+import fractions
+import json
+import unittest
+
+from loopgt.core import domains
+from loopgt.core import seal
+from loopgt.core import solutions
+from loopgt.records import scaffold
+from loopgt.records import solution_records
+from ci.gate import review_gate
+from ci.lean import audit_gate
+from tests import fake_repo
+
+_CLAIM = 'worst_ratio_lower_17_over_12'
+_STATEMENT = 'lean/LoopGT/Domains/Toy/Claims/WorstRatioLower17Over12.lean'
+_PROOF = 'lean/LoopGT/Domains/Toy/Claims/WorstRatioLower17Over12/Proof.lean'
+_RECORD = f'results/{_CLAIM}/result.json'
+_THEOREM = 'LoopGT.Toy.WorstRatioLower17Over12.solution'
+
+
+class _SolutionTestCase(fake_repo.TestCase):
+    """A sealed challenge on main, and helpers to submit solutions."""
+
+    def setUp(self):
+        super().setUp()
+        self._setup()
+        fake_repo.init_git(self.root)
+        self.base = self._head()
+
+    def _setup(self) -> None:
+        fake_repo.write_solvable(self.root)
+
+    def _head(self) -> str:
+        return fake_repo.git(self.root, 'rev-parse', 'HEAD')
+
+    def _commit(self, message: str = 'Solve') -> str:
+        fake_repo.git(self.root, 'add', '-A')
+        fake_repo.git(self.root, 'commit', '-q', '-m', message)
+        return self._head()
+
+    def _merge(self, side: str, value: str | None, status: str = 'candidate'):
+        """Puts a solution on the base, as a merge would."""
+        scaffold.new_solution(self.root, 'worst_ratio', side, value)
+        if status != 'candidate':
+            claim = f'worst_ratio_{side}' + ('' if value is None else '_' +
+                                             value.replace('/', '_over_'))
+            path = self.root / 'results' / claim / 'result.json'
+            record = json.loads(path.read_text())
+            record['status'] = status
+            path.write_text(json.dumps(record))
+        self.base = self._commit('Merge an earlier solution')
+
+    def _check(self, strict: bool = True) -> list[str]:
+        head = self._commit()
+        return review_gate.check(self.root, self.base, head, strict).problems
+
+    def _submit(self, side='lower', value='17/12', strict=True) -> list[str]:
+        scaffold.new_solution(self.root, 'worst_ratio', side, value, 'agent',
+                              'model')
+        return self._check(strict)
+
+    def _assert_problem(self, problems: list[str], text: str) -> None:
+        self.assertTrue(any(text in problem for problem in problems), problems)
+
+
+class SubmitTest(_SolutionTestCase):
+    """A pull request that adds a solution."""
+
+    def test_a_solution_as_written_passes(self):
+        self.assertEqual(self._submit(), [])
+
+    def test_also_under_the_owners_rules(self):
+        self.assertEqual(self._submit(strict=False), [])
+
+    def test_any_number_of_commits(self):
+        scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
+        self._commit('Scaffold')
+        proof = self.root / _PROOF
+        proof.write_text(proof.read_text().replace('sorry', 'trivial'))
+        self._commit('Prove')
+        (self.root / 'x.txt').write_text('x')
+        self._commit('Add')
+        (self.root / 'x.txt').unlink()
+        self.assertEqual(self._check(), [])
+
+    def test_a_changed_statement_or_claim_fails(self):
+        for path, change in (
+            (_STATEMENT, lambda text: text.replace('(17 / 12)', '(17 / 13)')),
+            (f'domains/toy/claims/{_CLAIM}.json', lambda text: text + '\n')):
+            with self.subTest(path=path):
+                scaffold.new_solution(self.root, 'worst_ratio', 'lower',
+                                      '17/12')
+                file = self.root / path
+                file.write_text(change(file.read_text()))
+                self._assert_problem(self._check(), f'{path} is not what')
+                fake_repo.git(self.root, 'reset', '-q', '--hard', self.base)
+
+    def test_changed_records_fail(self):
+        for path, change in (
+            (f'results/{_CLAIM}/claim.md', lambda text: text + 'More.\n'),
+            (f'results/{_CLAIM}/summary.md', lambda text: 'Other.\n'),
+            (_RECORD, lambda text: text.replace('"candidate"', '"verified"')),
+            (_RECORD, lambda text: text.replace('"model"', '"version"')),
+        ):
+            with self.subTest(path=path):
+                scaffold.new_solution(self.root, 'worst_ratio', 'lower',
+                                      '17/12')
+                file = self.root / path
+                file.write_text(change(file.read_text()))
+                self._assert_problem(self._check(), path)
+                fake_repo.git(self.root, 'reset', '-q', '--hard', self.base)
+
+    def test_another_file_fails(self):
+        scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
+        for extra in ('docs/x.md', f'results/{_CLAIM}/review.md',
+                      f'results/{_CLAIM}/sources.json'):
+            (self.root / extra).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / extra).write_text('x\n')
+        problems = self._check()
+        for extra in ('docs/x.md', f'results/{_CLAIM}/review.md',
+                      f'results/{_CLAIM}/sources.json'):
+            self._assert_problem(
+                problems, f'{extra}: a pull request that adds '
+                'the solution')
+
+    def test_a_symbolic_link_fails(self):
+        scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
+        (self.root / _PROOF).parent.joinpath('Link.lean').symlink_to(self.root /
+                                                                     _PROOF)
+        self._assert_problem(self._check(), 'a symbolic link or a submodule')
+
+    def test_a_missing_proof_fails(self):
+        scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
+        (self.root / _PROOF).unlink()
+        self._assert_problem(self._check(), 'Proof.lean is missing')
+
+    def test_a_draft_challenge_fails(self):
+        seal.unseal(self.root, 'toy@worst_ratio')
+        self.base = self._commit('Unseal')
+        solution = solutions.Solution('toy', _CLAIM, 'worst_ratio', 'lower',
+                                      fractions.Fraction(17, 12))
+        files = solution_records.texts(self.root, solution, {
+            'agent': '',
+            'model': ''
+        })
+        files[_PROOF] = solution_records.proof_text(
+            domains.load(self.root, 'toy'), solution)
+        for path, text in files.items():
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / path).write_text(text)
+        self._assert_problem(self._check(), 'the challenge toy@worst_ratio is '
+                             'a draft')
+
+    def test_two_solutions_or_a_solution_and_a_claim_fail(self):
+        scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
+        scaffold.new_solution(self.root, 'worst_ratio', 'lower', '2')
+        self._assert_problem(self._check(), 'adds one solution')
+        fake_repo.git(self.root, 'reset', '-q', '--hard', self.base)
+        scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
+        fake_repo.write_claim(self.root)
+        (self.root / 'results/better_bound').mkdir(parents=True)
+        (self.root / 'results/better_bound/claim.md').write_text('A claim.\n')
+        self._assert_problem(self._check(), 'touches no other result')
+
+
+class RaceTest(_SolutionTestCase):
+    """A solution beats the base and does not contradict it."""
+
+    def test_a_lower_bound_must_beat_the_base(self):
+        self._merge('lower', '2')
+        self._assert_problem(self._submit('lower', '17/12'), 'does not beat 2')
+        fake_repo.git(self.root, 'reset', '-q', '--hard', self.base)
+        self.assertEqual(self._submit('lower', '3'), [])
+
+    def test_an_upper_bound_must_beat_the_base(self):
+        self._merge('upper', '2')
+        self._assert_problem(self._submit('upper', '5/2'), 'does not beat 2')
+        fake_repo.git(self.root, 'reset', '-q', '--hard', self.base)
+        self.assertEqual(self._submit('upper', '17/12'), [])
+
+    def test_a_rejected_solution_does_not_count(self):
+        self._merge('lower', '2', status='rejected')
+        self.assertEqual(self._submit('lower', '17/12'), [])
+
+    def test_bounds_that_cross_flag_the_challenge(self):
+        self._merge('upper', '3/2')
+        self.assertEqual(self._submit('lower', '17/12'), [])
+        fake_repo.git(self.root, 'reset', '-q', '--hard', self.base)
+        for value in ('2', '3/2'):
+            with self.subTest(value=value):
+                self._assert_problem(self._submit('lower', value),
+                                     'the challenge itself is wrong')
+                fake_repo.git(self.root, 'reset', '-q', '--hard', self.base)
+
+
+class InLimitTest(_SolutionTestCase):
+    """A lower bound reached in the limit may meet the upper bound."""
+
+    def _setup(self) -> None:
+        fake_repo.write_solvable(self.root, lower='RaisesLowerBoundInLimit')
+
+    def test_equal_bounds_are_consistent(self):
+        self._merge('upper', '3/2')
+        self.assertEqual(self._submit('lower', '3/2'), [])
+        fake_repo.git(self.root, 'reset', '-q', '--hard', self.base)
+        self._assert_problem(self._submit('lower', '2'),
+                             'the challenge itself is wrong')
+
+
+class ConjectureTest(_SolutionTestCase):
+    """A conjecture is settled once."""
+
+    def _setup(self) -> None:
+        fake_repo.write_solvable(self.root, kind='conjecture')
+
+    def test_settled_once(self):
+        self.assertEqual(self._submit('proof', None), [])
+        fake_repo.git(self.root, 'reset', '-q', '--hard', self.base)
+        self._merge('proof', None)
+        self._assert_problem(self._submit('refutation', None),
+                             'already settled by worst_ratio_proof')
+
+
+class SealedSolutionTest(_SolutionTestCase):
+    """After the merge, only the status of a solution changes."""
+
+    def setUp(self):
+        super().setUp()
+        self._merge('lower', '17/12')
+        (self.root / fake_repo.PROVED_FILE).write_text(f'{_THEOREM}\n')
+        self.base = self._commit('Prove')
+
+    def _seal(self) -> None:
+        seal.seal_derived(self.root,
+                          f'toy:{_CLAIM}',
+                          runner=fake_repo.lean_from_proved_file)
+        path = self.root / _RECORD
+        record = json.loads(path.read_text())
+        record['status'] = 'verified'
+        path.write_text(json.dumps(record, indent=2) + '\n')
+
+    def test_the_owners_seal_passes(self):
+        self._seal()
+        self.assertEqual(self._check(strict=False), [])
+
+    def test_the_strict_rules_change_no_solution_of_the_base(self):
+        self._seal()
+        self._assert_problem(self._check(strict=True),
+                             'does not change a solution that the base has')
+
+    def test_only_the_status_changes(self):
+        self._seal()
+        path = self.root / _RECORD
+        record = json.loads(path.read_text())
+        record['claim'] = 'Something else.'
+        path.write_text(json.dumps(record))
+        proof = self.root / _PROOF
+        proof.write_text(proof.read_text() + '-- more\n')
+        problems = self._check(strict=False)
+        self._assert_problem(
+            problems, 'nothing of a solution of the base but '
+            'its status')
+        self._assert_problem(
+            problems, f'{_PROOF}: a pull request may change '
+            'only the status')
+
+    def test_a_derived_seal_of_another_value_fails(self):
+        self._seal()
+        seals = json.loads((self.root / 'sealed.lock').read_text())
+        seals['units'][f'toy:{_CLAIM}']['derived']['value'] = '2'
+        (self.root / 'sealed.lock').write_text(json.dumps(seals))
+        self._assert_problem(self._check(strict=False),
+                             'records another challenge, side or value')
+
+
+class AuditGateTest(_SolutionTestCase):
+    """The audit gate requires a touched solution to be proved."""
+
+    def test_a_touched_solution_must_be_proved(self):
+        scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
+        head = self._commit()
+        required = audit_gate.solutions_touched(self.root, self.base, head)
+        self.assertEqual(required, {'toy': {_THEOREM}})
+        self.assertEqual(
+            audit_gate.compare({'toy': {
+                _THEOREM: 'proved'
+            }}, {}, required), [])
+        self.assertEqual(
+            audit_gate.compare({'toy': {
+                _THEOREM: 'sorry'
+            }}, {}, required), [
+                f'toy: {_THEOREM}: a solution is proved when it is '
+                'submitted, but it is sorry'
+            ])
+        self.assertIn('not audited', audit_gate.compare({}, {}, required)[0])
+
+    def test_an_ordinary_claim_may_stay_open(self):
+        fake_repo.write_claim(self.root)
+        (self.root / 'results/better_bound').mkdir(parents=True)
+        (self.root / 'results/better_bound/result.json').write_text(
+            json.dumps({'domain': 'toy'}))
+        head = self._commit()
+        self.assertEqual(
+            audit_gate.solutions_touched(self.root, self.base, head), {})
+
+
+if __name__ == '__main__':
+    unittest.main()

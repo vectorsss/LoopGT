@@ -200,6 +200,47 @@ exactly these two files for an open question on a sealed or frozen Setup
 (`docs/ci.md`, "Result review"). The draft stays at the level `draft` until
 the owner's pipeline, `auto-challenge`, has it reviewed and seals it.
 
+## Solutions
+
+A *solution* proves what a sealed or frozen challenge asks. It is a claim
+whose files are generated from the challenge, so it needs no review
+(`docs/review_modes.md`, "Solutions"):
+
+```bash
+python -m loopgt new-solution <question> --side lower --value 17/12 \
+  --agent "<agent and version>" --model "<model id>"
+python -m loopgt new-solution <question> --proves    # or --refutes
+```
+
+writes, for the claim `<question>_lower_17_over_12`:
+
+```
+domains/<name>/claims/<claim>.json      the claim, and challenge, side, value
+lean/LoopGT/Domains/<Name>/Claims/<Claim>.lean
+                                        Stmt_solution := lower (17 / 12)
+lean/LoopGT/Domains/<Name>/Claims/<Claim>/Proof.lean
+                                        theorem solution, left as sorry
+results/<claim>/result.json             candidate, L1, solves, declared
+results/<claim>/claim.md
+results/<claim>/summary.md
+```
+
+*   The value has one written form: an integer, or a fraction in lowest
+    terms with a positive denominator, such as `17/12` or `-3/2`, of the
+    type that the side names. The claim's name spells it out in words
+    (`17_over_12`, `minus_3_over_2`), so that no two values share a Lean
+    module.
+*   The solver proves `Stmt_solution` in `Proof.lean` and other files of
+    its folder, and changes nothing else that `new-solution` wrote: the
+    gate compares each file with what it writes (`docs/ci.md`,
+    "Solutions"). `declared` in `result.json` names the agent and the
+    model; nothing checks them, and the site shows them as declared.
+*   A solution has no review, no `sources.json`, since its challenge cites
+    the baseline, and no record of runs.
+*   After its merge, `seal-solutions` seals it and sets it `verified`. The
+    site and the index of the questions then list it in the challenge's
+    history of bounds, after the baselines.
+
 ## Life cycle
 
 1.  `python -m loopgt new-domain <name>` creates a draft from

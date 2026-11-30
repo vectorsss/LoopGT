@@ -11,6 +11,7 @@ from loopgt.core import seal
 from loopgt.launcher import backends
 from loopgt.launcher import run_record
 from loopgt.launcher import runner
+from loopgt.records import scaffold
 from tests import fake_repo
 
 _SETUP = 'lean/LoopGT/Domains/Toy/Setup.lean'
@@ -301,6 +302,101 @@ class ChallengeSealTest(SealTestCase):
         self._seal(self._UNIT)
         self.assertEqual(seal.result_level(self.root, 'toy', 'better_bound'),
                          seal.AGENT)
+
+
+class SealDerivedTest(fake_repo.TestCase):
+    """Solutions are sealed without a review, after the audit."""
+
+    _UNIT = 'toy:worst_ratio_lower_17_over_12'
+    _THEOREM = 'LoopGT.Toy.WorstRatioLower17Over12.solution'
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_solvable(self.root)
+        scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
+
+    def _prove(self, root=None) -> None:
+        ((root or self.root) /
+         fake_repo.PROVED_FILE).write_text(f'{self._THEOREM}\n')
+
+    def _seal(self, **kwargs) -> dict:
+        return seal.seal_derived(self.root,
+                                 self._UNIT,
+                                 runner=kwargs.pop(
+                                     'runner', fake_repo.lean_from_proved_file),
+                                 **kwargs)
+
+    def test_a_proved_solution_is_sealed_without_a_review(self):
+        self._prove()
+        entry = self._seal()
+        self.assertNotIn('review', entry)
+        self.assertEqual(
+            entry['derived'], {
+                'challenge': 'toy@worst_ratio',
+                'side': 'lower',
+                'value': '17/12',
+                'theorem': self._THEOREM,
+                'axioms': []
+            })
+        self.assertEqual(sorted(entry['files']), [
+            'domains/toy/claims/worst_ratio_lower_17_over_12.json',
+            'lean/LoopGT/Domains/Toy/Claims/WorstRatioLower17Over12.lean'
+        ])
+        self.assertEqual(seal.level(self.root, self._UNIT), seal.AGENT)
+        self.assertEqual(freeze.check(self.root), [])
+
+    def test_an_unproved_solution_is_refused(self):
+        with self.assertRaisesRegex(seal.SealError, 'sorry'):
+            self._seal()
+        self.assertEqual(seal.level(self.root, self._UNIT), seal.DRAFT)
+
+    def test_a_literature_axiom_is_refused(self):
+
+        def lean(command, cwd):
+            del cwd  # Unused.
+            if list(command[:2]) == ['lake', 'build']:
+                return 0, ''
+            return 0, fake_repo.checked_output('LoopGT.Registry.fact')
+
+        with self.assertRaisesRegex(seal.SealError, 'standard axioms'):
+            self._seal(runner=lean)
+
+    def test_a_changed_template_is_refused(self):
+        self._prove()
+        statement = (self.root / 'lean/LoopGT/Domains/Toy/Claims/'
+                     'WorstRatioLower17Over12.lean')
+        statement.write_text(statement.read_text() + '-- more\n')
+        with self.assertRaisesRegex(seal.SealError, 'is not what'):
+            self._seal()
+
+    def test_a_draft_challenge_is_refused(self):
+        self._prove()
+        seal.unseal(self.root, 'toy@worst_ratio')
+        with self.assertRaisesRegex(seal.SealError, 'still a draft'):
+            self._seal()
+
+    def test_an_ordinary_claim_is_refused(self):
+        fake_repo.write_claim(self.root)
+        with self.assertRaisesRegex(seal.SealError, 'names no challenge'):
+            seal.seal_derived(self.root,
+                              'toy:better_bound',
+                              runner=fake_repo.lean_ok)
+        with self.assertRaisesRegex(seal.SealError, 'not a claim'):
+            seal.seal_derived(self.root, 'toy', runner=fake_repo.lean_ok)
+
+    def test_the_audit_tree_must_hold_the_same_proof(self):
+        audit_root = self.root.parent / f'{self.root.name}-audit'
+        shutil.copytree(self.root, audit_root)
+        self.addCleanup(shutil.rmtree, audit_root)
+        self._prove(audit_root)
+        entry = self._seal(audit_root=audit_root)
+        self.assertEqual(entry['derived']['theorem'], self._THEOREM)
+        seal.unseal(self.root, self._UNIT)
+        proof = (audit_root / 'lean/LoopGT/Domains/Toy/Claims/'
+                 'WorstRatioLower17Over12/Proof.lean')
+        proof.write_text(proof.read_text() + '-- another proof\n')
+        with self.assertRaisesRegex(seal.SealError, 'other files'):
+            self._seal(audit_root=audit_root)
 
 
 class SealedProtectionTest(SealTestCase):

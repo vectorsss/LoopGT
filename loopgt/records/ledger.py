@@ -31,7 +31,10 @@ observation that is not claimed as a theorem; ``verified`` is a claim that
 the Reviewer found sound (``APPROVE``, any grade), that was sealed or frozen
 afterwards and that passed the non-LLM verifier against the protected
 statement; ``approved`` is also graded ``SUBSTANTIVE``; ``accepted`` also
-has a human sign-off.
+has a human sign-off. A solution of a challenge (``solutions``) is
+``verified`` without a review once ``seal.seal_derived`` has sealed it,
+which the audit had to confirm, at trust level ``L1``; ``approved`` still
+needs the Reviewer and the grade ``SUBSTANTIVE``.
 
 ``title`` is the heading under which the result is shown: one line of at most
 ``MAX_TITLE`` characters, with no final period (``title_problem``). It may be
@@ -303,8 +306,24 @@ def parse_run_id(run_id: str) -> tuple[str, str] | None:
     return (match.group(1), match.group(2)) if match else None
 
 
-def _grade_problems(result: Result) -> list[str]:
-    """Checks the verdict and the grade against each other and the status."""
+def _is_derived(root: pathlib.Path, result: Result) -> bool:
+    """Whether the result's claim has a seal without a review."""
+    try:
+        entry = freeze.read_seals(root).get(
+            f'{result.domain}:{result.result_id}')
+    except ValueError:
+        return False  # freeze check reports a malformed sealed.lock.
+    return isinstance(entry, dict) and 'derived' in entry
+
+
+def _grade_problems(result: Result, derived: bool = False) -> list[str]:
+    """Checks the verdict and the grade against each other and the status.
+
+    Args:
+        result: The record.
+        derived: Whether its claim has a derived seal (``seal_derived``),
+            which makes ``verified`` need no review at ``L1``.
+    """
     problems = []
     grade = result.review_significance
     if grade is not None and grade not in GRADES:
@@ -316,7 +335,12 @@ def _grade_problems(result: Result) -> list[str]:
             'and needs a new review')
     if grade is not None and result.review_verdict is None:
         problems.append('review_significance is set without a review_verdict')
-    if (result.status in _CHECKED_STATUSES and
+    unreviewed = (derived and result.status == 'verified' and
+                  result.review_verdict is None)
+    if unreviewed and result.trust_level != 'L1':
+        problems.append('a solution sealed without a review is "verified" at '
+                        'trust level L1 only')
+    if (result.status in _CHECKED_STATUSES and not unreviewed and
             result.review_verdict != seal.APPROVE):
         problems.append(f'status "{result.status}" needs review_verdict '
                         'APPROVE')
@@ -407,7 +431,7 @@ def validate(root: pathlib.Path, result: Result) -> list[str]:
     if result.status == 'accepted' and result.unverified_sources:
         problems.append('status "accepted" needs every source read; '
                         'unverified_sources is not empty')
-    problems += _grade_problems(result)
+    problems += _grade_problems(result, _is_derived(root, result))
     problems += _review_problems(root, result)
     problems += _run_problems(root, result)
     problems += sources.result_problems(

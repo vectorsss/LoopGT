@@ -35,7 +35,15 @@ touched result:
 4.  If the claim is sealed, the seal records this review: same file, same
     sha256, an approving verdict and a run that played the reviewing role.
     The same holds for every unit, Setup or claim, that the pull request
-    seals.
+    seals. A seal without a review is derived (``seal.seal_derived``): its
+    claim is a solution whose files are what ``new-solution`` writes, of a
+    challenge that is sealed or frozen, and the seal names that challenge,
+    side and value.
+
+A pull request that touches solutions (``loopgt.core.solutions``) and no
+other result follows the rules of ``solution_rules`` in place of rules 1 to
+3 and of the strict shape below: a solution is generated from its challenge
+and checked by machines, so it has no review.
 
 A pull request that touches results must have a linear history, so that the
 order of its commits is well defined. It must not change a domain's open
@@ -97,6 +105,7 @@ from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import paths
 from loopgt.core import seal
+from loopgt.core import solutions
 from loopgt.records import frontier
 from loopgt.records import ledger
 from loopgt.records import questions
@@ -105,6 +114,7 @@ from loopgt.records import sources
 from loopgt.records import unit_runs
 from ci.gate import challenge_drafts
 from ci.gate import maintainers
+from ci.gate import solution_rules
 from ci.gate import source_records
 from ci import git
 
@@ -340,6 +350,8 @@ def check_seal(root: pathlib.Path, unit_name: str, entry: dict) -> list[str]:
         unit = seal.parse_unit(unit_name)
     except seal.SealError as error:
         return [f'sealed.lock: {error}']
+    if 'derived' in entry:
+        return _check_derived_seal(root, unit, entry)
     review = entry.get('review') or {}
     expected_file = seal.review_file(unit)
     problems = []
@@ -361,6 +373,39 @@ def check_seal(root: pathlib.Path, unit_name: str, entry: dict) -> list[str]:
         problems.append(f'sealed.lock: {unit_name} was sealed on run '
                         f'"{review.get("run_id")}", which played "{role}", not '
                         f'"{unit.reviewer_role}"')
+    return problems
+
+
+def _check_derived_seal(root: pathlib.Path, unit: seal.Unit,
+                        entry: dict) -> list[str]:
+    """Checks a seal without a review (rule 4 of the module docstring)."""
+    if unit.kind != seal.CLAIM:
+        return [
+            f'sealed.lock: {unit.name} is sealed without a review, but only '
+            'a solution is'
+        ]
+    problems = [
+        f'sealed.lock: {unit.name}: {problem}'
+        for problem in solutions.check(root, unit.domain, unit.claim)
+    ]
+    if entry.get('review') is not None:
+        problems.append(f'sealed.lock: {unit.name} is derived and names a '
+                        'review')
+    try:
+        solution = solutions.load(root, unit.domain, unit.claim)
+    except solutions.SolutionError:
+        solution = None
+    if problems or solution is None:
+        return problems or [f'sealed.lock: {unit.name} is not a solution']
+    derived = entry.get('derived') or {}
+    value = None if solution.value is None else str(solution.value)
+    if (derived.get('challenge'), derived.get('side'),
+            derived.get('value')) != (solution.challenge, solution.side, value):
+        problems.append(f'sealed.lock: {unit.name} records another challenge, '
+                        'side or value than its claim')
+    if seal.level(root, solution.challenge) == seal.DRAFT:
+        problems.append(f'sealed.lock: {unit.name} is sealed on the challenge '
+                        f'{solution.challenge}, which is a draft')
     return problems
 
 
@@ -681,6 +726,20 @@ def check(root: pathlib.Path,
         _check_seals(root, base, touched, report)
         return report
     _check_frontier(changed, report)
+    solved = sorted(result_id for result_id in touched
+                    if solution_rules.solution_at(root, head, result_id))
+    if solved:
+        if set(solved) != touched:
+            report.problems.append(
+                'a pull request that touches solutions touches no other '
+                'result: ' + ', '.join(sorted(touched - set(solved))))
+        report.problems.extend(
+            solution_rules.check(root, base, head, solved, changed, strict))
+        if strict:
+            _check_strict_lean(changed, claim_lean, report)
+            _check_strict_names(root, base, changed, report)
+        _check_seals(root, base, touched, report)
+        return report
     merges = [commit for commit in commits if git.is_merge(root, commit)]
     if merges:
         report.problems.append(

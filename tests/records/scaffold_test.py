@@ -3,6 +3,7 @@
 And for loopgt.core.domains.
 """
 
+import json
 import pathlib
 import tempfile
 import unittest
@@ -10,7 +11,10 @@ import unittest
 from loopgt.core import certificates
 from loopgt.core import challenges
 from loopgt.core import domains
+from loopgt.core import seal
+from loopgt.core import solutions
 from loopgt.records import scaffold
+from loopgt.records import solution_records
 from loopgt.records import sources
 from ci.gate import lean_lint
 from tests import fake_repo
@@ -215,6 +219,126 @@ class ChallengeScaffoldTest(unittest.TestCase):
                                    'opinion_poa',
                                    'worst_ratio',
                                    value_type='Real')
+
+
+class SolutionScaffoldTest(fake_repo.TestCase):
+    """Scaffolding a solution of a sealed challenge."""
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_solvable(self.root)
+
+    def test_a_bound_writes_its_claim_records_and_proof(self):
+        written = scaffold.new_solution(self.root, 'worst_ratio', 'upper',
+                                        '-3/2', 'agent 1', 'model-x')
+        claim = 'worst_ratio_upper_minus_3_over_2'
+        self.assertEqual([
+            path.relative_to(self.root).as_posix() for path in written
+        ], [
+            f'domains/toy/claims/{claim}.json',
+            'lean/LoopGT/Domains/Toy/Claims/WorstRatioUpperMinus3Over2.lean',
+            f'results/{claim}/result.json',
+            f'results/{claim}/claim.md',
+            f'results/{claim}/summary.md',
+            'lean/LoopGT/Domains/Toy/Claims/WorstRatioUpperMinus3Over2/'
+            'Proof.lean',
+        ])
+        self.assertEqual(solutions.check(self.root, 'toy', claim), [])
+        proof = written[-1].read_text()
+        module = 'LoopGT.Domains.Toy.Claims.WorstRatioUpperMinus3Over2'
+        self.assertIn(f'public import {module}', proof)
+        self.assertIn('theorem solution : Stmt_solution := by\n  sorry', proof)
+        for path in written[1], written[-1]:
+            self.assertEqual(lean_lint.findings(path.read_text()), [])
+        record = json.loads(written[2].read_text())
+        self.assertEqual((record['status'], record['trust_level'],
+                          record['solves'], record['declared']),
+                         ('candidate', 'L1', {
+                             'challenge': 'toy@worst_ratio',
+                             'side': 'upper',
+                             'value': '-3/2'
+                         }, {
+                             'agent': 'agent 1',
+                             'model': 'model-x'
+                         }))
+        self.assertEqual(
+            solution_records.texts(self.root, solutions.find(self.root, claim),
+                                   record['declared']),
+            {
+                path.relative_to(self.root).as_posix(): path.read_text()
+                for path in written[:-1]
+            })
+
+    def test_a_conjecture_is_proved_or_refuted(self):
+        fake_repo.write_challenge(
+            self.root, record=fake_repo.challenge_record(kind='conjecture'))
+        seal.unseal(self.root, 'toy@worst_ratio')
+        seal.seal(self.root,
+                  'toy@worst_ratio',
+                  fake_repo.review(self.root, 'toy@worst_ratio').run_id,
+                  runner=fake_repo.lean_ok)
+        written = scaffold.new_solution(self.root, 'worst_ratio', 'refutation')
+        self.assertIn('¬ LoopGT.Toy.Challenges.WorstRatio.stmt',
+                      written[1].read_text())
+        with self.assertRaisesRegex(domains.DomainError, 'not by lower'):
+            scaffold.new_solution(self.root, 'worst_ratio', 'lower', '1')
+
+    def test_refusals(self):
+        for args, message in (
+            (('nowhere', 'lower', '1'), 'no register'),
+            (('worst_ratio', 'proof', None), 'not by proof'),
+            (('worst_ratio', 'lower', '2/4'), 'lowest terms'),
+            (('worst_ratio', 'lower', None), 'not a value'),
+        ):
+            with self.subTest(args=args):
+                with self.assertRaisesRegex(domains.DomainError, message):
+                    scaffold.new_solution(self.root, *args)
+        scaffold.new_solution(self.root, 'worst_ratio', 'lower', '2')
+        with self.assertRaisesRegex(domains.DomainError, 'already exists'):
+            scaffold.new_solution(self.root, 'worst_ratio', 'lower', '2')
+        seal.unseal(self.root, 'toy@worst_ratio')
+        with self.assertRaisesRegex(domains.DomainError, 'is a draft'):
+            scaffold.new_solution(self.root, 'worst_ratio', 'lower', '3')
+
+    def test_the_type_of_a_side(self):
+        fake_repo.write_challenge(self.root,
+                                  record={
+                                      'question': 'worst_ratio',
+                                      'kind': 'bound',
+                                      'lower': {
+                                          'predicate': 'RaisesLowerBound',
+                                          'type': 'Nat',
+                                          'baseline': fake_repo.BASELINE
+                                      }
+                                  })
+        seal.unseal(self.root, 'toy@worst_ratio')
+        seal.seal(self.root,
+                  'toy@worst_ratio',
+                  fake_repo.review(self.root, 'toy@worst_ratio').run_id,
+                  runner=fake_repo.lean_ok)
+        for value in ('1/2', '-1'):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(domains.DomainError, 'Nat'):
+                    scaffold.new_solution(self.root, 'worst_ratio', 'lower',
+                                          value)
+
+    def test_declared(self):
+        self.assertEqual(
+            solution_records.declared_problems({
+                'agent': 'a',
+                'model': 'm'
+            }), [])
+        for value in (None, {
+                'agent': 'a'
+        }, {
+                'agent': 'a\nb',
+                'model': 'm'
+        }, {
+                'agent': 'a' * 101,
+                'model': 'm'
+        }):
+            with self.subTest(value=value):
+                self.assertTrue(solution_records.declared_problems(value))
 
 
 class DomainsTest(unittest.TestCase):

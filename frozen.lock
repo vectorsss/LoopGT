@@ -14,6 +14,7 @@
   "loopgt/core/freeze.py": "058c62b9e8d1579dc4357d686c59c0385eb550246e9289137783a319e51ef00d",
   "loopgt/core/lean_audit.py": "1e2a2b11fbcba204403421751c3d8f18626fdbda19b2484bf5115522efff2915",
   "loopgt/core/paths.py": "74b3076400bffae337629487af887de68ce2c05dee66ab46207338f0e327918f",
-  "loopgt/core/seal.py": "1bd297343caa60b9a7ed1a344d6b43ae24296971c2f0ae21d0504c1161813773",
+  "loopgt/core/seal.py": "45786478803344cf28f41a5d18ad41dd3f23b111862100716548982fbdb2a889",
+  "loopgt/core/solutions.py": "bf182363e23b694268eecb99423ebd4bf28a6838f2c1e33c7e5070f0001e5d71",
   "registry/literature_axioms.json": "3e2693cac2add438c33f97d8e6537f43dcc506d0e85883b2f48e6188cf4773af"
 }

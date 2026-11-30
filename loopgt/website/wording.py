@@ -432,6 +432,14 @@ CARD_SIDES = {
     'upper': 'an upper bound below the published one',
 }
 QUESTION_CHALLENGE = 'Challenge'
+CARD_BOUNDS = 'Bounds'
+CARD_BOUNDS_LEAD = ('The published baselines, then each verified solution, '
+                    'oldest first. What a solution declares, nothing checks.')
+BOUND_BASELINE = 'Baseline, {side}: {citation}'
+BOUND_SOLVED = ('{day}, {side}: {result}, trust level {trust_level}, added by '
+                '{author}; declared: {agent}, {model}')
+BOUND_UNKNOWN = 'not given'
+QUESTION_BOUNDS = 'Bounds'
 
 
 def cite(label: str) -> str:
@@ -530,6 +538,7 @@ RUN_ROLES = {
     'prover': 'Prover',
     'modeler': 'Modeler',
     'setup_reviewer': 'Setup Reviewer',
+    'solver': 'Solver',
 }
 STATED = 'stated'
 STATED_NOTE = ('Not recorded when the run took place; the owner stated it '

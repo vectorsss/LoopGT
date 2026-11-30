@@ -7,8 +7,9 @@ entry of ``unverified_sources`` matches a record, and the form of a result's
 ``title`` in ``result.json``. This check adds what depends on the base of the
 pull request. For every author:
 
-1.  A result or a model that the pull request adds has its file. A file that
-    the base has is not removed as long as its unit stays.
+1.  A result or a model that the pull request adds has its file, except a
+    solution, whose challenge cites the baseline (``solution_rules``). A
+    file that the base has is not removed as long as its unit stays.
 2.  The records that the pull request adds or changes are well formed. They
     are complete, unless their unit was already protected, that is sealed or
     frozen, at the base: there a field that nobody could confirm may be empty,
@@ -47,6 +48,7 @@ from loopgt.records import sources
 from loopgt.records import unit_runs
 from ci.gate import maintainers
 from ci.gate import protected
+from ci.gate import solution_rules
 from ci import git
 
 _PDF_SUFFIX = '.pdf'
@@ -328,9 +330,11 @@ def check(root: pathlib.Path,
             if unit.file in changed:
                 _check_records(root, base, head, unit, strict, report)
         elif unit not in before:
-            report.problems.append(
-                f'{unit.file} is missing: {unit} is new, so it lists its '
-                'sources (docs/source_records.md)')
+            if not (unit.is_result and
+                    solution_rules.solution_at(root, head, unit.name)):
+                report.problems.append(
+                    f'{unit.file} is missing: {unit} is new, so it lists its '
+                    'sources (docs/source_records.md)')
         elif unit.file in before[unit]:
             report.problems.append(f'{unit.file} is removed, but {unit} stays')
         if unit.is_result and unit.record in changed:

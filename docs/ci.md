@@ -20,7 +20,7 @@ This page says what each workflow checks, why, and what it cannot check.
 | Unit tests (Python 3.10, 3.x) | `python -m unittest discover -s tests -t . -p '*_test.py'` on the oldest supported and the latest stable Python; then `python -m loopgt site`, so a pull request that breaks the public site is red |
 | Lint | `yapf --diff` and `pylint` with the commands of `docs/style.md`, tool versions pinned with hashes in `ci/lint-requirements.txt` |
 | Verification checks | `freeze check`; that `.github/CODEOWNERS` is up to date; `selftest` and `verify` of the valid fixtures of every domain; `status` |
-| Lean build and audit | `lake exe cache get`, `lake build`, then `audit` of every domain on the revision under test and on its base. `ci/lean/audit_gate.py` fails on `forbidden_axioms`, `statement_mismatch` and `build_failed`, and on any target that is `proved` on the base and is not `proved`, or no longer audited, now. `sorry` passes: open targets are expected. A pull request that changes nothing the job reads reuses the run of its base on `main` (below) |
+| Lean build and audit | `lake exe cache get`, `lake build`, then `audit` of every domain on the revision under test and on its base. `ci/lean/audit_gate.py` fails on `forbidden_axioms`, `statement_mismatch` and `build_failed`, on any target that is `proved` on the base and is not `proved`, or no longer audited, now, and on a solution that the diff from the base touches and that is not `proved` (below, "Solutions"). `sorry` passes otherwise: open targets are expected. A pull request that changes nothing the job reads reuses the run of its base on `main` (below) |
 
 The base is the target branch for a pull request and the previous commit
 for a push.
@@ -164,6 +164,8 @@ and which part a machine checks.
 | only a maintainer seals | the gate: `sealed.lock` is a protected path |
 | a challenge is drafted alone, as two new files, for an open question on a sealed or frozen Setup | the gate (above, "Result review") |
 | a drafted challenge is reviewed and sealed by the owner's pipeline | a maintainer, with `auto-challenge` |
+| a solution is written by `new-solution`, beats the base and is proved | the gate (above, "Solutions") and the Lean job |
+| a merged solution is sealed without a review, after a fresh audit | a maintainer, with `seal-solutions` |
 
 *   **The review.** The contribution carries the contributor's review,
     because *Result review* asks every result for one. It is kept as a
@@ -377,6 +379,38 @@ request under the strict rules cannot seal it. `seal-claim` seals it after
 the merge, in a pull request of its own that changes `sealed.lock`, the
 index `results/README.md` and the status: `approved` for the grade
 `SUBSTANTIVE`, `verified` for another grade (`docs/review_modes.md`).
+
+### Solutions
+
+A solution of a challenge is checked by machines alone
+(`docs/review_modes.md`, "Solutions"). A pull request that touches solutions
+and no other result skips the review rules above and follows these
+(`ci/gate/solution_rules.py`), whoever its author is:
+
+1.  It adds one solution, new at the base: its claim, its records and the
+    files of its proof's folder, `Claims/<Id>/`, which holds `Proof.lean`,
+    and nothing else. No review, no `sources.json`, no `runs.json`, no
+    symbolic link and no submodule. It has any number of commits.
+2.  Its claim and its records are what `new-solution` writes for it: the
+    claim's JSON file, its statement file, `claim.md` and `summary.md` byte
+    for byte, and `result.json` key for key, but for `declared`, the agent
+    and the model that its contributor names. Its status is `candidate`.
+3.  Its challenge, in the same domain, is sealed or frozen.
+4.  It beats every solution of the same challenge and side on the base that
+    is not rejected: a larger lower bound, a smaller upper bound. A
+    conjecture is settled once.
+5.  It does not contradict the other side: a lower bound above the best
+    upper bound, or equal to it when the lower side's predicate is strict,
+    fails, and the message says that the challenge needs a look.
+
+The first solution that passes counts: the rulesets keep a pull request up
+to date with `main`, so two never pass against the same base. The Lean lint
+reads its Lean files, and the Lean job fails it unless the audit proves its
+theorem (above, `ci.yml`): CI's audit gate reads from git which solutions
+the diff touches. A seal without a review, `seal.seal_derived`, is accepted
+only for a solution whose files are as written and whose challenge is
+sealed or frozen; `seal-solutions` delivers it, under the owner's rules,
+with the status `verified` and nothing else of the solution changed.
 
 **Runs.** `result.json` names the research run and the review run. The
 ledger (`status`, which this job runs first) requires both once a review

@@ -88,6 +88,53 @@ def _why(page: layout.Page, model: models.Model,
     return field, value
 
 
+def _bound(bound: models.Bound) -> dict:
+    """Returns a step of a challenge's history of bounds as data."""
+    if not bound.result_id:
+        return {
+            'kind': 'baseline',
+            'side': bound.side,
+            'citation': bound.citation
+        }
+    return {
+        'kind': 'solution',
+        'side': bound.side,
+        'value': bound.value or None,
+        'result': bound.result_id,
+        'page': _address(layout.result_path(bound.result_id)),
+        'day': bound.day or None,
+        'trust_level': bound.trust_level,
+        'author': bound.author or None,
+        'declared': {
+            'agent': bound.agent,
+            'model': bound.model
+        },
+    }
+
+
+def bound_line(bound: models.Bound, result: str) -> str:
+    """Returns a step of a challenge's history of bounds, in words.
+
+    Args:
+        bound: The step.
+        result: How to show a solution's result, for example its address.
+    """
+    if not bound.result_id:
+        return wording.BOUND_BASELINE.format(side=bound.side,
+                                             citation=bound.citation)
+    side = f'{bound.side} {bound.value}'.strip()
+    return wording.BOUND_SOLVED.format(day=bound.day or wording.BOUND_UNKNOWN,
+                                       side=side,
+                                       result=result,
+                                       trust_level=bound.trust_level,
+                                       author=bound.author or
+                                       wording.BOUND_UNKNOWN,
+                                       agent=bound.agent or
+                                       wording.BOUND_UNKNOWN,
+                                       model=bound.model or
+                                       wording.BOUND_UNKNOWN)
+
+
 def _challenge(page: layout.Page, question: models.Question) -> dict | None:
     """Returns the challenge of a question as data, or None without one."""
     challenge = question.challenge
@@ -113,6 +160,7 @@ def _challenge(page: layout.Page, question: models.Question) -> dict | None:
                 'baseline': side.baseline,
             } for name, side in challenge.sides.items()
         },
+        'history': [_bound(bound) for bound in challenge.history],
     }
 
 
@@ -140,6 +188,15 @@ def _challenge_lines(page: layout.Page, question: models.Question) -> list[str]:
             side=wording.CARD_SIDES[name.rsplit('.', 1)[-1]],
             predicate=side.predicate,
             baseline=side.baseline))
+    if challenge.history:
+        lines += [
+            '', f'## {wording.CARD_BOUNDS}', '', wording.CARD_BOUNDS_LEAD, ''
+        ]
+        lines += [
+            '*   ' +
+            bound_line(bound, _address(layout.result_path(bound.result_id)))
+            for bound in challenge.history
+        ]
     return lines
 
 

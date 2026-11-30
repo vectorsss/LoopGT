@@ -225,12 +225,23 @@ jobs:
           fi
           bash "${RUNNER_TEMP}/audit_domains.sh" "${RUNNER_TEMP}/audit/base"
           git checkout --quiet --detach "${GITHUB_SHA}"
+      # A solution that the diff from the base touches must be proved
+      # (docs/ci.md, "Solutions"); the trusted code reads the diff from git.
+      # Checking code older than that has no --root, so it gets none.
       - name: Audit gate
         if: steps.plan.outputs.reuse == ''
         working-directory: ${{ env.TRUSTED }}
+        env:
+          BASE: ${{ steps.plan.outputs.base }}
         run: |
+          diff=()
+          usage="$(python -m ci.lean.audit_gate --help)"
+          if [[ -n "${BASE}" && "${usage}" == *--root* ]]; then
+            diff=(--root "${LOOPGT_ROOT}" --base "${BASE}" --head "${GITHUB_SHA}")
+          fi
           python -m ci.lean.audit_gate --head-dir "${RUNNER_TEMP}/audit/head" \
-            --base-dir "${RUNNER_TEMP}/audit/base" --summary "${GITHUB_STEP_SUMMARY}"
+            --base-dir "${RUNNER_TEMP}/audit/base" --summary "${GITHUB_STEP_SUMMARY}" \
+            "${diff[@]}"
       - name: Upload the audit reports and the build log
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
