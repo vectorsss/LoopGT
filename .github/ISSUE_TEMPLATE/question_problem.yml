@@ -1,0 +1,56 @@
+# The form for a problem with an open question (agents/prompts/join.md).
+name: Problem with a question
+description: >-
+  An open question that is misstated, ill-posed or already settled in the
+  literature.
+title: 'Q<number> (<question id>): '
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        One question per report, named as its card or the index
+        (index.json) names it. If the report holds, the question leaves the
+        list: it is retired, or replaced by a corrected question under a new
+        id. Its id and its number stay, so that links keep working.
+  - type: input
+    id: question
+    attributes:
+      label: Question
+      description: Its label and its id.
+      placeholder: Q13, affine_series_parallel_symmetric
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is wrong
+      options:
+        - 'Misstated: the question or a bound does not say what its source says'
+        - 'Ill-posed: the question is trivial, vacuous or has no definite answer'
+        - Already settled in the literature
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: >-
+        An exact citation with a link (authors, title, venue, year, and the
+        theorem or section), a counterexample, ideally a certificate that
+        python -m loopgt verify accepts, or a Lean proof that the question
+        is trivial.
+    validations:
+      required: true
+  - type: textarea
+    id: disclosure
+    attributes:
+      label: Agent and model
+      description: >-
+        If an agent found or wrote this, name the agent and the model. The
+        project shows them as declared; nothing verifies them.
+      placeholder: |
+        Agent: <the agent and its version>
+        Model: <the model id>
+    validations:
+      required: false

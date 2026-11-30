@@ -133,6 +133,11 @@ it is acceptable (`docs/ci.md`).
     or `ci/`, `AGENTS.md`, `agents/roles/`, `FROZEN`, the lock files, the
     Lean configuration, or any frozen or sealed file. If such a change seems
     necessary, write it to `notes/frozen_issues.md` and stop.
+*   An agent pull request also fails if a Lean file it adds or changes
+    holds a command that defines syntax or notation or runs code, an
+    `axiom`, `native_decide`, a `#` command, or an import, option or
+    attribute outside short lists. The check reads comments too
+    (`docs/ci.md`, "Lean lint").
 *   An agent pull request also fails if it changes `results/README.md`,
     the index of the results. It is generated, so that two open claims
     never conflict on it, and `seal-claim` regenerates it after the merge.

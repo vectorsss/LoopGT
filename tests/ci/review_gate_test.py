@@ -332,6 +332,41 @@ class OpenQuestionsTest(_GateTestCase):
         self._assert_problem(self._check(),
                              'Q1 is in the registers of other and toy')
 
+    def test_a_strict_survey_changes_only_the_open_questions(self):
+        self.commit({
+            _FRONTIER: frontier_test.GOOD,
+            _REGISTER: questions.dump(_NUMBERED),
+            'domains/toy/runs.json': '{}\n',
+        })
+        self.assertEqual(self._check(strict=True).problems, [])
+        self.commit({'lean/LoopGT/Domains/Toy/Proofs.lean': 'x'})
+        self._assert_problem(
+            self._check(strict=True),
+            'lean/LoopGT/Domains/Toy/Proofs.lean: a pull request that changes '
+            'the open questions of toy changes nothing but')
+        self.assertEqual(self._check().problems, [])
+
+    def test_a_literature_finding_retires_a_question_with_a_link(self):
+        self.base = self.commit({
+            _FRONTIER: frontier_test.GOOD,
+            _REGISTER: questions.dump(_NUMBERED)
+        })
+        gone = frontier_test.GOOD.split('\n## ')
+        kept = [part for part in gone if '`another_gap`' not in part]
+        self.assertEqual(len(kept), len(gone) - 1)
+        retired = json.loads(questions.dump(_NUMBERED))
+        retired['another_gap'].update(status=questions.KNOWN,
+                                      source='A paper, Theorem 2')
+        self.commit({
+            _FRONTIER: '\n## '.join(kept),
+            _REGISTER: questions.dump(retired)
+        })
+        self._assert_problem(self._check(strict=True),
+                             'needs a "source" with a link')
+        retired['another_gap']['source'] += ', https://example.org/paper'
+        self.commit({_REGISTER: questions.dump(retired)})
+        self.assertEqual(self._check(strict=True).problems, [])
+
     def test_survey_needs_no_review(self):
         self.commit({_FRONTIER: 'Open.\n'})
         for strict in (False, True):

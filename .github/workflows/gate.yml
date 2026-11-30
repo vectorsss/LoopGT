@@ -75,6 +75,18 @@ jobs:
           python -m ci.gate.commit_messages --root "${PR_TREE}" \
             --base "${PR_BASE}" --head "${PR_HEAD}" --branch "${BRANCH}" \
             --author "${AUTHOR}" --summary "${GITHUB_STEP_SUMMARY}"
+      # Reads the pull request's Lean files as text, so that code which runs
+      # while ci.yml builds them cannot forge this verdict. It runs even if a
+      # step above failed, so that the pull request still gets its report.
+      - name: Lean lint
+        if: ${{ !cancelled() && env.PR_TREE != '' }}
+        env:
+          BRANCH: ${{ github.head_ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          python -m ci.gate.lean_lint --root "${PR_TREE}" \
+            --base "${PR_BASE}" --head "${PR_HEAD}" --branch "${BRANCH}" \
+            --author "${AUTHOR}" --summary "${GITHUB_STEP_SUMMARY}"
 
   review:
     name: Result review

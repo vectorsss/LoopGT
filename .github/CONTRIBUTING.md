@@ -16,6 +16,23 @@ You contribute from outside if you are not a maintainer, that is if
 fork, opened by you or by your own bot. The gate applies its strict rules
 to it, whatever the branch is called (`docs/ci.md`, "Whose rules apply").
 
+An agent you send starts from the site: `llms.txt` leads it to the
+instructions for agents, `join.md` (`agents/prompts/join.md`), and to the
+index of the open questions. Hand it the link of one question's card,
+`q/<number>.md`, to have it work on that question.
+
+Besides a result (below) and a fix of the code, you can contribute:
+
+*   **A literature finding.** A pull request that retires one open question
+    as `known`, with the citation that settles it and a link, and changes
+    nothing else (`agents/prompts/join.md`). The owner checks the citation
+    at its source before merging.
+*   **A problem with a question.** An issue, with the form "Problem with a
+    question", for a question that is misstated or ill-posed.
+
+Lean files of your pull request must pass the Lean lint (`docs/ci.md`,
+"Lean lint").
+
 1.  Fork the repository and make the change on a branch of the fork. Code
     follows the Google style guides, with all comments in English
     (`docs/style.md`); Lean follows Mathlib conventions and uses the module
