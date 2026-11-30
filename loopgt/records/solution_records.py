@@ -7,15 +7,18 @@ that the gate can compare each one with what ``files`` writes:
 
 *   the claim unit, ``solutions.files``;
 *   ``results/<claim>/result.json``: status ``candidate``, trust level
-    ``L1``, the theorem, and two keys of solutions: ``solves``, the
-    challenge, side and value, and ``declared``, the agent and the model
-    that its contributor declares. Nothing checks those two; the site shows
-    them as declared;
+    ``L1`` with the theorem, or ``L4`` with the certificate for a solution
+    that gives one, and two keys of solutions: ``solves``, the challenge,
+    side and value, and ``declared``, the agent and the model that its
+    contributor declares. Nothing checks those two; the site shows them as
+    declared;
 *   ``results/<claim>/claim.md`` and ``summary.md``.
 
 A solution has no review, no ``sources.json`` (its challenge cites the
-baseline) and no record of runs. ``seal-solutions`` seals it after its merge
-and sets it ``verified``.
+baseline) and no record of runs. Its evidence is its own: the proof in
+``Claims/<Claim>/``, or the certificate in ``results/<claim>/``, of which
+``certificate_text`` writes a first version. ``seal-solutions`` seals it
+after its merge and sets it ``verified``.
 """
 
 import json
@@ -101,8 +104,9 @@ def record(root: pathlib.Path, solution: solutions.Solution,
         SolutionRecordsError: If the question has no number.
     """
     label = _label(root, solution)
-    theorem = (f'{solutions.namespace(solution.domain, solution.claim)}.'
-               f'{solutions.THEOREM}')
+    theorem = None if solution.certificate else (
+        f'{solutions.namespace(solution.domain, solution.claim)}.'
+        f'{solutions.THEOREM}')
     bound = solution.side in challenges.SIDES
     return {
         'id': solution.claim,
@@ -111,10 +115,10 @@ def record(root: pathlib.Path, solution: solutions.Solution,
         'result_class': 'bound' if bound else 'property',
         'claim': f'Solves the challenge {solution.challenge} of {label}: '
                  f'{_what(solution)}.',
-        'trust_level': 'L1',
+        'trust_level': 'L4' if solution.certificate else 'L1',
         'status': 'candidate',
         'lean_theorem': theorem,
-        'certificates': [],
+        'certificates': [solution.certificate] if solution.certificate else [],
         'review_verdict': None,
         'review_significance': None,
         'human_signoff': None,
@@ -162,6 +166,13 @@ def texts(root: pathlib.Path, solution: solutions.Solution,
     statement = solutions.statement_file(domain, solution.claim)
     proof = f'{statement[:-len(".lean")]}/{solutions.PROOF_FILE}'
     lean_file = challenges.lean_file(domain, solution.question)
+    evidence = (f'*   **Certificate.** `{solution.certificate}`, which the '
+                'checker of its type decides: trust level L4.\n'
+                if solution.certificate else
+                f'*   **Proof.** `{solutions.THEOREM}` in `{proof}`, which the '
+                'audit checks.\n')
+    checked = ('the checker accepts its certificate'
+               if solution.certificate else 'the audit proves it')
     found[f'{folder}/{ledger.RECORD_NAME}'] = json.dumps(
         record(root, solution, declared), indent=2, ensure_ascii=False) + '\n'
     found[f'{folder}/claim.md'] = (
@@ -172,8 +183,7 @@ def texts(root: pathlib.Path, solution: solutions.Solution,
         f'*   **Challenge.** `{lean_file}` and '
         f'`{challenges.json_file(solution.domain, solution.question)}`.\n'
         f'*   **Baseline.** {_citation(challenge, solution.side)}\n'
-        f'*   **Proof.** `{solutions.THEOREM}` in `{proof}`, which the audit '
-        'checks.\n\n'
+        f'{evidence}\n'
         '`python -m loopgt new-solution` wrote this file, and the gate checks '
         'it against what it writes.\n')
     found[f'{folder}/{ledger.SUMMARY_NAME}'] = (
@@ -181,9 +191,30 @@ def texts(root: pathlib.Path, solution: solutions.Solution,
         f'{_what(solution).capitalize()}, for the challenge '
         f'`{solution.challenge}` of the question {label}. The statement is '
         'the challenge\'s own, written from a template, so it needs no review: '
-        'the result is verified, at trust level L1, once the audit proves it '
-        'and `seal-solutions` seals it after the merge.\n')
+        'the result is verified, at trust level '
+        f'{"L4" if solution.certificate else "L1"}, once {checked} and '
+        '`seal-solutions` seals it after the merge.\n')
     return found
+
+
+def certificate_text(solution: solutions.Solution,
+                     challenge: challenges.Challenge) -> str:
+    """Returns the first version of a solution's certificate.
+
+    It names the side's certificate type and holds the solution's value as
+    ``data.value``. The contributor adds the instance that the checker
+    needs.
+    """
+    side = challenge.sides[solution.side]
+    certificate = {
+        'domain': solution.domain,
+        'type': side.certificate.certificate_type,
+        'claim': f'A valid instance has a value above {solution.value}.',
+        'data': {
+            'value': str(solution.value)
+        },
+    }
+    return json.dumps(certificate, indent=2, ensure_ascii=False) + '\n'
 
 
 def proof_text(domain: domains.Domain, solution: solutions.Solution) -> str:

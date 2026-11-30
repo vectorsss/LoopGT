@@ -95,6 +95,11 @@ frozen; do not review it again. Instead:
     *   that a solution cannot satisfy the definition trivially: a
         condition that excludes every instance, or a quantity that is
         constant;
+    *   for a side that takes a certificate: that the checker of its type
+        accepts a certificate exactly when its instance is valid,
+        satisfies the side's condition and `exceeds` the certificate's
+        `data.value`, and that the threshold is at or above the baseline.
+        A checker that decides anything weaker is a required change;
     *   that the file imports only the Setup, the Core and libraries.
 4.  Run `lake build LoopGT.Domains.<D>.Challenges.<Question>`.
 5.  Write the review to the file `seal.review_file` names,

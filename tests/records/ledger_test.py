@@ -643,17 +643,57 @@ class DerivedSealTest(fake_repo.TestCase):
                           runner=fake_repo.lean_from_proved_file)
         self.assertEqual(self._problems(status='verified'), [])
 
-    def test_a_derived_seal_stops_at_verified_and_l1(self):
+    def test_a_derived_seal_stops_at_verified_and_its_level(self):
         seal.seal_derived(self.root,
                           f'toy:{self._ID}',
                           runner=fake_repo.lean_from_proved_file)
         self.assertIn(
             f'{self._ID}: a solution sealed without a review is "verified" '
-            'at trust level L1 only',
+            'at trust level L1 or L4 only',
             self._problems(status='verified', trust_level='L3'))
         self.assertIn(
             f'{self._ID}: status "approved" needs review_verdict '
             'APPROVE', self._problems(status='approved', trust_level='L1'))
+
+
+class CertifiedSolutionTest(fake_repo.TestCase):
+    """A solution sealed on its certificate is verified at L4."""
+
+    _ID = 'worst_ratio_lower_17_over_12'
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_solvable(self.root, certified=True)
+        scaffold.new_solution(self.root,
+                              'worst_ratio',
+                              'lower',
+                              '17/12',
+                              certificate=True)
+        (self.root / 'results' / self._ID / 'certificate.json').write_text(
+            json.dumps(fake_repo.certificate('17/12', '2')))
+
+    def _problems(self, **fields) -> list[str]:
+        path = self.root / 'results' / self._ID / 'result.json'
+        record = json.loads(path.read_text())
+        record.update(fields)
+        path.write_text(json.dumps(record))
+        found, _ = ledger.load_all(self.root)
+        return [
+            problem for result in found
+            for problem in ledger.validate(self.root, result)
+        ]
+
+    def test_verified_at_l4_after_the_derived_seal(self):
+        self.assertEqual(self._problems(), [])
+        seal.seal_derived(self.root, f'toy:{self._ID}')
+        self.assertEqual(self._problems(status='verified'), [])
+
+    def test_a_fixture_cannot_pass_for_a_certificate(self):
+        fixture = 'domains/toy/fixtures/valid/one.json'
+        self.assertIn(
+            f'{self._ID}: certificate {fixture} is not in results/{self._ID}/, '
+            'where a result keeps its certificates',
+            self._problems(certificates=[fixture]))
 
 
 if __name__ == '__main__':

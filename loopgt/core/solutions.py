@@ -25,6 +25,23 @@ The JSON file of a solution is a claim's, with three more keys::
     or a fraction in lowest terms, such as ``5``, ``17/12`` or ``-3/2``, of
     the type that the side names.
 
+A solution of a side that takes a certificate (``challenges``, trust level
+L4) may give one instead of a proof. Its JSON file then has no ``theorem``,
+so it is no audit target (``domains``), and names the certificate::
+
+    {
+      "statement": "LoopGT.<Domain>.<Claim>.Stmt_solution",
+      "challenge": "<question>",
+      "side": "lower",
+      "value": "<value>",
+      "certificate": "results/<claim>/certificate.json"
+    }
+
+The certificate has the side's certificate type and holds the value as
+``data.value``; its checker decides that a valid instance has a value above
+it, and the value is above the side's threshold. It lives with the result,
+never among a domain's fixtures.
+
 The claim's name is ``<question>_<side>``, and for a value
 ``<question>_<side>_<value>``, where the value is spelled out in words, so
 that no two values give the same Lean module: ``worst_ratio_lower_17_over_12``
@@ -35,7 +52,6 @@ import dataclasses
 import fractions
 import json
 import pathlib
-import re
 
 from loopgt.core import challenges
 from loopgt.core import domains
@@ -49,8 +65,8 @@ THEOREM = 'solution'
 STATEMENT = 'Stmt_solution'
 PROOF_FILE = 'Proof.lean'
 
-_KEYS = ('theorem', 'statement', 'challenge', 'side', 'value')
-_VALUE = re.compile(r'-?(?:0|[1-9][0-9]*)(?:/[1-9][0-9]*)?')
+_KEYS = ('theorem', 'statement', 'challenge', 'side', 'value', 'certificate')
+CERTIFICATE_FILE = 'certificate.json'
 # The Lean directory of claims and the namespace root: copies of the
 # scaffold's, since this module is frozen and imports no module that is not.
 _CLAIMS_LEAN_DIR = 'Claims'
@@ -71,12 +87,15 @@ class Solution:
         question: The question of the challenge it solves.
         side: One of ``SIDES``.
         value: The value of a side of a bound; None otherwise.
+        certificate: The path of its certificate, from the root, if it gives
+            one instead of a proof; None otherwise.
     """
     domain: str
     claim: str
     question: str
     side: str
     value: fractions.Fraction | None = None
+    certificate: str | None = None
 
     @property
     def unit(self) -> str:
@@ -95,36 +114,25 @@ def camel_case(name: str) -> str:
 
 
 def parse_value(text: object) -> fractions.Fraction:
-    """Reads a value in its one written form.
-
-    Args:
-        text: An integer or a fraction in lowest terms with a positive
-            denominator, such as ``5``, ``17/12`` or ``-3/2``.
-
-    Returns:
-        The value.
+    """Reads a value in its one written form (``challenges.parse_value``).
 
     Raises:
         SolutionError: If the text is not a value in that form.
     """
-    if not isinstance(text, str) or not _VALUE.fullmatch(text):
-        raise SolutionError(f'"{text}" is not a value such as 5, 17/12 or '
-                            '-3/2')
-    value = fractions.Fraction(text)
-    if str(value) != text:
-        raise SolutionError(f'"{text}" is not in lowest terms: write '
-                            f'"{value}"')
-    return value
+    try:
+        return challenges.parse_value(text)
+    except challenges.ChallengeError as error:
+        raise SolutionError(str(error)) from error
 
 
 def type_problem(value: fractions.Fraction, value_type: str) -> str | None:
     """Says why a value is not of a type of ``challenges.VALUE_TYPES``."""
-    if value_type in ('Int', 'Nat') and value.denominator != 1:
-        return (f'{value} is not an integer, but the side\'s type is '
-                f'{value_type}')
-    if value_type == 'Nat' and value < 0:
-        return f'{value} is negative, but the side\'s type is Nat'
-    return None
+    return challenges.type_problem(value, value_type)
+
+
+def certificate_path(claim: str) -> str:
+    """Returns where a solution's certificate lives, from the root."""
+    return f'{paths.RESULTS_DIR}/{claim}/{CERTIFICATE_FILE}'
 
 
 def lean_value(value: fractions.Fraction) -> str:
@@ -190,14 +198,25 @@ def _what(solution: Solution) -> str:
 def claim_text(solution: Solution) -> str:
     """Returns the text of a solution's JSON file."""
     found = namespace(solution.domain, solution.claim)
-    record = {
-        'theorem': f'{found}.{THEOREM}',
+    record = {} if solution.certificate else {'theorem': f'{found}.{THEOREM}'}
+    record.update({
         'statement': f'{found}.{STATEMENT}',
         'challenge': solution.question,
         'side': solution.side,
         'value': None if solution.value is None else str(solution.value),
-    }
+    })
+    if solution.certificate:
+        record['certificate'] = solution.certificate
     return json.dumps(record, indent=2, ensure_ascii=False) + '\n'
+
+
+def _evidence(solution: Solution) -> str:
+    """Where a statement file says the evidence of its solution is."""
+    if solution.certificate:
+        return (f'The evidence is the certificate\n`{solution.certificate}`, '
+                'which a checker decides: trust level L4.\n')
+    return (f'The proof is `{THEOREM}` in\n'
+            f'`{camel_case(solution.claim)}/{PROOF_FILE}`.\n')
 
 
 def statement_text(domain: domains.Domain, solution: Solution) -> str:
@@ -210,10 +229,8 @@ def statement_text(domain: domains.Domain, solution: Solution) -> str:
             f'# Solution `{solution.claim}`\n\n'
             'Written by `python -m loopgt new-solution`, and checked against '
             'what it writes, byte for\n'
-            'byte: a solution states nothing but what its challenge asks. The '
-            f'proof is `{THEOREM}` in\n'
-            f'`{camel_case(solution.claim)}/{PROOF_FILE}`.\n'
-            '-/\n\n'
+            'byte: a solution states nothing but what its challenge asks. ' +
+            _evidence(solution) + '-/\n\n'
             '@[expose] public section\n\n'
             f'namespace {found}\n\n'
             f'/-- {_what(solution)} -/\n'
@@ -271,7 +288,13 @@ def parse_claim(raw: object, domain: str, claim: str) -> Solution | None:
         raise SolutionError(f'{where}: a {side} has no value')
     else:
         value = None
-    return Solution(domain, claim, question, side, value)
+    certificate = raw.get('certificate')
+    if certificate is not None and (certificate != certificate_path(claim) or
+                                    'theorem' in raw):
+        raise SolutionError(
+            f'{where}: a solution with a certificate names no theorem, and '
+            f'its certificate is {certificate_path(claim)}')
+    return Solution(domain, claim, question, side, value, certificate)
 
 
 def load(root: pathlib.Path, domain: str, claim: str) -> Solution | None:
@@ -333,6 +356,10 @@ def check(root: pathlib.Path, domain_name: str, claim: str) -> list[str]:
                                challenge.sides[solution.side].value_type)
         if problem:
             return [f'{solution.unit}: {problem}']
+    if solution.certificate:
+        problem = _certified_problem(solution, challenge)
+        if problem:
+            return [f'{solution.unit}: {problem}']
     expected = claim_name(solution.question, solution.side, solution.value)
     if claim != expected:
         return [
@@ -344,6 +371,62 @@ def check(root: pathlib.Path, domain_name: str, claim: str) -> list[str]:
         for path, text in files(domain, solution).items()
         if _read(root / path) != text
     ]
+
+
+def _certified_problem(solution: Solution,
+                       challenge: challenges.Challenge) -> str | None:
+    """Says why a solution may not give a certificate, or returns None."""
+    side = challenge.sides.get(solution.side)
+    if side is None or side.certificate is None:
+        return (f'the challenge {solution.challenge} takes no certificate on '
+                f'the side "{solution.side}"')
+    if solution.value <= side.certificate.threshold:
+        return (f'a certified value is above the threshold '
+                f'{side.certificate.threshold}, which {solution.value} is not')
+    return None
+
+
+def _reject_float(text: str) -> float:
+    raise ValueError(f'floating-point literal {text}')
+
+
+def certificate_problems(root: pathlib.Path, solution: Solution) -> list[str]:
+    """Checks what a solution's certificate says, without running a checker.
+
+    Args:
+        root: Repository root.
+        solution: A solution that gives a certificate.
+
+    Returns:
+        One message per problem: the certificate is missing or not a JSON
+        object without floating-point numbers, or it names another domain,
+        another type than the side's, or another value than the solution's
+        as ``data.value``. Whether its checker accepts it is
+        ``certificates.verify_file``'s to say.
+    """
+    where = solution.certificate
+    try:
+        certificate = json.loads((root / where).read_text(encoding='utf-8'),
+                                 parse_float=_reject_float,
+                                 parse_constant=_reject_float)
+        challenge = challenges.load(root, solution.domain, solution.question)
+    except (OSError, ValueError) as error:
+        return [f'{where}: unreadable: {error}']
+    side = challenge.sides.get(solution.side)
+    expected = (side.certificate.certificate_type
+                if side and side.certificate else None)
+    data = certificate.get('data') if isinstance(certificate, dict) else None
+    if not isinstance(data, dict):
+        return [f'{where}: not a certificate with "data"']
+    problems = []
+    if certificate.get('domain') != solution.domain:
+        problems.append(f'{where}: its domain is not {solution.domain}')
+    if certificate.get('type') != expected:
+        problems.append(f'{where}: its type is not {expected}, the side\'s')
+    if data.get('value') != str(solution.value):
+        problems.append(f'{where}: its data.value is not "{solution.value}", '
+                        'the solution\'s value')
+    return problems
 
 
 def _read(path: pathlib.Path) -> str | None:

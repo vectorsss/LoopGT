@@ -76,7 +76,8 @@ def solutions_touched(root: pathlib.Path, base: str,
     """Returns the theorems of the solutions that a diff touches, by domain.
 
     A solution is touched if the diff changes its claim, its records or a
-    file of its proof's folder.
+    file of its proof's folder. A solution that gives a certificate names no
+    theorem, and a checker decides it (``docs/ci.md``).
 
     Args:
         root: A work tree of the repository; git reads the revisions.
@@ -91,7 +92,7 @@ def solutions_touched(root: pathlib.Path, base: str,
     found: dict[str, set[str]] = {}
     for result_id in sorted(touched - {None}):
         solution = solution_rules.solution_at(root, head, result_id)
-        if solution is not None:
+        if solution is not None and 'theorem' in solution[1]:
             domain, claim = solution
             found.setdefault(domain, set()).add(str(claim.get('theorem')))
     return found

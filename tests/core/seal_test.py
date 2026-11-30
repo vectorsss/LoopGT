@@ -505,5 +505,59 @@ class SealAgainstRefTest(SealTestCase):
                          ['sealed.lock: unit "toy" differs from revision HEAD'])
 
 
+class SealCertificateTest(fake_repo.TestCase):
+    """A solution sealed on a certificate that its checker accepts."""
+
+    _CLAIM = 'worst_ratio_lower_17_over_12'
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_solvable(self.root, certified=True)
+        scaffold.new_solution(self.root,
+                              'worst_ratio',
+                              'lower',
+                              '17/12',
+                              certificate=True)
+        self.path = self.root / 'results' / self._CLAIM / 'certificate.json'
+
+    def _certify(self, number: str, value: str = '17/12') -> None:
+        self.path.write_text(json.dumps(fake_repo.certificate(value, number)))
+
+    def test_an_accepted_certificate_is_sealed_with_the_claim(self):
+        self._certify('2')
+        entry = seal.seal_derived(self.root, f'toy:{self._CLAIM}')
+        self.assertEqual(entry['derived']['certificate'],
+                         f'results/{self._CLAIM}/certificate.json')
+        self.assertNotIn('theorem', entry['derived'])
+        self.assertIn(f'results/{self._CLAIM}/certificate.json', entry['files'])
+        self.assertEqual(seal.level(self.root, f'toy:{self._CLAIM}'),
+                         seal.AGENT)
+        self._certify('3')
+        self.assertIn(
+            f'results/{self._CLAIM}/certificate.json: MODIFIED '
+            '(sealed)', freeze.check(self.root))
+
+    def test_a_rejected_certificate_is_refused(self):
+        self._certify('1')
+        with self.assertRaisesRegex(seal.SealError, 'the checker rejects'):
+            seal.seal_derived(self.root, f'toy:{self._CLAIM}')
+        self._certify('2', value='2')
+        with self.assertRaisesRegex(seal.SealError, 'data.value'):
+            seal.seal_derived(self.root, f'toy:{self._CLAIM}')
+
+    def test_a_challenge_must_name_a_type_that_the_domain_checks(self):
+        seal.unseal(self.root, 'toy@worst_ratio')
+        record = json.loads(
+            (self.root / 'domains/toy/challenges/worst_ratio.json').read_text())
+        record['lower']['certificate']['type'] = 'unknown_type'
+        fake_repo.write_challenge(self.root, record=record)
+        review = fake_repo.review(self.root, 'toy@worst_ratio')
+        with self.assertRaisesRegex(seal.SealError, 'unknown_type'):
+            seal.seal(self.root,
+                      'toy@worst_ratio',
+                      review.run_id,
+                      runner=fake_repo.lean_ok)
+
+
 if __name__ == '__main__':
     unittest.main()

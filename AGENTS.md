@@ -79,12 +79,14 @@ See `docs/agents.md` for backends, models and endpoints.
     `auto-challenge`. A solution of a sealed or frozen challenge
     (`python -m loopgt new-solution`) is a claim generated from it, so it
     needs no review: after its merge, `seal-solutions` seals it once the
-    audit proves it, and it is `verified`.
+    audit proves it, or the domain's checker accepts its certificate, and
+    it is `verified`.
 5.  No new `axiom`, no `native_decide`, no `sorry` in a submitted result.
     Published theorems you want to rely on go through `registry/` (human
     approval).
 6.  Certificates use exact numbers only. A checker decides, not the tool
-    that produced the certificate.
+    that produced the certificate. A result keeps its certificates in its
+    own directory, `results/<id>/`.
 7.  Read `agents/review_examples/negative_examples.md` before proposing
     anything.
 8.  Code follows the Google style guides, with all comments in English

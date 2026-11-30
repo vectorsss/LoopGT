@@ -198,11 +198,47 @@ def write_challenge(root: pathlib.Path,
     return [json_file, lean_file]
 
 
+# A checker of the toy domain: an instance, a number, is above the value.
+CHECKERS = """import fractions
+
+def _big(data):
+    value = fractions.Fraction(data['value'])
+    number = fractions.Fraction(data['number'])
+    return number > value, f'{number} > {value}'
+
+CHECKERS = {'big_instance': _big}
+"""
+
+
+def certificate(value: str, number: str, kind: str = 'big_instance') -> dict:
+    """Returns a certificate of the toy checker."""
+    return {
+        'domain': 'toy',
+        'type': kind,
+        'claim': f'{number} is above {value}.',
+        'data': {
+            'value': value,
+            'number': number
+        }
+    }
+
+
+def write_checkers(root: pathlib.Path) -> None:
+    """Writes the toy checker with one valid and one forged fixture."""
+    pack = root / 'domains' / 'toy'
+    (pack / 'checkers.py').write_text(CHECKERS)
+    for kind, number in (('valid', '3'), ('forged', '1')):
+        (pack / 'fixtures' / kind).mkdir(parents=True, exist_ok=True)
+        (pack / 'fixtures' / kind / 'one.json').write_text(
+            json.dumps(certificate('2', number)))
+
+
 def write_solvable(root: pathlib.Path,
                    kind: str = 'bound',
                    lower: str | None = 'RaisesLowerBound',
                    upper: bool = True,
-                   value_type: str = 'Rat') -> None:
+                   value_type: str = 'Rat',
+                   certified: bool = False) -> None:
     """Writes a sealed Setup, an open question and its sealed challenge.
 
     Args:
@@ -211,8 +247,12 @@ def write_solvable(root: pathlib.Path,
         lower: For a bound, the predicate of its lower side; None for none.
         upper: For a bound, whether it has an upper side.
         value_type: The type of the sides' values.
+        certified: The Setup has the toy checker, and the lower side takes
+            its certificates above the threshold 1.
     """
     write_domain(root)
+    if certified:
+        write_checkers(root)
     seal.seal(root, 'toy', review(root, 'toy').run_id, runner=lean_ok)
     write_question(root)
     record = {'question': 'worst_ratio', 'kind': kind}
@@ -224,6 +264,11 @@ def write_solvable(root: pathlib.Path,
                 'type': value_type,
                 'baseline': BASELINE
             }
+    if certified:
+        record['lower']['certificate'] = {
+            'type': 'big_instance',
+            'threshold': '1'
+        }
     write_challenge(root, record=record)
     seal.seal(root,
               'toy@worst_ratio',

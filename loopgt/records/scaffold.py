@@ -286,8 +286,11 @@ def _challenge_lean(domain: domains.Domain, question: str, kind: str,
     return text
 
 
-def _solution(root: pathlib.Path, question: str, side: str,
-              value: str | None) -> solutions.Solution:
+def _solution(root: pathlib.Path,
+              question: str,
+              side: str,
+              value: str | None,
+              certificate: bool = False) -> solutions.Solution:
     """Checks the arguments of ``new_solution`` and returns the solution."""
     try:
         domain_name = solution_records.find_domain(root, question)
@@ -317,9 +320,20 @@ def _solution(root: pathlib.Path, question: str, side: str,
             raise domains.DomainError(problem)
     elif value is not None:
         raise domains.DomainError(f'a {side} takes no value')
-    return solutions.Solution(domain_name,
-                              solutions.claim_name(question, side, parsed),
-                              question, side, parsed)
+    claim = solutions.claim_name(question, side, parsed)
+    if not certificate:
+        return solutions.Solution(domain_name, claim, question, side, parsed)
+    found = solutions.Solution(domain_name, claim, question, side, parsed,
+                               solutions.certificate_path(claim))
+    taken = challenge.sides.get(side)
+    if taken is None or taken.certificate is None:
+        raise domains.DomainError(f'the challenge {challenge.unit} takes no '
+                                  f'certificate on the side "{side}"')
+    if parsed <= taken.certificate.threshold:
+        raise domains.DomainError(
+            f'a certified value is above the threshold '
+            f'{taken.certificate.threshold}, which {parsed} is not')
+    return found
 
 
 def _solution_files(root: pathlib.Path, solution: solutions.Solution,
@@ -330,6 +344,10 @@ def _solution_files(root: pathlib.Path, solution: solutions.Solution,
         files = solution_records.texts(root, solution, declared)
     except solution_records.SolutionRecordsError as error:
         raise domains.DomainError(str(error)) from error
+    if solution.certificate:
+        files[solution.certificate] = solution_records.certificate_text(
+            solution, challenges.load(root, solution.domain, solution.question))
+        return files
     statement = solutions.statement_file(domain, solution.claim)
     proof = f'{statement[:-len(".lean")]}/{solutions.PROOF_FILE}'
     files[proof] = solution_records.proof_text(domain, solution)
@@ -341,7 +359,8 @@ def new_solution(root: pathlib.Path,
                  side: str,
                  value: str | None = None,
                  agent: str = '',
-                 model: str = '') -> list[pathlib.Path]:
+                 model: str = '',
+                 certificate: bool = False) -> list[pathlib.Path]:
     """Creates a solution of a sealed or frozen challenge.
 
     Args:
@@ -352,17 +371,20 @@ def new_solution(root: pathlib.Path,
         value: For a bound, the value, such as ``17/12``.
         agent: The agent that the contributor declares, for ``declared``.
         model: The model that the contributor declares.
+        certificate: Give a certificate instead of a proof, on a side that
+            takes one (trust level L4).
 
     Returns:
         The files that were written: the claim unit and the records, which
-        the gate compares with what this writes, and the proof, ``sorry``.
+        the gate compares with what this writes, and last the proof,
+        ``sorry``, or the certificate, which holds only the value.
 
     Raises:
         domains.DomainError: If the question has no challenge, the challenge
             is a draft, the side or the value does not fit it, or a file of
             the solution already exists.
     """
-    solution = _solution(root, question, side, value)
+    solution = _solution(root, question, side, value, certificate)
     files = _solution_files(root, solution, {'agent': agent, 'model': model})
     existing = sorted(
         path for path in (*files, solution_records.result_dir(solution.claim))

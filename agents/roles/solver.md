@@ -27,12 +27,20 @@ Procedure:
 
     (`--proves` or `--refutes` for a conjecture). It writes the claim, its
     records and `Claims/<Claim>/Proof.lean`, with the proof left as `sorry`.
+    On a side that takes a certificate (its `certificate` in the challenge's
+    JSON file), `--certificate` writes `results/<claim>/certificate.json`
+    in place of the proof: add the instance that the checker needs, keep
+    the type and `data.value`, and run `python -m loopgt verify` on it. The
+    value must be above the side's threshold. The result is then at trust
+    level L4.
 4.  Prove `Stmt_solution` in `Proof.lean`, with helper lemmas there or in
     other files of that folder, in the claim's namespace. Change no other
     file that `new-solution` wrote: the gate compares each one with what it
     writes, byte for byte.
 5.  Run `python -m loopgt audit <domain> --only <theorem>` until it reports
-    `proved`, from the three standard axioms alone.
+    `proved`, from the three standard axioms alone; or, for a certificate,
+    `python -m loopgt verify results/<claim>/certificate.json` until it is
+    valid.
 
 Rules:
 

@@ -33,8 +33,13 @@ afterwards and that passed the non-LLM verifier against the protected
 statement; ``approved`` is also graded ``SUBSTANTIVE``; ``accepted`` also
 has a human sign-off. A solution of a challenge (``solutions``) is
 ``verified`` without a review once ``seal.seal_derived`` has sealed it,
-which the audit had to confirm, at trust level ``L1``; ``approved`` still
-needs the Reviewer and the grade ``SUBSTANTIVE``.
+which the audit (trust level ``L1``) or the checker of its certificate
+(``L4``) had to confirm; ``approved`` still needs the Reviewer and the grade
+``SUBSTANTIVE``.
+
+A result's certificates live in its own directory, ``results/<id>/``, so
+that a domain's fixtures, which its checkers must accept, cannot pass for
+the certificates of a result.
 
 ``title`` is the heading under which the result is shown: one line of at most
 ``MAX_TITLE`` characters, with no final period (``title_problem``). It may be
@@ -337,9 +342,9 @@ def _grade_problems(result: Result, derived: bool = False) -> list[str]:
         problems.append('review_significance is set without a review_verdict')
     unreviewed = (derived and result.status == 'verified' and
                   result.review_verdict is None)
-    if unreviewed and result.trust_level != 'L1':
+    if unreviewed and result.trust_level not in ('L1', 'L4'):
         problems.append('a solution sealed without a review is "verified" at '
-                        'trust level L1 only')
+                        'trust level L1 or L4 only')
     if (result.status in _CHECKED_STATUSES and not unreviewed and
             result.review_verdict != seal.APPROVE):
         problems.append(f'status "{result.status}" needs review_verdict '
@@ -387,6 +392,20 @@ def _run_problems(root: pathlib.Path, result: Result) -> list[str]:
     return problems
 
 
+def _certificate_problems(root: pathlib.Path, result: Result) -> list[str]:
+    """Checks where a result's certificates are (module docstring)."""
+    problems = []
+    for certificate in result.certificates:
+        if not certificate.startswith(
+                f'{paths.RESULTS_DIR}/{result.result_id}/'):
+            problems.append(f'certificate {certificate} is not in '
+                            f'{paths.RESULTS_DIR}/{result.result_id}/, where a '
+                            'result keeps its certificates')
+        elif not (root / certificate).is_file():
+            problems.append(f'certificate not found: {certificate}')
+    return problems
+
+
 def validate(root: pathlib.Path, result: Result) -> list[str]:
     """Checks one record for internal consistency.
 
@@ -423,9 +442,7 @@ def validate(root: pathlib.Path, result: Result) -> list[str]:
         problems.append(f'{result.trust_level} needs a lean_theorem')
     if checked and result.trust_level == 'L4' and not result.certificates:
         problems.append('L4 needs at least one certificate')
-    for certificate in result.certificates:
-        if not (root / certificate).is_file():
-            problems.append(f'certificate not found: {certificate}')
+    problems += _certificate_problems(root, result)
     if result.status == 'accepted' and not result.human_signoff:
         problems.append('status "accepted" needs a human_signoff')
     if result.status == 'accepted' and result.unverified_sources:

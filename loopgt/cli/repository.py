@@ -160,10 +160,13 @@ def _cmd_new_challenge(args: argparse.Namespace, root: pathlib.Path) -> int:
 def _cmd_new_solution(args: argparse.Namespace, root: pathlib.Path) -> int:
     side = args.side or ('proof' if args.proves else 'refutation')
     for path in scaffold.new_solution(root, args.question, side, args.value,
-                                      args.agent, args.model):
+                                      args.agent, args.model, args.certificate):
         print(f'wrote {path.relative_to(root)}')
-    print('Draft created. Next: prove it in Proof.lean and other files of its '
-          'folder, and change no other file it wrote (agents/roles/solver.md).')
+    print('Draft created. Next: ' +
+          ('add the instance to the certificate\'s data, and check it with '
+           '`python -m loopgt verify`' if args.certificate else
+           'prove it in Proof.lean and other files of its folder') +
+          '; change no other file it wrote (agents/roles/solver.md).')
     return 0
 
 
@@ -244,6 +247,11 @@ def _add_challenge_commands(commands) -> None:
                       help='a refutation of a conjecture')
     solution_parser.add_argument('--value',
                                  help='the value of a side, such as 17/12')
+    solution_parser.add_argument(
+        '--certificate',
+        action='store_true',
+        help='give a certificate instead of a proof, on a side that takes '
+        'one (trust level L4)')
     solution_parser.add_argument('--agent',
                                  default='',
                                  help='the agent you declare, for the site')

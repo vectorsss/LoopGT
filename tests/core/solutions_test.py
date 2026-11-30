@@ -169,5 +169,73 @@ class CheckTest(fake_repo.TestCase):
         self.assertIsNone(solutions.find(self.root, 'better_bound'))
 
 
+class CertificateTest(fake_repo.TestCase):
+    """A solution that gives a certificate instead of a proof."""
+
+    _CLAIM = 'worst_ratio_lower_17_over_12'
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_solvable(self.root, certified=True)
+        scaffold.new_solution(self.root,
+                              'worst_ratio',
+                              'lower',
+                              '17/12',
+                              certificate=True)
+        self.solution = solutions.find(self.root, self._CLAIM)
+        self.path = self.root / self.solution.certificate
+
+    def test_it_names_its_certificate_and_no_theorem(self):
+        self.assertEqual(self.solution.certificate,
+                         f'results/{self._CLAIM}/certificate.json')
+        record = json.loads((self.root / f'domains/toy/claims/'
+                             f'{self._CLAIM}.json').read_text())
+        self.assertNotIn('theorem', record)
+        self.assertEqual(solutions.check(self.root, 'toy', self._CLAIM), [])
+        self.assertEqual(
+            solutions.certificate_problems(self.root, self.solution), [])
+        targets = domains.load(self.root, 'toy').targets
+        self.assertNotIn(f'toy:{self._CLAIM}', {t.unit for t in targets})
+
+    def test_the_certificate_says_the_type_and_the_value(self):
+        for change, message in (
+            (lambda c: c.__setitem__('type', 'other'), 'its type'),
+            (lambda c: c.__setitem__('domain', 'other'), 'its domain'),
+            (lambda c: c['data'].__setitem__('value', '2'), 'data.value'),
+            (lambda c: c.pop('data'), 'with "data"'),
+        ):
+            with self.subTest(message=message):
+                certificate = json.loads(self.path.read_text())
+                change(certificate)
+                self.path.write_text(json.dumps(certificate))
+                self.assertIn(
+                    message, ' '.join(
+                        solutions.certificate_problems(self.root,
+                                                       self.solution)))
+        self.path.write_text('{"data": {"value": 1.5}}')
+        self.assertIn(
+            'floating-point',
+            solutions.certificate_problems(self.root, self.solution)[0])
+
+    def test_a_value_at_the_threshold_is_refused(self):
+        domain = domains.load(self.root, 'toy')
+        claim = 'worst_ratio_lower_1'
+        low = solutions.Solution('toy', claim, 'worst_ratio', 'lower',
+                                 fractions.Fraction(1),
+                                 solutions.certificate_path(claim))
+        for path, text in solutions.files(domain, low).items():
+            (self.root / path).write_text(text)
+        self.assertIn('above the threshold 1',
+                      solutions.check(self.root, 'toy', claim)[0])
+
+    def test_a_theorem_and_a_certificate_are_refused(self):
+        raw = json.loads(
+            solutions.claim_text(self.solution).replace(
+                '"statement"', '"theorem": "x", "statement"'))
+        with self.assertRaisesRegex(solutions.SolutionError,
+                                    'names no theorem'):
+            solutions.parse_claim(raw, 'toy', self._CLAIM)
+
+
 if __name__ == '__main__':
     unittest.main()

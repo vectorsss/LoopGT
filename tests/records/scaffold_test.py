@@ -358,5 +358,52 @@ class DomainsTest(unittest.TestCase):
             domains.load(_REPO_ROOT, 'does_not_exist')
 
 
+class CertificateScaffoldTest(fake_repo.TestCase):
+    """Scaffolding a solution that gives a certificate."""
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_solvable(self.root, certified=True)
+
+    def test_it_writes_a_certificate_in_place_of_a_proof(self):
+        written = scaffold.new_solution(self.root,
+                                        'worst_ratio',
+                                        'lower',
+                                        '17/12',
+                                        certificate=True)
+        claim = 'worst_ratio_lower_17_over_12'
+        self.assertEqual(written[-1].relative_to(self.root).as_posix(),
+                         f'results/{claim}/certificate.json')
+        self.assertFalse(any('Proof.lean' in str(path) for path in written))
+        certificate = json.loads(written[-1].read_text())
+        self.assertEqual(
+            (certificate['domain'], certificate['type'], certificate['data']),
+            ('toy', 'big_instance', {
+                'value': '17/12'
+            }))
+        record = json.loads(
+            (self.root / f'results/{claim}/result.json').read_text())
+        self.assertEqual((record['trust_level'], record['lean_theorem'],
+                          record['certificates']),
+                         ('L4', None, [f'results/{claim}/certificate.json']))
+        self.assertIn('trust level L4',
+                      (self.root / f'results/{claim}/summary.md').read_text())
+
+    def test_refusals(self):
+        with self.assertRaisesRegex(domains.DomainError, 'above the threshold'):
+            scaffold.new_solution(self.root,
+                                  'worst_ratio',
+                                  'lower',
+                                  '1',
+                                  certificate=True)
+        with self.assertRaisesRegex(domains.DomainError,
+                                    'takes no certificate'):
+            scaffold.new_solution(self.root,
+                                  'worst_ratio',
+                                  'upper',
+                                  '5',
+                                  certificate=True)
+
+
 if __name__ == '__main__':
     unittest.main()
