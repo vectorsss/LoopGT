@@ -8,6 +8,7 @@ import unittest
 from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import lean_audit
+from tests import fake_repo
 
 _THEOREM = 'LoopGT.Toy.main'
 _STATEMENT = 'LoopGT.Toy.Stmt_main'
@@ -17,11 +18,30 @@ _CLAIM_MODULE = 'LoopGT.Domains.Toy.Claims.BetterBound'
 _PROOF_MODULE = f'{_CLAIM_MODULE}.Proof'
 
 
+def _check(theorem: str, statement: str, *imports: str) -> list[str]:
+    """The command that checks ``theorem`` against ``statement``."""
+    return [
+        'lake', 'env', 'lean', '--run',
+        str(lean_audit.CHECK_PROGRAM), theorem, statement, *imports
+    ]
+
+
+def _mismatch(reason: str) -> str:
+    return lean_audit.REPORT_PREFIX + json.dumps({
+        'status': 'mismatch',
+        'reason': reason
+    })
+
+
 class FakeLean:
-    """Stands in for ``lake``: records commands and replays canned output."""
+    """Stands in for ``lake``: records commands and replays canned output.
+
+    ``check_output`` is the output of every check, or a dict from the
+    checked theorem to its output.
+    """
 
     def __init__(self,
-                 check_output: str,
+                 check_output: str | dict[str, str],
                  build_code: int = 0,
                  check_code: int = 0,
                  failing_builds: frozenset[str] = frozenset()):
@@ -30,22 +50,24 @@ class FakeLean:
         self.check_code = check_code
         self.failing_builds = failing_builds
         self.commands = []
-        self.check_file_content = ''
-        self.check_files = []
+        self.checks = []
 
     def __call__(self, command, cwd):
+        del cwd  # Unused.
         self.commands.append(list(command))
         if command[:2] == ['lake', 'build']:
             if command[2] in self.failing_builds:
                 return 1, f'{command[2]} failed'
             return self.build_code, 'build log'
-        self.check_file_content = (cwd / command[-1]).read_text()
-        self.check_files.append(self.check_file_content)
-        return self.check_code, self.check_output
+        self.checks.append(list(command))
+        output = self.check_output
+        if isinstance(output, dict):
+            output = output[fake_repo.checked_theorem(command)]
+        return self.check_code, output
 
 
-class LeanAuditTest(unittest.TestCase):
-    """Audit outcomes for each kind of Lean output."""
+class _ToyDomainTestCase(unittest.TestCase):
+    """A domain ``toy`` with one manifest target, and how to audit it."""
 
     def setUp(self):
         super().setUp()
@@ -78,21 +100,29 @@ class LeanAuditTest(unittest.TestCase):
         return results[0]
 
     def _axioms_output(self, *axioms: str) -> str:
-        return f"'{_THEOREM}' depends on axioms: [{', '.join(axioms)}]"
+        return fake_repo.checked_output(*axioms)
+
+
+class LeanAuditTest(_ToyDomainTestCase):
+    """Audit outcomes for each kind of Lean output."""
 
     def test_audit_standard_axioms_is_proved(self):
         fake = FakeLean(self._axioms_output('propext', 'Classical.choice'))
         result = self._audit(fake)
         self.assertEqual(result.status, lean_audit.PROVED)
+        self.assertEqual(result.axioms, ('propext', 'Classical.choice'))
         self.assertEqual(result.literature_axioms, ())
-        self.assertEqual(fake.commands[0],
-                         ['lake', 'build', 'LoopGT.Domains.Toy'])
-        self.assertIn(f'example : {_STATEMENT} := {_THEOREM}',
-                      fake.check_file_content)
-        self.assertIn('import LoopGT.Domains.Toy', fake.check_file_content)
+        self.assertEqual(fake.commands,
+                         [['lake', 'build', 'LoopGT.Domains.Toy'],
+                          _check(_THEOREM, _STATEMENT, 'LoopGT.Domains.Toy')])
+
+    def test_the_check_program_ships_with_the_core(self):
+        self.assertTrue(lean_audit.CHECK_PROGRAM.is_file())
+        self.assertEqual(lean_audit.CHECK_PROGRAM.parent,
+                         pathlib.Path(lean_audit.__file__).resolve().parent)
 
     def test_audit_no_axioms_is_proved(self):
-        fake = FakeLean(f"'{_THEOREM}' does not depend on any axioms")
+        fake = FakeLean(self._axioms_output())
         self.assertEqual(self._audit(fake).status, lean_audit.PROVED)
 
     def test_audit_sorry_is_reported(self):
@@ -107,20 +137,28 @@ class LeanAuditTest(unittest.TestCase):
         fake = FakeLean(self._axioms_output('Lean.ofReduceBool'))
         self.assertEqual(self._audit(fake).status, lean_audit.FORBIDDEN_AXIOMS)
 
-    def test_audit_statement_mismatch(self):
-        fake = FakeLean('error: type mismatch', check_code=1)
-        self.assertEqual(
-            self._audit(fake).status, lean_audit.STATEMENT_MISMATCH)
-
-    def test_audit_missing_axiom_report_is_build_failed(self):
-        fake = FakeLean('no report here')
-        self.assertEqual(self._audit(fake).status, lean_audit.BUILD_FAILED)
+    def test_audit_statement_mismatch_keeps_the_reason(self):
+        fake = FakeLean(_mismatch('the type of main is not Stmt_main'))
+        result = self._audit(fake)
+        self.assertEqual(result.status, lean_audit.STATEMENT_MISMATCH)
+        self.assertEqual(result.log, 'the type of main is not Stmt_main')
 
     def test_audit_build_failure_stops_before_targets(self):
         fake = FakeLean('', build_code=1)
         result = self._audit(fake)
         self.assertEqual(result.status, lean_audit.BUILD_FAILED)
         self.assertEqual(len(fake.commands), 1)
+
+    def _registry_output(self, name: str, module: str) -> str:
+        axioms = [{
+            'name': 'propext',
+            'module': 'Init.Core'
+        }, {
+            'name': name,
+            'module': module
+        }]
+        report = {'status': 'checked', 'axioms': axioms}
+        return lean_audit.REPORT_PREFIX + json.dumps(report)
 
     def test_audit_approved_literature_axiom_gives_l3(self):
         registry = {
@@ -134,13 +172,37 @@ class LeanAuditTest(unittest.TestCase):
         }
         (self.root / 'registry' / 'literature_axioms.json').write_text(
             json.dumps(registry))
+        brouwer = self.root / 'lean' / 'LoopGT' / 'Registry' / 'Brouwer.lean'
+        brouwer.parent.mkdir(parents=True)
+        brouwer.write_text('module\n')
+        (self.root / 'FROZEN').write_text('domains/toy/domain.json\n'
+                                          'lean/LoopGT/Registry/\n')
+        freeze.lock(self.root)
         fake = FakeLean(
-            self._axioms_output('propext', 'LoopGT.Registry.brouwer'))
+            self._registry_output('LoopGT.Registry.brouwer',
+                                  'LoopGT.Registry.Brouwer'))
         result = self._audit(fake)
         self.assertEqual(result.status, lean_audit.PROVED)
+        self.assertEqual(result.axioms, ('propext', 'LoopGT.Registry.brouwer'))
         self.assertEqual(result.literature_axioms, ('LoopGT.Registry.brouwer',))
-        fake = FakeLean(self._axioms_output('LoopGT.Registry.pending'))
+        fake = FakeLean(
+            self._registry_output('LoopGT.Registry.pending',
+                                  'LoopGT.Registry.Brouwer'))
         self.assertEqual(self._audit(fake).status, lean_audit.FORBIDDEN_AXIOMS)
+
+    def test_an_approved_axiom_counts_only_from_a_frozen_file(self):
+        (self.root / 'registry' / 'literature_axioms.json').write_text(
+            json.dumps({
+                'axioms': [{
+                    'name': 'LoopGT.Registry.brouwer',
+                    'approved_by': 'human'
+                }]
+            }))
+        fake = FakeLean(
+            self._registry_output('LoopGT.Registry.brouwer',
+                                  'LoopGT.Domains.Toy.Claims.Cheat.Proof'))
+        result = self._audit(fake)
+        self.assertEqual(result.status, lean_audit.FORBIDDEN_AXIOMS)
 
     def test_audit_refuses_to_run_when_frozen_file_changed(self):
         manifest = self.root / 'domains' / 'toy' / 'domain.json'
@@ -163,19 +225,62 @@ class LeanAuditTest(unittest.TestCase):
         domain_module = 'LoopGT.Domains.Toy'
         fake = FakeLean(self._axioms_output('propext'))
         self._audit(fake)
-        self.assertEqual(
-            fake.check_file_content.split('\n\n')[0], f'import {domain_module}')
+        self.assertEqual(fake.checks,
+                         [_check(_THEOREM, _STATEMENT, domain_module)])
         statements = self.root.joinpath('lean', 'LoopGT', 'Domains', 'Toy',
                                         'Statements.lean')
         statements.parent.mkdir(parents=True)
         statements.write_text('module\n', encoding='utf-8')
         fake = FakeLean(self._axioms_output('propext'))
         self.assertEqual(self._audit(fake).status, lean_audit.PROVED)
-        self.assertEqual(
-            fake.check_file_content,
-            f'import {domain_module}.Statements\nimport {domain_module}\n\n'
-            f'example : {_STATEMENT} := {_THEOREM}\n\n'
-            f'#print axioms {_THEOREM}\n')
+        self.assertEqual(fake.checks, [
+            _check(_THEOREM, _STATEMENT, f'{domain_module}.Statements',
+                   domain_module)
+        ])
+
+
+class ReportTest(_ToyDomainTestCase):
+    """Only one well-formed report line from the check program counts."""
+
+    def test_audit_missing_report_is_build_failed(self):
+        fake = FakeLean('no report here')
+        self.assertEqual(self._audit(fake).status, lean_audit.BUILD_FAILED)
+
+    def test_audit_failed_program_is_build_failed(self):
+        fake = FakeLean(self._axioms_output(), check_code=1)
+        self.assertEqual(self._audit(fake).status, lean_audit.BUILD_FAILED)
+
+    def test_a_second_report_line_fails_the_check(self):
+        spoof = self._axioms_output()
+        fake = FakeLean(f'{spoof}\n{self._axioms_output("sorryAx")}')
+        result = self._audit(fake)
+        self.assertEqual(result.status, lean_audit.BUILD_FAILED)
+        self.assertIn(spoof, result.log)
+
+    def test_only_a_line_that_starts_with_the_prefix_is_a_report(self):
+        embedded = f'warning: {self._axioms_output()}'
+        fake = FakeLean(embedded)
+        self.assertEqual(self._audit(fake).status, lean_audit.BUILD_FAILED)
+        fake = FakeLean(f'{embedded}\n{self._axioms_output("sorryAx")}')
+        self.assertEqual(self._audit(fake).status, lean_audit.SORRY)
+
+    def test_malformed_reports_are_build_failed(self):
+        prefix = lean_audit.REPORT_PREFIX
+        for output in (f'{prefix}not json', f'{prefix}[]',
+                       prefix + json.dumps({'status': 'proved'}),
+                       prefix + json.dumps({'status': 'checked'}),
+                       prefix + json.dumps({
+                           'status': 'checked',
+                           'axioms': ['propext']
+                       })):
+            with self.subTest(output=output):
+                self.assertEqual(
+                    self._audit(FakeLean(output)).status,
+                    lean_audit.BUILD_FAILED)
+
+
+class ClaimAuditTest(_ToyDomainTestCase):
+    """Claims: where their proofs are built and what the check loads."""
 
     def _add_claim(self, own_proof: bool) -> None:
         """Adds the claim better_bound, with or without Proof.lean."""
@@ -196,9 +301,11 @@ class LeanAuditTest(unittest.TestCase):
             (lean_claims / name).write_text('module\n')
         self.domain = domains.load(self.root, 'toy')
 
-    def _all_proved(self) -> str:
-        return '\n'.join(f"'{theorem}' depends on axioms: [propext]"
-                         for theorem in (_THEOREM, _CLAIM_THEOREM))
+    def _all_proved(self) -> dict[str, str]:
+        return {
+            theorem: self._axioms_output('propext')
+            for theorem in (_THEOREM, _CLAIM_THEOREM)
+        }
 
     def test_claim_with_its_own_proof_is_built_and_checked_alone(self):
         self._add_claim(own_proof=True)
@@ -211,13 +318,11 @@ class LeanAuditTest(unittest.TestCase):
         builds = [command for command in fake.commands if 'build' in command]
         self.assertEqual(builds, [['lake', 'build', 'LoopGT.Domains.Toy'],
                                   ['lake', 'build', _PROOF_MODULE]])
-        self.assertEqual(
-            fake.check_files[1],
-            f'import {_CLAIM_MODULE}\nimport {_PROOF_MODULE}\n\n'
-            f'example : {_CLAIM_STATEMENT} := {_CLAIM_THEOREM}\n\n'
-            f'#print axioms {_CLAIM_THEOREM}\n')
-        self.assertEqual(fake.check_files[0].splitlines()[0],
-                         'import LoopGT.Domains.Toy')
+        self.assertEqual(fake.checks, [
+            _check(_THEOREM, _STATEMENT, 'LoopGT.Domains.Toy'),
+            _check(_CLAIM_THEOREM, _CLAIM_STATEMENT, _CLAIM_MODULE,
+                   _PROOF_MODULE)
+        ])
 
     def test_failed_claim_build_fails_that_claim_alone(self):
         self._add_claim(own_proof=True)
@@ -229,7 +334,7 @@ class LeanAuditTest(unittest.TestCase):
             [(_THEOREM, lean_audit.PROVED),
              (_CLAIM_THEOREM, lean_audit.BUILD_FAILED)])
         self.assertIn(f'{_PROOF_MODULE} failed', results[1].log)
-        self.assertEqual(len(fake.check_files), 1)
+        self.assertEqual(len(fake.checks), 1)
 
     def test_claim_without_its_own_proof_is_checked_in_the_domain(self):
         self._add_claim(own_proof=False)
@@ -237,8 +342,10 @@ class LeanAuditTest(unittest.TestCase):
         results = lean_audit.audit(self.root, self.domain, runner=fake)
         self.assertTrue(lean_audit.all_proved(results))
         self.assertNotIn(['lake', 'build', _PROOF_MODULE], fake.commands)
-        self.assertEqual(fake.check_files[1].split('\n\n')[0],
-                         f'import {_CLAIM_MODULE}\nimport LoopGT.Domains.Toy')
+        self.assertEqual(
+            fake.checks[1],
+            _check(_CLAIM_THEOREM, _CLAIM_STATEMENT, _CLAIM_MODULE,
+                   'LoopGT.Domains.Toy'))
 
     def test_only_audits_a_claim_after_the_domain_builds(self):
         self._add_claim(own_proof=True)
@@ -261,10 +368,30 @@ class LeanAuditTest(unittest.TestCase):
             [(result.theorem, result.status) for result in results],
             [(_CLAIM_THEOREM, lean_audit.PROVED)])
 
-    def test_parse_axioms_handles_multiline_lists(self):
-        output = f"'{_THEOREM}' depends on axioms: [propext,\n Quot.sound]"
-        self.assertEqual(lean_audit.parse_axioms(output, _THEOREM),
-                         ['propext', 'Quot.sound'])
+    def test_a_statement_must_be_a_name(self):
+        claims = self.root / 'domains' / 'toy' / 'claims'
+        claims.mkdir()
+        claim = claims / 'better_bound.json'
+        for statement in (f'¬ {_CLAIM_STATEMENT}', f'({_CLAIM_STATEMENT})',
+                          f'{_CLAIM_STATEMENT} ∧ True', 'LoopGT..Stmt',
+                          'LoopGT.Toy.', '«LoopGT».Stmt'):
+            with self.subTest(statement=statement):
+                claim.write_text(
+                    json.dumps({
+                        'theorem': _CLAIM_THEOREM,
+                        'statement': statement
+                    }))
+                with self.assertRaisesRegex(domains.DomainError,
+                                            'is not a Lean declaration name'):
+                    domains.load(self.root, 'toy')
+        claim.unlink()
+        manifest = self.root / 'domains' / 'toy' / 'domain.json'
+        raw = json.loads(manifest.read_text())
+        raw['targets'][0]['statement'] = f'¬ {_STATEMENT}'
+        manifest.write_text(json.dumps(raw))
+        with self.assertRaisesRegex(domains.DomainError,
+                                    'is not a Lean declaration name'):
+            domains.load(self.root, 'toy')
 
 
 if __name__ == '__main__':

@@ -24,6 +24,7 @@ loopgt = "loopgt.cli:main"
 include = ["loopgt*"]
 
 [tool.setuptools.package-data]
+"loopgt.core" = ["*.lean"]
 "loopgt.website" = ["static/*"]
 "loopgt.records" = ["templates/**/*", "templates/**/.gitkeep"]
 

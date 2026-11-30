@@ -48,18 +48,30 @@ report it, and the ledger caps the status of `agent`-level results.
     `Claims/<Claim>/Proof.lean`, which the domain's module does not import.
     The audit builds that module on its own, so a claim whose proof does
     not build fails alone (`docs/domain_packs.md`).
-*   The audit compiles `example : <statement> := <theorem>`, so weakening
-    the type of a theorem in the proof file does not help. The check also
-    imports the file that states the target, `Statements.lean` or the
-    claim's statement file, so a proof that brings its own declaration of
-    the statement's name fails to load.
-*   `#print axioms` must list only the three standard axioms plus approved
-    registry entries. `sorryAx` means unfinished. A custom `axiom` or
-    `native_decide` shows up as a forbidden axiom.
-*   The library uses Lean's module system, but the generated check file
-    `lean/Audit/Check.lean` is a plain file. A plain file that imports
-    modules ignores their visibility annotations, so the axiom check sees
-    every proof the theorem depends on, private helpers included.
+*   A target's statement is the full name of a `Prop` definition, never a
+    term (`docs/domain_packs.md`).
+*   After the build, a fixed Lean program, `loopgt/core/AuditCheck.lean`,
+    checks each target. It imports nothing but Lean and loads the built
+    modules as data, so nothing in the audited files changes what it does:
+    no notation, macro, elaborator or coercion of theirs applies, and none
+    of their code runs. It decides two things from the declarations:
+    *   the theorem's type is the statement, up to unfolding of
+        definitions, as Lean's kernel decides it. Weakening the type of a
+        theorem in the proof file does not help, and neither does a
+        coercion from another type;
+    *   which axioms the theorem depends on, collected from the
+        declarations themselves, private helpers included.
+*   The check also loads the module that states the target,
+    `Statements.lean` or the claim's statement file, so a proof that
+    brings its own declaration of the statement's name fails to load.
+*   The axioms must be the three standard ones plus approved registry
+    entries, and an approved entry counts only if a frozen file declares
+    it, so that an axiom of the same name elsewhere does not pass for it.
+    `sorryAx` means unfinished. A custom `axiom` or `native_decide` shows
+    up as a forbidden axiom.
+*   The program prints one line, `loopgt-audit: ` and a JSON report. The
+    audit reads that line and nothing else, and a second such line fails
+    the target.
 
 Statuses: `proved`, `sorry`, `forbidden_axioms`, `statement_mismatch`,
 `build_failed`.
@@ -98,7 +110,11 @@ is what certifies them.
 *   **A result that is true but known or uninteresting.** That is the
     Reviewer's and the human's job.
 *   **Environment manipulation in Lean.** The audit trusts the `lake build`
-    environment. Comparator closes this gap (below).
+    environment: the check reads the built modules but does not replay
+    their declarations in the kernel, so a module built with the kernel's
+    check switched off, or code that runs during the build, could forge
+    them. In pull requests the Lean lint keeps such commands out
+    (`docs/ci.md`). Comparator closes this gap (below).
 
 ## CI
 
@@ -111,10 +127,11 @@ protected file.
 
 ## Planned upgrades
 
-*   Replace the `#print axioms` check with
+*   Replace the check of `AuditCheck.lean` with
     [leanprover/comparator](https://github.com/leanprover/comparator),
-    which replays the proof in a sandbox. In CI it replaces the per-target
-    check in `ci/lean/audit_domains.sh` (`docs/ci.md`).
+    which also replays the proof in the kernel, in a sandbox. In CI it
+    replaces the per-target check in `ci/lean/audit_domains.sh`
+    (`docs/ci.md`).
 *   Setup audit automation: a non-emptiness proof for every `Family`, so
     that contradictory assumptions cannot produce vacuous theorems.
 *   A lean-lsp MCP server for the Prover.

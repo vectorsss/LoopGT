@@ -10,6 +10,7 @@ from unittest import mock
 
 from loopgt.bot import github_app
 from loopgt.core import freeze
+from loopgt.core import lean_audit
 from loopgt.core import seal
 from loopgt.launcher import backends
 from loopgt.launcher import run_record
@@ -240,6 +241,28 @@ def lean_ok(command, cwd):
 PROVED_FILE = 'proved.txt'
 
 
+def checked_output(*axioms: str, module: str = 'Init.Core') -> str:
+    """The output of ``AuditCheck.lean`` for a theorem with these axioms.
+
+    Args:
+        *axioms: The axioms' names.
+        module: The module that declares each of them.
+    """
+    report = {
+        'status': lean_audit.CHECKED,
+        'axioms': [{
+            'name': name,
+            'module': module
+        } for name in axioms]
+    }
+    return lean_audit.REPORT_PREFIX + json.dumps(report)
+
+
+def checked_theorem(command: Sequence[str]) -> str:
+    """The theorem that a command of ``lean_audit.check_command`` checks."""
+    return command[list(command).index(str(lean_audit.CHECK_PROGRAM)) + 1]
+
+
 def lean_from_proved_file(command, cwd):
     """A Lean runner that reports as proved the theorems in ``proved.txt``.
 
@@ -249,13 +272,11 @@ def lean_from_proved_file(command, cwd):
     """
     if list(command[:2]) == ['lake', 'build']:
         return 0, ''
-    check = (cwd / command[-1]).read_text()
-    theorem = check.split('#print axioms ')[1].strip()
     proved_file = cwd / PROVED_FILE
     proved = proved_file.read_text().split() if proved_file.is_file() else []
-    if theorem in proved:
-        return 0, f"'{theorem}' does not depend on any axioms"
-    return 0, f"'{theorem}' depends on axioms: [sorryAx]"
+    if checked_theorem(command) in proved:
+        return 0, checked_output()
+    return 0, checked_output('sorryAx', module='Init.Prelude')
 
 
 def git(root: pathlib.Path, *args: str) -> str:
@@ -296,7 +317,7 @@ def git_runner(argv, cwd, env=None):
 
 def init_git(root: pathlib.Path) -> None:
     """Makes the repository a git work tree with one commit on main."""
-    (root / '.gitignore').write_text('runs/\nnotes/\nlean/Audit/\n')
+    (root / '.gitignore').write_text('runs/\nnotes/\n')
     git(root, 'init', '-q', '-b', 'main')
     git(root, 'add', '-A')
     git(root, 'commit', '-q', '-m', 'base')

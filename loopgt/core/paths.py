@@ -8,7 +8,6 @@ ROOT_MARKER = 'FROZEN'
 
 DOMAINS_DIR = 'domains'
 LEAN_DIR = 'lean'
-LEAN_AUDIT_DIR = 'lean/Audit'
 RESULTS_DIR = 'results'
 RUNS_DIR = 'runs'
 AXIOM_REGISTRY = 'registry/literature_axioms.json'

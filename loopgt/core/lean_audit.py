@@ -5,11 +5,21 @@ For every target ``{theorem, statement}`` of a domain the audit checks that:
 1. the frozen files are unchanged (``freeze.check``);
 2. the domain's Lean module builds, and so does the proof module of the
    target's claim, if it has one (below);
-3. ``example : <statement> := <theorem>`` type-checks, so the proof is
+3. the type of the theorem is the frozen statement, a proposition, up to
+   unfolding of definitions, as Lean's kernel decides it, so the proof is
    checked against the frozen statement and not against whatever type the
    proof file declares;
-4. ``#print axioms <theorem>`` lists only the three standard axioms plus
-   human-approved literature axioms from ``registry/``.
+4. the theorem depends only on the three standard axioms plus
+   human-approved literature axioms from ``registry/``, each declared in a
+   frozen file.
+
+Steps 3 and 4 are made by a fixed Lean program, ``AuditCheck.lean`` next to
+this module, and never by a file that the audited modules could change. The
+program imports nothing but Lean and loads the built modules as data: no
+notation, macro, elaborator or coercion of theirs applies to it, none of
+their code runs, and it prints one report line that nothing else can
+produce. The statement is therefore the full name of a ``Prop`` definition,
+which ``domains`` checks.
 
 A claim ``<claim>`` keeps its statement in ``Claims/<Claim>.lean``, below
 the domain's Lean directory, where ``<Claim>`` is the claim's name in
@@ -17,24 +27,24 @@ CamelCase. It may keep its proof in a module of its own,
 ``Claims/<Claim>/Proof.lean``, which the domain's module does not import,
 so that two claims never share a file or a build. If that file exists, the
 audit builds its module, a failed build fails that claim alone, and the
-check of step 3 imports it instead of the domain's module. Without it, the
-claim is proved in the domain's module, as every manifest target is.
+check of steps 3 and 4 loads it instead of the domain's module. Without it,
+the claim is proved in the domain's module, as every manifest target is.
 
-The check also imports the module that states the target: the claim's
+The check also loads the module that states the target: the claim's
 statement module, or for a manifest target the domain's ``Statements``
 module, if the file exists. A proof module therefore cannot bring in a
-statement of its own under the same name, because a file that imports two
-declarations of one name fails to load.
+statement of its own under the same name, because two modules that declare
+one name do not load together.
 
-This is weaker than leanprover/comparator, which replays the environment in
-a sandbox. Moving to Comparator is planned (``docs/verification.md``).
+This is weaker than leanprover/comparator, which also replays the proofs in
+the kernel, in a sandbox. Moving to Comparator is planned
+(``docs/verification.md``).
 """
 
 from collections.abc import Callable, Sequence
 import dataclasses
 import json
 import pathlib
-import re
 import subprocess
 
 from loopgt.core import domains
@@ -51,10 +61,17 @@ BUILD_FAILED = 'build_failed'
 
 _LOG_TAIL = 4000
 _TIMEOUT_SECONDS = 3600
-_CHECK_FILE = 'Check.lean'
 _CLAIMS_DIR = 'Claims'
 _PROOF_MODULE = 'Proof'
 _STATEMENTS_MODULE = 'Statements'
+
+# The Lean program that checks one target, and the prefix of its one line of
+# output. The program is found next to this file, so that CI runs the trusted
+# copy and never the one in the tree under test.
+CHECK_PROGRAM = pathlib.Path(__file__).resolve().with_name('AuditCheck.lean')
+REPORT_PREFIX = 'loopgt-audit: '
+CHECKED = 'checked'
+MISMATCH = 'mismatch'
 
 # A runner executes a command in a directory and returns (exit code, output).
 Runner = Callable[[Sequence[str], pathlib.Path], tuple[int, str]]
@@ -127,25 +144,63 @@ def approved_literature_axioms(root: pathlib.Path) -> frozenset[str]:
         entry['name'] for entry in entries if entry.get('approved_by'))
 
 
-def parse_axioms(output: str, theorem: str) -> list[str] | None:
-    """Extracts the axiom list of ``theorem`` from ``#print axioms`` output.
+def check_command(target: domains.Target, imports: Sequence[str]) -> list[str]:
+    """Returns the command that checks one target (module docstring).
 
     Args:
-        output: Output of Lean on a file containing ``#print axioms``.
-        theorem: The theorem that was queried.
+        target: The target.
+        imports: The modules the check loads, as ``claim_modules`` lists
+            them.
+    """
+    return [
+        'lake', 'env', 'lean', '--run',
+        str(CHECK_PROGRAM), target.theorem, target.statement, *imports
+    ]
+
+
+def parse_report(output: str) -> dict | None:
+    """Reads the report of ``AuditCheck.lean`` from its output.
+
+    Args:
+        output: The program's standard output and standard error.
 
     Returns:
-        The axioms, an empty list if there are none, or ``None`` when the
-        output contains no axiom report for ``theorem``.
+        The report, or None unless exactly one line starts with
+        ``REPORT_PREFIX`` and the rest of it is a JSON object.
     """
-    if f"'{theorem}' does not depend on any axioms" in output:
-        return []
-    match = re.search(rf"'{re.escape(theorem)}' depends on axioms: \[(.*?)\]",
-                      output, re.S)
-    if match is None:
+    lines = [
+        line[len(REPORT_PREFIX):]
+        for line in output.split('\n')
+        if line.startswith(REPORT_PREFIX)
+    ]
+    if len(lines) != 1:
         return None
-    names = match.group(1).replace('\n', ' ').split(',')
-    return [name.strip() for name in names if name.strip()]
+    try:
+        report = json.loads(lines[0])
+    except ValueError:
+        return None
+    return report if isinstance(report, dict) else None
+
+
+def _parse_axioms(report: dict) -> list[tuple[str, str]] | None:
+    """Returns the (name, module) pairs of a checked report, or None."""
+    entries = report.get('axioms')
+    if not isinstance(entries, list):
+        return None
+    axioms = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            return None
+        name, module = entry.get('name'), entry.get('module')
+        if not isinstance(name, str) or not isinstance(module, str):
+            return None
+        axioms.append((name, module))
+    return axioms
+
+
+def _module_file(module: str) -> str:
+    """The source file of a library module, relative to the root."""
+    return f'{paths.LEAN_DIR}/{module.replace(".", "/")}.lean'
 
 
 def _if_present(root: pathlib.Path, module: str) -> list[str]:
@@ -157,7 +212,7 @@ def _if_present(root: pathlib.Path, module: str) -> list[str]:
 
 def claim_modules(root: pathlib.Path, domain: domains.Domain,
                   target: domains.Target) -> tuple[str | None, list[str]]:
-    """Says what the check of a target builds and imports.
+    """Says what the check of a target builds and loads.
 
     Args:
         root: Repository root.
@@ -167,7 +222,7 @@ def claim_modules(root: pathlib.Path, domain: domains.Domain,
     Returns:
         The claim's own proof module, which the audit builds, or None if
         the target is proved in the domain's module (module docstring); and
-        the modules that the check file imports.
+        the modules that the check loads.
     """
     claim = target.unit.partition(':')[2]
     if not claim:
@@ -185,42 +240,50 @@ def claim_modules(root: pathlib.Path, domain: domains.Domain,
 
 
 def _audit_target(target: domains.Target, imports: Sequence[str],
-                  root: pathlib.Path, allowed: frozenset[str],
-                  runner: Runner) -> TargetResult:
-    audit_dir = root / paths.LEAN_AUDIT_DIR
-    audit_dir.mkdir(parents=True, exist_ok=True)
-    check_file = audit_dir / _CHECK_FILE
-    # The check file is deliberately a plain Lean file, not a `module`. A
-    # plain file that imports modules ignores their visibility
-    # annotations, so `#print axioms` sees every proof it depends on.
-    check_file.write_text(
-        ''.join(f'import {module}\n' for module in imports) + '\n'
-        f'example : {target.statement} := {target.theorem}\n\n'
-        f'#print axioms {target.theorem}\n',
-        encoding='utf-8')
-    returncode, output = runner(
-        ['lake', 'env', 'lean',
-         check_file.relative_to(root).as_posix()], root)
-    if returncode != 0:
+                  root: pathlib.Path, literature: frozenset[str],
+                  frozen: frozenset[str], runner: Runner) -> TargetResult:
+    """Checks one target with ``AuditCheck.lean`` (module docstring).
+
+    Args:
+        target: The target.
+        imports: The modules the check loads.
+        root: Repository root.
+        literature: The approved literature axioms.
+        frozen: The frozen files. A literature axiom counts only if a
+            frozen file declares it, so that an axiom of the same name
+            elsewhere does not pass for it.
+        runner: Command runner.
+
+    Returns:
+        The target's result.
+    """
+    returncode, output = runner(check_command(target, imports), root)
+    report = parse_report(output) if returncode == 0 else None
+    if report is not None and report.get('status') == MISMATCH:
         return TargetResult(target.theorem,
                             STATEMENT_MISMATCH,
-                            log=output[-_LOG_TAIL:])
-    axioms = parse_axioms(output, target.theorem)
+                            log=str(report.get('reason', ''))[-_LOG_TAIL:])
+    axioms = None
+    if report is not None and report.get('status') == CHECKED:
+        axioms = _parse_axioms(report)
     if axioms is None:
         return TargetResult(target.theorem,
                             BUILD_FAILED,
                             log=output[-_LOG_TAIL:])
-    if 'sorryAx' in axioms:
-        return TargetResult(target.theorem, SORRY, axioms=tuple(axioms))
-    if set(axioms) - allowed:
-        return TargetResult(target.theorem,
-                            FORBIDDEN_AXIOMS,
-                            axioms=tuple(axioms))
+    names = tuple(name for name, _ in axioms)
+    if 'sorryAx' in names:
+        return TargetResult(target.theorem, SORRY, axioms=names)
+    forbidden = [
+        name for name, module in axioms if name not in STANDARD_AXIOMS and
+        (name not in literature or _module_file(module) not in frozen)
+    ]
+    if forbidden:
+        return TargetResult(target.theorem, FORBIDDEN_AXIOMS, axioms=names)
     return TargetResult(target.theorem,
                         PROVED,
-                        axioms=tuple(axioms),
+                        axioms=names,
                         literature_axioms=tuple(
-                            sorted(set(axioms) - STANDARD_AXIOMS)))
+                            sorted(set(names) - STANDARD_AXIOMS)))
 
 
 def audit(root: pathlib.Path,
@@ -238,8 +301,9 @@ def audit(root: pathlib.Path,
     Returns:
         One result per audited target. A failed build of the domain's
         module yields a single ``BUILD_FAILED`` result with an empty theorem
-        name, and a failed build of a claim's proof module yields
-        ``BUILD_FAILED`` for that claim's target.
+        name, and a failed build of a claim's proof module, or a check
+        that ends without exactly one report, yields ``BUILD_FAILED`` for
+        that target.
 
     Raises:
         FrozenFilesChangedError: If the frozen files changed or are not
@@ -252,7 +316,8 @@ def audit(root: pathlib.Path,
     returncode, output = runner(['lake', 'build', domain.lean_module], root)
     if returncode != 0:
         return [TargetResult('', BUILD_FAILED, log=output[-_LOG_TAIL:])]
-    allowed = STANDARD_AXIOMS | approved_literature_axioms(root)
+    literature = approved_literature_axioms(root)
+    frozen = frozenset(freeze.expand_entries(root, freeze.read_entries(root)))
     results = []
     for target in domain.targets:
         if only is not None and not target.theorem.endswith(only):
@@ -266,7 +331,8 @@ def audit(root: pathlib.Path,
                                  BUILD_FAILED,
                                  log=output[-_LOG_TAIL:]))
                 continue
-        results.append(_audit_target(target, imports, root, allowed, runner))
+        results.append(
+            _audit_target(target, imports, root, literature, frozen, runner))
     return results
 
 

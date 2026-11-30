@@ -31,7 +31,8 @@ CALIBRATION = 'calibration'
 RESEARCH = 'research'
 
 _NAME_PATTERN = re.compile(r'[a-z][a-z0-9_]*')
-_LEAN_NAME_PATTERN = re.compile(r"[A-Za-z_][\w.']*")
+# A Lean name without escapes: components separated by dots.
+_LEAN_NAME_PATTERN = re.compile(r"[A-Za-z_][\w']*(?:\.[A-Za-z_][\w']*)*")
 _REQUIRED_KEYS = ('name', 'title', 'lean_module', 'result_classes', 'targets')
 
 RESULT_CLASSES = frozenset({'property', 'bound', 'complexity', 'construction'})
@@ -47,8 +48,11 @@ class Target:
 
     Attributes:
         theorem: Fully qualified name of the theorem in a proof file.
-        statement: Lean term of type ``Prop`` built from frozen definitions,
-            usually the name of a ``Stmt_*`` definition or its negation.
+        statement: Fully qualified name of a ``Prop`` definition in a frozen
+            or sealed file, usually a ``Stmt_*``. A name, not a term: the
+            audit reads it from the built modules and parses no Lean
+            (``lean_audit``). A refutation is a ``Stmt_*`` defined as the
+            negation.
         kind: ``nonempty``, ``calibration``, ``research`` or a free-form
             label such as ``refutation``.
         unit: The review unit the target belongs to: the domain name for a
@@ -102,9 +106,10 @@ def _parse_target(raw: dict, manifest: pathlib.Path, unit: str) -> Target:
     for key in ('theorem', 'statement'):
         if not isinstance(raw.get(key), str) or not raw[key].strip():
             raise DomainError(f'{manifest}: target without a "{key}"')
-    if not _LEAN_NAME_PATTERN.fullmatch(raw['theorem']):
-        raise DomainError(
-            f'{manifest}: "{raw["theorem"]}" is not a Lean declaration name')
+    for key in ('theorem', 'statement'):
+        if not _LEAN_NAME_PATTERN.fullmatch(raw[key]):
+            raise DomainError(f'{manifest}: the {key} "{raw[key]}" is not '
+                              'a Lean declaration name')
     return Target(theorem=raw['theorem'],
                   statement=raw['statement'],
                   kind=raw.get('kind', RESEARCH),

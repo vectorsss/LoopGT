@@ -5,9 +5,8 @@ __pycache__/
 # OS files.
 .DS_Store
 
-# Lean build output and generated audit files.
+# Lean build output.
 .lake/
-lean/Audit/
 
 # Run output (agent run records, Explorer output). Reproducible from the
 # recorded commands.

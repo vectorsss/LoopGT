@@ -61,9 +61,11 @@ lean/LoopGT/Domains/<Name>/Claims/<Claim>/      its proof and lemmas
     `nonempty` and one `calibration` target before it can be sealed.
 *   The manifest lists only the targets that belong to the Setup. Research
     statements are claims (below).
-*   `statement` is a Lean term of type `Prop` built from frozen
-    definitions. A refutation is written as a negation, for example
-    `"¬ LoopGT.DemoNfg.Stmt_claimFromPaper"`.
+*   `statement` is the full name of a `Prop` definition in a frozen or
+    sealed file, a `Stmt_*`, not a term: the audit reads it from the built
+    modules and parses no Lean (`docs/verification.md`). A refutation is a
+    `Stmt_*` defined as the negation, for example
+    `def Stmt_notClaimFromPaper : Prop := ¬ Stmt_claimFromPaper`.
 *   The manifest is frozen with the Setup, because it decides what the
     audit checks.
 

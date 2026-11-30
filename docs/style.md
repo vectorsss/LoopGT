@@ -89,8 +89,9 @@ What the file contains.
     other files unfold the definitions, which proofs about a Setup need.
 *   A module can import only modules, so a file without the header cannot
     be imported by the rest of the library.
-*   The one plain file is the generated `lean/Audit/Check.lean`. It is
-    plain on purpose (`docs/verification.md`).
+*   The one plain file is the audit's program,
+    `loopgt/core/AuditCheck.lean`, which is not part of the library: Lean
+    runs it with `lean --run` (`docs/verification.md`).
 
 ## Shell
 
