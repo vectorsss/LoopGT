@@ -2,6 +2,7 @@
 
 import pathlib
 
+from loopgt.website import agents
 from loopgt.website import corpus as corpus_lib
 from loopgt.website import feed
 from loopgt.website import layout
@@ -51,7 +52,13 @@ def files(corpus: corpus_lib.Corpus) -> dict[str, str]:
             search_index.build(page(layout.PAPERS)),
         layout.FEED:
             feed.build(page(layout.TIMELINE)),
+        layout.LLMS:
+            agents.llms(page(layout.LLMS)),
+        layout.CATALOGUE:
+            agents.catalogue(page(layout.CATALOGUE)),
     }
+    if corpus.join:
+        found[layout.JOIN] = corpus.join
     for paper in corpus.all_papers:
         path = layout.paper_path(paper)
         found[path] = paper_page.render(page(path), paper)
@@ -69,6 +76,8 @@ def files(corpus: corpus_lib.Corpus) -> dict[str, str]:
             if question.number:
                 path = layout.short_path(question.number)
                 found[path] = question_page.short(page(path), model, question)
+                path = layout.card_path(question.number)
+                found[path] = agents.card(page(path), model, question)
     for name in (layout.STYLE, layout.SCRIPT):
         found[name] = (_STATIC / name).read_text(encoding='utf-8')
     return found

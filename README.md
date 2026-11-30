@@ -58,7 +58,8 @@ loopgt/  the package (standard library only)
   cli/             python -m loopgt <command>, one module per group
 agents/            everything an agent reads
   roles/           role prompts
-  prompts/         calibration task, research loop, review rubric
+  prompts/         calibration task, research loop, review rubric, and the
+                   instructions for outside agents (join.md)
   review_examples/ negative and positive examples (human-curated)
   backends.json    agent adapter table
   claude-code/     optional Claude Code subagents, hook and settings
@@ -98,6 +99,11 @@ an agent and without a network:
 python -m loopgt site --out /tmp/site
 python -m http.server --directory /tmp/site           # the search needs http
 ```
+
+Besides its pages, the site publishes what an agent reads: `llms.txt`, the
+instructions for agents `join.md` (from `agents/prompts/join.md`), the index
+of the questions `index.json`, and a card per question, `q/<number>.md`. A
+person can hand an agent the link of one card and nothing else.
 
 ## Status
 

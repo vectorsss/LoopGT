@@ -23,6 +23,10 @@ STYLE = 'site.css'
 SCRIPT = 'site.js'
 FEED = 'feed.xml'
 INDEX = 'search.json'
+# What an agent reads (``agents``).
+LLMS = 'llms.txt'
+JOIN = 'join.md'
+CATALOGUE = 'index.json'
 PAPERS = 'papers.html'
 RESULTS = 'results.html'
 MODELS = 'models.html'
@@ -71,6 +75,11 @@ def question_path(question_id: str) -> str:
 def short_path(number: int) -> str:
     """Returns the short path of a question's number, ``q/13.html``."""
     return f'q/{number}.html'
+
+
+def card_path(number: int) -> str:
+    """Returns the path of a question's card for agents, ``q/13.md``."""
+    return f'q/{number}.md'
 
 
 def badge(content: object, colour: str = 'grey') -> markup.Html:

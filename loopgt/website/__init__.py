@@ -1,9 +1,10 @@
 """The public site: static pages generated from the records of the repository.
 
 ``python -m loopgt site --out DIR`` writes the site. It reads the
-records, their git history and ``docs/method.md``, and nothing else: no agent
-and no network. The same commit gives the same bytes, so every date comes from
-git and every order is fixed. No page makes a request to another host.
+records, their git history, ``docs/method.md`` and ``agents/prompts/join.md``,
+and nothing else: no agent and no network. The same commit gives the same
+bytes, so every date comes from git and every order is fixed. No page makes a
+request to another host.
 
 How a build goes:
 
@@ -15,7 +16,8 @@ How a build goes:
     pages with ``markup`` and the shell of ``layout``; ``graph`` draws the
     picture at the top of a paper's page, ``markdown`` renders the documents
     that agents wrote, ``search_index`` and ``feed`` write the search index
-    and the Atom feed.
+    and the Atom feed, and ``agents`` writes what an agent reads:
+    ``llms.txt``, the index of the questions and a card per question.
 *   ``build`` puts the files together, and ``links`` finds internal links that
     lead nowhere.
 

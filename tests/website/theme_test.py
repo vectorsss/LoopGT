@@ -149,8 +149,8 @@ class PageTest(fixture.SiteTestCase):
         files = build.files(self.corpus())
         self.assertEqual(
             sorted(path for path in files
-                   if not path.endswith(('.html', '.xml', '.json'))),
-            ['site.css', 'site.js'])
+                   if not path.endswith(('.html', '.xml', '.json', '.md',
+                                         '.txt'))), ['site.css', 'site.js'])
         for path, content in files.items():
             if not path.endswith('.html'):
                 continue
