@@ -206,7 +206,8 @@ def describe_question(root: pathlib.Path, domain: str, question: str) -> str:
 
 def _drafter_task(challenge: _Challenge, objection: str) -> str:
     unit = challenge.unit
-    json_file, lean_file = _files(challenge.context.root, unit)
+    files = _files(challenge.context.root, unit)
+    json_file, lean_file = files[0], files[1]
     parts = [
         f'Challenge: {unit.name}',
         challenge.question,
@@ -375,6 +376,29 @@ def _deliver(challenge: _Challenge, rounds: int) -> delivery.Delivered:
                             f'Seal the challenge {unit.question}', body)
 
 
+def _draft_unit(root: pathlib.Path, domain: str, question: str) -> seal.Unit:
+    """Returns the challenge's unit, if the pipeline may work on it.
+
+    Raises:
+        PipelineError: If the name or the domain is not valid, the Setup is a
+            draft, or the challenge is not a draft.
+    """
+    try:
+        unit = seal.parse_unit(f'{domain}@{question}')
+        domains.load(root, domain)
+    except (seal.SealError, domains.DomainError) as error:
+        raise pipeline.PipelineError(str(error)) from error
+    if seal.level(root, domain) == seal.DRAFT:
+        raise pipeline.PipelineError(
+            f'the Setup of {domain} is a draft: seal or freeze it before its '
+            'questions become challenges')
+    current = seal.level(root, unit.name)
+    if current != seal.DRAFT:
+        raise pipeline.PipelineError(
+            f'{unit.name} is already at review level "{current}"')
+    return unit
+
+
 def auto_challenge(
         root: pathlib.Path,
         domain: str,
@@ -414,19 +438,7 @@ def auto_challenge(
     """
     pipeline.require_idle(root)
     pipeline.check_seal_branch(root, options.deliver, git_runner)
-    try:
-        unit = seal.parse_unit(f'{domain}@{question}')
-        domains.load(root, domain)
-    except (seal.SealError, domains.DomainError) as error:
-        raise pipeline.PipelineError(str(error)) from error
-    if seal.level(root, domain) == seal.DRAFT:
-        raise pipeline.PipelineError(
-            f'the Setup of {domain} is a draft: seal or freeze it before its '
-            'questions become challenges')
-    current = seal.level(root, unit.name)
-    if current != seal.DRAFT:
-        raise pipeline.PipelineError(
-            f'{unit.name} is already at review level "{current}"')
+    unit = _draft_unit(root, domain, question)
     challenge = _Challenge(
         pipeline.make_context(root,
                               options.permission,

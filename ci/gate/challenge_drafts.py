@@ -33,6 +33,8 @@ from loopgt.records import questions
 from ci import git
 
 _LEAN = re.compile(rf'{paths.LEAN_DIR}/.+/{challenges.LEAN_DIR}/.+\.lean')
+# A challenge, as its domain and its question.
+_Key = tuple[str, str]
 # A claim's own folder, which may hold any Lean file (``review_gate``).
 _CLAIM_FOLDER = '/Claims/'
 
@@ -46,7 +48,7 @@ def belongs_to_challenges(path: str) -> bool:
     return _LEAN.fullmatch(path) is not None and _CLAIM_FOLDER not in path
 
 
-def _lean_files(root: pathlib.Path) -> dict[str, tuple[str, str]]:
+def _lean_files(root: pathlib.Path) -> dict[str, _Key]:
     """Maps the Lean file of every challenge in the tree to the challenge."""
     found = {}
     for name in domains.list_names(root):
@@ -59,9 +61,7 @@ def _lean_files(root: pathlib.Path) -> dict[str, tuple[str, str]]:
     return found
 
 
-def _challenge_of(
-        path: str, lean_files: dict[str, tuple[str,
-                                               str]]) -> tuple[str, str] | None:
+def _challenge_of(path: str, lean_files: dict[str, _Key]) -> _Key | None:
     """Returns the domain and question of a challenge's file, or None.
 
     The files of a challenge are its JSON file, its review and its Lean file.
@@ -73,6 +73,35 @@ def _challenge_of(
             if parts[3].endswith(suffix):
                 return parts[1], parts[3][:-len(suffix)]
     return lean_files.get(path)
+
+
+def _content_problems(root: pathlib.Path, domain: str, question: str,
+                      lean_file: str) -> list[str]:
+    """Checks what a new challenge's files say, and what it is about."""
+    unit = f'{domain}@{question}'
+    problems = []
+    try:
+        challenges.load(root, domain, question)
+    except challenges.ChallengeError as error:
+        problems.append(str(error))
+    try:
+        record = questions.load(root, domain).get(question)
+    except questions.QuestionsError as error:
+        record = None
+        problems.append(f'{questions.path(domain)}: {error}')
+    if record is None or record.get('status') != questions.OPEN:
+        problems.append(f'{unit}: "{question}" is not an open question in '
+                        f'{questions.path(domain)}')
+    if seal.level(root, domain) == seal.DRAFT:
+        problems.append(f'{unit}: the Setup of {domain} is a draft; a '
+                        'challenge is drafted on a sealed or frozen Setup')
+    namespace = challenges.namespace(domain, question)
+    text = (root / lean_file).read_text(encoding='utf-8', errors='replace')
+    if not re.search(rf'^namespace {re.escape(namespace)}\s*$', text, re.M):
+        problems.append(f'{lean_file}: its definitions are in the namespace '
+                        f'{namespace}, which it opens with `namespace '
+                        f'{namespace}`')
+    return problems
 
 
 def check_strict(root: pathlib.Path, base: str,
@@ -123,27 +152,4 @@ def check_strict(root: pathlib.Path, base: str,
                             'owner\'s pipeline revises and seals it')
         elif not (root / path).is_file():
             problems.append(f'{path} is missing: a challenge has both files')
-    if problems:
-        return problems
-    try:
-        challenges.load(root, domain_name, question)
-    except challenges.ChallengeError as error:
-        problems.append(str(error))
-    try:
-        record = questions.load(root, domain_name).get(question)
-    except questions.QuestionsError as error:
-        record = None
-        problems.append(f'{questions.path(domain_name)}: {error}')
-    if record is None or record.get('status') != questions.OPEN:
-        problems.append(f'{unit}: "{question}" is not an open question in '
-                        f'{questions.path(domain_name)}')
-    if seal.level(root, domain_name) == seal.DRAFT:
-        problems.append(f'{unit}: the Setup of {domain_name} is a draft; a '
-                        'challenge is drafted on a sealed or frozen Setup')
-    namespace = challenges.namespace(domain_name, question)
-    text = (root / files[1]).read_text(encoding='utf-8', errors='replace')
-    if not re.search(rf'^namespace {re.escape(namespace)}\s*$', text, re.M):
-        problems.append(f'{files[1]}: its definitions are in the namespace '
-                        f'{namespace}, which it opens with `namespace '
-                        f'{namespace}`')
-    return problems
+    return problems or _content_problems(root, domain_name, question, files[1])

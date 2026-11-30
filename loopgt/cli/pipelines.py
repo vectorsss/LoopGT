@@ -1,7 +1,7 @@
 """The unattended commands: ``auto-setup``, ``auto-challenge``,
 ``auto-research``, ``blind-review``, ``calibrate``, ``seal-claim``,
-``redeliver`` and ``record-runs``. The operator runs them, never an agent from inside
-its run (``docs/agents.md``).
+``redeliver`` and ``record-runs``. The operator runs them, never an agent
+from inside its run (``docs/agents.md``).
 """
 
 import argparse
