@@ -8,7 +8,11 @@ from loopgt.core import seal
 from loopgt.pipelines import challenge
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
+from loopgt.records import frontier
 from loopgt.records import ledger
+from loopgt.records import questions
+from loopgt.records import scaffold
+from ci.gate import review_gate
 from tests import fake_repo
 
 _UNIT = 'toy@worst_ratio'
@@ -306,6 +310,102 @@ class AutoChallengeDeliveryTest(_ChallengeTestCase):
                                        deliver=delivery.PR)
         self.assertTrue(outcome.delivered.pushed)
         self.assertTrue(outcome.delivered.pull_request)
+
+
+class HypothesisTest(_ChallengeTestCase):
+    """The hypothesis of a reduction is reviewed as submitted, then
+    registered."""
+
+    _UNIT = 'toy@big_conjecture'
+    _REVIEW = 'domains/toy/challenges/big_conjecture_review_agent.md'
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_challenge(self.root)
+        seal.seal(self.root,
+                  'toy@worst_ratio',
+                  fake_repo.review(self.root, 'toy@worst_ratio').run_id,
+                  runner=fake_repo.lean_ok)
+        scaffold.new_solution(self.root,
+                              'worst_ratio',
+                              'lower',
+                              '17/12',
+                              assuming='big_conjecture')
+
+    def _agents(self, verdict):
+
+        def review(cwd):
+            del cwd  # Unused.
+
+        agents = ScriptedAgents([], reviewer_action=review)
+        agents_call = agents.__call__
+
+        def call(argv, cwd, env, stdin):
+            if env['LOOPGT_ROLE'] == 'setup_reviewer':
+                agents.roles.append('setup_reviewer')
+                agents.tasks.append(
+                    (cwd / env['LOOPGT_RUN_DIR'] / 'prompt.md').read_text())
+                (cwd /
+                 self._REVIEW).write_text(f'Review.\n\nVERDICT: {verdict}\n')
+                return 0
+            return agents_call(argv, cwd, env, stdin)
+
+        return agents, call
+
+    def _run(self, call, deliver=delivery.NONE):
+        return challenge.auto_challenge(self.root,
+                                        'toy',
+                                        'big_conjecture',
+                                        challenge.ChallengeOptions(
+                                            kind='conjecture', deliver=deliver),
+                                        environ=fake_repo.ENVIRON,
+                                        executor=call,
+                                        build_runner=fake_repo.lean_ok,
+                                        git_runner=fake_repo.git_runner,
+                                        log=lambda message: None)
+
+    def test_an_approved_hypothesis_is_sealed_and_registered(self):
+        agents, call = self._agents('APPROVE')
+        outcome = self._run(call)
+        self.assertTrue(outcome.sealed)
+        self.assertEqual(agents.roles, ['setup_reviewer'])
+        self.assertIn('worst_ratio_lower_17_over_12_assuming_big_conjecture',
+                      agents.tasks[0])
+        self.assertEqual(seal.level(self.root, self._UNIT), seal.AGENT)
+        register = json.loads(
+            (self.root / 'domains/toy/questions.json').read_text())
+        self.assertEqual((register['big_conjecture']['number'],
+                          register['big_conjecture']['status']), (2, 'open'))
+        text = (self.root / 'domains/toy/frontier.md').read_text()
+        self.assertEqual(frontier.problems(text), [])
+        self.assertIn('*   **Id.** `big_conjecture`', text)
+        self.assertEqual(questions.mismatches(text, register, True), [])
+
+    def test_its_seal_commit_registers_it_and_passes_the_gate(self):
+        fake_repo.init_git(self.root)
+        base = fake_repo.git(self.root, 'rev-parse', 'HEAD')
+        _, call = self._agents('APPROVE')
+        outcome = self._run(call, delivery.COMMIT)
+        sealing = outcome.delivered.commits[-1]
+        self.assertEqual(
+            sorted(
+                fake_repo.git(self.root, 'show', '--name-only', '--format=',
+                              sealing).split()),
+            sorted([
+                self._REVIEW, 'domains/toy/frontier.md',
+                'domains/toy/questions.json', ledger.INDEX_PATH, 'sealed.lock'
+            ]))
+        self.assertEqual(fake_repo.git(self.root, 'status', '--porcelain'), '')
+        self.assertEqual(
+            review_gate.check(self.root, base, sealing, False).problems, [])
+
+    def test_a_review_that_asks_for_changes_ends_it(self):
+        agents, call = self._agents('REVISE')
+        with self.assertRaisesRegex(pipeline.PipelineError,
+                                    'reviewed as it was submitted'):
+            self._run(call)
+        self.assertEqual(agents.roles, ['setup_reviewer'])
+        self.assertEqual(seal.level(self.root, self._UNIT), seal.DRAFT)
 
 
 if __name__ == '__main__':

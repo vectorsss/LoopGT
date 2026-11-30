@@ -109,6 +109,7 @@ def _bound(bound: models.Bound) -> dict:
             'agent': bound.agent,
             'model': bound.model
         },
+        'assuming': bound.assuming or None,
     }
 
 
@@ -123,6 +124,8 @@ def bound_line(bound: models.Bound, result: str) -> str:
         return wording.BOUND_BASELINE.format(side=bound.side,
                                              citation=bound.citation)
     side = f'{bound.side} {bound.value}'.strip()
+    if bound.assuming:
+        side += wording.BOUND_ASSUMING.format(assuming=bound.assuming)
     return wording.BOUND_SOLVED.format(day=bound.day or wording.BOUND_UNKNOWN,
                                        side=side,
                                        result=result,

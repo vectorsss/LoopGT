@@ -115,5 +115,39 @@ class FrontierTest(unittest.TestCase):
         self.assertEqual(frontier.problems(example), [])
 
 
+class WithQuestionTest(unittest.TestCase):
+    """Adding a question to a file of open questions."""
+
+    _PARTS = {
+        'Id': '`new_one`',
+        'Question': 'Does it hold?',
+        'Lower bound': 'None.',
+        'Upper bound': 'None.',
+        'Our claims': 'None.',
+        'Beyond the Setup': 'Nothing.',
+    }
+
+    def test_it_comes_last_before_the_proposals(self):
+        text = frontier.with_question(GOOD, 'A new one', self._PARTS)
+        self.assertEqual(frontier.problems(text), [])
+        self.assertEqual(frontier.ids(text)[-1], ('A new one', 'new_one'))
+        self.assertLess(text.index('## A new one'),
+                        text.index(f'## {frontier.PROPOSALS}'))
+        self.assertTrue(text.startswith(GOOD[:GOOD.index('## The gap')]))
+
+    def test_a_new_file_has_its_heading_and_proposals(self):
+        text = frontier.with_question('', 'A new one', self._PARTS,
+                                      'Open questions on `toy`')
+        self.assertEqual(frontier.problems(text), [])
+        self.assertTrue(text.startswith(f'{frontier.FIRST_LINE}\n\n# Open '))
+        self.assertEqual(frontier.ids(text), [('A new one', 'new_one')])
+
+    def test_a_part_of_several_lines_is_indented(self):
+        text = frontier.with_question('', 'A new one', {
+            **self._PARTS, 'Question': 'First.\nSecond.'
+        }, 'Open questions')
+        self.assertIn('*   **Question.** First.\n    Second.\n', text)
+
+
 if __name__ == '__main__':
     unittest.main()

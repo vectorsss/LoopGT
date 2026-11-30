@@ -138,6 +138,10 @@ def _candidates(root: pathlib.Path, skipped: dict[str, str],
                 skipped[unit] = f'its status is {record.get("status")}'
             elif seal.level(root, solution.challenge) == seal.DRAFT:
                 skipped[unit] = f'the challenge {solution.challenge} is a draft'
+            elif solution.assumed and seal.level(
+                    root, solution.assumed) == seal.DRAFT:
+                skipped[unit] = (f'the conjecture {solution.assumed} that it '
+                                 'assumes is a draft')
             else:
                 found.append(solution)
     for unit, reason in skipped.items():

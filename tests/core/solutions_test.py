@@ -237,5 +237,64 @@ class CertificateTest(fake_repo.TestCase):
             solutions.parse_claim(raw, 'toy', self._CLAIM)
 
 
+class ReductionTest(fake_repo.TestCase):
+    """A solution under the hypothesis of another conjecture."""
+
+    _CLAIM = 'worst_ratio_lower_17_over_12_assuming_big_conjecture'
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_solvable(self.root)
+        scaffold.new_solution(self.root,
+                              'worst_ratio',
+                              'lower',
+                              '17/12',
+                              assuming='big_conjecture')
+        self.solution = solutions.find(self.root, self._CLAIM)
+
+    def test_it_states_the_implication_and_imports_both(self):
+        self.assertEqual((self.solution.assuming, self.solution.assumed),
+                         ('big_conjecture', 'toy@big_conjecture'))
+        self.assertEqual(solutions.check(self.root, 'toy', self._CLAIM), [])
+        text = (
+            self.root / 'lean/LoopGT/Domains/Toy/Claims/'
+            'WorstRatioLower17Over12AssumingBigConjecture.lean').read_text()
+        self.assertIn(
+            'public import LoopGT.Domains.Toy.Challenges.WorstRatio\n'
+            'public import LoopGT.Domains.Toy.Challenges.BigConjecture\n', text)
+        self.assertIn(
+            '/-- The challenge `worst_ratio`, side `lower`, at the value '
+            '`17/12`, if the conjecture of the\nchallenge `big_conjecture` '
+            'holds. -/\n'
+            'def Stmt_solution : Prop :=\n'
+            '  LoopGT.Toy.Challenges.BigConjecture.stmt →\n'
+            '    LoopGT.Toy.Challenges.WorstRatio.lower (17 / 12)\n', text)
+        self.assertLessEqual(max(map(len, text.splitlines())), 100)
+
+    def test_the_hypothesis_is_a_conjecture(self):
+        fake_repo.write_challenge(
+            self.root,
+            question='big_conjecture',
+            record=fake_repo.challenge_record('big_conjecture'))
+        self.assertIn('assumes a conjecture',
+                      solutions.check(self.root, 'toy', self._CLAIM)[0])
+        (self.root / 'domains/toy/challenges/big_conjecture.json').unlink()
+        self.assertIn('cannot be read',
+                      solutions.check(self.root, 'toy', self._CLAIM)[0])
+
+    def test_malformed_hypotheses_are_refused(self):
+        raw = json.loads(solutions.claim_text(self.solution))
+        for change in ({
+                'assuming': 'worst_ratio'
+        }, {
+                'assuming': 'Bad'
+        }, {
+                'certificate': solutions.certificate_path(self._CLAIM)
+        }):
+            with self.subTest(change=change):
+                with self.assertRaises(solutions.SolutionError):
+                    solutions.parse_claim({**raw, **change}, 'toy', self._CLAIM)
+
+
 if __name__ == '__main__':
     unittest.main()

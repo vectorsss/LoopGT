@@ -80,7 +80,10 @@ See `docs/agents.md` for backends, models and endpoints.
     (`python -m loopgt new-solution`) is a claim generated from it, so it
     needs no review: after its merge, `seal-solutions` seals it once the
     audit proves it, or the domain's checker accepts its certificate, and
-    it is `verified`.
+    it is `verified`. A reduction (`new-solution --assuming`) is a
+    solution under the hypothesis of a conjecture challenge, which its
+    pull request may add as a draft; it is sealed only once
+    `auto-challenge` has sealed that hypothesis.
 5.  No new `axiom`, no `native_decide`, no `sorry` in a submitted result.
     Published theorems you want to rely on go through `registry/` (human
     approval).
@@ -164,8 +167,9 @@ it is acceptable (`docs/ci.md`).
     line and then a `VERDICT:` line. Keep the history linear; rebase, do
     not merge. A solution is the exception: its pull request adds one
     solution and nothing else, in any number of commits, with no review,
-    and the files that `new-solution` wrote unchanged but the proof
-    (`docs/ci.md`, "Solutions").
+    and the files that `new-solution` wrote unchanged but the proof, and
+    the statement of a reduction's new hypothesis (`docs/ci.md`,
+    "Solutions").
 *   From an agent, a claim keeps one branch and one pull request through
     all of its review rounds, at most five. Each round is two commits: the
     research, with no review file, then its review, with nothing but
@@ -191,7 +195,8 @@ it is acceptable (`docs/ci.md`).
     `python -m loopgt freeze check --ref origin/main` before
     opening a pull request.
 *   An agent pull request that touches a result changes Lean files only
-    inside its own claim: `Claims/<Id>.lean` and the folder `Claims/<Id>/`.
+    inside its own claim: `Claims/<Id>.lean` and the folder `Claims/<Id>/`,
+    and for a reduction the challenge of its new hypothesis.
     `Proofs.lean`, `Lemmas/` and other claims are out of bounds, so that
     two open claims never edit the same file (`docs/ci.md`).
 *   `runs/` and build output are not committed.

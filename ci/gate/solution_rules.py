@@ -29,6 +29,16 @@ rules of ``review_gate``, whoever its author is:
     challenge that is right, so the pull request fails and says that the
     challenge needs a look.
 
+A reduction (``solutions``) is a solution under a hypothesis, the conjecture
+challenge of another question. Its pull request may also add that challenge,
+as a draft, if the base has none: exactly its two files, a conjecture of a
+question that no register has yet, whose Lean file opens its namespace. The
+owner's ``auto-challenge`` reviews it as it is and registers its question
+once it seals it. A reduction beats every solution of the same side without
+a hypothesis, and every reduction of the same side and hypothesis; it is
+never compared with the other side, since a contradiction would only refute
+its hypothesis.
+
 The first solution that passes counts: the branch rulesets keep a pull
 request up to date with ``main``, so two solutions never pass against the
 same base. A pull request under the owner's rules may instead change
@@ -47,6 +57,7 @@ from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.core import solutions
 from loopgt.records import ledger
+from loopgt.records import questions
 from loopgt.records import solution_records
 from ci import git
 
@@ -129,17 +140,26 @@ def _modes(root: pathlib.Path, head: str,
 
 def _race(new: solutions.Solution, lower_predicate: str | None,
           others: Sequence[solutions.Solution]) -> list[str]:
-    """Applies rules 4 and 5 of the module docstring."""
-    same = [other for other in others if other.question == new.question]
+    """Applies rules 4 and 5 of the module docstring, and those of
+    reductions."""
+    # A reduction competes with the solutions without a hypothesis and the
+    # reductions under its own; a solution without one, with the former.
+    same = [
+        other for other in others
+        if other.question == new.question and other.assuming in (None,
+                                                                 new.assuming)
+    ]
     if new.side in (solutions.PROOF, solutions.REFUTATION):
         settled = [
             other.claim
             for other in same
             if other.side in (solutions.PROOF, solutions.REFUTATION)
         ]
+        where = (f', under the hypothesis {new.assumed} or none'
+                 if new.assuming else '')
         return [
             f'{new.unit}: the conjecture of {new.challenge} is already '
-            f'settled by {", ".join(settled)}'
+            f'settled{where} by {", ".join(settled)}'
         ] if settled else []
     problems = []
     values = [other.value for other in same if other.side == new.side]
@@ -152,8 +172,14 @@ def _race(new: solutions.Solution, lower_predicate: str | None,
                             'base proves')
     other_side = (challenges.UPPER
                   if new.side == challenges.LOWER else challenges.LOWER)
-    values = [other.value for other in same if other.side == other_side]
-    if values:
+    # A reduction is not compared with the other side: a contradiction would
+    # only refute its hypothesis.
+    values = [
+        other.value
+        for other in same
+        if other.side == other_side and not other.assuming
+    ]
+    if values and not new.assuming:
         lower, upper = ((new.value,
                          min(values)) if new.side == challenges.LOWER else
                         (max(values), new.value))
@@ -226,15 +252,20 @@ def _load_new(
 def _check_files(root: pathlib.Path, base: str, head: str,
                  solution: solutions.Solution, expected: dict[str, str],
                  changed: Sequence[str]) -> list[str]:
-    """Applies rule 1 of the module docstring."""
+    """Applies rule 1 of the module docstring.
+
+    A reduction's pull request may also add the files of its hypothesis
+    (``_assumed_files``), which ``_check_assumed`` checks.
+    """
     statement = solutions.statement_file(domains.load(root, solution.domain),
                                          solution.claim)
     folder = f'{statement[:-len(".lean")]}/'
+    allowed = set(expected) | set(_assumed_files(root, base, solution))
     problems = [
         f'{path}: a pull request that adds the solution {solution.unit} '
         'changes nothing but its claim, its records and its evidence'
         for path in changed
-        if path not in expected and path != solution.certificate and
+        if path not in allowed and path != solution.certificate and
         (solution.certificate or not path.startswith(folder))
     ]
     problems += [
@@ -254,6 +285,57 @@ def _check_files(root: pathlib.Path, base: str, head: str,
     return problems
 
 
+def _assumed_files(root: pathlib.Path, base: str,
+                   solution: solutions.Solution) -> list[str]:
+    """The files of a reduction's hypothesis that its pull request adds."""
+    if not solution.assuming or git.show(
+            root, base, challenges.json_file(solution.domain,
+                                             solution.assuming)) is not None:
+        return []
+    domain = domains.load(root, solution.domain)
+    return [
+        challenges.json_file(solution.domain, solution.assuming),
+        challenges.lean_file(domain, solution.assuming)
+    ]
+
+
+def _check_assumed(root: pathlib.Path, base: str,
+                   solution: solutions.Solution) -> list[str]:
+    """Checks the hypothesis that a reduction's pull request adds."""
+    files = _assumed_files(root, base, solution)
+    if not files:
+        return []
+    problems = [
+        f'{path} is missing: the hypothesis of {solution.unit} has both files'
+        for path in files
+        if not (root / path).is_file()
+    ]
+    if git.show(root, base, files[1]) is not None:
+        problems.append(f'{files[1]}: the Lean file of {solution.assumed} '
+                        'exists at the base')
+    if problems:
+        return problems
+    try:
+        found = challenges.load(root, solution.domain, solution.assuming)
+        registers = questions.all_registers(root)
+    except (challenges.ChallengeError, questions.QuestionsError) as error:
+        return [str(error)]
+    if found.kind != challenges.CONJECTURE:
+        problems.append(f'{solution.assumed}: a reduction assumes a '
+                        'conjecture')
+    if any(solution.assuming in register for register in registers.values()):
+        problems.append(
+            f'{solution.assumed}: "{solution.assuming}" is a question of a '
+            'register; draft its challenge in a pull request of its own')
+    namespace = challenges.namespace(solution.domain, solution.assuming)
+    text = (root / files[1]).read_text(encoding='utf-8', errors='replace')
+    if f'\nnamespace {namespace}\n' not in f'\n{text}':
+        problems.append(f'{files[1]}: its definitions are in the namespace '
+                        f'{namespace}, which it opens with `namespace '
+                        f'{namespace}`')
+    return problems
+
+
 def _check_new(root: pathlib.Path, base: str, head: str, result_id: str,
                changed: Sequence[str]) -> list[str]:
     """Applies rules 1 to 5 of the module docstring to a new solution."""
@@ -262,6 +344,7 @@ def _check_new(root: pathlib.Path, base: str, head: str, result_id: str,
     except ValueError as error:
         return [f'{result_id}: {error}']
     problems = _check_files(root, base, head, solution, expected, changed)
+    problems += _check_assumed(root, base, solution)
     problems += solutions.check(root, solution.domain, result_id)
     problems += _check_records(root, solution, expected)
     if seal.level(root, solution.challenge) == seal.DRAFT:
@@ -315,6 +398,31 @@ def _check_sealed(root: pathlib.Path, base: str, head: str, result_id: str,
         problems.append(f'{record_path}: a solution is {" or ".join(_STATUSES)}'
                         f', not {after.get("status")}')
     return problems
+
+
+def hypothesis_files(root: pathlib.Path, base: str, head: str,
+                     result_ids: Sequence[str]) -> set[str]:
+    """Returns the files of the new hypotheses that reductions bring along.
+
+    Args:
+        root: A work tree of the pull request's head commit.
+        base: The commit the pull request started from.
+        head: The pull request's head commit.
+        result_ids: The solutions that the pull request touches.
+    """
+    found: set[str] = set()
+    for result_id in result_ids:
+        if solution_at(root, base, result_id) is not None:
+            continue
+        at_head = solution_at(root, head, result_id)
+        try:
+            solution = solutions.parse_claim(at_head[1], at_head[0],
+                                             result_id) if at_head else None
+        except solutions.SolutionError:
+            solution = None
+        if solution is not None:
+            found.update(_assumed_files(root, base, solution))
+    return found
 
 
 def check(root: pathlib.Path, base: str, head: str, result_ids: Sequence[str],

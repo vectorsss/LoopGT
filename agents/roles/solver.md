@@ -42,10 +42,33 @@ Procedure:
     `python -m loopgt verify results/<claim>/certificate.json` until it is
     valid.
 
+A reduction. If you can prove the bound only from a conjecture, you may
+submit that implication instead (`docs/domain_packs.md`, "Reductions"):
+add `--assuming <hypothesis>` to `new-solution`, where `<hypothesis>` is
+the conjecture challenge of another question of the same domain. Its
+statement is `Challenges.<Hypothesis>.stmt → ...`, and it takes a proof,
+never a certificate.
+
+*   If the hypothesis has no challenge yet, `new-solution` writes a draft
+    one for it first. State the conjecture there: `stmt` and the
+    docstrings, from the Setup alone, in the namespace the template opens.
+    State it no stronger than your proof needs, and make sure it is not
+    false by an easy argument nor your conclusion in other words: it is
+    reviewed as you submit it, and a review that asks for changes leaves
+    your reduction a draft. Choose a new id for it; a question that a
+    register already has gets its challenge in a pull request of its own.
+*   A reduction beats the solutions of its side without a hypothesis and
+    the reductions under the same hypothesis; it is not compared with the
+    other side.
+*   It is sealed only once the owner's pipeline has sealed the hypothesis.
+    Once someone proves the hypothesis, the bound itself is a solution of
+    its own.
+
 Rules:
 
-*   One solution per pull request, and nothing else in it: no review, no
-    `sources.json`, no record of runs.
+*   One solution per pull request, and nothing else in it but a
+    reduction's new hypothesis: no review, no `sources.json`, no record of
+    runs.
 *   No `sorry`, no new `axiom`, no `native_decide`, and nothing that the
     Lean lint rejects (`docs/ci.md`, "Lean lint").
 *   If you find that the challenge cannot mean what its question asks, or

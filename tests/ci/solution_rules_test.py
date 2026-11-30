@@ -274,6 +274,23 @@ class SealedSolutionTest(_SolutionTestCase):
         self._assert_problem(self._check(strict=False),
                              'records another challenge, side or value')
 
+    def test_a_derived_seal_with_a_hypothesis_fails(self):
+        self._seal()
+        seals = json.loads((self.root / 'sealed.lock').read_text())
+        seals['units'][f'toy:{_CLAIM}']['derived']['assuming'] = 'other'
+        (self.root / 'sealed.lock').write_text(json.dumps(seals))
+        self._assert_problem(self._check(strict=False),
+                             'records another hypothesis')
+
+    def test_the_seal_changes_no_challenge(self):
+        self._seal()
+        fake_repo.write_challenge(self.root,
+                                  question='other_one',
+                                  record=fake_repo.challenge_record(
+                                      'other_one', kind='conjecture'))
+        self._assert_problem(self._check(strict=False),
+                             'must not change a challenge')
+
 
 class AuditGateTest(_SolutionTestCase):
     """The audit gate requires a touched solution to be proved."""
@@ -358,6 +375,153 @@ class CertificateSolutionTest(_SolutionTestCase):
         record['certificates'] = ['domains/toy/fixtures/valid/one.json']
         path.write_text(json.dumps(record, indent=2) + '\n')
         self._assert_problem(self._check(), f'{_RECORD} is not what')
+
+
+_REDUCTION = 'worst_ratio_lower_17_over_12_assuming_big_conjecture'
+_HYPOTHESIS_JSON = 'domains/toy/challenges/big_conjecture.json'
+_HYPOTHESIS_LEAN = 'lean/LoopGT/Domains/Toy/Challenges/BigConjecture.lean'
+
+
+class ReductionTest(_SolutionTestCase):
+    """A reduction, with or without its new hypothesis."""
+
+    def _reduce(self, side='lower', value='17/12', assuming='big_conjecture'):
+        scaffold.new_solution(self.root,
+                              'worst_ratio',
+                              side,
+                              value,
+                              assuming=assuming)
+        return self._check()
+
+    def test_a_reduction_and_its_new_hypothesis_pass(self):
+        self.assertEqual(self._reduce(), [])
+
+    def test_the_hypothesis_is_new_and_unregistered(self):
+        scaffold.new_solution(self.root,
+                              'worst_ratio',
+                              'lower',
+                              '17/12',
+                              assuming='big_conjecture')
+        fake_repo.write_question(self.root, question='big_conjecture', number=2)
+        fake_repo.git(self.root, 'add', 'domains/toy/questions.json')
+        fake_repo.git(self.root, 'commit', '-q', '-m', 'Register')
+        self.base = self._head()
+        self._assert_problem(self._check(), '"big_conjecture" is a question of '
+                             'a register')
+
+    def test_the_hypothesis_is_a_conjecture(self):
+        scaffold.new_solution(self.root,
+                              'worst_ratio',
+                              'lower',
+                              '17/12',
+                              assuming='big_conjecture')
+        fake_repo.write_challenge(
+            self.root,
+            question='big_conjecture',
+            record=fake_repo.challenge_record('big_conjecture'))
+        self._assert_problem(
+            self._check(), 'toy@big_conjecture: a reduction assumes a '
+            'conjecture')
+
+    def test_a_hypothesis_without_its_namespace_fails(self):
+        scaffold.new_solution(self.root,
+                              'worst_ratio',
+                              'lower',
+                              '17/12',
+                              assuming='big_conjecture')
+        lean = self.root / _HYPOTHESIS_LEAN
+        lean.write_text(lean.read_text().replace(
+            'namespace LoopGT.Toy.Challenges.BigConjecture\n', ''))
+        self._assert_problem(
+            self._check(), 'its definitions are in the '
+            'namespace LoopGT.Toy.Challenges.BigConjecture')
+
+    def test_another_challenge_file_fails(self):
+        scaffold.new_solution(self.root,
+                              'worst_ratio',
+                              'lower',
+                              '17/12',
+                              assuming='big_conjecture')
+        fake_repo.write_challenge(self.root,
+                                  question='other_one',
+                                  record=fake_repo.challenge_record(
+                                      'other_one', kind='conjecture'))
+        self._assert_problem(
+            self._check(), 'domains/toy/challenges/'
+            'other_one.json: a pull request that adds')
+
+    def test_an_existing_hypothesis_is_left_alone(self):
+        scaffold.new_solution(self.root,
+                              'worst_ratio',
+                              'lower',
+                              '3/2',
+                              assuming='big_conjecture')
+        self.base = self._commit('An earlier reduction')
+        self.assertEqual(self._reduce('lower', '2'), [])
+        fake_repo.git(self.root, 'reset', '-q', '--hard', self.base)
+        lean = self.root / _HYPOTHESIS_LEAN
+        scaffold.new_solution(self.root,
+                              'worst_ratio',
+                              'lower',
+                              '2',
+                              assuming='big_conjecture')
+        lean.write_text(lean.read_text() + '-- changed\n')
+        self._assert_problem(self._check(), f'{_HYPOTHESIS_LEAN}: a pull '
+                             'request that adds')
+
+    def test_a_reduction_beats_the_unconditional_bound(self):
+        self._merge('lower', '2')
+        self._assert_problem(self._reduce('lower', '17/12'), 'does not beat 2')
+        fake_repo.git(self.root, 'reset', '-q', '--hard', self.base)
+        self.assertEqual(self._reduce('lower', '3'), [])
+
+    def test_a_reduction_beats_reductions_of_its_hypothesis_only(self):
+        scaffold.new_solution(self.root,
+                              'worst_ratio',
+                              'lower',
+                              '3',
+                              assuming='big_conjecture')
+        self.base = self._commit('A reduction')
+        self._assert_problem(self._reduce('lower', '2'), 'does not beat 3')
+        fake_repo.git(self.root, 'reset', '-q', '--hard', self.base)
+        self.assertEqual(self._reduce('lower', '2', 'other_conjecture'), [])
+        fake_repo.git(self.root, 'reset', '-q', '--hard', self.base)
+        self.assertEqual(self._submit('lower', '2'), [])
+
+    def test_a_reduction_is_not_checked_against_the_other_side(self):
+        self._merge('upper', '3/2')
+        self.assertEqual(self._reduce('lower', '2'), [])
+
+    def test_the_owners_rules_take_the_hypothesis_too(self):
+        scaffold.new_solution(self.root,
+                              'worst_ratio',
+                              'lower',
+                              '17/12',
+                              assuming='big_conjecture')
+        self.assertEqual(self._check(strict=False), [])
+
+    def test_its_seal_records_the_hypothesis_sealed(self):
+        scaffold.new_solution(self.root,
+                              'worst_ratio',
+                              'lower',
+                              '17/12',
+                              assuming='big_conjecture')
+        (self.root / fake_repo.PROVED_FILE).write_text(
+            'LoopGT.Toy.WorstRatioLower17Over12AssumingBigConjecture.'
+            'solution\n')
+        seal.seal(self.root,
+                  'toy@big_conjecture',
+                  fake_repo.review(self.root, 'toy@big_conjecture').run_id,
+                  runner=fake_repo.lean_ok)
+        self.base = self._commit('Merge the reduction and seal its hypothesis')
+        seal.seal_derived(self.root,
+                          f'toy:{_REDUCTION}',
+                          runner=fake_repo.lean_from_proved_file)
+        path = self.root / 'results' / _REDUCTION / 'result.json'
+        record = json.loads(path.read_text())
+        record['status'] = 'verified'
+        path.write_text(json.dumps(record, indent=2) + '\n')
+        self.assertEqual(self._check(strict=False), [])
 
 
 if __name__ == '__main__':

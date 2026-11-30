@@ -324,7 +324,8 @@ edit the list of open questions it was chosen from. A survey changes those
 files alone, in a pull request of its own (`docs/agents.md`), which touches
 no result. Nor does it change a challenge: a file in a
 `domains/<d>/challenges/` or a Lean file in a `Challenges/` directory
-(`ci/gate/challenge_drafts.py`).
+(`ci/gate/challenge_drafts.py`), but for the new hypothesis of a reduction
+(below, "Solutions", rule 6).
 
 Any pull request that changes a `questions.json`, or a `frontier.md`, keeps
 the ids and numbers of the open questions, which links and citations use. It
@@ -371,8 +372,9 @@ Two more rules keep the open claims of a domain apart
 (`docs/domain_packs.md`). Under the strict rules, a pull request that
 touches results changes Lean files only inside its own claims, those whose
 `results/<id>/` it changes: their `Claims/<Id>.lean` and the files in
-`Claims/<Id>/`. And a claim it adds declares its theorem and statement in
-the claim's namespace, `LoopGT.<D>.<Id>`.
+`Claims/<Id>/`, and a reduction's new hypothesis (below, "Solutions"). And
+a claim it adds declares its theorem and statement in the claim's
+namespace, `LoopGT.<D>.<Id>`.
 
 An approved claim arrives with the status `candidate`, because a pull
 request under the strict rules cannot seal it. `seal-claim` seals it after
@@ -405,6 +407,17 @@ and no other result skips the review rules above and follows these
 5.  It does not contradict the other side: a lower bound above the best
     upper bound, or equal to it when the lower side's predicate is strict,
     fails, and the message says that the challenge needs a look.
+6.  A reduction (`docs/domain_packs.md`, "Reductions") names a conjecture
+    challenge of the same domain as its hypothesis, and gives a proof. If
+    the base has no challenge for the hypothesis, the pull request also
+    adds exactly its two files, which rule 1 then allows and the rule on
+    challenges above does not refuse: a conjecture of a question that no
+    register has, whose Lean file opens the namespace of its definitions.
+    The strict rules let its Lean file through too, and the Lean lint reads
+    it. For rules 4 and 5, a reduction competes with the solutions of its
+    side without a hypothesis and the reductions of its side under the
+    same hypothesis, and with nothing on the other side; a solution
+    without a hypothesis competes with no reduction.
 
 The first solution that passes counts: the rulesets keep a pull request up
 to date with `main`, so two never pass against the same base. The Lean lint
@@ -415,8 +428,10 @@ the diff touches. The gate runs no checker: *Verification checks* in
 `results/<id>/certificate.json`, so a certificate that its checker rejects
 fails there. A seal without a review, `seal.seal_derived`, is accepted
 only for a solution whose files are as written and whose challenge is
-sealed or frozen; `seal-solutions` delivers it, under the owner's rules,
-with the status `verified` and nothing else of the solution changed.
+sealed or frozen, as is a reduction's hypothesis, and which records the
+same challenge, side, value and hypothesis; `seal-solutions` delivers it,
+under the owner's rules, with the status `verified` and nothing else of
+the solution changed.
 
 **Runs.** `result.json` names the research run and the review run. The
 ledger (`status`, which this job runs first) requires both once a review

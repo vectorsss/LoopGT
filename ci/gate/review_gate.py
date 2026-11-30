@@ -403,9 +403,13 @@ def _check_derived_seal(root: pathlib.Path, unit: seal.Unit,
             derived.get('value')) != (solution.challenge, solution.side, value):
         problems.append(f'sealed.lock: {unit.name} records another challenge, '
                         'side or value than its claim')
-    if seal.level(root, solution.challenge) == seal.DRAFT:
-        problems.append(f'sealed.lock: {unit.name} is sealed on the challenge '
-                        f'{solution.challenge}, which is a draft')
+    if derived.get('assuming') != solution.assuming:
+        problems.append(f'sealed.lock: {unit.name} records another hypothesis '
+                        'than its claim')
+    for challenge in filter(None, (solution.challenge, solution.assumed)):
+        if seal.level(root, challenge) == seal.DRAFT:
+            problems.append(f'sealed.lock: {unit.name} is sealed on the '
+                            f'challenge {challenge}, which is a draft')
     return problems
 
 
@@ -694,6 +698,22 @@ def _check_seals(root: pathlib.Path, base: str, touched: set[str],
         report.notes.append(RUNS_NOTE)
 
 
+def _check_linear(root: pathlib.Path, commits: Sequence[str],
+                  report: Report) -> bool:
+    """A pull request that touches results has a linear history.
+
+    Returns:
+        Whether it has one.
+    """
+    merges = [commit for commit in commits if git.is_merge(root, commit)]
+    if merges:
+        report.problems.append(
+            'a pull request that touches results must have a linear '
+            f'history; rebase instead of merging (merge commit '
+            f'{merges[0][:12]})')
+    return not merges
+
+
 def check(root: pathlib.Path,
           base: str,
           head: str,
@@ -727,9 +747,13 @@ def check(root: pathlib.Path,
                 challenge_drafts.check_strict(root, base, changed))
         _check_seals(root, base, touched, report)
         return report
-    _check_frontier(changed, report)
     solved = sorted(result_id for result_id in touched
                     if solution_rules.solution_at(root, head, result_id))
+    # The challenge of a reduction's new hypothesis, which solution_rules
+    # checks, is the one challenge that such a pull request may add.
+    hypotheses = solution_rules.hypothesis_files(root, base, head, solved)
+    _check_frontier([path for path in changed if path not in hypotheses],
+                    report)
     if solved:
         if set(solved) != touched:
             report.problems.append(
@@ -738,16 +762,13 @@ def check(root: pathlib.Path,
         report.problems.extend(
             solution_rules.check(root, base, head, solved, changed, strict))
         if strict:
-            _check_strict_lean(changed, claim_lean, report)
+            _check_strict_lean(
+                [path for path in changed if path not in hypotheses],
+                claim_lean, report)
             _check_strict_names(root, base, changed, report)
         _check_seals(root, base, touched, report)
         return report
-    merges = [commit for commit in commits if git.is_merge(root, commit)]
-    if merges:
-        report.problems.append(
-            'a pull request that touches results must have a linear '
-            f'history; rebase instead of merging (merge commit '
-            f'{merges[0][:12]})')
+    if not _check_linear(root, commits, report):
         return report
     changes = collect_changes(root, commits, claim_lean)
     for result_id in sorted(touched):

@@ -110,6 +110,16 @@ frozen; do not review it again. Instead:
     records. Its required changes have the kind `statement` (the Lean file
     or the JSON file) or `wording` (a citation or a docstring).
 
+The hypothesis of a reduction (`docs/domain_packs.md`, "Reductions") is a
+conjecture challenge whose question no register has yet: your task names
+the reductions that assume it in place of quoting a question, and it is
+reviewed as it was submitted, since their proofs rest on its statement.
+Skip step 2, which has no baseline, and in step 3 check that `stmt` is a
+conjecture about the Setup worth stating: not false by an easy argument,
+not the conclusion of a reduction in other words, and no stronger than the
+reductions need. Approve it, or reject it with the reasons; a required
+change cannot be made to it.
+
 Required changes:
 
 *   A required change is something an agent can do, and it says when it is

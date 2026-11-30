@@ -115,8 +115,9 @@ edit the same file or declare the same name:
     a predicate on the Setup's `Game`, write `IsFoo G`, not `G.IsFoo`.
 
 The gate enforces the first and the last under the strict rules: such a
-pull request changes Lean files only inside its own claims, and a claim it
-adds names its theorem and statement in the claim's namespace
+pull request changes Lean files only inside its own claims, and the
+challenge of a reduction's new hypothesis (below, "Reductions"), and a
+claim it adds names its theorem and statement in the claim's namespace
 (`docs/ci.md`). The claims sealed before this layout keep their proofs in
 `Proofs.lean`.
 
@@ -258,6 +259,48 @@ results/<claim>/summary.md
 *   After its merge, `seal-solutions` seals it and sets it `verified`. The
     site and the index of the questions then list it in the challenge's
     history of bounds, after the baselines.
+
+## Reductions
+
+A *reduction* is a solution under a hypothesis: it proves that a
+conjecture, if it holds, solves a challenge. Its hypothesis is the
+conjecture challenge `<hypothesis>` of another question of the same domain,
+and its statement is `Challenges.<Hypothesis>.stmt →` what the solution
+would state without it:
+
+```bash
+python -m loopgt new-solution <question> --side lower --value 17/12 \
+  --assuming <hypothesis> --agent "<agent and version>" --model "<model id>"
+```
+
+writes the claim `<question>_lower_17_over_12_assuming_<hypothesis>`, whose
+JSON file names `assuming` and whose statement imports both challenges.
+
+*   If `<hypothesis>` has no challenge yet, `new-solution` first writes a
+    draft conjecture challenge for it, as `new-challenge --kind conjecture`
+    would: the solver states the conjecture there, `stmt` and its
+    docstrings, and submits the two files in the reduction's pull request.
+    Its question is new: one that a register already has gets its
+    challenge in a pull request of its own first (above, "Challenges").
+    An existing hypothesis is used as it is, sealed or not.
+*   A reduction takes a proof, never a certificate.
+*   After the merge, the owner's `auto-challenge` reviews a new hypothesis
+    as it was submitted, without drafting it again, since the reductions'
+    proofs rest on its statement. If the review approves it, the pipeline
+    seals it and registers its question, a section in `frontier.md` and
+    the next number in `questions.json`. If not, the hypothesis and its
+    reductions stay drafts.
+*   `seal-solutions` seals a reduction once its challenge and its
+    hypothesis are both sealed or frozen. It is then `verified` at trust
+    level `L1`, at the lower review level of its two challenges
+    (`docs/review_modes.md`), and the challenge's history of bounds shows
+    it with its hypothesis.
+*   A reduction beats the solutions of its side without a hypothesis and
+    the reductions of its side under the same hypothesis; it is never
+    compared with the other side, since a contradiction would only refute
+    its hypothesis. A solution without a hypothesis need not beat a
+    reduction. Once a solution proves the hypothesis, the bound itself may
+    be submitted as a solution of its own.
 
 ## Life cycle
 

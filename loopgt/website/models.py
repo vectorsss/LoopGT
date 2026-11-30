@@ -111,6 +111,8 @@ class Bound:
         author: Who added a solution's record, as git says.
         agent: The agent its contributor declares.
         model: The model its contributor declares.
+        assuming: For a reduction, the conjecture challenge it assumes; ''
+            otherwise.
     """
     side: str
     value: str = ''
@@ -121,6 +123,7 @@ class Bound:
     author: str = ''
     agent: str = ''
     model: str = ''
+    assuming: str = ''
 
 
 @dataclasses.dataclass(frozen=True)
@@ -380,7 +383,8 @@ def _solved(root: pathlib.Path, unit: str,
                   trust_level=str(record.get('trust_level', '')),
                   author=author(file.relative_to(root).as_posix()),
                   agent=str(declared.get('agent', '')),
-                  model=str(declared.get('model', ''))))
+                  model=str(declared.get('model', '')),
+                  assuming=str(solves.get('assuming') or '')))
     return sorted(found, key=lambda bound: (bound.day, bound.result_id))
 
 

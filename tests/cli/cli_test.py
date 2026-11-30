@@ -267,6 +267,12 @@ class SolutionCommandsTest(fake_repo.TestCase):
         with self.assertRaises(SystemExit):
             self._main('new-solution', 'worst_ratio', '--proves', '--side',
                        'lower')
+        code, output = self._main('new-solution', 'worst_ratio', '--side',
+                                  'lower', '--value', '2', '--assuming',
+                                  'big_conjecture')
+        self.assertEqual(code, 0)
+        self.assertIn('wrote domains/toy/challenges/big_conjecture.json',
+                      output)
 
     def test_seal_solutions_reports_its_outcome(self):
         outcome = seal_solutions.SealSolutionsOutcome(sealed=('toy:a',),

@@ -170,6 +170,7 @@ class ChallengeTest(fixture.SiteTestCase):
                 'agent': 'some agent 1.0',
                 'model': 'some-model'
             },
+            'assuming': None,
         }])
         card = files['q/1.md']
         self.assertIn(f'\n## {wording.CARD_BOUNDS}\n', card)
@@ -181,6 +182,35 @@ class ChallengeTest(fixture.SiteTestCase):
         page = _text(files['questions/toy_tree_games.html'])
         self.assertIn(wording.QUESTION_BOUNDS, page)
         self.assertIn('2026-12-01, lower 7/4:', page)
+
+    def test_a_reduction_is_shown_with_its_hypothesis(self):
+        self._add_challenge(sealed=True)
+        reduction = {
+            'id': 'tree_lower_2_assuming_big_conjecture',
+            'domain': 'toy',
+            'result_class': 'bound',
+            'claim': 'A lower bound under a hypothesis.',
+            'trust_level': 'L1',
+            'status': 'verified',
+            'solves': {
+                'challenge': 'toy@toy_tree_games',
+                'side': 'lower',
+                'value': '2',
+                'assuming': 'toy@big_conjecture'
+            },
+        }
+        self.commit({
+            'results/tree_lower_2_assuming_big_conjecture/result.json':
+                json.dumps(reduction),
+        })
+        files = self._files()
+        entry = json.loads(files['index.json'])['questions'][0]
+        self.assertEqual(entry['challenge']['history'][-1]['assuming'],
+                         'toy@big_conjecture')
+        self.assertIn('lower 2, assuming the conjecture toy@big_conjecture:',
+                      files['q/1.md'])
+        self.assertIn('lower 2, assuming the conjecture toy@big_conjecture:',
+                      _text(files['questions/toy_tree_games.html']))
 
     def test_a_challenge_that_does_not_have_its_form_is_shown_as_such(self):
         self.commit({

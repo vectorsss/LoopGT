@@ -40,10 +40,20 @@ challenge. After the seal the pipeline regenerates the index of the results,
 No human takes part, so a sealed challenge is at review level ``agent``. A
 human can raise it to ``human`` by reviewing and freezing its two files
 (``docs/review_modes.md``).
+
+The hypothesis of a reduction (``solutions``) arrives as a draft conjecture
+challenge, in the reduction's pull request, often for a question that no
+register has yet. The pipeline reviews it as it was submitted: the
+reductions' proofs rest on its statement, so it drafts nothing, and a review
+that asks for changes ends it. The agents read the challenge's Lean file in
+place of the question's text. Once it seals such a challenge, the pipeline
+registers its question: a section in ``frontier.md`` and the next number in
+``questions.json``, committed with the seal.
 """
 
 from collections.abc import Mapping
 import dataclasses
+import datetime
 import pathlib
 import shutil
 
@@ -53,6 +63,7 @@ from loopgt.core import freeze
 from loopgt.core import lean_audit
 from loopgt.core import paths
 from loopgt.core import seal
+from loopgt.core import solutions
 from loopgt.launcher import runner
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
@@ -139,6 +150,8 @@ class _Challenge:
         options: Round limit, run flags and delivery.
         build_runner: Replaces Lean in tests.
         git_runner: Replaces git and gh in tests.
+        assumed_by: The reductions that assume the challenge, which is then
+            reviewed as it was submitted.
     """
     context: pipeline.Context
     unit: seal.Unit
@@ -146,6 +159,7 @@ class _Challenge:
     options: ChallengeOptions
     build_runner: lean_audit.Runner
     git_runner: delivery.Runner
+    assumed_by: tuple[str, ...] = ()
 
 
 @dataclasses.dataclass
@@ -172,6 +186,38 @@ def _exists(root: pathlib.Path, unit: seal.Unit) -> bool:
     return any((root / name).exists() for name in _files(root, unit))
 
 
+def assumed_by(root: pathlib.Path, domain: str, question: str) -> list[str]:
+    """Returns the reductions of a domain that assume a question's challenge.
+
+    Args:
+        root: Repository root.
+        domain: The domain.
+        question: The question's id.
+    """
+    found = []
+    pack = root / paths.DOMAINS_DIR / domain
+    for claim in domains.claim_ids(pack):
+        try:
+            solution = solutions.load(root, domain, claim)
+        except solutions.SolutionError:
+            continue
+        if solution is not None and solution.assuming == question:
+            found.append(claim)
+    return found
+
+
+def _describe_hypothesis(root: pathlib.Path, domain: str, question: str,
+                         claims: list[str]) -> str:
+    """Returns the hypothesis of reductions as the agents read it."""
+    lean_file = challenges.lean_file(domains.load(root, domain), question)
+    return (f'Conjecture `{question}`, which no register has yet. The '
+            f'reductions {", ".join(claims)} assume it; its statement is '
+            f'`stmt` in `{lean_file}`, as it was submitted with them. Check '
+            'that it is a conjecture about the Setup that is worth stating: '
+            'not false by an easy argument, not the conclusion of a reduction '
+            'in other words, and not stronger than it needs to be.')
+
+
 def describe_question(root: pathlib.Path, domain: str, question: str) -> str:
     """Returns the question as the agents read it.
 
@@ -182,16 +228,21 @@ def describe_question(root: pathlib.Path, domain: str, question: str) -> str:
 
     Returns:
         Its label, id and title, then the text of its ``Question`` part, but
-        none of its bounds.
+        none of its bounds. For the hypothesis of a reduction that no register
+        has, what the reductions say of it.
 
     Raises:
-        PipelineError: If the question is not open in the domain's register.
+        PipelineError: If the question is not open in the domain's register,
+            nor the hypothesis of a reduction.
     """
     try:
         record = questions.load(root, domain).get(question)
     except questions.QuestionsError as error:
         raise pipeline.PipelineError(
             f'{questions.path(domain)}: {error}') from error
+    claims = assumed_by(root, domain, question)
+    if record is None and claims:
+        return _describe_hypothesis(root, domain, question, claims)
     if record is None or record.get('status') != questions.OPEN:
         raise pipeline.PipelineError(f'"{question}" is not an open question in '
                                      f'{questions.path(domain)}')
@@ -294,6 +345,12 @@ def _start(challenge: _Challenge) -> _State:
 def _round(challenge: _Challenge, state: _State) -> None:
     """Runs one round from ``state.step`` and updates ``state``."""
     root, unit = challenge.context.root, challenge.unit
+    if state.step == _DRAFT and challenge.assumed_by:
+        raise pipeline.PipelineError(
+            f'{unit.name} is the hypothesis of '
+            f'{", ".join(challenge.assumed_by)}, so it is reviewed as it was '
+            'submitted and not drafted again: '
+            f'{state.objection or "its files are missing"}')
     if state.step == _DRAFT:
         pipeline.require_ok(
             pipeline.run_role(challenge.context, DRAFTER_ROLE,
@@ -323,6 +380,37 @@ def _round(challenge: _Challenge, state: _State) -> None:
         state.objection = f'Sealing was refused: {error}'
 
 
+def _register(challenge: _Challenge) -> bool:
+    """Registers the question of a sealed hypothesis that no register has.
+
+    Returns:
+        Whether it registered it.
+    """
+    root, unit = challenge.context.root, challenge.unit
+    if unit.question in questions.load(root, unit.domain):
+        return False
+    file = root / frontier.path(unit.domain)
+    text = file.read_text(encoding='utf-8') if file.is_file() else ''
+    lean_file = challenges.lean_file(domains.load(root, unit.domain),
+                                     unit.question)
+    claims = ', '.join(f'`{claim}`' for claim in challenge.assumed_by)
+    parts = {
+        'Id': f'`{unit.question}`',
+        'Question': f'Does the conjecture of the challenge `{unit.name}` '
+                    f'hold? It is `stmt` in `{lean_file}`.',
+        'Lower bound': 'None: a conjecture has no bounds.',
+        'Upper bound': 'None: a conjecture has no bounds.',
+        'Our claims': f'The reductions {claims} assume it.',
+        'Beyond the Setup': 'Nothing.',
+    }
+    file.write_text(frontier.with_question(
+        text, f'The conjecture `{unit.question}`', parts,
+        f'Open questions on `{unit.domain}`'),
+                    encoding='utf-8')
+    return questions.update(root, unit.domain,
+                            datetime.datetime.now(datetime.timezone.utc).date())
+
+
 def _record_runs(challenge: _Challenge, round_number: int) -> None:
     """Adds the runs of a round, and those they started, to the domain's
     record of runs (``unit_runs``)."""
@@ -337,11 +425,14 @@ def _record_runs(challenge: _Challenge, round_number: int) -> None:
                               f'{error}')
 
 
-def _deliver(challenge: _Challenge, rounds: int) -> delivery.Delivered:
+def _deliver(challenge: _Challenge,
+             rounds: int,
+             registered: bool = False) -> delivery.Delivered:
     """Commits the draft and the seal, then pushes as requested.
 
     Always as the owner, even when the agents acted as the bot: the seal
-    changes a protected path.
+    changes a protected path. The seal's commit carries the domain's open
+    questions only if the pipeline registered the question (``registered``).
     """
     level = challenge.options.deliver
     if level == delivery.NONE:
@@ -364,8 +455,11 @@ def _deliver(challenge: _Challenge, rounds: int) -> delivery.Delivered:
                 [*_files(root, unit), records]),
             repository.commit(
                 f'Seal the challenge {unit.question}\n\nThe challenge '
-                f'{unit.name}, after its agent review.',
-                [review, freeze.SEAL_NAME, ledger.INDEX_PATH]),
+                f'{unit.name}, after its agent review.', [
+                    review, freeze.SEAL_NAME, ledger.INDEX_PATH, *(
+                        (frontier.path(unit.domain),
+                         questions.path(unit.domain)) if registered else ())
+                ]),
         ) if commit
     ]
     body = (f'Sealed by `auto-challenge` after {rounds} round(s). Review '
@@ -449,7 +543,8 @@ def auto_challenge(
                               bot=options.bot,
                               roles=(DRAFTER_ROLE, seal.SETUP_REVIEWER_ROLE)),
         unit, describe_question(root, domain,
-                                question), options, build_runner, git_runner)
+                                question), options, build_runner, git_runner,
+        tuple(assumed_by(root, domain, question)))
     state = _start(challenge)
     resumed_from = state.step
     log(f'{unit.name}: starting with {state.step}')
@@ -461,6 +556,9 @@ def auto_challenge(
             _record_runs(challenge, round_number)
         if state.entry is not None:
             log(f'{unit.name}: sealed on review run {state.review_run}')
+            registered = bool(challenge.assumed_by) and _register(challenge)
+            if registered:
+                log(f'registered the question {question}')
             if ledger.update_index(root):
                 log(f'regenerated {ledger.INDEX_PATH}')
             return ChallengeOutcome(sealed=True,
@@ -468,7 +566,8 @@ def auto_challenge(
                                     run_ids=tuple(challenge.context.run_ids),
                                     entry=state.entry,
                                     resumed_from=resumed_from,
-                                    delivered=_deliver(challenge, round_number))
+                                    delivered=_deliver(challenge, round_number,
+                                                       registered))
     return ChallengeOutcome(sealed=False,
                             rounds=options.max_rounds,
                             run_ids=tuple(challenge.context.run_ids),

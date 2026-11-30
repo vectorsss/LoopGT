@@ -125,6 +125,13 @@ its conjecture, and machines check it.
 5.  The pull request adds the solution and nothing else. The first one
     that passes counts.
 
+A bound that follows from a conjecture can be submitted as a reduction:
+`new-solution ... --assuming <hypothesis>` states the implication from the
+conjecture challenge `<hypothesis>`, and drafts that challenge if it has
+none, for you to state in the same pull request. It is sealed once the
+owner's pipeline has reviewed and sealed the hypothesis
+(`agents/roles/solver.md`).
+
 ### A result
 
 A result is a claim about the question's model, with a Lean proof or an
