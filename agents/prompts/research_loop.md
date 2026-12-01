@@ -11,9 +11,11 @@ commit. All rounds of a claim stay on one branch and in one pull request
 A round is *unattended* if `auto-research` started it; your task then says
 so. In an unattended round your part ends with the research commit: skip
 step 4, start no Reviewer and write no review file (`review.md`,
-`review_*.md`). When your run has ended, `auto-research` starts the Reviewer,
-records its review and makes the review commit. In an interactive session
-you do step 4 yourself.
+`review_*.md`). When your run has ended, `auto-research` starts a refuter,
+which tries to refute the claim from `claim.md` alone
+(`agents/prompts/refutation.md`), and then the Reviewer, records the review
+and makes the review commit. So state in `claim.md` every hypothesis that the
+claim needs. In an interactive session you do step 4 yourself.
 
 ## 0. Orient
 
@@ -78,7 +80,11 @@ For each candidate write, in `notes/candidates_<topic>.md`:
 *   the formal target, as an instance of a Core predicate where possible.
     A claim about a worst case over a family, such as the price of anarchy
     of a class of games, states it with `Exceeds`, `ExceedsInLimit` or
-    `NeverExceeds`;
+    `NeverExceeds`. Beside `Holds`, `Bounded`, `Weaker`, `NeverExceeds` or
+    `LowersUpperBound`, which hold vacuously where no valid instance
+    satisfies the condition, the statement has the conjunct `Witness F
+    cond` of the same family and condition: `Witness F cond ∧ Bounded F
+    cond quantity bound`. Otherwise the audit reports it as `vacuous`;
 *   the baseline it improves and the precise sense of "better": a weaker
     condition via `StrictlyWeaker`, a tighter bound via `Tighter`, a better
     bound on a worst case via `RaisesLowerBound`,
@@ -251,7 +257,8 @@ Then act on the verdict. The verdict is about soundness; the grade
 The branch holds the claim and its last review, which says REVISE.
 
 1.  Write `results/<id>/response.md`: each required change of the review,
-    and what you did about it or why you did not. A source nobody can read
+    and what you did about it or why you did not. Answer a counterexample in
+    `review_refutation.md` too, if the review accepted it. A source nobody can read
     is never a required change (`agents/roles/reviewer.md`); if a review
     asks for one, record it in `unverified_sources` and say so here.
 2.  Change the claim, its evidence, its source records or its proofs as the

@@ -288,8 +288,8 @@ class RoundTest(fake_research.TestCase):
         self.assertEqual(
             self._git('diff', '--name-only', 'HEAD^', 'HEAD').splitlines(), [
                 f'{_RESULT}/{name}'
-                for name in ('result.json', 'review.md', 'runs.json',
-                             'sources.json', 'summary.md')
+                for name in ('result.json', 'review.md', 'review_refutation.md',
+                             'runs.json', 'sources.json', 'summary.md')
             ])
         self.assertEqual(sources.parse(self._result('sources.json')),
                          [_READ, _NEW])

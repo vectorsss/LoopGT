@@ -12,6 +12,11 @@ this file never imports. Import nothing that a later change could alter: the Set
 libraries. Everything lives in the claim's namespace, so that no other claim shares a name. A
 definition there cannot be called with a dot on a Setup type: write `IsFoo G`, not
 `G.IsFoo`.
+
+`Holds`, `Bounded`, `Weaker`, `NeverExceeds` and `LowersUpperBound` hold vacuously where no valid
+instance satisfies the condition, so the statement states beside each, as a conjunct, that one
+does: `Witness F cond ∧ Bounded F cond quantity bound`. The audit reports it as `vacuous`
+otherwise.
 -/
 
 @[expose] public section

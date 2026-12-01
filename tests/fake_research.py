@@ -8,6 +8,7 @@ from loopgt.pipelines import delivery
 from loopgt.pipelines import interruption
 from loopgt.pipelines import research
 from loopgt.pipelines import research_outcome
+from loopgt.records import unit_runs
 from tests import fake_repo
 
 CLAIM = 'better_bound'
@@ -15,6 +16,14 @@ RESULT = f'results/{CLAIM}'
 OLD_RESEARCH_RUN = '20261121T000000Z-researcher-fake-0000'
 CHECKPOINT = 'notes/checkpoint_toy.md'
 REVIEW_BODY = 'Looks right.\n\n## Unverified sources\n\nnone'
+REFUTATION = ('## Counterexample\n\nnone found\n\nHYPOTHESES: satisfied\n'
+              'REFUTATION: none\n')
+
+
+def refute(cwd, text=REFUTATION):
+    """Plays the refuter: writes its report on the claim."""
+    (cwd / RESULT).mkdir(parents=True, exist_ok=True)
+    (cwd / RESULT / 'review_refutation.md').write_text(text)
 
 
 def review_and_commit(root, research_run, verdict, grade, body='Looks right.'):
@@ -37,31 +46,55 @@ def review_and_commit(root, research_run, verdict, grade, body='Looks right.'):
 class ScriptedRound:
     """Plays both runs of a round: the Researcher's and then the Reviewer's.
 
+    The refuter, which runs before the Reviewer, writes ``REFUTATION``
+    unless ``refutation`` says otherwise.
+
     Attributes:
         tasks: The prompt of each Researcher run.
         envs: The environment of each Researcher run.
+        refutations: The prompt of each refuter run.
         reviews: The prompt of each Reviewer run.
         review_envs: The environment of each Reviewer run.
     """
 
-    def __init__(self, review_exit_code=0, during_review=None):
+    def __init__(self,
+                 review_exit_code=0,
+                 during_review=None,
+                 refutation=REFUTATION,
+                 refuter_exit_code=0,
+                 during_refutation=None):
         """Initializes the stand-in.
 
         Args:
             review_exit_code: The Reviewer's exit code.
             during_review: What the Reviewer does, given the root, after it
                 wrote its review.
+            refutation: The refuter's report; '' to write none.
+            refuter_exit_code: The refuter's exit code.
+            during_refutation: What the refuter does, given the root, after
+                it wrote its report.
         """
         self._review_exit_code = review_exit_code
         self._during_review = during_review
+        self._refutation = refutation
+        self._refuter_exit_code = refuter_exit_code
+        self._during_refutation = during_refutation
         self.tasks = []
         self.envs = []
+        self.refutations = []
         self.reviews = []
         self.review_envs = []
 
     def __call__(self, argv, cwd, env, stdin):
         del argv, stdin  # Unused.
         prompt = (cwd / env['LOOPGT_RUN_DIR'] / 'prompt.md').read_text()
+        if env['LOOPGT_ROLE'] == 'explorer':
+            self.refutations.append(prompt)
+            if self._refutation:
+                refute(cwd, self._refutation)
+            if self._during_refutation:
+                self._during_refutation(cwd)
+            return self._refuter_exit_code
         if env['LOOPGT_ROLE'] == 'reviewer':
             self.reviews.append(prompt)
             self.review_envs.append(dict(env))
@@ -283,7 +316,7 @@ class InOrder:
         self.runs = 0
 
     def __call__(self, argv, cwd, env, stdin):
-        if env['LOOPGT_ROLE'] != 'reviewer':
+        if env['LOOPGT_ROLE'] == 'researcher':
             self.runs += 1
         agent = self._agents[min(self.runs, len(self._agents)) - 1]
         return agent(argv, cwd, env, stdin)
@@ -324,3 +357,74 @@ class TestCase(fake_repo.TestCase):
         """Lists the agent/ branches."""
         return fake_repo.git(self.root, 'branch', '--list', '--format',
                              '%(refname:short)', 'agent/*').split()
+
+
+class ReviewTestCase(TestCase):
+    """Rounds of research, with what they leave in the repository."""
+
+    def git(self, *args):
+        """Runs git in the repository."""
+        return fake_repo.git(self.root, *args)
+
+    def record(self):
+        """Returns the claim's result.json."""
+        return json.loads((self.root / RESULT / 'result.json').read_text())
+
+    def summary(self):
+        """Returns the claim's summary.md."""
+        return (self.root / RESULT / 'summary.md').read_text()
+
+    def subjects(self):
+        """Returns the subjects of the branch's commits, oldest first."""
+        return self.git('log', '--reverse', '--format=%s',
+                        'main..HEAD').splitlines()
+
+    def run_ids(self, role):
+        """Returns the runs of a role on the claim's rounds, oldest first."""
+        return sorted(path.name
+                      for path in (self.root / 'runs').iterdir()
+                      if f'-{role}-' in path.name)
+
+    def wait(self, agent, reason, deliver=delivery.PR, **options):
+        """Runs a round that ends without a review and returns its outcome."""
+        recorder = fake_repo.RecordingRunner()
+        outcomes = research.auto_research(self.root,
+                                          'toy',
+                                          research_outcome.ResearchOptions(
+                                              deliver=deliver, **options),
+                                          environ=fake_repo.ENVIRON,
+                                          executor=agent,
+                                          git_runner=recorder,
+                                          log=lambda message: None)
+        outcome = outcomes[-1]
+        self.assertEqual(outcome.waiting, CLAIM)
+        self.assertIsNone(outcome.review_run)
+        self.assertEqual(outcome.verdicts, {CLAIM: None})
+        self.assertEqual(outcome.statuses, {CLAIM: 'candidate'})
+        self.assertFalse(research_outcome.goes_on(outcome))
+        # Nothing is delivered.
+        self.assertFalse(outcome.delivered.pushed)
+        self.assertEqual([
+            argv for argv, _ in recorder.remote_calls()
+            if argv[:3] != ['gh', 'pr', 'list']
+        ], [])
+        self.assertEqual(len(outcome.next_steps), 1)
+        self.assertRegex(outcome.next_steps[0], reason)
+        return outcome
+
+    def finish(self, agent, deliver=delivery.PR, **options):
+        """Runs on a waiting round and expects only the Reviewer to run."""
+        researchers = self.run_ids('researcher')
+        outcome = self.research_one(agent, deliver, **options)
+        self.assertEqual(self.run_ids('researcher'), researchers)
+        self.assertEqual(agent.tasks, [])
+        self.assertIsNone(outcome.waiting)
+        return outcome
+
+
+def refuter_run(root):
+    """Returns the last refuter run that the claim's record of runs has."""
+    entries = unit_runs.parse((root / RESULT / 'runs.json').read_text())
+    return [
+        entry['run_id'] for entry in entries if entry['role'] == 'explorer'
+    ][-1]

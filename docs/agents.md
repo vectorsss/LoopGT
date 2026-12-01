@@ -426,7 +426,7 @@ The pipelines write it, without an LLM, from the run records:
 
 | Pipeline | Records | In |
 |---|---|---|
-| `auto-research` | the Researcher runs of the round, the interrupted runs they resumed, the runs they started and the Reviewer | the round's review commit |
+| `auto-research` | the Researcher runs of the round, the interrupted runs they resumed, the runs they started, the refuter and the Reviewer | the round's review commit |
 | `auto-setup` | every run, after each round | the revision commit |
 | `auto-challenge` | every run, after each round, in the domain's record | the draft commit |
 | `calibrate` | each Prover run that committed, and the runs it started | a commit of its own after the Provers' commits |
@@ -727,7 +727,7 @@ entry per candidate, and with `--survey` one object.
 | `auto-paper <d> --source <s>` | every command below in order, for one paper: Setup, calibration, survey, a challenge per open question, research candidates with their seals, the index (below, "A whole paper") | each stage as its command commits it, on a branch of its own; `auto-paper` merges each into the paper's branch `paper/<d>-<stamp>` by a merge commit that names the stage |
 | `auto-setup <d> --source <s>` | reviews, revises and seals a Setup; continues an existing pack from its review (`docs/review_modes.md`) | itself, with `--deliver commit` or more: the revision, with the record of runs, then the seal (with `results/README.md` if the seal changes a row), on a `seal/` branch |
 | `auto-challenge <d> <question>` | drafts, reviews and seals the challenge of an open question, on a sealed or frozen Setup; continues an existing draft from its review (`docs/review_modes.md`, "Challenge"). The new hypothesis of a merged reduction it reviews as submitted, without drafting it, and registers its question once it seals it (`docs/review_modes.md`, "Solutions") | itself, with `--deliver commit` or more: the draft, with the domain's record of runs, then the seal (with `results/README.md` if the seal changes a row, and `frontier.md` and `questions.json` if it registered the question), on a `seal/` branch |
-| `auto-research <d>` | one round of `agents/prompts/research_loop.md`: a Researcher, then a Reviewer on its claim (below). `--candidates <n>`: after a final outcome below `SUBSTANTIVE`, a new candidate on a new branch, up to `n` (default 1). `--re-review <claim>`: first a new review of a claim judged under an earlier rubric (`docs/review_modes.md`). `--revise <claim> <review>`: first a revision of an unsealed claim by the required changes in a review file, whatever its last review says (`docs/review_modes.md`). `--survey`: no claim and no review, but a survey of the open questions (below) | on an `agent/` branch per candidate: the Researcher the research, then `auto-research` itself the review, with the record of runs; with `--survey`, the Researcher `frontier.md`, then `auto-research` the record of runs |
+| `auto-research <d>` | one round of `agents/prompts/research_loop.md`: a Researcher, then a refuter and a Reviewer on its claim (below). `--candidates <n>`: after a final outcome below `SUBSTANTIVE`, a new candidate on a new branch, up to `n` (default 1). `--re-review <claim>`: first a new review of a claim judged under an earlier rubric (`docs/review_modes.md`). `--revise <claim> <review>`: first a revision of an unsealed claim by the required changes in a review file, whatever its last review says (`docs/review_modes.md`). `--survey`: no claim and no review, but a survey of the open questions (below) | on an `agent/` branch per candidate: the Researcher the research, then `auto-research` itself the review, with the record of runs; with `--survey`, the Researcher `frontier.md`, then `auto-research` the record of runs |
 | `blind-review <claim>` | one Reviewer on a claim, at one commit and without its earlier reviews (below) | nothing |
 | `calibrate [<d>...]` | one Prover per domain on the open `nonempty` and `calibration` targets, then a report in `runs/calibration_report.md` built from the audit and the run records | the Prover, on an `agent/` branch: one commit per proved target; then `calibrate` the record of runs |
 | `seal-solutions` | after solutions are merged: seals each that is still a draft without a review, after an audit in a fresh work tree of HEAD with no credentials, sets it `verified` and regenerates `results/README.md`; a reduction waits until its hypothesis is sealed; starts no agent (`docs/review_modes.md`, "Solutions") | itself, with `--deliver commit` or more: one commit on a `seal/` branch |
@@ -868,44 +868,68 @@ as in each command, and never the delivery.
 
 ### The review of a round
 
-A round of `auto-research` is two runs, both started by the pipeline, so
-neither depends on what the other's sandbox or approval policy allows:
+A round of `auto-research` is three runs, all started by the pipeline, so
+none depends on what another's sandbox or approval policy allows:
 
 1.  The Researcher works up to the round's research commit and starts no
     Reviewer (`agents/prompts/research_loop.md`). It may still start other
     roles.
-2.  The Reviewer gets the claim as its unit (`--unit`) and the settings of
+2.  The refuter, an Explorer with the settings of its role
+    (`LOOPGT_BACKEND_EXPLORER` and so on), tries to refute the claim
+    (`agents/prompts/refutation.md`). It reads the claim in English,
+    `claim.md`, and the domain's model, not the Lean statement, the proof,
+    the other files of the result or `notes/`, and looks for an instance
+    that satisfies the claim's hypotheses and for a counterexample, checked
+    in exact arithmetic. It writes `review_refutation.md`, which ends with
+    `HYPOTHESES: satisfied` or `unknown` and then `REFUTATION: found` or
+    `none`, and nothing else. The report of an earlier round is deleted
+    before it starts, so the report is this round's.
+3.  The Reviewer gets the claim as its unit (`--unit`) and the settings of
     its own role: `LOOPGT_BACKEND_REVIEWER`, `LOOPGT_MODEL_REVIEWER`,
     `LOOPGT_PERMISSION_REVIEWER` and so on. Preferably it is another model.
+    Its task names the refuter's report: it checks every counterexample and
+    instance there itself, says in the review what it made of them, and may
+    not change the report.
 
 Then the pipeline records the review, without an LLM, from `review.md` and
 the run record, and commits it, as the bot with `--bot`:
 
 | File | Who writes what |
 |---|---|
-| `review.md`, `review_*.md` | the Reviewer |
+| `review.md`, `review_*.md` | the Reviewer, except `review_refutation.md`, the refuter's |
 | `result.json` | the pipeline: `review_verdict` and `review_significance` from the last two lines of `review.md`, `review_run`, `unverified_sources`, which becomes exactly the sources of the review's section **Unverified sources**, word for word and each once (same DOI, or same citation apart from case, quotes and punctuation: `loopgt/records/citations.py`), and stays as it was if the review has no such section or an empty one, and the status `rejected` after `REJECT` or after `REVISE` in the fifth round |
 | `sources.json` | the Researcher, in the research commit; the pipeline appends the records that the review gives under **Source records**, of sources that have none (`docs/source_records.md`) |
-| `summary.md` | the Researcher, in the research commit; the pipeline replaces its section **Review record**: round, grade, verdict, run and unverified sources |
+| `summary.md` | the Researcher, in the research commit; the pipeline replaces its section **Review record**: round, grade, verdict, run, the refuter's run and the last two lines of its report, and unverified sources |
 | `runs.json` | the pipeline: an entry for each run of the round (above, "Records of runs") |
 
-A copy of the review files stays in the review run's directory.
+A copy of the review files stays in the review run's directory, and of the
+refuter's report in the refuter's.
+
+The pipeline decides nothing from the refuter's report. A counterexample, or
+hypotheses that no instance was found to satisfy, beside the verdict
+`APPROVE` is a problem of the round, which the outcome and the pull request
+name, for a person to read the report and the review.
 
 A branch with a research commit and no review of it is a round that *waits
 for its review*. A round ends like that if
 
+*   the refuter cannot start, fails, changes anything but its report, or
+    leaves no report that ends with the two lines above; the Reviewer does
+    not start then, and the earlier report comes back;
 *   the Reviewer cannot start, fails, changes anything but its review files,
-    or leaves no new `review.md` that ends with a grade and a verdict;
+    changes the refuter's report, or leaves no new `review.md` that ends
+    with a grade and a verdict;
 *   the Researcher left changes that it did not commit, which the Reviewer
     would see and the pull request would not hold.
 
-Then `auto-research` delivers nothing, takes the Reviewer's files back to the
-research commit (the copies stay), prints `NOT REVIEWED:` with the reason and
+Then `auto-research` delivers nothing, takes the refuter's and the Reviewer's
+files back to the research commit (the copies stay), prints `NOT REVIEWED:` with the reason and
 the command that continues the round, and exits with code 4. With
 `--candidates`, no further candidate starts.
 
 Run on such a branch, with a clean work tree, `auto-research` starts no
-Researcher: it runs only the review part and then delivers the round. This
+Researcher: it runs only the refuter and the Reviewer and then delivers the
+round. This
 also covers a Researcher that failed after its commit. It refuses a claim
 whose `result.json` names a voided research run or another domain, or whose
 claim unit is incomplete.

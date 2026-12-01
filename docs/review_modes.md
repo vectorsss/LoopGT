@@ -182,8 +182,10 @@ python -m loopgt auto-research <domain> --deliver pr
 
 runs one round of the research loop (`agents/prompts/research_loop.md`):
 a Researcher develops a claim and commits it, and then `auto-research`
-starts a Reviewer run with `--unit <domain>:<claim>`, records its review and
-commits it (`docs/agents.md`, "The review of a round"). A claim keeps one
+starts a refuter, an Explorer that tries to refute the claim from its English
+statement alone (`agents/prompts/refutation.md`), then a Reviewer run with
+`--unit <domain>:<claim>`, which reads the refuter's report, records the
+review and commits both (`docs/agents.md`, "The review of a round"). A claim keeps one
 branch and one pull request through all its rounds, at most five; run
 `auto-research` again on that branch for the next round, or, if the round
 waits for its review, for that review alone. The pull request is complete

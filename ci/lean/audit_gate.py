@@ -9,8 +9,10 @@ and optionally for its base. The gate fails on:
 *   a theorem that a report lists more than once: two targets name it, for
     example a claim and a second claim that names the theorem of the first,
     and the status of one would stand for both;
-*   a target with status ``forbidden_axioms``, ``statement_mismatch`` or
-    ``build_failed``, or with an unknown status;
+*   a target with status ``forbidden_axioms``, ``statement_mismatch``,
+    ``vacuous`` (a claim's statement that could hold vacuously:
+    ``loopgt.core.lean_audit``) or ``build_failed``, or with an unknown
+    status;
 *   a target that is ``proved`` at the base and is not ``proved``, or is no
     longer audited at all, in the revision under test;
 *   a solution (``loopgt.core.solutions``) that the revision touches, as
@@ -68,6 +70,7 @@ from ci.gate import solution_rules
 FAILING = frozenset({
     lean_audit.FORBIDDEN_AXIOMS,
     lean_audit.STATEMENT_MISMATCH,
+    lean_audit.VACUOUS,
     lean_audit.BUILD_FAILED,
 })
 KNOWN = FAILING | {lean_audit.PROVED, lean_audit.SORRY}

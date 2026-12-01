@@ -471,7 +471,7 @@ def _round(
         raise pipeline.PipelineError(
             f'{claim} waits for its review on {this.branch}; run that first, '
             'without --revise')
-    roles = (claim_review.REVIEWER_ROLE,)
+    roles = claim_review.ROLES
     if claim is None:
         roles = (RESEARCHER_ROLE, *roles)
     pipeline.check_start(context, *roles)
@@ -479,7 +479,7 @@ def _round(
                                options.deliver)
     if claim:
         context.log(f'{claim} waits for its review on {this.branch}, so only '
-                    'the Reviewer runs')
+                    'the refuter and the Reviewer run')
         return _finish(this, _research_waiting(this, claim))
     start = repository.git('rev-parse', 'HEAD')
     task = _round_task(domain, options, number, earlier, resumed)
@@ -593,7 +593,7 @@ def auto_research(
                                     log,
                                     bot=options.bot,
                                     roles=(RESEARCHER_ROLE,
-                                           claim_review.REVIEWER_ROLE))
+                                           *claim_review.ROLES))
     home = repository.home()
     outcomes = []
     for number in range(1, options.candidates + 1):

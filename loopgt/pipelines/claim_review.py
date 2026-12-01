@@ -1,12 +1,33 @@
 """The review of an unattended research round.
 
-An unattended round is two runs: the Researcher, up to the round's research
-commit, and then the Reviewer. The research pipeline (``research``) starts
-both, as ``auto-setup`` starts the Setup Reviewer. The Reviewer is not nested
-in the Researcher's run, so neither that run's sandbox nor its approval policy
-can stop it, and its backend, model and permission level are those of its own
-role (``LOOPGT_*_REVIEWER``). The claim is the run's unit, so the run records
-the files the Reviewer saw, which ``seal`` requires.
+An unattended round is three runs: the Researcher, up to the round's research
+commit, the refuter and then the Reviewer. The research pipeline
+(``research``) starts them, as ``auto-setup`` starts the Setup Reviewer. The
+Reviewer is not nested in the Researcher's run, so neither that run's sandbox
+nor its approval policy can stop it, and its backend, model and permission
+level are those of its own role (``LOOPGT_*_REVIEWER``). The claim is the
+run's unit, so the run records the files the Reviewer saw, which ``seal``
+requires.
+
+The refuter
+===========
+
+Before each Reviewer, an Explorer tries to refute the claim
+(``agents/prompts/refutation.md``): from ``claim.md`` and the domain's model
+alone, not from the Lean statement, the proof or the Researcher's notes, it
+looks for an instance that satisfies the claim's hypotheses and for a
+counterexample, and writes ``REFUTATION_FILE``, a review file, which ends with
+``HYPOTHESES: satisfied`` or ``unknown`` and then ``REFUTATION: found`` or
+``none``. The Reviewer reads the report and may not change it. The pipeline
+decides nothing from it: a counterexample, or hypotheses that nothing was
+found to satisfy, beside the verdict ``APPROVE`` is a problem of the round,
+for a person to read.
+
+The report of an earlier round is deleted before the refuter starts, so the
+report that the Reviewer reads is this round's. If the refuter does not start,
+fails, changes other files or writes no such report, the earlier report comes
+back, the Reviewer does not start, and the round waits for its review as
+below.
 
 Rounds that wait for their review
 =================================
@@ -46,7 +67,7 @@ only its review:
     Researcher writes the rest of the file, in the research commit;
 *   ``runs.json``: an entry for each run of the round that it lacks: the
     Researcher's runs, with the interrupted runs they resumed and the runs
-    they started, and the Reviewer's (``unit_runs``);
+    they started, the refuter's and the Reviewer's (``unit_runs``);
 *   the review commit: the review files and these four, and nothing else.
     With the bot it is the bot's commit (``delivery``, "Who pushes").
 """
@@ -58,6 +79,7 @@ import re
 import shutil
 
 from loopgt.core import domains
+from loopgt.core import freeze
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.launcher import backends
@@ -72,6 +94,18 @@ from loopgt.records import sources
 from loopgt.records import unit_runs
 
 REVIEWER_ROLE = seal.CLAIM_REVIEWER_ROLE
+# The refuter, and the roles that review a round, in the order they run.
+REFUTER_ROLE = 'explorer'
+ROLES = (REFUTER_ROLE, REVIEWER_ROLE)
+# The refuter's report, in results/<id>/, and its instructions.
+REFUTATION_FILE = 'review_refutation.md'
+REFUTATION_PROMPT = 'agents/prompts/refutation.md'
+HYPOTHESES_PREFIX = 'HYPOTHESES:'
+REFUTATION_PREFIX = 'REFUTATION:'
+SATISFIED = 'satisfied'
+UNKNOWN = 'unknown'
+FOUND = 'found'
+NONE_FOUND = 'none'
 # Review rounds per claim, as agents/prompts/research_loop.md and
 # ci/gate/review_gate.py count them.
 MAX_ROUNDS = 5
@@ -104,27 +138,96 @@ class ReviewMissingError(RuntimeError):
 
 
 @dataclasses.dataclass(frozen=True)
+class Refutation:
+    """The refuter's report of a round (module docstring).
+
+    Attributes:
+        run_id: The refuter's run.
+        hypotheses: ``SATISFIED`` or ``UNKNOWN``.
+        refutation: ``FOUND`` or ``NONE_FOUND``.
+    """
+    run_id: str
+    hypotheses: str
+    refutation: str
+
+
+@dataclasses.dataclass(frozen=True)
 class Review:
     """A review that was recorded and committed.
 
     Attributes:
         run_id: The Reviewer's run.
-        problems: What could not be recorded from the review.
+        problems: What could not be recorded from the review, and what a
+            person should read.
+        refutation: The refuter's report that the Reviewer read.
     """
     run_id: str
     problems: tuple[str, ...] = ()
+    refutation: Refutation | None = None
+
+
+def refutation_path(claim: str) -> str:
+    """Returns where the refuter of a claim writes its report."""
+    return f'{paths.RESULTS_DIR}/{claim}/{REFUTATION_FILE}'
+
+
+def refuter_task(claim: str) -> str:
+    """Returns the refuter's task for the review of an unattended round."""
+    return '\n\n'.join([
+        f'Try to refute the claim in {paths.RESULTS_DIR}/{claim}/claim.md, '
+        f'following {REFUTATION_PROMPT}.',
+        'Nobody is watching this run, so do not ask questions: decide, and say '
+        f'in the report what you decided. {pipeline.FOREGROUND}',
+        f'Write nothing but {refutation_path(claim)}, and keep scripts and '
+        'scratch files in your run directory: if anything else in the work '
+        'tree changes, the report is not recorded and the Reviewer does not '
+        'start. Commit nothing; the pipeline commits the report with the '
+        'review.',
+    ])
 
 
 def reviewer_task(claim: str) -> str:
     """Returns the Reviewer's task for the review of an unattended round."""
     return '\n\n'.join([
         f'Review {paths.RESULTS_DIR}/{claim}.',
+        f'Before you, an Explorer tried to refute the claim from claim.md and '
+        f'the domain\'s model alone ({REFUTATION_PROMPT}). Its report is '
+        f'{refutation_path(claim)}. Check every counterexample and every '
+        'instance it gives yourself, and say in the review what you made of '
+        'them: a counterexample that you confirm rules out APPROVE. Do not '
+        'change that file.',
         'Nobody is watching this run, so do not ask questions: decide, and say '
         f'in the review what you decided. {pipeline.FOREGROUND}',
         'Write nothing but the review files, and keep scratch files in your '
         'run directory: if anything else in the work tree changes, the review '
         'is not recorded. Commit nothing; the pipeline commits the review.',
     ])
+
+
+def read_refutation(path: pathlib.Path) -> tuple[str | None, str | None]:
+    """Reads the last two lines of a refuter's report.
+
+    Returns:
+        The words after ``HYPOTHESES:`` on the second-to-last non-empty line
+        and after ``REFUTATION:`` on the last, each None if the line is
+        missing or the word is not one of the two that the line takes.
+    """
+    if not path.is_file():
+        return None, None
+    lines = [
+        line.strip()
+        for line in path.read_text(encoding='utf-8').splitlines()
+        if line.strip()
+    ]
+
+    def word(index: int, prefix: str, words: tuple[str, str]) -> str | None:
+        if len(lines) < -index or not lines[index].startswith(prefix):
+            return None
+        found = lines[index][len(prefix):].strip()
+        return found if found in words else None
+
+    return (word(-2, HYPOTHESES_PREFIX, (SATISFIED, UNKNOWN)),
+            word(-1, REFUTATION_PREFIX, (FOUND, NONE_FOUND)))
 
 
 def is_review_file(claim: str, path: str) -> bool:
@@ -495,13 +598,88 @@ def _keep(root: pathlib.Path, run_id: str, files: list[str]) -> None:
             shutil.copyfile(path, root / paths.RUNS_DIR / run_id / path.name)
 
 
+def _refuter_refusal(root: pathlib.Path, claim: str,
+                     record: run_record.RunRecord,
+                     changed: list[str]) -> str | None:
+    """Says why a refuter run left no report to record, or returns None."""
+    name = refutation_path(claim)
+    other = [path for path in changed if path != name]
+    if other:
+        return (f'the refuter run {record.run_id} changed files that are not '
+                f'its report: {", ".join(other)}. Discard these changes first')
+    if not record.ok:
+        return (f'the refuter run {record.run_id} ended with status '
+                f'"{record.status}"')
+    if not (root / name).is_file():
+        return f'the refuter run {record.run_id} wrote no {name}'
+    hypotheses, refutation = read_refutation(root / name)
+    if hypotheses is None or refutation is None:
+        return (f'the {REFUTATION_FILE} of the refuter run {record.run_id} '
+                f'does not end with "{HYPOTHESES_PREFIX} {SATISFIED}" or '
+                f'"{UNKNOWN}" and then "{REFUTATION_PREFIX} {FOUND}" or '
+                f'"{NONE_FOUND}"')
+    return None
+
+
+def _refute(context: pipeline.Context, repository: delivery.Repository,
+            claim: str, start: tuple[str, str]) -> Refutation:
+    """Has the refuter try to refute a claim (module docstring).
+
+    Returns:
+        Its report, which it left in the work tree.
+
+    Raises:
+        ReviewMissingError: If it left no report to record. Its report, if
+            any, is taken back.
+        PipelineError: If its run was voided, or it moved HEAD.
+    """
+    root = context.root
+    name = refutation_path(claim)
+    (root / name).unlink(missing_ok=True)
+    try:
+        record = pipeline.run_role(context, REFUTER_ROLE, refuter_task(claim))
+    except (backends.BackendError, run_record.RunRefusedError,
+            run_record.AgentNotFoundError) as error:
+        repository.restore([name])
+        raise ReviewMissingError(
+            f'the refuter did not start: {error}') from error
+    changed = repository.changed_paths()
+    _keep(root, record.run_id, [name])
+    if record.status == run_record.VOIDED:
+        pipeline.require_ok(record)
+    if (repository.branch(), repository.git('rev-parse', 'HEAD')) != start:
+        raise pipeline.PipelineError(
+            f'the refuter run {record.run_id} committed or left the branch, '
+            f'so no review was started. Go back to {start[0]} at '
+            f'{start[1][:12]} and run auto-research there again')
+    refusal = _refuter_refusal(root, claim, record, changed)
+    if refusal:
+        repository.restore([name])
+        raise ReviewMissingError(refusal)
+    hypotheses, refutation = read_refutation(root / name)
+    return Refutation(record.run_id, hypotheses or UNKNOWN, refutation or
+                      NONE_FOUND)
+
+
 def _refusal(root: pathlib.Path, claim: str, record: run_record.RunRecord,
-             changed: list[str]) -> str | None:
-    """Says why a Reviewer run left no review to record, or returns None."""
+             changed: list[str], report: str) -> str | None:
+    """Says why a Reviewer run left no review to record, or returns None.
+
+    Args:
+        root: Repository root.
+        claim: The claim.
+        record: The Reviewer's run.
+        changed: What the work tree changes, the refuter's report included.
+        report: The digest of the refuter's report before the Reviewer ran.
+    """
     other = [path for path in changed if not is_review_file(claim, path)]
     if other:
         return (f'the Reviewer run {record.run_id} changed files that are not '
                 f'its review: {", ".join(other)}. Discard these changes first')
+    refutation = root / refutation_path(claim)
+    if not refutation.is_file() or freeze.digest(refutation) != report:
+        return (f'the Reviewer run {record.run_id} changed '
+                f'{refutation_path(claim)}, the refuter\'s report')
     if not record.ok:
         return (f'the Reviewer run {record.run_id} ended with status '
                 f'"{record.status}"')
@@ -538,9 +716,26 @@ def _record_result(directory: pathlib.Path, run_id: str, review: str,
     return recorded
 
 
+def _run_line(root: pathlib.Path, run_id: str) -> str:
+    """Returns how a summary names a run: its id, backend and model."""
+    record = pipeline.read_record(root, run_id)
+    model = f', model `{record["model"]}`' if record.get('model') else ''
+    return f'`{run_id}` (backend `{record.get("backend")}`{model})'
+
+
 def _record_summary(directory: pathlib.Path, record: run_record.RunRecord,
-                    number: int, recorded: review_sources.Recorded) -> None:
-    """Writes the section ``RECORD_HEADING`` of a claim's summary.md."""
+                    number: int, recorded: review_sources.Recorded,
+                    refutation: Refutation, refuter: str) -> None:
+    """Writes the section ``RECORD_HEADING`` of a claim's summary.md.
+
+    Args:
+        directory: The claim's results directory.
+        record: The Reviewer's run.
+        number: The number of the round.
+        recorded: What was recorded from the review.
+        refutation: The refuter's report.
+        refuter: How the summary names the refuter's run (``_run_line``).
+    """
     path = directory / ledger.SUMMARY_NAME
     review = directory / seal.CLAIM_REVIEW_FILE
     text = (path.read_text(encoding='utf-8') if path.is_file() else
@@ -554,6 +749,10 @@ def _record_summary(directory: pathlib.Path, record: run_record.RunRecord,
         f'`VERDICT: {seal.verdict(review)}`.',
         f'*   Review run: `{record.run_id}` (backend `{record.backend}`'
         f'{model}).',
+        f'*   Refutation run: {refuter}: '
+        f'`{HYPOTHESES_PREFIX} {refutation.hypotheses}`, '
+        f'`{REFUTATION_PREFIX} {refutation.refutation}`, in '
+        f'[{REFUTATION_FILE}]({REFUTATION_FILE}).',
         '*   Unverified sources:' + ('' if recorded.unverified else ' none.'),
     ] + [f'    *   {source}' for source in recorded.unverified]
     path.write_text(replace_section(text, RECORD_HEADING, '\n'.join(lines)),
@@ -599,11 +798,35 @@ def review_claim(context: pipeline.Context, repository: delivery.Repository,
             f'that the research commit does not hold: {", ".join(left)}. Add '
             'them to that commit or discard them first')
     start = (repository.branch(), repository.git('rev-parse', 'HEAD'))
+    refutation = _refute(context, repository, claim, start)
+    record, files = _review(context, repository, f'{domain}:{claim}', start)
+    return _record(context, repository, record, refutation, files,
+                   root / paths.RESULTS_DIR / claim, number, last)
+
+
+def _review(context: pipeline.Context, repository: delivery.Repository,
+            unit: str,
+            start: tuple[str, str]) -> tuple[run_record.RunRecord, list[str]]:
+    """Has the Reviewer review a claim, after the refuter (``review_claim``).
+
+    Returns:
+        The Reviewer's run and the review files that the work tree changes.
+
+    Raises:
+        ReviewMissingError: If it left no review to record. Its review files
+            and the refuter's report are taken back.
+        PipelineError: If its run was voided, or it moved HEAD.
+    """
+    root = context.root
+    claim = unit.partition(':')[2]
+    report = refutation_path(claim)
+    digest = freeze.digest(root / report)
     try:
         record = pipeline.run_role(context, REVIEWER_ROLE, reviewer_task(claim),
-                                   f'{domain}:{claim}')
+                                   unit)
     except (backends.BackendError, run_record.RunRefusedError,
             run_record.AgentNotFoundError) as error:
+        repository.restore([report])
         raise ReviewMissingError(
             f'the Reviewer did not start: {error}') from error
     changed = repository.changed_paths()
@@ -616,43 +839,80 @@ def review_claim(context: pipeline.Context, repository: delivery.Repository,
             f'the Reviewer run {record.run_id} committed or left the branch, '
             f'so its review was not recorded. Go back to {start[0]} at '
             f'{start[1][:12]} and run auto-research there again')
-    refusal = _refusal(root, claim, record, changed)
+    refusal = _refusal(root, claim, record, changed, digest)
     if refusal:
-        repository.restore(files)
+        repository.restore(sorted({*files, report}))
         raise ReviewMissingError(refusal)
-    return _record(context, repository, record, files,
-                   root / paths.RESULTS_DIR / claim, number, last)
+    return record, files
 
 
-def _record(context: pipeline.Context, repository: delivery.Repository,
-            record: run_record.RunRecord, files: list[str],
-            directory: pathlib.Path, number: int, last: bool) -> Review:
-    """Records the review in ``directory`` and makes the review commit."""
-    path = directory / seal.CLAIM_REVIEW_FILE
-    review = path.read_text(encoding='utf-8')
+def _attention(claim: str, refutation: Refutation,
+               verdict: str) -> tuple[str, ...]:
+    """What a person should read because of the refuter's report."""
+    if verdict != seal.APPROVE:
+        return ()
+    found = []
+    if refutation.refutation == FOUND:
+        found.append('a counterexample')
+    if refutation.hypotheses == UNKNOWN:
+        found.append('no instance that satisfies the hypotheses')
+    if not found:
+        return ()
+    return (f'{claim}: the refuter run {refutation.run_id} reports '
+            f'{" and ".join(found)} in {REFUTATION_FILE}, and the Reviewer '
+            f'approved: a person should read both',)
+
+
+def _record_runs(root: pathlib.Path, directory: pathlib.Path, number: int,
+                 review_runs: list[str]) -> bool:
+    """Adds the runs of a round to the claim's record of runs.
+
+    Args:
+        root: Repository root.
+        directory: The claim's results directory.
+        number: The number of the round.
+        review_runs: The runs of its review, in order, after the Researcher's.
+
+    Returns:
+        Whether the record changed.
+    """
     research_run = json.loads(
         (directory /
          ledger.RECORD_NAME).read_text(encoding='utf-8')).get('research_run')
+    runs = (unit_runs.research_runs(root, research_run)
+            if isinstance(research_run, str) and research_run else [])
+    return bool(
+        unit_runs.record_runs(
+            root, f'{paths.RESULTS_DIR}/{directory.name}',
+            [(run_id, number) for run_id in [*runs, *review_runs]]))
+
+
+def _record(context: pipeline.Context, repository: delivery.Repository,
+            record: run_record.RunRecord, refutation: Refutation,
+            files: list[str], directory: pathlib.Path, number: int,
+            last: bool) -> Review:
+    """Records the review in ``directory`` and makes the review commit."""
+    path = directory / seal.CLAIM_REVIEW_FILE
+    review = path.read_text(encoding='utf-8')
     recorded = _record_result(directory, record.run_id, review, last)
-    _record_summary(directory, record, number, recorded)
+    _record_summary(directory, record, number, recorded, refutation,
+                    _run_line(context.root, refutation.run_id))
     names = [ledger.RECORD_NAME, ledger.SUMMARY_NAME]
     if recorded.appended:
         names.append(sources.FILE_NAME)
-    runs = (unit_runs.research_runs(context.root, research_run)
-            if isinstance(research_run, str) and research_run else [])
-    if unit_runs.record_runs(
-            context.root, f'{paths.RESULTS_DIR}/{directory.name}',
-        [(run_id, number) for run_id in [*runs, record.run_id]]):
+    if _record_runs(context.root, directory, number,
+                    [refutation.run_id, record.run_id]):
         names.append(unit_runs.FILE_NAME)
     with pipeline.agent_delivery(context, repository) as committer:
         committer.commit(
             _message(directory.name, number, seal.verdict(path),
                      ledger.significance(path), record.run_id), files +
             [f'{paths.RESULTS_DIR}/{directory.name}/{name}' for name in names])
-    problems = recorded.problems
+    problems = recorded.problems + _attention(directory.name, refutation,
+                                              seal.verdict(path) or '')
     if unverified_sources(review) is None:
         problems += (
             f'{directory.name}: {path.name} has no section '
             f'"{SOURCES_HEADING}", or an empty one, so unverified_sources is '
             'as it was before the review',)
-    return Review(record.run_id, problems)
+    return Review(record.run_id, problems, refutation)

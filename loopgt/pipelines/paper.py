@@ -121,6 +121,7 @@ UNTIL = (SETUP, CALIBRATE, SURVEY, CHALLENGES, RESEARCH)
 _FAILING = frozenset({
     lean_audit.FORBIDDEN_AXIOMS,
     lean_audit.STATEMENT_MISMATCH,
+    lean_audit.VACUOUS,
     lean_audit.BUILD_FAILED,
 })
 _CHECKED = frozenset({'verified', 'approved', 'accepted'})
