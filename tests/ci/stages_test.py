@@ -3,21 +3,24 @@
 import contextlib
 import io
 import json
+import os
+import pathlib
+import subprocess
+import sys
 import unittest
 from unittest import mock
 
+from loopgt.records import frontier
 from loopgt.records import ledger
-from loopgt.records import scaffold
+from loopgt.records import questions
+from loopgt.records import unit_runs
 from ci.gate import commit_messages
 from ci.gate import maintainers
-from ci.gate import protected
-from ci.gate import results_index
-from ci.gate import review_gate
 from ci.gate import stages
 from ci import git
-from tests import fake_paper
 from tests import git_fixture
 
+_ROOT = pathlib.Path(__file__).resolve().parents[2]
 _BRANCH = 'paper/toy-1201-0000'
 _OWNERS = frozenset({'owner'})
 _MANIFEST = json.dumps({
@@ -27,10 +30,24 @@ _MANIFEST = json.dumps({
     'result_classes': ['bound'],
     'targets': [],
 })
+_LONG_SUBJECT = 'Prove ' + 'a very long statement ' * 4
 
 
 def _rules(branch: str = _BRANCH, author: str = 'owner') -> maintainers.Rules:
     return maintainers.rules(branch, author, _OWNERS)
+
+
+def _lock(**units: str) -> str:
+    """A ``sealed.lock`` whose units hold one made-up hash each."""
+    return json.dumps({
+        'units': {
+            name.replace('__', ':').replace('_at_', '@'): {
+                'files': {
+                    'x': digest
+                }
+            } for name, digest in units.items()
+        }
+    }) + '\n'
 
 
 class ReadStageTest(unittest.TestCase):
@@ -57,25 +74,34 @@ class ReadStageTest(unittest.TestCase):
     def test_a_message_without_the_line_names_none(self):
         self.assertEqual(stages.read_stage('Merge.\n\nA body.\n'), (None, ''))
 
-    def test_the_key_is_read_whatever_its_case(self):
-        self.assertEqual(stages.stage_lines('x\n\nloopgt-stage : index\n'),
+    def test_the_line_starts_in_the_first_column_in_any_case(self):
+        self.assertEqual(stages.stage_lines('x\n\nloopgt-stage : index\r\n'),
                          ['index'])
+        # git indents the messages it quotes, in a squash for example.
+        for message in ('x\n\n    LoopGT-Stage: manual\n',
+                        'x\n\n\tLoopGT-Stage: manual\n',
+                        'Explain the LoopGT-Stage: manual line\n'):
+            with self.subTest(message=message):
+                self.assertEqual(stages.stage_lines(message), [])
+                self.assertEqual(stages.read_stage(message), (None, ''))
 
     def test_malformed_lines_say_why(self):
         for line, words in (
-            ('bogus toy', 'names no stage'),
+            ('', 'names no kind of stage: the kinds are setup,'),
+            ('   ', 'names no kind of stage'),
+            ('bogus toy', '"bogus" is no kind of stage: the kinds are setup,'),
             ('setup', 'names one setup unit'),
             ('setup toy:claim', 'names one setup unit'),
             ('setup toy other', 'names one setup unit'),
             ('challenge toy', 'names one challenge unit'),
             ('research toy@question', 'names one claim unit'),
             ('seal', 'names one or more claim units'),
-            ('index toy', 'names no stage'),
+            ('index toy', 'the stage "index" names no unit, but "toy" follows'),
             ('research Toy:claim', 'is not a unit name'),
         ):
             with self.subTest(line=line):
                 stage, problem = stages.read_stage(
-                    f'Merge.\n\n{stages.TRAILER}: {line}')
+                    f'Merge.\n\n{stages.TRAILER}:{line}')
                 self.assertIsNone(stage)
                 self.assertIn(words, problem)
         stage, problem = stages.read_stage(
@@ -118,6 +144,12 @@ class _BranchTestCase(git_fixture.GitTestCase):
         self.assertTrue(any(words in problem for problem in plan.problems),
                         plan.problems)
 
+    def _assert_unnamed(self, segment: stages.Segment, base: str) -> None:
+        """Asserts that a segment is strict and runs from ``base`` to HEAD."""
+        self.assertEqual((segment.kind, segment.base, segment.head),
+                         (stages.UNMARKED, base, self._head()))
+        self.assertTrue(segment.rules.strict)
+
 
 class PlanTest(_BranchTestCase):
     """How a pull request is cut into segments."""
@@ -146,59 +178,79 @@ class PlanTest(_BranchTestCase):
         self.assertEqual((segment.kind, segment.units, segment.name),
                          ('research', ('toy:claim',), 'research toy:claim'))
         self.assertTrue(segment.rules.strict)
+        self.assertEqual(segment.label, 'the stage "research toy:claim"')
         self.assertIn('Stage "research toy:claim"', segment.heading)
-        self.assertEqual(
-            stages.table(plan, self.root),
-            ['    research toy:claim: 2 commit(s), the strict '
-             'rules'])
+        self.assertEqual(stages.table(plan, self.root), [
+            '    research toy:claim: 2 commit(s), the strict rules; merged in '
+            f'{merge[:12]} by Test'
+        ])
 
     def test_each_kind_gets_its_rules(self):
         for line, strict in (('calibrate toy', True), ('survey toy', True),
                              ('research toy:claim', True),
                              ('solve toy:claim', True), ('setup toy', False),
-                             ('challenge toy@question', False),
-                             ('seal toy:claim', False), ('index', False)):
+                             ('challenge toy@question',
+                              False), ('seal toy:claim', False),
+                             ('index', False), ('manual', False)):
             with self.subTest(line=line):
                 self.git('reset', '-q', '--hard', self.base)
-                self._stage(line, {'sealed.lock': '{}\n'})
+                self._stage(line, {'b.txt': 'b\n'})
                 (segment,) = self._plan().segments
                 self.assertEqual(segment.rules.strict, strict)
                 self.assertEqual((segment.rules.branch, segment.rules.author),
                                  (_BRANCH, 'owner'))
 
-    def test_a_commit_on_the_branch_is_strict_unless_it_is_manual(self):
-        first = self.commit({'b.txt': 'b\n'}, 'One.')
-        second = self.commit({'c.txt': 'c\n'}, 'Two.')
-        third = self.commit({'d.txt': 'd\n'},
-                            f'Three.\n\n{stages.TRAILER}: manual')
-        fourth = self.commit({'e.txt': 'e\n'},
-                             f'Four.\n\n{stages.TRAILER}: manual a fix')
-        fifth = self.commit({'f.txt': 'f\n'}, 'Five.')
+    def test_a_commit_on_the_branch_is_strict_and_names_nothing(self):
+        self.commit({'b.txt': 'b\n'}, 'One.')
+        self.commit({'c.txt': 'c\n'}, 'Two.')
         plan = self._plan()
         self.assertEqual(plan.problems, ())
+        (segment,) = plan.segments
+        self._assert_unnamed(segment, self.base)
+        self.assertIn('on the branch itself, which no stage names',
+                      segment.label)
+        self.assertEqual(stages.table(plan, self.root), [
+            f'    commits {self.base[:12]}..{self._head()[:12]} on the branch '
+            'itself, which no stage names: 2 commit(s), the strict rules'
+        ])
+        # Not even the owner's line makes such a commit the owner's.
+        for line in ('manual', 'seal toy:claim', 'bogus'):
+            with self.subTest(line=line):
+                self.commit({'d.txt': f'{line}\n'},
+                            f'More.\n\n{stages.TRAILER}: {line}')
+                plan = self._plan()
+                self._assert_problem(
+                    plan, f'{self._head()[:12]} has a LoopGT-Stage line, but '
+                    'only a merge commit names a stage')
+                (segment,) = plan.segments
+                self._assert_unnamed(segment, self.base)
+
+    def test_the_owners_own_work_is_a_stage_called_manual(self):
+        merge, tip = self._stage('manual a fix of the docs', {'b.txt': 'b\n'})
+        plan = self._plan()
+        self.assertEqual(plan.problems, ())
+        (segment,) = plan.segments
         self.assertEqual(
-            [(segment.kind, segment.base, segment.head, segment.rules.strict)
-             for segment in plan.segments],
-            [(stages.UNMARKED, self.base, second, True),
-             (stages.MANUAL, second, fourth, False),
-             (stages.UNMARKED, fourth, fifth, True)])
-        del first, third  # Inside the segments.
-        self.assertIn('the owner\'s own work, which no stage checks',
-                      stages.table(plan, self.root)[1])
+            (segment.kind, segment.base, segment.head, segment.commit),
+            (stages.MANUAL, self.base, tip, merge))
+        self.assertFalse(segment.rules.strict)
+        self.assertEqual(stages.table(plan, self.root), [
+            '    manual: 1 commit(s), the owner\'s rules, the owner\'s own '
+            'work, which no stage\'s rules check; merged in '
+            f'{merge[:12]} by Test'
+        ])
 
     def test_stages_and_commits_follow_each_other(self):
-        self.commit({'b.txt': 'b\n'}, f'One.\n\n{stages.TRAILER}: manual')
+        first = self.commit({'b.txt': 'b\n'}, 'One.')
         merge, tip = self._stage('survey toy', {'c.txt': 'c\n'})
-        last = self.commit({'d.txt': 'd\n'},
-                           f'Two.\n\n{stages.TRAILER}: manual')
+        last = self.commit({'d.txt': 'd\n'}, 'Two.')
         plan = self._plan()
         self.assertEqual(plan.problems, ())
-        self.assertEqual(
-            [(segment.kind, segment.head) for segment in plan.segments],
-            [(stages.MANUAL, self.git('rev-parse', f'{merge}^1')),
-             ('survey', tip), (stages.MANUAL, last)])
-        # The commit after a stage starts at its merge commit.
-        self.assertEqual(plan.segments[2].base, merge)
+        self.assertEqual([(segment.kind, segment.base, segment.head)
+                          for segment in plan.segments],
+                         [(stages.UNMARKED, self.base, first),
+                          ('survey', first, tip),
+                          (stages.UNMARKED, merge, last)])
 
     def test_a_merge_that_names_no_stage_is_a_problem_and_strict(self):
         before = self._head()
@@ -207,32 +259,28 @@ class PlanTest(_BranchTestCase):
         self.git('switch', '-q', _BRANCH)
         self.git('merge', '-q', '--no-ff', 'main', '-m', 'Merge main.')
         plan = self._plan()
-        self._assert_problem(plan, 'names no stage')
+        self._assert_problem(plan, f'{self._head()[:12]} names no stage')
         self._assert_problem(plan, 'git rebase --rebase-merges')
+        self._assert_problem(plan, 'git merge --no-ff')
         (segment,) = plan.segments
-        self.assertEqual((segment.kind, segment.base, segment.head),
-                         (stages.UNMARKED, before, self._head()))
-        self.assertTrue(segment.rules.strict)
+        self._assert_unnamed(segment, before)
 
-    def test_a_merge_cannot_be_manual_and_a_commit_cannot_be_a_stage(self):
-        self._stage('manual', {'b.txt': 'b\n'})
-        self._assert_problem(self._plan(), 'marks a commit, not a merge')
-        self.git('reset', '-q', '--hard', self.base)
-        self.commit({'b.txt': 'b\n'}, f'One.\n\n{stages.TRAILER}: seal toy:c')
-        plan = self._plan()
-        self._assert_problem(
-            plan, 'a commit on the branch itself can only be '
-            '"manual"')
-        self.assertTrue(plan.segments[0].rules.strict)
-
-    def test_a_malformed_line_is_a_problem(self):
-        self._stage('bogus toy', {'b.txt': 'b\n'})
-        plan = self._plan()
-        self._assert_problem(plan, '"bogus toy" names no stage')
-        self.assertTrue(plan.segments[0].rules.strict)
+    def test_a_merge_with_a_malformed_line_is_a_problem_and_strict(self):
+        for line, words in (
+            ('bogus toy', 'is not a stage: "bogus" is no kind of stage'),
+            ('', 'is not a stage: its LoopGT-Stage line names no kind'),
+            ('index toy', 'is not a stage: the stage "index" names no unit'),
+        ):
+            with self.subTest(line=line):
+                self.git('reset', '-q', '--hard', self.base)
+                self._stage(line, {'b.txt': 'b\n'})
+                plan = self._plan()
+                self._assert_problem(plan, words)
+                (segment,) = plan.segments
+                self._assert_unnamed(segment, self.base)
 
     def test_a_stage_starts_at_the_commit_it_is_merged_into(self):
-        self.commit({'b.txt': 'b\n'}, f'One.\n\n{stages.TRAILER}: manual')
+        self.commit({'b.txt': 'b\n'}, 'One.')
         self.git('switch', '-q', '-c', 'side', self.base)
         tip = self.commit({'c.txt': 'c\n'}, 'Work.')
         self.git('switch', '-q', _BRANCH)
@@ -245,6 +293,17 @@ class PlanTest(_BranchTestCase):
         # Its segment is still what the stage's branch changed.
         self.assertEqual((plan.segments[1].base, plan.segments[1].head),
                          (self.base, tip))
+
+    def test_a_stage_from_another_history_is_a_problem_and_strict(self):
+        self.git('switch', '-q', '--orphan', 'other')
+        self.commit({'z.txt': 'z\n'}, 'Elsewhere.')
+        self.git('switch', '-q', _BRANCH)
+        self.git('merge', '-q', '--no-ff', '--allow-unrelated-histories',
+                 'other', '-m', f'Merge.\n\n{stages.TRAILER}: seal toy:claim')
+        plan = self._plan()
+        self._assert_problem(plan, 'the two share no history')
+        (segment,) = plan.segments
+        self._assert_unnamed(segment, self.base)
 
     def test_a_merge_that_changes_files_itself_is_a_problem(self):
         self.git('switch', '-q', '-c', 'side')
@@ -270,38 +329,114 @@ class PlanTest(_BranchTestCase):
         plan = self._plan()
         self._assert_problem(plan, 'holds the merge commit')
         self._assert_problem(
-            plan, 'only a commit on the branch itself names '
+            plan, 'only a merge commit on the branch itself names '
             'a stage')
+        (segment,) = plan.segments
+        self.assertEqual(segment.kind, 'research')
+        self.assertTrue(segment.rules.strict)
 
-    def test_a_merge_of_two_branches_is_a_problem(self):
+    def test_a_merge_of_two_branches_is_a_problem_and_strict(self):
         self.git('switch', '-q', '-c', 'one')
         self.commit({'b.txt': 'b\n'}, 'One.')
         self.git('switch', '-q', '-c', 'two', self.base)
         self.commit({'c.txt': 'c\n'}, 'Two.')
         self.git('switch', '-q', _BRANCH)
         self.git('merge', '-q', '--no-ff', 'one', 'two', '-m',
-                 f'Merge.\n\n{stages.TRAILER}: survey toy')
+                 f'Merge.\n\n{stages.TRAILER}: index')
         plan = self._plan()
         self._assert_problem(plan, 'merges more than one branch')
-        self.assertTrue(plan.segments[0].rules.strict)
+        (segment,) = plan.segments
+        self._assert_unnamed(segment, self.base)
+
+
+class FastForwardTest(_BranchTestCase):
+    """A stage's branch that reaches the paper's branch without a merge."""
+
+    def _side(self, message: str) -> str:
+        self.git('switch', '-q', '-c', 'side')
+        self.commit({'b.txt': 'b\n'}, 'Work.')
+        tip = self.commit({'AGENTS.md': 'Other rules.\n'}, message)
+        self.git('switch', '-q', _BRANCH)
+        return tip
+
+    def test_a_fast_forward_makes_its_commits_strict(self):
+        self._side(f'Change the rules\n\n{stages.TRAILER}: manual')
+        # What git does by default with a branch that starts at the tip; the
+        # message of the merge, with the owner's line, is dropped.
+        self.git('merge', '-q', '--ff-only', 'side')
+        self.assertEqual(self.git('rev-list', '--merges', f'{self.base}..HEAD'),
+                         '')
+        plan = self._plan()
+        self._assert_problem(
+            plan, 'has a LoopGT-Stage line, but only a merge '
+            'commit names a stage')
+        (segment,) = plan.segments
+        self._assert_unnamed(segment, self.base)
+
+    def test_a_cherry_pick_makes_its_commit_strict(self):
+        tip = self._side(f'Change the rules\n\n{stages.TRAILER}: manual')
+        self.git('cherry-pick', tip)
+        plan = self._plan()
+        self._assert_problem(plan, 'only a merge commit names a stage')
+        (segment,) = plan.segments
+        self._assert_unnamed(segment, self.base)
+
+    def test_a_squash_quotes_the_line_which_then_names_nothing(self):
+        self._side(f'Change the rules\n\n{stages.TRAILER}: manual')
+        self.git('merge', '-q', '--squash', 'side')
+        self.git('commit', '-q', '--no-edit')
+        message = git.message(self.root, 'HEAD')
+        self.assertIn(f'    {stages.TRAILER}: manual', message)
+        plan = self._plan()
+        self.assertEqual(plan.problems, ())
+        (segment,) = plan.segments
+        self._assert_unnamed(segment, self.base)
+
+    def test_the_gate_cannot_tell_who_made_a_merge_commit(self):
+        # The limit of the form: a merge commit made on a stage's branch
+        # reads as a stage once that branch is fast-forwarded. So the
+        # paper's branch advances only by merges of its owner, and the
+        # report names who committed each one.
+        tip = self._side('Change the rules')
+        self.git('switch', '-q', '--detach', self.base)
+        self.git('-c', 'user.name=Somebody else', 'merge', '-q', '--no-ff', tip,
+                 '-m', f'Merge.\n\n{stages.TRAILER}: manual')
+        forged = self._head()
+        self.git('switch', '-q', _BRANCH)
+        self.git('merge', '-q', '--ff-only', forged)
+        plan = self._plan()
+        self.assertEqual(plan.problems, ())
+        (segment,) = plan.segments
+        self.assertEqual(segment.kind, stages.MANUAL)
+        self.assertFalse(segment.rules.strict)
+        self.assertTrue(
+            stages.table(plan, self.root)[0].endswith(
+                f'merged in {forged[:12]} by Somebody '
+                'else'))
 
 
 class ShapeTest(_BranchTestCase):
     """A pipeline's stage changes only what its pipeline writes."""
 
+    def _problems(self, words: str) -> list[str]:
+        return [
+            problem for problem in self._plan().problems if words in problem
+        ]
+
     def _refused(self, line: str, *paths: str) -> list[str]:
-        self.git('reset', '-q', '--hard', self.base)
+        """Merges a stage that adds the paths; returns those it may not."""
         self._stage(
             line, {
                 path:
                     f'{_MANIFEST}\n' if path.endswith('domain.json') else 'x\n'
                 for path in paths
             })
-        return [
+        found = [
             problem.split(' changes ')[1].split(',')[0]
-            for problem in self._plan().problems
-            if 'which its pipeline does not write' in problem
+            for problem in self._problems('which its pipeline does not write')
         ]
+        self.git('reset', '-q', '--hard', 'HEAD^')
+        return found
 
     def test_the_stage_of_a_setup(self):
         allowed = ('domains/toy/domain.json', 'domains/toy/checkers.py',
@@ -309,25 +444,63 @@ class ShapeTest(_BranchTestCase):
                    'domains/toy/sources.json', 'domains/toy/runs.json',
                    'domains/toy/setup_review_agent.md',
                    'lean/LoopGT/Domains/Toy/Setup.lean',
+                   'lean/LoopGT/Domains/Toy/Proofs.lean',
+                   'lean/LoopGT/Domains/Toy/Lemmas/One.lean',
                    'lean/LoopGT/Domains/Toy.lean', 'lean/LoopGT.lean',
                    'sealed.lock', 'results/README.md')
         refused = ('domains/toy/frontier.md', 'domains/toy/questions.json',
                    'domains/toy/challenges/q.json', 'domains/toy/claims/c.json',
                    'lean/LoopGT/Domains/Toy/Challenges/Q.lean',
                    'lean/LoopGT/Domains/Toy/Claims/C.lean',
-                   'domains/other/domain.json', 'lean/LoopGT/Core.lean',
-                   'README.md', 'results/c/result.json')
+                   'domains/other/domain.json',
+                   'lean/LoopGT/Domains/Other/Setup.lean',
+                   'lean/LoopGT/Core.lean', 'README.md',
+                   'results/c/result.json')
         self.assertEqual(self._refused('setup toy', *allowed), [])
         self.assertEqual(sorted(self._refused('setup toy', *refused)),
                          sorted(refused))
+
+    def test_a_setup_does_not_choose_its_lean_directory(self):
+        # The manifest is the stage's own file, so its word is not taken:
+        # only the module of the layout gives a Lean directory.
+        for module, path in (
+            ('LoopGT.Domains.Other', 'lean/LoopGT/Domains/Other/Setup.lean'),
+            ('LoopGT.Domains', 'lean/LoopGT/Domains/Other/Claims/C.lean'),
+            ('LoopGT', 'lean/LoopGT/Core.lean'),
+            (5, 'lean/LoopGT/Domains/Toy/Setup.lean'),
+        ):
+            with self.subTest(module=module):
+                manifest = json.dumps({
+                    **json.loads(_MANIFEST), 'lean_module': module
+                })
+                self._stage('setup toy', {
+                    'domains/toy/domain.json': manifest,
+                    path: 'x\n'
+                })
+                self.assertEqual(len(self._problems(f'changes {path}')), 1)
+                self.git('reset', '-q', '--hard', 'HEAD^')
+        self._stage(
+            'setup toy', {
+                'domains/toy/domain.json': 'not JSON',
+                'lean/LoopGT/Domains/Toy/Setup.lean': 'x\n'
+            })
+        self.assertEqual(len(self._problems('changes lean/LoopGT/Domains')), 1)
+
+    def test_a_stage_of_a_pack_without_a_manifest_has_no_lean_files(self):
+        self.assertEqual(
+            self._refused('setup other',
+                          'lean/LoopGT/Domains/Other/Setup.lean'),
+            ['lean/LoopGT/Domains/Other/Setup.lean'])
+        self.assertEqual(
+            self._refused('challenge other@q',
+                          'lean/LoopGT/Domains/Other/Challenges/Q.lean'),
+            ['lean/LoopGT/Domains/Other/Challenges/Q.lean'])
 
     def test_the_stage_of_a_challenge(self):
         allowed = ('domains/toy/challenges/worst_ratio.json',
                    'domains/toy/challenges/worst_ratio_review_agent.md',
                    'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.lean',
-                   'domains/toy/runs.json', 'domains/toy/frontier.md',
-                   'domains/toy/questions.json', 'sealed.lock',
-                   'results/README.md')
+                   'domains/toy/runs.json', 'sealed.lock', 'results/README.md')
         refused = ('domains/toy/challenges/other.json',
                    'lean/LoopGT/Domains/Toy/Challenges/Other.lean',
                    'lean/LoopGT/Domains/Toy/Setup.lean',
@@ -337,6 +510,30 @@ class ShapeTest(_BranchTestCase):
         self.assertEqual(
             sorted(self._refused('challenge toy@worst_ratio', *refused)),
             sorted(refused))
+
+    def test_a_challenge_writes_the_open_questions_only_to_register_one(self):
+        open_questions = ('domains/toy/frontier.md',
+                          'domains/toy/questions.json')
+        # No register has the question of a hypothesis: the pipeline adds it.
+        self.assertEqual(
+            self._refused('challenge toy@worst_ratio', *open_questions), [])
+        for register in (json.dumps({'worst_ratio': {}}), 'not JSON', '[]'):
+            with self.subTest(register=register):
+                self.git('reset', '-q', '--hard', self.base)
+                self.commit({'domains/toy/questions.json': register},
+                            'Register.')
+                self._stage(
+                    'challenge toy@worst_ratio', {
+                        'domains/toy/frontier.md': 'x\n',
+                        'domains/toy/questions.json': '{}\n'
+                    })
+                self.assertEqual(
+                    len(self._problems('which its pipeline does not write')), 2)
+        self.git('reset', '-q', '--hard', self.base)
+        self.commit({'domains/toy/questions.json': json.dumps({'another': {}})},
+                    'Register another.')
+        self.assertEqual(
+            self._refused('challenge toy@worst_ratio', *open_questions), [])
 
     def test_the_stages_of_a_seal_and_of_the_index(self):
         self.assertEqual(
@@ -350,8 +547,99 @@ class ShapeTest(_BranchTestCase):
         self.assertEqual(self._refused('index', 'results/README.md'), [])
         self.assertEqual(self._refused('index', 'sealed.lock'), ['sealed.lock'])
 
-    def test_an_agents_stage_has_no_shape(self):
-        self.assertEqual(self._refused('research toy:claim', 'README.md'), [])
+    def test_every_commit_counts_and_so_does_every_kind_of_change(self):
+        # The first of two commits, where a pipeline commits what its agents
+        # wrote; the last one is the seal.
+        self._stage('setup toy', {'README.md': 'x\n'},
+                    {'domains/toy/checkers.py': 'x\n'})
+        self.assertEqual(len(self._problems('changes README.md')), 1)
+        # A file that the base has, changed and then deleted.
+        for text in ('changed\n', None):
+            with self.subTest(text=text):
+                self.git('reset', '-q', '--hard', self.base)
+                self._stage('index', {'a.txt': text})
+                self.assertEqual(len(self._problems('changes a.txt')), 1)
+
+    def test_an_agents_stage_and_the_owners_own_have_no_shape(self):
+        for line in ('research toy:claim', 'manual'):
+            with self.subTest(line=line):
+                self.assertEqual(
+                    self._refused(line, 'README.md', 'sealed.lock'), [])
+                self._stage(line, {'sealed.lock': _lock(toy='1')})
+                self.assertEqual(self._plan().problems, ())
+                self.git('reset', '-q', '--hard', 'HEAD^')
+
+    def test_a_stage_seals_the_units_it_names(self):
+        self.commit({'sealed.lock': _lock(toy='1')}, 'A sealed Setup.')
+        for line, lock, words in (
+            ('seal toy:one', _lock(toy='1', toy__one='2'), ''),
+            ('seal toy:one toy:two', _lock(toy='1', toy__one='2',
+                                           toy__two='3'), ''),
+            ('challenge toy@q', _lock(toy='1', toy_at_q='2'), ''),
+            ('setup other', _lock(toy='1', other='2'), ''),
+                # An unsealed draft of a challenge seals nothing.
+            ('challenge toy@q', _lock(toy='1'), ''),
+            ('seal toy:one', _lock(toy='1', toy__two='2'),
+             'the stage "seal toy:one" seals toy:two: a stage seals exactly '
+             'the units that its line names'),
+            ('seal toy:one', _lock(toy='1', toy__one='2', toy__two='3'),
+             'seals toy:one, toy:two: a stage seals exactly'),
+            ('seal toy:one', _lock(toy='1'), 'seals no unit'),
+            ('challenge toy@q', _lock(toy='1', toy__claim='2'),
+             'the stage "challenge toy@q" seals toy:claim: a stage seals no '
+             'unit but the one that its line names'),
+            ('setup other', _lock(toy='1', other='2', toy_at_q='3'),
+             'seals other, toy@q: a stage seals no unit but the one'),
+        ):
+            with self.subTest(line=line, lock=lock):
+                self._stage(line, {'sealed.lock': lock})
+                found = self._problems(' seals ')
+                self.assertEqual(len(found), 1 if words else 0, found)
+                if words:
+                    self.assertIn(words, found[0])
+                self.git('reset', '-q', '--hard', 'HEAD^')
+
+    def test_a_stage_changes_and_removes_no_seal(self):
+        self.commit({'sealed.lock': _lock(toy='1', toy__old='1')},
+                    'Two sealed units.')
+        for lock, names in ((_lock(toy='changed', toy__old='1', toy__one='2'),
+                             ['toy']), (_lock(toy__one='2'), ['toy',
+                                                              'toy:old'])):
+            with self.subTest(lock=lock):
+                self._stage('seal toy:one', {'sealed.lock': lock})
+                self.assertEqual([
+                    problem.split('the seal of ')[1].split(':')[0] +
+                    (':old' if 'toy:old' in problem else '')
+                    for problem in self._problems('changes or removes the seal')
+                ], names)
+                self.git('reset', '-q', '--hard', 'HEAD^')
+
+    def test_the_paths_are_those_of_the_records_modules(self):
+        # Repeated in ci/gate/stages.py so that it imports only ci and the
+        # frozen core.
+        self.assertEqual(stages.INDEX_PATH, ledger.INDEX_PATH)
+        self.assertEqual(stages.RECORD_NAME, ledger.RECORD_NAME)
+        self.assertEqual(stages.RUNS_NAME, unit_runs.FILE_NAME)
+        self.assertEqual(f'domains/toy/{stages.FRONTIER_NAME}',
+                         frontier.path('toy'))
+        self.assertEqual(f'domains/toy/{stages.REGISTER_NAME}',
+                         questions.path('toy'))
+
+    def test_the_checks_of_protected_files_import_only_the_frozen_core(self):
+        done = subprocess.run([
+            sys.executable, '-c', 'import sys\n'
+            'from ci.gate import protected, commit_messages, lean_lint\n'
+            'print("\\n".join(sorted(name for name in sys.modules '
+            'if name.startswith("loopgt."))))'
+        ],
+                              cwd=_ROOT,
+                              capture_output=True,
+                              text=True,
+                              check=True)
+        loaded = done.stdout.split()
+        self.assertIn('loopgt.core.freeze', loaded)
+        self.assertEqual(
+            [name for name in loaded if not name.startswith('loopgt.core')], [])
 
 
 class TreeTest(_BranchTestCase):
@@ -359,7 +647,7 @@ class TreeTest(_BranchTestCase):
 
     def test_a_segment_reads_the_files_of_its_own_last_commit(self):
         self._stage('survey toy', {'b.txt': 'first\n'})
-        self.commit({'b.txt': 'second\n'}, f'More.\n\n{stages.TRAILER}: manual')
+        self.commit({'b.txt': 'second\n'}, 'More.')
         first, last = self._plan().segments
         with stages.tree(self.root, last, 'HEAD') as tree:
             self.assertEqual(tree, self.root)
@@ -372,9 +660,26 @@ class TreeTest(_BranchTestCase):
         self.assertEqual(len(self.git('worktree', 'list').splitlines()), 1)
         self.assertEqual((self.root / 'b.txt').read_text(), 'second\n')
 
+    def test_a_revision_that_cannot_be_checked_out_is_an_error(self):
+        with self.assertRaises(git.GitError):
+            with git.work_tree(self.root, 'no-such-revision'):
+                pass
+        self.assertEqual(len(self.git('worktree', 'list').splitlines()), 1)
+
+    def test_the_tree_does_not_take_the_callers_index(self):
+        # git exports its index to the hooks of a commit.
+        self.commit({'b.txt': 'b\n'}, 'More.')
+        index = self.root / '.git' / 'index'
+        before = index.read_bytes()
+        with mock.patch.dict(os.environ, {'GIT_INDEX_FILE': str(index)}):
+            with git.work_tree(self.root, self.base) as tree:
+                self.assertFalse((tree / 'b.txt').exists())
+        self.assertEqual(index.read_bytes(), before)
+        self.assertEqual(self.git('status', '--porcelain'), '')
+
 
 class StageLineTest(git_fixture.GitTestCase):
-    """Only the owner's pipelines write a stage line."""
+    """Only the owner writes a stage line."""
 
     def setUp(self):
         super().setUp()
@@ -408,210 +713,19 @@ class StageLineTest(git_fixture.GitTestCase):
         self.assertEqual(code, 0)
         self.assertNotIn('LoopGT-Stage', output)
 
-
-class PaperTest(fake_paper.TestCase):
-    """The checks of gate.yml on a paper built by the pipelines."""
-
-    def test_a_whole_paper_passes_every_check(self):
-        self.add_paper()
-        plan = self.plan()
-        self.assertEqual(plan.problems, ())
+    def test_a_message_that_is_not_utf_8_is_read_all_the_same(self):
+        (self.root / 'message').write_bytes(b'Prove a bound by Erd\xf6s, ' +
+                                            _LONG_SUBJECT.encode() + b'\n')
+        self.git('commit', '-q', '--allow-empty', '-F', 'message')
+        self.assertIn('Erd', git.message(self.root, 'HEAD'))
         self.assertEqual(
-            [(segment.name, segment.rules.strict) for segment in plan.segments],
-            [('setup toy', False), ('calibrate toy', True),
-             ('survey toy', True), ('challenge toy@worst_ratio', False),
-             ('research toy:better_bound', True),
-             ('seal toy:better_bound', False),
-             (f'solve toy:{fake_paper.SOLUTION}', True),
-             (f'seal toy:{fake_paper.SOLUTION}', False)])
-        self.assertEqual(self.failures(), [])
-        _, output = self.gate(protected)
-        self.assertIn('read stage by stage', output)
-        self.assertIn('    calibrate toy: 3 commit(s), the strict rules',
-                      output)
-        self.assertIn('    setup toy: 2 commit(s), the owner\'s rules', output)
-        _, output = self.gate(review_gate)
-        self.assertIn('Stage "research toy:better_bound"', output)
-        self.assertIn('its stage "research" holds what agents committed',
-                      output)
-
-    def test_the_same_commits_fail_where_they_are_not_staged(self):
-        self.add_paper()
-        mixed = self.failures(branch='everything')
-        self.assertTrue(
-            any('must not change a domain\'s open questions' in line
-                for line in mixed), mixed)
-        self.assertTrue(
-            any('must not change a challenge' in line for line in mixed), mixed)
-        outside = self.failures(author='outsider')
-        self.assertTrue(
-            any('may not change protected paths' in line for line in outside),
-            outside)
-        self.assertTrue(
-            any('have a LoopGT-Stage line' in line for line in outside),
-            outside)
-
-    def test_a_stage_is_judged_by_its_own_last_commit(self):
-        self.add_setup()
-        self.add_survey()
-        self.add_challenge()
-        self.add_solution()
-        self.add_solution_seal()
-        solved = self.plan().segments[3]
-        self.assertEqual(solved.kind, 'solve')
-        # The seal that follows sets the solution's status, so the files at
-        # the end are no longer what `new-solution` wrote.
-        late = review_gate.check(self.root, solved.base, solved.head, True)
-        self.assertTrue(
-            any('is not what `new-solution` writes' in problem
-                for problem in late.problems), late.problems)
-        with stages.tree(self.root, solved, 'HEAD') as tree:
-            self.assertEqual(
-                review_gate.check(tree, solved.base, solved.head,
-                                  True).problems, [])
-        self.assertEqual(self.failures(), [])
-
-    def test_a_stage_of_a_claim_leaves_the_open_questions_alone(self):
-        self.add_setup()
-        self.add_survey()
-        side = self.start()
-        self.write_claim()
-        path = self.root / 'domains/toy/frontier.md'
-        path.write_text(path.read_text() + '\nMore.\n')
-        self.commit('Change the open questions')
-        self.merge(side, f'{stages.TRAILER}: research toy:{fake_paper.CLAIM}')
-        failures = self.failures()
-        self.assertTrue(
-            any('domains/toy/frontier.md: a pull request that touches a '
-                'result must not change a domain\'s open questions' in line
-                for line in failures), failures)
-
-    def test_a_strict_stage_changes_no_protected_path_and_not_the_index(self):
-        self.add_setup()
-
-        def build():
-            (self.root / 'AGENTS.md').write_text('Other rules.\n')
-            index = self.root / ledger.INDEX_PATH
-            index.parent.mkdir(exist_ok=True)
-            index.write_text('Another index.\n')
-            self.commit('Change the rules')
-
-        self.stage(f'{stages.TRAILER}: calibrate toy', build)
-        code, output = self.gate(protected)
-        self.assertEqual(code, 1)
-        self.assertIn(
-            'FAIL: under the strict rules the stage "calibrate toy" may not '
-            'change protected paths. It changes: AGENTS.md', output)
-        code, output = self.gate(results_index)
-        self.assertEqual(code, 1)
-        self.assertIn(
-            'FAIL: the stage "calibrate toy" is under the strict rules and '
-            f'may not change {ledger.INDEX_PATH}', output)
-
-    def test_the_owners_own_commit_says_that_it_is_manual(self):
-        self.add_setup()
-        (self.root / 'AGENTS.md').write_text('Other rules.\n')
-        self.commit('Change the rules')
-        code, output = self.gate(protected)
-        self.assertEqual(code, 1)
-        self.assertIn(
-            'FAIL: under the strict rules the stage "unmarked" may not change '
-            'protected paths. It changes: AGENTS.md', output)
-        self.git('commit', '-q', '--amend', '-m',
-                 f'Change the rules\n\n{stages.TRAILER}: manual')
-        code, output = self.gate(protected)
-        self.assertEqual(code, 0, output)
-        self.assertIn(
-            '    manual: 1 commit(s), the owner\'s rules: the owner\'s own '
-            'work, which no stage checks', output)
-        self.assertEqual(self.failures(), [])
-
-    def test_a_pipelines_stage_changes_only_what_its_pipeline_writes(self):
-        side = self.start('seal')
-        self.write_setup()
-        (self.root / 'README.md').write_text('Something else.\n')
-        self.commit('Change the README')
-        self.merge(side, f'{stages.TRAILER}: setup toy')
-        code, output = self.gate(protected)
-        self.assertEqual(code, 1)
-        self.assertIn(
-            'FAIL: the stage "setup toy" changes README.md, which its '
-            'pipeline does not write', output)
-
-    def test_a_stage_holds_one_solution(self):
-        self.add_setup()
-        self.add_survey()
-        self.add_challenge()
-
-        def build():
-            for value in ('17/12', '3/2'):
-                scaffold.new_solution(self.root, fake_paper.QUESTION, 'lower',
-                                      value)
-            self.commit('Solve it twice')
-
-        self.stage(f'{stages.TRAILER}: solve toy:{fake_paper.SOLUTION}', build)
-        failures = self.failures()
-        self.assertTrue(
-            any('a pull request adds one solution' in line
-                for line in failures), failures)
-
-    def test_the_index_matches_at_the_end(self):
-        self.add_setup()
-        self.add_claim()
-        # A claim arrives without its row, which no stage of an agent adds.
-        code, output = self.gate(results_index)
-        self.assertEqual(code, 1)
-        self.assertIn('differs from what the ledger generates', output)
-
-        def build():
-            self.assertTrue(ledger.update_index(self.root))
-            self.commit('Regenerate the index of the results')
-
-        self.stage(f'{stages.TRAILER}: index', build, 'seal')
-        self.assertEqual(self.failures(), [])
-
-    def _move_main(self) -> None:
-        self.git('switch', '-q', 'main')
-        (self.root / 'notes.txt').write_text('On main.\n')
-        self.commit('Change main')
-        self.git('switch', '-q', fake_paper.BRANCH)
-
-    def test_a_rebase_that_keeps_the_merges_keeps_the_stages(self):
-        self.add_paper()
-        names = [segment.name for segment in self.plan().segments]
-        self._move_main()
-        self.git('rebase', '-q', '--rebase-merges', 'main')
-        self.base = self.git('rev-parse', 'main')
-        plan = self.plan()
-        self.assertEqual(plan.problems, ())
-        self.assertEqual([segment.name for segment in plan.segments], names)
-        # The seals hold what the files say, not which commits made them.
-        self.assertEqual(self.failures(), [])
-
-    def test_a_rebase_that_flattens_the_branch_makes_everything_strict(self):
-        self.add_setup()
-        self.add_calibration()
-        self._move_main()
-        self.git('rebase', '-q', 'main')
-        self.base = self.git('rev-parse', 'main')
-        plan = self.plan()
-        self.assertEqual(
-            [(segment.kind, segment.rules.strict) for segment in plan.segments],
-            [(stages.UNMARKED, True)])
-        code, output = self.gate(protected)
-        self.assertEqual(code, 1)
-        self.assertIn('the stage "unmarked" may not change protected paths',
-                      output)
-
-    def test_main_is_taken_by_a_rebase_not_by_a_merge(self):
-        self.add_setup()
-        self._move_main()
-        self.git('merge', '-q', '--no-ff', 'main', '-m', 'Merge main')
-        self.base = self.git('merge-base', 'main', 'HEAD')
-        code, output = self.gate(protected)
-        self.assertEqual(code, 1)
-        self.assertIn('names no stage', output)
-        self.assertIn('git rebase --rebase-merges', output)
+            len(stages.plan(self.root, self.base, 'HEAD', _rules()).segments),
+            1)
+        for branch in ('agent/x', _BRANCH):
+            with self.subTest(branch=branch):
+                code, output = self._main(branch, 'owner')
+                self.assertEqual(code, 1)
+                self.assertIn('Prove a bound by Erd', output)
 
 
 if __name__ == '__main__':

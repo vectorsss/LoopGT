@@ -18,12 +18,15 @@ class GitError(RuntimeError):
     """A git command failed."""
 
 
-def run(root: pathlib.Path, *args: str) -> str:
+def run(root: pathlib.Path, *args: str, errors: str = 'strict') -> str:
     """Runs a git command and returns its standard output.
 
     Args:
         root: Any directory inside the repository.
         *args: Arguments after ``git``.
+        errors: What to do with output that is not UTF-8, as ``bytes.decode``
+            takes it. Paths are decoded strictly; text that a person wrote,
+            such as a commit message, with ``replace``.
 
     Returns:
         The decoded standard output.
@@ -38,7 +41,7 @@ def run(root: pathlib.Path, *args: str) -> str:
     if completed.returncode != 0:
         detail = completed.stderr.decode('utf-8', 'replace').strip()
         raise GitError(f'git {" ".join(args)}: {detail}')
-    return completed.stdout.decode('utf-8')
+    return completed.stdout.decode('utf-8', errors)
 
 
 def _split(output: str) -> list[str]:
@@ -103,8 +106,24 @@ def is_merge(root: pathlib.Path, commit: str) -> bool:
 
 
 def message(root: pathlib.Path, commit: str) -> str:
-    """Returns the message of a commit."""
-    return run(root, 'log', '-1', '--format=%B', commit)
+    """Returns a commit's message; bytes that are not UTF-8 are replaced."""
+    return run(root, 'log', '-1', '--format=%B', commit, errors='replace')
+
+
+def subject(root: pathlib.Path, commit: str) -> str:
+    """Returns the first line of a commit's message, read as ``message``."""
+    return run(root, 'log', '-1', '--format=%s', commit,
+               errors='replace').strip()
+
+
+def committer(root: pathlib.Path, commit: str) -> str:
+    """Returns the name of who committed a commit, as the commit says it.
+
+    Nothing checks that name: it tells a reader who a commit says made it,
+    not who did.
+    """
+    return run(root, 'log', '-1', '--format=%cn', commit,
+               errors='replace').strip()
 
 
 def resolve(root: pathlib.Path, revision: str) -> str:
@@ -146,7 +165,9 @@ def work_tree(root: pathlib.Path, revision: str) -> Iterator[pathlib.Path]:
     """Checks a revision out into a temporary work tree, then removes it.
 
     For the checks that read a revision's files from a directory. Nothing in
-    the tree is run, and files kept in Git LFS are not fetched.
+    the tree is run, and files kept in Git LFS are not fetched. The new tree
+    gets an index of its own, also where git exported the caller's
+    (``GIT_INDEX_FILE``, as inside a commit hook).
 
     Args:
         root: Any directory inside the repository.
@@ -158,6 +179,12 @@ def work_tree(root: pathlib.Path, revision: str) -> Iterator[pathlib.Path]:
     Raises:
         GitError: If git cannot check the revision out.
     """
+    environment = {
+        name: value
+        for name, value in os.environ.items()
+        if name != 'GIT_INDEX_FILE'
+    }
+    environment['GIT_LFS_SKIP_SMUDGE'] = '1'
     with tempfile.TemporaryDirectory(prefix='loopgt-tree-') as directory:
         tree = pathlib.Path(directory) / 'tree'
         completed = subprocess.run([
@@ -165,9 +192,7 @@ def work_tree(root: pathlib.Path, revision: str) -> Iterator[pathlib.Path]:
             str(tree), revision
         ],
                                    cwd=root,
-                                   env={
-                                       **os.environ, 'GIT_LFS_SKIP_SMUDGE': '1'
-                                   },
+                                   env=environment,
                                    capture_output=True,
                                    check=False)
         if completed.returncode != 0:
@@ -179,5 +204,6 @@ def work_tree(root: pathlib.Path, revision: str) -> Iterator[pathlib.Path]:
             subprocess.run(['git', 'worktree', 'remove', '--force',
                             str(tree)],
                            cwd=root,
+                           env=environment,
                            capture_output=True,
                            check=False)

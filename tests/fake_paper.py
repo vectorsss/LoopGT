@@ -5,13 +5,16 @@ the other, each made on a branch of its own and merged with the line that
 names it (``ci.gate.stages``). The stages come from the pipelines themselves,
 run with scripted agents, wherever a pipeline can already work off ``main``:
 the Setup, the calibration, the challenge, the claim and the seals. The
-survey is written by hand in the form its pipeline commits.
+survey is written by hand: the commits of a survey's questions, without the
+record of its run, which its pipeline commits last.
 """
 
 import contextlib
 import datetime
 import fractions
 import io
+import shutil
+import unittest
 from unittest import mock
 
 from loopgt.core import solutions
@@ -65,6 +68,7 @@ def _quiet(message: str) -> None:
     del message  # Unused.
 
 
+@unittest.skipUnless(shutil.which('git'), 'git is not installed')
 class TestCase(fake_repo.TestCase):
     """A repository on the branch of a paper, and the stages to add to it.
 
@@ -104,7 +108,7 @@ class TestCase(fake_repo.TestCase):
 
     def merge(self, side: str, line: str) -> str:
         """Merges a stage's branch with the line that names it."""
-        self.assertEqual(self.git('status', '--short'), '')
+        self.assertEqual(self.git('status', '--porcelain'), '')
         self.git('switch', '-q', BRANCH)
         self.git('merge', '-q', '--no-ff', side, '-m',
                  f'Merge a stage\n\n{line}')
@@ -164,7 +168,11 @@ class TestCase(fake_repo.TestCase):
         return self.stage(f'{stages.TRAILER}: calibrate toy', build)
 
     def add_survey(self) -> str:
-        """Adds the open questions, in the commits that a survey makes."""
+        """Adds the open questions, in the two commits that hold them.
+
+        A survey's pipeline then commits the record of its run, which this
+        leaves out.
+        """
 
         def build():
             path = self.root / frontier.path('toy')
@@ -198,13 +206,22 @@ class TestCase(fake_repo.TestCase):
         return self.stage(f'{stages.TRAILER}: challenge toy@{QUESTION}', build,
                           'seal')
 
-    def write_claim(self, grade: str = 'INCREMENTAL') -> None:
+    def write_claim(self,
+                    grade: str = 'INCREMENTAL',
+                    status: str = 'candidate') -> None:
         """Has ``auto-research`` make a claim and its review, on HEAD.
 
         HEAD is on an ``agent/`` branch, which the pipeline continues.
+
+        Args:
+            grade: The grade of the approving review.
+            status: The status that the Researcher writes. With another one
+                than ``candidate`` the pipeline reports a problem, which
+                this does not look at.
         """
         agent = fake_research.ScriptedResearcher(reviews=[('APPROVE', grade)],
-                                                 namespaced=True)
+                                                 namespaced=True,
+                                                 status=status)
         outcomes = research.auto_research(
             self.root,
             'toy',
@@ -213,7 +230,8 @@ class TestCase(fake_repo.TestCase):
             executor=fake_repo.reporting(agent),
             git_runner=fake_repo.git_runner,
             log=_quiet)
-        self.assertEqual(outcomes[0].problems, ())
+        if status == 'candidate':
+            self.assertEqual(outcomes[0].problems, ())
 
     def add_claim(self, grade: str = 'INCREMENTAL') -> str:
         """Adds a claim and its approving review, made by ``auto-research``."""

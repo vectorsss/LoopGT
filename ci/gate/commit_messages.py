@@ -2,8 +2,10 @@
 
 A commit message is a subject of at most ``MAX_SUBJECT`` characters, then,
 after a blank line, a body of at most ``MAX_SENTENCES`` sentences. The gate
-checks every commit of a pull request. It fails one under the strict rules
-(``maintainers``) only for a longer subject (``failures``). The rest it
+checks every commit of a pull request; in the pull request of a paper, every
+commit of its stages, and not the merge commits that name them, which are
+the owner's (``stages``). Of this form it fails a commit under the strict
+rules (``maintainers``) only for a longer subject (``failures``). The rest it
 reports, never failing on it (``remarks``): a second line that is not blank,
 and a body of more sentences, because the sentence count is a heuristic. A
 pull request under the owner's rules is only reported on.
@@ -153,7 +155,7 @@ def check(root: pathlib.Path, base: str, head: str) -> dict[str, Findings]:
     """
     found = {}
     for commit in git.commits(root, base, head):
-        message = git.run(root, 'log', '-1', '--format=%B', commit)
+        message = git.message(root, commit)
         findings = Findings(failures(message), remarks(message))
         if findings.failures or findings.remarks:
             found[commit] = findings
@@ -163,7 +165,7 @@ def check(root: pathlib.Path, base: str, head: str) -> dict[str, Findings]:
 def _listing(root: pathlib.Path, found: dict[str, list[str]]) -> list[str]:
     lines = []
     for commit, items in found.items():
-        subject = git.run(root, 'log', '-1', '--format=%s', commit).strip()
+        subject = git.subject(root, commit)
         lines.append(f'    {commit[:_SHORT_HASH]} {subject[:60]}')
         lines.extend(f'        {item}' for item in items)
     return lines
@@ -189,7 +191,8 @@ def staged(root: pathlib.Path, base: str, head: str) -> list[str]:
 def _report(root: pathlib.Path,
             found: dict[str, Findings],
             rules: maintainers.Rules,
-            marked: Sequence[str] = ()) -> str:
+            marked: Sequence[str] = (),
+            paper: bool = False) -> str:
     failed = {
         commit: findings.failures
         for commit, findings in found.items()
@@ -208,7 +211,11 @@ def _report(root: pathlib.Path,
                      f'hese have a subject of more than {MAX_SUBJECT} '
                      'characters (AGENTS.md):')
         lines.extend(_listing(root, failed))
-        if rules.strict:
+        if rules.strict and paper:
+            lines.append('Reword them on the branch of the paper with git '
+                         'rebase -i --rebase-merges, which keeps its stages, '
+                         'then push the branch again.')
+        elif rules.strict:
             lines.append('Reword them (git rebase -i on the branch), then '
                          'deliver the branch again.')
     if marked and rules.strict:
@@ -241,7 +248,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             found = check(root, segment.base, segment.head)
             marked = staged(root, segment.base, segment.head)
             report += segment.heading + _report(root, found, segment.rules,
-                                                marked)
+                                                marked, bool(segment.kind))
             failed = failed or (segment.rules.strict and (bool(marked) or any(
                 findings.failures for findings in found.values())))
     except (git.GitError, maintainers.MaintainersError) as error:

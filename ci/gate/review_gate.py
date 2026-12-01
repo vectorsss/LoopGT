@@ -792,6 +792,21 @@ def check(root: pathlib.Path,
     return report
 
 
+def _ledger_problems(tree: pathlib.Path) -> list[str]:
+    """Returns what the ledger says of the results in a stage's tree.
+
+    ``status`` reads the last commit of a pull request. In the pull request
+    of a paper that would let a stage write what only a later stage earns,
+    for example the status ``approved`` on a claim that is still a draft
+    (``stages``). So the ledger also reads the last commit of every stage,
+    as ``status`` would for the stage delivered alone.
+    """
+    results, problems = ledger.load_all(tree)
+    for result in results:
+        problems.extend(ledger.validate(tree, result))
+    return problems
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Runs the command line interface. Returns the exit code."""
     parser = argparse.ArgumentParser(prog='python -m ci.gate.review_gate')
@@ -810,6 +825,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             with stages.tree(root, segment, args.head) as tree:
                 report = check(tree, segment.base, segment.head,
                                segment.rules.strict)
+                if segment.kind:
+                    report.problems.extend(_ledger_problems(tree))
             lines.append(f'{segment.heading}Result reviews of a pull request '
                          f'under {segment.rules}.')
             lines.extend(f'note: {note}' for note in report.notes)

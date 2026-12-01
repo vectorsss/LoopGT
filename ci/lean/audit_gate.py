@@ -13,9 +13,20 @@ and optionally for its base. The gate fails on:
 *   a solution (``loopgt.core.solutions``) that the revision touches, as
     the diff from ``--base`` to ``--head`` in the repository at ``--root``
     says, whose theorem is not ``proved``: a solution is checked by the
-    audit alone, so it is complete when it is submitted.
+    audit alone, so it is complete when it is submitted;
+*   a result that the revision touches and whose record says that the audit
+    checked it, with the status ``verified``, ``approved`` or ``accepted``
+    at the trust level ``L1`` or ``L3``, whose theorem is not ``proved``: a
+    status says what this build shows. The rule on the base does not see
+    this in the pull request of a whole paper (``ci.gate.stages``), whose
+    targets are not on the base: there a later stage could leave a ``sorry``
+    under a claim that an earlier stage sealed and verified.
 
-``sorry`` is accepted otherwise: open targets are expected.
+``sorry`` is accepted otherwise: open targets are expected. So one gap stays
+in the pull request of a paper: a target with no checked result, such as one
+of the Setup's own, that one stage proved and a later stage leaves at
+``sorry``, passes, where the later stage alone would fail the rule on the
+base.
 
 Usage::
 
@@ -30,6 +41,8 @@ import pathlib
 import sys
 
 from loopgt.core import lean_audit
+from loopgt.core import paths
+from loopgt.records import ledger
 from ci import git
 from ci.gate import review_gate
 from ci.gate import solution_rules
@@ -40,6 +53,10 @@ FAILING = frozenset({
     lean_audit.BUILD_FAILED,
 })
 KNOWN = FAILING | {lean_audit.PROVED, lean_audit.SORRY}
+# The statuses of a result that say a check passed, and the trust levels
+# whose check is the Lean audit (``loopgt.records.ledger``).
+CHECKED_STATUSES = frozenset({'verified', 'approved', 'accepted'})
+LEAN_LEVELS = frozenset({'L1', 'L3'})
 
 # Status by theorem, by domain. A failed build is reported under ''.
 Statuses = dict[str, dict[str, str]]
@@ -84,13 +101,8 @@ def solutions_touched(root: pathlib.Path, base: str,
         base: The revision the diff starts from.
         head: The revision under test.
     """
-    claim_lean = review_gate.claim_lean_files(root, (base, head))
-    touched = {
-        review_gate.result_of(path, claim_lean)
-        for path in git.changed_between(root, base, head)
-    }
     found: dict[str, set[str]] = {}
-    for result_id in sorted(touched - {None}):
+    for result_id in _touched(root, base, head):
         solution = solution_rules.solution_at(root, head, result_id)
         if solution is not None and 'theorem' in solution[1]:
             domain, claim = solution
@@ -98,9 +110,76 @@ def solutions_touched(root: pathlib.Path, base: str,
     return found
 
 
+def _touched(root: pathlib.Path, base: str, head: str) -> list[str]:
+    """Returns the results that a diff touches, sorted."""
+    claim_lean = review_gate.claim_lean_files(root, (base, head))
+    touched = {
+        review_gate.result_of(path, claim_lean)
+        for path in git.changed_between(root, base, head)
+    }
+    return sorted(touched - {None})
+
+
+def results_checked(root: pathlib.Path, base: str,
+                    head: str) -> dict[str, dict[str, str]]:
+    """Returns the theorems that touched results say the audit checked.
+
+    A result is touched as for ``solutions_touched``. Its record at ``head``
+    counts if its status is one of ``CHECKED_STATUSES``, its trust level one
+    of ``LEAN_LEVELS``, and it names a theorem.
+
+    Args:
+        root: A work tree of the repository; git reads the revisions.
+        base: The revision the diff starts from.
+        head: The revision under test.
+
+    Returns:
+        By domain, each such theorem with what its record says, as words for
+        a message: "the result <id> is <status>".
+    """
+    found: dict[str, dict[str, str]] = {}
+    for result_id in _touched(root, base, head):
+        record_path = f'{paths.RESULTS_DIR}/{result_id}/{ledger.RECORD_NAME}'
+        try:
+            record = json.loads(git.show(root, head, record_path) or b'null')
+        except ValueError:
+            continue
+        if not isinstance(record, dict):
+            continue
+        theorem, domain = record.get('lean_theorem'), record.get('domain')
+        if (record.get('status') in CHECKED_STATUSES and
+                record.get('trust_level') in LEAN_LEVELS and
+                isinstance(theorem, str) and theorem and
+                isinstance(domain, str)):
+            words = f'the result {result_id} is {record["status"]}'
+            found.setdefault(domain, {})[theorem] = words
+    return found
+
+
+def _unproved(head: Statuses, required: dict[str, set[str]],
+              checked: dict[str, dict[str, str]]) -> list[str]:
+    """Lists what the touched solutions and checked results lack."""
+    problems = []
+    for domain, theorems in sorted(required.items()):
+        for theorem in sorted(theorems):
+            status = head.get(domain, {}).get(theorem, 'not audited')
+            if status != lean_audit.PROVED:
+                problems.append(f'{domain}: {theorem}: a solution is proved '
+                                f'when it is submitted, but it is {status}')
+    for domain, theorems in sorted(checked.items()):
+        for theorem, record in sorted(theorems.items()):
+            status = head.get(domain, {}).get(theorem, 'not audited')
+            if (status != lean_audit.PROVED and
+                    theorem not in required.get(domain, ())):
+                problems.append(f'{domain}: {theorem}: {record}, but its '
+                                f'theorem is {status}')
+    return problems
+
+
 def compare(head: Statuses,
             base: Statuses,
-            required: dict[str, set[str]] | None = None) -> list[str]:
+            required: dict[str, set[str]] | None = None,
+            checked: dict[str, dict[str, str]] | None = None) -> list[str]:
     """Applies the rules of the module docstring.
 
     Args:
@@ -108,17 +187,14 @@ def compare(head: Statuses,
         base: Statuses of its base; empty if there is none.
         required: The theorems of the touched solutions, by domain, which
             must be ``proved``.
+        checked: The theorems of the touched results that say they are
+            checked, by domain (``results_checked``), which must be
+            ``proved`` too.
 
     Returns:
         One message per violation.
     """
-    problems = []
-    for domain, theorems in sorted((required or {}).items()):
-        for theorem in sorted(theorems):
-            status = head.get(domain, {}).get(theorem, 'not audited')
-            if status != lean_audit.PROVED:
-                problems.append(f'{domain}: {theorem}: a solution is proved '
-                                f'when it is submitted, but it is {status}')
+    problems = _unproved(head, required or {}, checked or {})
     for domain, targets in sorted(head.items()):
         for theorem, status in sorted(targets.items()):
             name = f'{domain}: {theorem or "(build)"}'
@@ -173,14 +249,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                   'domain are not checked')
     if not head and not problems:
         problems.append('no audit output found')
-    required = {}
+    required, checked = {}, {}
     if args.root:
         try:
             required = solutions_touched(pathlib.Path(args.root), args.base,
                                          args.head)
+            checked = results_checked(pathlib.Path(args.root), args.base,
+                                      args.head)
         except git.GitError as error:
-            problems.append(f'the touched solutions cannot be found: {error}')
-    problems += compare(head, base, required)
+            problems.append(f'the touched results cannot be found: {error}')
+    problems += compare(head, base, required, checked)
     table = render(head, base)
     print(table)
     if args.summary:

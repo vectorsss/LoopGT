@@ -28,7 +28,8 @@ In the pull request of a paper (``stages``), rule 1 holds for every stage
 under the strict rules, and rule 2 for the pull request as a whole: the
 index matches at its last commit. A stage in the middle is not asked for
 it, because a rebase onto a ``main`` whose index moved would break it there
-and nowhere else.
+and nowhere else. If no seal regenerated the index at the end, a stage of
+kind ``index`` does.
 
 Usage::
 
@@ -122,7 +123,8 @@ def origin(changed: Sequence[str], diff: Sequence[str]) -> str:
 def check(root: pathlib.Path,
           base: str,
           head: str,
-          strict: bool = False) -> Report:
+          strict: bool = False,
+          staged: bool = False) -> Report:
     """Checks the index of a pull request.
 
     Args:
@@ -130,6 +132,8 @@ def check(root: pathlib.Path,
         base: The commit the pull request started from (the merge base).
         head: The pull request's head commit.
         strict: Whether the pull request gets the strict rules.
+        staged: Whether it is the pull request of a paper (``stages``),
+            where a commit of the regenerated index needs a stage.
 
     Returns:
         The problems, which make the check fail, notes for the reader, and
@@ -157,8 +161,11 @@ def check(root: pathlib.Path,
             f'{paths.RESULTS_DIR}/ and not {freeze.SEAL_NAME}. '
             f'{origin(changed, report.diff)}')
     else:
+        how = ('on a branch of its own, and merge that with the line '
+               f'"{stages.TRAILER}: {stages.INDEX}" (docs/ci.md, "Stages of a '
+               'paper")' if staged else 'and commit it')
         report.problems.append(
-            f'{stale} Regenerate it with `{REGENERATE}` and commit it.')
+            f'{stale} Regenerate it with `{REGENERATE}` {how}.')
     return report
 
 
@@ -191,16 +198,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     root = pathlib.Path(args.root)
     try:
         rules = maintainers.rules(args.branch, args.author, maintainers.load())
-        report = check(root, args.base, args.head, rules.strict)
+        report = check(root, args.base, args.head, rules.strict,
+                       stages.is_staged(rules))
         for segment in stages.split(root, args.base, args.head, rules):
             if (segment.kind and segment.rules.strict and
                     ledger.INDEX_PATH in git.changed_between(
                         root, segment.base, segment.head)):
                 report.problems.append(
-                    f'the stage "{segment.name}" is under the strict rules '
-                    f'and may not change {ledger.INDEX_PATH}: it is '
-                    'generated, and a stage of the owner\'s pipeline '
-                    'regenerates it')
+                    f'under the strict rules {segment.label} may not change '
+                    f'{ledger.INDEX_PATH}: it is generated. In the pull '
+                    'request of a paper a seal regenerates it, or a stage '
+                    f'merged with the line "{stages.TRAILER}: {stages.INDEX}"')
     except (git.GitError, OSError, ValueError) as error:
         print(f'error: {error}')
         return 2

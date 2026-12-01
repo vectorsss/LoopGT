@@ -20,7 +20,7 @@ This page says what each workflow checks, why, and what it cannot check.
 | Unit tests (Python 3.10, 3.x) | `python -m unittest discover -s tests -t . -p '*_test.py'` on the oldest supported and the latest stable Python; then `python -m loopgt site`, so a pull request that breaks the public site is red |
 | Lint | `yapf --diff` and `pylint` with the commands of `docs/style.md`, tool versions pinned with hashes in `ci/lint-requirements.txt` |
 | Verification checks | `freeze check`; that `.github/CODEOWNERS` is up to date; `selftest` and `verify` of the valid fixtures of every domain; `status` |
-| Lean build and audit | `lake exe cache get`, `lake build`, then `audit` of every domain on the revision under test and on its base. `ci/lean/audit_gate.py` fails on `forbidden_axioms`, `statement_mismatch` and `build_failed`, on any target that is `proved` on the base and is not `proved`, or no longer audited, now, and on a solution that the diff from the base touches and that is not `proved` (below, "Solutions"). `sorry` passes otherwise: open targets are expected. A pull request that changes nothing the job reads reuses the run of its base on `main` (below) |
+| Lean build and audit | `lake exe cache get`, `lake build`, then `audit` of every domain on the revision under test and on its base. `ci/lean/audit_gate.py` fails on `forbidden_axioms`, `statement_mismatch` and `build_failed`, on any target that is `proved` on the base and is not `proved`, or no longer audited, now, on a solution that the diff from the base touches and that is not `proved` (below, "Solutions"), and on a result that the diff touches whose record says the audit checked it (status `verified`, `approved` or `accepted` at trust level `L1` or `L3`) and whose theorem is not `proved`. `sorry` passes otherwise: open targets are expected. A pull request that changes nothing the job reads reuses the run of its base on `main` (below) |
 
 The base is the target branch for a pull request and the previous commit
 for a push.
@@ -161,11 +161,18 @@ A paper can go from its Setup to its results on one branch,
 `paper/<domain>-<stamp>`, and reach `main` as one pull request. The branch
 is a small `main`. Every stage is made on a branch of its own, as it would
 be for a pull request of its own, and merged into the paper's branch by a
-merge commit whose message names the stage on a line of its own:
+merge commit, never by a fast-forward. The message of the merge names the
+stage on a line of its own, from the first column:
 
 ```
 LoopGT-Stage: <kind> <unit>
 ```
+
+By hand that is
+`git merge --no-ff <branch> -m "<subject>" -m "LoopGT-Stage: <kind> <unit>"`.
+Without `--no-ff` git fast-forwards, because the stage's branch starts at
+the paper's tip: no merge commit is made, the message is dropped, and the
+stage's commits count as the branch's own (below).
 
 `ci/gate/stages.py` reads such a pull request as the pull requests that its
 stages would have been, one after the other. Every check of the gate then
@@ -173,8 +180,8 @@ runs once per stage, from the commit the stage was merged into to the
 stage's last commit, with the rules that the stage would have got as a pull
 request. A check that reads files reads those of the stage's last commit,
 from a work tree of its own, so a later stage cannot change what an earlier
-one is judged by. No rule is weaker for a paper than for its stages
-delivered one by one.
+one is judged by. No rule of the gate is weaker for a paper than for its
+stages delivered one by one.
 
 A pull request is read this way only if it gets the owner's rules and its
 branch starts with `paper/`. In every other pull request a stage line names
@@ -183,19 +190,34 @@ nothing, and under the strict rules a commit that has one fails (below,
 
 | Kind | Unit | Holds | Rules |
 |---|---|---|---|
-| `setup` | `<d>` | the Setup, as `auto-setup` commits and seals it | the owner's, and only its paths |
+| `setup` | `<d>` | the Setup, as `auto-setup` commits and seals it | the owner's, and its shape |
 | `calibrate` | `<d>` | proofs of the Setup's targets, by a Prover | strict |
 | `survey` | `<d>` | the open questions, by a Researcher | strict |
-| `challenge` | `<d>@<question>` | a challenge, as `auto-challenge` commits and seals it | the owner's, and only its paths |
+| `challenge` | `<d>@<question>` | a challenge, as `auto-challenge` commits and seals it | the owner's, and its shape |
 | `research` | `<d>:<claim>` | a claim and its reviews, in rounds | strict |
 | `solve` | `<d>:<claim>` | one solution of a challenge | strict |
-| `seal` | one or more `<d>:<claim>` | the seals of claims or solutions, as `seal-claim` and `seal-solutions` commit them | the owner's, and only its paths |
-| `index` | none | the regenerated `results/README.md` | the owner's, and only its paths |
+| `seal` | one or more `<d>:<claim>` | the seals of claims or solutions, as `seal-claim` and `seal-solutions` commit them | the owner's, and its shape |
+| `index` | none | the regenerated `results/README.md` | the owner's, and its shape |
+| `manual` | none; words may follow | the owner's own work | the owner's |
 
-"Only its paths" means that a stage of a pipeline changes nothing but what
-its pipeline writes: the stage of a Setup, for example, its domain pack and
-Lean directory, `sealed.lock` and the index, but no open question, no
-challenge and no claim.
+The *shape* of a pipeline's stage is what its pipeline writes, and nothing
+else:
+
+*   Paths. The stage of a Setup changes its domain pack, the Lean
+    directory `LoopGT/Domains/<D>` of the layout whatever its manifest
+    says, `sealed.lock` and the index, but no open question, no challenge
+    and no claim. The stage of a challenge changes the challenge's files,
+    its review and the domain's record of runs, and the open questions only
+    if no register has its question yet, which is when `auto-challenge`
+    registers the hypothesis of a reduction. A stage of seals changes
+    `sealed.lock`, the index and the `result.json` of the claims it names.
+*   Seals. A stage adds no seal but that of a unit it names, a stage of
+    seals exactly those of the units it names, and no stage changes or
+    removes a seal that is there.
+
+A `manual` stage has no shape and no stage's rules check it: it is how the
+owner brings in a change of their own, on a branch merged like any stage.
+The report lists it.
 
 The pull request is read along the first parents of its head, the commits
 made on the paper's branch itself:
@@ -203,28 +225,51 @@ made on the paper's branch itself:
 *   A merge commit is a stage. Its message has one stage line. The stage's
     branch starts at the commit it is merged into, holds no merge commit
     and no commit with a stage line, and the merge adds nothing of its own.
-*   Any other commit gets the strict rules, unless its message has the line
-    `LoopGT-Stage: manual`. That is how the owner marks their own change,
-    which no stage's rules check; the report lists it.
+*   Any other commit gets the strict rules and names nothing: a stage line
+    in its message is a problem. This is also what becomes of a stage
+    whose branch reached the paper's branch without a merge commit, by a
+    fast-forward, a cherry-pick, a squash or a rebase that drops the
+    merges: its commits are then the branch's own, and strict.
 *   A merge commit without a stage line is refused, for example one that
     merges `main`. A paper's branch takes `main` by a rebase that keeps its
     merge commits (`git rebase --rebase-merges`).
 
-*Protected files* lists the stages with their rules and reports every
-breach of this form. Two checks stay with the pull request as a whole:
-`freeze check` and `status` read its last commit, and the index has to
-match the ledger there (below, "Results index"), not after every stage.
-`ci.yml` builds and audits the merge commit as for any pull request.
+*Protected files* lists the stages with their rules, each with its merge
+commit and the name of who committed it, and reports every breach of this
+form. Three checks read more than one stage at a time:
 
-What the stage line is worth. Only a commit on the paper's branch itself
-names a stage, so an agent that works on a stage's branch cannot give its
-own commits the owner's rules. Who commits on the branch itself is who
-pushes to the pull request, which is as far as the gate can see for any
-pull request of a maintainer (above). The hard signal that the bot's pull
-requests have, their author, does not reach inside a paper's pull request:
-its stages are strict because their line says so, and the owner wrote that
-line, by a pipeline or by hand. The owner reviews one pull request in place
-of several, and merges it at the commit they looked at
+*   `freeze check` and `status` read the last commit of the pull request,
+    as for any pull request. The ledger's rules for results are also
+    applied to the last commit of every stage, by the result review, so
+    that no stage writes a status that only a later stage earns, such as
+    `approved` on a claim that is sealed one stage later.
+*   The index has to match the ledger at the last commit, not after every
+    stage (below, "Results index").
+*   `ci.yml` builds and audits the merge commit as for any pull request,
+    against `main`. A paper's targets are not on `main`, so the audit's
+    rule that a proved target stays proved does not hold from one stage to
+    the next. What holds is the rule for checked results (above, `ci.yml`):
+    a claim that the paper marks `verified` or `approved` is `proved` at
+    the paper's last commit, and so is every solution. A target with no
+    checked result, such as one of the Setup's own, that one stage proved
+    and a later stage leaves at `sorry` is not caught (below, "What CI
+    does not check").
+
+What the stage line is worth. Only a merge commit on the paper's branch
+itself names a stage, so an agent that works on a stage's branch cannot
+give its own commits the owner's rules, as long as its branch arrives by a
+merge commit: a stage line or a merge commit inside it is then a problem.
+The gate cannot see who made a commit, though. If a stage's branch is
+fast-forwarded onto the paper's branch, its plain commits are strict, but a
+merge commit that an agent made on it reads as a stage. So the paper's
+branch advances only by `git merge --no-ff`, made by whoever owns it; the
+report names who each merge commit says committed it, which nothing
+checks; and who commits on the branch itself is who pushes to the pull
+request, which is as far as the gate can see for any pull request of a
+maintainer (above). The hard signal that the bot's pull requests have,
+their author, does not reach inside a paper's pull request: its stages are
+strict because their line says so. The owner reviews one pull request in
+place of several, and merges it at the commit they looked at
 (`gh pr merge --match-head-commit`).
 
 ## Outside contributions
@@ -308,8 +353,11 @@ owner approves.
 `AGENTS.md` asks for commit messages of one form: a subject of at most 72
 characters, then, after a blank line, at most two sentences.
 `ci/gate/commit_messages.py` checks every commit of a pull request, as a
-step of *Protected files*. It fails a pull request under the strict rules
-only for a subject of more than 72 characters. A second
+step of *Protected files*. In the pull request of a paper it checks the
+commits of each stage, and not the merge commits that name the stages,
+which are the owner's (above, "Stages of a paper"). Of this form it fails a
+pull request under the strict rules only for a subject of more than 72
+characters. A second
 line that is not blank and a body of more than two sentences are reported,
 never a failure, because the sentence count is a heuristic. Under the
 owner's rules everything is only reported.
@@ -330,13 +378,14 @@ owner's rules everything is only reported.
     `Refs`, `Bug` or `Cc`.
 
 Under the strict rules a commit also fails if its message has a
-`LoopGT-Stage` line. Such a line names a stage of a paper's pull request
-(above, "Stages of a paper"), and only the owner writes one, by a pipeline
-or by hand.
+`LoopGT-Stage` line, from the first column. Such a line names a stage of a
+paper's pull request (above, "Stages of a paper"), and only the owner
+writes one, in the merge commit of a stage.
 
 A failing pull request is fixed by rewording its commits and pushing the
 branch again; an agent's branch is delivered with `redeliver`
-(`docs/agents.md`).
+(`docs/agents.md`). On the branch of a paper the commits are reworded with
+`git rebase -i --rebase-merges`, which keeps its stages.
 
 ## Lean lint
 
@@ -604,11 +653,6 @@ owner's tools therefore write it: `seal-claim` in its seal commit, and
     says whether the row can be the pull request's own or comes from its
     base.
 
-In the pull request of a paper ("Stages of a paper"), rule 1 holds for
-every stage under the strict rules, and rule 2 for the pull request as a
-whole, at its last commit: a stage of kind `index` regenerates the file
-there if no seal has.
-
 A claim therefore reaches `main` without its row, and `main`'s index stays
 behind until `seal-claim` regenerates it. A maintainer's pull request
 opened in between is not blocked by that unless it changes `results/` or
@@ -617,6 +661,13 @@ check runs from `main`, so a pull request that changes the format of the
 index and regenerates it fails. Such a pull request leaves
 `results/README.md` as it is, and a second one regenerates it after the
 merge.
+
+The pull request of a paper ("Stages of a paper") is the exception to the
+first of these: it changes `results/`, so by rule 2 its claims reach `main`
+with their rows. There rule 1 holds for every stage under the strict rules,
+and rule 2 for the pull request as a whole, at its last commit. If no seal
+regenerated the index there, a stage of kind `index` does: the regenerated
+file on a branch of its own, merged with the line `LoopGT-Stage: index`.
 
 ## Branch rulesets
 
@@ -724,6 +775,16 @@ What each tier means for the mechanism above:
 *   **Workflow edits in a maintainer's pull request.** `ci.yml` runs the
     workflow file of the pull request. The owner reviews every change to
     `.github/`; `gate.yml` is immune because it always runs from `main`.
+*   **A proof that a later stage of the same paper breaks.** The audit
+    compares a pull request with `main`. In the pull request of a paper
+    (above, "Stages of a paper") a target that one stage proved and a
+    later stage leaves at `sorry` therefore passes, unless a result with
+    the status `verified`, `approved` or `accepted` names it, or it is a
+    solution's. This leaves the Setup's own targets, which a calibration
+    proved: whoever builds the paper audits them again at the end.
+*   **Who made a commit of a paper's branch.** A stage is strict or the
+    owner's by the line of its merge commit, and the gate cannot see who
+    wrote that commit (above, "Stages of a paper").
 *   **Duplicate check names.** A pull request that edits a workflow could
     add a job named like a required check. Under the strict rules it fails
     the gate, and the owner reviews every other one.

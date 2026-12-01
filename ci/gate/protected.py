@@ -306,9 +306,8 @@ def _cmd_changed(args: argparse.Namespace) -> int:
                 segment.head) if segment.rules.strict else []
             if inner:
                 problems.append(
-                    f'under the strict rules the stage "{segment.name}" may '
-                    f'not change protected paths. It changes: '
-                    f'{", ".join(inner)}')
+                    f'under the strict rules {segment.label} may not change '
+                    f'protected paths. It changes: {", ".join(inner)}')
     lines.extend(f'FAIL: {problem}' for problem in problems)
     report = '\n'.join(lines) + '\n'
     print(report, end='')

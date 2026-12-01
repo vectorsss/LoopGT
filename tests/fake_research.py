@@ -96,6 +96,7 @@ class ScriptedResearcher(ScriptedRound):
                  summary=None,
                  during_research=None,
                  namespaced=False,
+                 status='candidate',
                  **options):
         """Initializes the stand-in.
 
@@ -112,6 +113,7 @@ class ScriptedResearcher(ScriptedRound):
                 its commit.
             namespaced: Whether the claim's names are in its own namespace,
                 as the strict rules of the gate require.
+            status: The status that the Researcher gives its result.
             **options: See ``ScriptedRound``.
         """
         super().__init__(**options)
@@ -122,6 +124,7 @@ class ScriptedResearcher(ScriptedRound):
         self._summary = summary
         self._during_research = during_research
         self._namespaced = namespaced
+        self._status = status
 
     def research(self, cwd, run_id):
         if not self._commit:
@@ -134,6 +137,7 @@ class ScriptedResearcher(ScriptedRound):
             fake_repo.result_record(
                 None,
                 run_id if self._own_run else OLD_RESEARCH_RUN,
+                status=self._status,
                 namespaced=self._namespaced))
         if not (cwd / RESULT / 'sources.json').exists():
             fake_repo.write_sources(cwd / RESULT)
