@@ -123,7 +123,15 @@ class CodeownersTest(git_fixture.GitTestCase):
         _main(['--root', str(self.root), 'codeowners', '--owners', '@a'])
         path = self.root / protected.CODEOWNERS_PATH
         text = path.read_text()
-        self.assertTrue(protected.NOT_YET_OWNED)
+        # Without a path in transition the file has every line.
+        self.assertEqual(protected.NOT_YET_OWNED, ())
+        path.write_text(text.replace('/AGENTS.md', '/OTHER.md'))
+        self.assertIn('out of date', protected.check_codeowners(self.root)[0])
+        path.write_text(text)
+        patcher = mock.patch.object(protected, 'NOT_YET_OWNED',
+                                    ('loopgt/__init__.py',))
+        patcher.start()
+        self.addCleanup(patcher.stop)
         without = text
         for name in protected.NOT_YET_OWNED:
             self.assertIn(name, protected.FIXED)

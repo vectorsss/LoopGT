@@ -16,7 +16,8 @@ worse than no bound.
     `Claims/`.
 *   The domain's current `frontier.md`, `findings.md` and `questions.json`,
     if they exist.
-*   The results on `main` about this domain: in `results/<id>/`, the files
+*   The results about this domain on the branch you started from, `main`
+    or the branch of a paper: in `results/<id>/`, the files
     `result.json`, `summary.md`, `review.md` and `review_literature.md`.
 *   The notes in `notes/`, which are not committed and may be missing on this
     machine: `literature_*.md`, and `no_claim_*.md`, above all their section
@@ -61,7 +62,7 @@ Written by agents, not reviewed.
     citation.>
 *   **Upper bound.** <The best one in the literature, with its exact
     citation.>
-*   **Our claims.** <The claims on main that moved a bound, by result id,
+*   **Our claims.** <Our claims that moved a bound, by result id,
     from which value to which, with status, grade and review level; or
     "none".>
 *   **Beyond the Setup.** <The definitions or the model that a claim on the
@@ -94,7 +95,7 @@ Written by agents, not reviewed.
 *   If the answer to a question is not a number, give under the two bounds
     the strongest known result in each direction.
 *   If no bound is known, write "none known" and how you searched.
-*   A claim on `main` is one of our results, not literature: it stands under
+*   A claim of ours is one of our results, not literature: it stands under
     "Our claims" and not under the bounds.
 *   "Proposals" is a list for the owner. Only the owner decides whether a
     model or a definition is added, in a Setup of its own.
@@ -107,7 +108,7 @@ Written by agents, not reviewed.
 for good. For each question that the register has as `open` and your file
 no longer lists, set its `status` and say why, in the record of its id:
 
-*   `"answered"`, with `"answered_by"`: the id of the result on `main` that
+*   `"answered"`, with `"answered_by"`: the id of our result that
     answers it;
 *   `"known"`, with `"source"`: the citation that settles it, with a link:
     a DOI, an arXiv id or a web address;

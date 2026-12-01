@@ -112,6 +112,7 @@ person can hand an agent the link of one card and nothing else.
 | Core package and CLI | implemented, unit-tested |
 | Agent launcher and adapter table | implemented, unit-tested; Claude Code, Codex and Antigravity CLI through one table (`docs/agents.md`) |
 | Unattended pipelines (`auto-setup`, `auto-challenge`, `calibrate`, `auto-research`, `seal-claim`, `seal-solutions`) | implemented, unit-tested with scripted agents |
+| One paper, one pull request (`auto-paper`: every pipeline in order on one branch, read by the gate stage by stage) | implemented, unit-tested with scripted agents; not yet run on a real paper |
 | Challenges and solutions: open questions stated in Lean, and proofs or certificates for them, or reductions to conjectures, that machines alone check (`docs/domain_packs.md`) | units, scaffolds, gate rules, review and seals implemented; none drafted yet |
 | Bot identity (`docs/agents.md`) | unattended agents act on GitHub as a GitHub App, not as the owner: they push and open pull requests as the bot, and the gate applies the strict rules to them |
 | Demo domain checkers and fixtures | implemented, self-test passes |

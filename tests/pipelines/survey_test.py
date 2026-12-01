@@ -1,5 +1,6 @@
 """Tests for loopgt.pipelines.survey with a scripted Researcher."""
 
+import json
 import pathlib
 import shutil
 import unittest
@@ -381,6 +382,51 @@ class SurveyProblemsTest(_SurveyTestCase):
 
 
 @unittest.skipUnless(shutil.which('git'), 'git is not installed')
+class PaperSurveyTest(_SurveyTestCase):
+    """A survey that starts on the branch of a paper."""
+
+    def test_it_leaves_the_paper_and_returns_to_it(self):
+        self._git('switch', '-q', '-c', 'paper/toy-1201-0000')
+        agent = ScriptedSurveyor()
+        outcome = self._survey(agent, deliver=delivery.COMMIT)
+        self.assertEqual(outcome.problems, ())
+        self.assertEqual(self._git('branch', '--show-current'),
+                         'paper/toy-1201-0000')
+        self.assertEqual(
+            self._git('merge-base', 'paper/toy-1201-0000', outcome.branch),
+            self._git('rev-parse', 'paper/toy-1201-0000'))
+        self.assertEqual(
+            self._git('config', f'branch.{outcome.branch}.loopgt-home'),
+            'paper/toy-1201-0000')
+        self.assertIn(
+            'the results on paper/toy-1201-0000, the branch you '
+            'started from', agent.tasks[0])
+
+    def test_numbers_that_another_paper_gave_out_are_not_given_again(self):
+        # Another paper's branch registered a question with number 5.
+        self._git('switch', '-q', '-c', 'paper/other-1201-0000')
+        (self.root / 'domains/toy/questions.json').write_text(
+            json.dumps({
+                'taken': {
+                    'number': 5,
+                    'title': 'A question',
+                    'listed': '2026-12-01',
+                    'status': 'open'
+                }
+            }))
+        self._git('add', '-A')
+        self._git('commit', '-q', '-m', 'Register a question elsewhere')
+        self._git('switch', '-q', 'main')
+        outcome = self._survey(ScriptedSurveyor(), deliver=delivery.COMMIT)
+        register = questions.parse(
+            self._git('show', f'{outcome.branch}:{_REGISTER}'))
+        self.assertEqual(sorted(value['number'] for value in register.values()),
+                         [6, 7])
+        self.assertEqual(
+            pipeline.numbers_elsewhere(
+                delivery.Repository(self.root, fake_repo.git_runner)), 5)
+
+
 class SurveyRefusalTest(_SurveyTestCase):
     """Surveys that do not start."""
 

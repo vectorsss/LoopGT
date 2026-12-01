@@ -108,8 +108,7 @@ def require(root: pathlib.Path, repository: delivery.Repository, domain: str,
     unit = seal.parse_unit(f'{domain}:{revision.claim}')
     claim_review.require_draft(root, unit)
     rounds = claim_review.review_rounds(
-        repository, repository.merge_base(delivery.DEFAULT_BRANCH),
-        revision.claim)
+        repository, repository.merge_base(repository.home()), revision.claim)
     if len(rounds) >= claim_review.MAX_ROUNDS:
         raise pipeline.PipelineError(
             f'{unit.name} has had {len(rounds)} review rounds on this branch, '

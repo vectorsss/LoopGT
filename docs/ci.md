@@ -169,7 +169,8 @@ stage on a line of its own, from the first column:
 LoopGT-Stage: <kind> <unit>
 ```
 
-By hand that is
+`python -m loopgt auto-paper` builds such a branch from a source, stage by
+stage (`docs/agents.md`, "A whole paper"). By hand a stage is merged with
 `git merge --no-ff <branch> -m "<subject>" -m "LoopGT-Stage: <kind> <unit>"`.
 Without `--no-ff` git fast-forwards, because the stage's branch starts at
 the paper's tip: no merge commit is made, the message is dropped, and the
@@ -253,7 +254,8 @@ made on the paper's branch itself:
     merges: its commits are then the branch's own, and strict.
 *   A merge commit without a stage line is refused, for example one that
     merges `main`. A paper's branch takes `main` by a rebase that keeps its
-    merge commits (`git rebase --rebase-merges`).
+    merge commits (`git rebase --rebase-merges`), which `redeliver` and
+    `auto-paper` run (`docs/agents.md`, "Redelivering a branch").
 
 *Protected files* lists the stages with their rules, each with its merge
 commit and who that commit says made it, and reports every breach of this
@@ -296,7 +298,10 @@ the form:
 
 So the paper's branch advances only by `git merge --no-ff` of a branch,
 with a message that whoever owns the paper's branch wrote (`-m`), and
-never by a fast-forward or by the merge of a tag. The report names who each
+never by a fast-forward or by the merge of a tag. `auto-paper` merges only
+that way, refuses a stage's branch that does not start at the paper's tip
+or holds a merge commit or a stage line, and pushes only over the commit it
+pushed last. The report names who each
 merge commit says made it: its author, whom `git rebase --rebase-merges`
 keeps, and its committer if that is another name, which the rebase
 replaces by whoever rebased. Nothing checks either name. Who commits on the
@@ -379,7 +384,7 @@ Two layers protect them.
     paths takes two pull requests: the first changes the generator, whose
     check accepts the file both ways, and the second regenerates the file.
     Until then the gate protects a new fixed path, and `CODEOWNERS` does
-    not name it yet (now `loopgt/__init__.py`). Sealed files have no line
+    not name it yet (`protected.NOT_YET_OWNED`). Sealed files have no line
     of their own. A sealed file cannot change unless `sealed.lock` changes
     too, otherwise `freeze check` fails, and `sealed.lock` has a line.
 
@@ -846,8 +851,8 @@ What each tier means for the mechanism above:
     theorem of a result with the status `verified`, `approved` or
     `accepted`, or of a solution that gives a proof. This leaves the
     Setup's own targets, which a calibration proved, and the theorem of a
-    claim that is still a `candidate`: whoever builds the paper audits
-    them again at the end.
+    claim that is still a `candidate`: `auto-paper` audits them again at
+    the end, and whoever builds a paper by hand does the same.
 *   **Who made a commit of a paper's branch.** A stage is strict or the
     owner's by the line of its merge commit, and the gate cannot see who
     wrote that commit. A merge commit that an agent made reads as a stage

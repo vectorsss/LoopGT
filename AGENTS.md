@@ -115,6 +115,7 @@ python -m loopgt new-solution <question> ...               # scaffold a solution
 python -m loopgt backends                                  # list agent backends
 python -m loopgt run --role <role> ...                     # start a role in a new process
 python -m loopgt levels                                    # review level of each unit
+python -m loopgt auto-paper <d> --source <paper>           # one paper, one pull request
 python -m loopgt auto-setup <d> ...                        # unattended Setup review and seal
 python -m loopgt auto-challenge <d> <question>             # unattended challenge review and seal
 python -m loopgt calibrate [<d>...]                        # unattended calibration
@@ -126,7 +127,7 @@ python -m loopgt redeliver <branch>                        # rebase onto main, a
 python -m loopgt record-runs <unit> <run>...               # record runs made by hand
 ```
 
-The last nine start agents, seal, force-push or record runs, so the
+The last ten start agents, seal, force-push or record runs, so the
 operator runs them, never an agent from inside its run (`docs/agents.md`).
 
 Lean: run every `lake` command at the repository root, for example

@@ -15,6 +15,7 @@
 /lakefile.toml                               @vectorsss
 /lean-toolchain                              @vectorsss
 /lake-manifest.json                          @vectorsss
+/loopgt/__init__.py                          @vectorsss
 /loopgt/core/                                @vectorsss
 /registry/literature_axioms.json             @vectorsss
 /lean/LoopGT/Registry/                       @vectorsss

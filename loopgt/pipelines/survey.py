@@ -2,16 +2,18 @@
 
 ``auto-research <d> --survey`` starts one Researcher headless on a new
 ``agent/`` branch. It follows ``agents/prompts/survey.md``: from the
-literature, the results on ``main`` and the local notes it rewrites
+literature, the results on the home branch and the local notes it rewrites
 ``domains/<d>/frontier.md`` (``frontier``), and it commits that file. A
 question it drops it retires in the register of the questions,
 ``domains/<d>/questions.json`` (``questions``), which it commits too. It
 develops no claim and starts no Reviewer.
 
-The survey starts on ``main`` only, because its pull request holds nothing
-but those files and the record of the run. It creates its branch only after
-it has checked what can fail without the agent (``pipeline.check_start``),
-and deletes it again if the agent does not start. Afterwards the pipeline
+The survey starts on a home branch only, ``main`` or a paper's
+(``delivery``, "Home branches"), because its pull request, or its stage of
+a paper, holds nothing but those files and the record of the run. It
+creates its branch only after it has checked what can fail without the
+agent (``pipeline.check_start``), and deletes it again if the agent does
+not start. Afterwards the pipeline
 checks, from git and the files alone, that the agent's commits change the
 open questions and no other file, that nothing is left uncommitted, that the
 file has its form, and that the agent only retired questions in the
@@ -21,10 +23,10 @@ pipeline's own: the register gives each new question its number
 (``questions.update``), and the domain's record of runs,
 ``domains/<d>/runs.json``, adds the run (``unit_runs``).
 
-However the survey ends, HEAD returns to ``main``, unless the work tree has
-changes. A research round started on the survey's branch would add a claim
-to it, and the gate fails a claim whose pull request changes the file
-(``ci/gate/review_gate.py``).
+However the survey ends, HEAD returns to the home branch, unless the work
+tree has changes. A research round started on the survey's branch would add
+a claim to it, and the gate fails a claim whose pull request changes the
+file (``ci/gate/review_gate.py``).
 
 A run that made no commit is an error, never an interrupted round
 (``interruption``): a later run would resume it as a round of research.
@@ -91,14 +93,19 @@ class SurveyOutcome:
     delivered: delivery.Delivered = delivery.Delivered()
 
 
-def survey_task(domain: str) -> str:
-    """Returns the Researcher's task for a survey of one domain."""
+def survey_task(domain: str, home: str = delivery.DEFAULT_BRANCH) -> str:
+    """Returns the Researcher's task for a survey of one domain.
+
+    Args:
+        domain: The domain.
+        home: The branch the survey started from.
+    """
     file = frontier.path(domain)
     return '\n\n'.join([
         f'Domain: {domain}. This run is a survey: follow {PROMPT}, not '
         f'agents/prompts/research_loop.md. Rewrite {file} from the '
-        f'literature, the results on {delivery.DEFAULT_BRANCH} and the notes '
-        'in notes/. Develop no claim and start no Reviewer.',
+        f'literature, the results on {home}, the branch you started from, '
+        'and the notes in notes/. Develop no claim and start no Reviewer.',
         pipeline.UNATTENDED,
         f'Commit {file}, and {questions.path(domain)} if you retired a '
         'question, and no other file. Write the commit message as AGENTS.md '
@@ -191,7 +198,7 @@ def _summary(domain: str, run_id: str) -> str:
 
 def _require_commits(context: pipeline.Context, repository: delivery.Repository,
                      record: run_record.RunRecord, branch: str,
-                     commits: tuple[str, ...]) -> None:
+                     commits: tuple[str, ...], home: str) -> None:
     """Refuses a run that failed, was voided, left its branch or is empty.
 
     The branch is deleted if it has no commit and the work tree is clean.
@@ -203,7 +210,7 @@ def _require_commits(context: pipeline.Context, repository: delivery.Repository,
     left = repository.changed_paths()
     current = repository.branch()
     if (current == branch and not commits and not left and
-            repository.drop_empty_branch(branch, delivery.DEFAULT_BRANCH)):
+            repository.drop_empty_branch(branch, home)):
         context.log(f'deleted {branch}, which has no commit')
     pipeline.require_ok(record)
     where = f'{paths.RUNS_DIR}/{record.run_id}/'
@@ -218,7 +225,7 @@ def _require_commits(context: pipeline.Context, repository: delivery.Repository,
         raise pipeline.PipelineError(
             f'run {record.run_id} made no commit and left uncommitted changes '
             f'on {branch}: {", ".join(left)}. Discard them, switch to '
-            f'{delivery.DEFAULT_BRANCH} and run the survey again; see {where}')
+            f'{home} and run the survey again; see {where}')
     raise pipeline.PipelineError(
         f'run {record.run_id} made no commit; see notes/ and {where}')
 
@@ -234,7 +241,8 @@ def _register(context: pipeline.Context, repository: delivery.Repository,
         The new commit, if there is one.
     """
     day = datetime.datetime.now(datetime.timezone.utc).date()
-    if not questions.update(context.root, domain, day):
+    if not questions.update(context.root, domain, day,
+                            pipeline.numbers_elsewhere(repository)):
         return ()
     with pipeline.agent_delivery(context, repository) as committer:
         commit = committer.commit(
@@ -272,11 +280,12 @@ def _run(context: pipeline.Context, repository: delivery.Repository,
          domain: str, deliver: str, branch: str) -> SurveyOutcome:
     """Runs the Researcher on the survey's branch and delivers its commits."""
     base = repository.git('rev-parse', 'HEAD')
+    home = repository.branch()
     record = pipeline.run_role_on_branch(context, repository, branch,
                                          research.RESEARCHER_ROLE,
-                                         survey_task(domain))
+                                         survey_task(domain, home))
     commits = tuple(repository.commits_since(base))
-    _require_commits(context, repository, record, branch, commits)
+    _require_commits(context, repository, record, branch, commits, home)
     problems = tuple(_problems(context.root, repository, domain, base))
     delivered = delivery.Delivered()
     if not problems:
@@ -316,8 +325,8 @@ def survey(root: pathlib.Path,
         The outcome. With problems, nothing was delivered.
 
     Raises:
-        PipelineError: If the Setup is a draft, HEAD is not on ``main``, or
-            the run failed, was voided or made no commit.
+        PipelineError: If the Setup is a draft, HEAD is not on a home
+            branch, or the run failed, was voided or made no commit.
         domains.DomainError: If the domain does not exist.
         delivery.DeliveryError: If the work tree is not clean, or a git or
             gh command fails.
@@ -335,11 +344,12 @@ def survey(root: pathlib.Path,
             '(python -m loopgt levels)')
     pipeline.require_idle(root)
     repository = delivery.Repository(root, git_runner)
-    if repository.branch() != delivery.DEFAULT_BRANCH:
+    home = repository.branch()
+    if not delivery.is_home(home):
         raise pipeline.PipelineError(
-            f'a survey starts on {delivery.DEFAULT_BRANCH}, because its pull '
-            f'request holds nothing but the open questions of {domain}; '
-            f'switch to {delivery.DEFAULT_BRANCH} first')
+            f'a survey starts on {delivery.DEFAULT_BRANCH} or on the branch of '
+            'a paper, because its pull request holds nothing but the open '
+            f'questions of {domain}; switch to one of them first')
     context = pipeline.make_context(root,
                                     options.permission,
                                     options.allow_unlocked,
@@ -356,4 +366,4 @@ def survey(root: pathlib.Path,
         return _run(context, repository, domain, options.deliver, branch)
     finally:
         if repository.is_clean():
-            repository.git('switch', '-q', delivery.DEFAULT_BRANCH)
+            repository.git('switch', '-q', home)

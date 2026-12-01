@@ -11,11 +11,13 @@ results the branch touches, the ledger and the frozen files. All of that comes
 from files and run records, none from what an agent said, except the line with
 which a Researcher ends a round with no claim (below).
 
-On ``main`` the pipeline creates a new branch. On an ``agent/`` branch it
-continues there, so that a later run delivers the next round to the same
-pull request (``AGENTS.md``, Git). It creates the branch only after it has
-checked what can fail without the agents (``pipeline.check_start``, for both
-roles), and deletes it again if the Researcher does not start.
+On a home branch, ``main`` or a paper's (``delivery``, "Home branches"),
+the pipeline creates a new branch. On an ``agent/`` branch it continues
+there, so that a later run delivers the next round to the same pull request
+(``AGENTS.md``, Git). A round's work is what its branch adds to its home.
+It creates the branch only after it has checked what can fail without the
+agents (``pipeline.check_start``, for both roles), and deletes it again if
+the Researcher does not start.
 
 Rounds that wait for their review
 =================================
@@ -33,7 +35,7 @@ A round can end in a final outcome below ``SUBSTANTIVE``: the claim is
 approved but graded ``INCREMENTAL`` or ``KNOWN``, or its status is
 ``rejected``. Its pull request is then complete, and with
 ``candidates`` above 1 the pipeline goes on with a new candidate: back on
-``main``, on a new branch, which gets a pull request of its own. The new
+the home branch, on a new branch, which gets a pull request of its own. The new
 Researcher is told which candidates came before and where their reviews
 are. A round with no claim (below) goes on in the same way. The pipeline
 stops at the first round that is neither (a claim graded ``SUBSTANTIVE``,
@@ -459,7 +461,7 @@ def _round(
     resumed: interruption.Interruption | None = None
 ) -> research_outcome.ResearchOutcome:
     """Runs and delivers one round, or finishes one that did not end."""
-    base = repository.merge_base(delivery.DEFAULT_BRANCH)
+    base = repository.merge_base(repository.home())
     this = research_outcome.Round(
         context, repository, domain, options, number, repository.branch(),
         _round_branch(repository, domain, number, resumed), base,
@@ -517,7 +519,8 @@ def auto_research(
     environ: Mapping[str, str] | None = None,
     executor: runner.Executor = runner.run_subprocess,
     git_runner: delivery.Runner = delivery.run_subprocess,
-    log: pipeline.Log = pipeline.log_to_stderr
+    log: pipeline.Log = pipeline.log_to_stderr,
+    earlier: Sequence[research_outcome.ResearchOutcome] = ()
 ) -> tuple[research_outcome.ResearchOutcome, ...]:
     """Runs the research loop without a human: one round per candidate.
 
@@ -531,6 +534,10 @@ def auto_research(
         executor: Replaces the agent subprocess in tests.
         git_runner: Replaces git and gh in tests.
         log: Receives progress lines.
+        earlier: Candidates that an earlier invocation took to a final
+            outcome below ``SUBSTANTIVE`` or found no claim for, which the
+            Researcher of a new candidate is told about, as of those of
+            this invocation (``auto-paper`` runs one candidate at a time).
 
     Returns:
         One outcome per candidate, in order. There is more than one only
@@ -587,6 +594,7 @@ def auto_research(
                                     bot=options.bot,
                                     roles=(RESEARCHER_ROLE,
                                            claim_review.REVIEWER_ROLE))
+    home = repository.home()
     outcomes = []
     for number in range(1, options.candidates + 1):
         if outcomes:
@@ -594,12 +602,13 @@ def auto_research(
                 log('the work tree is not clean after the last round, so no '
                     'further candidate starts')
                 break
-            repository.git('switch', '-q', delivery.DEFAULT_BRANCH)
+            repository.git('switch', '-q', home)
             log(f'{domain}: candidate {number} of {options.candidates}')
         elif resumed:
             log(f'{domain}: continuing the round that run '
                 f'{resumed.runs[-1]} interrupted on {resumed.branch}')
-        outcome = _round(context, repository, domain, options, number, outcomes,
+        outcome = _round(context, repository, domain, options, number,
+                         [*earlier, *outcomes],
                          resumed if number == 1 else None)
         outcomes.append(outcome)
         log(f'{domain}: candidate {number}: {_describe(outcome)}')

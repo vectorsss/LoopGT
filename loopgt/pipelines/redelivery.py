@@ -1,4 +1,4 @@
-"""Redelivery: rebase an agent branch onto ``main`` and push it again.
+"""Redelivery: rebase a branch onto ``main`` and push it again.
 
 Two pull requests of one domain, developed in parallel, can each pass CI
 and still collide once the first is merged: the second needs a rebase onto
@@ -9,9 +9,11 @@ request opened by the bot must get its pushes from the bot (``delivery``,
 
 1.  It refuses to start inside an agent run (a rebase changes protected
     files, which voids the run), while another run is in progress, on a
-    work tree with changes, and on a branch that is not an ``agent/``
-    branch. With the bot, it also refuses if the branch's open pull request
-    was opened by another identity (``delivery.check_author``).
+    work tree with changes, and on a branch that is neither an ``agent/``
+    branch nor a paper's (``paper/``). With the bot, it also refuses if the
+    branch's open pull request was opened by another identity
+    (``delivery.check_author``), and it refuses a paper's branch, whose pull
+    request is the owner's.
 2.  It fetches ``main`` and the branch from ``origin``. A branch that is
     only behind ``origin/<branch>`` is fast-forwarded to it. Otherwise the
     branch must have every commit of ``origin/<branch>``, compared by
@@ -20,7 +22,14 @@ request opened by the bot must get its pushes from the bot (``delivery``,
 3.  A branch that already contains ``origin/main`` is taken as it is, for
     example after a rebase whose conflicts were resolved by hand.
     Otherwise it is rebased onto ``origin/main``; a conflict aborts the
-    rebase, leaves the branch as it was, and stops.
+    rebase, leaves the branch as it was, and stops. A paper's branch is
+    rebased with its merge commits, which name its stages
+    (``rebase_paper``). There a conflict in one of three files that many
+    stages and ``main`` change alike is resolved here: ``sealed.lock`` by
+    its units (a unit that both sides change differently stays a
+    conflict), the index of the results by regenerating it, and
+    ``lean/LoopGT.lean`` by keeping the imports of both sides. Any other
+    conflict stops as above.
 4.  It checks the frozen files, also against ``origin/main``, and audits
     every domain that the branch changes, or every domain if it changes
     Lean files that belong to none. It stops on the statuses CI fails on
@@ -56,6 +65,9 @@ from loopgt.pipelines import pipeline
 from loopgt.records import ledger
 
 UPSTREAM = f'{delivery.REMOTE}/{delivery.DEFAULT_BRANCH}'
+# The files whose conflicts a paper's rebase resolves (module docstring).
+RESOLVED = (freeze.SEAL_NAME, ledger.INDEX_PATH,
+            f'{paths.LEAN_DIR}/LoopGT.lean')
 _REJECTED = 'rejected'
 # Files outside lean/ whose change can alter any domain's audit.
 _LEAN_CONFIGURATION = frozenset(
@@ -155,6 +167,8 @@ def _rebase(repository: delivery.Repository) -> bool:
     upstream = repository.git('rev-parse', UPSTREAM)
     if repository.git('merge-base', UPSTREAM, 'HEAD') == upstream:
         return False
+    if repository.branch().startswith(delivery.PAPER_PREFIX):
+        return rebase_paper(repository, fetch=False)
     try:
         repository.git('rebase', '--quiet', UPSTREAM)
     except delivery.DeliveryError as error:
@@ -167,6 +181,141 @@ def _rebase(repository: delivery.Repository) -> bool:
             f'again, which takes the rebased branch as it is.\n{error}'
         ) from error
     return True
+
+
+def merge_seals(base: str, ours: str, theirs: str) -> str | None:
+    """Merges three versions of ``sealed.lock`` by unit.
+
+    Args:
+        base: The text of the common ancestor, '' if it had none.
+        ours: The text on the side being rebased onto.
+        theirs: The text of the commit being replayed.
+
+    Returns:
+        The merged text, as ``seal`` writes it, or None if a unit changed
+        differently on both sides, or a text cannot be read.
+    """
+    try:
+        units = [
+            json.loads(text)['units'] if text.strip() else {}
+            for text in (base, ours, theirs)
+        ]
+    except (ValueError, KeyError, TypeError):
+        return None
+    if not all(isinstance(found, dict) for found in units):
+        return None
+    before, merged, after = units[0], dict(units[1]), units[2]
+    for name in set(before) | set(after):
+        if before.get(name) == after.get(name):
+            continue  # Theirs left the unit as it was.
+        if merged.get(name) not in (before.get(name), after.get(name)):
+            return None
+        if name in after:
+            merged[name] = after[name]
+        else:
+            merged.pop(name, None)
+    return json.dumps({'units': merged}, indent=2, sort_keys=True) + '\n'
+
+
+def merge_imports(ours: str, theirs: str) -> str:
+    """Merges two versions of ``lean/LoopGT.lean``: ours, then the imports
+    that only theirs has."""
+    lines = ours.rstrip('\n').split('\n')
+    lines += [
+        line for line in theirs.rstrip('\n').split('\n')
+        if line.strip().startswith(('import ',
+                                    'public import ')) and line not in lines
+    ]
+    return '\n'.join(lines) + '\n'
+
+
+def _version(repository: delivery.Repository, stage: int, path: str) -> str:
+    """Returns one side of a conflicted file, '' if that side lacks it."""
+    try:
+        return repository.git('show', f':{stage}:{path}') + '\n'
+    except delivery.DeliveryError:
+        return ''
+
+
+def _resolve(repository: delivery.Repository, files: Sequence[str]) -> str:
+    """Resolves the conflicts of a paper's rebase that it can (module
+    docstring, step 3).
+
+    Returns:
+        '' if every file is resolved, else why not.
+    """
+    other = sorted(set(files) - set(RESOLVED))
+    if other:
+        return f'conflicts in {", ".join(other)}'
+    root = repository.root
+    for path in sorted(files, key=lambda name: name == ledger.INDEX_PATH):
+        if path == freeze.SEAL_NAME:
+            text = merge_seals(
+                *(_version(repository, stage, path) for stage in (1, 2, 3)))
+            if text is None:
+                return f'{path} changes one unit on both sides'
+        elif path == ledger.INDEX_PATH:
+            (root / path).write_text('', encoding='utf-8')
+            ledger.update_index(root)
+            text = (root / path).read_text(encoding='utf-8')
+        else:
+            text = merge_imports(_version(repository, 2, path),
+                                 _version(repository, 3, path))
+        (root / path).write_text(text, encoding='utf-8')
+        repository.git('add', '--', path)
+    return ''
+
+
+def rebase_paper(repository: delivery.Repository,
+                 log: pipeline.Log = pipeline.log_to_stderr,
+                 fetch: bool = True) -> bool:
+    """Rebases a paper's branch, at HEAD, onto ``origin/main``.
+
+    The rebase keeps the merge commits, which name the stages, and resolves
+    the conflicts that it can (module docstring, step 3).
+
+    Args:
+        repository: The work tree, on the paper's branch.
+        log: Receives a line per resolved conflict.
+        fetch: Fetch ``main`` from ``origin`` first.
+
+    Returns:
+        Whether a rebase took place: False if the branch contains
+        ``origin/main`` already.
+
+    Raises:
+        delivery.DeliveryError: If the rebase stops on a conflict that it
+            cannot resolve. It is aborted, so the branch is as before.
+    """
+    if fetch:
+        repository.git('fetch', '--quiet', delivery.REMOTE,
+                       delivery.DEFAULT_BRANCH)
+    upstream = repository.git('rev-parse', UPSTREAM)
+    if repository.git('merge-base', UPSTREAM, 'HEAD') == upstream:
+        return False
+    try:
+        repository.git('rebase', '--quiet', '--rebase-merges', UPSTREAM)
+        return True
+    except delivery.DeliveryError as error:
+        stopped = str(error)
+    while True:
+        files = repository.git('diff', '--name-only',
+                               '--diff-filter=U').splitlines()
+        why = _resolve(repository, files) if files else stopped
+        if why:
+            with contextlib.suppress(delivery.DeliveryError):
+                repository.git('rebase', '--abort')
+            raise delivery.DeliveryError(
+                f'the rebase onto {UPSTREAM} stopped ({why}), so it was '
+                'aborted and the branch is unchanged. Resolve it by hand '
+                f'(git rebase --rebase-merges {UPSTREAM}, fix the conflicts, '
+                'git rebase --continue), then run again')
+        log(f'resolved {", ".join(files)}')
+        try:
+            repository.git('-c', 'core.editor=true', 'rebase', '--continue')
+            return True
+        except delivery.DeliveryError as error:
+            stopped = str(error)
 
 
 def _record(root: pathlib.Path, result_id: str) -> dict:
@@ -287,11 +436,11 @@ def _require_startable(root: pathlib.Path, environ: Mapping[str, str],
     if branch and branch != repository.branch():
         repository.git('switch', '-q', branch)
     current = repository.branch()
-    if not current.startswith(delivery.AGENT_PREFIX):
+    if not current.startswith((delivery.AGENT_PREFIX, delivery.PAPER_PREFIX)):
         raise delivery.DeliveryError(
             f'"{current or "a detached HEAD"}" is not an '
             f'{delivery.AGENT_PREFIX} branch; redeliver takes agent branches '
-            'only')
+            f'and the branches of papers ({delivery.PAPER_PREFIX}) only')
     return current
 
 
@@ -349,7 +498,7 @@ def redeliver(root: pathlib.Path,
               build_runner: lean_audit.Runner = lean_audit.run_subprocess,
               git_runner: delivery.Runner = delivery.run_subprocess,
               log: pipeline.Log = pipeline.log_to_stderr) -> Redelivered:
-    """Rebases an agent branch onto ``main``, audits it and pushes it.
+    """Rebases a branch onto ``main``, audits it and pushes it.
 
     Args:
         root: Repository root.
@@ -371,7 +520,8 @@ def redeliver(root: pathlib.Path,
             fails or does not run. After a rebase, the branch stays
             rebased locally and nothing is pushed.
         delivery.DeliveryError: If the work tree is not clean, the branch is
-            not an agent branch or lacks commits of ``origin/<branch>``, the
+            neither an agent branch nor a paper's (with the bot, not a
+            paper's), lacks commits of ``origin/<branch>``, the
             rebase stops on a conflict, the pull request was opened by
             another identity, or a git or gh command fails, the push
             included.
@@ -380,6 +530,10 @@ def redeliver(root: pathlib.Path,
     environ = os.environ if environ is None else environ
     branch = _require_startable(root, environ,
                                 delivery.Repository(root, git_runner), branch)
+    if bot and branch.startswith(delivery.PAPER_PREFIX):
+        raise delivery.DeliveryError(
+            f'{branch} is the branch of a paper, whose pull request is the '
+            'owner\'s: redeliver it without --bot')
     identity = runner.load_bot(root, environ).login if bot else None
     with _acting(root, environ, bot,
                  delivery.Repository(root, git_runner)) as repository:

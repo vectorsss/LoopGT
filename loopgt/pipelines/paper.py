@@ -1,0 +1,947 @@
+"""``auto-paper``: one paper, one command, one pull request.
+
+``auto_paper`` takes a domain from its source to its results on one branch,
+``paper/<domain>-<stamp>``, which reaches ``main`` as one pull request. The
+branch is a small ``main``: every stage runs on a branch of its own that
+leaves the paper's tip, exactly as the stage's pipeline would run from
+``main``, and is merged into the paper's branch by a merge commit whose
+message names it (``ci/gate/stages.py``, ``docs/ci.md``, "Stages of a
+paper")::
+
+    LoopGT-Stage: <kind> <unit>
+
+The CI gate reads such a pull request stage by stage, each with the rules
+that the stage would have had as a pull request of its own.
+
+The stages, in order, each skipped when the repository already has what it
+makes:
+
+1.  ``setup``: ``auto-setup`` models, reviews and seals the Setup, on a
+    ``seal/`` branch. It needs ``--source`` unless the domain's Setup is
+    sealed or frozen already.
+2.  ``calibrate``: ``calibrate`` proves the Setup's own targets, on an
+    ``agent/`` branch. If a target stays open, the paper stops: a model that
+    cannot prove the known results of its source is not used, unless
+    ``allow_open_calibration``.
+3.  ``survey``: ``auto-research --survey`` lists the open questions, on an
+    ``agent/`` branch, if the domain has no ``frontier.md`` yet.
+4.  ``challenge``: ``auto-challenge`` states each open question in Lean and
+    seals it, one ``seal/`` branch and one stage per question. A challenge
+    that is not sealed in its rounds stays on its branch, and the paper
+    goes on.
+5.  ``research``: ``auto-research`` takes one candidate at a time to a final
+    verdict, round by round on its ``agent/`` branch. An approved claim
+    graded ``SUBSTANTIVE`` or ``INCREMENTAL`` is merged, and ``seal-claim``
+    seals it at once in a ``seal`` stage, so that the next candidate can
+    build on it. A claim graded ``KNOWN`` or ``rejected`` stays on its
+    branch, as does a round with no claim (the owner's policy,
+    ``docs/review_modes.md``); the next Researcher is told about them.
+6.  ``index``: the index of the results is regenerated if it differs, on a
+    ``seal/`` branch.
+
+A stage is merged only by ``git merge --no-ff`` of a branch that starts at
+the paper's tip and holds no merge commit and no commit with a stage line,
+so that what the gate reads as a stage is what the stage's pipeline made
+(``docs/ci.md``, "What CI does not check"). After each merge the checks of
+the gate run on the paper's branch, as a maintainer's pull request, if the
+work tree has them (``paper_record.Gate``); a stage that fails them is not
+merged.
+
+Where it stops, and how it goes on
+==================================
+
+The command decides the next stage from the repository, so running it again
+goes on where it stopped. It stops, with the paper's branch as it is, when
+the Setup is not sealed in its rounds, a calibration target stays open, a
+survey's commits have problems, a research round is interrupted, waits for
+its review or has problems, or the checks of a stage or of the end fail. A
+stage that stopped halfway leaves HEAD on its branch, and the same command,
+run there, continues it. What the command needs to remember between runs,
+the stage in progress, the candidates taken to an end and the branches left
+aside, is in ``runs/paper/<branch>.json``, which is not committed.
+
+Started on ``main`` it opens a new paper's branch, unless an unmerged one
+of the domain exists; started on a ``paper/`` branch it continues that
+paper.
+
+Delivery
+========
+
+With ``push`` the paper's branch is pushed after every stage, and with
+``pr`` a draft pull request is opened at the first push, whose description
+is the report of the paper (``paper_record.report``), renewed at every
+push. Before a push the command checks that ``origin`` still has the commit
+it pushed last, so it never overwrites a push that someone else made. At
+the end it brings in ``main`` if ``main`` moved
+(``redelivery.rebase_paper``), regenerates the index, runs the checks of
+the whole pull request and audits the domain once more, because a later
+stage can break a proof that only an earlier stage had (``docs/ci.md``,
+"What CI does not check"). Then it pushes, marks the
+pull request as ready and prints the command that merges it at the commit
+it pushed.
+
+The pull request is the owner's: a maintainer's pull request from a
+``paper/`` branch is what the gate reads by stages. ``bot`` makes the agents
+act as the bot, as in each pipeline, never the delivery.
+"""
+
+from collections.abc import Mapping, Sequence
+import dataclasses
+import pathlib
+
+from loopgt.core import domains
+from loopgt.core import freeze
+from loopgt.core import lean_audit
+from loopgt.core import paths
+from loopgt.core import seal
+from loopgt.launcher import runner
+from loopgt.pipelines import calibration
+from loopgt.pipelines import challenge
+from loopgt.pipelines import claim_review
+from loopgt.pipelines import delivery
+from loopgt.pipelines import paper_record
+from loopgt.pipelines import pipeline
+from loopgt.pipelines import redelivery
+from loopgt.pipelines import research
+from loopgt.pipelines import research_outcome
+from loopgt.pipelines import seal_claim
+from loopgt.pipelines import setup
+from loopgt.pipelines import stall
+from loopgt.pipelines import survey
+from loopgt.records import frontier
+from loopgt.records import ledger
+
+SETUP = 'setup'
+CALIBRATE = 'calibrate'
+SURVEY = 'survey'
+CHALLENGES = 'challenges'
+RESEARCH = 'research'
+# What ``until`` may name, in the order the stages run.
+UNTIL = (SETUP, CALIBRATE, SURVEY, CHALLENGES, RESEARCH)
+_FAILING = frozenset({
+    lean_audit.FORBIDDEN_AXIOMS,
+    lean_audit.STATEMENT_MISMATCH,
+    lean_audit.BUILD_FAILED,
+})
+_CHECKED = frozenset({'verified', 'approved', 'accepted'})
+
+
+@dataclasses.dataclass(frozen=True)
+class PaperOptions:
+    """Options of ``auto-paper``.
+
+    Attributes:
+        source: What to formalise, as ``auto-setup`` takes it; needed only
+            while the Setup is a draft.
+        until: The last stage to run, one of ``UNTIL``.
+        candidates: How many research candidates to take to a final
+            outcome; 0 runs no research.
+        challenges: How many open questions get a sealed challenge, all if
+            None.
+        allow_open_calibration: Go on when a calibration target stays open.
+        checkers: Ask the Modeler for certificate checkers and fixtures.
+        max_rounds: The round limit of the Setup and of each challenge.
+        skip_build: Seal without requiring the Lean modules to build.
+        permission: Permission level of every agent, or None for the
+            environment's.
+        allow_unlocked: Start runs even if ``freeze.check`` fails.
+        bot: The agents act on GitHub as the bot.
+        deliver: ``commit``, ``push`` or ``pr`` (module docstring).
+    """
+    source: str | None = None
+    until: str = RESEARCH
+    candidates: int = 1
+    challenges: int | None = None
+    allow_open_calibration: bool = False
+    checkers: bool = False
+    max_rounds: int = setup.DEFAULT_MAX_ROUNDS
+    skip_build: bool = False
+    permission: str | None = None
+    allow_unlocked: bool = False
+    bot: bool = False
+    deliver: str = delivery.COMMIT
+
+
+@dataclasses.dataclass(frozen=True)
+class PaperOutcome:
+    """What ``auto_paper`` left behind.
+
+    Attributes:
+        branch: The paper's branch.
+        complete: Whether every stage asked for is done and the checks of
+            the end passed.
+        stopped: Why the command stopped, or ''.
+        voided: Whether a run was voided, which stopped everything.
+        merged: The stages merged by this invocation, as their lines.
+        report: The report of the paper, in Markdown.
+        pull_request: The URL of the pull request, if there is one.
+        merge_command: The command that merges it, once it is complete.
+    """
+    branch: str
+    complete: bool
+    stopped: str
+    voided: bool
+    merged: tuple[str, ...]
+    report: str
+    pull_request: str | None = None
+    merge_command: str | None = None
+
+
+class _Stop(Exception):
+    """The paper stops here; the message says why."""
+
+
+@dataclasses.dataclass
+class _Paper:
+    """One invocation of ``auto_paper``."""
+    root: pathlib.Path
+    domain: str
+    options: PaperOptions
+    environ: Mapping[str, str] | None
+    executor: runner.Executor
+    build_runner: lean_audit.Runner
+    git_runner: delivery.Runner
+    gate: paper_record.Gate | None
+    log: pipeline.Log
+    repository: delivery.Repository
+    state: paper_record.State
+    merged: list[str] = dataclasses.field(default_factory=list)
+    voided: bool = False
+
+    @property
+    def branch(self) -> str:
+        """The paper's branch."""
+        return self.state.branch
+
+    def save(self) -> None:
+        """Writes the paper's state."""
+        paper_record.save_state(self.root, self.state)
+
+    def record_runs(self, line: str, run_ids: Sequence[str]) -> None:
+        """Notes the agent runs of a stage."""
+        if run_ids:
+            self.state.runs.setdefault(line, []).extend(run_ids)
+            self.save()
+
+    def resuming(self, line: str) -> str | None:
+        """Returns the branch of the stage in progress if it is ``line``'s
+        and HEAD is on it."""
+        found = self.state.in_progress
+        if (found and found.get('stage') == line and
+                self.repository.branch() == found.get('branch')):
+            return str(found['branch'])
+        return None
+
+    def side(self, line: str, name: str) -> str:
+        """Returns the ``seal/`` branch of a stage, which it creates at the
+        paper's tip unless HEAD is on it already."""
+        resumed = self.resuming(line)
+        if resumed:
+            return resumed
+        self.home()
+        branch = self.repository.free_name(
+            f'{delivery.SEAL_PREFIX}{delivery.slug(name)}-{delivery.stamp()}')
+        self.repository.switch_new(branch)
+        self.state.in_progress = {'branch': branch, 'stage': line}
+        self.save()
+        return branch
+
+    def home(self) -> None:
+        """Switches to the paper's branch."""
+        if self.repository.branch() != self.branch:
+            self.repository.git('switch', '-q', self.branch)
+
+    def leave(self, branch: str, why: str) -> None:
+        """Leaves a stage's branch aside and switches to the paper's."""
+        self.home()
+        self.state.left.append({'branch': branch, 'why': why})
+        if (self.state.in_progress and
+                self.state.in_progress.get('branch') == branch):
+            self.state.in_progress = None
+        self.save()
+        self.log(f'left {branch} aside: {why}')
+
+    def drop(self, branch: str) -> None:
+        """Deletes a stage's branch that holds nothing to merge."""
+        self.home()
+        if branch != self.branch:
+            self.repository.git('branch', '-q', '-D', branch)
+        self.state.in_progress = None
+        self.save()
+
+    def check_branch(self, side: str) -> list[str]:
+        """Returns the commits of a stage's branch, after checking its form.
+
+        Raises:
+            PipelineError: If it does not start at the paper's tip, or holds
+                a merge commit or a commit with a stage line.
+        """
+        git = self.repository.git
+        tip = git('rev-parse', self.branch)
+        if git('merge-base', tip, side) != tip:
+            raise pipeline.PipelineError(
+                f'{side} does not start at the tip of {self.branch}, so it is '
+                'not merged: a stage starts where the paper stands. Rebase it '
+                f'onto {self.branch} and run auto-paper again')
+        if git('rev-list', '--merges', f'{tip}..{side}'):
+            raise pipeline.PipelineError(
+                f'{side} holds a merge commit, which no stage may hold, so it '
+                'is not merged')
+        commits = git('rev-list', '--reverse', f'{tip}..{side}').split()
+        marked = [
+            commit for commit in commits
+            if paper_record.stage_lines(git('log', '-1', '--format=%B', commit))
+        ]
+        if marked:
+            raise pipeline.PipelineError(
+                f'the commit {marked[0][:12]} on {side} has a '
+                f'{paper_record.TRAILER} line, which only the merge of a stage '
+                'has, so it is not merged')
+        return commits
+
+    def merge(self, side: str, line: str, subject: str) -> None:
+        """Merges a stage's branch into the paper's, with its stage line.
+
+        A branch with nothing to merge is deleted, and no stage is merged.
+
+        Raises:
+            _Stop: If the checks of the gate fail on the merge; it is undone
+                and the stage's branch stays.
+        """
+        if not self.check_branch(side):
+            self.log(f'{side} has nothing to merge for the stage "{line}"')
+            self.drop(side)
+            return
+        self.home()
+        self.repository.git('merge', '--quiet', '--no-ff', '-m', subject, '-m',
+                            f'{paper_record.TRAILER}: {line}', side)
+        problems = self.check(paper_record.STAGE_MODULES)
+        if problems:
+            self.repository.git('reset', '--quiet', '--hard', 'HEAD^')
+            self.state.in_progress = {'branch': side, 'stage': line}
+            self.save()
+            raise _Stop(f'the stage "{line}" fails the checks of the gate, so '
+                        f'it was not merged and stays on {side}:\n  ' +
+                        '\n  '.join(problems))
+        self.repository.git('branch', '-q', '-D', side)
+        self.state.in_progress = None
+        self.merged.append(line)
+        self.save()
+        self.log(f'{self.branch}: merged the stage "{line}"')
+        self.publish()
+
+    def check(self, modules: Sequence[str]) -> list[str]:
+        """Runs checks of the gate on the paper's branch."""
+        if self.gate is None:
+            return []
+        base = self.repository.git('merge-base',
+                                   paper_record.upstream(self.repository),
+                                   self.branch)
+        head = self.repository.git('rev-parse', self.branch)
+        return self.gate(self.root, base, head, self.branch, modules)
+
+    def publish(self, ready: bool = False, stopped: str = '') -> str | None:
+        """Pushes the paper's branch and opens or renews its pull request,
+        as far as the delivery asks (module docstring).
+
+        Returns:
+            The URL of the pull request, if there is one.
+        """
+        level = self.options.deliver
+        if not delivery.at_least(level, delivery.PUSH):
+            return None
+        repository = self.repository
+        remote = repository.remote_head(self.branch)
+        if remote is not None and remote != self.state.pushed:
+            raise pipeline.PipelineError(
+                f'{delivery.REMOTE}/{self.branch} is at {remote[:12]}, not at '
+                'the commit this command pushed last '
+                f'({(self.state.pushed or "none")[:12]}): someone else pushed '
+                'to it. Look at it before you go on; nothing was pushed')
+        head = repository.git('rev-parse', self.branch)
+        if head != remote:
+            repository.git('push', '--quiet', '-u',
+                           f'--force-with-lease={self.branch}:{remote or ""}',
+                           delivery.REMOTE, self.branch)
+            self.state.pushed = head
+            self.save()
+        if not delivery.at_least(level, delivery.PR):
+            return None
+        body = paper_record.report(self.root, self.repository, self.state,
+                                   stopped)
+        if self.state.pull_request is None:
+            self.state.pull_request = repository.open_pull_request(
+                self.branch, f'Paper: {self.domain}', body, draft=True)
+            self.save()
+        else:
+            repository.edit_pull_request(self.branch, body)
+        if ready:
+            repository.mark_ready(self.branch)
+        return self.state.pull_request
+
+
+def _setup_stage(paper: _Paper) -> None:
+    """Stage 1 (module docstring)."""
+    name = paper.domain
+    if name in domains.list_names(paper.root) and seal.level(
+            paper.root, name) != seal.DRAFT:
+        return
+    source = paper.options.source or paper.state.source
+    if not source:
+        raise _Stop(f'the Setup of {name} is not sealed yet, so auto-paper '
+                    'needs --source: the paper or notes to formalise')
+    paper.state.source = source
+    line = f'{SETUP} {name}'
+    side = paper.side(line, f'{name}-setup')
+    options = paper.options
+    outcome = setup.auto_setup(paper.root,
+                               name,
+                               source,
+                               setup.SetupOptions(
+                                   max_rounds=options.max_rounds,
+                                   permission=options.permission,
+                                   skip_build=options.skip_build,
+                                   allow_unlocked=options.allow_unlocked,
+                                   deliver=delivery.COMMIT,
+                                   checkers=options.checkers,
+                                   bot=options.bot),
+                               environ=paper.environ,
+                               executor=paper.executor,
+                               build_runner=paper.build_runner,
+                               git_runner=paper.git_runner,
+                               log=paper.log)
+    paper.record_runs(line, outcome.run_ids)
+    if not outcome.sealed:
+        raise _Stop(
+            f'the Setup of {name} is not sealed after {outcome.rounds} '
+            f'round(s); its draft is on {side}, not committed. Run auto-paper '
+            'again on that branch to continue.\n\n' +
+            stall.render(name, outcome.review_rounds))
+    paper.merge(side, line, f'Merge the Setup of {name}')
+
+
+def _calibrate_stage(paper: _Paper) -> None:
+    """Stage 2 (module docstring).
+
+    A calibration that left targets open stays on its branch. With
+    ``allow_open_calibration`` the next run merges that branch as it is;
+    otherwise it tries again on a new branch, because the gate takes a
+    model's record of runs in the last commit of a stage only.
+    """
+    name = paper.domain
+    line = f'{CALIBRATE} {name}'
+    if line in paper_record.merged_stages(paper.repository, paper.branch):
+        return
+    options = paper.options
+    found = paper.state.in_progress or {}
+    if found.get('stage') == line:
+        if options.allow_open_calibration:
+            paper.merge(found['branch'], line,
+                        f'Merge the calibration of {name}')
+            _record_proved(paper)
+            return
+        paper.leave(
+            found['branch'], 'a calibration that left targets open; a new '
+            'one started from the tip of the paper')
+    outcome = calibration.calibrate(paper.root, [name],
+                                    calibration.CalibrateOptions(
+                                        permission=options.permission,
+                                        allow_unlocked=options.allow_unlocked,
+                                        deliver=delivery.COMMIT,
+                                        bot=options.bot),
+                                    environ=paper.environ,
+                                    executor=paper.executor,
+                                    build_runner=paper.build_runner,
+                                    git_runner=paper.git_runner,
+                                    log=paper.log)
+    paper.record_runs(line, outcome.run_ids)
+    if outcome.voided:
+        paper.voided = True
+        raise _Stop('a calibration run was voided, so nothing is merged; see '
+                    f'{paths.RUNS_DIR}/{calibration.REPORT_NAME}')
+    side = paper.repository.branch()
+    commits = [] if side == paper.branch else paper.check_branch(side)
+    if side != paper.branch and not commits:
+        paper.drop(side)
+    if outcome.proved < outcome.total and not options.allow_open_calibration:
+        if commits:
+            paper.state.in_progress = {'branch': side, 'stage': line}
+            paper.save()
+            paper.home()
+        raise _Stop(
+            f'{outcome.proved} of {outcome.total} targets of the Setup of '
+            f'{name} are proved. A model that cannot prove the known results '
+            'of its source is not used: run auto-paper again to try again, '
+            'or with --allow-open-calibration to go on without them' +
+            (f' (it merges {side} as it is)' if commits else '') +
+            f'. Report: {paths.RUNS_DIR}/{calibration.REPORT_NAME}')
+    if commits:
+        paper.merge(side, line, f'Merge the calibration of {name}')
+    _record_proved(paper)
+
+
+def _record_proved(paper: _Paper) -> None:
+    """Keeps the Setup's targets that the audit proves after calibration."""
+    paper.state.proved = sorted(
+        pipeline.proved_targets(paper.root, paper.domain, paper.build_runner))
+    paper.save()
+
+
+def _survey_stage(paper: _Paper) -> None:
+    """Stage 3 (module docstring)."""
+    name = paper.domain
+    if (paper.root / frontier.path(name)).is_file():
+        return
+    line = f'{SURVEY} {name}'
+    options = paper.options
+    outcome = survey.survey(paper.root,
+                            name,
+                            survey.SurveyOptions(
+                                permission=options.permission,
+                                allow_unlocked=options.allow_unlocked,
+                                deliver=delivery.COMMIT,
+                                bot=options.bot),
+                            environ=paper.environ,
+                            executor=paper.executor,
+                            git_runner=paper.git_runner,
+                            log=paper.log)
+    paper.record_runs(line, [outcome.run_id])
+    if outcome.problems:
+        paper.leave(outcome.branch,
+                    'the survey has problems: ' + '; '.join(outcome.problems))
+        raise _Stop(f'the survey of {name} on {outcome.branch} has problems, '
+                    'so it was not merged:\n  ' + '\n  '.join(outcome.problems))
+    paper.merge(outcome.branch, line, f'Merge the survey of {name}')
+
+
+def _challenge_stage(paper: _Paper) -> None:
+    """Stage 4 (module docstring)."""
+    name = paper.domain
+    listed = paper_record.open_questions(paper.root, name)
+    sealed = [
+        question for question in listed
+        if seal.level(paper.root, f'{name}@{question}') != seal.DRAFT
+    ]
+    options = paper.options
+    for question in listed:
+        if question in sealed or question in paper.state.skipped:
+            continue
+        if options.challenges is not None and len(sealed) >= options.challenges:
+            break
+        line = f'challenge {name}@{question}'
+        side = paper.side(line, f'{name}-{question}')
+        outcome = challenge.auto_challenge(
+            paper.root,
+            name,
+            question,
+            challenge.ChallengeOptions(max_rounds=options.max_rounds,
+                                       permission=options.permission,
+                                       skip_build=options.skip_build,
+                                       allow_unlocked=options.allow_unlocked,
+                                       deliver=delivery.COMMIT,
+                                       bot=options.bot),
+            environ=paper.environ,
+            executor=paper.executor,
+            build_runner=paper.build_runner,
+            git_runner=paper.git_runner,
+            log=paper.log)
+        paper.record_runs(line, outcome.run_ids)
+        if outcome.sealed:
+            paper.merge(side, line, f'Merge the challenge {question}')
+            sealed.append(question)
+            continue
+        paper.repository.commit(
+            f'Keep the draft of the challenge {question}\n\nIt was not sealed '
+            'in its rounds; auto-paper leaves it on this branch.', ['.'])
+        paper.state.skipped.append(question)
+        paper.leave(
+            side, f'the challenge {name}@{question} is not sealed after '
+            f'{outcome.rounds} round(s): {outcome.last_objection}')
+
+
+def _candidate(outcome: research_outcome.ResearchOutcome) -> dict:
+    """What the state keeps of a candidate taken to an end."""
+    return {
+        'run_id': outcome.run_id,
+        'branch': outcome.branch,
+        'verdicts': dict(outcome.verdicts),
+        'grades': dict(outcome.grades),
+        'statuses': dict(outcome.statuses),
+        'no_claim': outcome.no_claim,
+        'merged': False,
+        'status': None,
+        'negative_example': None,
+    }
+
+
+def _earlier(
+        state: paper_record.State) -> list[research_outcome.ResearchOutcome]:
+    """The candidates that the next Researcher is told about: those that
+    stayed aside (``research.researcher_task``)."""
+    return [
+        research_outcome.ResearchOutcome(run_id=entry['run_id'],
+                                         branch=entry['branch'],
+                                         commits=(),
+                                         verdicts=entry['verdicts'],
+                                         grades=entry['grades'],
+                                         statuses=entry['statuses'],
+                                         problems=(),
+                                         next_steps=(),
+                                         no_claim=entry['no_claim'])
+        for entry in state.candidates
+        if not entry['merged']
+    ]
+
+
+def _under_review(outcome: research_outcome.ResearchOutcome) -> bool:
+    """Whether a round's claim goes to another round on its branch."""
+    if (outcome.interrupted or outcome.waiting or outcome.problems or
+            outcome.no_claim or len(outcome.verdicts) != 1):
+        return False
+    ((result_id, verdict),) = outcome.verdicts.items()
+    return (verdict != seal.APPROVE and
+            outcome.statuses.get(result_id) != claim_review.REJECTED)
+
+
+def _research_round(paper: _Paper) -> research_outcome.ResearchOutcome:
+    """Runs research rounds on one candidate until it has a final outcome,
+    or the round stops."""
+    options = paper.options
+    line = f'{RESEARCH} {paper.domain}'
+    while True:
+        outcomes = research.auto_research(
+            paper.root,
+            paper.domain,
+            research_outcome.ResearchOptions(
+                permission=options.permission,
+                allow_unlocked=options.allow_unlocked,
+                deliver=delivery.COMMIT,
+                candidates=1,
+                bot=options.bot),
+            environ=paper.environ,
+            executor=paper.executor,
+            git_runner=paper.git_runner,
+            log=paper.log,
+            earlier=_earlier(paper.state))
+        outcome = outcomes[-1]
+        paper.record_runs(
+            line, [run for run in (outcome.run_id, outcome.review_run) if run])
+        if not _under_review(outcome):
+            return outcome
+        paper.state.in_progress = {'branch': outcome.branch, 'stage': line}
+        paper.save()
+
+
+def _seal_stage(paper: _Paper, claim: str) -> seal_claim.SealClaimOutcome:
+    """Seals a merged claim in a stage of its own."""
+    line = f'seal {paper.domain}:{claim}'
+    side = paper.side(line, claim)
+    outcome = seal_claim.seal_claim(paper.root,
+                                    claim,
+                                    delivery.COMMIT,
+                                    build_runner=paper.build_runner,
+                                    git_runner=paper.git_runner,
+                                    log=paper.log)
+    paper.merge(side, line, f'Merge the seal of {claim}')
+    return outcome
+
+
+def _seal_merged(paper: _Paper, claim: str) -> None:
+    """Seals a merged claim and notes how its seal ended."""
+    sealed = _seal_stage(paper, claim)
+    for entry in paper.state.candidates:
+        if claim in entry['verdicts']:
+            entry['status'] = sealed.status
+            if not sealed.holds:
+                entry['why'] = sealed.reason
+    paper.save()
+
+
+def _research_stage(paper: _Paper) -> None:
+    """Stage 5 (module docstring)."""
+    name = paper.domain
+    line = f'{RESEARCH} {name}'
+    found = paper.state.in_progress or {}
+    if str(found.get('stage', '')).startswith(f'seal {name}:'):
+        # A claim was merged, and its seal stopped halfway.
+        _seal_merged(paper, found['stage'].split(':', 1)[1])
+    while len(paper.state.candidates) < paper.options.candidates:
+        found = paper.state.in_progress
+        if found and found.get('stage') != line:
+            paper.state.in_progress = None
+        number = len(paper.state.candidates) + 1
+        paper.log(f'{name}: research candidate {number} of '
+                  f'{paper.options.candidates}')
+        outcome = _research_round(paper)
+        if outcome.interrupted or outcome.waiting:
+            paper.state.in_progress = {'branch': outcome.branch, 'stage': line}
+            paper.save()
+            raise _Stop(
+                f'the research round on {outcome.branch} did not end: ' +
+                ' '.join(outcome.next_steps) +
+                ' Run auto-paper again on that branch to continue it.')
+        if outcome.problems or len(outcome.verdicts) > 1:
+            problems = outcome.problems or (
+                'the round touches more than one result: ' +
+                ', '.join(outcome.verdicts),)
+            paper.leave(
+                outcome.branch,
+                'the research round has problems: ' + '; '.join(problems))
+            raise _Stop(f'the research round on {outcome.branch} has '
+                        'problems, so it was not merged:\n  ' +
+                        '\n  '.join(problems))
+        entry = _candidate(outcome)
+        paper.state.candidates.append(entry)
+        paper.state.in_progress = None
+        paper.save()
+        if outcome.no_claim:
+            paper.home()
+            continue
+        ((claim, verdict),) = outcome.verdicts.items()
+        grade = outcome.grades.get(claim)
+        if verdict == seal.APPROVE and grade in (ledger.SUBSTANTIVE,
+                                                 ledger.INCREMENTAL):
+            paper.merge(outcome.branch, f'{RESEARCH} {name}:{claim}',
+                        f'Merge the claim {claim}')
+            entry['merged'] = True
+            paper.save()
+            _seal_merged(paper, claim)
+            continue
+        if grade == ledger.KNOWN:
+            entry['negative_example'] = outcome.negative_examples.get(claim)
+            why = (f'{claim} is approved and graded KNOWN, so it is not merged '
+                   '(docs/review_modes.md)')
+        else:
+            why = f'{claim} is rejected'
+        paper.leave(outcome.branch, why)
+
+
+def _index_stage(paper: _Paper) -> None:
+    """Stage 6 (module docstring)."""
+    if not ledger.index_diff(paper.root):
+        return
+    line = 'index'
+    side = paper.side(line, f'{paper.domain}-index')
+    if ledger.update_index(paper.root):
+        paper.repository.commit(
+            'Regenerate the index of the results\n\nThe paper\'s stages '
+            'changed rows of the index.', [ledger.INDEX_PATH])
+    if paper.check_branch(side):
+        paper.merge(side, line, 'Merge the regenerated index')
+    else:
+        paper.drop(side)
+
+
+def _final_audit(paper: _Paper) -> tuple[dict[str, str], list[str]]:
+    """Audits the domain once more (module docstring).
+
+    Returns:
+        The status of each target, and one message per problem.
+    """
+    try:
+        results = lean_audit.audit(paper.root,
+                                   domains.load(paper.root, paper.domain),
+                                   runner=paper.build_runner)
+    except (lean_audit.FrozenFilesChangedError,
+            lean_audit.LeanNotFoundError) as error:
+        return {}, [f'the audit did not run: {error}']
+    statuses = {result.theorem: result.status for result in results}
+    problems = [
+        f'{theorem or "(build)"}: {status}'
+        for theorem, status in sorted(statuses.items())
+        if status in _FAILING
+    ]
+    problems += [
+        f'{theorem} was proved after the calibration and is now '
+        f'{statuses.get(theorem, "not audited")}'
+        for theorem in paper.state.proved
+        if statuses.get(theorem) != lean_audit.PROVED
+    ]
+    loaded = domains.load(paper.root, paper.domain)
+    for entry in paper.state.candidates:
+        for claim in entry['verdicts']:
+            record = research_outcome.read_record(paper.root, claim)
+            if not entry['merged'] or record.get('status') not in _CHECKED:
+                continue
+            problems += [
+                f'{target.theorem}: the result {claim} is {record["status"]}, '
+                f'but its theorem is {statuses.get(target.theorem)}'
+                for target in loaded.targets
+                if target.unit == f'{paper.domain}:{claim}' and
+                statuses.get(target.theorem) != lean_audit.PROVED
+            ]
+    return statuses, problems
+
+
+def _finish(paper: _Paper) -> list[str]:
+    """The end of a paper (module docstring). Returns its problems."""
+    if delivery.at_least(paper.options.deliver, delivery.PUSH):
+        if redelivery.rebase_paper(paper.repository, paper.log):
+            paper.log(f'{paper.branch}: brought in {redelivery.UPSTREAM}')
+    _index_stage(paper)
+    problems = [
+        f'the gate: {problem}'
+        for problem in paper.check(paper_record.GATE_MODULES)
+    ]
+    problems += [
+        f'frozen files: {problem}' for problem in freeze.check(paper.root)
+    ]
+    problems += [
+        f'status: {problem}' for problem in paper_record.status(paper.root)
+    ]
+    _, audit = _final_audit(paper)
+    problems += [f'the audit: {problem}' for problem in audit]
+    return problems
+
+
+def _enter(repository: delivery.Repository, root: pathlib.Path,
+           domain: str) -> paper_record.State:
+    """Finds or opens the paper's branch (module docstring).
+
+    Raises:
+        PipelineError: If HEAD is somewhere a paper cannot start or go on.
+    """
+    current = repository.branch()
+    if current == delivery.DEFAULT_BRANCH:
+        if not repository.is_clean():
+            raise delivery.DeliveryError(
+                'the work tree has uncommitted changes; commit or stash them '
+                'first')
+        open_papers = repository.git(
+            'branch', '--list', '--no-merged', delivery.DEFAULT_BRANCH,
+            '--format=%(refname:short)',
+            f'{delivery.PAPER_PREFIX}{delivery.slug(domain)}-*').split()
+        if open_papers:
+            raise pipeline.PipelineError(
+                f'the paper of {domain} on {open_papers[0]} is not merged: '
+                f'switch to it to go on (git switch {open_papers[0]}), or '
+                'delete it to start again')
+        branch = repository.free_name(f'{delivery.PAPER_PREFIX}'
+                                      f'{delivery.slug(domain)}-'
+                                      f'{delivery.stamp()}')
+        repository.git('switch', '-q', '-c', branch)
+        state = paper_record.State(branch, domain)
+        paper_record.save_state(root, state)
+        return state
+    if current.startswith(delivery.PAPER_PREFIX):
+        if not repository.is_clean():
+            raise delivery.DeliveryError(
+                'the work tree has uncommitted changes; commit or stash them '
+                'first')
+        return paper_record.load_state(root, current, domain)
+    home = repository.home(current)
+    if not home.startswith(delivery.PAPER_PREFIX):
+        raise pipeline.PipelineError(
+            f'HEAD is on "{current or "a detached commit"}". auto-paper '
+            f'starts on {delivery.DEFAULT_BRANCH}, goes on on a '
+            f'{delivery.PAPER_PREFIX} branch, and continues a stage on its own '
+            'branch')
+    state = paper_record.load_state(root, home, domain)
+    found = state.in_progress or {}
+    if found.get('branch') != current:
+        raise pipeline.PipelineError(
+            f'HEAD is on {current}, a branch of the paper {home} on which no '
+            f'stage is in progress; switch to {home}')
+    return state
+
+
+def merge_command(url: str, head: str) -> str:
+    """Returns the command that merges a pull request at a commit."""
+    number = url.rstrip('/').rsplit('/', 1)[-1]
+    return (f'gh pr merge {number} --merge --admin --match-head-commit '
+            f'{head}')
+
+
+def auto_paper(root: pathlib.Path,
+               domain: str,
+               options: PaperOptions = PaperOptions(),
+               environ: Mapping[str, str] | None = None,
+               executor: runner.Executor = runner.run_subprocess,
+               build_runner: lean_audit.Runner = lean_audit.run_subprocess,
+               git_runner: delivery.Runner = delivery.run_subprocess,
+               gate: paper_record.Gate | None = paper_record.run_gate,
+               log: pipeline.Log = pipeline.log_to_stderr) -> PaperOutcome:
+    """Takes a domain from its source to its results on one branch.
+
+    Args:
+        root: Repository root.
+        domain: The domain of the paper.
+        options: What to run and how to deliver it.
+        environ: Environment with the ``LOOPGT_*`` settings. Defaults to
+            ``os.environ``.
+        executor: Replaces the agent subprocess in tests.
+        build_runner: Replaces Lean in tests.
+        git_runner: Replaces git and gh in tests.
+        gate: Runs checks of the gate on the paper's branch, or None to run
+            none.
+        log: Receives progress lines.
+
+    Returns:
+        The outcome. A paper that stopped is not complete, and running the
+        command again goes on (module docstring).
+
+    Raises:
+        PipelineError: If the domain's name is not valid, the options do not
+            fit, HEAD is where a paper cannot start or go on, a pipeline
+            fails, or ``origin`` has a push that this command did not make.
+        delivery.DeliveryError: If the work tree has changes, or a git or gh
+            command fails.
+    """
+    _check_options(domain, options)
+    pipeline.require_idle(root)
+    repository = delivery.Repository(root, git_runner)
+    paper = _Paper(root, domain, options, environ, executor, build_runner,
+                   git_runner, gate, log, repository,
+                   _enter(repository, root, domain))
+    if options.source:
+        paper.state.source = options.source
+        paper.save()
+    log(f'{domain}: the paper on {paper.branch}')
+    stopped = _run(paper)
+    head = repository.git('rev-parse', paper.branch)
+    url = paper.publish(ready=not stopped, stopped=stopped)
+    return PaperOutcome(
+        branch=paper.branch,
+        complete=not stopped,
+        stopped=stopped,
+        voided=paper.voided,
+        merged=tuple(paper.merged),
+        report=paper_record.report(root, repository, paper.state, stopped),
+        pull_request=url,
+        merge_command=merge_command(url, head) if url and not stopped else None)
+
+
+def _check_options(domain: str, options: PaperOptions) -> None:
+    """Refuses a domain name or options that do not fit."""
+    if not domains.is_valid_name(domain):
+        raise pipeline.PipelineError(f'"{domain}" is not a valid domain name')
+    if options.until not in UNTIL:
+        raise pipeline.PipelineError(
+            f'--until is one of {", ".join(UNTIL)}, not "{options.until}"')
+    if options.candidates < 0 or (options.challenges is not None and
+                                  options.challenges < 0):
+        raise pipeline.PipelineError(
+            'candidates and challenges are numbers from 0')
+    if not delivery.at_least(options.deliver, delivery.COMMIT):
+        raise pipeline.PipelineError(
+            'a paper commits every stage: deliver is commit, push or pr')
+
+
+def _run(paper: _Paper) -> str:
+    """Runs the stages asked for, then the end. Returns why it stopped, or
+    ''."""
+    stages = (_setup_stage, _calibrate_stage, _survey_stage, _challenge_stage,
+              _research_stage)
+    try:
+        for stage, name in zip(stages, UNTIL):
+            stage(paper)
+            if name == paper.options.until:
+                break
+        problems = _finish(paper)
+        if problems:
+            raise _Stop('the checks of the end fail:\n  ' +
+                        '\n  '.join(problems))
+    except _Stop as stop:
+        paper.log(f'{paper.domain}: stopped: {stop}')
+        return str(stop)
+    return ''
