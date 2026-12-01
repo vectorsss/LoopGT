@@ -57,8 +57,13 @@ See `docs/agents.md` for backends, models and endpoints.
     in Lean. A claimed better bound needs `Tighter`. A claim about a worst
     case over a family is stated with `Exceeds`, `ExceedsInLimit` or
     `NeverExceeds`, and a better bound on it with `RaisesLowerBound`,
-    `RaisesLowerBoundInLimit` or `LowersUpperBound`. A refutation is the
-    negation of a statement. A statement the Core cannot express may be
+    `RaisesLowerBoundInLimit` or `LowersUpperBound`. A claim that uses
+    `Holds`, `Bounded`, `Weaker`, `NeverExceeds` or `LowersUpperBound`,
+    which hold vacuously where no valid instance satisfies the condition,
+    states `Witness F cond` beside it as a conjunct, for the same family and
+    condition: `Witness F cond ∧ Bounded F cond quantity bound`. The audit
+    reports it as `vacuous` otherwise. A refutation is the negation of a
+    statement. A statement the Core cannot express may be
     stated directly if every definition it uses is frozen and a human signs
     it off. Report such cases: they show what the Core lacks.
 3.  Every result carries a trust level (`docs/trust_levels.md`) and a

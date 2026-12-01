@@ -26,6 +26,13 @@ def _check(theorem: str, statement: str, *imports: str) -> list[str]:
     ]
 
 
+def _check_claim(theorem: str, statement: str, *imports: str) -> list[str]:
+    """The command that checks a claim, whose statement may not hold
+    vacuously."""
+    command = _check(theorem, statement, *imports)
+    return command[:5] + [lean_audit.CLAIM_FLAG] + command[5:]
+
+
 def _mismatch(reason: str) -> str:
     return lean_audit.REPORT_PREFIX + json.dumps({
         'status': 'mismatch',
@@ -366,8 +373,8 @@ class ClaimAuditTest(_ToyDomainTestCase):
                                   ['lake', 'build', _PROOF_MODULE]])
         self.assertEqual(fake.checks, [
             _check(_THEOREM, _STATEMENT, 'LoopGT.Domains.Toy'),
-            _check(_CLAIM_THEOREM, _CLAIM_STATEMENT, _CLAIM_MODULE,
-                   _PROOF_MODULE)
+            _check_claim(_CLAIM_THEOREM, _CLAIM_STATEMENT, _CLAIM_MODULE,
+                         _PROOF_MODULE)
         ])
 
     def test_failed_claim_build_fails_that_claim_alone(self):
@@ -390,8 +397,48 @@ class ClaimAuditTest(_ToyDomainTestCase):
         self.assertNotIn(['lake', 'build', _PROOF_MODULE], fake.commands)
         self.assertEqual(
             fake.checks[1],
-            _check(_CLAIM_THEOREM, _CLAIM_STATEMENT, _CLAIM_MODULE,
-                   'LoopGT.Domains.Toy'))
+            _check_claim(_CLAIM_THEOREM, _CLAIM_STATEMENT, _CLAIM_MODULE,
+                         'LoopGT.Domains.Toy'))
+
+    def test_a_statement_that_could_hold_vacuously_is_reported(self):
+        self._add_claim(own_proof=True)
+        output = self._all_proved()
+        output[_CLAIM_THEOREM] = lean_audit.REPORT_PREFIX + json.dumps({
+            'status': 'vacuous',
+            'reason': 'LoopGT.Bounded holds vacuously'
+        })
+        results = lean_audit.audit(self.root,
+                                   self.domain,
+                                   runner=FakeLean(output))
+        self.assertEqual(
+            [(result.theorem, result.status, result.log) for result in results],
+            [(_THEOREM, lean_audit.PROVED, ''),
+             (_CLAIM_THEOREM, lean_audit.VACUOUS,
+              'LoopGT.Bounded holds vacuously')])
+
+    def test_a_solution_is_not_checked_for_vacuity(self):
+        # Its statement is its challenge's, which the challenge's review
+        # judged.
+        self._add_claim(own_proof=True)
+        claim = self.root / 'domains' / 'toy' / 'claims' / 'better_bound.json'
+        claim.write_text(
+            json.dumps({
+                'theorem': _CLAIM_THEOREM,
+                'statement': _CLAIM_STATEMENT,
+                'challenge': 'worst_ratio',
+                'side': 'lower',
+                'value': '3/2'
+            }))
+        self.domain = domains.load(self.root, 'toy')
+        fake = FakeLean(self._all_proved())
+        lean_audit.audit(self.root, self.domain, runner=fake)
+        self.assertNotIn(lean_audit.CLAIM_FLAG, fake.checks[1])
+        self.assertTrue(
+            lean_audit.guarded(
+                self.root, domains.Target('T.x', 'T.Stmt_x',
+                                          unit='toy:missing')))
+        self.assertFalse(
+            lean_audit.guarded(self.root, domains.Target('T.x', 'T.Stmt_x')))
 
     def test_only_audits_a_claim_after_the_domain_builds(self):
         self._add_claim(own_proof=True)

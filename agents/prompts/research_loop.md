@@ -78,7 +78,11 @@ For each candidate write, in `notes/candidates_<topic>.md`:
 *   the formal target, as an instance of a Core predicate where possible.
     A claim about a worst case over a family, such as the price of anarchy
     of a class of games, states it with `Exceeds`, `ExceedsInLimit` or
-    `NeverExceeds`;
+    `NeverExceeds`. Beside `Holds`, `Bounded`, `Weaker`, `NeverExceeds` or
+    `LowersUpperBound`, which hold vacuously where no valid instance
+    satisfies the condition, the statement has the conjunct `Witness F
+    cond` of the same family and condition: `Witness F cond ∧ Bounded F
+    cond quantity bound`. Otherwise the audit reports it as `vacuous`;
 *   the baseline it improves and the precise sense of "better": a weaker
     condition via `StrictlyWeaker`, a tighter bound via `Tighter`, a better
     bound on a worst case via `RaisesLowerBound`,

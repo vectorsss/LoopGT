@@ -158,17 +158,130 @@ theorem spoofed : Stmt_spoofed := sorry
 end LoopGT.Toy.Spoofed
 '''
 
+# A model to state claims about, on the real Core.
+_MODEL = '''module
+
+public import LoopGT.Core
+
+@[expose] public section
+
+namespace LoopGT.Toy.Model
+
+abbrev fam : LoopGT.Family := ⟨Nat, fun _ => True⟩
+
+def small : LoopGT.Condition fam := fun n => n ≤ 3
+
+def never : LoopGT.Condition fam := fun _ => False
+
+def zero : fam.Inst → Nat := fun _ => 0
+
+def setupBound : Prop := LoopGT.Bounded fam small zero zero
+
+end LoopGT.Toy.Model
+'''
+
+_GUARDED_PROOF = '⟨⟨0, trivial, Nat.zero_le 3⟩, fun _ _ _ => Nat.le_refl 0⟩'
+_NOT_SMALL = 'fun _ _ h => h.elim'
+
+# Claims whose statements could or could not hold vacuously: the
+# definitions of each statement file, the proof, and whether the definitions
+# are exposed to importers.
+_VACUITY = {
+    'guarded': ('def Stmt_guarded : Prop := Witness fam small ∧ '
+                'Bounded fam small zero zero', _GUARDED_PROOF, True),
+    'bare': ('def Stmt_bare : Prop := Bounded fam never zero zero', _NOT_SMALL,
+             True),
+    'in_def': ('def inner : Prop := Holds fam never (fun _ => True)\n'
+               'def Stmt_in_def : Prop := inner', _NOT_SMALL, True),
+    'implied': ('def Stmt_implied : Prop := '
+                'True → Holds fam small (fun _ => True)',
+                'fun _ _ _ _ => trivial', True),
+    'other_witness': ('def Stmt_other_witness : Prop := Witness fam '
+                      '(fun _ => True) ∧ Holds fam small (fun _ => True)',
+                      '⟨⟨0, trivial, trivial⟩, fun _ _ _ => trivial⟩', True),
+    'via_setup': ('def Stmt_via_setup : Prop := setupBound',
+                  'fun _ _ _ => Nat.le_refl 0', True),
+    'tighter': ('def Stmt_tighter : Prop := '
+                'Tighter fam small zero (fun n => n + 1)',
+                '⟨fun _ _ _ => Nat.zero_le _, '
+                '⟨0, trivial, Nat.zero_le 3, Nat.zero_lt_one⟩⟩', True),
+    'nested': ('def Stmt_nested : Prop := (True ∧ Witness fam (fun n => n ≤ 3))'
+               ' ∧ Bounded fam small zero zero',
+               '⟨⟨trivial, ⟨0, trivial, Nat.zero_le 3⟩⟩, '
+               'fun _ _ _ => Nat.le_refl 0⟩', True),
+    'secret':
+        ('def hiddenBody : Prop := Holds fam never (fun _ => True)\n'
+         '@[expose] def Stmt_secret : Prop := hiddenBody', 'sorry', False),
+    'bare_solution': ('def Stmt_bare_solution : Prop := '
+                      'Bounded fam never zero zero', _NOT_SMALL, True),
+    # Where holding vacuously would make the statement stronger, not true.
+    'refutation': ('def Stmt_refutation : Prop := '
+                   '¬ Bounded fam small (fun n => n) zero',
+                   'fun h => Nat.not_succ_le_zero 0 (h 1 trivial '
+                   '(by decide : 1 ≤ 3))', True),
+    'premise':
+        ('def Stmt_premise : Prop := '
+         'Holds fam never (fun _ => False) → 1 + 1 = 2', 'fun _ => rfl', True),
+    # And where it would not.
+    'double_negation': ('def Stmt_double_negation : Prop := '
+                        '¬ ¬ Holds fam never (fun _ => False)',
+                        'fun h => h (fun _ _ hc => hc.elim)', True),
+    'both_ways': ('def inner : Prop := Holds fam never (fun _ => False)\n'
+                  'def Stmt_both_ways : Prop := (inner → False) ∨ inner',
+                  'Or.inr (fun _ _ h => h.elim)', True),
+    'iff': ('def Stmt_iff : Prop := Holds fam never (fun _ => False) ↔ True',
+            '⟨fun _ => trivial, fun _ _ _ h => h.elim⟩', True),
+}
+
+
+def _camel(name: str) -> str:
+    return ''.join(part.capitalize() for part in name.split('_'))
+
+
+def _vacuity_sources() -> dict[str, str]:
+    """The statement and proof files of the claims of ``_VACUITY``."""
+    sources = {}
+    for claim, (definitions, proof, exposed) in _VACUITY.items():
+        camel = _camel(claim)
+        namespace = f'LoopGT.Toy.{camel}'
+        section = '@[expose] public section' if exposed else 'public section'
+        sources[f'LoopGT/Domains/Toy/Claims/{camel}.lean'] = (
+            f'module\n\npublic import LoopGT.Domains.Toy.Model\n\n{section}\n\n'
+            f'namespace {namespace}\n\nopen LoopGT LoopGT.Toy.Model\n\n'
+            f'{definitions}\n\nend {namespace}\n')
+        sources[f'LoopGT/Domains/Toy/Claims/{camel}/Proof.lean'] = (
+            f'module\n\npublic import LoopGT.Domains.Toy.Claims.{camel}\n\n'
+            f'public section\n\nnamespace {namespace}\n\n'
+            f'open LoopGT LoopGT.Toy.Model\n\n'
+            f'theorem {claim} : Stmt_{claim} := {proof}\n\nend {namespace}\n')
+    return sources
+
+
 # Sources in build order, relative to lean/.
 _SOURCES = {
-    'LoopGT/Domains/Toy/Statements.lean': _STATEMENTS,
-    'LoopGT/Registry/Fact.lean': _REGISTRY,
-    'LoopGT/Domains/Toy.lean': _DOMAIN,
-    'LoopGT/Domains/Toy/Claims/Hidden.lean': _HIDDEN,
-    'LoopGT/Domains/Toy/Claims/Hidden/Proof.lean': _HIDDEN_PROOF,
-    'LoopGT/Domains/Toy/Claims/Clash.lean': _CLASH,
-    'LoopGT/Domains/Toy/Claims/Clash/Proof.lean': _CLASH_PROOF,
-    'LoopGT/Domains/Toy/Claims/Spoofed.lean': _SPOOFED,
-    'LoopGT/Domains/Toy/Claims/Spoofed/Proof.lean': _SPOOFED_PROOF,
+    'LoopGT/Core.lean': (_REPOSITORY / 'lean' / 'LoopGT' /
+                         'Core.lean').read_text(encoding='utf-8'),
+    'LoopGT/Domains/Toy/Model.lean':
+        _MODEL,
+    **_vacuity_sources(),
+    'LoopGT/Domains/Toy/Statements.lean':
+        _STATEMENTS,
+    'LoopGT/Registry/Fact.lean':
+        _REGISTRY,
+    'LoopGT/Domains/Toy.lean':
+        _DOMAIN,
+    'LoopGT/Domains/Toy/Claims/Hidden.lean':
+        _HIDDEN,
+    'LoopGT/Domains/Toy/Claims/Hidden/Proof.lean':
+        _HIDDEN_PROOF,
+    'LoopGT/Domains/Toy/Claims/Clash.lean':
+        _CLASH,
+    'LoopGT/Domains/Toy/Claims/Clash/Proof.lean':
+        _CLASH_PROOF,
+    'LoopGT/Domains/Toy/Claims/Spoofed.lean':
+        _SPOOFED,
+    'LoopGT/Domains/Toy/Claims/Spoofed/Proof.lean':
+        _SPOOFED_PROOF,
 }
 
 # Manifest targets: theorem and statement, without the namespace.
@@ -267,13 +380,15 @@ class AuditCheckTest(unittest.TestCase):
             'targets': targets,
         }
         (pack / 'domain.json').write_text(json.dumps(manifest))
-        for claim in ('hidden', 'clash', 'spoofed'):
-            namespace = f'LoopGT.Toy.{claim.capitalize()}'
-            (pack / 'claims' / f'{claim}.json').write_text(
-                json.dumps({
-                    'theorem': f'{namespace}.{claim}',
-                    'statement': f'{namespace}.Stmt_{claim}'
-                }))
+        for claim in ('hidden', 'clash', 'spoofed', *_VACUITY):
+            namespace = f'LoopGT.Toy.{_camel(claim)}'
+            record = {
+                'theorem': f'{namespace}.{claim}',
+                'statement': f'{namespace}.Stmt_{claim}'
+            }
+            if claim == 'bare_solution':
+                record.update(challenge='worst_ratio', side='upper', value='0')
+            (pack / 'claims' / f'{claim}.json').write_text(json.dumps(record))
         (root / 'registry').mkdir()
         (root / 'registry' / 'literature_axioms.json').write_text(
             json.dumps({
@@ -340,6 +455,30 @@ class AuditCheckTest(unittest.TestCase):
 
     def test_a_missing_theorem_fails(self):
         self._assert_status('missing', lean_audit.STATEMENT_MISMATCH)
+
+    def test_a_claim_states_its_witness_beside_a_universal_predicate(self):
+        for claim in ('guarded', 'tighter', 'nested', 'refutation', 'premise'):
+            with self.subTest(claim=claim):
+                self._assert_status(claim, lean_audit.PROVED)
+
+    def test_a_statement_that_could_hold_vacuously_is_vacuous(self):
+        for claim, words in (
+            ('bare', 'LoopGT.Bounded holds vacuously'),
+            ('in_def', 'LoopGT.Holds holds vacuously'),
+            ('via_setup', 'LoopGT.Bounded holds vacuously'),
+            ('other_witness', 'LoopGT.Holds holds vacuously'),
+            ('implied', 'could make the statement true'),
+            ('secret', 'LoopGT.Holds holds vacuously'),
+            ('double_negation', 'could make the statement true'),
+            ('both_ways', 'could make the statement true'),
+            ('iff', 'could make the statement true'),
+        ):
+            with self.subTest(claim=claim):
+                self._assert_status(claim, lean_audit.VACUOUS)
+                self.assertIn(words, self.results[claim].log)
+
+    def test_a_solution_is_not_checked_for_vacuity(self):
+        self._assert_status('bare_solution', lean_audit.PROVED)
 
 
 if __name__ == '__main__':

@@ -426,7 +426,9 @@ def checked_output(*axioms: str, module: str = 'Init.Core') -> str:
 
 def checked_theorem(command: Sequence[str]) -> str:
     """The theorem that a command of ``lean_audit.check_command`` checks."""
-    return command[list(command).index(str(lean_audit.CHECK_PROGRAM)) + 1]
+    rest = list(command)[list(command).index(str(lean_audit.CHECK_PROGRAM)) +
+                         1:]
+    return rest[1] if rest[0] == lean_audit.CLAIM_FLAG else rest[0]
 
 
 def lean_from_proved_file(command, cwd):

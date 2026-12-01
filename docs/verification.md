@@ -69,6 +69,26 @@ report it, and the ledger caps the status of `agent`-level results.
     it, so that an axiom of the same name elsewhere does not pass for it.
     `sorryAx` means unfinished. A custom `axiom` or `native_decide` shows
     up as a forbidden axiom.
+*   A claim's statement must not be able to hold vacuously. `Holds`,
+    `Bounded`, `Weaker`, `NeverExceeds` and `LowersUpperBound` say
+    something of every valid instance that satisfies a condition, and hold
+    whatever they say if none does. So a claim that uses one states beside
+    it, as a conjunct, that some valid instance satisfies that condition:
+    `Witness F cond ∧ Bounded F cond quantity bound`, the same family and
+    condition as the kernel decides. The program splits the statement into
+    its conjuncts, unfolding the definitions of the Setup, the challenges
+    and the claim at their heads, and reports the target as `vacuous` if
+    such a predicate has no `Witness` beside it, or appears elsewhere in
+    the statement, also inside those definitions, where its holding could
+    make the statement true. Under `¬` or left of an implication it may
+    appear: a refutation, `¬ Bounded F cond quantity bound`, passes. The
+    check is cautious: under any other constant than `¬`, `∧`, `∨`, `∃` and
+    the library's definitions, which it reads, an occurrence counts, and so
+    does a declaration of the library whose value it cannot read
+    (`loopgt/core/AuditCheck.lean`). A solution is not
+    checked: its statement is its challenge's, which the challenge's review
+    judged. The Setup's targets are not either: its `nonempty` target shows
+    that its standing assumptions are satisfiable.
 *   The program prints one line, `loopgt-audit: ` and a JSON report. The
     audit reads that line and nothing else, and a second such line fails
     the target.
@@ -80,7 +100,7 @@ report it, and the ledger caps the status of `agent`-level results.
     name.
 
 Statuses: `proved`, `sorry`, `forbidden_axioms`, `statement_mismatch`,
-`build_failed`.
+`vacuous`, `build_failed`.
 
 ## Certificates (L4)
 

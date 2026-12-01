@@ -11,9 +11,17 @@ For every target ``{theorem, statement}`` of a domain the audit checks that:
    proof file declares;
 4. the theorem depends only on the three standard axioms plus
    human-approved literature axioms from ``registry/``, each declared in a
-   frozen file.
+   frozen file;
+5. for a claim that is not a solution of a challenge, the statement cannot
+   hold vacuously: where it applies ``Holds``, ``Bounded``, ``Weaker``,
+   ``NeverExceeds`` or ``LowersUpperBound`` of ``LoopGT.Core``, which say
+   something of every valid instance satisfying a condition, it states
+   beside it, as a conjunct, ``Witness`` of the same family and condition.
+   Otherwise the target is ``vacuous``. A solution's statement is the
+   challenge's, which its own review judged; a Setup has its ``nonempty``
+   target.
 
-Steps 3 and 4 are made by a fixed Lean program, ``AuditCheck.lean`` next to
+Steps 3 to 5 are made by a fixed Lean program, ``AuditCheck.lean`` next to
 this module, and never by a file that the audited modules could change. The
 program imports nothing but Lean and loads the built modules as data: no
 notation, macro, elaborator or coercion of theirs applies to it, none of
@@ -64,6 +72,7 @@ SORRY = 'sorry'
 FORBIDDEN_AXIOMS = 'forbidden_axioms'
 STATEMENT_MISMATCH = 'statement_mismatch'
 BUILD_FAILED = 'build_failed'
+VACUOUS = 'vacuous'
 
 _LOG_TAIL = 4000
 _TIMEOUT_SECONDS = 3600
@@ -78,6 +87,9 @@ CHECK_PROGRAM = pathlib.Path(__file__).resolve().with_name('AuditCheck.lean')
 REPORT_PREFIX = 'loopgt-audit: '
 CHECKED = 'checked'
 MISMATCH = 'mismatch'
+# The flag that asks the program for step 5, and the status it reports then.
+CLAIM_FLAG = '--claim'
+UNWITNESSED = 'vacuous'
 
 # A runner executes a command in a directory and returns (exit code, output).
 Runner = Callable[[Sequence[str], pathlib.Path], tuple[int, str]]
@@ -152,18 +164,42 @@ def approved_literature_axioms(root: pathlib.Path) -> frozenset[str]:
         entry['name'] for entry in entries if entry.get('approved_by'))
 
 
-def check_command(target: domains.Target, imports: Sequence[str]) -> list[str]:
+def check_command(target: domains.Target,
+                  imports: Sequence[str],
+                  claim: bool = False) -> list[str]:
     """Returns the command that checks one target (module docstring).
 
     Args:
         target: The target.
         imports: The modules the check loads, as ``claim_modules`` lists
             them.
+        claim: Whether to check that the statement cannot hold vacuously
+            (step 5).
     """
     return [
         'lake', 'env', 'lean', '--run',
-        str(CHECK_PROGRAM), target.theorem, target.statement, *imports
+        str(CHECK_PROGRAM), *((CLAIM_FLAG,) if claim else ()), target.theorem,
+        target.statement, *imports
     ]
+
+
+def guarded(root: pathlib.Path, target: domains.Target) -> bool:
+    """Whether a target's statement is checked for vacuity (step 5).
+
+    Returns:
+        True for a claim whose file names no challenge: a claim that is no
+        solution. A file that cannot be read counts as a claim.
+    """
+    domain, _, claim = target.unit.partition(':')
+    if not claim:
+        return False
+    try:
+        raw = json.loads(
+            (root / paths.DOMAINS_DIR / domain / domains.CLAIMS_DIR /
+             f'{claim}.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return True
+    return not (isinstance(raw, dict) and 'challenge' in raw)
 
 
 def parse_report(output: str) -> dict | None:
@@ -265,11 +301,16 @@ def _audit_target(target: domains.Target, imports: Sequence[str],
     Returns:
         The target's result.
     """
-    returncode, output = runner(check_command(target, imports), root)
+    returncode, output = runner(
+        check_command(target, imports, guarded(root, target)), root)
     report = parse_report(output) if returncode == 0 else None
     if report is not None and report.get('status') == MISMATCH:
         return TargetResult(target.theorem,
                             STATEMENT_MISMATCH,
+                            log=str(report.get('reason', ''))[-_LOG_TAIL:])
+    if report is not None and report.get('status') == UNWITNESSED:
+        return TargetResult(target.theorem,
+                            VACUOUS,
                             log=str(report.get('reason', ''))[-_LOG_TAIL:])
     axioms = None
     if report is not None and report.get('status') == CHECKED:
