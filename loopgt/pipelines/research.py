@@ -422,7 +422,7 @@ def _finish(this: research_outcome.Round,
     """Has the round's claim reviewed and delivers the round."""
     context, repository = this.context, this.repository
     problems = research.problems
-    review_run = None
+    review_run = refutation_run = None
     if research.claim:
         number = 1 + len(
             claim_review.review_rounds(repository, this.base, research.claim))
@@ -433,6 +433,7 @@ def _finish(this: research_outcome.Round,
         except claim_review.ReviewMissingError as error:
             return _waiting_outcome(this, research, str(error))
         review_run = review.run_id
+        refutation_run = review.refutation.run_id if review.refutation else None
         problems += review.problems
     outcome = research_outcome.round_outcome(this, research.run_id)
     if research.re_review:
@@ -440,7 +441,8 @@ def _finish(this: research_outcome.Round,
             new_review.problems(repository, research.start, research.re_review))
     outcome = dataclasses.replace(outcome,
                                   problems=outcome.problems + problems,
-                                  review_run=review_run)
+                                  review_run=review_run,
+                                  refutation_run=refutation_run)
     return dataclasses.replace(
         outcome,
         delivered=pipeline.publish_agent_work(

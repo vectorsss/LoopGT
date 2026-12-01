@@ -67,7 +67,8 @@ only its review:
     Researcher writes the rest of the file, in the research commit;
 *   ``runs.json``: an entry for each run of the round that it lacks: the
     Researcher's runs, with the interrupted runs they resumed and the runs
-    they started, the refuter's and the Reviewer's (``unit_runs``);
+    they started, the refuter's and the Reviewer's (``unit_runs``), and in
+    ``runs/`` the published files of each of these runs (``run_files``);
 *   the review commit: the review files and these four, and nothing else.
     With the bot it is the bot's commit (``delivery``, "Who pushes").
 """
@@ -89,6 +90,7 @@ from loopgt.pipelines import pipeline
 from loopgt.pipelines import stall
 from loopgt.records import ledger
 from loopgt.records import review_sources
+from loopgt.records import run_files
 from loopgt.records import scaffold
 from loopgt.records import sources
 from loopgt.records import unit_runs
@@ -902,7 +904,7 @@ def _record(context: pipeline.Context, repository: delivery.Repository,
         names.append(sources.FILE_NAME)
     if _record_runs(context.root, directory, number,
                     [refutation.run_id, record.run_id]):
-        names.append(unit_runs.FILE_NAME)
+        names += [unit_runs.FILE_NAME, run_files.DIR_NAME]
     with pipeline.agent_delivery(context, repository) as committer:
         committer.commit(
             _message(directory.name, number, seal.verdict(path),

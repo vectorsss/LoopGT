@@ -47,6 +47,8 @@ The fields come from the run's record (``run_record.RunRecord``):
 Every other field that was not recorded is null. The record holds no
 endpoint, no identity, no path of a machine, no prompt and no output: the form
 check (``problems``) admits only these keys, with values of a fixed shape.
+The prompt and the final message of each run in the record are published
+next to it, in ``<unit>/runs/<run id>/`` (``run_files``).
 
 Who writes it
 =============
@@ -64,7 +66,9 @@ The pipelines, without an LLM, from the run records:
   done by hand (``record_by_hand``). It writes the record and leaves the
   commit to the operator.
 
-No agent may change it. The gate checks that every run named in a result's
+Whoever adds an entry publishes the files of its run (``record_runs``,
+``run_files.publish``) and commits them with the record. No agent may change
+either. The gate checks that every run named in a result's
 ``result.json`` has an entry, that entries are only added, and that a new
 entry has a backend, a version, a model and an effort
 (``ci/gate/run_records.py``).
@@ -83,6 +87,7 @@ from loopgt.core import seal
 from loopgt.launcher import backends
 from loopgt.launcher import run_record
 from loopgt.pipelines import interruption
+from loopgt.records import run_files
 
 FILE_NAME = 'runs.json'
 RECORDED = 'recorded'
@@ -292,7 +297,8 @@ def record_runs(root: pathlib.Path, unit_dir: str,
         runs: Each run's id and round, in the order to record them.
 
     Returns:
-        The ids of the runs added.
+        The ids of the runs added. Their files are published in
+        ``run_files.directory(unit_dir)`` (``run_files``).
 
     Raises:
         RunsError: If the record cannot be read.
@@ -310,7 +316,15 @@ def record_runs(root: pathlib.Path, unit_dir: str,
         added.append(run_id)
     if added:
         file.write_text(dump(entries), encoding='utf-8')
+    for run_id in added:
+        run_files.publish(root, unit_dir, run_id)
     return added
+
+
+def committed_paths(unit_dir: str) -> list[str]:
+    """What a pipeline commits after ``record_runs``: the record and the
+    published files of its runs."""
+    return [f'{unit_dir}/{FILE_NAME}', run_files.directory(unit_dir)]
 
 
 def _is_count(value: Any) -> bool:
@@ -438,7 +452,20 @@ def record_problems(root: pathlib.Path) -> list[str]:
         if lacking:
             found.append(f'{name}: no entry for {", ".join(lacking)}, which '
                          'result.json names')
-    return found
+    return found + run_files.tree_problems(root, _known_runs(root, files))
+
+
+def _known_runs(root: pathlib.Path,
+                files: Sequence[pathlib.Path]) -> dict[str, set[str]]:
+    """The runs of each record of runs that can be read, by its unit."""
+    known = {}
+    for file in files:
+        try:
+            known[file.parent.relative_to(root).as_posix()] = set(
+                ids(load(file)))
+        except RunsError:
+            continue
+    return known
 
 
 @dataclasses.dataclass(frozen=True)

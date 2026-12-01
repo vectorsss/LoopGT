@@ -448,14 +448,14 @@ def _deliver(challenge: _Challenge,
                   f'{delivery.stamp()}')
         repository.switch_new(branch)
     review = seal.review_file(unit)
-    records = f'{paths.DOMAINS_DIR}/{unit.domain}/{unit_runs.FILE_NAME}'
+    records = unit_runs.committed_paths(f'{paths.DOMAINS_DIR}/{unit.domain}')
     # A question's id has at most 40 characters, so a subject fits in 72.
     commits = [
         commit for commit in (
             repository.commit(
                 f'Draft the challenge {unit.question}\n\nThe challenge '
                 f'{unit.name}, as its agent review requires.',
-                [*_files(root, unit), records]),
+                [*_files(root, unit), *records]),
             repository.commit(
                 f'Seal the challenge {unit.question}\n\nThe challenge '
                 f'{unit.name}, after its agent review.', [

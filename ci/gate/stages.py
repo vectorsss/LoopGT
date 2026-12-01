@@ -112,6 +112,10 @@ UNMARKED = 'unmarked'
 INDEX_PATH = f'{paths.RESULTS_DIR}/README.md'
 RECORD_NAME = 'result.json'
 RUNS_NAME = 'runs.json'
+# A unit's published files of runs (``run_files.DIR_NAME``), and a model's
+# records of the papers that auto-paper built (``paper_runs.DIR_NAME``).
+RUN_FILES_NAME = 'runs'
+PAPER_RUNS_NAME = 'paper_runs'
 FRONTIER_NAME = 'frontier.md'
 REGISTER_NAME = 'questions.json'
 # The heading of the last section of a list of open questions, which holds
@@ -584,7 +588,20 @@ def _challenge_paths(root: pathlib.Path, segment: Segment, unit: seal.Unit,
     if lean_dir is not None:
         files.add(f'{lean_dir}/{challenges.LEAN_DIR}/'
                   f'{seal.camel_case(unit.question)}.lean')
-    return files.__contains__, why
+    published = f'{pack}{RUN_FILES_NAME}/'
+
+    def allowed(path: str) -> bool:
+        return path in files or path.startswith(published)
+
+    return allowed, why
+
+
+def _is_paper_record(path: str) -> bool:
+    """Whether a path is a model's record of a paper (``paper_runs``)."""
+    parts = path.split('/')
+    return (len(parts) == 4 and parts[0] == paths.DOMAINS_DIR and
+            parts[2] == PAPER_RUNS_NAME and parts[3].endswith('.json') and
+            '..' not in parts)
 
 
 def _seal_paths(units: tuple[str, ...]) -> Callable[[str], bool]:
@@ -683,7 +700,10 @@ def shape_problems(root: pathlib.Path, segment: Segment) -> list[str]:
         allowed = _seal_paths(segment.units)
         more = _mixed_seals(root, segment)
     else:
-        allowed = {INDEX_PATH}.__contains__
+
+        def allowed(path: str) -> bool:
+            return path == INDEX_PATH or _is_paper_record(path)
+
     problems = []
     for path in git.changed_between(root, segment.base, segment.head):
         if allowed(path):

@@ -272,7 +272,7 @@ def _record_runs(context: pipeline.Context, repository: delivery.Repository,
         commit = committer.commit(
             f'Record the run of the survey of {domain}\n\nThe survey pipeline '
             'adds the run to the record of runs of the model.',
-            [f'{unit_dir}/{unit_runs.FILE_NAME}'])
+            unit_runs.committed_paths(unit_dir))
     return (commit,) if commit else ()
 
 

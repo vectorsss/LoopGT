@@ -20,6 +20,7 @@ from loopgt.core import seal
 from loopgt.records import ledger
 from loopgt.records import scaffold
 from loopgt.records import sources
+from loopgt.records import paper_runs
 from loopgt.records import unit_runs
 from loopgt.website import build as site_build
 from loopgt.website import corpus as site_corpus
@@ -105,6 +106,7 @@ def _cmd_status(args: argparse.Namespace, root: pathlib.Path) -> int:
             if seal.level(root, name) == seal.DRAFT
         ]))
     problems.extend(unit_runs.record_problems(root))
+    problems.extend(paper_runs.tree_problems(root))
     print(ledger.render_table(root, results))
     if args.write:
         ledger.write_index(root, results)

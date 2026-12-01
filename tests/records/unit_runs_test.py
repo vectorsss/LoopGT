@@ -203,6 +203,14 @@ class RecordRunsTest(_TestCase):
         entries = unit_runs.load(self.root / 'results/claim/runs.json')
         self.assertEqual([(item['run_id'], item['round']) for item in entries],
                          [(RESEARCH, 1), (REVIEW, 2)])
+        # Each added run has its published record (run_files).
+        self.assertEqual(
+            sorted(
+                p.name for p in (self.root / 'results/claim/runs').iterdir()),
+            [RESEARCH, REVIEW])
+        self.assertEqual(unit_runs.committed_paths('results/claim'),
+                         ['results/claim/runs.json', 'results/claim/runs'])
+        self.assertEqual(unit_runs.record_problems(self.root), [])
         self.assertEqual(unit_runs.record_runs(self.root, 'results/claim', []),
                          [])
 

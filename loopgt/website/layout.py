@@ -21,6 +21,7 @@ from loopgt.website import wording
 
 STYLE = 'site.css'
 SCRIPT = 'site.js'
+ICON = 'favicon.svg'
 FEED = 'feed.xml'
 INDEX = 'search.json'
 # What an agent reads (``agents``).
@@ -80,6 +81,35 @@ def short_path(number: int) -> str:
 def card_path(number: int) -> str:
     """Returns the path of a question's card for agents, ``q/13.md``."""
     return f'q/{number}.md'
+
+
+# A lemniscate on a 24 by 14 grid: two loops that cross at the middle with
+# the same tangent, so that the stroke runs through without a corner.
+_LEMNISCATE = ('M12 7C10.1 4.1 8.4 2 6.2 2C3.9 2 2.2 4.2 2.2 7C2.2 9.8 3.9 12 '
+               '6.2 12C8.4 12 10.1 9.9 12 7C13.9 4.1 15.6 2 17.8 2C20.1 2 21.8 '
+               '4.2 21.8 7C21.8 9.8 20.1 12 17.8 12C15.6 12 13.9 9.9 12 7Z')
+
+
+def logo() -> markup.Html:
+    """Returns the name of the site as its header shows it: L∞pGT.
+
+    The two letters o are one drawn infinity, as wide as two letters of the
+    header's monospaced font and as high as their x-height, in the colour of
+    the text. Its link names the site in words (``aria_label``).
+    """
+    infinity = el('svg',
+                  el('path', d=_LEMNISCATE),
+                  viewBox='0 0 24 14',
+                  width='1.2em',
+                  height='0.7em',
+                  fill='none',
+                  stroke='currentColor',
+                  stroke_width='1.8',
+                  stroke_linecap='round',
+                  aria_hidden='true',
+                  focusable='false',
+                  class_='infinity')
+    return join('L', infinity, 'pGT')
 
 
 def badge(content: object, colour: str = 'grey') -> markup.Html:
@@ -327,7 +357,10 @@ class Page:
         return el(
             'header',
             el('div',
-               self.link(wording.SITE_NAME, OVERVIEW, class_='name'),
+               self.link(logo(),
+                         OVERVIEW,
+                         class_='name',
+                         aria_label=wording.SITE_NAME),
                search,
                el('a', wording.REPOSITORY, href=wording.REPOSITORY_URL),
                el('button',
@@ -409,6 +442,7 @@ class Page:
             el('meta', property='og:description', content=about),
             el('meta', name='twitter:card', content='summary'),
             el('link', rel='stylesheet', href=self.url(STYLE)),
+            el('link', rel='icon', type='image/svg+xml', href=self.url(ICON)),
             el('link',
                rel='alternate',
                type='application/atom+xml',

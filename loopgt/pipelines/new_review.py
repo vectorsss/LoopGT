@@ -16,6 +16,7 @@ from loopgt.pipelines import claim_review
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.records import ledger
+from loopgt.records import run_files
 from loopgt.records import unit_runs
 
 # What a round of a new review may change in results/<id>/, besides the
@@ -64,9 +65,11 @@ def problems(repository: delivery.Repository, start: str,
     for path in repository.git('diff', '--name-only', f'{start}..HEAD',
                                '--').splitlines():
         name = path[len(prefix):] if path.startswith(prefix) else ''
-        if not (name in _FILES or claim_review.is_review_file(claim, path)):
+        if not (name in _FILES or claim_review.is_review_file(claim, path) or
+                name.startswith(f'{run_files.DIR_NAME}/')):
             found.append(
                 f'{claim}: a new review under the current rubric may change '
-                'only response.md, result.json, summary.md, runs.json and '
-                f'review files in {prefix}, but this round changed {path}')
+                'only response.md, result.json, summary.md, runs.json, the '
+                f'published files of runs and review files in {prefix}, but '
+                f'this round changed {path}')
     return found

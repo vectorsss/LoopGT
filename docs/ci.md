@@ -200,7 +200,7 @@ nothing, and under the strict rules a commit that has one fails (below,
 | `research` | `<d>:<claim>` | a claim and its reviews, in rounds | strict |
 | `solve` | `<d>:<claim>` | one solution of a challenge | strict |
 | `seal` | one or more `<d>:<claim>` | the seals of claims, as `seal-claim` commits them, or of solutions, as `seal-solutions` does, not of both | the owner's, and its shape |
-| `index` | none | the regenerated `results/README.md` | the owner's, and its shape |
+| `index` | none | the record of the paper, `domains/<d>/paper_runs/`, and the regenerated `results/README.md` | the owner's, and its shape |
 | `manual` | none; words may follow | the owner's own work | the owner's |
 
 The *shape* of a pipeline's stage is what its pipeline writes, and nothing
@@ -210,8 +210,10 @@ else:
     directory of the layout, `LoopGT/Domains/<D>`, with the module file
     beside it and `lean/LoopGT.lean`, `sealed.lock` and the index, but no
     open question, no challenge and no claim. The stage of a challenge
-    changes the challenge's files, its review, the domain's record of runs,
-    `sealed.lock` and the index. A stage of seals changes `sealed.lock`,
+    changes the challenge's files, its review, the domain's record of runs
+    and the published files of its runs, `sealed.lock` and the index. The
+    stage of the index changes the index and records of papers. A stage of
+    seals changes `sealed.lock`,
     the index and the `result.json` of the claims it names, which are
     claims that `seal-claim` sealed or solutions that `seal-solutions`
     sealed, not both: the result review reads the two by different rules
@@ -690,13 +692,28 @@ every author that
 4.  only a pull request under the owner's rules adds a `stated` model;
 5.  every run that the `result.json` of a result the pull request touches
     names has an entry in that result's record;
+6.  the published files of runs, `<unit>/runs/<run id>/`, are only
+    `run.json`, `prompt.md` and `output.txt`, of at most 256 KiB, name no
+    home directory and hold nothing that looks like a credential, and a
+    `run.json` keeps only the published keys and names the run of its
+    directory; they are only added, never changed or removed while their
+    unit stays, and each belongs to a run in its unit's record;
+7.  an entry that the pull request adds has its published `run.json`, with
+    the exception of rule 3, which the check lists;
+8.  a record of a paper, `domains/<d>/paper_runs/`, has its form;
 
-and under the strict rules that the record is the pipeline's:
+and under the strict rules that these records are the pipeline's:
 
-6.  a result's record changes only in a commit that also changes the
-    result's `review.md`, the review commit, and a model's record only in
-    the last commit of the pull request, which changes nothing but records
-    of runs.
+9.  a result's record and the published files of its runs change only in a
+    commit that also changes the result's `review.md`, the review commit,
+    and a model's only in the last commit of the pull request, which
+    changes nothing but these;
+10. no record of a paper changes: `auto-paper` writes it in the `index`
+    stage of a paper, which gets the owner's rules and whose shape admits
+    it (below, "Stages of a paper").
+
+`status` checks the form of every published file and every record of a
+paper in the tree.
 
 ## Results index
 

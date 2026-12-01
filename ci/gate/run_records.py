@@ -22,14 +22,28 @@ author:
 5.  Every run that the ``result.json`` of a result the pull request touches
     names, ``research_run`` and ``review_run``, has an entry in the result's
     record.
+6.  The published files of runs (``loopgt.records.run_files``),
+    ``<unit>/runs/<run id>/``, have their form: only ``run.json``,
+    ``prompt.md`` and ``output.txt``, of at most ``run_files.MAX_BYTES``,
+    with no home directory and nothing that looks like a credential, and a
+    ``run.json`` with only the published keys and the run of its directory.
+    They are only added: a published file never changes and is not removed
+    while its unit stays. Each belongs to a run in its unit's record.
+7.  An entry that the pull request adds has its published ``run.json``,
+    with the same exception as rule 3, which the check lists.
+8.  A record of a paper (``loopgt.records.paper_runs``),
+    ``domains/<d>/paper_runs/``, has its form.
 
 Under the strict rules, no agent writes a record:
 
-6.  A result's record changes only in a commit that also changes the
-    result's ``review.md``, which is the pipeline's review commit
-    (``ci/gate/review_gate.py``). A model's record changes only in the last
-    commit of the pull request, which changes nothing but records of runs:
-    the pipeline's commit after the agents' commits.
+9.  A result's record and the published files of its runs change only in a
+    commit that also changes the result's ``review.md``, which is the
+    pipeline's review commit (``ci/gate/review_gate.py``). A model's record
+    and its published files change only in the last commit of the pull
+    request, which changes nothing but these: the pipeline's commit after
+    the agents' commits.
+10. No record of a paper changes: ``auto-paper`` writes it in a stage that
+    gets the owner's rules, ``index`` (``ci/gate/stages.py``).
 
 Usage::
 
@@ -48,6 +62,8 @@ from typing import Any
 from loopgt.core import domains
 from loopgt.core import paths
 from loopgt.records import ledger
+from loopgt.records import paper_runs
+from loopgt.records import run_files
 from loopgt.records import unit_runs
 from ci.gate import maintainers
 from ci.gate import review_gate
@@ -75,6 +91,16 @@ def unit_of(path: str) -> source_records.Unit | None:
     if parts[0] == paths.DOMAINS_DIR:
         return source_records.Unit(parts[1], False)
     return None
+
+
+def published_unit(path: str) -> source_records.Unit | None:
+    """Returns the unit whose published files of runs a path is in, or
+    None."""
+    located = run_files.locate(path)
+    if located is None:
+        return None
+    kind, name = located.unit_dir.split('/')
+    return source_records.Unit(name, kind == paths.RESULTS_DIR)
 
 
 def _entries(root: pathlib.Path, revision: str, path: str) -> list[dict] | None:
@@ -169,8 +195,76 @@ def _check_record(root: pathlib.Path, base: str, head: str, path: str,
         return
     before = _entries(root, base, path) or []
     _check_growth(path, before, after, strict, report)
-    _check_new(path, unit, after[len(before):],
-               source_records.is_protected_at(root, base, unit), strict, report)
+    fixed = source_records.is_protected_at(root, base, unit)
+    _check_new(path, unit, after[len(before):], fixed, strict, report)
+    _check_new_published(root, head, unit, after[len(before):], fixed, strict,
+                         report)
+
+
+def _check_new_published(root: pathlib.Path, head: str,
+                         unit: source_records.Unit, new: Sequence[dict],
+                         fixed: bool, strict: bool, report: Report) -> None:
+    """Applies rule 7: a new entry has its published ``run.json``."""
+    for entry in new:
+        name = entry.get('run_id')
+        if not isinstance(name, str):
+            continue
+        published = run_files.path(unit.directory, name, run_files.RECORD_NAME)
+        if git.show(root, head, published) is not None:
+            continue
+        if fixed and not strict:
+            report.notes.append(f'{published} is not published')
+        else:
+            report.problems.append(
+                f'{published} is missing: whoever adds an entry to a record of '
+                'runs publishes the files of its run with it '
+                '(`unit_runs.record_runs`)')
+
+
+def _check_published(root: pathlib.Path, base: str, head: str, path: str,
+                     report: Report) -> None:
+    """Applies rule 6 to one changed published file."""
+    located = run_files.locate(path)
+    if located.problem:
+        report.problems.append(located.problem)
+        return
+    before = git.show(root, base, path)
+    after = git.show(root, head, path)
+    if after is None:
+        if before is not None and _unit_stays(root, head, published_unit(path)):
+            report.problems.append(
+                f'{path} is removed: a published file of a run stays')
+        return
+    if before is not None and before != after:
+        report.problems.append(
+            f'{path} changes: a published file of a run never changes')
+    report.problems.extend(run_files.problems(path, after))
+    entries = _entries(root, head,
+                       f'{located.unit_dir}/{unit_runs.FILE_NAME}') or []
+    if located.run_id not in unit_runs.ids(entries):
+        report.problems.append(
+            f'{path}: {located.unit_dir}/{unit_runs.FILE_NAME} has no entry '
+            f'for {located.run_id}')
+
+
+def _check_paper(root: pathlib.Path, head: str, path: str, strict: bool,
+                 report: Report) -> None:
+    """Applies rules 8 and 10 to one changed record of a paper."""
+    if strict:
+        report.problems.append(
+            f'{path} changes: only auto-paper writes the record of a paper, '
+            'in the index stage of the paper\'s pull request')
+        return
+    content = git.show(root, head, path)
+    if content is None:
+        return
+    try:
+        record = json.loads(content)
+    except ValueError as error:
+        report.problems.append(f'{path}: not JSON: {error}')
+        return
+    report.problems.extend(
+        f'{path}: {problem}' for problem in paper_runs.problems(record, path))
 
 
 def _check_named(root: pathlib.Path, head: str, result_id: str,
@@ -211,7 +305,7 @@ def _check_strict(root: pathlib.Path, commits: Sequence[str],
     for index, commit in enumerate(commits):
         changed = git.changed_in_commit(root, commit)
         for path in changed:
-            unit = unit_of(path)
+            unit = unit_of(path) or published_unit(path)
             if unit is None:
                 continue
             if unit.is_result:
@@ -220,13 +314,16 @@ def _check_strict(root: pathlib.Path, commits: Sequence[str],
                     report.problems.append(
                         f'{path} changes in commit {commit[:12]}, which is no '
                         'review commit: only the pipeline writes a result\'s '
-                        'record of runs, when it records the review')
+                        'record of runs and the published files of its runs, '
+                        'when it records the review')
             elif index != len(commits) - 1 or any(
-                    unit_of(other) is None for other in changed):
+                    unit_of(other) is None and published_unit(other) is None
+                    for other in changed):
                 report.problems.append(
                     f'{path} changes in commit {commit[:12]}: only the '
-                    'pipeline writes a model\'s record of runs, in the last '
-                    'commit of the pull request, which changes nothing else')
+                    'pipeline writes a model\'s record of runs and the '
+                    'published files of its runs, in the last commit of the '
+                    'pull request, which changes nothing else')
 
 
 def check(root: pathlib.Path,
@@ -249,6 +346,12 @@ def check(root: pathlib.Path,
     records = [path for path in changed if unit_of(path) is not None]
     for path in records:
         _check_record(root, base, head, path, strict, report)
+    published = [path for path in changed if run_files.locate(path) is not None]
+    for path in published:
+        _check_published(root, base, head, path, report)
+    papers = [path for path in changed if paper_runs.is_record(path)]
+    for path in papers:
+        _check_paper(root, head, path, strict, report)
     claim_lean = review_gate.claim_lean_files(root, (base, head))
     touched = sorted({
         result_id for result_id in (
@@ -260,9 +363,9 @@ def check(root: pathlib.Path,
     if strict:
         _check_strict(root, git.commits(root, base, head), report)
     if not report.problems and not report.notes:
-        report.notes.append(
-            'Every changed record of runs is complete.'
-            if records else 'This pull request changes no record of runs.')
+        report.notes.append('Every changed record of runs is complete.' if (
+            records or published or papers
+        ) else 'This pull request changes no record of runs.')
     return report
 
 

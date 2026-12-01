@@ -15,7 +15,8 @@ touched result:
     claim's folder is checked by the audit, not reviewed) and everything in
     ``results/<id>/`` except the review files
     (``review.md``, ``review_*.md``), ``summary.md``, the record of runs
-    ``runs.json`` (``ci/gate/run_records.py``) and the bookkeeping
+    ``runs.json`` and the published files of its runs in ``runs/``
+    (``ci/gate/run_records.py``) and the bookkeeping
     fields of ``result.json`` (``status``, ``review_verdict``,
     ``review_significance``, ``human_signoff``, ``review_run``,
     ``unverified_sources``), which ``agents/prompts/research_loop.md``
@@ -111,6 +112,7 @@ from loopgt.core import solutions
 from loopgt.records import frontier
 from loopgt.records import ledger
 from loopgt.records import questions
+from loopgt.records import run_files
 from loopgt.records import scaffold
 from loopgt.records import sources
 from loopgt.records import unit_runs
@@ -305,6 +307,9 @@ def classify(root: pathlib.Path, commit: str, path: str,
         return PROOF
     prefix = f'{paths.RESULTS_DIR}/{result_id}/'
     name = path[len(prefix):] if path.startswith(prefix) else ''
+    published = run_files.locate(path)
+    if published is not None and not published.problem:
+        return BOOKKEEPING
     if not name or '/' in name:
         return REVIEWED
     if name == REVIEW_FILE or (name.startswith('review_') and
@@ -679,11 +684,15 @@ def _check_strict_questions(changed: Sequence[str], report: Report) -> None:
         questions.path(domain),
         f'{paths.DOMAINS_DIR}/{domain}/{unit_runs.FILE_NAME}',
     }
+    records = run_files.directory(f'{paths.DOMAINS_DIR}/{domain}') + '/'
     for path in sorted(set(changed) - allowed):
+        if path.startswith(records):
+            continue
         report.problems.append(
             f'{path}: a pull request that changes the open questions of '
             f'{domain} changes nothing but {frontier.path(domain)}, '
-            f'{questions.path(domain)} and its record of runs')
+            f'{questions.path(domain)}, its record of runs and the published '
+            'files of its runs')
 
 
 def _sealed_units(text: bytes | None) -> dict[str, dict]:

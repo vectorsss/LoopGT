@@ -7,10 +7,12 @@ import tempfile
 from typing import Any
 
 from loopgt.records import sources
+from loopgt.records import unit_runs
 from loopgt.website import corpus
 from loopgt.website import layout
 from tests import fake_repo
 from tests import git_fixture
+from tests.records import unit_runs_test
 
 _LEAN = 'lean/LoopGT/Domains/Toy'
 SETUP_FILES = ('domains/toy/domain.json', f'{_LEAN}/Setup.lean',
@@ -340,11 +342,24 @@ class SiteTestCase(git_fixture.GitTestCase):
             'unverified_sources': ['É. Épsilon, An older result'],
         }
         self.commit({
-            f'{result}/review.md': review('APPROVE', 'INCREMENTAL'),
-            f'{result}/result.json': record('better_bound', **graded),
+            f'{result}/review.md':
+                review('APPROVE', 'INCREMENTAL'),
+            f'{result}/result.json':
+                record('better_bound', **graded),
             f'{result}/summary.md':
                 '# A summary\n\nIt *holds*.\n\n## Review record\n\n*   Review '
                 f'run: `{REVIEW_RUN}` (backend `claude-code`, model `m-1`).\n',
+            # The history takes the Reviewer's model from here, not from the
+            # summary.
+            f'{result}/runs.json':
+                unit_runs.dump([
+                    unit_runs_test.entry(RESEARCH_RUN),
+                    unit_runs_test.entry(REVIEW_RUN, round=2, model='m-1')
+                ]),
+            f'{result}/runs/{REVIEW_RUN}/prompt.md':
+                'Review results/better_bound.\n',
+            f'{result}/runs/{REVIEW_RUN}/output.txt':
+                'Approved.\n',
         })
         self.commit({
             f'{result}/result.json':

@@ -13,7 +13,9 @@ from loopgt.core import challenges
 from loopgt.core import solutions
 from loopgt.records import frontier
 from loopgt.records import ledger
+from loopgt.records import paper_runs
 from loopgt.records import questions
+from loopgt.records import run_files
 from loopgt.records import unit_runs
 from ci.gate import protected
 from ci.gate import stages
@@ -149,7 +151,9 @@ class ShapeTest(_ShapeTestCase):
         allowed = ('domains/toy/challenges/worst_ratio.json',
                    'domains/toy/challenges/worst_ratio_review_agent.md',
                    'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.lean',
-                   'domains/toy/runs.json', 'sealed.lock', 'results/README.md')
+                   'domains/toy/runs.json', 'sealed.lock', 'results/README.md',
+                   'domains/toy/runs/20261202T100000Z-modeler-fake-0001/'
+                   'prompt.md')
         refused = ('domains/toy/challenges/other.json',
                    'lean/LoopGT/Domains/Toy/Challenges/Other.lean',
                    'lean/LoopGT/Domains/Toy/Setup.lean',
@@ -171,6 +175,14 @@ class ShapeTest(_ShapeTestCase):
             ['results/one/review.md', 'results/two/result.json'])
         self.assertEqual(self._refused('index', 'results/README.md'), [])
         self.assertEqual(self._refused('index', 'sealed.lock'), ['sealed.lock'])
+        # The index stage of a paper also records the paper.
+        self.assertEqual(
+            self._refused('index', 'domains/toy/paper_runs/toy-1202-1000.json'),
+            [])
+        self.assertEqual(
+            self._refused('index', 'domains/toy/paper_runs/a/b.json',
+                          'domains/toy/runs.json'),
+            ['domains/toy/paper_runs/a/b.json', 'domains/toy/runs.json'])
 
     def test_every_commit_counts_and_so_does_every_kind_of_change(self):
         # The first of two commits, where a pipeline commits what its agents
@@ -326,6 +338,8 @@ class ShapeTest(_ShapeTestCase):
         self.assertEqual(stages.INDEX_PATH, ledger.INDEX_PATH)
         self.assertEqual(stages.RECORD_NAME, ledger.RECORD_NAME)
         self.assertEqual(stages.RUNS_NAME, unit_runs.FILE_NAME)
+        self.assertEqual(stages.RUN_FILES_NAME, run_files.DIR_NAME)
+        self.assertEqual(stages.PAPER_RUNS_NAME, paper_runs.DIR_NAME)
         self.assertEqual(f'domains/toy/{stages.FRONTIER_NAME}',
                          frontier.path('toy'))
         self.assertEqual(f'domains/toy/{stages.REGISTER_NAME}',

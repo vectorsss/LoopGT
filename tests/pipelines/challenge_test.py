@@ -262,8 +262,17 @@ class AutoChallengeDeliveryTest(_ChallengeTestCase):
         delivered = outcome.delivered
         self.assertTrue(delivered.branch.startswith('seal/worst-ratio-'))
         draft, sealing = delivered.commits[0], delivered.commits[1]
-        self.assertEqual(sorted(self._files(draft)),
-                         [_JSON, 'domains/toy/runs.json', _LEAN])
+        files = sorted(self._files(draft))
+        self.assertEqual([
+            name for name in files if not name.startswith('domains/toy/runs/')
+        ], [_JSON, 'domains/toy/runs.json', _LEAN])
+        # The published files of the runs go with their record.
+        self.assertEqual(
+            {
+                name.split('/')[3].split('-')[1]
+                for name in files
+                if name.startswith('domains/toy/runs/')
+            }, {'modeler', 'setup_reviewer'})
         self.assertEqual(sorted(self._files(sealing)), [_REVIEW, 'sealed.lock'])
         self.assertEqual(
             fake_repo.git(self.root, 'log', '-1', '--format=%s', sealing),

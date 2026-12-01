@@ -95,6 +95,8 @@ class ResearchOutcome:
         no_claim: If the round ended with no claim, the notes file with
             the Researcher's reasons. Then nothing was delivered.
         review_run: The Reviewer's run, if its review was recorded.
+        refutation_run: The refuter's run of that review
+            (``claim_review``), if the review was recorded.
         waiting: The claim that waits for its review, if the round has its
             research commit but no review. Then nothing was delivered, and
             ``next_steps`` says how to continue the round.
@@ -115,6 +117,7 @@ class ResearchOutcome:
     interrupted: interruption.Interruption | None = None
     no_claim: str | None = None
     review_run: str | None = None
+    refutation_run: str | None = None
     waiting: str | None = None
 
 

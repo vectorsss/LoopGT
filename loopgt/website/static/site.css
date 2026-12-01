@@ -264,6 +264,20 @@ header {
 
 .bar .name {
   font: 500 17px var(--mono);
+  white-space: nowrap;
+}
+
+/* The infinity of L∞pGT: its loops sit on the baseline and reach the
+   x-height (layout.logo). */
+.bar .name .infinity {
+  vertical-align: -0.1em;
+}
+
+/* A record of a paper that auto-paper built (model_page._paper). */
+.paper-run + .paper-run {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
 
 /* The theme button: system, light or dark; site.js shows it. */

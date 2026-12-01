@@ -145,9 +145,16 @@ class SurveyTest(_SurveyTestCase):
         # The Researcher's commit, then the pipeline's numbers of the new
         # questions and its record of the run.
         self.assertEqual(len(outcome.commits), 3)
+        changed = self._git('diff', '--name-only',
+                            f'main..{outcome.branch}').splitlines()
         self.assertEqual(
-            self._git('diff', '--name-only', f'main..{outcome.branch}'),
-            f'{_FILE}\ndomains/toy/questions.json\ndomains/toy/runs.json')
+            [name for name in changed if '/runs/' not in name],
+            [_FILE, 'domains/toy/questions.json', 'domains/toy/runs.json'])
+        # With the published files of the run.
+        self.assertEqual(
+            sorted(
+                name.rsplit('/', 1)[1] for name in changed if '/runs/' in name),
+            ['prompt.md', 'run.json'])
         self.assertEqual(
             self._git('log', '-1', '--format=%s', f'{outcome.branch}^'),
             'Register the questions of the survey of toy')
@@ -162,7 +169,12 @@ class SurveyTest(_SurveyTestCase):
             })
         self.assertEqual(
             self._git('diff', '--name-only', f'{outcome.branch}^',
-                      outcome.branch), 'domains/toy/runs.json')
+                      outcome.branch).splitlines()[0], 'domains/toy/runs.json')
+        self.assertTrue(
+            all(
+                name.startswith('domains/toy/runs/') for name in self._git(
+                    'diff', '--name-only', f'{outcome.branch}^',
+                    outcome.branch).splitlines()[1:]))
         self.assertEqual(self._git('log', '-1', '--format=%s', outcome.branch),
                          'Record the run of the survey of toy')
         self.assertEqual(outcome.delivered.branch, outcome.branch)
