@@ -11,7 +11,9 @@ Two mechanisms use this module (``docs/ci.md``):
 
 1.  The gate. A pull request under the strict rules, which is every one
     that does not come from a maintainer (``maintainers``), fails if it
-    changes any protected path, whatever approvals it has.
+    changes any protected path, whatever approvals it has. So does a stage
+    under the strict rules in the pull request of a paper, whose stages this
+    check lists and whose form it checks (``stages``).
 2.  ``.github/CODEOWNERS``. It assigns every fixed path and every ``FROZEN``
     entry to the human owners, so that the branch ruleset requires their
     approval for any other pull request that changes one. The file is
@@ -36,6 +38,7 @@ import sys
 
 from loopgt.core import freeze
 from ci.gate import maintainers
+from ci.gate import stages
 from ci import git
 
 FIXED = (
@@ -291,6 +294,21 @@ def _cmd_changed(args: argparse.Namespace) -> int:
         lines.append('It changes protected paths, so the branch ruleset '
                      'requires a code owner\'s approval:')
     lines.extend(f'    {path}' for path in paths)
+    found = stages.plan(root, args.base, args.head, rules)
+    if found.staged:
+        lines.append('It is the pull request of a paper, read stage by stage '
+                     '(docs/ci.md, "Stages of a paper"):')
+        lines.extend(stages.table(found, root))
+        problems = [*problems, *found.problems]
+        for segment in found.segments:
+            inner = changed_protected(
+                root, segment.base,
+                segment.head) if segment.rules.strict else []
+            if inner:
+                problems.append(
+                    f'under the strict rules the stage "{segment.name}" may '
+                    f'not change protected paths. It changes: '
+                    f'{", ".join(inner)}')
     lines.extend(f'FAIL: {problem}' for problem in problems)
     report = '\n'.join(lines) + '\n'
     print(report, end='')

@@ -191,6 +191,10 @@ it is acceptable (`docs/ci.md`).
 *   A commit message is a subject of at most 72 characters, then, after a
     blank line, at most two sentences. On an agent pull request the gate
     fails a longer subject and reports the rest (`docs/ci.md`).
+*   Never write a `LoopGT-Stage:` line in a commit message. It names a
+    stage of a paper's pull request and is the owner's to write, and the
+    gate fails an agent commit that has one (`docs/ci.md`, "Stages of a
+    paper").
 *   Run `python -m loopgt freeze check` before every commit, and
     `python -m loopgt freeze check --ref origin/main` before
     opening a pull request.

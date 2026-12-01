@@ -95,6 +95,7 @@ class ScriptedResearcher(ScriptedRound):
                  review_body=REVIEW_BODY,
                  summary=None,
                  during_research=None,
+                 namespaced=False,
                  **options):
         """Initializes the stand-in.
 
@@ -109,6 +110,8 @@ class ScriptedResearcher(ScriptedRound):
             summary: What each run writes to summary.md, if not None.
             during_research: What the Researcher does, given the root, after
                 its commit.
+            namespaced: Whether the claim's names are in its own namespace,
+                as the strict rules of the gate require.
             **options: See ``ScriptedRound``.
         """
         super().__init__(**options)
@@ -118,17 +121,20 @@ class ScriptedResearcher(ScriptedRound):
         self._review_body = review_body
         self._summary = summary
         self._during_research = during_research
+        self._namespaced = namespaced
 
     def research(self, cwd, run_id):
         if not self._commit:
             return 0
-        fake_repo.write_claim(cwd)
+        fake_repo.write_claim(cwd, namespaced=self._namespaced)
         (cwd / RESULT).mkdir(parents=True, exist_ok=True)
         (cwd / RESULT /
          'claim.md').write_text(f'A better bound, round {len(self.tasks)}.\n')
         (cwd / RESULT / 'result.json').write_text(
             fake_repo.result_record(
-                None, run_id if self._own_run else OLD_RESEARCH_RUN))
+                None,
+                run_id if self._own_run else OLD_RESEARCH_RUN,
+                namespaced=self._namespaced))
         if not (cwd / RESULT / 'sources.json').exists():
             fake_repo.write_sources(cwd / RESULT)
         if self._summary is not None:

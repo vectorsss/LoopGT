@@ -120,18 +120,38 @@ def write_domain(root: pathlib.Path,
     (lean / 'Statements.lean').write_text('def Stmt_x : Prop := True\n')
 
 
+def claim_names(domain: str = 'toy',
+                claim: str = 'better_bound',
+                namespaced: bool = False) -> tuple[str, str]:
+    """Returns the theorem and the statement that ``write_claim`` names.
+
+    Args:
+        domain: The claim's domain.
+        claim: The claim's name.
+        namespaced: Whether they are in the claim's namespace,
+            ``LoopGT.<Domain>.<Claim>``, as the strict rules of the gate
+            require, or in the domain's.
+    """
+    prefix = f'LoopGT.{domain.capitalize()}.'
+    if namespaced:
+        prefix += ''.join(part.capitalize() for part in claim.split('_')) + '.'
+    return f'{prefix}{claim}', f'{prefix}Stmt_{claim}'
+
+
 def write_claim(root: pathlib.Path,
                 domain: str = 'toy',
-                claim: str = 'better_bound') -> None:
+                claim: str = 'better_bound',
+                namespaced: bool = False) -> None:
     """Writes a draft claim: its target file and its Lean statement file."""
     camel_domain = domain.capitalize()
     camel_claim = ''.join(part.capitalize() for part in claim.split('_'))
+    theorem, statement = claim_names(domain, claim, namespaced)
     claims = root / 'domains' / domain / 'claims'
     claims.mkdir(parents=True, exist_ok=True)
     (claims / f'{claim}.json').write_text(
         json.dumps({
-            'theorem': f'LoopGT.{camel_domain}.{claim}',
-            'statement': f'LoopGT.{camel_domain}.Stmt_{claim}',
+            'theorem': theorem,
+            'statement': statement,
         }))
     lean = root / _LEAN_BASE / camel_domain / 'Claims'
     lean.mkdir(parents=True, exist_ok=True)
@@ -303,11 +323,19 @@ def write_sources(directory: pathlib.Path, *records: dict) -> None:
         sources.render(records or (source(),)))
 
 
+def write_model_sources(root: pathlib.Path, domain: str = 'toy') -> None:
+    """Writes the source records of a model: one source, with no uses."""
+    record = source()
+    del record['uses']
+    write_sources(root / 'domains' / domain, record)
+
+
 def result_record(verdict: str | None,
                   research_run: str | None = None,
                   review_run: str | None = None,
                   grade: str | None = None,
-                  status: str = 'candidate') -> str:
+                  status: str = 'candidate',
+                  namespaced: bool = False) -> str:
     """Returns a result.json for the claim that ``write_claim`` writes."""
     return json.dumps({
         'id': 'better_bound',
@@ -316,7 +344,7 @@ def result_record(verdict: str | None,
         'claim': 'A better bound.',
         'trust_level': 'L1',
         'status': status,
-        'lean_theorem': 'LoopGT.Toy.better_bound',
+        'lean_theorem': claim_names(namespaced=namespaced)[0],
         'certificates': [],
         'review_verdict': verdict,
         'review_significance': grade,
@@ -514,3 +542,45 @@ class RecordingRunner:
         return [(argv, env)
                 for argv, env in self.calls
                 if argv[:2] == ['git', 'push'] or argv[0] == 'gh']
+
+
+def report_as_claude_code(root: pathlib.Path) -> None:
+    """Gives the fake backend Claude Code's report format.
+
+    With ``reporting``, a run then records its model and the version of its
+    backend, which the gate asks of every new entry of a record of runs.
+    """
+    table_file = root / 'agents' / 'backends.json'
+    table = json.loads(table_file.read_text())
+    table['backends']['fake']['report'] = 'claude-stream-json'
+    table_file.write_text(json.dumps(table))
+
+
+def reporting(agent, model='claude-fable-5-2'):
+    """Wraps a scripted agent so that its runs report like Claude Code's."""
+
+    def executor(argv, cwd, env, stdin):
+        code = agent(argv, cwd, env, stdin)
+        if env.get(run_record.REPORT_ENV):
+            events = [{
+                'type': 'system',
+                'subtype': 'init',
+                'model': model,
+                'claude_code_version': '2.1.332',
+                'plugins': [],
+                'mcp_servers': []
+            }, {
+                'type': 'result',
+                'result': 'Done.',
+                'modelUsage': {
+                    model: {
+                        'inputTokens': 3,
+                        'outputTokens': 4
+                    }
+                }
+            }]
+            (cwd / env['LOOPGT_RUN_DIR'] / run_record.EVENTS_NAME).write_text(
+                ''.join(json.dumps(event) + '\n' for event in events))
+        return code
+
+    return executor

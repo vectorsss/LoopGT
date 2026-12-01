@@ -87,6 +87,9 @@ private and not affected, but making it public requires allowing
 | Protected files | `freeze check` on the pull request's files; `freeze check --ref origin/main`, reported as a warning; then `ci/gate/protected.py` lists the protected paths the pull request changes and fails under the strict rules (below) if there are any; then `ci/gate/commit_messages.py` checks the commit messages (below); then `ci/gate/lean_lint.py` reads the Lean files (below, "Lean lint"), even if a step before it failed |
 | Result review | `status`; then `ci/gate/review_gate.py` (below); then `ci/gate/source_records.py`, `ci/gate/run_records.py` and `ci/gate/results_index.py` (below), even if a step before them failed |
 
+Every `ci/gate/` step checks the pull request of a paper stage by stage
+(below, "Stages of a paper").
+
 ### `nightly.yml`
 
 A fresh checkout with an empty cache on Python 3.10, then quickstart steps 1
@@ -147,6 +150,82 @@ What the author does not say: who pushed. Someone else with write access
 to the branch, the owner of a fork included, can push to a maintainer's
 pull request, and it keeps the owner's rules. The second ruleset (below)
 therefore asks for an approval of the last push.
+
+One pull request gets both sets of rules, part by part: a maintainer's
+pull request from a branch that starts with `paper/`, which holds the
+stages of a whole paper (below, "Stages of a paper").
+
+## Stages of a paper
+
+A paper can go from its Setup to its results on one branch,
+`paper/<domain>-<stamp>`, and reach `main` as one pull request. The branch
+is a small `main`. Every stage is made on a branch of its own, as it would
+be for a pull request of its own, and merged into the paper's branch by a
+merge commit whose message names the stage on a line of its own:
+
+```
+LoopGT-Stage: <kind> <unit>
+```
+
+`ci/gate/stages.py` reads such a pull request as the pull requests that its
+stages would have been, one after the other. Every check of the gate then
+runs once per stage, from the commit the stage was merged into to the
+stage's last commit, with the rules that the stage would have got as a pull
+request. A check that reads files reads those of the stage's last commit,
+from a work tree of its own, so a later stage cannot change what an earlier
+one is judged by. No rule is weaker for a paper than for its stages
+delivered one by one.
+
+A pull request is read this way only if it gets the owner's rules and its
+branch starts with `paper/`. In every other pull request a stage line names
+nothing, and under the strict rules a commit that has one fails (below,
+"Commit messages").
+
+| Kind | Unit | Holds | Rules |
+|---|---|---|---|
+| `setup` | `<d>` | the Setup, as `auto-setup` commits and seals it | the owner's, and only its paths |
+| `calibrate` | `<d>` | proofs of the Setup's targets, by a Prover | strict |
+| `survey` | `<d>` | the open questions, by a Researcher | strict |
+| `challenge` | `<d>@<question>` | a challenge, as `auto-challenge` commits and seals it | the owner's, and only its paths |
+| `research` | `<d>:<claim>` | a claim and its reviews, in rounds | strict |
+| `solve` | `<d>:<claim>` | one solution of a challenge | strict |
+| `seal` | one or more `<d>:<claim>` | the seals of claims or solutions, as `seal-claim` and `seal-solutions` commit them | the owner's, and only its paths |
+| `index` | none | the regenerated `results/README.md` | the owner's, and only its paths |
+
+"Only its paths" means that a stage of a pipeline changes nothing but what
+its pipeline writes: the stage of a Setup, for example, its domain pack and
+Lean directory, `sealed.lock` and the index, but no open question, no
+challenge and no claim.
+
+The pull request is read along the first parents of its head, the commits
+made on the paper's branch itself:
+
+*   A merge commit is a stage. Its message has one stage line. The stage's
+    branch starts at the commit it is merged into, holds no merge commit
+    and no commit with a stage line, and the merge adds nothing of its own.
+*   Any other commit gets the strict rules, unless its message has the line
+    `LoopGT-Stage: manual`. That is how the owner marks their own change,
+    which no stage's rules check; the report lists it.
+*   A merge commit without a stage line is refused, for example one that
+    merges `main`. A paper's branch takes `main` by a rebase that keeps its
+    merge commits (`git rebase --rebase-merges`).
+
+*Protected files* lists the stages with their rules and reports every
+breach of this form. Two checks stay with the pull request as a whole:
+`freeze check` and `status` read its last commit, and the index has to
+match the ledger there (below, "Results index"), not after every stage.
+`ci.yml` builds and audits the merge commit as for any pull request.
+
+What the stage line is worth. Only a commit on the paper's branch itself
+names a stage, so an agent that works on a stage's branch cannot give its
+own commits the owner's rules. Who commits on the branch itself is who
+pushes to the pull request, which is as far as the gate can see for any
+pull request of a maintainer (above). The hard signal that the bot's pull
+requests have, their author, does not reach inside a paper's pull request:
+its stages are strict because their line says so, and the owner wrote that
+line, by a pipeline or by hand. The owner reviews one pull request in place
+of several, and merges it at the commit they looked at
+(`gh pr merge --match-head-commit`).
 
 ## Outside contributions
 
@@ -249,6 +328,11 @@ owner's rules everything is only reported.
     in the last paragraph whose key has a hyphen (`Signed-off-by`,
     `Reviewed-by`, co-author lines) or is `Fixes`, `Closes`, `Resolves`,
     `Refs`, `Bug` or `Cc`.
+
+Under the strict rules a commit also fails if its message has a
+`LoopGT-Stage` line. Such a line names a stage of a paper's pull request
+(above, "Stages of a paper"), and only the owner writes one, by a pipeline
+or by hand.
 
 A failing pull request is fixed by rewording its commits and pushing the
 branch again; an agent's branch is delivered with `redeliver`
@@ -519,6 +603,11 @@ owner's tools therefore write it: `seal-claim` in its seal commit, and
     what a row of the Models table shows of `domains/`. There the report
     says whether the row can be the pull request's own or comes from its
     base.
+
+In the pull request of a paper ("Stages of a paper"), rule 1 holds for
+every stage under the strict rules, and rule 2 for the pull request as a
+whole, at its last commit: a stage of kind `index` regenerates the file
+there if no seal has.
 
 A claim therefore reaches `main` without its row, and `main`'s index stays
 behind until `seal-claim` regenerates it. A maintainer's pull request

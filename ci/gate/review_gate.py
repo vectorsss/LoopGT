@@ -116,6 +116,7 @@ from ci.gate import challenge_drafts
 from ci.gate import maintainers
 from ci.gate import solution_rules
 from ci.gate import source_records
+from ci.gate import stages
 from ci import git
 
 VERDICTS = (seal.APPROVE, seal.REVISE, 'REJECT')
@@ -800,21 +801,27 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument('--branch', default='')
     parser.add_argument('--author', default='')
     args = parser.parse_args(argv)
+    root = pathlib.Path(args.root)
+    lines, failed = [], False
     try:
         rules = maintainers.rules(args.branch, args.author, maintainers.load())
-        report = check(pathlib.Path(args.root), args.base, args.head,
-                       rules.strict)
+        for segment in stages.split(root, args.base, args.head, rules):
+            # The checks read the files of the segment's last commit.
+            with stages.tree(root, segment, args.head) as tree:
+                report = check(tree, segment.base, segment.head,
+                               segment.rules.strict)
+            lines.append(f'{segment.heading}Result reviews of a pull request '
+                         f'under {segment.rules}.')
+            lines.extend(f'note: {note}' for note in report.notes)
+            lines.extend(f'FAIL: {problem}' for problem in report.problems)
+            lines.append(f'{len(report.problems)} problem(s)' if report.
+                         problems else 'result reviews OK')
+            failed = failed or bool(report.problems)
     except (git.GitError, maintainers.MaintainersError) as error:
         print(f'error: {error}')
         return 2
-    print(f'Result reviews of a pull request under {rules}.')
-    for note in report.notes:
-        print(f'note: {note}')
-    for problem in report.problems:
-        print(f'FAIL: {problem}')
-    print(f'{len(report.problems)} problem(s)' if report.
-          problems else 'result reviews OK')
-    return 1 if report.problems else 0
+    print('\n'.join(lines))
+    return 1 if failed else 0
 
 
 if __name__ == '__main__':

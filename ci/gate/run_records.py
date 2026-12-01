@@ -52,6 +52,7 @@ from loopgt.records import unit_runs
 from ci.gate import maintainers
 from ci.gate import review_gate
 from ci.gate import source_records
+from ci.gate import stages
 from ci import git
 
 _NAMED_RUNS = ('research_run', 'review_run')
@@ -285,19 +286,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument('--author', default='')
     parser.add_argument('--summary', help='Markdown file to append a report to')
     args = parser.parse_args(argv)
+    root = pathlib.Path(args.root)
+    text, failed = '', False
     try:
         rules = maintainers.rules(args.branch, args.author, maintainers.load())
-        report = check(pathlib.Path(args.root), args.base, args.head,
-                       rules.strict)
+        for segment in stages.split(root, args.base, args.head, rules):
+            report = check(root, segment.base, segment.head,
+                           segment.rules.strict)
+            text += segment.heading + render(report, segment.rules)
+            failed = failed or bool(report.problems)
     except (git.GitError, maintainers.MaintainersError) as error:
         print(f'error: {error}')
         return 2
-    text = render(report, rules)
     print(text, end='')
     if args.summary:
         with open(args.summary, 'a', encoding='utf-8') as summary:
             summary.write('## Records of runs\n\n```\n' + text + '```\n')
-    return 1 if report.problems else 0
+    return 1 if failed else 0
 
 
 if __name__ == '__main__':

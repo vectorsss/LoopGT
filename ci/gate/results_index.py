@@ -24,6 +24,12 @@ and ``status --write``. Two rules keep it that way:
     (``origin``): a row of the models can differ because of what the pull
     request itself changes in ``domains/``.
 
+In the pull request of a paper (``stages``), rule 1 holds for every stage
+under the strict rules, and rule 2 for the pull request as a whole: the
+index matches at its last commit. A stage in the middle is not asked for
+it, because a rebase onto a ``main`` whose index moved would break it there
+and nowhere else.
+
 Usage::
 
     python -m ci.gate.results_index --root <pull request tree> --base B \\
@@ -41,6 +47,7 @@ from loopgt.core import freeze
 from loopgt.core import paths
 from loopgt.records import ledger
 from ci.gate import maintainers
+from ci.gate import stages
 from ci import git
 
 REGENERATE = 'python -m loopgt status --write'
@@ -181,10 +188,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument('--author', default='')
     parser.add_argument('--summary', help='Markdown file to append a report to')
     args = parser.parse_args(argv)
+    root = pathlib.Path(args.root)
     try:
         rules = maintainers.rules(args.branch, args.author, maintainers.load())
-        report = check(pathlib.Path(args.root), args.base, args.head,
-                       rules.strict)
+        report = check(root, args.base, args.head, rules.strict)
+        for segment in stages.split(root, args.base, args.head, rules):
+            if (segment.kind and segment.rules.strict and
+                    ledger.INDEX_PATH in git.changed_between(
+                        root, segment.base, segment.head)):
+                report.problems.append(
+                    f'the stage "{segment.name}" is under the strict rules '
+                    f'and may not change {ledger.INDEX_PATH}: it is '
+                    'generated, and a stage of the owner\'s pipeline '
+                    'regenerates it')
     except (git.GitError, OSError, ValueError) as error:
         print(f'error: {error}')
         return 2
