@@ -641,11 +641,10 @@ def _research_round(paper: _Paper) -> research_outcome.ResearchOutcome:
         # Under the line of the claim's stage, the one its merge has, so that
         # the record of the paper says whether the round was merged.
         claims = list(outcome.verdicts)
-        paper.record_runs(
-            f'{line}:{claims[0]}' if len(claims) == 1 else line, [
-                run for run in (outcome.run_id, outcome.refutation_run,
-                                outcome.review_run) if run
-            ])
+        paper.record_runs(f'{line}:{claims[0]}' if len(claims) == 1 else line, [
+            run for run in (outcome.run_id, outcome.refutation_run,
+                            outcome.review_run) if run
+        ])
         if not _under_review(outcome):
             return outcome
         paper.state.in_progress = {'branch': outcome.branch, 'stage': line}
