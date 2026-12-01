@@ -117,7 +117,9 @@ Pick one candidate and give it an id `<id>` in snake_case. Create:
     `result.json` record with status `candidate`, `research_run` set to
     your run id (the last part of `LOOPGT_RUN_DIR`), `unverified_sources`
     (step 1, possibly empty) and a `title`: the heading that readers see, one
-    line of at most 90 characters, with no final period;
+    line of at most 90 characters, with no final period. If the record names
+    a `lean_theorem`, it is the theorem of the claim unit below, by its full
+    name;
 *   `results/<id>/sources.json`, the source records, in the format of
     `docs/source_records.md`: one record per source that your files cite,
     with what the source is to the result, the place in it and the value.

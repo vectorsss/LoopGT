@@ -118,12 +118,21 @@ The gate enforces the first and the last under the strict rules: such a
 pull request changes Lean files only inside its own claims, and the
 challenge of a reduction's new hypothesis (below, "Reductions"), and a
 claim it adds names its theorem and statement in the claim's namespace
-(`docs/ci.md`). The claims sealed before this layout keep their proofs in
+(`docs/ci.md`). That namespace is no other claim's: a new claim whose name
+differs from another claim's only by underscores, such as `better__bound`
+beside `better_bound`, would have its namespace and its Lean files, and
+is refused. The claims sealed before this layout keep their proofs in
 `Proofs.lean`.
 
 The claim name is also the result id, so `results/<claim>/` holds its
 record, its source records (`docs/source_records.md`), its review and its
-summary.
+summary. If the record names a `lean_theorem`, it is the theorem of the
+claim file, by its full name (`python -m loopgt status` checks it). That
+theorem is what `seal-claim` and CI audit before the status says
+`verified` or more, whatever trust level the record gives. A claim that a
+certificate alone decides names a `certificate` and no theorem in its
+claim file, as a solution by certificate does (below, "Solutions"): it is
+then no audit target, and a checker decides it.
 
 ## Challenges
 

@@ -65,14 +65,33 @@ class SealClaimOutcome:
     delivered: delivery.Delivered = delivery.Delivered()
 
 
-def _claim_holds(root: pathlib.Path, domain: domains.Domain, record: dict,
-                 build_runner: lean_audit.Runner) -> str:
-    """Audits and verifies a claim. Returns why it does not hold, or ''."""
+def _claim_holds(root: pathlib.Path, domain: domains.Domain, unit: str,
+                 record: dict, build_runner: lean_audit.Runner) -> str:
+    """Audits and verifies a claim. Returns why it does not hold, or ''.
+
+    The audit is of the theorem that the claim names. A record names the
+    same one (``ledger.theorem_problem``, which ``seal_claim`` asks before
+    it seals); only a result without such a claim is audited by the name in
+    its record. The trust level changes nothing in this: a claim that its
+    certificates alone decide names a ``certificate`` and no theorem in its
+    own file, and is then no audit target (``loopgt.core.domains``).
+
+    Args:
+        root: Repository root.
+        domain: The claim's domain.
+        unit: The claim's unit, ``<domain>:<claim>``.
+        record: The claim's record.
+        build_runner: Replaces Lean in tests.
+    """
     if record.get('trust_level') not in ('L1', 'L3', 'L4'):
         return (f'trust level {record.get("trust_level")} is not checked '
                 'here')
-    theorem = record.get('lean_theorem')
-    if theorem:
+    theorems = [
+        target.theorem for target in domain.targets if target.unit == unit
+    ]
+    if not theorems and record.get('lean_theorem'):
+        theorems = [record['lean_theorem']]
+    for theorem in theorems:
         try:
             results = lean_audit.audit(root,
                                        domain,
@@ -116,6 +135,21 @@ def _approved_grade(root: pathlib.Path, result_id: str, record: dict) -> str:
     return grade
 
 
+def _check_theorem(root: pathlib.Path, result_id: str, record: dict) -> None:
+    """Checks that a record names the theorem of its claim, if it names one.
+
+    Raises:
+        PipelineError: If it names another one. A seal would then cover a
+            review of a record that the audit does not bear out.
+    """
+    problem = ledger.theorem_problem(root, record.get('domain'), result_id,
+                                     record.get('lean_theorem'))
+    if problem:
+        raise pipeline.PipelineError(
+            f'{result_id}: {problem}. Correct result.json before the seal: '
+            'the audit is of the theorem that the claim names')
+
+
 def _raise_status(record: dict, grade: str) -> bool:
     """Sets the status a sealed claim that holds earns by its grade.
 
@@ -157,8 +191,9 @@ def seal_claim(root: pathlib.Path,
         PipelineError: If ``result.json`` is missing (the claim's pull
             request is probably not merged yet) or unreadable, the result is
             not approved, its grade is missing or differs between
-            ``review.md`` and ``result.json``, it names no review run, the
-            run record is missing, or HEAD cannot take a seal.
+            ``review.md`` and ``result.json``, its record names another
+            theorem than its claim, it names no review run, the run record
+            is missing, or HEAD cannot take a seal.
         seal.SealError: If ``seal`` refuses.
         delivery.DeliveryError: If a git or gh command fails.
     """
@@ -176,6 +211,7 @@ def seal_claim(root: pathlib.Path,
             f'cannot read {record_path.relative_to(root)}: {error}') from error
     unit = f'{record.get("domain")}:{result_id}'
     grade = _approved_grade(root, result_id, record)
+    _check_theorem(root, result_id, record)
     review_run = record.get('review_run')
     if not review_run:
         raise pipeline.PipelineError(
@@ -189,8 +225,8 @@ def seal_claim(root: pathlib.Path,
     pipeline.check_seal_branch(root, deliver, git_runner)
     entry = seal.seal(root, unit, review_run, runner=build_runner)
     log(f'{unit}: sealed on review run {review_run}')
-    reason = _claim_holds(root, domains.load(root, record['domain']), record,
-                          build_runner)
+    reason = _claim_holds(root, domains.load(root, record['domain']), unit,
+                          record, build_runner)
     if not reason and _raise_status(record, grade):
         record_path.write_text(
             json.dumps(record, indent=2, ensure_ascii=False) + '\n',

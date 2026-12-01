@@ -151,14 +151,15 @@ class PaperTest(fake_paper.TestCase):
         self.assertEqual(code, 1)
         self.assertIn(
             'FAIL: under the strict rules the stage "calibrate toy" may not '
-            f'change protected paths. It changes: AGENTS.md, {sealed}\n',
-            output)
+            f'change protected paths: AGENTS.md, {sealed}\n', output)
         code, output = self.gate(results_index)
         self.assertEqual(code, 1)
         self.assertIn(
             'FAIL: under the strict rules the stage "calibrate toy" may not '
             f'change {ledger.INDEX_PATH}', output)
-        self.assertIn(f'merged with the line "{stages.TRAILER}: index"', output)
+        self.assertIn(
+            'merged by a merge commit (git merge --no-ff) with the line '
+            f'"{stages.TRAILER}: index"', output)
 
     def test_the_owners_own_change_is_a_stage_called_manual(self):
         self.add_setup()
@@ -174,7 +175,7 @@ class PaperTest(fake_paper.TestCase):
         self.assertIn(
             f'FAIL: under the strict rules the commits {tip[:12]}..'
             f'{self.git("rev-parse", "HEAD")[:12]} on the branch itself, which '
-            'no stage names, may not change protected paths. It changes: '
+            'no stage names, may not change protected paths: '
             'AGENTS.md', output)
         self.git('commit', '-q', '--amend', '-m',
                  f'Change the rules\n\n{stages.TRAILER}: manual')
@@ -312,8 +313,9 @@ class PaperTest(fake_paper.TestCase):
         code, output = self.gate(results_index)
         self.assertEqual(code, 1)
         self.assertIn('differs from what the ledger generates', output)
-        self.assertIn(f'merge that with the line "{stages.TRAILER}: index"',
-                      output)
+        self.assertIn(
+            'on a branch of its own, merged by a merge commit (git merge '
+            f'--no-ff) with the line "{stages.TRAILER}: index"', output)
 
         def build():
             self.assertTrue(ledger.update_index(self.root))
@@ -328,9 +330,11 @@ class PaperTest(fake_paper.TestCase):
         theorem = fake_repo.claim_names(namespaced=True)[0]
         # A candidate says nothing that the audit has to bear out.
         self.assertEqual(
-            audit_gate.results_checked(self.root, self.base, 'HEAD'), {})
+            audit_gate.results_checked(self.root, self.base, 'HEAD'), ({}, []))
         self.add_claim_seal()
-        checked = audit_gate.results_checked(self.root, self.base, 'HEAD')
+        checked, unread = audit_gate.results_checked(self.root, self.base,
+                                                     'HEAD')
+        self.assertEqual(unread, [])
         self.assertEqual(
             checked, {'toy': {
                 theorem: 'the result better_bound is verified'
@@ -352,7 +356,7 @@ class PaperTest(fake_paper.TestCase):
         # What a later pull request does not touch, it does not answer for.
         head = self.git('rev-parse', 'HEAD')
         self.assertEqual(audit_gate.results_checked(self.root, head, 'HEAD'),
-                         {})
+                         ({}, []))
 
     def test_a_verified_solution_is_named_once(self):
         self.add_setup()
@@ -361,7 +365,7 @@ class PaperTest(fake_paper.TestCase):
         self.add_solution()
         self.add_solution_seal()
         required = audit_gate.solutions_touched(self.root, self.base, 'HEAD')
-        checked = audit_gate.results_checked(self.root, self.base, 'HEAD')
+        checked, _ = audit_gate.results_checked(self.root, self.base, 'HEAD')
         (theorem,) = required['toy']
         self.assertEqual(list(checked['toy']), [theorem])
         self.assertEqual(

@@ -2,8 +2,9 @@
 
 A path is protected if it is
 
-* one of ``FIXED``: the CI itself, the agent rules, the lock files and the
-  Lean configuration;
+* one of ``FIXED``: the CI itself, the agent rules, the lock files, the
+  Lean configuration and the one module outside the frozen core that this
+  check runs, ``loopgt/__init__.py``;
 * covered by an entry of ``FROZEN`` (a file, a directory or a glob); or
 * recorded in ``sealed.lock``.
 
@@ -13,7 +14,12 @@ Two mechanisms use this module (``docs/ci.md``):
     that does not come from a maintainer (``maintainers``), fails if it
     changes any protected path, whatever approvals it has. So does a stage
     under the strict rules in the pull request of a paper, whose stages this
-    check lists and whose form it checks (``stages``).
+    check lists and whose form it checks (``stages``). Neither may add or
+    change a symbolic link or a submodule, nor may a stage that a pipeline
+    committed: the checks read a file from git, which stores a link's
+    target, and the tools read the file that the link leads to. For the
+    same reason ``FROZEN``, ``frozen.lock`` and ``sealed.lock`` are regular
+    files in every pull request.
 2.  ``.github/CODEOWNERS``. It assigns every fixed path and every ``FROZEN``
     entry to the human owners, so that the branch ruleset requires their
     approval for any other pull request that changes one. The file is
@@ -52,7 +58,17 @@ FIXED = (
     'lakefile.toml',
     'lean-toolchain',
     'lake-manifest.json',
+    # What runs when this check imports the frozen core.
+    'loopgt/__init__.py',
 )
+# Fixed paths that the committed ``CODEOWNERS`` may still lack. Its check
+# runs from the base branch, so a new fixed path takes two pull requests:
+# the one that adds it to ``FIXED``, whose check accepts the file with and
+# without the path's line, and one that regenerates the file and empties
+# this list.
+NOT_YET_OWNED = ('loopgt/__init__.py',)
+# The lists of what is frozen and sealed.
+LOCKS = (freeze.LIST_NAME, freeze.LOCK_NAME, freeze.SEAL_NAME)
 CODEOWNERS_PATH = '.github/CODEOWNERS'
 
 _GLOB_CHARS = frozenset('*?[')
@@ -177,6 +193,66 @@ def changed_protected(root: pathlib.Path, base: str, head: str) -> list[str]:
                   if is_protected(path, entries, sealed))
 
 
+def lock_problems(root: pathlib.Path, revision: str) -> list[str]:
+    """Lists the lock files that a revision has but not as regular files.
+
+    Args:
+        root: Any directory inside the repository.
+        revision: The revision.
+
+    Returns:
+        One phrase per such file, for a message.
+    """
+    found = []
+    for name in LOCKS:
+        mode = git.mode(root, revision, name)
+        if mode is not None and mode not in git.REGULAR:
+            found.append(f'{name} (git mode {mode})')
+    return found
+
+
+def links(root: pathlib.Path, base: str, head: str) -> list[str]:
+    """Lists the symbolic links and submodules that a diff adds or changes.
+
+    Args:
+        root: Any directory inside the repository.
+        base: The revision the diff starts from.
+        head: Its last commit.
+
+    Returns:
+        Sorted paths that differ and that ``head`` has, but not as files.
+    """
+    return sorted(
+        path for path, mode in git.changed_modes(root, base, head).items()
+        if mode not in (*git.REGULAR, '000000'))
+
+
+def _segment_problems(root: pathlib.Path, segment: stages.Segment,
+                      staged: bool) -> list[str]:
+    """What a segment does that it may not, beside the form of a stage."""
+    problems = []
+    strict = segment.rules.strict
+    if staged and strict:
+        inner = changed_protected(root, segment.base, segment.head)
+        if inner:
+            problems.append(
+                f'under the strict rules {segment.label} may not change '
+                f'protected paths: {", ".join(inner)}')
+    if strict or segment.kind in stages.PIPELINE_KINDS:
+        found = links(root, segment.base, segment.head)
+        if found:
+            problems.append(
+                f'{segment.label} may not add or change a symbolic link or a '
+                'submodule, because the checks read the files that git '
+                f'stores: {", ".join(found)}')
+    locks = lock_problems(root, segment.head)
+    if locks:
+        problems.append(
+            f'{segment.label} may not leave a lock file as anything but a '
+            f'regular file: {", ".join(locks)}')
+    return problems
+
+
 def codeowners_patterns(root: pathlib.Path) -> list[str]:
     """Returns the CODEOWNERS patterns for the working tree.
 
@@ -249,8 +325,13 @@ def check_codeowners(root: pathlib.Path) -> list[str]:
         patterns = codeowners_patterns(root)
     except ProtectedError as error:
         return [str(error)]
-    if text not in (render_codeowners(patterns, owners),
-                    render_codeowners(patterns, owners, _OLD_HEADER)):
+    older = [
+        pattern for pattern in patterns
+        if pattern not in [f'/{name}' for name in NOT_YET_OWNED]
+    ]
+    if text not in (render_codeowners(found, owners, header)
+                    for found in (patterns, older)
+                    for header in (_HEADER, _OLD_HEADER)):
         return [
             f'{CODEOWNERS_PATH} is out of date. Regenerate it with '
             '`python -m ci.gate.protected codeowners --owners '
@@ -300,14 +381,8 @@ def _cmd_changed(args: argparse.Namespace) -> int:
                      '(docs/ci.md, "Stages of a paper"):')
         lines.extend(stages.table(found, root))
         problems = [*problems, *found.problems]
-        for segment in found.segments:
-            inner = changed_protected(
-                root, segment.base,
-                segment.head) if segment.rules.strict else []
-            if inner:
-                problems.append(
-                    f'under the strict rules {segment.label} may not change '
-                    f'protected paths. It changes: {", ".join(inner)}')
+    for segment in found.segments:
+        problems.extend(_segment_problems(root, segment, found.staged))
     lines.extend(f'FAIL: {problem}' for problem in problems)
     report = '\n'.join(lines) + '\n'
     print(report, end='')

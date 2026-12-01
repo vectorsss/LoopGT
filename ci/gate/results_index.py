@@ -54,7 +54,10 @@ from ci import git
 REGENERATE = 'python -m loopgt status --write'
 # Diff lines shown in a report; the rest are counted.
 MAX_DIFF_LINES = 40
-
+# How the pull request of a paper brings in the regenerated index.
+_STAGE = ('a branch of its own, merged by a merge commit (git merge --no-ff) '
+          f'with the line "{stages.TRAILER}: {stages.INDEX}" (docs/ci.md, '
+          '"Stages of a paper")')
 # In a diff: a row of the models, which starts with the name of a domain, and
 # a row of the results, which starts with a link.
 _MODEL_ROW = re.compile(r'[+-]\| ([a-z0-9_]+) \|')
@@ -80,13 +83,17 @@ def changes_inputs(changed: Sequence[str]) -> bool:
         for path in changed)
 
 
-def origin(changed: Sequence[str], diff: Sequence[str]) -> str:
+def origin(changed: Sequence[str],
+           diff: Sequence[str],
+           staged: bool = False) -> str:
     """Says where a difference comes from that is only reported.
 
     Args:
         changed: The paths that the pull request changes, none of them under
             results/ and not sealed.lock.
         diff: The diff from the index to what the ledger generates.
+        staged: Whether it is the pull request of a paper (``stages``),
+            where a commit of the regenerated index needs a stage.
 
     Returns:
         One or two sentences. A row of the models can be the pull request's
@@ -106,8 +113,9 @@ def origin(changed: Sequence[str], diff: Sequence[str]) -> str:
         why = ', where a row of the models changed'
     else:
         why = ''
-    regenerate = (f'regenerate the index with `{REGENERATE}`, here or after '
-                  'the merge')
+    regenerate = f'regenerate the index with `{REGENERATE}`, ' + (
+        f'on {_STAGE}, or after the merge'
+        if staged else 'here or after the merge')
     if locks:
         return (f'It changes {", ".join(sorted(locks))}, which decides the '
                 f'review levels, so the difference can be its own: {regenerate}'
@@ -159,11 +167,9 @@ def check(root: pathlib.Path,
         report.notes.append(
             f'{stale} Only reported: this pull request changes nothing under '
             f'{paths.RESULTS_DIR}/ and not {freeze.SEAL_NAME}. '
-            f'{origin(changed, report.diff)}')
+            f'{origin(changed, report.diff, staged)}')
     else:
-        how = ('on a branch of its own, and merge that with the line '
-               f'"{stages.TRAILER}: {stages.INDEX}" (docs/ci.md, "Stages of a '
-               'paper")' if staged else 'and commit it')
+        how = f'on {_STAGE}' if staged else 'and commit it'
         report.problems.append(
             f'{stale} Regenerate it with `{REGENERATE}` {how}.')
     return report
@@ -207,8 +213,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 report.problems.append(
                     f'under the strict rules {segment.label} may not change '
                     f'{ledger.INDEX_PATH}: it is generated. In the pull '
-                    'request of a paper a seal regenerates it, or a stage '
-                    f'merged with the line "{stages.TRAILER}: {stages.INDEX}"')
+                    'request of a paper a seal regenerates it, or '
+                    f'{_STAGE}')
     except (git.GitError, OSError, ValueError) as error:
         print(f'error: {error}')
         return 2

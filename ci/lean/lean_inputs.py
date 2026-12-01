@@ -5,6 +5,9 @@ The Lean build and audit of a revision depend only on:
 *   the Lean sources and their configuration: ``lean/``, ``lakefile.toml``,
     ``lake-manifest.json`` and ``lean-toolchain``;
 *   what the audit reads beside them: ``domains/`` and ``registry/``;
+*   the records of the results, ``results/<id>/result.json``: the audit gate
+    asks that the theorem of a result is proved if its record says that a
+    check passed (``audit_gate``), so a changed status changes the answer;
 *   the frozen and sealed files, wherever they are, and ``FROZEN``,
     ``frozen.lock`` and ``sealed.lock``: the audit stops if one of them
     changed (``freeze.check``);
@@ -42,6 +45,7 @@ import pathlib
 import sys
 
 from loopgt.core import freeze
+from loopgt.core import paths
 from ci import git
 
 # Files and directories that the Lean job reads, whatever is frozen.
@@ -58,6 +62,8 @@ FIXED = (
     '.github/workflows/ci.yml',
     '.github/actions',
 )
+# The name of a result's record (``loopgt.records.ledger.RECORD_NAME``).
+RECORD_NAME = 'result.json'
 # How many differing files ``main`` prints at most.
 _SHOWN = 20
 
@@ -82,8 +88,15 @@ def inputs(root: pathlib.Path) -> list[str]:
     return sorted(found)
 
 
-def _within(name: str, paths: Sequence[str]) -> bool:
-    return any(name == path or name.startswith(f'{path}/') for path in paths)
+def _within(name: str, wanted: Sequence[str]) -> bool:
+    return any(name == path or name.startswith(f'{path}/') for path in wanted)
+
+
+def is_record(name: str) -> bool:
+    """Whether a path relative to the root is the record of a result."""
+    parts = name.split('/')
+    return (len(parts) == 3 and parts[0] == paths.RESULTS_DIR and
+            parts[2] == RECORD_NAME)
 
 
 def differing(root: pathlib.Path, base: str, head: str) -> list[str]:
@@ -95,14 +108,15 @@ def differing(root: pathlib.Path, base: str, head: str) -> list[str]:
         head: The revision under test.
 
     Returns:
-        The differing files, sorted; empty if the job reads the same.
+        The differing files, sorted; empty if the job reads the same. A
+        record of a result counts whichever side has it.
 
     Raises:
         git.GitError: If git fails, for example on an unknown revision.
     """
     wanted = inputs(root)
     return sorted(name for name in git.changed_between(root, base, head)
-                  if _within(name, wanted))
+                  if _within(name, wanted) or is_record(name))
 
 
 def main(argv: Sequence[str] | None = None) -> int:

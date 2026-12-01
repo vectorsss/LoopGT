@@ -5,8 +5,11 @@ the other, each made on a branch of its own and merged with the line that
 names it (``ci.gate.stages``). The stages come from the pipelines themselves,
 run with scripted agents, wherever a pipeline can already work off ``main``:
 the Setup, the calibration, the challenge, the claim and the seals. The
-survey is written by hand: the commits of a survey's questions, without the
-record of its run, which its pipeline commits last.
+survey is written by hand: the two commits of a survey's questions, with a
+subject and no body, and without the record of its run, which its pipeline
+commits last. So what the gate asks of that last commit is shown by the
+tests of a survey's own pull request (``review_gate_test``,
+``run_records_test``), not by a paper built here.
 """
 
 import contextlib
@@ -298,16 +301,20 @@ class TestCase(fake_repo.TestCase):
         return stages.plan(self.root, self.base, 'HEAD',
                            maintainers.rules(BRANCH, OWNER, frozenset({OWNER})))
 
-    def gate(self,
-             module,
-             branch: str = BRANCH,
-             author: str = OWNER) -> tuple[int, str]:
+    def gate(
+        self,
+        module,
+        branch: str = BRANCH,
+        author: str = OWNER,
+        more: tuple[str, ...] = ()) -> tuple[int, str]:
         """Runs one check of gate.yml on the pull request.
 
         Args:
             module: One of ``MODULES``.
             branch: The pull request's branch.
             author: The login of its author; ``OWNER`` is the maintainer.
+            more: Arguments that follow these, such as ``--summary``; a
+                later ``--head`` replaces the pull request's.
 
         Returns:
             The exit code and what the check printed.
@@ -317,7 +324,7 @@ class TestCase(fake_repo.TestCase):
             arguments.append('changed')
         arguments += [
             '--base', self.base, '--head', 'HEAD', '--branch', branch,
-            '--author', author
+            '--author', author, *more
         ]
         output = io.StringIO()
         with contextlib.redirect_stdout(output), mock.patch.object(

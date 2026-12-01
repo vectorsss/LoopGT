@@ -4,11 +4,12 @@ A commit message is a subject of at most ``MAX_SUBJECT`` characters, then,
 after a blank line, a body of at most ``MAX_SENTENCES`` sentences. The gate
 checks every commit of a pull request; in the pull request of a paper, every
 commit of its stages, and not the merge commits that name them, which are
-the owner's (``stages``). Of this form it fails a commit under the strict
-rules (``maintainers``) only for a longer subject (``failures``). The rest it
-reports, never failing on it (``remarks``): a second line that is not blank,
-and a body of more sentences, because the sentence count is a heuristic. A
-pull request under the owner's rules is only reported on.
+the owner's (``stages``). A message is read as UTF-8, with bytes that are
+not replaced (``ci.git.message``). Of this form it fails a commit under the
+strict rules (``maintainers``) only for a longer subject (``failures``). The
+rest it reports, never failing on it (``remarks``): a second line that is
+not blank, and a body of more sentences, because the sentence count is a
+heuristic. A pull request under the owner's rules is only reported on.
 
 Under the strict rules a commit also fails if its message has a
 ``LoopGT-Stage`` line: only the owner writes one, on the branch of a paper
@@ -192,7 +193,19 @@ def _report(root: pathlib.Path,
             found: dict[str, Findings],
             rules: maintainers.Rules,
             marked: Sequence[str] = (),
-            paper: bool = False) -> str:
+            paper: bool = False,
+            merge: str = '') -> str:
+    """Renders what was found in one segment of a pull request.
+
+    Args:
+        root: Any directory inside the repository.
+        found: The findings, by commit.
+        rules: The segment's rules.
+        marked: Its commits that have a stage line.
+        paper: Whether it is a segment of a paper's pull request.
+        merge: The merge commit on the paper's branch that the segment is
+            what brings, if it is no stage (``stages.Segment.commit``).
+    """
     failed = {
         commit: findings.failures
         for commit, findings in found.items()
@@ -218,10 +231,16 @@ def _report(root: pathlib.Path,
         elif rules.strict:
             lines.append('Reword them (git rebase -i on the branch), then '
                          'deliver the branch again.')
-    if marked and rules.strict:
+    if merge in marked and rules.strict:
+        lines.append(
+            f'FAIL: the merge commit {merge[:12]} has a {stages.TRAILER} line '
+            'but is no stage; Protected files says what is wrong with it.')
+    inner = [commit for commit in marked if commit != merge]
+    if inner and rules.strict:
         lines.append(f'FAIL: these have a {stages.TRAILER} line, which only '
-                     'the owner writes (AGENTS.md):')
-        lines.extend(_listing(root, {commit: [] for commit in marked}))
+                     'the owner writes, in the merge commit of a stage '
+                     '(AGENTS.md):')
+        lines.extend(_listing(root, {commit: [] for commit in inner}))
     if remarked:
         lines.append(f'Reported, never a failure: AGENTS.md also asks for a '
                      f'blank second line and at most {MAX_SENTENCES} sentences '
@@ -247,8 +266,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         for segment in stages.split(root, args.base, args.head, rules):
             found = check(root, segment.base, segment.head)
             marked = staged(root, segment.base, segment.head)
-            report += segment.heading + _report(root, found, segment.rules,
-                                                marked, bool(segment.kind))
+            report += segment.heading + _report(
+                root, found, segment.rules, marked, bool(segment.kind),
+                segment.commit if segment.kind == stages.UNMARKED else '')
             failed = failed or (segment.rules.strict and (bool(marked) or any(
                 findings.failures for findings in found.values())))
     except (git.GitError, maintainers.MaintainersError) as error:

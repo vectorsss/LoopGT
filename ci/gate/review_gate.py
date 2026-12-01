@@ -81,7 +81,9 @@ same branch. Such a pull request also:
     out of bounds, so that two open claims never edit the same file;
 *   declares the theorem and the statement of a claim it adds in the
     claim's namespace, ``scaffold.claim_namespace``, so that two claims
-    never share a name.
+    never share a name. A claim it adds has that namespace to itself: its
+    name gives no other claim's, as ``x_`` beside ``x`` would, whose Lean
+    files would then count as its own.
 
 That the review was written by a different run than the research is
 checked by the ledger (``python -m loopgt status``), from the
@@ -553,12 +555,24 @@ def _new_claim(root: pathlib.Path, base: str,
 
 def _check_strict_names(root: pathlib.Path, base: str, changed: Sequence[str],
                         report: Report) -> None:
-    """Strict rules: an added claim is declared in the claim's namespace."""
+    """Strict rules: an added claim is declared in the claim's namespace,
+    which is no other claim's."""
     for path in changed:
         new_claim = _new_claim(root, base, path)
         if new_claim is None:
             continue
         namespace = scaffold.claim_namespace(*new_claim)
+        domain, name = new_claim
+        same = [
+            other for other in domains.claim_ids(root / paths.DOMAINS_DIR /
+                                                 domain) if other != name and
+            scaffold.camel_case(other) == scaffold.camel_case(name)
+        ]
+        if same:
+            report.problems.append(
+                f'{path}: the name of a new claim gives the namespace and the '
+                f'Lean files of the claim "{same[0]}" ({namespace}); choose a '
+                'name that differs from it by more than underscores')
         try:
             claim = json.loads((root / path).read_text(encoding='utf-8'))
         except ValueError:
@@ -699,15 +713,26 @@ def _check_seals(root: pathlib.Path, base: str, touched: set[str],
         report.notes.append(RUNS_NOTE)
 
 
-def _check_linear(root: pathlib.Path, commits: Sequence[str],
-                  report: Report) -> bool:
+def _check_linear(root: pathlib.Path, commits: Sequence[str], report: Report,
+                  unnamed: str) -> bool:
     """A pull request that touches results has a linear history.
+
+    Args:
+        root: A work tree of the pull request's head commit.
+        commits: Its commits.
+        report: Where a problem goes.
+        unnamed: As for ``check``.
 
     Returns:
         Whether it has one.
     """
     merges = [commit for commit in commits if git.is_merge(root, commit)]
-    if merges:
+    if unnamed and merges:
+        report.problems.append(
+            f'the merge commit {unnamed[:12]} is no stage, so the results '
+            'that it brings cannot be read commit by commit; Protected files '
+            'says what is wrong with it')
+    elif merges:
         report.problems.append(
             'a pull request that touches results must have a linear '
             f'history; rebase instead of merging (merge commit '
@@ -715,10 +740,32 @@ def _check_linear(root: pathlib.Path, commits: Sequence[str],
     return not merges
 
 
+def _check_changes(root: pathlib.Path, revisions: tuple[str, str],
+                   result_id: str, changes: Sequence[Change],
+                   changed: Sequence[str], report: Report) -> None:
+    """Checks what a pull request does to one result.
+
+    Args:
+        root: A work tree of the pull request's head commit.
+        revisions: The commit it started from, and its head commit.
+        result_id: The result.
+        changes: The changes of all its commits (``collect_changes``).
+        changed: The paths of the result that differ between the revisions.
+        report: Where the problems go.
+    """
+    own = [change for change in changes if change.result_id == result_id]
+    added = source_records.sealed_result(root, *revisions, result_id, changed)
+    if added is not None:
+        report.problems.extend(added.problems)
+        own = [change for change in own if change.path not in added.paths]
+    _check_result(root, result_id, own, report)
+
+
 def check(root: pathlib.Path,
           base: str,
           head: str,
-          strict: bool = False) -> Report:
+          strict: bool = False,
+          unnamed: str = '') -> Report:
     """Runs the gate on a pull request.
 
     Args:
@@ -726,6 +773,10 @@ def check(root: pathlib.Path,
         base: The commit the pull request started from (the merge base).
         head: The pull request's head commit.
         strict: Whether the pull request gets the strict rules.
+        unnamed: In the pull request of a paper, the merge commit that the
+            commits are what brings, if it is no stage
+            (``stages.Segment.commit``): its history is not linear, and the
+            report says why in the words of a paper.
 
     Returns:
         The problems, which make the gate fail, and notes for the reader.
@@ -769,19 +820,13 @@ def check(root: pathlib.Path,
             _check_strict_names(root, base, changed, report)
         _check_seals(root, base, touched, report)
         return report
-    if not _check_linear(root, commits, report):
+    if not _check_linear(root, commits, report, unnamed):
         return report
     changes = collect_changes(root, commits, claim_lean)
     for result_id in sorted(touched):
-        own = [change for change in changes if change.result_id == result_id]
-        added = source_records.sealed_result(
-            root, base, head, result_id,
-            (path for path in changed
-             if result_of(path, claim_lean) == result_id))
-        if added is not None:
-            report.problems.extend(added.problems)
-            own = [change for change in own if change.path not in added.paths]
-        _check_result(root, result_id, own, report)
+        _check_changes(root, (base, head), result_id, changes, [
+            path for path in changed if result_of(path, claim_lean) == result_id
+        ], report)
     if strict:
         _check_strict_shape(commits, changes, report)
         _check_strict_lean(changed, claim_lean, report)
@@ -798,8 +843,9 @@ def _ledger_problems(tree: pathlib.Path) -> list[str]:
     ``status`` reads the last commit of a pull request. In the pull request
     of a paper that would let a stage write what only a later stage earns,
     for example the status ``approved`` on a claim that is still a draft
-    (``stages``). So the ledger also reads the last commit of every stage,
-    as ``status`` would for the stage delivered alone.
+    (``stages``). So the ledger's rules for results are also applied to the
+    last commit of every stage, as ``status`` would apply them to the stage
+    delivered alone.
     """
     results, problems = ledger.load_all(tree)
     for result in results:
@@ -823,8 +869,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         for segment in stages.split(root, args.base, args.head, rules):
             # The checks read the files of the segment's last commit.
             with stages.tree(root, segment, args.head) as tree:
-                report = check(tree, segment.base, segment.head,
-                               segment.rules.strict)
+                report = check(
+                    tree, segment.base, segment.head, segment.rules.strict,
+                    segment.commit if segment.kind == stages.UNMARKED else '')
                 if segment.kind:
                     report.problems.extend(_ledger_problems(tree))
             lines.append(f'{segment.heading}Result reviews of a pull request '

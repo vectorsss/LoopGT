@@ -7,7 +7,9 @@ import pathlib
 import tempfile
 import unittest
 
+from loopgt.records import ledger
 from ci.lean import audit_gate
+from tests import git_fixture
 
 
 def _report(**statuses: str) -> str:
@@ -34,6 +36,7 @@ class AuditGateTest(unittest.TestCase):
         self.base = pathlib.Path(temp_dir.name) / 'base'
         self.head.mkdir()
         self.base.mkdir()
+        self.output = ''
 
     def _run(self, head: str, base: str | None = None) -> int:
         (self.head / 'toy.json').write_text(head)
@@ -41,8 +44,11 @@ class AuditGateTest(unittest.TestCase):
         if base is not None:
             (self.base / 'toy.json').write_text(base)
             argv += ['--base-dir', str(self.base)]
-        with contextlib.redirect_stdout(io.StringIO()):
-            return audit_gate.main(argv)
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = audit_gate.main(argv)
+        self.output = output.getvalue()
+        return code
 
     def test_sorry_and_proved_pass(self):
         self.assertEqual(self._run(_report(a='proved', b='sorry')), 0)
@@ -77,6 +83,71 @@ class AuditGateTest(unittest.TestCase):
 
     def test_unreadable_base_only_warns(self):
         self.assertEqual(self._run(_report(a='sorry'), base='garbage'), 0)
+        self.assertIn(
+            'warning: base revision: toy: the audit produced no report '
+            '(JSONDecodeError); see its log; regressions in that domain are '
+            'not checked\n', self.output)
+
+    def test_a_theorem_that_two_targets_name_fails(self):
+        # A second claim that names the theorem of a sealed one: the status
+        # of its own target would stand for the sealed claim's.
+        def report(*statuses: str) -> str:
+            return json.dumps({
+                'targets': [{
+                    'theorem': 'LoopGT.Toy.a',
+                    'status': status
+                } for status in statuses]
+            })
+
+        for statuses in (('statement_mismatch', 'proved'), ('proved', 'proved'),
+                         ('sorry', 'sorry', 'sorry')):
+            with self.subTest(statuses=statuses):
+                (self.head / 'toy.json').write_text(report(*statuses))
+                found, problems = audit_gate.load(self.head)
+                self.assertEqual(found, {'toy': {'LoopGT.Toy.a': statuses[-1]}})
+                self.assertEqual(problems, [
+                    f'toy: LoopGT.Toy.a: {len(statuses)} targets name this '
+                    'theorem, and the status of one would stand for all'
+                ])
+                self.assertEqual(self._run(report(*statuses)), 1)
+        # On the base it is a warning, and the statuses are still compared.
+        self.assertEqual(
+            self._run(_report(a='proved'), base=report('proved', 'proved')), 0)
+        self.assertIn(
+            'warning: base revision: toy: LoopGT.Toy.a: 2 targets name this '
+            'theorem, and the status of one would stand for all\n', self.output)
+        self.assertEqual(
+            self._run(_report(a='sorry'), base=report('proved', 'proved')), 1)
+        self.assertIn('proved on the base, now sorry', self.output)
+
+    def test_a_checked_name_stands_for_the_theorems_that_end_with_it(self):
+        words = 'the result x is verified'
+        full = 'LoopGT.Toy.X.better_bound'
+        for name in (full, 'better_bound', 'X.better_bound'):
+            with self.subTest(name=name):
+                checked = {'toy': {name: words}}
+                self.assertEqual(
+                    audit_gate.compare({'toy': {
+                        full: 'proved'
+                    }}, {}, {}, checked), [])
+                self.assertEqual(
+                    audit_gate.compare({'toy': {
+                        full: 'sorry'
+                    }}, {}, {}, checked),
+                    [f'toy: {full}: {words}, but its theorem is sorry'])
+        # Every theorem of that name, and only at a dot.
+        both = {'toy': {full: 'proved', 'LoopGT.Toy.Y.better_bound': 'sorry'}}
+        self.assertEqual(
+            audit_gate.compare(both, {}, {}, {'toy': {
+                'better_bound': words
+            }}), [
+                'toy: LoopGT.Toy.Y.better_bound: '
+                f'{words}, but its theorem is sorry'
+            ])
+        self.assertEqual(
+            audit_gate.compare(both, {}, {}, {'toy': {
+                'ter_bound': words
+            }}), [f'toy: ter_bound: {words}, but its theorem is not audited'])
 
     def test_compare_names_the_target(self):
         problems = audit_gate.compare({'toy': {
@@ -85,6 +156,80 @@ class AuditGateTest(unittest.TestCase):
             'T.a': 'proved'
         }})
         self.assertEqual(problems, ['toy: T.a: proved on the base, now sorry'])
+
+
+class FilesTest(git_fixture.GitTestCase):
+    """What the gate says of the record and the claim of a touched result."""
+
+    _RECORD = 'results/better/result.json'
+    _CLAIM = 'domains/toy/claims/better.json'
+
+    def _checked(self, files: dict[str, str]):
+        base = self.commit({'a.txt': 'a\n'}, 'Start.')
+        self.commit(files, 'A result.')
+        return audit_gate.results_checked(self.root, base, 'HEAD')
+
+    def _record(self, status: str) -> str:
+        return json.dumps({
+            'domain': 'toy',
+            'status': status,
+            'lean_theorem': 'LoopGT.Toy.t'
+        })
+
+    def test_a_result_without_a_claim_file_is_read(self):
+        self.assertEqual(
+            self._checked({self._RECORD: self._record('verified')}), ({
+                'toy': {
+                    'LoopGT.Toy.t': 'the result better is verified'
+                }
+            }, []))
+
+    def test_every_checked_status_counts(self):
+        for status in sorted(ledger.CHECKED_STATUSES):
+            with self.subTest(status=status):
+                self.assertEqual(
+                    self._checked({
+                        self._RECORD: self._record(status),
+                        self._CLAIM: '{}\n'
+                    }), ({
+                        'toy': {
+                            'LoopGT.Toy.t': f'the result better is {status}'
+                        }
+                    }, []))
+        self.assertEqual(sorted(ledger.CHECKED_STATUSES),
+                         ['accepted', 'approved', 'verified'])
+        self.assertEqual(
+            self._checked({self._RECORD: self._record('rejected')}), ({}, []))
+
+    def test_a_file_that_holds_no_object_is_a_problem(self):
+        for text, words in (('not JSON\n',
+                             'is not JSON'), ('null\n', 'is not a JSON object'),
+                            ('[]\n', 'is not a JSON object')):
+            with self.subTest(text=text):
+                self.assertEqual(
+                    self._checked({
+                        self._RECORD: text,
+                        self._CLAIM: '{}\n'
+                    }), ({}, [f'{self._RECORD} {words}']))
+                found, problems = self._checked({
+                    self._RECORD: self._record('verified'),
+                    self._CLAIM: text
+                })
+                self.assertEqual(problems, [f'{self._CLAIM} {words}'])
+                self.assertEqual(list(found['toy']), ['LoopGT.Toy.t'])
+
+    def test_the_claim_of_a_candidate_is_a_regular_file_too(self):
+        base = self.commit({'a.txt': 'a\n'}, 'Start.')
+        self.write({
+            self._RECORD: self._record('candidate'),
+            'domains/toy/notes.json': '{}\n'
+        })
+        (self.root / self._CLAIM).parent.mkdir(parents=True)
+        (self.root / self._CLAIM).symlink_to('../notes.json')
+        self.commit({}, 'A claim that is a link.')
+        self.assertEqual(
+            audit_gate.results_checked(self.root, base, 'HEAD'),
+            ({}, [f'{self._CLAIM} is not a regular file (git mode 120000)']))
 
 
 if __name__ == '__main__':

@@ -59,6 +59,24 @@ class DifferingTest(git_fixture.GitTestCase):
         }
         self.assertEqual(self._differing(files), sorted(files))
 
+    def test_the_records_of_the_results(self):
+        # The audit gate reads the status of a result, so a changed record
+        # changes its answer; nothing else under results/ does.
+        record = 'results/better_bound/result.json'
+        self.assertEqual(
+            self._differing({
+                record: '{}\n',
+                'results/better_bound/review.md': 'x\n',
+                'results/README.md': 'x\n',
+                'results/result.json': '{}\n',
+                'results/better_bound/more/result.json': '{}\n',
+            }), [record])
+        self.base = self.git('rev-parse', 'HEAD')
+        self.assertEqual(self._differing({record: '{"status": "verified"}\n'}),
+                         [record])
+        self.base = self.git('rev-parse', 'HEAD')
+        self.assertEqual(self._differing({record: None}), [record])
+
     def test_a_frozen_file_outside_the_fixed_inputs(self):
         self.assertEqual(self._differing({'tool.py': 'X = 2\n'}), ['tool.py'])
 

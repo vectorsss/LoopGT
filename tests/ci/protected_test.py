@@ -8,6 +8,7 @@ from unittest import mock
 
 from ci.gate import maintainers
 from ci.gate import protected
+from ci import git
 from tests import git_fixture
 
 
@@ -115,6 +116,29 @@ class CodeownersTest(git_fixture.GitTestCase):
         path.write_text(text.replace(new, old) + '/extra @a\n')
         self.assertIn('out of date', protected.check_codeowners(self.root)[0])
 
+    def test_a_new_fixed_path_passes_before_the_file_is_regenerated(self):
+        # The check of a pull request runs from its base, whose generator
+        # does not know the path yet: the file changes one pull request
+        # after the list of fixed paths.
+        _main(['--root', str(self.root), 'codeowners', '--owners', '@a'])
+        path = self.root / protected.CODEOWNERS_PATH
+        text = path.read_text()
+        self.assertTrue(protected.NOT_YET_OWNED)
+        without = text
+        for name in protected.NOT_YET_OWNED:
+            self.assertIn(name, protected.FIXED)
+            (line,) = [
+                line for line in text.splitlines(keepends=True)
+                if line.split()[:1] == [f'/{name}']
+            ]
+            without = without.replace(line, '')
+        self.assertNotEqual(without, text)
+        path.write_text(without)
+        self.assertEqual(protected.check_codeowners(self.root), [])
+        # No other line may be missing.
+        path.write_text(without.replace('/AGENTS.md', '/OTHER.md'))
+        self.assertIn('out of date', protected.check_codeowners(self.root)[0])
+
     def test_new_frozen_entry_makes_the_file_stale(self):
         _main(['--root', str(self.root), 'codeowners', '--owners', '@a'])
         self.write({'FROZEN': 'tool.py\nspec/\nmore.py\n'})
@@ -213,6 +237,64 @@ class ChangedProtectedTest(git_fixture.GitTestCase):
         self.assertEqual(self._cli('fix/x', 'owner'), 0)
         self.commit({maintainers.LIST_PATH: 'ownr\n'})
         self.assertEqual(self._cli('fix/x', 'owner'), 1)
+
+
+class ModeTest(git_fixture.GitTestCase):
+    """What the checks make of the mode of a file."""
+
+    def setUp(self):
+        super().setUp()
+        self.base = self.commit({
+            'a.txt': 'a\n' * 20,
+            'sealed.lock': '{}\n'
+        }, 'Start.')
+
+    def test_an_executable_file_is_a_regular_file(self):
+        for name in ('tool.sh', 'FROZEN'):
+            (self.root / name).write_text('a.txt\n')
+            (self.root / name).chmod(0o755)
+        self.commit({}, 'Executable files.')
+        self.assertEqual(git.mode(self.root, 'HEAD', 'tool.sh'), '100755')
+        self.assertEqual(protected.links(self.root, self.base, 'HEAD'), [])
+        self.assertEqual(protected.lock_problems(self.root, 'HEAD'), [])
+
+    def test_a_moved_file_beside_a_link(self):
+        self.git('mv', 'a.txt', 'b.txt')
+        (self.root / 'link').symlink_to('b.txt')
+        self.commit({}, 'Move a file and link to it.')
+        self.assertEqual(git.changed_modes(self.root, self.base, 'HEAD'), {
+            'a.txt': '000000',
+            'b.txt': '100644',
+            'link': '120000'
+        })
+        self.assertEqual(protected.links(self.root, self.base, 'HEAD'),
+                         ['link'])
+
+    def test_a_deleted_file_is_no_link(self):
+        self.commit({'a.txt': None}, 'Delete a file.')
+        self.assertEqual(git.changed_modes(self.root, self.base, 'HEAD'),
+                         {'a.txt': '000000'})
+        self.assertEqual(protected.links(self.root, self.base, 'HEAD'), [])
+
+    def test_a_submodule_is_no_file(self):
+        self.git('update-index', '--add', '--cacheinfo',
+                 f'160000,{self.base},sub')
+        self.git('commit', '-q', '-m', 'A submodule.')
+        self.assertEqual(protected.links(self.root, self.base, 'HEAD'), ['sub'])
+
+    def test_every_lock_file_is_a_regular_file(self):
+        for name in ('FROZEN', 'frozen.lock'):
+            (self.root / name).symlink_to('a.txt')
+        self.commit({}, 'Links.')
+        self.assertEqual(
+            protected.lock_problems(self.root, 'HEAD'),
+            ['FROZEN (git mode 120000)', 'frozen.lock (git mode 120000)'])
+
+    def test_a_directory_at_a_lock_is_no_regular_file(self):
+        self.git('rm', '-q', 'sealed.lock')
+        self.commit({'sealed.lock/x': 'x\n'}, 'A directory.')
+        self.assertEqual(protected.lock_problems(self.root, 'HEAD'),
+                         ['sealed.lock (git mode 040000)'])
 
 
 if __name__ == '__main__':
