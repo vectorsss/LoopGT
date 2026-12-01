@@ -306,7 +306,7 @@ the ledger ties the status to them:
 
 | Status | Needs |
 |---|---|
-| `verified` | `APPROVE`, any grade; a sealed or frozen claim on a sealed or frozen Setup; the audit or the certificates hold. Or, for a solution of a challenge, no review: a derived seal (below, "Solutions") at trust level `L1` |
+| `verified` | `APPROVE`, any grade; a sealed or frozen claim on a sealed or frozen Setup; the audit holds for the theorem that the claim names, at every trust level, and its certificates verify. Or, for a solution of a challenge, no review: a derived seal (below, "Solutions") at trust level `L1` |
 | `approved` | the same, and the grade `SUBSTANTIVE` |
 | `accepted` | the same, a human-reviewed specification, a human sign-off and no unverified source |
 

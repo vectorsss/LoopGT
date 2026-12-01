@@ -99,6 +99,54 @@ class SealClaimTest(fake_repo.TestCase):
         self.assertIn('| candidate | SUBSTANTIVE | agent |',
                       (self.root / 'results' / 'README.md').read_text())
 
+    def test_the_record_does_not_choose_the_theorem_that_is_audited(self):
+        # The record names a target of the Setup, which is proved; the
+        # theorem that the claim names is not. Nothing is sealed.
+        path = self.root / _RESULT / 'result.json'
+        record = json.loads(path.read_text())
+        (self.root /
+         fake_repo.PROVED_FILE).write_text('LoopGT.Toy.calibration\n')
+        for name in ('LoopGT.Toy.calibration', 'better_bound'):
+            with self.subTest(name=name):
+                path.write_text(json.dumps({**record, 'lean_theorem': name}))
+                with self.assertRaisesRegex(
+                        pipeline.PipelineError,
+                        f'lean_theorem "{name}" is not the theorem that the '
+                        'claim names, LoopGT.Toy.better_bound. Correct '
+                        'result.json before the seal'):
+                    self._seal_claim()
+                self.assertEqual(seal.level(self.root, f'toy:{_CLAIM}'),
+                                 seal.DRAFT)
+        # A record that names no theorem is audited by its claim's.
+        path.write_text(json.dumps({**record, 'lean_theorem': None}))
+        outcome = self._seal_claim()
+        self.assertEqual(outcome.reason,
+                         'the audit of LoopGT.Toy.better_bound reports: sorry')
+        self.assertEqual(self._status(), 'candidate')
+
+    def test_the_trust_level_does_not_switch_the_audit_off(self):
+        # The claim names a theorem, so it is audited: at L4 as at L1, and
+        # whether or not the record names it. A claim that a certificate
+        # alone decides names no theorem in its own file.
+        path = self.root / _RESULT / 'result.json'
+        record = json.loads(path.read_text())
+        for fields in ({
+                'trust_level': 'L4'
+        }, {
+                'trust_level': 'L4',
+                'lean_theorem': None
+        }, {
+                'lean_theorem': None
+        }):
+            with self.subTest(fields=fields):
+                path.write_text(json.dumps({**record, **fields}))
+                outcome = self._seal_claim()
+                self.assertEqual(
+                    outcome.reason,
+                    'the audit of LoopGT.Toy.better_bound reports: sorry')
+                self.assertEqual(self._status(), 'candidate')
+                seal.unseal(self.root, f'toy:{_CLAIM}')
+
     def test_review_without_a_grade_needs_a_new_review(self):
         self._review('', recorded='SUBSTANTIVE')
         with self.assertRaisesRegex(pipeline.PipelineError, 'earlier rubric'):

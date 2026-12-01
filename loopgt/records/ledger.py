@@ -41,6 +41,10 @@ A result's certificates live in its own directory, ``results/<id>/``, so
 that a domain's fixtures, which its checkers must accept, cannot pass for
 the certificates of a result.
 
+``lean_theorem`` is the theorem that the result's claim names
+(``domains/<d>/claims/<id>.json``), by its full name, where the result has
+such a claim; a record that names another one is refused.
+
 ``title`` is the heading under which the result is shown: one line of at most
 ``MAX_TITLE`` characters, with no final period (``title_problem``). It may be
 left out, and then the id stands in for it (``Result.heading``).
@@ -154,7 +158,8 @@ _LEAN_LEVELS = frozenset({'L1', 'L3'})
 _RUN_ID = re.compile(r'(\d{8}T\d{6}Z)-([a-z][a-z_]*)-(.+)-([0-9a-f]+)')
 _REVIEWING_ROLES = frozenset(
     {seal.CLAIM_REVIEWER_ROLE, seal.SETUP_REVIEWER_ROLE})
-_CHECKED_STATUSES = frozenset({'verified', 'approved', 'accepted'})
+# The statuses that say a check passed.
+CHECKED_STATUSES = frozenset({'verified', 'approved', 'accepted'})
 _SUBSTANTIVE_STATUSES = frozenset({'approved', 'accepted'})
 
 SUBSTANTIVE = 'SUBSTANTIVE'
@@ -292,7 +297,7 @@ def _review_problems(root: pathlib.Path, result: Result) -> list[str]:
     review = seal.result_level(root, result.domain, result.result_id)
     claim = seal.level(root, f'{result.domain}:{result.result_id}')
     problems = []
-    if result.status in _CHECKED_STATUSES and seal.DRAFT in (review, claim):
+    if result.status in CHECKED_STATUSES and seal.DRAFT in (review, claim):
         problems.append(
             f'status "{result.status}" needs a sealed or frozen claim '
             f'{result.domain}:{result.result_id} on a sealed or frozen '
@@ -345,7 +350,7 @@ def _grade_problems(result: Result, derived: bool = False) -> list[str]:
     if unreviewed and result.trust_level not in ('L1', 'L4'):
         problems.append('a solution sealed without a review is "verified" at '
                         'trust level L1 or L4 only')
-    if (result.status in _CHECKED_STATUSES and not unreviewed and
+    if (result.status in CHECKED_STATUSES and not unreviewed and
             result.review_verdict != seal.APPROVE):
         problems.append(f'status "{result.status}" needs review_verdict '
                         'APPROVE')
@@ -406,6 +411,52 @@ def _certificate_problems(root: pathlib.Path, result: Result) -> list[str]:
     return problems
 
 
+def claim_theorems(root: pathlib.Path, domain: object,
+                   result_id: str) -> list[str]:
+    """Returns the theorems that the claim of a result names.
+
+    Args:
+        root: Repository root.
+        domain: What the result's record gives as its domain.
+        result_id: The result, which is also the claim's name.
+
+    Returns:
+        The theorems of the claim ``<domain>:<id>``; none if the result has
+        no such claim, if the claim names no theorem, or if the domain does
+        not load, which the audit reports.
+    """
+    if not isinstance(domain, str):
+        return []
+    try:
+        targets = domains.load(root, domain).targets
+    except domains.DomainError:
+        return []
+    unit = f'{domain}:{result_id}'
+    return [target.theorem for target in targets if target.unit == unit]
+
+
+def theorem_problem(root: pathlib.Path, domain: object, result_id: str,
+                    lean_theorem: object) -> str:
+    """Says whether a record names another theorem than its claim, or ''.
+
+    The claim names its theorem in its own file, which a seal protects and
+    the audit reads; the record is not sealed. So a record that names a
+    theorem names that one, by its full name, and no check has to choose
+    between the two.
+
+    Args:
+        root: Repository root.
+        domain: What the record gives as its domain.
+        result_id: The result.
+        lean_theorem: What the record gives as ``lean_theorem``.
+    """
+    theorems = claim_theorems(root, domain, result_id)
+    if lean_theorem and theorems and lean_theorem not in theorems:
+        return (f'lean_theorem "{lean_theorem}" is not the theorem that the '
+                f'claim names, {" or ".join(theorems)}')
+    return ''
+
+
 def validate(root: pathlib.Path, result: Result) -> list[str]:
     """Checks one record for internal consistency.
 
@@ -433,7 +484,7 @@ def validate(root: pathlib.Path, result: Result) -> list[str]:
         problems.append(f'unknown result class "{result.result_class}"')
     if result.domain not in domains.list_names(root):
         problems.append(f'unknown domain "{result.domain}"')
-    checked = result.status in _CHECKED_STATUSES
+    checked = result.status in CHECKED_STATUSES
     if checked and result.trust_level == 'L5':
         problems.append('L5 (floating point) is evidence, not a verified '
                         'result: use status "evidence"')
@@ -442,6 +493,9 @@ def validate(root: pathlib.Path, result: Result) -> list[str]:
         problems.append(f'{result.trust_level} needs a lean_theorem')
     if checked and result.trust_level == 'L4' and not result.certificates:
         problems.append('L4 needs at least one certificate')
+    named = theorem_problem(root, result.domain, result.result_id,
+                            result.lean_theorem)
+    problems += [named] if named else []
     problems += _certificate_problems(root, result)
     if result.status == 'accepted' and not result.human_signoff:
         problems.append('status "accepted" needs a human_signoff')

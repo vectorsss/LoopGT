@@ -42,6 +42,7 @@ import re
 import sys
 
 from ci.gate import maintainers
+from ci.gate import stages
 from ci import git
 
 BANNED = ('axiom', 'unsafe', 'extern', 'implemented_by', 'native',
@@ -221,18 +222,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument('--author', default='')
     parser.add_argument('--summary', help='Markdown file to append a report to')
     args = parser.parse_args(argv)
+    root = pathlib.Path(args.root)
+    report, failed = '', False
     try:
         rules = maintainers.rules(args.branch, args.author, maintainers.load())
-        found = check(pathlib.Path(args.root), args.base, args.head)
+        for segment in stages.split(root, args.base, args.head, rules):
+            found = check(root, segment.base, segment.head)
+            report += segment.heading + _report(found, segment.rules)
+            failed = failed or (segment.rules.strict and bool(found))
     except (git.GitError, maintainers.MaintainersError) as error:
         print(f'error: {error}')
         return 2
-    report = _report(found, rules)
     print(report, end='')
     if args.summary:
         with open(args.summary, 'a', encoding='utf-8') as summary:
             summary.write('## Lean lint\n\n```\n' + report + '```\n')
-    return 1 if rules.strict and found else 0
+    return 1 if failed else 0
 
 
 if __name__ == '__main__':

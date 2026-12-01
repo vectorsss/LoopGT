@@ -103,11 +103,12 @@ Statuses: `proved`, `sorry`, `forbidden_axioms`, `statement_mismatch`,
 ## Result ledger
 
 `python -m loopgt status` validates `results/*/result.json` against
-the trust policy: no verified status for L5, a Lean theorem for L1 and L3, a
-certificate for L4, a Reviewer `APPROVE` and a sealed or frozen claim before
-`verified` (or, for a solution of a challenge, a seal without a review at
-L1, `seal.seal_derived`), the grade `SUBSTANTIVE` before `approved`, and a human sign-off
-before `accepted`. `status --write` regenerates the index of the models and
+the trust policy: no verified status for L5, a Lean theorem for L1 and L3,
+which is the theorem that the result's claim names wherever the record
+names one, a certificate for L4, a Reviewer `APPROVE` and a sealed or
+frozen claim before `verified` (or, for a solution of a challenge, a seal
+without a review at L1, `seal.seal_derived`), the grade `SUBSTANTIVE`
+before `approved`, and a human sign-off before `accepted`. `status --write` regenerates the index of the models and
 the results, `results/README.md`, from the domain packs and the records
 (`docs/ci.md`, "Results index"). It runs no Lean: the index counts the
 calibration targets that `calibration.md` records as proved, and the audit

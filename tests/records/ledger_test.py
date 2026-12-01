@@ -696,5 +696,45 @@ class CertifiedSolutionTest(fake_repo.TestCase):
             self._problems(certificates=[fixture]))
 
 
+class TheoremTest(fake_repo.TestCase):
+    """A record names the theorem that its claim names."""
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_domain(self.root)
+        fake_repo.write_claim(self.root)
+        self.theorem = fake_repo.claim_names()[0]
+
+    def _problems(self, theorem, result_id='better_bound') -> list[str]:
+        result = ledger.Result(result_id=result_id,
+                               domain='toy',
+                               result_class='bound',
+                               claim='A claim.',
+                               trust_level='L1',
+                               status='candidate',
+                               lean_theorem=theorem)
+        return [
+            problem for problem in ledger.validate(self.root, result)
+            if 'lean_theorem' in problem
+        ]
+
+    def test_the_theorem_of_the_claim_or_none(self):
+        self.assertEqual(self._problems(self.theorem), [])
+        self.assertEqual(self._problems(None), [])
+
+    def test_another_name_is_refused(self):
+        # The end of the name, which seal-claim would take, and a target of
+        # the Setup, which is proved where the claim's theorem may not be.
+        for name in ('better_bound', 'LoopGT.Toy.calibration'):
+            with self.subTest(name=name):
+                self.assertEqual(self._problems(name), [
+                    f'better_bound: lean_theorem "{name}" is not the theorem '
+                    f'that the claim names, {self.theorem}'
+                ])
+
+    def test_a_result_without_a_claim_names_what_it_likes(self):
+        self.assertEqual(self._problems('LoopGT.Toy.calibration', 'other'), [])
+
+
 if __name__ == '__main__':
     unittest.main()

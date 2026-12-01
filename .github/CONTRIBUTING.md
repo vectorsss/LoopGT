@@ -51,7 +51,8 @@ Lean files of your pull request must pass the Lean lint (`docs/ci.md`,
 2.  Run the checks (below).
 3.  Write commit messages as `AGENTS.md` asks: a subject of at most 72
     characters, then, after a blank line, at most two sentences. The gate
-    fails a longer subject.
+    fails a longer subject, and a message with a `LoopGT-Stage:` line,
+    which only a maintainer writes.
 4.  Open the pull request against `main`. Maintainers look at it after CI
     is green.
 
@@ -78,10 +79,12 @@ A **result** has five more rules.
 
 A maintainer's pull request gets the owner's rules, unless its branch
 starts with `agent/`, the prefix under which a maintainer's own agents
-work.
+work, or with `paper/`, the prefix of a paper's pull request. The gate
+reads that one stage by stage, and a commit made on the branch itself gets
+the strict rules there (`docs/ci.md`, "Stages of a paper").
 
-1.  Create a branch that is not named `agent/...` and make the change, in
-    the style above.
+1.  Create a branch that is named neither `agent/...` nor `paper/...` and
+    make the change, in the style above.
 2.  Run the checks (below).
 3.  Write commit messages as above. Here the gate only reports deviations.
 4.  Open the pull request against `main`. A pull request that touches
@@ -137,8 +140,9 @@ agent, and the file of their role in `agents/roles/`.
 
 A path is protected if it is one of `.github/`, `AGENTS.md`,
 `agents/roles/`, `ci/`, `FROZEN`, `frozen.lock`, `sealed.lock`,
-`lakefile.toml`, `lean-toolchain` and `lake-manifest.json`, if an entry of
-`FROZEN` covers it, or if `sealed.lock` records it.
+`lakefile.toml`, `lean-toolchain`, `lake-manifest.json` and
+`loopgt/__init__.py`, if an entry of `FROZEN` covers it, or if
+`sealed.lock` records it.
 
 *   **Under the strict rules** a pull request may not change one at all. If
     such a change seems necessary, an agent writes it to
@@ -164,7 +168,7 @@ that is up to date with `main`.
 | Lint | `ci.yml` | `yapf` and `pylint`, pinned versions |
 | Verification checks | `ci.yml` | frozen files, `CODEOWNERS`, the checkers against their fixtures, the result ledger |
 | Lean build and audit | `ci.yml` | the Lean build and the audit of every domain; a target proved on `main` must stay proved, and no proof may use a forbidden axiom or miss its statement |
-| Protected files | `gate.yml` | the protected paths the pull request changes, failing it under the strict rules if there are any; the commit messages, failing it under the strict rules for a subject over 72 characters |
+| Protected files | `gate.yml` | the protected paths the pull request changes, failing it under the strict rules if there are any, or if it adds a symbolic link or a submodule; the commit messages, failing it under the strict rules for a subject over 72 characters or a `LoopGT-Stage` line; for the pull request of a paper, its stages and their form (`docs/ci.md`, "Stages of a paper") |
 | Result review | `gate.yml` | for every result the pull request touches: a review newer than what it reviews, with a grade and a verdict that match the record and its seal; under the strict rules also the shape of its review rounds, and that it changes Lean files only inside its own claims; that a new result or model has its source records, that the records are well formed, and that no PDF enters the repository; under the owner's rules that `results/README.md` is what the ledger generates, if the pull request changes `results/` or `sealed.lock` (otherwise a difference is only reported; under the strict rules the pull request fails if it changes the file) |
 
 `ci.yml` runs the verification commands from the base branch, and

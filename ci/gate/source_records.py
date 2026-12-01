@@ -49,6 +49,7 @@ from loopgt.records import unit_runs
 from ci.gate import maintainers
 from ci.gate import protected
 from ci.gate import solution_rules
+from ci.gate import stages
 from ci import git
 
 _PDF_SUFFIX = '.pdf'
@@ -367,19 +368,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument('--author', default='')
     parser.add_argument('--summary', help='Markdown file to append a report to')
     args = parser.parse_args(argv)
+    root = pathlib.Path(args.root)
+    text, failed = '', False
     try:
         rules = maintainers.rules(args.branch, args.author, maintainers.load())
-        report = check(pathlib.Path(args.root), args.base, args.head,
-                       rules.strict)
+        for segment in stages.split(root, args.base, args.head, rules):
+            report = check(root, segment.base, segment.head,
+                           segment.rules.strict)
+            text += segment.heading + render(report, segment.rules)
+            failed = failed or bool(report.problems)
     except (git.GitError, maintainers.MaintainersError) as error:
         print(f'error: {error}')
         return 2
-    text = render(report, rules)
     print(text, end='')
     if args.summary:
         with open(args.summary, 'a', encoding='utf-8') as summary:
             summary.write('## Source records\n\n```\n' + text + '```\n')
-    return 1 if report.problems else 0
+    return 1 if failed else 0
 
 
 if __name__ == '__main__':

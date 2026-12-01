@@ -1,9 +1,7 @@
 """The pipelines write the records of runs of the units they work on."""
 
 import json
-import pathlib
 
-from loopgt.launcher import run_record
 from loopgt.pipelines import setup
 from loopgt.records import unit_runs
 from ci.gate import run_records
@@ -14,50 +12,12 @@ from tests.pipelines import pipeline_test
 _RUNS = f'{fake_research.RESULT}/runs.json'
 
 
-def _report_as_claude_code(root: pathlib.Path) -> None:
-    """Gives the fake backend Claude Code's report format."""
-    table_file = root / 'agents' / 'backends.json'
-    table = json.loads(table_file.read_text())
-    table['backends']['fake']['report'] = 'claude-stream-json'
-    table_file.write_text(json.dumps(table))
-
-
-def reporting(agent, model='claude-fable-5-2'):
-    """Wraps a scripted agent so that its runs report like Claude Code's."""
-
-    def executor(argv, cwd, env, stdin):
-        code = agent(argv, cwd, env, stdin)
-        if env.get(run_record.REPORT_ENV):
-            events = [{
-                'type': 'system',
-                'subtype': 'init',
-                'model': model,
-                'claude_code_version': '2.1.332',
-                'plugins': [],
-                'mcp_servers': []
-            }, {
-                'type': 'result',
-                'result': 'Done.',
-                'modelUsage': {
-                    model: {
-                        'inputTokens': 3,
-                        'outputTokens': 4
-                    }
-                }
-            }]
-            (cwd / env['LOOPGT_RUN_DIR'] / run_record.EVENTS_NAME).write_text(
-                ''.join(json.dumps(event) + '\n' for event in events))
-        return code
-
-    return executor
-
-
 class ResearchRoundTest(fake_research.TestCase):
     """A round's review commit holds the round's runs."""
 
     def setUp(self):
         super().setUp()
-        _report_as_claude_code(self.root)
+        fake_repo.report_as_claude_code(self.root)
         fake_repo.git(self.root, 'commit', '-qam', 'Report.')
 
     def _entries(self):
@@ -66,9 +26,9 @@ class ResearchRoundTest(fake_research.TestCase):
     def test_each_round_adds_its_runs_and_the_gate_accepts_them(self):
         agent = fake_research.ScriptedResearcher(
             reviews=[('REVISE', 'SUBSTANTIVE'), ('APPROVE', 'INCREMENTAL')])
-        first = self.research_one(reporting(agent))
+        first = self.research_one(fake_repo.reporting(agent))
         self.assertEqual(first.problems, ())
-        second = self.research_one(reporting(agent))
+        second = self.research_one(fake_repo.reporting(agent))
         self.assertEqual(second.problems, ())
         entries = self._entries()
         self.assertEqual([(entry['run_id'], entry['role'], entry['round'])
@@ -99,10 +59,10 @@ class ResearchRoundTest(fake_research.TestCase):
 
     def test_a_resumed_round_records_the_interrupted_run(self):
         first = self.research_one(
-            reporting(fake_research.InterruptedResearcher()))
+            fake_repo.reporting(fake_research.InterruptedResearcher()))
         self.assertIsNotNone(first.interrupted)
         outcome = self.research_one(
-            reporting(fake_research.ScriptedResearcher('APPROVE')))
+            fake_repo.reporting(fake_research.ScriptedResearcher('APPROVE')))
         self.assertEqual(
             [(entry['run_id'], entry['round']) for entry in self._entries()],
             [(first.run_id, 1), (outcome.run_id, 1), (outcome.review_run, 1)])
@@ -134,7 +94,7 @@ class ResearchRoundTest(fake_research.TestCase):
 
         agent = fake_research.ScriptedResearcher(
             'APPROVE', during_research=start_an_explorer)
-        outcome = self.research_one(reporting(agent))
+        outcome = self.research_one(fake_repo.reporting(agent))
         self.assertEqual([entry['role'] for entry in self._entries()],
                          ['researcher', 'explorer', 'reviewer'])
         self.assertEqual(self._entries()[1]['model'], 'm1')

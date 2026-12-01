@@ -2,11 +2,19 @@
 
 A commit message is a subject of at most ``MAX_SUBJECT`` characters, then,
 after a blank line, a body of at most ``MAX_SENTENCES`` sentences. The gate
-checks every commit of a pull request. It fails one under the strict rules
-(``maintainers``) only for a longer subject (``failures``). The rest it
-reports, never failing on it (``remarks``): a second line that is not blank,
-and a body of more sentences, because the sentence count is a heuristic. A
-pull request under the owner's rules is only reported on.
+checks every commit of a pull request; in the pull request of a paper, every
+commit of its stages, and not the merge commits that name them, which are
+the owner's (``stages``). A message is read as UTF-8, with bytes that are
+not replaced (``ci.git.message``). Of this form it fails a commit under the
+strict rules (``maintainers``) only for a longer subject (``failures``). The
+rest it reports, never failing on it (``remarks``): a second line that is
+not blank, and a body of more sentences, because the sentence count is a
+heuristic. A pull request under the owner's rules is only reported on.
+
+Under the strict rules a commit also fails if its message has a
+``LoopGT-Stage`` line: only the owner writes one, on the branch of a paper
+(``stages``). The pull request of a paper is checked stage by stage, each
+with its own rules.
 
 How the rules are read:
 
@@ -39,6 +47,7 @@ import sys
 from typing import NamedTuple
 
 from ci.gate import maintainers
+from ci.gate import stages
 from ci import git
 
 MAX_SUBJECT = 72
@@ -147,7 +156,7 @@ def check(root: pathlib.Path, base: str, head: str) -> dict[str, Findings]:
     """
     found = {}
     for commit in git.commits(root, base, head):
-        message = git.run(root, 'log', '-1', '--format=%B', commit)
+        message = git.message(root, commit)
         findings = Findings(failures(message), remarks(message))
         if findings.failures or findings.remarks:
             found[commit] = findings
@@ -157,14 +166,46 @@ def check(root: pathlib.Path, base: str, head: str) -> dict[str, Findings]:
 def _listing(root: pathlib.Path, found: dict[str, list[str]]) -> list[str]:
     lines = []
     for commit, items in found.items():
-        subject = git.run(root, 'log', '-1', '--format=%s', commit).strip()
+        subject = git.subject(root, commit)
         lines.append(f'    {commit[:_SHORT_HASH]} {subject[:60]}')
         lines.extend(f'        {item}' for item in items)
     return lines
 
 
-def _report(root: pathlib.Path, found: dict[str, Findings],
-            rules: maintainers.Rules) -> str:
+def staged(root: pathlib.Path, base: str, head: str) -> list[str]:
+    """Lists the commits between two revisions that name a stage.
+
+    Args:
+        root: Any directory inside the repository.
+        base: The revision the pull request started from.
+        head: The pull request's last commit.
+
+    Returns:
+        Full commit hashes, oldest first.
+    """
+    return [
+        commit for commit in git.commits(root, base, head)
+        if stages.stage_lines(git.message(root, commit))
+    ]
+
+
+def _report(root: pathlib.Path,
+            found: dict[str, Findings],
+            rules: maintainers.Rules,
+            marked: Sequence[str] = (),
+            paper: bool = False,
+            merge: str = '') -> str:
+    """Renders what was found in one segment of a pull request.
+
+    Args:
+        root: Any directory inside the repository.
+        found: The findings, by commit.
+        rules: The segment's rules.
+        marked: Its commits that have a stage line.
+        paper: Whether it is a segment of a paper's pull request.
+        merge: The merge commit on the paper's branch that the segment is
+            what brings, if it is no stage (``stages.Segment.commit``).
+    """
     failed = {
         commit: findings.failures
         for commit, findings in found.items()
@@ -183,9 +224,23 @@ def _report(root: pathlib.Path, found: dict[str, Findings],
                      f'hese have a subject of more than {MAX_SUBJECT} '
                      'characters (AGENTS.md):')
         lines.extend(_listing(root, failed))
-        if rules.strict:
+        if rules.strict and paper:
+            lines.append('Reword them on the branch of the paper with git '
+                         'rebase -i --rebase-merges, which keeps its stages, '
+                         'then push the branch again.')
+        elif rules.strict:
             lines.append('Reword them (git rebase -i on the branch), then '
                          'deliver the branch again.')
+    if merge in marked and rules.strict:
+        lines.append(
+            f'FAIL: the merge commit {merge[:12]} has a {stages.TRAILER} line '
+            'but is no stage; Protected files says what is wrong with it.')
+    inner = [commit for commit in marked if commit != merge]
+    if inner and rules.strict:
+        lines.append(f'FAIL: these have a {stages.TRAILER} line, which only '
+                     'the owner writes, in the merge commit of a stage '
+                     '(AGENTS.md):')
+        lines.extend(_listing(root, {commit: [] for commit in inner}))
     if remarked:
         lines.append(f'Reported, never a failure: AGENTS.md also asks for a '
                      f'blank second line and at most {MAX_SENTENCES} sentences '
@@ -205,10 +260,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument('--summary', help='Markdown file to append a report to')
     args = parser.parse_args(argv)
     root = pathlib.Path(args.root)
+    report, failed = '', False
     try:
         rules = maintainers.rules(args.branch, args.author, maintainers.load())
-        found = check(root, args.base, args.head)
-        report = _report(root, found, rules)
+        for segment in stages.split(root, args.base, args.head, rules):
+            found = check(root, segment.base, segment.head)
+            marked = staged(root, segment.base, segment.head)
+            report += segment.heading + _report(
+                root, found, segment.rules, marked, bool(segment.kind),
+                segment.commit if segment.kind == stages.UNMARKED else '')
+            failed = failed or (segment.rules.strict and (bool(marked) or any(
+                findings.failures for findings in found.values())))
     except (git.GitError, maintainers.MaintainersError) as error:
         print(f'error: {error}')
         return 2
@@ -216,8 +278,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.summary:
         with open(args.summary, 'a', encoding='utf-8') as summary:
             summary.write('## Commit messages\n\n```\n' + report + '```\n')
-    return 1 if rules.strict and any(
-        findings.failures for findings in found.values()) else 0
+    return 1 if failed else 0
 
 
 if __name__ == '__main__':

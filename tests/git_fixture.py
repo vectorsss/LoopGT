@@ -16,12 +16,19 @@ _IDENTITY_PREFIXES = ('GIT_AUTHOR_', 'GIT_COMMITTER_')
 
 
 def environment() -> dict[str, str]:
-    """Returns this process's environment without git identity variables."""
-    return {
+    """Returns this process's environment for a test's own git commands.
+
+    Without git identity variables, and without the settings of the user and
+    of the system, such as ``merge.ff``, which would change what a command
+    of a test does.
+    """
+    found = {
         name: value
         for name, value in os.environ.items()
         if not name.startswith(_IDENTITY_PREFIXES)
     }
+    found.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1')
+    return found
 
 
 @unittest.skipUnless(shutil.which('git'), 'git is not installed')

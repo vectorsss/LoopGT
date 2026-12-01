@@ -666,6 +666,23 @@ class StrictRulesTest(_GateTestCase):
         self.commit(_reviewed('APPROVE', 'KNOWN'))
         self.assertEqual(self._check(strict=True).problems, [])
 
+    def test_strict_new_claim_with_the_files_of_another_claim_fails(self):
+        # ``better__bound`` has the namespace, the statement file and the
+        # proof folder of ``better_bound``, whose Lean files a pull request
+        # of the new claim could then change as its own.
+        other = 'domains/toy/claims/better__bound.json'
+        self.base = self.commit({other: '{}\n'})
+        self.commit(_research())
+        self.commit(_reviewed())
+        report = self._check(strict=True)
+        self._assert_problem(
+            report, f'{_CLAIM_JSON}: the name of a new claim gives the '
+            'namespace and the Lean files of the claim "better__bound" '
+            f'({_NAMESPACE})')
+        self.assertEqual(len(report.problems), 1, report.problems)
+        # The owner's rules do not ask.
+        self.assertEqual(self._check().problems, [])
+
     def test_strict_research_commit_may_not_contain_a_review(self):
         self.commit({**_research(), f'{_RESULT}/review_literature.md': 'x'})
         self.commit({_REVIEW: 'SIGNIFICANCE: KNOWN\nVERDICT: APPROVE\n'})
