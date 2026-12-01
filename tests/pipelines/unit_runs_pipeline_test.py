@@ -32,11 +32,16 @@ class ResearchRoundTest(fake_research.TestCase):
         self.assertEqual(second.problems, ())
         entries = self._entries()
         self.assertEqual([(entry['run_id'], entry['role'], entry['round'])
-                          for entry in entries],
+                          for entry in entries
+                          if entry['role'] != 'explorer'],
                          [(first.run_id, 'researcher', 1),
                           (first.review_run, 'reviewer', 1),
                           (second.run_id, 'researcher', 2),
                           (second.review_run, 'reviewer', 2)])
+        # The refuter runs before each Reviewer.
+        self.assertEqual([(entry['role'], entry['round']) for entry in entries],
+                         [('researcher', 1), ('explorer', 1), ('reviewer', 1),
+                          ('researcher', 2), ('explorer', 2), ('reviewer', 2)])
         for entry in entries:
             self.assertEqual(
                 (entry['backend'], entry['backend_version'], entry['model'],
@@ -63,9 +68,11 @@ class ResearchRoundTest(fake_research.TestCase):
         self.assertIsNotNone(first.interrupted)
         outcome = self.research_one(
             fake_repo.reporting(fake_research.ScriptedResearcher('APPROVE')))
-        self.assertEqual(
-            [(entry['run_id'], entry['round']) for entry in self._entries()],
-            [(first.run_id, 1), (outcome.run_id, 1), (outcome.review_run, 1)])
+        self.assertEqual([(entry['run_id'], entry['round'])
+                          for entry in self._entries()
+                          if entry['role'] != 'explorer'],
+                         [(first.run_id, 1), (outcome.run_id, 1),
+                          (outcome.review_run, 1)])
         self.assertEqual(
             run_records.check(self.root, 'main', 'HEAD', strict=True).problems,
             [])
@@ -95,10 +102,11 @@ class ResearchRoundTest(fake_research.TestCase):
         agent = fake_research.ScriptedResearcher(
             'APPROVE', during_research=start_an_explorer)
         outcome = self.research_one(fake_repo.reporting(agent))
+        # The Researcher's Explorer, then the refuter and the Reviewer.
         self.assertEqual([entry['role'] for entry in self._entries()],
-                         ['researcher', 'explorer', 'reviewer'])
+                         ['researcher', 'explorer', 'explorer', 'reviewer'])
         self.assertEqual(self._entries()[1]['model'], 'm1')
-        self.assertEqual(self._entries()[2]['run_id'], outcome.review_run)
+        self.assertEqual(self._entries()[3]['run_id'], outcome.review_run)
 
 
 class AutoSetupTest(fake_repo.TestCase):

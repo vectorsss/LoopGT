@@ -22,6 +22,7 @@ from tests import fake_research
 
 _CLAIM = fake_research.CLAIM
 _RESULT = fake_research.RESULT
+
 _LIST = ('B. Hao and C. Michini, "A bound", ACM TEAC,\n'
          '    doi:10.1145/1. I read the preprint.')
 
@@ -189,72 +190,10 @@ class GateTest(unittest.TestCase):
                 self.assertIn(claim, message)
 
 
-class _ReviewTestCase(fake_research.TestCase):
-    """Rounds of research, with what they leave in the repository."""
-
-    def git(self, *args):
-        """Runs git in the repository."""
-        return fake_repo.git(self.root, *args)
-
-    def record(self):
-        """Returns the claim's result.json."""
-        return json.loads((self.root / _RESULT / 'result.json').read_text())
-
-    def summary(self):
-        """Returns the claim's summary.md."""
-        return (self.root / _RESULT / 'summary.md').read_text()
-
-    def subjects(self):
-        """Returns the subjects of the branch's commits, oldest first."""
-        return self.git('log', '--reverse', '--format=%s',
-                        'main..HEAD').splitlines()
-
-    def run_ids(self, role):
-        """Returns the runs of a role on the claim's rounds, oldest first."""
-        return sorted(path.name
-                      for path in (self.root / 'runs').iterdir()
-                      if f'-{role}-' in path.name)
-
-    def wait(self, agent, reason, deliver=delivery.PR, **options):
-        """Runs a round that ends without a review and returns its outcome."""
-        recorder = fake_repo.RecordingRunner()
-        outcomes = research.auto_research(self.root,
-                                          'toy',
-                                          research_outcome.ResearchOptions(
-                                              deliver=deliver, **options),
-                                          environ=fake_repo.ENVIRON,
-                                          executor=agent,
-                                          git_runner=recorder,
-                                          log=lambda message: None)
-        outcome = outcomes[-1]
-        self.assertEqual(outcome.waiting, _CLAIM)
-        self.assertIsNone(outcome.review_run)
-        self.assertEqual(outcome.verdicts, {_CLAIM: None})
-        self.assertEqual(outcome.statuses, {_CLAIM: 'candidate'})
-        self.assertFalse(research_outcome.goes_on(outcome))
-        # Nothing is delivered.
-        self.assertFalse(outcome.delivered.pushed)
-        self.assertEqual([
-            argv for argv, _ in recorder.remote_calls()
-            if argv[:3] != ['gh', 'pr', 'list']
-        ], [])
-        self.assertEqual(len(outcome.next_steps), 1)
-        self.assertRegex(outcome.next_steps[0], reason)
-        return outcome
-
-    def finish(self, agent, deliver=delivery.PR, **options):
-        """Runs on a waiting round and expects only the Reviewer to run."""
-        researchers = self.run_ids('researcher')
-        outcome = self.research_one(agent, deliver, **options)
-        self.assertEqual(self.run_ids('researcher'), researchers)
-        self.assertEqual(agent.tasks, [])
-        self.assertIsNone(outcome.waiting)
-        return outcome
-
-
 @unittest.skipUnless(shutil.which('git'), 'git is not installed')
-class RoundTest(_ReviewTestCase):
-    """A round is two runs, and the pipeline records the review."""
+class RoundTest(fake_research.ReviewTestCase):
+    """A round is the Researcher's run and the review's, which the pipeline
+    records."""
 
     def test_round_is_two_runs_started_by_the_pipeline(self):
         agent = fake_research.ScriptedResearcher()
@@ -316,9 +255,10 @@ class RoundTest(_ReviewTestCase):
             self.git('diff', '--name-only', 'HEAD^', 'HEAD').splitlines(), [
                 f'{_RESULT}/{name}'
                 for name in ('result.json', 'review.md', 'review_literature.md',
-                             'runs.json', 'summary.md')
+                             'review_refutation.md', 'runs.json', 'summary.md')
             ])
         self.assertEqual(self.git('status', '--porcelain'), '')
+        refuter = fake_research.refuter_run(self.root)
         record = self.record()
         self.assertEqual(record['review_verdict'], 'APPROVE')
         self.assertEqual(record['review_significance'], 'INCREMENTAL')
@@ -333,7 +273,13 @@ class RoundTest(_ReviewTestCase):
             'run. The reasons are in [review.md](review.md).\n\n'
             '*   Round 1: `SIGNIFICANCE: INCREMENTAL`, `VERDICT: APPROVE`.\n'
             f'*   Review run: `{outcome.review_run}` (backend `fake`).\n'
+            f'*   Refutation run: `{refuter}` (backend `fake`): '
+            '`HYPOTHESES: satisfied`, `REFUTATION: none`, in '
+            '[review_refutation.md](review_refutation.md).\n'
             '*   Unverified sources: none.\n')
+        self.assertEqual(
+            (self.root / 'runs' / refuter / 'review_refutation.md').read_text(),
+            fake_research.REFUTATION)
         # A copy stays with the run.
         run_dir = self.root / 'runs' / outcome.review_run
         self.assertEqual((run_dir / 'review.md').read_text(),
@@ -427,7 +373,7 @@ class RoundTest(_ReviewTestCase):
 
 
 @unittest.skipUnless(shutil.which('git'), 'git is not installed')
-class WaitingTest(_ReviewTestCase):
+class WaitingTest(fake_research.ReviewTestCase):
     """Rounds that wait for their review, and the run that brings it."""
 
     def _assert_waits_cleanly(self, outcome, subjects=('Research.',)):
@@ -486,7 +432,7 @@ class WaitingTest(_ReviewTestCase):
         self.assertIn(f': {_CLAIM} waits for its review', messages[-1])
         messages.clear()
         run(fake_research.ScriptedResearcher('APPROVE'))
-        self.assertIn('so only the Reviewer runs', messages[0])
+        self.assertIn('so only the refuter and the Reviewer run', messages[0])
         self.assertIn(f': {_CLAIM} APPROVE/SUBSTANTIVE/candidate', messages[-1])
 
     def test_reviewed_round_is_followed_by_a_researcher_again(self):
@@ -716,7 +662,7 @@ class WaitingTest(_ReviewTestCase):
 
 
 @unittest.skipUnless(shutil.which('git'), 'git is not installed')
-class UnreviewableTest(_ReviewTestCase):
+class UnreviewableTest(fake_research.ReviewTestCase):
     """Waiting claims whose review could not count, and odd research."""
 
     def setUp(self):
@@ -782,7 +728,7 @@ class UnreviewableTest(_ReviewTestCase):
 
 
 @unittest.skipUnless(shutil.which('git'), 'git is not installed')
-class OddResearchTest(_ReviewTestCase):
+class OddResearchTest(fake_research.ReviewTestCase):
     """Researchers that do not stop at one research commit of a claim."""
 
     def test_researcher_that_commits_a_review_is_a_problem(self):
@@ -862,7 +808,7 @@ class OddResearchTest(_ReviewTestCase):
 
 
 @unittest.skipUnless(shutil.which('git'), 'git is not installed')
-class WaitingReReviewTest(_ReviewTestCase):
+class WaitingReReviewTest(fake_research.ReviewTestCase):
     """A new review under the current rubric that waits for its Reviewer."""
 
     def setUp(self):
@@ -905,7 +851,7 @@ class WaitingReReviewTest(_ReviewTestCase):
 
 
 @unittest.skipUnless(shutil.which('git'), 'git is not installed')
-class BotReviewTest(_ReviewTestCase):
+class BotReviewTest(fake_research.ReviewTestCase):
     """A waiting round whose review is the bot's."""
 
     def test_review_commit_is_the_bots_and_the_owner_stays_out(self):
