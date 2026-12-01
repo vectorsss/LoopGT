@@ -275,5 +275,58 @@ class TouchedTest(fake_repo.TestCase):
                          ([], set()))
 
 
+def _lock(**units: str) -> str:
+    return json.dumps({
+        'units': {
+            name: {
+                'files': {
+                    'x': digest
+                }
+            } for name, digest in units.items()
+        }
+    })
+
+
+class PaperMergeTest(unittest.TestCase):
+    """How a paper's rebase resolves its conflicts."""
+
+    def test_seals_are_merged_by_unit(self):
+        merged = redelivery.merge_seals(_lock(toy='1'), _lock(toy='1', a='2'),
+                                        _lock(toy='1', b='3'))
+        self.assertEqual(
+            json.loads(merged)['units'],
+            json.loads(_lock(toy='1', a='2', b='3'))['units'])
+        # A lock that one side adds, with no ancestor.
+        self.assertEqual(
+            json.loads(redelivery.merge_seals('', _lock(a='2'),
+                                              _lock(b='3')))['units'],
+            json.loads(_lock(a='2', b='3'))['units'])
+        # A unit that only one side changes or removes.
+        self.assertEqual(
+            json.loads(
+                redelivery.merge_seals(_lock(a='1', b='1'), _lock(a='2', b='1'),
+                                       _lock(a='1')))['units'],
+            json.loads(_lock(a='2'))['units'])
+        self.assertTrue(merged.endswith('}\n'))
+
+    def test_a_unit_that_both_sides_change_stays_a_conflict(self):
+        for theirs in (_lock(a='3'), _lock()):
+            with self.subTest(theirs=theirs):
+                self.assertIsNone(
+                    redelivery.merge_seals(_lock(a='1'), _lock(a='2'), theirs))
+        self.assertIsNone(redelivery.merge_seals('', _lock(a='2'),
+                                                 _lock(a='3')))
+        self.assertIsNone(redelivery.merge_seals('', 'not JSON', _lock()))
+
+    def test_the_lean_root_file_keeps_the_imports_of_both_sides(self):
+        ours = 'module\n\npublic import LoopGT.Core\npublic import LoopGT.A\n'
+        theirs = 'module\n\npublic import LoopGT.Core\npublic import LoopGT.B\n'
+        self.assertEqual(
+            redelivery.merge_imports(ours, theirs),
+            'module\n\npublic import LoopGT.Core\npublic import LoopGT.A\n'
+            'public import LoopGT.B\n')
+        self.assertEqual(redelivery.merge_imports(ours, ours), ours)
+
+
 if __name__ == '__main__':
     unittest.main()

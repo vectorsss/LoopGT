@@ -2,18 +2,12 @@
 
 ``TestCase`` gives a repository whose branch ``BRANCH`` takes one stage after
 the other, each made on a branch of its own and merged with the line that
-names it (``ci.gate.stages``). The stages come from the pipelines themselves,
-run with scripted agents, wherever a pipeline can already work off ``main``:
-the Setup, the calibration, the challenge, the claim and the seals. The
-survey is written by hand: the two commits of a survey's questions, with a
-subject and no body, and without the record of its run, which its pipeline
-commits last. So what the gate asks of that last commit is shown by the
-tests of a survey's own pull request (``review_gate_test``,
-``run_records_test``), not by a paper built here.
+names it (``ci.gate.stages``). Every stage comes from its pipeline, run with
+scripted agents: the Setup, the calibration, the survey, the challenge, the
+claim, the solution and the seals.
 """
 
 import contextlib
-import datetime
 import fractions
 import io
 import shutil
@@ -29,9 +23,9 @@ from loopgt.pipelines import research_outcome
 from loopgt.pipelines import seal_claim
 from loopgt.pipelines import seal_solutions
 from loopgt.pipelines import setup
+from loopgt.pipelines import survey
 from loopgt.records import frontier
 from loopgt.records import ledger
-from loopgt.records import questions
 from loopgt.records import scaffold
 from ci.gate import commit_messages
 from ci.gate import lean_lint
@@ -69,6 +63,20 @@ _FRONTIER_PARTS = {
 
 def _quiet(message: str) -> None:
     del message  # Unused.
+
+
+class Surveyor:
+    """Plays a survey's Researcher: lists the toy domain's one question."""
+
+    def __call__(self, argv, cwd, env, stdin):
+        del argv, env, stdin  # Unused.
+        (cwd / frontier.path('toy')).write_text(
+            frontier.with_question('', 'The worst ratio', _FRONTIER_PARTS,
+                                   'Open questions on `toy`'))
+        fake_repo.git(cwd, 'add', '-A')
+        fake_repo.git(cwd, 'commit', '-q', '-m',
+                      'Survey the open questions of toy')
+        return 0
 
 
 @unittest.skipUnless(shutil.which('git'), 'git is not installed')
@@ -171,23 +179,20 @@ class TestCase(fake_repo.TestCase):
         return self.stage(f'{stages.TRAILER}: calibrate toy', build)
 
     def add_survey(self) -> str:
-        """Adds the open questions, in the two commits that hold them.
+        """Adds the open questions, listed by ``auto-research --survey``.
 
-        A survey's pipeline then commits the record of its run, which this
-        leaves out.
+        The survey starts on the paper's branch, makes its own ``agent/``
+        branch and returns, as on ``main``.
         """
-
-        def build():
-            path = self.root / frontier.path('toy')
-            path.write_text(
-                frontier.with_question('', 'The worst ratio', _FRONTIER_PARTS,
-                                       'Open questions on `toy`'))
-            self.commit('Survey the open questions of toy')
-            self.assertTrue(
-                questions.update(self.root, 'toy', datetime.date(2026, 12, 1)))
-            self.commit('Register the questions of the survey of toy')
-
-        return self.stage(f'{stages.TRAILER}: survey toy', build)
+        outcome = survey.survey(self.root,
+                                'toy',
+                                survey.SurveyOptions(deliver=delivery.COMMIT),
+                                environ=fake_repo.ENVIRON,
+                                executor=fake_repo.reporting(Surveyor()),
+                                git_runner=fake_repo.git_runner,
+                                log=_quiet)
+        self.assertEqual(outcome.problems, ())
+        return self.merge(outcome.branch, f'{stages.TRAILER}: survey toy')
 
     def add_challenge(self) -> str:
         """Adds the challenge, drafted and sealed by ``auto-challenge``."""

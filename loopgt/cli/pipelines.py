@@ -1,7 +1,7 @@
-"""The unattended commands: ``auto-setup``, ``auto-challenge``,
-``auto-research``, ``blind-review``, ``calibrate``, ``seal-claim``,
-``seal-solutions``, ``redeliver`` and ``record-runs``. The operator runs
-them, never an agent from inside its run (``docs/agents.md``).
+"""The unattended commands: ``auto-paper``, ``auto-setup``,
+``auto-challenge``, ``auto-research``, ``blind-review``, ``calibrate``,
+``seal-claim``, ``seal-solutions``, ``redeliver`` and ``record-runs``. The
+operator runs them, never an agent from inside its run (``docs/agents.md``).
 """
 
 import argparse
@@ -16,6 +16,7 @@ from loopgt.pipelines import blind_review
 from loopgt.pipelines import calibration
 from loopgt.pipelines import challenge
 from loopgt.pipelines import delivery
+from loopgt.pipelines import paper
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import redelivery
 from loopgt.pipelines import research
@@ -69,6 +70,107 @@ def _cmd_auto_challenge(args: argparse.Namespace, root: pathlib.Path) -> int:
             'left as a draft; run auto-challenge again to continue.',
             file=sys.stderr)
     return 0 if outcome.sealed else 1
+
+
+def _cmd_auto_paper(args: argparse.Namespace, root: pathlib.Path) -> int:
+    outcome = paper.auto_paper(
+        root, args.domain,
+        paper.PaperOptions(source=args.source,
+                           until=args.until,
+                           candidates=args.candidates,
+                           challenges=args.challenges,
+                           allow_open_calibration=args.allow_open_calibration,
+                           checkers=args.checkers,
+                           max_rounds=args.max_rounds,
+                           skip_build=args.skip_build,
+                           permission=common.permission_flag(args),
+                           allow_unlocked=args.allow_unlocked,
+                           bot=args.bot,
+                           deliver=args.deliver))
+    print(outcome.report)
+    print(f'branch: {outcome.branch}')
+    if outcome.pull_request:
+        print(f'pull request: {outcome.pull_request}')
+    if outcome.merge_command:
+        print('Review it; then merge it at the commit that was pushed:\n'
+              f'  {outcome.merge_command}')
+    if outcome.stopped:
+        print(
+            f'STOPPED: {outcome.stopped}\nRun the same command again to go '
+            'on.',
+            file=sys.stderr)
+    if outcome.voided:
+        return common.EXIT_FROZEN_VIOLATION
+    return 0 if outcome.complete else common.EXIT_UNFINISHED
+
+
+def _challenges(value: str) -> int | None:
+    """Reads ``--challenges``: a number from 0, or ``all``."""
+    if value == 'all':
+        return None
+    try:
+        number = int(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(
+            f'"{value}" is not a number or "all"') from error
+    if number < 0:
+        raise argparse.ArgumentTypeError('a number from 0, or "all"')
+    return number
+
+
+def _add_paper_command(commands) -> None:
+    """Adds ``auto-paper``."""
+    paper_parser = commands.add_parser(
+        'auto-paper',
+        help='take a paper from its source to its results on one branch, '
+        'as one pull request')
+    paper_parser.add_argument('domain')
+    paper_parser.add_argument(
+        '--source',
+        help='what to formalise, as auto-setup takes it; needed while the '
+        'Setup is not sealed')
+    paper_parser.add_argument('--until',
+                              choices=paper.UNTIL,
+                              default=paper.RESEARCH,
+                              help='the last stage to run (default: research)')
+    paper_parser.add_argument(
+        '--candidates',
+        type=int,
+        default=1,
+        help='research candidates to take to a final outcome; 0 runs no '
+        'research (default: 1)')
+    paper_parser.add_argument(
+        '--challenges',
+        type=_challenges,
+        default=None,
+        help='how many open questions get a sealed challenge: a number, or '
+        'all (default: all)')
+    paper_parser.add_argument(
+        '--allow-open-calibration',
+        action='store_true',
+        help='go on when a target of the Setup stays open (default: stop)')
+    paper_parser.add_argument(
+        '--checkers',
+        action='store_true',
+        help='ask the Modeler for certificate checkers and fixtures')
+    paper_parser.add_argument('--max-rounds',
+                              type=int,
+                              default=setup.DEFAULT_MAX_ROUNDS,
+                              help='round limit of the Setup and of each '
+                              'challenge')
+    paper_parser.add_argument('--skip-build', action='store_true')
+    common.add_start_flags(
+        paper_parser, 'the agents',
+        'the agents act on GitHub as the bot; the stages are still merged, '
+        'pushed and delivered as you')
+    paper_parser.add_argument(
+        '--deliver',
+        choices=(delivery.COMMIT, delivery.PUSH, delivery.PR),
+        default=delivery.COMMIT,
+        help='commit: build the paper\'s branch here; push: also push it '
+        'after every stage; pr: also open a draft pull request, renewed at '
+        'every stage and ready at the end (default: commit)')
+    paper_parser.set_defaults(run=_cmd_auto_paper)
 
 
 def _add_challenge_command(commands) -> None:
@@ -342,6 +444,7 @@ def _add_record_runs_command(commands) -> None:
 
 def add_commands(commands) -> None:
     """Adds the commands that run unattended pipelines."""
+    _add_paper_command(commands)
     auto_parser = commands.add_parser(
         'auto-setup', help='model, review and seal a Setup unattended')
     auto_parser.add_argument('domain')

@@ -1,0 +1,326 @@
+"""The record of a paper that ``auto-paper`` builds (``paper``).
+
+What the command keeps between runs, the state in
+``runs/paper/<branch>.json``; how it reads the stages merged into the
+paper's branch; the checks of the gate that it runs on that branch; and the
+report of the paper, which is the description of its pull request.
+"""
+
+from collections.abc import Callable, Sequence
+import dataclasses
+import json
+import pathlib
+import re
+import subprocess
+import sys
+
+from loopgt.core import domains
+from loopgt.core import paths
+from loopgt.core import seal
+from loopgt.pipelines import delivery
+from loopgt.pipelines import pipeline
+from loopgt.pipelines import research_outcome
+from loopgt.records import ledger
+from loopgt.records import questions
+from loopgt.records import sources
+from loopgt.records import unit_runs
+
+TRAILER = 'LoopGT-Stage'
+STATE_DIR = 'paper'
+# The checks of ``.github/workflows/gate.yml``, in its order. The last one
+# asks that the index match at the pull request's last commit only, so it
+# runs at the end alone.
+GATE_MODULES = ('protected', 'commit_messages', 'lean_lint', 'review_gate',
+                'source_records', 'run_records', 'results_index')
+STAGE_MODULES = GATE_MODULES[:-1]
+MAINTAINERS = 'ci/maintainers.txt'
+
+# The checks of the gate on the paper's branch: (root, base, head, branch,
+# modules) -> one message per failing check.
+Gate = Callable[[pathlib.Path, str, str, str, Sequence[str]], list[str]]
+
+_LINE = re.compile(rf'^{re.escape(TRAILER)}[ \t]*:', re.I | re.M)
+
+
+@dataclasses.dataclass
+class State:
+    """What the command remembers between runs (module docstring).
+
+    Attributes:
+        branch: The paper's branch.
+        domain: The paper's domain.
+        source: The source the Setup was made from.
+        in_progress: The stage that stopped halfway: its ``branch`` and its
+            ``stage`` line, or None.
+        skipped: The questions whose challenge was not sealed.
+        candidates: Each research candidate taken to an end: ``run_id``,
+            ``branch``, ``verdicts``, ``grades``, ``statuses``,
+            ``no_claim``, ``merged``, ``status`` (after the seal),
+            ``negative_example``.
+        left: The branches left aside, each with ``branch`` and ``why``.
+        proved: The theorems of the Setup's targets that the audit proved
+            after the calibration.
+        pushed: The commit of the paper's branch that was pushed last.
+        pull_request: The URL of the pull request.
+        runs: The agent runs of each stage, by its line.
+    """
+    branch: str
+    domain: str
+    source: str | None = None
+    in_progress: dict | None = None
+    skipped: list[str] = dataclasses.field(default_factory=list)
+    candidates: list[dict] = dataclasses.field(default_factory=list)
+    left: list[dict] = dataclasses.field(default_factory=list)
+    proved: list[str] = dataclasses.field(default_factory=list)
+    pushed: str | None = None
+    pull_request: str | None = None
+    runs: dict[str, list[str]] = dataclasses.field(default_factory=dict)
+
+
+def state_path(root: pathlib.Path, branch: str) -> pathlib.Path:
+    """Returns the file of a paper's state."""
+    return (root / paths.RUNS_DIR / STATE_DIR /
+            f'{branch.replace("/", "-")}.json')
+
+
+def load_state(root: pathlib.Path, branch: str, domain: str) -> State:
+    """Reads a paper's state; a new one if there is none.
+
+    Raises:
+        PipelineError: If the file cannot be read or is another domain's.
+    """
+    path = state_path(root, branch)
+    if not path.is_file():
+        return State(branch, domain)
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+        state = State(**data)
+    except (OSError, ValueError, TypeError) as error:
+        raise pipeline.PipelineError(
+            f'cannot read {path.relative_to(root)}: {error}') from error
+    if state.domain != domain:
+        raise pipeline.PipelineError(
+            f'{branch} is the paper of {state.domain}, not of {domain}')
+    return state
+
+
+def save_state(root: pathlib.Path, state: State) -> None:
+    """Writes a paper's state."""
+    path = state_path(root, state.branch)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(dataclasses.asdict(state), indent=2) + '\n',
+                    encoding='utf-8')
+
+
+def stage_lines(message: str) -> list[str]:
+    """Returns what follows the stage lines of a message (``ci.gate``)."""
+    return [
+        line.split(':', 1)[1].strip()
+        for line in message.splitlines()
+        if _LINE.match(line)
+    ]
+
+
+def upstream(repository: delivery.Repository) -> str:
+    """Returns what a paper's pull request goes into: ``origin/main`` if the
+    work tree has it, else ``main``."""
+    remote = f'{delivery.REMOTE}/{delivery.DEFAULT_BRANCH}'
+    try:
+        repository.git('rev-parse', '--verify', '--quiet',
+                       f'refs/remotes/{remote}')
+    except delivery.DeliveryError:
+        return delivery.DEFAULT_BRANCH
+    return remote
+
+
+def merged_stages(repository: delivery.Repository, branch: str) -> list[str]:
+    """Lists the stages merged into a paper's branch, oldest first."""
+    base = repository.git('merge-base', upstream(repository), branch)
+    output = repository.git('log', '--first-parent', '--merges', '--reverse',
+                            '--format=%B%x00', f'{base}..{branch}')
+    return [
+        line for message in output.split('\0') for line in stage_lines(message)
+    ]
+
+
+def maintainer(root: pathlib.Path) -> str | None:
+    """Returns the first login of the maintainers' list, or None."""
+    path = root / MAINTAINERS
+    if not path.is_file():
+        return None
+    for line in path.read_text(encoding='utf-8').splitlines():
+        login = line.split('#', 1)[0].strip()
+        if login:
+            return login
+    return None
+
+
+def run_gate(root: pathlib.Path, base: str, head: str, branch: str,
+             modules: Sequence[str]) -> list[str]:
+    """Runs checks of ``gate.yml`` on the paper's branch, as subprocesses.
+
+    They run as the pull request of the first maintainer that
+    ``ci/maintainers.txt`` names, the work tree's own code judging. A work
+    tree without the gate is not checked.
+
+    Returns:
+        One message per check that fails, with its ``FAIL`` lines.
+    """
+    author = maintainer(root)
+    if author is None or not (root / 'ci' / 'gate').is_dir():
+        return []
+    problems = []
+    for name in modules:
+        argv = [sys.executable, '-m', f'ci.gate.{name}', '--root', str(root)]
+        if name == 'protected':
+            argv.append('changed')
+        argv += [
+            '--base', base, '--head', head, '--branch', branch, '--author',
+            author
+        ]
+        done = subprocess.run(argv,
+                              cwd=root,
+                              capture_output=True,
+                              text=True,
+                              check=False)
+        if done.returncode == 0:
+            continue
+        lines = [
+            line for line in done.stdout.splitlines()
+            if line.startswith(('FAIL', 'error'))
+        ]
+        problems.append(f'{name}: ' +
+                        ('; '.join(lines) or
+                         (done.stdout + done.stderr).strip()[-400:]))
+    return problems
+
+
+def open_questions(root: pathlib.Path, domain: str) -> list[str]:
+    """Lists a domain's open questions, by number."""
+    register = questions.load(root, domain)
+    return [
+        question for question, record in sorted(
+            register.items(), key=lambda item: item[1].get('number', 0))
+        if record.get('status') == questions.OPEN
+    ]
+
+
+def status(root: pathlib.Path) -> list[str]:
+    """Returns what ``python -m loopgt status`` reports: the ledger, the
+    source records of draft models and the records of runs."""
+    results, problems = ledger.load_all(root)
+    for result in results:
+        problems.extend(ledger.validate(root, result))
+    problems.extend(
+        sources.model_problems(root, [
+            name for name in domains.list_names(root)
+            if seal.level(root, name) == seal.DRAFT
+        ]))
+    problems.extend(unit_runs.record_problems(root))
+    return problems
+
+
+def _specification(root: pathlib.Path, state: State) -> list[str]:
+    """The section on whether the specification is right."""
+    name = state.domain
+    level = seal.level(root, name)
+    lines = [
+        f'*   Setup: review level `{level}`; its review is '
+        f'`{seal.review_file(seal.parse_unit(name))}`.' +
+        (' No person has compared it with its source.'
+         if level == seal.AGENT else '')
+    ]
+    if state.proved:
+        lines.append(f'*   Calibration: {len(state.proved)} target(s) of the '
+                     'Setup proved (`calibration.md`).')
+    listed = (open_questions(root, name) if
+              (root / questions.path(name)).is_file() else [])
+    for question in listed:
+        lines.append(f'*   Question `{question}`: challenge at review level '
+                     f'`{seal.level(root, f"{name}@{question}")}`' +
+                     (' (not sealed; its draft stays on a branch, below)'
+                      if question in state.skipped else ''))
+    return lines
+
+
+def _candidate_lines(root: pathlib.Path, entry: dict) -> list[str]:
+    """The lines of one research candidate."""
+    if entry['no_claim']:
+        return [
+            f'*   Run `{entry["run_id"]}` found no claim: '
+            f'`{entry["no_claim"]}`.'
+        ]
+    lines = []
+    for claim, verdict in entry['verdicts'].items():
+        record = research_outcome.read_record(root, claim)
+        now = entry.get('status') or entry['statuses'].get(claim)
+        lines.append(f'*   `{claim}`: {verdict or "no verdict"}, graded '
+                     f'{entry["grades"].get(claim) or "-"}, trust level '
+                     f'{record.get("trust_level", "-")}, status `{now}`' +
+                     ('' if entry['merged'] else
+                      f'; not merged, on `{entry["branch"]}`') +
+                     (f'. {entry["why"]}' if entry.get('why') else '') + '.')
+        if entry.get('negative_example'):
+            lines += [
+                '', '    <details><summary>Entry for '
+                f'{research_outcome.NEGATIVE_EXAMPLES}</summary>', '',
+                *('    ' + line if line else ''
+                  for line in entry['negative_example'].splitlines()), '',
+                '    </details>'
+            ]
+    return lines
+
+
+def _needs(root: pathlib.Path, state: State, stopped: str) -> list[str]:
+    """The section on what needs a person."""
+    needs = [f'*   `{entry["branch"]}`: {entry["why"]}' for entry in state.left]
+    for entry in state.candidates:
+        for claim in entry['verdicts']:
+            unread = research_outcome.read_record(
+                root, claim).get('unverified_sources')
+            if entry['merged'] and unread:
+                needs.append(f'*   `{claim}` cites sources that nobody read: '
+                             f'{"; ".join(unread)}')
+    if stopped:
+        needs.append('*   Why it stopped:\n\n    ' +
+                     stopped.replace('\n', '\n    '))
+    return needs or ['Nothing.']
+
+
+def report(root: pathlib.Path,
+           repository: delivery.Repository,
+           state: State,
+           stopped: str = '') -> str:
+    """Renders the report of the paper: the pull request's description.
+
+    It is ordered by what the owner judges: whether the specification is
+    right, then whether the results matter, then what the machines checked,
+    what it cost and what needs a person.
+    """
+    lines = [
+        f'The paper of `{state.domain}`, built by `auto-paper`' +
+        (f' from `{state.source}`' if state.source else '') +
+        f' on `{state.branch}`.', '',
+        (f'**Stopped:** {stopped.splitlines()[0]}'
+         if stopped else '**Status:** every stage asked for is done.'), '',
+        '## Is the specification right?', '', *_specification(root, state), '',
+        '## Do the results matter?', ''
+    ]
+    lines += [
+        line for entry in state.candidates
+        for line in _candidate_lines(root, entry)
+    ] or ['No research candidate yet.']
+    lines += ['', '## What the machines checked', '']
+    lines += [
+        f'*   `{TRAILER}: {line}`'
+        for line in merged_stages(repository, state.branch)
+    ] or ['No stage is merged yet.']
+    lines += [
+        '', 'The CI gate reads this pull request stage by stage '
+        '(`docs/ci.md`, "Stages of a paper").', '', '## What it cost', ''
+    ]
+    lines += [
+        f'*   {line}: {len(runs)} run(s)' for line, runs in state.runs.items()
+    ] or ['No agent run.']
+    lines += ['', '## Needs a person', '', *_needs(root, state, stopped)]
+    return '\n'.join(lines) + '\n'

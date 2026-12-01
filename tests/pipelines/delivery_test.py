@@ -122,6 +122,61 @@ class RepositoryTest(git_fixture.GitTestCase):
         with self.assertRaisesRegex(delivery.DeliveryError, 'feature'):
             delivery.branch_for_agents(self.repository, 'agent/x')
 
+    def test_a_paper_is_a_home_and_its_branches_remember_it(self):
+        self.assertEqual(self.repository.home(), 'main')
+        self.git('switch', '-q', '-c', 'paper/toy-1201-0000')
+        self.assertEqual(self.repository.home(), 'paper/toy-1201-0000')
+        name = delivery.branch_for_agents(self.repository, 'agent/new')
+        self.assertEqual(name, 'agent/new')
+        self.repository.switch_new(name)
+        self.assertEqual(self.repository.home(), 'paper/toy-1201-0000')
+        self.assertEqual(self.git('config', 'branch.agent/new.loopgt-home'),
+                         'paper/toy-1201-0000')
+        # A branch made from that branch has the same home; one made from
+        # main records none.
+        self.repository.switch_new('seal/deeper')
+        self.assertEqual(self.repository.home(), 'paper/toy-1201-0000')
+        self.git('switch', '-q', 'main')
+        self.repository.switch_new('agent/from-main')
+        self.assertEqual(self.repository.home(), 'main')
+        self.assertNotIn('agent/from-main',
+                         self.git('config', '--list', '--local'))
+        # Deleting a branch deletes its record.
+        self.git('switch', '-q', 'main')
+        self.git('branch', '-q', '-D', 'agent/new')
+        self.assertEqual(self.repository.home('agent/new'), 'main')
+        # A record that names no home branch counts as none.
+        self.git('config', 'branch.seal/deeper.loopgt-home', 'feature')
+        self.assertEqual(self.repository.home('seal/deeper'), 'main')
+
+    def test_a_branch_name_that_is_taken_gets_a_number(self):
+        self.git('branch', 'agent/x')
+        self.git('branch', 'agent/x-2')
+        self.assertEqual(self.repository.free_name('agent/x'), 'agent/x-3')
+        self.assertEqual(self.repository.free_name('agent/y'), 'agent/y')
+        self.assertEqual(delivery.branch_for_agents(self.repository, 'agent/x'),
+                         'agent/x-3')
+
+    def test_pull_request_commands(self):
+        self.repository.open_pull_request('paper/x',
+                                          'Title',
+                                          'Body',
+                                          draft=True)
+        self.repository.edit_pull_request('paper/x', 'New body')
+        self.repository.mark_ready('paper/x')
+        self.assertEqual([call for call in self.calls if call[0] == 'gh'], [
+            [
+                'gh', 'pr', 'list', '--head', 'paper/x', '--state', 'open',
+                '--json', 'url,author', '--jq', '.[0] // empty'
+            ],
+            [
+                'gh', 'pr', 'create', '--base', 'main', '--head', 'paper/x',
+                '--title', 'Title', '--body', 'Body', '--draft'
+            ],
+            ['gh', 'pr', 'edit', 'paper/x', '--body', 'New body'],
+            ['gh', 'pr', 'ready', 'paper/x'],
+        ])
+
     def test_publish_respects_the_level(self):
         nothing = delivery.publish(self.repository, delivery.COMMIT, 'main',
                                    ['c1'], 'T', 'B')

@@ -1,0 +1,498 @@
+"""Tests for loopgt.pipelines.paper: ``auto-paper`` with scripted agents.
+
+The pipelines of the stages run for real, on a real git repository; only the
+agents and Lean are stand-ins. After every merge the driver runs the checks
+of the CI gate, in-process here, as the gate would read the paper's pull
+request, so a paper that passes these tests passes the gate.
+"""
+
+import contextlib
+import importlib
+import io
+import json
+import pathlib
+import shutil
+import subprocess
+import tempfile
+import unittest
+from unittest import mock
+
+from loopgt.core import freeze
+from loopgt.core import seal
+from loopgt.pipelines import delivery
+from loopgt.pipelines import interruption
+from loopgt.pipelines import paper
+from loopgt.pipelines import paper_record
+from loopgt.pipelines import pipeline
+from loopgt.records import ledger
+from ci.gate import maintainers
+from tests import fake_paper
+from tests import fake_repo
+from tests import fake_research
+from tests import git_fixture
+from tests.pipelines import calibration_test
+from tests.pipelines import challenge_test
+from tests.pipelines import pipeline_test
+
+OWNER = 'owner'
+CLAIM = fake_research.CLAIM
+QUESTION = fake_paper.QUESTION
+
+
+def gate(root: pathlib.Path, base: str, head: str, branch: str,
+         modules) -> list[str]:
+    """Runs checks of gate.yml in-process, as the owner's pull request."""
+    problems = []
+    for name in modules:
+        module = importlib.import_module(f'ci.gate.{name}')
+        argv = ['--root', str(root)]
+        if name == 'protected':
+            argv.append('changed')
+        argv += [
+            '--base', base, '--head', head, '--branch', branch, '--author',
+            OWNER
+        ]
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), mock.patch.object(
+                maintainers, 'load', return_value=frozenset({OWNER})):
+            code = module.main(argv)
+        if code:
+            problems.append(f'{name}: {output.getvalue()}')
+    return problems
+
+
+class Agents:
+    """Plays every agent of a paper.
+
+    The Modeler and the Setup Reviewer work for the Setup while it is a
+    draft, and for the challenges afterwards. A Researcher's run is a
+    survey if its task says so.
+
+    Attributes:
+        roles: The roles that ran, in order.
+    """
+
+    def __init__(self,
+                 setup_verdicts=('APPROVE',),
+                 challenge_verdicts=('APPROVE',),
+                 prover=None,
+                 researcher=None):
+        self.setup = pipeline_test.ScriptedAgents(
+            list(setup_verdicts), modeler_action=fake_repo.write_model_sources)
+        self.challenge = challenge_test.ScriptedAgents(list(challenge_verdicts))
+        self.prover = prover or calibration_test.ScriptedProver()
+        self.surveyor = fake_paper.Surveyor()
+        self.researcher = researcher or fake_research.ScriptedResearcher(
+            reviews=[('APPROVE', 'INCREMENTAL')], namespaced=True)
+        self.roles = []
+
+    def __call__(self, argv, cwd, env, stdin):
+        role = env['LOOPGT_ROLE']
+        self.roles.append(role)
+        prompt = (cwd / env['LOOPGT_RUN_DIR'] / 'prompt.md').read_text()
+        if role in ('modeler', 'setup_reviewer'):
+            agent = (self.setup if seal.level(cwd, 'toy') == seal.DRAFT else
+                     self.challenge)
+        elif role == 'prover':
+            agent = self.prover
+        elif role == 'researcher' and 'This run is a survey' in prompt:
+            agent = self.surveyor
+        else:
+            agent = self.researcher
+        return agent(argv, cwd, env, stdin)
+
+
+@unittest.skipUnless(shutil.which('git'), 'git is not installed')
+class PaperTestCase(fake_repo.TestCase):
+    """A repository on main with no domain, and the agents of a paper."""
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.report_as_claude_code(self.root)
+        # The stand-in for Lean proves what this file lists; the claim's
+        # theorem is there already, the Setup's own targets come from the
+        # Prover.
+        (self.root / fake_repo.PROVED_FILE
+        ).write_text(f'{fake_repo.claim_names(namespaced=True)[0]}\n')
+        fake_repo.init_git(self.root)
+        self.base = self.git('rev-parse', 'HEAD')
+        self.agents = Agents()
+        self.lines = []
+
+    def git(self, *args: str) -> str:
+        """Runs git in the repository."""
+        return fake_repo.git(self.root, *args)
+
+    def run_paper(self,
+                  git_runner=fake_repo.git_runner,
+                  **options) -> paper.PaperOutcome:
+        """Runs auto-paper on the toy domain."""
+        options.setdefault('source', 'papers/toy.pdf')
+        return paper.auto_paper(self.root,
+                                'toy',
+                                paper.PaperOptions(**options),
+                                environ=fake_repo.ENVIRON,
+                                executor=fake_repo.reporting(self.agents),
+                                build_runner=fake_repo.lean_from_proved_file,
+                                git_runner=git_runner,
+                                gate=gate,
+                                log=self.lines.append)
+
+    def stages(self, branch: str) -> list[str]:
+        """Lists the stages merged into a paper's branch."""
+        return paper_record.merged_stages(delivery.Repository(self.root),
+                                          branch)
+
+    def status(self, result_id: str = CLAIM) -> str:
+        """Returns the status of a result."""
+        return json.loads((self.root / 'results' / result_id /
+                           ledger.RECORD_NAME).read_text())['status']
+
+
+class WholePaperTest(PaperTestCase):
+    """A paper from its source to a sealed claim."""
+
+    def test_every_stage_is_merged_as_the_gate_reads_it(self):
+        outcome = self.run_paper()
+        self.assertTrue(outcome.complete, outcome.stopped)
+        self.assertEqual(outcome.stopped, '')
+        self.assertTrue(outcome.branch.startswith('paper/toy-'))
+        expected = [
+            'setup toy', 'calibrate toy', 'survey toy',
+            f'challenge toy@{QUESTION}', f'research toy:{CLAIM}',
+            f'seal toy:{CLAIM}'
+        ]
+        self.assertEqual(self.stages(outcome.branch)[:6], expected)
+        self.assertEqual(list(outcome.merged)[:6], expected)
+        # The work is on the paper's branch, and main has none of it.
+        self.assertEqual(self.git('branch', '--show-current'), outcome.branch)
+        self.assertEqual(self.git('rev-parse', 'main'), self.base)
+        self.assertEqual(self.status(), 'verified')
+        self.assertEqual(seal.level(self.root, f'toy@{QUESTION}'), seal.AGENT)
+        # Every stage's branch was merged and deleted.
+        self.assertEqual(
+            sorted(self.git('branch', '--format=%(refname:short)').split()),
+            ['main', outcome.branch])
+        # The whole pull request passes every check of the gate.
+        base = self.git('merge-base', 'main', outcome.branch)
+        self.assertEqual(
+            gate(self.root, base, 'HEAD', outcome.branch,
+                 paper_record.GATE_MODULES), [])
+        self.assertIn('## Is the specification right?', outcome.report)
+        self.assertIn(f'`{CLAIM}`: APPROVE, graded INCREMENTAL', outcome.report)
+        # The pipelines' branches recorded the paper as their home, and the
+        # merge commits name the stages from the first column.
+        message = self.git('log', '-1', '--format=%B', f'{outcome.branch}~1')
+        self.assertIn(f'\n\n{paper_record.TRAILER}: ', message)
+
+    def test_running_it_again_finds_nothing_to_do(self):
+        first = self.run_paper()
+        head = self.git('rev-parse', 'HEAD')
+        roles = len(self.agents.roles)
+        again = self.run_paper()
+        self.assertTrue(again.complete, again.stopped)
+        self.assertEqual(again.merged, ())
+        self.assertEqual(again.branch, first.branch)
+        self.assertEqual(self.git('rev-parse', 'HEAD'), head)
+        self.assertEqual(len(self.agents.roles), roles)
+
+    def test_a_second_paper_of_the_domain_waits_for_the_first(self):
+        first = self.run_paper(until=paper.SETUP)
+        self.git('switch', '-q', 'main')
+        with self.assertRaisesRegex(
+                pipeline.PipelineError,
+                f'the paper of toy on {first.branch} is '
+                'not merged'):
+            self.run_paper()
+
+    def test_until_stops_after_a_stage(self):
+        outcome = self.run_paper(until=paper.CALIBRATE)
+        self.assertTrue(outcome.complete, outcome.stopped)
+        self.assertEqual(
+            self.stages(outcome.branch)[:2], ['setup toy', 'calibrate toy'])
+        self.assertNotIn('survey toy', self.stages(outcome.branch))
+        # The next run goes on from there.
+        outcome = self.run_paper(until=paper.SURVEY)
+        self.assertIn('survey toy', outcome.merged)
+
+
+class StopTest(PaperTestCase):
+    """Where a paper stops, and how it goes on."""
+
+    def test_a_setup_that_is_not_sealed_goes_on_from_its_branch(self):
+        self.agents = Agents(setup_verdicts=('REVISE', 'APPROVE'))
+        outcome = self.run_paper(max_rounds=1)
+        self.assertFalse(outcome.complete)
+        self.assertIn('the Setup of toy is not sealed after 1 round(s)',
+                      outcome.stopped)
+        side = self.git('branch', '--show-current')
+        self.assertTrue(side.startswith('seal/toy-setup-'), side)
+        self.assertEqual(delivery.Repository(self.root).home(), outcome.branch)
+        self.assertEqual(self.stages(outcome.branch), [])
+        # The same command, on the stage's branch, goes on.
+        again = self.run_paper(max_rounds=1, until=paper.SETUP)
+        self.assertTrue(again.complete, again.stopped)
+        self.assertEqual(again.merged, ('setup toy',))
+        self.assertEqual(self.git('branch', '--show-current'), outcome.branch)
+
+    def test_a_setup_needs_its_source(self):
+        outcome = self.run_paper(source=None)
+        self.assertIn('needs --source', outcome.stopped)
+
+    def test_an_open_calibration_target_stops_the_paper(self):
+        self.agents = Agents(prover=calibration_test.ScriptedProver(
+            proves=('LoopGT.Toy.nonempty',)))
+        outcome = self.run_paper()
+        self.assertFalse(outcome.complete)
+        self.assertIn('1 of 2 targets of the Setup of toy are proved',
+                      outcome.stopped)
+        self.assertEqual(self.stages(outcome.branch), ['setup toy'])
+        self.assertEqual(self.git('branch', '--show-current'), outcome.branch)
+        state = paper_record.load_state(self.root, outcome.branch, 'toy')
+        side = state.in_progress['branch']
+        self.assertTrue(side.startswith('agent/calibration-'), side)
+        # Allowed, its branch is merged as it is and the paper goes on.
+        provers = self.agents.roles.count('prover')
+        outcome = self.run_paper(allow_open_calibration=True,
+                                 until=paper.SURVEY)
+        self.assertTrue(outcome.complete, outcome.stopped)
+        self.assertEqual(outcome.merged, ('calibrate toy', 'survey toy'))
+        self.assertEqual(self.agents.roles.count('prover'), provers)
+
+    def test_a_calibration_tries_again_on_a_new_branch(self):
+        self.agents = Agents(prover=calibration_test.ScriptedProver(
+            proves=('LoopGT.Toy.nonempty',)))
+        first = self.run_paper()
+        old = paper_record.load_state(self.root, first.branch,
+                                      'toy').in_progress['branch']
+        self.agents.prover = calibration_test.ScriptedProver()
+        outcome = self.run_paper(until=paper.CALIBRATE)
+        self.assertTrue(outcome.complete, outcome.stopped)
+        self.assertEqual(outcome.merged, ('calibrate toy',))
+        state = paper_record.load_state(self.root, outcome.branch, 'toy')
+        self.assertEqual([entry['branch'] for entry in state.left], [old])
+
+    def test_a_challenge_that_is_not_sealed_stays_aside(self):
+        self.agents = Agents(challenge_verdicts=('REVISE',))
+        outcome = self.run_paper(max_rounds=1, until=paper.CHALLENGES)
+        self.assertTrue(outcome.complete, outcome.stopped)
+        self.assertNotIn(f'challenge toy@{QUESTION}', outcome.merged)
+        state = paper_record.load_state(self.root, outcome.branch, 'toy')
+        self.assertEqual(state.skipped, [QUESTION])
+        self.assertEqual(len(state.left), 1)
+        left = state.left[0]
+        self.assertIn(f'the challenge toy@{QUESTION} is not sealed',
+                      left['why'])
+        # Its draft is kept on its branch.
+        self.assertIn(
+            f'domains/toy/challenges/{QUESTION}.json',
+            self.git('show', '--name-only', '--format=', left['branch']))
+        self.assertIn(left['branch'], outcome.report)
+
+    def test_an_interrupted_round_goes_on_from_its_branch(self):
+        self.agents = Agents(researcher=fake_research.InOrder(
+            fake_research.InterruptedResearcher(),
+            fake_research.ScriptedResearcher(
+                reviews=[('APPROVE', 'INCREMENTAL')], namespaced=True)))
+        outcome = self.run_paper()
+        self.assertIn('did not end', outcome.stopped)
+        side = self.git('branch', '--show-current')
+        self.assertTrue(side.startswith('agent/toy-research-'), side)
+        self.assertTrue(
+            interruption.find(self.root, delivery.Repository(self.root)))
+        again = self.run_paper()
+        self.assertTrue(again.complete, again.stopped)
+        self.assertEqual(again.merged,
+                         (f'research toy:{CLAIM}', f'seal toy:{CLAIM}'))
+
+    def test_a_stage_line_in_an_agents_commit_is_not_merged(self):
+
+        def mark(root):
+            fake_repo.git(root, 'commit', '-q', '--amend', '-m',
+                          f'Research.\n\n{paper_record.TRAILER}: manual')
+
+        self.agents = Agents(
+            researcher=fake_research.ScriptedResearcher(reviews=[(
+                'APPROVE', 'INCREMENTAL')],
+                                                        namespaced=True,
+                                                        during_research=mark))
+        with self.assertRaisesRegex(pipeline.PipelineError,
+                                    'has a LoopGT-Stage line'):
+            self.run_paper()
+
+
+class ResearchTest(PaperTestCase):
+    """Candidates, rounds and the owner's policy on grades."""
+
+    def test_a_revised_claim_goes_round_by_round(self):
+        self.agents = Agents(
+            researcher=fake_research.ScriptedResearcher(reviews=[(
+                'REVISE', 'SUBSTANTIVE'), ('APPROVE', 'SUBSTANTIVE')],
+                                                        namespaced=True))
+        outcome = self.run_paper()
+        self.assertTrue(outcome.complete, outcome.stopped)
+        self.assertEqual(self.agents.roles.count('reviewer'), 2)
+        self.assertEqual(self.status(), 'approved')
+
+    def test_a_known_claim_stays_aside_and_the_next_researcher_knows(self):
+        known = fake_research.ScriptedResearcher(reviews=[('APPROVE', 'KNOWN')],
+                                                 namespaced=True)
+        self.agents = Agents(researcher=known)
+        outcome = self.run_paper(candidates=2)
+        self.assertTrue(outcome.complete, outcome.stopped)
+        self.assertNotIn(f'research toy:{CLAIM}', outcome.merged)
+        state = paper_record.load_state(self.root, outcome.branch, 'toy')
+        self.assertEqual(len(state.candidates), 2)
+        first, second = state.candidates[0], state.candidates[1]
+        self.assertFalse(first['merged'])
+        self.assertIn('graded KNOWN', state.left[0]['why'])
+        # The second Researcher was told where the first one's review is.
+        self.assertIn(first['branch'], known.tasks[1])
+        self.assertNotEqual(first['branch'], second['branch'])
+        self.assertIn('not merged', outcome.report)
+        self.assertFalse((self.root / 'results' / CLAIM).exists())
+
+    def test_a_round_with_no_claim_counts_as_a_candidate(self):
+        self.agents = Agents(researcher=fake_research.NoClaimResearcher())
+        outcome = self.run_paper()
+        self.assertTrue(outcome.complete, outcome.stopped)
+        candidates = paper_record.load_state(self.root, outcome.branch,
+                                             'toy').candidates
+        self.assertEqual(len(candidates), 1)
+        entry = candidates[0]
+        self.assertTrue(entry['no_claim'])
+        self.assertIn('found no claim', outcome.report)
+
+
+class _Remote:
+    """A bare repository as ``origin``, and a runner that records gh."""
+
+    def __init__(self, test: PaperTestCase):
+        # pylint: disable-next=consider-using-with
+        temp_dir = tempfile.TemporaryDirectory()
+        test.addCleanup(temp_dir.cleanup)
+        self.path = pathlib.Path(temp_dir.name) / 'origin.git'
+        subprocess.run(
+            ['git', 'init', '-q', '--bare', '-b', 'main',
+             str(self.path)],
+            check=True,
+            env=git_fixture.environment())
+        test.git('remote', 'add', 'origin', str(self.path))
+        self._test = test
+        self.gh = []
+
+    def __call__(self, argv, cwd, env=None):
+        argv = list(argv)
+        if argv[0] == 'gh':
+            self.gh.append(argv[1:3])
+            if argv[1:3] == ['pr', 'create']:
+                return 0, 'https://github.com/o/r/pull/9\n'
+            return 0, ''
+        if argv[:2] == ['git', 'push']:
+            argv = ['git', '-c', 'user.name=Test', *argv[1:]]
+            return delivery.run_subprocess(argv, cwd, git_fixture.environment())
+        return fake_repo.git_runner(argv, cwd, env)
+
+    def head(self, branch: str) -> str:
+        """Returns the commit of a branch of origin."""
+        return subprocess.run(['git', 'rev-parse', branch],
+                              cwd=self.path,
+                              check=True,
+                              capture_output=True,
+                              text=True,
+                              env=git_fixture.environment()).stdout.strip()
+
+
+class DeliveryTest(PaperTestCase):
+    """The paper's branch on origin, and its pull request."""
+
+    def setUp(self):
+        super().setUp()
+        self.remote = _Remote(self)
+        self.push('main')
+
+    def push(self, *refspecs: str) -> None:
+        """Pushes to origin for real."""
+        code, output = self.remote(['git', 'push', '-q', 'origin', *refspecs],
+                                   self.root)
+        self.assertEqual(code, 0, output)
+
+    def test_a_draft_pull_request_that_is_ready_at_the_end(self):
+        outcome = self.run_paper(git_runner=self.remote, deliver=delivery.PR)
+        self.assertTrue(outcome.complete, outcome.stopped)
+        head = self.git('rev-parse', outcome.branch)
+        self.assertEqual(self.remote.head(outcome.branch), head)
+        calls = self.remote.gh
+        self.assertEqual(calls.count(['pr', 'create']), 1)
+        self.assertGreater(calls.count(['pr', 'edit']), 3)
+        self.assertEqual(calls[-1], ['pr', 'ready'])
+        self.assertEqual(outcome.pull_request, 'https://github.com/o/r/pull/9')
+        self.assertEqual(
+            outcome.merge_command,
+            f'gh pr merge 9 --merge --admin --match-head-commit {head}')
+
+    def test_a_push_that_someone_else_made_stops_the_paper(self):
+        first = self.run_paper(git_runner=self.remote,
+                               deliver=delivery.PUSH,
+                               until=paper.SETUP)
+        self.assertTrue(first.complete, first.stopped)
+        # Somebody else pushes to the paper's branch.
+        self.git('switch', '-q', '-c', 'elsewhere', first.branch)
+        (self.root / 'other.txt').write_text('Something.\n')
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', 'Something else')
+        self.push(f'elsewhere:{first.branch}')
+        self.git('switch', '-q', first.branch)
+        with self.assertRaisesRegex(pipeline.PipelineError,
+                                    'someone else pushed to it'):
+            self.run_paper(git_runner=self.remote,
+                           deliver=delivery.PUSH,
+                           until=paper.CALIBRATE)
+
+    def test_main_that_moved_is_brought_in_at_the_end(self):
+        first = self.run_paper(git_runner=self.remote,
+                               deliver=delivery.PUSH,
+                               until=paper.SETUP)
+        # main gets a seal of another unit, which conflicts with the seal
+        # of the paper's Setup, and a line of the Lean root file.
+        self.git('switch', '-q', 'main')
+        lock = self.root / 'sealed.lock'
+        units = (json.loads(lock.read_text())['units']
+                 if lock.is_file() else {})
+        (self.root / 'other.txt').write_text('Sealed elsewhere.\n')
+        units['other'] = {
+            'files': {
+                'other.txt': freeze.digest(self.root / 'other.txt')
+            }
+        }
+        lock.write_text(
+            json.dumps({'units': units}, indent=2, sort_keys=True) + '\n')
+        root_file = self.root / 'lean' / 'LoopGT.lean'
+        root_file.parent.mkdir(exist_ok=True)
+        text = root_file.read_text() if root_file.is_file() else 'module\n\n'
+        root_file.write_text(text + 'public import LoopGT.Domains.Other\n')
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', 'Seal another unit')
+        self.push('main')
+        self.git('switch', '-q', first.branch)
+        outcome = self.run_paper(git_runner=self.remote,
+                                 deliver=delivery.PUSH,
+                                 until=paper.CALIBRATE)
+        self.assertTrue(outcome.complete, outcome.stopped)
+        main = self.git('rev-parse', 'origin/main')
+        self.assertEqual(self.git('merge-base', main, outcome.branch), main)
+        units = json.loads(lock.read_text())['units']
+        self.assertIn('other', units)
+        self.assertIn('toy', units)
+        self.assertIn('LoopGT.Domains.Other', root_file.read_text())
+        self.assertTrue(
+            any('resolved sealed.lock' in line for line in self.lines),
+            self.lines)
+        self.assertEqual(self.stages(outcome.branch),
+                         ['setup toy', 'calibrate toy'])
+        self.assertEqual(self.remote.head(outcome.branch),
+                         self.git('rev-parse', outcome.branch))
+
+
+if __name__ == '__main__':
+    unittest.main()

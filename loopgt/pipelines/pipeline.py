@@ -10,6 +10,7 @@ runs headless at the permission level ``auto`` unless the command line
 =================  ===================  =================================
 Command            Module               Does
 =================  ===================  =================================
+``auto-paper``     ``paper``            every pipeline, for one paper
 ``auto-setup``     ``setup``            review, revise and seal a Setup
 ``auto-research``  ``research``         a research round per candidate
 ``calibrate``      ``calibration``      prove the open calibration targets
@@ -41,6 +42,7 @@ from loopgt.launcher import backends
 from loopgt.launcher import run_record
 from loopgt.launcher import runner
 from loopgt.pipelines import delivery
+from loopgt.records import questions
 
 PROVER_ROLE = 'prover'
 DEFAULT_PERMISSION = backends.AUTO
@@ -433,6 +435,44 @@ def proved_targets(root: pathlib.Path, domain_name: str,
     }
 
 
+def numbers_elsewhere(repository: delivery.Repository) -> int:
+    """Returns the largest question number that another branch gives out.
+
+    Those are ``origin/main`` and the branches of papers, local and on
+    ``origin``: a paper's survey numbers its questions on its own branch,
+    and two papers open at once must not give one number twice
+    (``questions.update``). A register that cannot be read counts as none,
+    and so does a work tree that is not a git repository.
+    """
+    try:
+        refs = repository.git(
+            'for-each-ref', '--format=%(refname)',
+            f'refs/remotes/{delivery.REMOTE}/'
+            f'{delivery.DEFAULT_BRANCH}', f'refs/remotes/{delivery.REMOTE}/'
+            f'{delivery.PAPER_PREFIX}',
+            f'refs/heads/{delivery.PAPER_PREFIX}').split()
+    except delivery.DeliveryError:
+        return 0
+    largest = 0
+    for ref in refs:
+        listed = repository.git('ls-tree', '-r', '--name-only', ref, '--',
+                                paths.DOMAINS_DIR).splitlines()
+        for name in listed:
+            if not questions.is_register(name):
+                continue
+            try:
+                register = questions.parse(
+                    repository.git('show', f'{ref}:{name}'))
+            except (questions.QuestionsError, delivery.DeliveryError):
+                continue
+            largest = max([largest] + [
+                record.get('number')
+                for record in register.values()
+                if isinstance(record.get('number'), int)
+            ])
+    return largest
+
+
 def check_seal_branch(root: pathlib.Path, level: str,
                       git_runner: delivery.Runner) -> None:
     """Refuses a branch that could not take a seal, before any work.
@@ -448,4 +488,5 @@ def check_seal_branch(root: pathlib.Path, level: str,
         raise PipelineError(
             f'cannot commit a seal on "{branch or "a detached HEAD"}": a seal '
             f'changes {freeze.SEAL_NAME}, which {delivery.AGENT_PREFIX} '
-            f'branches may not change. Start from {delivery.DEFAULT_BRANCH}')
+            f'branches may not change. Start from {delivery.DEFAULT_BRANCH} '
+            f'or from a {delivery.SEAL_PREFIX} branch')

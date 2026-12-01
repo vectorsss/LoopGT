@@ -66,7 +66,7 @@ FIXED = (
 # the one that adds it to ``FIXED``, whose check accepts the file with and
 # without the path's line, and one that regenerates the file and empties
 # this list.
-NOT_YET_OWNED = ('loopgt/__init__.py',)
+NOT_YET_OWNED: tuple[str, ...] = ()
 # The lists of what is frozen and sealed.
 LOCKS = (freeze.LIST_NAME, freeze.LOCK_NAME, freeze.SEAL_NAME)
 CODEOWNERS_PATH = '.github/CODEOWNERS'

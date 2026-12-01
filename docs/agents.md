@@ -714,7 +714,8 @@ headless runs of `agy` 1.5.18:
 ## Unattended pipelines
 
 Four commands chain runs without a human, two more finish what one of
-them or a merged pull request started, and `blind-review` starts a single
+them or a merged pull request started, `auto-paper` runs them all in order
+for one paper (below, "A whole paper"), and `blind-review` starts a single
 run for a second opinion.
 Every agent in them runs headless at `auto` unless `--permission` or
 `LOOPGT_PERMISSION` says otherwise. Each prints progress lines on standard error
@@ -723,6 +724,7 @@ entry per candidate, and with `--survey` one object.
 
 | Command | Does | Commits |
 |---|---|---|
+| `auto-paper <d> --source <s>` | every command below in order, for one paper: Setup, calibration, survey, a challenge per open question, research candidates with their seals, the index (below, "A whole paper") | each stage as its command commits it, on a branch of its own; `auto-paper` merges each into the paper's branch `paper/<d>-<stamp>` by a merge commit that names the stage |
 | `auto-setup <d> --source <s>` | reviews, revises and seals a Setup; continues an existing pack from its review (`docs/review_modes.md`) | itself, with `--deliver commit` or more: the revision, with the record of runs, then the seal (with `results/README.md` if the seal changes a row), on a `seal/` branch |
 | `auto-challenge <d> <question>` | drafts, reviews and seals the challenge of an open question, on a sealed or frozen Setup; continues an existing draft from its review (`docs/review_modes.md`, "Challenge"). The new hypothesis of a merged reduction it reviews as submitted, without drafting it, and registers its question once it seals it (`docs/review_modes.md`, "Solutions") | itself, with `--deliver commit` or more: the draft, with the domain's record of runs, then the seal (with `results/README.md` if the seal changes a row, and `frontier.md` and `questions.json` if it registered the question), on a `seal/` branch |
 | `auto-research <d>` | one round of `agents/prompts/research_loop.md`: a Researcher, then a Reviewer on its claim (below). `--candidates <n>`: after a final outcome below `SUBSTANTIVE`, a new candidate on a new branch, up to `n` (default 1). `--re-review <claim>`: first a new review of a claim judged under an earlier rubric (`docs/review_modes.md`). `--revise <claim> <review>`: first a revision of an unsealed claim by the required changes in a review file, whatever its last review says (`docs/review_modes.md`). `--survey`: no claim and no review, but a survey of the open questions (below) | on an `agent/` branch per candidate: the Researcher the research, then `auto-research` itself the review, with the record of runs; with `--survey`, the Researcher `frontier.md`, then `auto-research` the record of runs |
@@ -734,10 +736,14 @@ entry per candidate, and with `--survey` one object.
 `--deliver` says how far the work goes: `none` (default), `commit`, `push`
 (also push the branch to `origin`) or `pr` (also open a pull request
 against `main`, or update the open one by the push). `auto-research` and
-`calibrate` start from `main`, which gets a new `agent/` branch, or from an
-`agent/` branch, which they continue; the work tree must be clean,
-except for the work of an interrupted round (below). A pipeline refuses to
-start while a run record still says `running`.
+`calibrate` start from a home branch, `main` or the branch of a paper,
+which gets a new `agent/` branch, or from an `agent/` branch, which they
+continue; the work tree must be clean, except for the work of an
+interrupted round (below). A new branch records its home in the git
+configuration of the work tree (`branch.<branch>.loopgt-home`), so that a
+round continued on it later knows where its work starts; a branch without
+that record has `main` as its home. A pipeline refuses to start while a run
+record still says `running`.
 
 `auto-research`, with or without `--survey`, checks what can fail without
 the agent before it creates its branch: the work tree is clean, a backend
@@ -764,10 +770,10 @@ is delivered:
 
 `auto-research <d> --survey` starts one Researcher that rewrites
 `domains/<d>/frontier.md`, the open questions on the domain's model, from the
-literature, the results on `main` and the notes on this machine
-(`agents/prompts/survey.md`). It develops no claim and starts no Reviewer. It
-starts on `main` and takes none of `--candidates`, `--re-review` and
-`--revise`.
+literature, the results on the branch it starts from and the notes on this
+machine (`agents/prompts/survey.md`). It develops no claim and starts no
+Reviewer. It starts on a home branch, `main` or the branch of a paper, and
+takes none of `--candidates`, `--re-review` and `--revise`.
 
 *   The Researcher commits on a new `agent/` branch. Afterwards the pipeline
     checks that the commits change that file, and the register of the
@@ -781,13 +787,84 @@ starts on `main` and takes none of `--candidates`, `--re-review` and
     the register, `Q13`, for good: both appear in links and citations
     (`loopgt/records/questions.py`). After the Researcher's
     commits the pipeline gives each new question the next number of all
-    domains, in a commit of its own.
+    domains, in a commit of its own. The next number is also above every
+    number that `origin/main` and the branches of papers, here and on
+    `origin`, give out, so that two papers open at once do not give one
+    number twice.
 *   `--deliver pr` opens a pull request of its own for it, with `--bot` as
     the bot. Nobody has reviewed the file, so the owner reads it before
     merging. It touches no result, so *Result review* asks for no review.
-*   HEAD returns to `main`, unless the work tree has changes, so that the
-    next research round does not add a claim to the survey's branch.
+*   HEAD returns to the branch it started from, unless the work tree has
+    changes, so that the next research round does not add a claim to the
+    survey's branch.
 *   A run that made no commit is an error, never an interrupted round.
+
+### A whole paper
+
+```bash
+python -m loopgt auto-paper <d> --source papers/<file>.pdf --deliver pr
+```
+
+takes one paper from its source to its results on one branch,
+`paper/<d>-<stamp>`, which reaches `main` as one pull request
+(`loopgt/pipelines/paper.py`). The branch is a small `main`: each stage runs
+on a branch of its own that leaves the paper's tip, as its command would
+run from `main`, and is merged by a merge commit whose message names it,
+`LoopGT-Stage: <kind> <unit>`. The CI gate reads the pull request stage by
+stage, each with the rules it would have had as a pull request of its own
+(`docs/ci.md`, "Stages of a paper").
+
+| Stage | Command | Runs when | Merged when |
+|---|---|---|---|
+| `setup <d>` | `auto-setup` | the Setup is not sealed or frozen; needs `--source` | it is sealed |
+| `calibrate <d>` | `calibrate` | no calibration stage is merged yet | every target is proved, or with `--allow-open-calibration` |
+| `survey <d>` | `auto-research --survey` | the domain has no `frontier.md` | the survey has no problem |
+| `challenge <d>@<q>` | `auto-challenge` | per open question without a sealed challenge, up to `--challenges` | it is sealed |
+| `research <d>:<claim>` | `auto-research`, one candidate at a time, round by round | up to `--candidates` (default 1) | `APPROVE` graded `SUBSTANTIVE` or `INCREMENTAL` |
+| `seal <d>:<claim>` | `seal-claim` | right after each merged claim | always |
+| `index` | `status --write` | the index differs from the records | always |
+
+`--until <stage>` stops after a stage. What is not merged stays on its
+branch, and the report says why: a challenge not sealed in its rounds, a
+claim graded `KNOWN` or `rejected` (the owner's policy,
+`docs/review_modes.md`), a survey with problems. The next Researcher is told
+about the candidates that stayed aside, as with `--candidates`.
+
+After every merge the checks of `gate.yml` run on the paper's branch, from
+the work tree's `ci/`, as a pull request of the first maintainer in
+`ci/maintainers.txt`; a stage that fails them is not merged. A stage's
+branch is merged only if it starts at the paper's tip and holds no merge
+commit and no commit with a stage line.
+
+**Going on.** The command decides the next stage from the repository, so
+running it again goes on where it stopped: on `main` it opens a new paper's
+branch (refused while the domain has an unmerged one), on a `paper/`
+branch it goes on, and on the branch of a stage that stopped halfway it
+continues that stage. It stops, and exits with code 4, when the Setup is
+not sealed in its rounds, a calibration target stays open, a survey has
+problems, a research round is interrupted, waits for its review or has
+problems, or the checks fail; a voided run exits with 3. What it remembers
+between runs, the stage in progress, the candidates taken to an end and the
+branches left aside, is in `runs/paper/<branch>.json`.
+
+**Delivery.** `--deliver` is `commit` (default), `push` or `pr`. With `push`
+the paper's branch is pushed after every stage, and with `pr` a draft pull
+request is opened at the first push; its description is the report of the
+paper, ordered by what the owner judges: whether the specification is
+right, whether the results matter, what the machines checked, what it cost
+and what needs a person. Before each push the command checks that `origin`
+has the commit it pushed last, and stops if someone else pushed. At the end
+it rebases onto `main` if `main` moved (below, "Redelivering a branch"),
+regenerates the index, runs every check of the gate, `freeze check` and
+`status`, and audits the domain once more: a proof that one stage made and
+a later stage broke fails here, though not in CI (`docs/ci.md`, "What CI
+does not check"). Then it marks the pull request ready and prints the
+command that merges it at the commit it pushed,
+`gh pr merge <n> --merge --admin --match-head-commit <sha>`.
+
+The pull request is yours: only a maintainer's pull request from a
+`paper/` branch is read by stages. `--bot` makes the agents act as the bot,
+as in each command, and never the delivery.
 
 ### The review of a round
 
@@ -1030,6 +1107,7 @@ and a forced push, as the identity that opened it:
 
 ```bash
 python -m loopgt redeliver <agent/ branch> --bot
+python -m loopgt redeliver <paper/ branch>
 ```
 
 `redeliver` (`loopgt/pipelines/redelivery.py`) fetches `main` and the
@@ -1046,6 +1124,14 @@ rebase, the push and the pull request lookup run as the bot, whose
 credential helper calls this interpreter by its absolute path; without
 it, as you. A pull request the bot opened refuses a redelivery without
 `--bot`, and the other way round.
+
+The branch of a paper (above, "A whole paper") is rebased with its merge
+commits, `git rebase --rebase-merges`, which name its stages, and always
+as you. Its stages change `sealed.lock`, the index and `lean/LoopGT.lean`,
+and so may `main`: a conflict in one of those three is resolved here,
+`sealed.lock` by its units (a unit that both sides change differently stays
+a conflict), the index by regenerating it, and `lean/LoopGT.lean` by
+keeping the imports of both sides. Any other conflict stops as above.
 
 Run it outside any agent run: the rebase changes protected files, which
 would void the run, so `redeliver` refuses when `LOOPGT_RUN_DIR` is set.

@@ -130,7 +130,8 @@ class Round:
         number: Which candidate of the invocation this is, from 1.
         origin: The branch HEAD was on.
         branch: The round's branch.
-        base: Where that branch leaves ``main``.
+        base: Where that branch leaves its home (``delivery``, "Home
+            branches").
         known: The commits since ``base`` that the round did not make.
     """
     context: pipeline.Context
@@ -154,7 +155,8 @@ class Round:
         if self.options.candidates <= self.number:
             return ''
         return ('. The remaining candidates did not start; run auto-research '
-                f'from {delivery.DEFAULT_BRANCH} for them afterwards')
+                f'from {self.repository.home(self.branch)} for them '
+                'afterwards')
 
 
 def read_record(root: pathlib.Path, result_id: str) -> dict:

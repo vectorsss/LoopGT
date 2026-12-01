@@ -407,8 +407,11 @@ def _register(challenge: _Challenge) -> bool:
         text, f'The conjecture `{unit.question}`', parts,
         f'Open questions on `{unit.domain}`'),
                     encoding='utf-8')
-    return questions.update(root, unit.domain,
-                            datetime.datetime.now(datetime.timezone.utc).date())
+    return questions.update(
+        root, unit.domain,
+        datetime.datetime.now(datetime.timezone.utc).date(),
+        pipeline.numbers_elsewhere(
+            delivery.Repository(root, challenge.git_runner)))
 
 
 def _record_runs(challenge: _Challenge, round_number: int) -> None:

@@ -277,7 +277,10 @@ def mismatches(frontier_text: str,
     return found
 
 
-def update(root: pathlib.Path, domain: str, day: datetime.date) -> bool:
+def update(root: pathlib.Path,
+           domain: str,
+           day: datetime.date,
+           taken: int = 0) -> bool:
     """Adds a domain's new questions to its register and updates titles.
 
     A new question gets the next number of all domains and the day.
@@ -286,6 +289,9 @@ def update(root: pathlib.Path, domain: str, day: datetime.date) -> bool:
         root: Repository root.
         domain: The domain.
         day: The day of listing for new questions.
+        taken: The largest number that a register elsewhere gives out, for
+            example on the branch of another paper (``pipeline``), so that
+            two branches do not give one number twice.
 
     Returns:
         Whether the register changed.
@@ -299,6 +305,7 @@ def update(root: pathlib.Path, domain: str, day: datetime.date) -> bool:
                    for entries in all_registers(root).values()
                    for r in entries.values()),
                   default=0)
+    largest = max(largest, taken)
     updated = {key: dict(record) for key, record in own.items()}
     for title, question_id in frontier.ids(text):
         record = updated.get(question_id)

@@ -32,6 +32,17 @@ refuses a round whose identity differs from the pull request's author.
 Delivery that changes protected paths, the seal of ``auto-setup`` and
 ``seal-claim``, always runs as the owner.
 
+Home branches
+=============
+
+A pipeline starts on a *home* branch and works on a branch of its own that
+leaves it: ``main``, or the branch of a paper, ``paper/<domain>-<stamp>``,
+which ``auto-paper`` builds stage by stage (``paper``). A branch that a
+pipeline creates records its home in the git configuration of the work
+tree, ``branch.<branch>.loopgt-home``, so that a later run on it, which
+continues a round, finds where the round's work starts. A branch without
+that record has ``main`` as its home.
+
 Everything here runs ``git`` and ``gh`` (the GitHub CLI) through a runner,
 so tests can replace them. ``gh`` must be logged in for ``pr``.
 """
@@ -52,7 +63,10 @@ LEVELS = (NONE, COMMIT, PUSH, PR)  # Each includes the previous ones.
 DEFAULT_BRANCH = 'main'
 AGENT_PREFIX = 'agent/'
 SEAL_PREFIX = 'seal/'
+PAPER_PREFIX = 'paper/'
 REMOTE = 'origin'
+# The git configuration key that records a branch's home (module docstring).
+HOME_KEY = 'loopgt-home'
 
 # A runner executes argv in a directory, with an environment or None for
 # the launcher's own, and returns (exit code, output).
@@ -104,7 +118,12 @@ def stamp() -> str:
 
 def slug(name: str) -> str:
     """Turns a snake_case unit name into a branch name component."""
-    return name.replace('_', '-').replace(':', '-')
+    return name.replace('_', '-').replace(':', '-').replace('@', '-')
+
+
+def is_home(branch: str) -> bool:
+    """Whether a branch is a home branch: ``main`` or a paper's branch."""
+    return branch == DEFAULT_BRANCH or branch.startswith(PAPER_PREFIX)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -181,9 +200,46 @@ class Repository:
         return sorted(
             {path for path in f'{tracked}\0{untracked}'.split('\0') if path})
 
+    def home(self, branch: str | None = None) -> str:
+        """Returns the home of a branch (module docstring).
+
+        Args:
+            branch: The branch; defaults to the current one.
+
+        Returns:
+            The branch itself if it is a home branch, else the home that
+            its configuration records, else ``main``.
+        """
+        branch = self.branch() if branch is None else branch
+        if not branch or is_home(branch):
+            return branch or DEFAULT_BRANCH
+        code, output = self._runner(
+            ('git', 'config', '--get', f'branch.{branch}.{HOME_KEY}'),
+            self.root, self._env)
+        found = output.strip() if code == 0 else ''
+        return found if is_home(found) else DEFAULT_BRANCH
+
+    def free_name(self, name: str) -> str:
+        """Returns ``name``, or ``name-2``, ``name-3``, ..., the first that
+        no local branch has."""
+        found, number = name, 1
+        while self._runner(
+            ('git', 'show-ref', '--verify', '--quiet', f'refs/heads/{found}'),
+                self.root, self._env)[0] == 0:
+            number += 1
+            found = f'{name}-{number}'
+        return found
+
     def switch_new(self, branch: str) -> None:
-        """Creates a branch at HEAD and switches to it, keeping changes."""
+        """Creates a branch at HEAD and switches to it, keeping changes.
+
+        The new branch gets the home of the branch it leaves, if that is
+        not ``main`` (module docstring).
+        """
+        home = self.home()
         self.git('switch', '-c', branch)
+        if home != DEFAULT_BRANCH:
+            self.git('config', f'branch.{branch}.{HOME_KEY}', home)
 
     def drop_empty_branch(self, branch: str, origin: str) -> bool:
         """Deletes a branch that has no commit of its own.
@@ -283,13 +339,18 @@ class Repository:
             ) from error
         return found if isinstance(found, dict) else None
 
-    def open_pull_request(self, branch: str, title: str, body: str) -> str:
+    def open_pull_request(self,
+                          branch: str,
+                          title: str,
+                          body: str,
+                          draft: bool = False) -> str:
         """Opens a pull request for a pushed branch, or finds the open one.
 
         Args:
             branch: The pushed branch.
             title: Title of a new pull request.
             body: Description of a new pull request.
+            draft: Open a new one as a draft.
 
         Returns:
             The URL of the pull request.
@@ -298,8 +359,24 @@ class Repository:
         if existing:
             return str(existing.get('url', ''))
         output = self._run('gh', 'pr', 'create', '--base', DEFAULT_BRANCH,
-                           '--head', branch, '--title', title, '--body', body)
+                           '--head', branch, '--title', title, '--body', body,
+                           *(('--draft',) if draft else ()))
         return output.splitlines()[-1] if output else ''
+
+    def edit_pull_request(self, branch: str, body: str) -> None:
+        """Replaces the description of a branch's open pull request."""
+        self._run('gh', 'pr', 'edit', branch, '--body', body)
+
+    def mark_ready(self, branch: str) -> None:
+        """Marks a branch's open pull request as ready for review."""
+        self._run('gh', 'pr', 'ready', branch)
+
+    def remote_head(self, branch: str) -> str | None:
+        """Returns the commit of a branch on ``origin``, or None if it has
+        none."""
+        listed = self.git('ls-remote', '--heads', REMOTE,
+                          f'refs/heads/{branch}').split()
+        return listed[0] if listed else None
 
 
 def branch_for_agents(repository: Repository, name: str) -> str:
@@ -307,14 +384,15 @@ def branch_for_agents(repository: Repository, name: str) -> str:
 
     Args:
         repository: The work tree.
-        name: Branch to create when HEAD is on ``main``.
+        name: Branch to create when HEAD is on a home branch.
 
     Returns:
         The current branch if it is an ``agent/`` branch, else ``name``.
 
     Raises:
         DeliveryError: If the work tree is not clean, or HEAD is on a
-            branch that is neither ``main`` nor an ``agent/`` branch.
+            branch that is neither a home branch (``main`` or a paper's)
+            nor an ``agent/`` branch.
     """
     if not repository.is_clean():
         raise DeliveryError(
@@ -323,12 +401,13 @@ def branch_for_agents(repository: Repository, name: str) -> str:
     current = repository.branch()
     if current.startswith(AGENT_PREFIX):
         return current
-    if current != DEFAULT_BRANCH:
+    if not is_home(current):
         raise DeliveryError(
             f'HEAD is on "{current or "a detached commit"}". Start from '
-            f'{DEFAULT_BRANCH}, which gets a new {AGENT_PREFIX} branch, or '
-            f'from an {AGENT_PREFIX} branch to continue it')
-    return name
+            f'{DEFAULT_BRANCH} or a {PAPER_PREFIX} branch, which gets a new '
+            f'{AGENT_PREFIX} branch, or from an {AGENT_PREFIX} branch to '
+            'continue it')
+    return repository.free_name(name)
 
 
 def _bot_slug(login: str) -> str:
