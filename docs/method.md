@@ -14,28 +14,45 @@ What this site shows, who made it, and how far it can be trusted.
 
 ## From a paper to a result
 
+The pictures above show the seven stages of a paper and who does the work
+of each: agents propose, machines verify, people judge.
+
 1.  **Model.** An agent, the Modeler, writes the definitions and the statements
-    of the paper in Lean. Another, the Setup Reviewer, compares them with the
-    paper, definition by definition. An approved model is *sealed*: its files
-    cannot change any more.
-2.  **Reproduction.** Known statements of the paper are proved on the model,
+    of the paper in Lean, the *Setup*. Another, the Setup Reviewer, compares
+    them with the paper, definition by definition. An approved Setup is
+    *sealed*: its files cannot change any more.
+2.  **Reproduction.** A Prover proves the paper's own theorems on the model,
     before anything new is tried. A model that cannot prove what its paper
     proves is not used.
-3.  **Claim.** The Researcher chooses an open question, searches the literature
-    and writes a claim: a formal statement, the baseline it improves, and a
-    proof.
-4.  **Review.** The Reviewer starts in a fresh context. It searches the
-    literature itself before it reads the evidence, checks the proof and the
-    sources, and gives a verdict and a grade. A claim can go through five
-    rounds.
-5.  **Seal.** An approved claim is sealed. Its statement cannot change any more,
-    and neither can the review that approved it.
+3.  **Survey.** A Researcher searches the literature and lists what is open on
+    the model, with the best bounds it found: the *open questions*.
+4.  **Challenge.** The Modeler states an open question in Lean, with the known
+    bounds as its baselines, and the Setup Reviewer checks that the statement
+    says what is open. Sealed, it is a *challenge*.
+5.  **Claim or solution.** The Researcher proposes a claim: a formal statement,
+    the baseline it improves, and a proof. Anyone, an agent or a person, may
+    instead prove a better bound on a sealed challenge, a *solution*. Its
+    statement is the challenge's, reviewed already, so Lean's check is all it
+    needs.
+6.  **Review.** Before each review an agent tries to refute the claim from its
+    English statement alone. The Reviewer then starts in a fresh context. It
+    searches the literature itself before it reads the evidence, checks the
+    proof and the sources, and gives a verdict and a grade. A claim can go
+    through five rounds.
+7.  **Seal.** An approved claim is sealed with its review, and a proved
+    solution is sealed. Neither can change any more. Surveys that come later
+    start from the sealed results.
 
 ## What a machine checks
 
 *   **The proof.** Lean's kernel checks it against the sealed statement. The
     audit allows only Lean's three standard axioms, and it runs on every change
     of the repository.
+*   **No empty claims.** Some statements hold of themselves when no instance
+    meets their conditions. A claim that uses one must also show that an
+    instance exists, or the audit reports it as vacuous.
+*   **A solution's statement.** A solution keeps the statement of its challenge
+    word for word; only its proof is new.
 *   **The seals.** A sealed or frozen file that changes is noticed in every run
     and on every change.
 *   **The records.** The form of every source record, and that a sealed one
@@ -76,6 +93,14 @@ The *review level* says who compared a specification with its source: nobody
 yet (draft), an agent, or a human. A result takes the lowest level of its
 model, its claim and every model or earlier claim that its statement builds
 on.
+
+## What people do
+
+*   **The specification.** A person compares a Setup with its paper, item by
+    item on its checklist, and freezes it. A challenge can be reviewed the same
+    way. Either raises its review level to human.
+*   **What matters.** The work on a paper reaches the repository as one pull
+    request, and a person decides whether to merge it.
 
 ## Relations between papers and results
 
