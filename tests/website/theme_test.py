@@ -50,6 +50,17 @@ PAIRS = (
     ('focus', 'page'),
     ('focus', 'surface'),
     ('focus', 'shade'),
+    # The pictures of the method: the words of each row on its band, of
+    # each box on its colour, and of the loops on the page.
+    ('blue-fg', 'shade'),
+    ('green-fg', 'shade'),
+    ('violet-fg', 'shade'),
+    ('blue-fg', 'page'),
+    ('violet-fg', 'page'),
+    ('violet-fg', 'violet-bg'),
+    ('soft', 'blue-bg'),
+    ('soft', 'green-bg'),
+    ('soft', 'violet-bg'),
 )
 _MINIMUM = 4.5
 
@@ -151,7 +162,7 @@ class PageTest(fixture.SiteTestCase):
             sorted(path for path in files
                    if not path.endswith(('.html', '.xml', '.json', '.md',
                                          '.txt'))),
-            ['favicon.svg', 'site.css', 'site.js'])
+            ['favicon.svg', 'site.css', 'site.js', 'virgil.woff2'])
         for path, content in files.items():
             if not path.endswith('.html'):
                 continue

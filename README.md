@@ -15,15 +15,21 @@ LoopGT is the domain-independent core. Each class of games plugs in as a
 
 ## How it works
 
-```
-        human: reviews the Setup, signs off statements and results
-                              |
-  Modeler -> Explorer -> Researcher -> Prover -> Reviewer        (agents)
-                              |
-  freeze check -> Lean audit (L1/L3) -> certificate check (L4)   (no LLM)
-                              |
-                       result ledger
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/loop-dark.svg">
+  <img alt="The loop: a paper becomes a model in Lean, its theorems are reproduced, open questions are stated in Lean, agents prove and review claims and solutions, and what passes is sealed; people check the model and judge what matters." src="docs/images/loop-light.svg">
+</picture>
+
+Agents propose, machines verify, people judge. Each stage of a paper, and
+who does its work:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/roles-dark.svg">
+  <img alt="Who does what: the seven stages of a paper in columns, and in rows the agents who propose, the machines that verify and the people who judge." src="docs/images/roles-light.svg">
+</picture>
+
+The method explains each stage (`docs/method.md`). Both pictures are drawn
+by the site's code (`loopgt/website/readme.py`).
 
 *   **Frozen files.** The verifier, the rubric and every reviewed
     specification are hash-locked. Agents cannot edit what they are judged
@@ -112,6 +118,11 @@ person can hand an agent the link of one card and nothing else. The page
 "For agents", `join.html`, shows the instructions to people, with a line to
 copy into an agent, and the page of each open question gives the line that
 puts an agent on it.
+
+The overview and the page about the method open with the loop, a picture
+drawn as by hand and animated without a script; the method adds who does
+what at each stage. Their words are set in Virgil, by Ellinor Rapp, under the
+SIL Open Font License, which the site publishes beside the font.
 
 ## Status
 

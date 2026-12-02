@@ -7,12 +7,14 @@ from loopgt.records import frontier
 from loopgt.records import ledger
 from loopgt.website import history
 from loopgt.website import layout
+from loopgt.website import loop_figure
 from loopgt.website import markup
 from loopgt.website.markup import el
 from loopgt.website import models
 from loopgt.website import papers
 from loopgt.website import question_page
 from loopgt.website import relations
+from loopgt.website import roles_figure
 from loopgt.website import results
 from loopgt.website import text
 from loopgt.website import wording
@@ -144,17 +146,39 @@ def _filters(page: layout.Page, target: str | None) -> markup.Html:
     return el('div', *found, class_='pills', data_filters=target is None)
 
 
+def _reproduced(page: layout.Page) -> int:
+    """Returns how many published statements are reproduced in Lean. A
+    model without a source reproduces nothing that was published."""
+    corpus = page.corpus
+    return sum(
+        m.proved for m in corpus.models if corpus.source_of(m.name) is not None)
+
+
+def _listed(page: layout.Page) -> int:
+    """Returns how many open questions the surveys list."""
+    return sum(len(m.questions) for m in page.corpus.models)
+
+
+def _proved(page: layout.Page) -> list[results.Result]:
+    """Returns the results that are proved."""
+    return [r for r in page.corpus.results if r.is_proved]
+
+
+def loop(page: layout.Page) -> markup.Html:
+    """Returns the picture of the loop, with the numbers of the records."""
+    return loop_figure.picture(_reproduced(page), _listed(page),
+                               len(_proved(page)))
+
+
 def _counts(page: layout.Page) -> markup.Html:
     corpus = page.corpus
-    proved = [r for r in corpus.results if r.is_proved]
+    proved = _proved(page)
     numbers = collections.Counter(r.grade for r in proved)
     split = ', '.join(f'{numbers[grade]} {wording.grade(grade).lower()}'
                       for grade in (ledger.INCREMENTAL, ledger.KNOWN,
                                     ledger.SUBSTANTIVE))
-    # A model without a source reproduces nothing that was published.
-    statements = sum(
-        m.proved for m in corpus.models if corpus.source_of(m.name) is not None)
-    questions = sum(len(m.questions) for m in corpus.models)
+    statements = _reproduced(page)
+    questions = _listed(page)
     boxes = [
         (len(corpus.all_papers), wording.PAPERS_ON_RECORD, ''),
         (statements, wording.REPRODUCED_STATEMENTS, ''),
@@ -257,6 +281,8 @@ def overview(page: layout.Page) -> str:
            el('h1', wording.HEADLINE),
            el('p', wording.LEAD, class_='lead'),
            class_='head'),
+        loop(page),
+        el('p', page.link(wording.LOOP_MORE, layout.METHOD), class_='more'),
         _counts(page),
         layout.section(
             wording.PAPERS, el('p', wording.NOT_A_DATABASE, class_='note'),
@@ -484,7 +510,9 @@ def for_agents(page: layout.Page, path: str) -> str:
 
 
 def method(page: layout.Page, path: str) -> str:
-    """Returns the page about the method.
+    """Returns the page about the method: its title and first paragraph,
+    the pictures of the loop and of who does what, then the rest of its
+    document.
 
     Args:
         page: The page.
@@ -494,11 +522,19 @@ def method(page: layout.Page, path: str) -> str:
     title = wording.METHOD
     if content.startswith('# '):
         title, _, content = content[2:].partition('\n')
-    return page.render(wording.METHOD,
-                       el('section', el('h1', title.strip()), class_='head'),
-                       page.markdown(content, path, anchors=True),
-                       el('p',
-                          wording.METHOD_NOTE.format(path=path),
-                          class_='note'),
-                       current=wording.METHOD,
-                       narrow=True)
+    lead, _, rest = content.strip().partition('\n\n')
+    if lead.startswith(('#', '*', '-', '|', '1.')):
+        lead, rest = '', content
+    return page.render(
+        wording.METHOD,
+        el('section',
+           el('h1', title.strip()),
+           el('p', page.inline(lead, path), class_='lead') if lead else None,
+           class_='head'),
+        loop(page),
+        layout.section(wording.ROLES, roles_figure.picture()),
+        el('div',
+           page.markdown(rest, path, anchors=True),
+           el('p', wording.METHOD_NOTE.format(path=path), class_='note'),
+           class_='measure'),
+        current=wording.METHOD)

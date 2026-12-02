@@ -20,7 +20,7 @@ class BuildError(ValueError):
     """The site cannot be written."""
 
 
-def files(corpus: corpus_lib.Corpus) -> dict[str, str]:
+def files(corpus: corpus_lib.Corpus) -> dict[str, str | bytes]:
     """Returns the files of the site.
 
     Args:
@@ -80,8 +80,9 @@ def files(corpus: corpus_lib.Corpus) -> dict[str, str]:
                 found[path] = question_page.short(page(path), model, question)
                 path = layout.card_path(question.number)
                 found[path] = agents.card(page(path), model, question)
-    for name in (layout.STYLE, layout.SCRIPT, layout.ICON):
+    for name in (layout.STYLE, layout.SCRIPT, layout.ICON, layout.FONT_LICENSE):
         found[name] = (_STATIC / name).read_text(encoding='utf-8')
+    found[layout.FONT] = (_STATIC / layout.FONT).read_bytes()
     return found
 
 
@@ -102,11 +103,18 @@ def write(corpus: corpus_lib.Corpus, out: pathlib.Path) -> int:
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
         raise BuildError(f'{out} is not an empty directory')
     found = files(corpus)
+    save(found, out)
+    return len(found)
+
+
+def save(found: dict[str, str | bytes], out: pathlib.Path) -> None:
+    """Writes files of the site into a directory: text as UTF-8, and the
+    rest, the font, as it is."""
     for name, content in sorted(found.items()):
         path = out / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(content.encode('utf-8'))
-    return len(found)
+        path.write_bytes(
+            content if isinstance(content, bytes) else content.encode('utf-8'))
 
 
 def report(corpus: corpus_lib.Corpus) -> list[str]:

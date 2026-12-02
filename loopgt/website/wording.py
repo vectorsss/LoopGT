@@ -781,3 +781,67 @@ QUESTIONS_LEAD = (
     'best bounds they found.')
 TIMELINE_NOTE = 'Newest first. Times are UTC.'
 METHOD_NOTE = 'From {path} of the repository.'
+
+# The pictures of the method (loop_figure.py, roles_figure.py).
+LOOP_TITLE = 'The loop, from a paper to sealed results'
+LOOP_DESCRIPTION = (
+    'A paper becomes a model in Lean, and its theorems are reproduced there. '
+    'Its open questions are stated in Lean. Agents prove claims and '
+    'solutions, and review a claim in up to five rounds. What passes is '
+    'sealed. People check the model and judge what matters.')
+LOOP_STATIONS = (
+    ('Paper', 'the source'),
+    ('Model', 'Setup in Lean'),
+    ('Reproduce', 'its theorems'),
+    ('Questions', 'open, in Lean'),
+    ('Prove', 'claim or solution'),
+    ('Review', 'refute, referee'),
+    ('Sealed', 'fixed for good'),
+)
+LOOP_AGENTS = 'agents · up to 5 rounds'
+LOOP_PEOPLE = 'people · check the model, judge what matters'
+LOOP_LEGEND = (
+    ('agent', 'a statement or a claim, while agents work on it'),
+    ('sealed', 'checked by Lean: a proof (✓) or a seal (lock)'),
+    ('people', 'where people check and judge'),
+)
+LOOP_MORE = 'How it works, step by step'
+ROLES = 'Who does what'
+ROLES_DESCRIPTION = (
+    'The stages of a paper, and who does each: agents propose, machines '
+    'verify, people judge.')
+ROLES_LANES = (
+    ('Agents', 'propose'),
+    ('Machines', 'verify'),
+    ('People', 'judge'),
+)
+ROLES_STAGES = ('Model', 'Reproduce', 'Survey', 'Challenge', 'Claim · Solution',
+                'Review', 'Seal')
+# What each box says: a title and up to three short lines.
+ROLES_BOXES = {
+    'modeler': ('Modeler', ('writes the Setup', 'in Lean')),
+    'setup_reviewer': ('Setup Reviewer', ('compares it with', 'the paper')),
+    'setup_sealed': ('Sealed', ('the Setup cannot', 'change any more')),
+    'freeze': ('Freeze it', ('after comparing', 'it to the paper')),
+    'prover': ('Prover', ('proves the', "paper's theorems")),
+    'audit': ('Lean audit', ('every proof, with', 'standard axioms')),
+    'survey':
+        ('Researcher', ('lists the open', 'questions and', 'their bounds')),
+    'challenge': ('Modeler', ('states an open', 'question in Lean')),
+    'challenge_reviewer':
+        ('Setup Reviewer', ('checks it says', 'what is open')),
+    'challenge_sealed': ('Sealed', ('the challenge', 'and its baselines')),
+    'challenge_review': ('Review it', ('optional; raises', 'it to human')),
+    'claim': ('Researcher', ('a claim and its', 'proof in Lean')),
+    'solver':
+        ('Solver, anyone', ('a better bound', 'on a sealed', 'challenge')),
+    'review': ('Refute, review', ('fresh context,', 'own literature',
+                                  'search, a grade')),
+    'solution_audit': ('Lean audit', ('a solution needs', 'no review')),
+    'sealed': ('Sealed', ('the claim and its', 'review, or the', 'solution')),
+    'judge': ('Judge, merge', ('what matters;', 'one PR a paper')),
+}
+ROLES_ROUNDS = 'revised, up to 5 rounds'
+ROLES_NEXT = 'the next survey starts from the sealed results'
+ROLES_NOTE = ('Solid arrows: the work moves on. Dashed arrows: a check by a '
+              'person, which raises a review level to human.')
