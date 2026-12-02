@@ -895,8 +895,11 @@ right, whether the results matter, what the machines checked, what it cost
 `runs/`) and what needs a person: the review of the Setup and of each
 challenge at the level `agent`, which only a person gives
 (`docs/review_modes.md`, "From `agent` to `human`"), the branches left
-aside and the sources nobody read. Before each push the command checks that `origin`
-has the commit it pushed last, and stops if someone else pushed. At the end
+aside and the sources nobody read. For the Setup it counts the ticked
+items of its checklist, `domains/<d>/setup_review.md`, so that a review
+committed on the paper's branch shows before the Setup is frozen. Before
+each push the command checks that `origin` has the commit it pushed last,
+and stops if someone else pushed. At the end
 it rebases onto `main` if `main` moved (below, "Redelivering a branch"),
 regenerates the index, runs every check of the gate, `freeze check` and
 `status`, and audits the domain once more: a proof that one stage made and

@@ -246,12 +246,16 @@ def _specification(root: pathlib.Path, state: State) -> list[str]:
     """The section on whether the specification is right."""
     name = state.domain
     level = seal.level(root, name)
-    lines = [
-        f'*   Setup: review level `{level}`; its review is '
-        f'`{seal.review_file(seal.parse_unit(name))}`.' +
-        (' No person has compared it with its source.'
-         if level == seal.AGENT else '')
-    ]
+    review = seal.review_file(seal.parse_unit(name))
+    line = f'*   Setup: review level `{level}`' + (
+        f'; the agent\'s review is `{review}`.' if
+        (root / review).is_file() else '.')
+    ticked, _ = _checklist(root, name)
+    if ticked:
+        line += f' {ticked[0].upper()}{ticked[1:]}.'
+    elif level == seal.AGENT:
+        line += ' No person has compared it with its source.'
+    lines = [line]
     if state.proved:
         lines.append(_calibration(root, state))
     listed = (open_questions(root, name) if
@@ -262,6 +266,19 @@ def _specification(root: pathlib.Path, state: State) -> list[str]:
                      (' (not sealed; its draft stays on a branch, below)'
                       if question in state.skipped else ''))
     return lines
+
+
+def _checklist(root: pathlib.Path, name: str) -> tuple[str, bool]:
+    """How much of the checklist of the Setup's review, which a person ticks,
+    is ticked: a phrase, '' if no box is, and whether every box is."""
+    path = f'`{paths.DOMAINS_DIR}/{name}/{ledger.SETUP_REVIEW_NAME}`'
+    ticked, total = ledger.setup_review_boxes(root, name)
+    if not ticked:
+        return '', False
+    if ticked == total:
+        return f'every item of its checklist {path} is ticked', True
+    return (f'{ticked} of the {total} items of its checklist {path} are '
+            'ticked', False)
 
 
 def _calibration(root: pathlib.Path, state: State) -> str:
@@ -322,12 +339,15 @@ def _reviews(root: pathlib.Path, state: State) -> list[str]:
     name = state.domain
     needs = []
     if seal.level(root, name) == seal.AGENT:
+        ticked, done = _checklist(root, name)
         needs.append(
-            '*   The Setup is at review level `agent`: no person has compared '
-            'it with its source. Compare it, definition by definition and '
-            'target by target, using the checklist '
-            f'`{paths.DOMAINS_DIR}/{name}/{ledger.SETUP_REVIEW_NAME}` and '
-            f'the agent\'s review `{seal.review_file(seal.parse_unit(name))}`. '
+            '*   The Setup is at review level `agent`: ' +
+            (ticked or 'no person has compared it with its source') + '. ' +
+            ('' if done else
+             'Compare it, definition by definition and target by target, '
+             f'using the checklist `{paths.DOMAINS_DIR}/{name}/'
+             f'{ledger.SETUP_REVIEW_NAME}` and the agent\'s review '
+             f'`{seal.review_file(seal.parse_unit(name))}`. ') +
             'If nothing needs to change, freezing it raises it to `human`; '
             'otherwise it is unsealed and corrected, and what relies on it '
             'is audited again (`docs/review_modes.md`, "From `agent` to '

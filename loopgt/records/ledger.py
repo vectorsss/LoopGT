@@ -561,6 +561,8 @@ _ABSENT = '-'
 # about numbering that may end it.
 _SOURCE = re.compile(r'^Source:\s+(.+?)\s*(?:\n\s*\n|\Z)', re.M | re.S)
 _NUMBERING = re.compile(r'\. [^.]*\brefer to th(?:is|at) paper\.?$')
+# A box of the checklist of a Setup review, ticked or not.
+_BOX = re.compile(r'\[([ xX])\]')
 # The heading of a target's section in calibration.md.
 _TARGET_SECTION = re.compile(r'^## `([^`\n]+)`', re.M)
 # Characters that would make Markdown render a claim other than as written.
@@ -625,6 +627,22 @@ def render_table(root: pathlib.Path, results: list[Result]) -> str:
 def _read(path: pathlib.Path) -> str:
     """Returns the text of a file, or '' if there is no such file."""
     return path.read_text(encoding='utf-8') if path.is_file() else ''
+
+
+def setup_review_boxes(root: pathlib.Path, name: str) -> tuple[int, int]:
+    """Counts the boxes of the checklist of a pack's Setup review.
+
+    Args:
+        root: Repository root.
+        name: The domain.
+
+    Returns:
+        How many boxes are ticked, and how many there are: ``(0, 0)`` if the
+        pack has no checklist.
+    """
+    boxes = _BOX.findall(
+        _read(root / paths.DOMAINS_DIR / name / SETUP_REVIEW_NAME))
+    return sum(box != ' ' for box in boxes), len(boxes)
 
 
 def _source(pack: pathlib.Path) -> str:
