@@ -1,0 +1,34 @@
+{
+  "run_id": "20261202T064245Z-setup_reviewer-claude-code-c0c2",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.333",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "59ce18708c6614bd7e3faed1eb628b2df9611e21",
+  "started": "2026-12-02T06:42:45+00:00",
+  "finished": "2026-12-02T06:47:31+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "affine_congestion",
+  "reviewed_files": {
+    "domains/affine_congestion/domain.json": "f12a04e9ddd04f25285817822470707d6b9109c5a4c0527dcbb891419f2de27b",
+    "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0",
+    "lean/LoopGT/Domains/AffineCongestion/Statements.lean": "39be660cad4c13e8b89715b124c038964dd37de1c252567621fad6d158694908"
+  },
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 42,
+    "output_tokens": 31609,
+    "cache_read_input_tokens": 1200010,
+    "cache_creation_input_tokens": 81915
+  }
+}

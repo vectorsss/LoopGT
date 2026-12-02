@@ -1,0 +1,22 @@
+{
+  "units": {
+    "affine_congestion": {
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/domain.json": "f12a04e9ddd04f25285817822470707d6b9109c5a4c0527dcbb891419f2de27b",
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0",
+        "lean/LoopGT/Domains/AffineCongestion/Statements.lean": "39be660cad4c13e8b89715b124c038964dd37de1c252567621fad6d158694908"
+      },
+      "kind": "setup",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/affine_congestion/setup_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261202T064245Z-setup_reviewer-claude-code-c0c2",
+        "sha256": "3f211be4f437caa2e390cab16c89f239c9372ce155ad315fc6ac9ba0f2601c99"
+      },
+      "sealed_at": "2026-12-02T06:47:35+00:00"
+    }
+  }
+}

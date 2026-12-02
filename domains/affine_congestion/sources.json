@@ -1,0 +1,16 @@
+{
+  "sources": [
+    {
+      "authors": ["G. Christodoulou", "E. Koutsoupias"],
+      "title": "The Price of Anarchy of Finite Congestion Games",
+      "venue": "Proceedings of the 37th Annual ACM Symposium on Theory of Computing (STOC 2005), pages 67-73",
+      "year": 2005,
+      "doi": "10.1145/1060590.1060600",
+      "arxiv": null,
+      "links": ["https://doi.org/10.1145/1060590.1060600"],
+      "read": "full",
+      "note": "The proceedings version was read in full; the DOI resolves to the ACM Digital Library page of the paper. Model: Section 2; calibration targets: Theorems 1 to 8 of Section 3.",
+      "full_names": ["George Christodoulou", "Elias Koutsoupias"]
+    }
+  ]
+}
