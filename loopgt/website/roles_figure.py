@@ -251,22 +251,23 @@ def _boxes(pen: sketch.Pen) -> list[markup.Html]:
     return found
 
 
-def picture() -> markup.Html:
-    """Returns who does what, with a note on its arrows."""
+def svg() -> markup.Html:
+    """Returns who does what as one picture."""
     pen = sketch.Pen(_SEED)
     drawn = _bands(pen) + _loops(pen) + _arrows(pen) + _boxes(pen)
+    return el('svg',
+              el('title', wording.ROLES, id='roles-title'),
+              el('desc', wording.ROLES_DESCRIPTION, id='roles-description'),
+              *drawn,
+              viewBox=f'0 0 {_WIDTH} {sketch.number(_HEIGHT)}',
+              role='img',
+              aria_labelledby='roles-title roles-description',
+              class_='sketch roles')
+
+
+def picture() -> markup.Html:
+    """Returns who does what, with a note on its arrows."""
     return el('figure',
-              el('div',
-                 el('svg',
-                    el('title', wording.ROLES, id='roles-title'),
-                    el('desc',
-                       wording.ROLES_DESCRIPTION,
-                       id='roles-description'),
-                    *drawn,
-                    viewBox=f'0 0 {_WIDTH} {sketch.number(_HEIGHT)}',
-                    role='img',
-                    aria_labelledby='roles-title roles-description',
-                    class_='sketch roles'),
-                 class_='scroll-figure'),
+              el('div', svg(), class_='scroll-figure'),
               el('p', wording.ROLES_NOTE, class_='note'),
               class_='figure')

@@ -54,7 +54,7 @@ class HeaderTest(fixture.SiteTestCase):
             with self.subTest(theme=theme):
                 path = f'docs/images/loopgt-{theme}.svg'
                 self.assertIn(f'"{path}"', readme)
-                # Generated: wordmark.readme(theme) writes it again.
+                # Generated: readme.write writes it again.
                 self.assertEqual((_REPO_ROOT / path).read_text(),
                                  wordmark.readme(theme))
                 picture = xml.etree.ElementTree.fromstring(

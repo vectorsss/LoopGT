@@ -301,28 +301,41 @@ def _length(start: float, end: float, depth: float) -> float:
     return sum(math.dist(a, b) for a, b in zip(points, points[1:]))
 
 
+def svg(numbers: tuple[int, int, int] | None = None) -> markup.Html:
+    """Returns the loop as one picture.
+
+    Args:
+        numbers: How many statements of papers are reproduced in Lean, how
+            many open questions are listed and how many results are proved,
+            shown on their stations; none on the picture of the README,
+            which does not follow the records.
+    """
+    pen = sketch.Pen(_SEED)
+    counts = dict(zip((_REPRODUCE, _QUESTIONS, _SEALED), numbers or ()))
+    drawn = _track(pen) + _loops(pen) + _stations(pen, counts)
+    return el('svg',
+              el('title', wording.LOOP_TITLE, id='loop-title'),
+              el('desc', wording.LOOP_DESCRIPTION, id='loop-description'),
+              *drawn,
+              el('g', *_dots(), class_='moving'),
+              viewBox=f'0 {_TOP} {_WIDTH} {_HEIGHT - _TOP + 30}',
+              role='img',
+              aria_labelledby='loop-title loop-description',
+              class_='sketch loop')
+
+
 def picture(reproduced: int, questions: int, sealed: int) -> markup.Html:
-    """Returns the loop, with the numbers of the records on its stations.
+    """Returns the loop with the numbers of the records on its stations, and
+    the colours it uses.
 
     Args:
         reproduced: How many statements of papers are reproduced in Lean.
         questions: How many open questions are listed.
         sealed: How many results are proved and sealed.
     """
-    pen = sketch.Pen(_SEED)
-    counts = {_REPRODUCE: reproduced, _QUESTIONS: questions, _SEALED: sealed}
-    drawn = _track(pen) + _loops(pen) + _stations(pen, counts)
     return el('figure',
               el('div',
-                 el('svg',
-                    el('title', wording.LOOP_TITLE, id='loop-title'),
-                    el('desc', wording.LOOP_DESCRIPTION, id='loop-description'),
-                    *drawn,
-                    el('g', *_dots(), class_='moving'),
-                    viewBox=f'0 {_TOP} {_WIDTH} {_HEIGHT - _TOP + 30}',
-                    role='img',
-                    aria_labelledby='loop-title loop-description',
-                    class_='sketch loop'),
+                 svg((reproduced, questions, sealed)),
                  class_='scroll-figure'),
               el('ul',
                  *(el('li', el('i', class_=f'key key-{kind}'), words)
