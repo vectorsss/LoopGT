@@ -46,3 +46,4 @@ and ungraded, by id within a grade. The id links to the result's summary.
 
 | Result | Domain | Class | Status | Grade | Review level | Trust | Claim |
 |---|---|---|---|---|---|---|---|
+| [symmetric_max_cost_exact](symmetric_max_cost_exact/summary.md) | affine_congestion | bound | verified | INCREMENTAL | agent | L1 | For symmetric congestion games with affine latencies and N players, the pure price of anarchy of the maximum social cost is exactly (5N+1)/(2N+2) for every N >= 3, 5/3 for N = 2 and 1 for N = 1; the upper bound improves 5/2 of Christodoulou and Koutsoupias (STOC 2005), Theorem 7. |

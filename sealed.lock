@@ -18,6 +18,23 @@
       },
       "sealed_at": "2026-12-02T06:47:35+00:00"
     },
+    "affine_congestion:symmetric_max_cost_exact": {
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/claims/symmetric_max_cost_exact.json": "f6381da47682c54e25d74ab9e6f401ca795c7ca6fbb5a9e08a180baf3c434ef9",
+        "lean/LoopGT/Domains/AffineCongestion/Claims/SymmetricMaxCostExact.lean": "540582afb9f10b848b4d980c01a21d499a260f7ba83ad76d974a691dbac219e2"
+      },
+      "kind": "claim",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "results/symmetric_max_cost_exact/review.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261202T160944Z-reviewer-claude-code-00ed",
+        "sha256": "22ef4526f903d0bb9a76ffe0c8f8f8b1a841a3b8933ff2cb5c642a2c98503cf4"
+      },
+      "sealed_at": "2026-12-02T16:15:43+00:00"
+    },
     "affine_congestion@affine_series_parallel_symmetric": {
       "domain": "affine_congestion",
       "files": {
