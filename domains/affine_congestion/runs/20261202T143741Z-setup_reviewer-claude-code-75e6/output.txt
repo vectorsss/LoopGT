@@ -1,0 +1,21 @@
+I approved the challenge `affine_congestion@affine_series_parallel_symmetric` with no required changes and no suggestions. The review is in `domains/affine_congestion/challenges/affine_series_parallel_symmetric_review_agent.md` and ends with `VERDICT: APPROVE`.
+
+**Baselines.** Both match the cited paper, Hao and Michini, read in its 30 September 2021 preprint:
+- **Lower side, 27/19:** Theorem 2 says the price of anarchy is at least 27/19 − ε, with ε going to 0 as the number of players grows. I redid the optimisation in Section 5 and got the same value. Because no single instance reaches 27/19, the limit form `RaisesLowerBoundInLimit` is the right predicate.
+- **Upper side, 2:** Theorem 1 says the price of anarchy is at most 2 on any series-parallel network with affine delays. It uses the same model as the challenge: symmetric players and coefficients `a_e, b_e ≥ 0`. The Lean file states it with `LowersUpperBound`.
+
+**Statement.** The challenge adds one definition to the sealed Setup: an inductive predicate `IsSeriesParallelPaths` that builds a network from single edges by series and parallel composition, writing each path as its set of edges. I checked that it describes exactly the series-parallel networks of the paper's Section 2, and that writing a path as its edge set loses nothing. The challenge's condition then requires every edge to be a facility and every player to have all the paths, which is the symmetric game the question asks about. The upper side is not vacuous: valid games exist, such as one player on a single edge, and Fotakis's 3-player example with ratio 15/11 is in the class. The file imports only the Setup.
+
+**Checks.** All passed:
+- `lake build` of the challenge module
+- the challenge JSON loader and the Lean lint (no findings)
+- `selftest affine_congestion`, `status` and `freeze check`
+
+**One doubt left for a human:** the publisher's version is paywalled, so I checked the theorem numbers only against the preprint. Both files say they use the preprint's numbering, so the citations are right as written. A web search found no bound better than 27/19 or 2.
+
+I changed none of the unit's files. I wrote notes in the run directory and recorded my decisions in `notes/affine_congestion_affine_series_parallel_symmetric_challenge_review_decisions.md`.
+
+Sources:
+- [Hao and Michini, preprint (optimization-online)](https://optimization-online.org/wp-content/uploads/2020/11/8108.pdf)
+- [Hao and Michini, Math. Program. 203 (DOI)](https://doi.org/10.1007/s10107-022-01803-w)
+- [optimization-online entry](https://optimization-online.org/2020/11/8108/)

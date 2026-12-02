@@ -1,0 +1,31 @@
+I reviewed `symmetric_max_cost_exact`: the claim is sound and I approved it, graded **INCREMENTAL**. The review is in `results/symmetric_max_cost_exact/review.md`, and the literature search, written before I read the Researcher's material, is in `review_literature.md`. I changed no other files and committed nothing.
+
+**Soundness (sets the verdict)**
+- **Lean audit:** `python -m loopgt audit affine_congestion` reports `symmetricMaxCostExact` as `proved`. It uses only the standard axioms, takes nothing from the literature, and has no vacuity flag. The result has no certificates, so `verify` had nothing to check. The commit touches only the claim's own files.
+- **Faithfulness:** the statement is about the sealed Setup and uses the required Core predicates. Every upper bound sits beside a `Witness` that valid games exist.
+- **Refutation report:** it found no counterexample. I checked its instances with my own script:
+  - the two-player game, by listing all 16 profiles: the ratio is exactly 5/3;
+  - the one-player game: ratio 1;
+  - an exact LP over all games with N = 1 to 5 players: the worst ratios are 1, 5/3, 2, 21/10 and 13/6, as claimed, and each value is reached by an explicit game.
+- **Source records:** both are right. I read both texts in full and opened the DOI. Nothing is left unread.
+
+**Significance (sets the grade)**
+- **Baseline from my own search:**
+  - Upper bound 5/2 for every N (Christodoulou and Koutsoupias, STOC 2005, Theorem 7).
+  - Lower bound (5N+1)/(2N+2) for N ≥ 3 (Theorem 8), and 8/5 for N = 2.
+  - The authors' version says the exact value is (5N+1)/(2N+2) but never proves it. I found no follow-up that does.
+- **Why INCREMENTAL rather than SUBSTANTIVE:**
+  - For N ≥ 3 the value is the one the authors already announced, so only the proof is new.
+  - The gain over 5/2 is 2/(N+1), which shrinks as N grows; over all N the price of anarchy stays 5/2.
+  - The proof re-weights the source's own two inequalities from its Theorem 3.
+
+  The new values at N = 2 (5/3) and N = 1 (1) do correct the announced formula. The review says this grade is a judgement call.
+
+**Required changes:** none.
+
+**Suggestions in the review:**
+1. Note that the Lean statement does not say the values are attained. I checked that they are, for N ≤ 5.
+2. Credit the per-player inequality to the proof of the source's Theorem 3.
+3. The claim also settles the sealed challenge `max_cost_symmetric_n_players`, so the operator may want to file a solution for it.
+4. Point out that the source's Table 1 lower bound is wrong at N = 1 and 2.
+5. For the owner: the sealed `Setup.lean` still says "DRAFT" in its header.

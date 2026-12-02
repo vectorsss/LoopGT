@@ -1,0 +1,40 @@
+{
+  "sources": [
+    {
+      "authors": ["G. Christodoulou", "E. Koutsoupias"],
+      "title": "The Price of Anarchy of Finite Congestion Games",
+      "venue": "Proceedings of the 37th Annual ACM Symposium on Theory of Computing (STOC 2005), pages 67-73",
+      "year": 2005,
+      "doi": "10.1145/1060590.1060600",
+      "arxiv": null,
+      "links": ["https://doi.org/10.1145/1060590.1060600"],
+      "read": "full",
+      "note": "Proceedings version, read in full from the copy in notes/sources/ck2005.pdf (Sections 2 and 3, Table 1); the DOI resolves to the ACM Digital Library page.",
+      "full_names": ["George Christodoulou", "Elias Koutsoupias"],
+      "uses": [
+        {"role": "model", "place": "Section 2", "value": null},
+        {"role": "upper_bound", "place": "Theorem 7", "value": "5/2", "improved_to": "(5N+1)/(2N+2); 5/3 at N = 2; 1 at N = 1"},
+        {"role": "lower_bound", "place": "Theorem 8", "value": "(5N+1)/(2N+2)"},
+        {"role": "construction", "place": "proof of Theorem 8", "value": "(5N+1)/(2N+2)"},
+        {"role": "poses_question", "place": "Table 1 (symmetric games, maximum social cost: (5N+1)/(2N+2) to 5/2)", "value": null, "answered": "full"}
+      ]
+    },
+    {
+      "authors": ["G. Christodoulou", "E. Koutsoupias"],
+      "title": "The price of anarchy of finite congestion games",
+      "venue": "Authors' version of the STOC 2005 paper, 11 pages, National and Kapodistrian University of Athens",
+      "year": 2005,
+      "doi": null,
+      "arxiv": null,
+      "links": ["https://cgi.di.uoa.gr/~gchristo/p67-christodoulou.pdf"],
+      "read": "full",
+      "note": "Undated authors' version, read in full (Sections 3.2 and 3.4). It numbers the theorems differently from the proceedings and adds, after its Theorem 6 (proceedings Theorem 7), the unproved remark that the exact value is (5N+1)/(2N+2), with the details left for a full version that was not found.",
+      "full_names": ["George Christodoulou", "Elias Koutsoupias"],
+      "uses": [
+        {"role": "upper_bound", "place": "Theorem 6", "value": "5/2", "improved_to": "(5N+1)/(2N+2); 5/3 at N = 2; 1 at N = 1"},
+        {"role": "lower_bound", "place": "Theorem 3 (stated for both maximum and average social cost)", "value": "(5N-2)/(2N+1), that is 8/5 at N = 2", "improved_to": "5/3 at N = 2"},
+        {"role": "contains_result", "place": "remark after Theorem 6", "value": "(5N+1)/(2N+2)"}
+      ]
+    }
+  ]
+}

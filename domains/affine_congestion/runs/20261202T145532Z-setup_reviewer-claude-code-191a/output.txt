@@ -1,0 +1,28 @@
+I approved the challenge `affine_congestion@graphic_matroid_symmetric_n_players`, with no required changes. The review is in `domains/affine_congestion/challenges/graphic_matroid_symmetric_n_players_review_agent.md`.
+
+**Baselines.** The JSON file states a conjecture with no lower or upper side, so there were no baselines to check. I still read the three sources the Lean file relies on, so I could check the statement and its quotations:
+- **Fokkema, Hoeksma and Uetz (SAGT 2024):** read in full from the University of Twente open copy.
+- **Hao and Michini, Section 6:** read in the manuscript on optimization-online. Crossref confirms the journal details (ACM TEAC, volume 14, issue 3, 2026).
+- **Christodoulou and Koutsoupias 2005, Theorem 3:** read from the local copy. It is already proved in Lean as `symmetricSumUpperBound`.
+
+**Findings.**
+- **Spanning trees:** `IsSpanningTree` (exactly `m − 1` edges that connect all `m` vertices) picks out exactly the spanning trees. It rules out loops and parallel edges inside a tree, while the graph itself may have parallel edges, as the paper's constructions need.
+- **Game class:** `IsGraphicMatroidGame` gives every player exactly the set of spanning trees, and every facility is an edge.
+- **Statement:** `stmt` says, for every N ≥ 5, that no game exceeds (5N−2)/(2N+1) and that every lower value is exceeded. The second half is stated as a limit, as it has to be: Fokkema–Hoeksma–Uetz Theorem 4 shows no finite graph reaches the value exactly.
+- **Upper half:** it follows from the proved Christodoulou–Koutsoupias bound. So disproving `stmt` means showing the lower half fails for some N ≥ 5, which is the open question.
+- **No trivial solution:** a game whose optimum costs 0 cannot exceed every value, and the single-vertex graph exceeds no value of 0 or more.
+- **Monotonicity:** `sumExceeds` gets weaker as the value decreases, as the worst-case predicates require.
+- **Imports:** the file imports only the Setup.
+- **Quotations:** every quoted passage and every arithmetic identity in the docstring matches the sources.
+- **Build:** `lake build` on the challenge module succeeds, and `freeze check` passes.
+
+**Suggestions (not required):**
+- Add source records for the Fokkema–Hoeksma–Uetz and Hao–Michini papers to the domain's `sources.json`.
+- Note in the docstring that the paper's results use linear costs, while the challenge uses affine costs.
+
+**Open choices recorded in the review:**
+- **Affine costs:** the challenge follows the question in using affine costs. A "yes" for linear costs carries over, but a "no" here is a stronger claim.
+- **Graph conventions:** the Setup allows parallel edges and loops; loops are harmless.
+- **One statement:** a single statement covers every N ≥ 5, so a proof for one N alone does not solve the challenge.
+
+My notes are in the run directory (`notes_question.md`, `notes_sources.md`) and in `notes/setup_review_graphic_matroid_symmetric_n_players.md`. I did not change either file of the challenge.

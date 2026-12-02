@@ -1,0 +1,25 @@
+I drafted the challenge `affine_congestion@k_uniform_symmetric` as a bound with both a lower and an upper side. The Lean file builds and the lint finds nothing in it. Nothing is committed.
+
+**Files written**
+- `domains/affine_congestion/challenges/k_uniform_symmetric.json`: kind `bound`, both sides of type `Rat`. The lower side uses `RaisesLowerBoundInLimit` and the upper side `LowersUpperBound`. There is no certificate, and each baseline is cited with its section and a link.
+- `lean/LoopGT/Domains/AffineCongestion/Challenges/KUniformSymmetric.lean`: defines the class of games, the two baselines, `lower` and `upper`. The docstring maps the papers' model onto the Setup step by step.
+- `notes/challenge_k_uniform_symmetric.md`: my decisions. Two check scripts are in the run's `scripts/` folder.
+
+**Baselines**, both from de Jong, Kern, Steenhuisen and Uetz (WAOA 2017), which I read in full in the authors' final version:
+- **Lower:** about 1.3518848. Section 6 builds a family of games whose equilibrium-to-optimum ratio is given by its formula (12), in two parameters α and β. The paper prints the result only as "1.35188…", so I defined the baseline as the exact supremum of formula (12) over α, β > 1. My script built the instance with exact arithmetic for three sets of parameters. Each time it was a pure Nash equilibrium against every deviation, with exactly the ratio of formula (12). A numerical check gives the same supremum as the paper's matching upper bound from its equation (11).
+- **Upper:** 1.4131, from the abstract and Section 7 ("PoA < 1.4131 for all instances").
+
+**Choices a human should confirm**
+1. **Scope.** The question asks for the price of anarchy as a function of N and k, and its supremum over N. The challenge instead states the worst case over all N and all k at once. The published bounds exist only for that worst case: the lower bound needs N and k to grow together, and the upper bound holds for every N and k. No published bounds exist for a fixed N, or a fixed k ≥ 2, so a per-N or per-k challenge would have no baseline to beat.
+2. **Upper baseline.** The 1.4131 bound is a remark with a sketched proof, not a numbered theorem. The best bound stated as a theorem is 28/13 (de Jong, Klimm and Uetz, SAGT 2016, Theorem 1). I took the stricter 1.4131, so a solution must beat the best bound claimed in print. The owner may prefer 28/13.
+3. **Exact lower baseline.** Using the exact supremum (instead of a rounded 1.35188) means a solution must also prove that its value is above that supremum. That is a real but provable inequality.
+4. **Definition of the class.** I followed the question literally: every player's strategies are all sets of k facilities. The SAGT 2016 model also allows a common subset of the facilities. The facilities left out are never used, so both definitions have the same worst case.
+
+**Checks:** `lake build` of the challenge file succeeds. The challenge loader parses the JSON, the CI Lean lint reports nothing, the checkers pass their fixtures, the ledger is OK and the frozen files are unchanged. The challenge is listed at level `draft`.
+
+**Gaps:** Springer blocked the publisher pages of both chapters. I read the published SAGT 2016 chapter and the authors' final WAOA 2017 version on ris.utwente.nl, and Crossref confirmed titles, authors, pages and years. Theorem and section numbers for WAOA 2017 therefore come from the authors' version. I could not confirm its LNCS volume number, so I left it out.
+
+Sources:
+- [de Jong, Kern, Steenhuisen, Uetz, WAOA 2017 (DOI)](https://doi.org/10.1007/978-3-319-89441-6_23), [authors' final version](https://ris.utwente.nl/ws/files/30100390/JKSU2017_final.pdf)
+- [de Jong, Klimm, Uetz, SAGT 2016 (DOI)](https://doi.org/10.1007/978-3-662-53354-3_9), [chapter PDF](https://ris.utwente.nl/ws/files/5288654/chp_3A10.1007_2F978-3-662-53354-3_9.pdf)
+- [Springer chapter page, WAOA 2017](https://link.springer.com/chapter/10.1007/978-3-319-89441-6_23) (blocked)

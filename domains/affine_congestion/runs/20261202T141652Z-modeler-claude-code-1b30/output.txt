@@ -1,0 +1,23 @@
+I've drafted the challenge `affine_congestion@max_cost_strategy_size`: both files are written, the Lean file builds, and nothing is committed.
+
+**What it asks.** The question wants a function of both N and s, but a solution can only carry one number. So the challenge asks for the **power of N at which PoA(N, s) grows when the strategy size s is held fixed**, maximised over s. In plain terms: does PoA already grow like a power of N when strategies have a fixed size, or does that need strategies of about √N facilities?
+- **`lower c`**: `c > 0`, and for some fixed s and some correction term `g(N)` that grows slower than log N, `PoA(N, s) ≥ N^c · e^{g(N)}` for every `N ≥ 1`. In Lean this goes through `RaisesLowerBoundInLimit`, with baseline 0.
+- **`upper c`**: `c < 1/2`, and for every s (with `g` allowed to depend on s), `PoA(N, s) ≤ N^c · e^{g(N)}`. In Lean this goes through `LowersUpperBound`, with baseline 1/2.
+- **Size condition**: every strategy a player has (not only the one played) contains at most s facilities.
+- **Weaker as the bound drops**: a valid game has at least one player, so the threshold `n^r · e^{g n}` does not decrease as r grows, and costs are nonnegative. The docstring says this.
+
+**Baselines.** I opened both sources and read the theorems myself.
+- **Lower, 0:** Gairing, Lücking, Mavronicolas and Monien, *The Price of Anarchy for Restricted Parallel Links*, Parallel Processing Letters 16(1), 2006, Theorem 3.1 (https://doi.org/10.1142/S0129626406002514). It is Lemma 5.1 of their STOC 2004 paper, which is reference [10] in [CK05]. Their single-facility games with latency k are games of the Setup. The bound is Ω(log N / log log N), which grows slower than any power of N, so the power is 0; their construction has at most 2m users, so the bound holds in N as well as in m. [CK05] Theorem 6 does not help at fixed s, because one player's strategy has about √N facilities.
+- **Upper, 1/2:** [CK05] Theorem 5, `1 + √(5N/2)`, which holds whatever the strategy size.
+- **Not used:** the same authors' Theorem 4.2 would settle s = 1, but only without the constant terms b_e of the Setup's latencies, so it is not a baseline here.
+
+**Checks.** The JSON file loads, the agent-PR Lean lint finds nothing, and `status`, `freeze check` and `selftest affine_congestion` all pass. A web search found no published bound that depends on s.
+
+**For a human to decide.** The full reasoning is in `notes/affine_congestion_max_cost_strategy_size_modeler_decisions.md`.
+1. **Is this the right single number?** The alternatives were fixing s = 2 or taking s ≈ N^β. With the current statement, a bound that depends on s, such as "power ≤ 1/2 − 1/(4s)", cannot be submitted. The case where s grows with N is not covered either.
+2. **Is a lower baseline of 0 acceptable as "from the literature"?** The trivial bound PoA ≥ 1 gives the same value; the published bounds just add that no polynomial lower bound at fixed size is known.
+
+Files written:
+- `domains/affine_congestion/challenges/max_cost_strategy_size.json`
+- `lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostStrategySize.lean`
+- `notes/affine_congestion_max_cost_strategy_size_modeler_decisions.md`

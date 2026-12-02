@@ -1,0 +1,33 @@
+{
+  "run_id": "20261202T141303Z-setup_reviewer-claude-code-d5be",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.334",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "ffa286588d4f6cc52f5a86e30548d7c2ca06e47a",
+  "started": "2026-12-02T14:13:03+00:00",
+  "finished": "2026-12-02T14:16:31+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "affine_congestion@max_cost_symmetric_n_players",
+  "reviewed_files": {
+    "domains/affine_congestion/challenges/max_cost_symmetric_n_players.json": "acbbae4fb2956b89d5c3a05a96934b8652cb7180f28c594592a7ca0bf38164f2",
+    "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSymmetricNPlayers.lean": "2b1c227733f69012f263e4da227941c94c10963869c0f6d25eedfb2ff14eec1b"
+  },
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 44,
+    "output_tokens": 20957,
+    "cache_read_input_tokens": 1142777,
+    "cache_creation_input_tokens": 70044
+  }
+}

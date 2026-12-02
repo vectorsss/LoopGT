@@ -1,0 +1,28 @@
+Verdict: **REVISE**, for one docstring error. The statement itself asks the right question, and both baselines match the paper. The challenge builds without errors.
+
+The full review is in `domains/affine_congestion/challenges/max_cost_sqrt_constant_review_agent.md`. I didn't change either file under review.
+
+**Statement**
+- **Lower side:** it requires `c > 1` and a price of anarchy of at least `c·√N` up to an error smaller than `√N`, for every `N`, not just along a special sequence. This is the right reading if the constant exists.
+- **Upper side:** it requires `c < √(5/2)` and a price of anarchy of at most `c·√N`, again up to an error smaller than `√N`, over all valid games.
+- No solution can meet either side trivially, and both bounds weaken in the right direction as the threshold drops.
+
+**Baselines** (Christodoulou and Koutsoupias, STOC 2005; I read the proceedings copy and the authors' version linked in the JSON)
+- **Lower, `1`:** Theorem 6 (Theorem 5 in the authors' version). It builds a game with `k² − k + 1` players and ratio exactly `k`. Adding players who do nothing extends this to every `N`.
+- **Upper, `√(5/2)`:** Theorem 5 (Theorem 4 in the authors' version), from the last line of its proof, `(1 + √(5N/2))·Max(P)`. The paper only proves this for the simplest latency `f(k) = k`. It still holds for this Setup's general linear latencies with the same `N`: I worked it through, and the repo already proves it in Lean (`maxCost_le_of_isPureNash`).
+
+**Required change**
+1. **[wording]** The docstring of `upperBaseline` says the proceedings print `(1 + 5/2 N)` with the square root missing. I rendered page 70 as an image and it prints `(1 + √(5/2 N))`. The square root is only lost when the PDF is converted to text. The sealed file would otherwise claim the paper has a typo it doesn't have.
+
+**Suggestions**
+- The JSON calls the authors' version "the full version", but that version itself defers details to "the full version".
+- The module docstring should mention that each side must also beat its baseline (`1 < c < √(5/2)`).
+- `findings.md` and `frontier.md` repeat the same "missing square root" claim. They aren't part of this review, so I only noted it.
+
+**Doubt for a human:** one web search and the domain's survey found no later improvement on either constant, but I didn't do a full literature search. I recorded my decisions in `notes/affine_congestion_max_cost_sqrt_constant_challenge_review_decisions.md`.
+
+Sources:
+- [Tight Inefficiency Bounds for Perception-Parameterized Affine Congestion Games](https://arxiv.org/pdf/1701.07614)
+- [The Price of Anarchy for Selfish Ring Routing is Two](https://arxiv.org/pdf/1210.0230)
+- [Price of anarchy in congestion games (Wikipedia)](https://en.wikipedia.org/wiki/Price_of_anarchy_in_congestion_games)
+- [Authors' version of the paper](https://cgi.di.uoa.gr/~gchristo/p67-christodoulou.pdf)

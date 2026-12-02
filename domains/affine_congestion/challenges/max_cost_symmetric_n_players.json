@@ -1,0 +1,14 @@
+{
+  "question": "max_cost_symmetric_n_players",
+  "kind": "bound",
+  "lower": {
+    "predicate": "RaisesLowerBoundInLimit",
+    "type": "Rat",
+    "baseline": "G. Christodoulou and E. Koutsoupias, The price of anarchy of finite congestion games, Proceedings of the 37th Annual ACM Symposium on Theory of Computing (STOC 2005), pp. 67-73, 2005, Theorem 8 and its proof, page 71 (symmetric games with price of anarchy (5N+1)/(2N+2) for the maximum social cost, construction valid for N >= 3; the bound (5N+c)/(2N+2) with c = 1; Table 1 lists the range (5N+1)/(2N+2) to 5/2), https://doi.org/10.1145/1060590.1060600"
+  },
+  "upper": {
+    "predicate": "LowersUpperBound",
+    "type": "Rat",
+    "baseline": "G. Christodoulou and E. Koutsoupias, The price of anarchy of finite congestion games, Proceedings of the 37th Annual ACM Symposium on Theory of Computing (STOC 2005), pp. 67-73, 2005, Theorem 7, page 71 (the pure price of anarchy of symmetric linear congestion games for the maximum social cost is at most 5/2 = (5N+5)/(2N+2), the bound (5N+c)/(2N+2) with c = 5; Theorem 6 of the authors' version, https://cgi.di.uoa.gr/~gchristo/p67-christodoulou.pdf), https://doi.org/10.1145/1060590.1060600"
+  }
+}

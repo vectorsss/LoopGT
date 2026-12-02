@@ -1,0 +1,13 @@
+I could not refute the claim: for N = 1 to 7 the worst case equals the claimed value exactly. For N ≥ 8 I have no computation, so there the upper bound rests on the claim's own proof.
+
+1. **The worst case, computed exactly for N = 1..7.** I set up a linear program (LP) that finds the largest possible `Max(A)/Max(P)` over all symmetric games with N players. Facilities used by the same set of strategies can be merged, so this search covers every game. I converted the solver's answers to exact fractions and checked them both ways: one gives a proven upper bound, the other an actual game that reaches it. The values are 1, 5/3, 2, 21/10, 13/6, 31/14 and 9/4, matching the claimed values for each N. In particular N = 2 tops out at 5/3, not 11/6, and N = 1 at 1, not 3/2, as the claim says. The values are reached exactly, by explicit games.
+2. **The hypotheses are satisfied.** I enumerated every profile of the claim's N = 2 game with exact arithmetic: it is a valid symmetric game, A is a pure Nash equilibrium, and its ratio is exactly 5/3. For N = 1, a single facility with slope 1 works. For N = 3..7 the LP's solutions give concrete games.
+3. **Other checks found nothing.**
+   * The proof sketch's per-facility inequalities hold on every integer grid point with N ≤ 40 and 0 ≤ x, y ≤ 150.
+   * 20,000 random symmetric games (N up to 4, seed 1, every profile checked exactly) never exceeded the claimed value. This search was weak; it only confirms the LP models the games correctly.
+
+Decision I made unprompted: I tested the strongest reading of the claim, where the bound is 1 at N = 1 and 5/3 at N = 2 rather than the weaker (5N+1)/(2N+2) of item 1 at those N. I found no other reading that changes the values.
+
+The report ends with `HYPOTHESES: satisfied` and `REFUTATION: none`. It is the only file I changed in the work tree, and I committed nothing. The scripts and the commands that reproduce every number are in `runs/20261202T160132Z-explorer-claude-code-afa5/scripts/`.
+
+Report: `results/symmetric_max_cost_exact/review_refutation.md`

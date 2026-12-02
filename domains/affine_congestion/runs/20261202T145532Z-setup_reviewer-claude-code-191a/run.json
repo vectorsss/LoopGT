@@ -1,0 +1,33 @@
+{
+  "run_id": "20261202T145532Z-setup_reviewer-claude-code-191a",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.334",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "2c071253bc763f5a4b729f5756ff6d14d34bf359",
+  "started": "2026-12-02T14:55:32+00:00",
+  "finished": "2026-12-02T14:59:34+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "affine_congestion@graphic_matroid_symmetric_n_players",
+  "reviewed_files": {
+    "domains/affine_congestion/challenges/graphic_matroid_symmetric_n_players.json": "328628ddfff38d44de5518230535fe5419195eabced25d03cb16b4462c3ebd48",
+    "lean/LoopGT/Domains/AffineCongestion/Challenges/GraphicMatroidSymmetricNPlayers.lean": "d93a1d2a0a10decbfba2c162e0e82cf686e03cf2cef475113a996bdeda57a47b"
+  },
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 146241,
+    "output_tokens": 26338,
+    "cache_read_input_tokens": 1338083,
+    "cache_creation_input_tokens": 135309
+  }
+}
