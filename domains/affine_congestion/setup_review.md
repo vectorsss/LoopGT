@@ -22,10 +22,10 @@ Setup has no network structure).
 
 | Excluded instance | Source passage | Field of `Valid` | Status |
 |---|---|---|---|
-| no players (`numPlayers = 0`) | Section 2: "`N = {1, ..., n}` is the set of players"; a game whose players have costs and a maximum cost `max_{i in N} c_i(A)` | `Game.Valid.numPlayers_pos` | [ ] |
-| a player without strategies (`Σ_i = ∅`) | Section 2: "a pure strategy profile `A = (A_1, ..., A_n)` is a vector of strategies, one for each player" | `Game.Valid.strategies_nonempty` | [ ] |
-| a negative slope `a_e < 0` | Section 2: "`f_e(k) = a_e k + b_e` for nonnegative constants `a_e` and `b_e`"; Section 1.1: "for nonnegative `a` and `b`" | `Game.Valid.slope_nonneg` | [ ] |
-| a negative constant term `b_e < 0` | same passages | `Game.Valid.intercept_nonneg` | [ ] |
+| no players (`numPlayers = 0`) | Section 2: "`N = {1, ..., n}` is the set of players"; a game whose players have costs and a maximum cost `max_{i in N} c_i(A)` | `Game.Valid.numPlayers_pos` | [x] |
+| a player without strategies (`Σ_i = ∅`) | Section 2: "a pure strategy profile `A = (A_1, ..., A_n)` is a vector of strategies, one for each player" | `Game.Valid.strategies_nonempty` | [x] |
+| a negative slope `a_e < 0` | Section 2: "`f_e(k) = a_e k + b_e` for nonnegative constants `a_e` and `b_e`"; Section 1.1: "for nonnegative `a` and `b`" | `Game.Valid.slope_nonneg` | [x] |
+| a negative constant term `b_e < 0` | same passages | `Game.Valid.intercept_nonneg` | [x] |
 
 Not excluded, because the source's model has them (see "Open choices"): no
 facilities, the empty set as a strategy, facilities with `a_e = b_e = 0`, and
@@ -35,20 +35,20 @@ non-integer coefficients.
 
 | Item | Source (equation or theorem number) | Status | Notes |
 |---|---|---|---|
-| `Game`: `numPlayers`, `numFacilities`, `strategies : Fin n → Finset (Finset (Fin m))`, `slope`, `intercept` | Section 2, the tuple `(N, E, (Σ_i), (f_e))`, `Σ_i ⊆ 2^E`, `f_e(k) = a_e k + b_e` | [ ] | players `0, ..., n-1` for the source's `1, ..., n`; `E = Fin m` is finite |
-| `Game.Valid` | Section 2 (see the table above) | [ ] | four fields, nothing else |
-| `Game.Profile`, `Game.IsProfile` | Section 2: "`A = (A_1, ..., A_n)` ... one for each player", `A_i ∈ Σ_i` | [ ] | `Profile` is any assignment of facility sets; `IsProfile` requires `A_i ∈ Σ_i` |
-| `Game.load` | Section 2: "`n_e(A)` is the number of the players using `e` in `A`" | [ ] | `#{i : e ∈ A_i}` |
-| `Game.latency` | Section 2: `f_e(k) = a_e k + b_e` | [ ] | `k` is a natural number cast to `ℝ` |
-| `Game.cost` | Section 2: `c_i(A) = Σ_{e ∈ A_i} f_e(n_e(A))` | [ ] | |
-| `Game.deviate` | Section 2: `(A_{-i}, S)`, "the strategy profile produced if just player `i` deviates from `A_i` to `S`" | [ ] | `Function.update A i S` |
-| `Game.IsPureNash` | Section 2: `∀ i ∈ N, ∀ S ∈ Σ_i, c_i(A) ≤ c_i(A_{-i}, S)` | [ ] | pure, weak inequality, deviations only to the player's own strategies; requires `IsProfile A` |
-| `Game.sumCost` | Section 2: `Sum(A) = Σ_{i ∈ N} c_i(A)` | [ ] | |
-| `Game.maxCost` | Section 2: `Max(A) = max_{i ∈ N} c_i(A)` | [ ] | `⨆ i, c_i(A)` over the finite set `Fin n`; the maximum when `n ≥ 1` |
-| `Game.IsSymmetric` | Section 2: "symmetric ... if all the players have the same strategy set: `Σ_i = Σ`" | [ ] | |
-| `family` | | [ ] | `Inst := Game`, `valid := Game.Valid` |
-| `sumExceeds G r` | Section 2: `PA = sup_{A Nash} Sum(A)/opt`, `opt = min_{P ∈ Σ} Sum(P)` | [ ] | `∃ A` pure Nash, `∃ P` profile, `r * Sum(P) < Sum(A)`; for `r ≥ 0` the same as `r * opt < Sum(A)`, since `opt` is attained. Weaker as `r` decreases because `Sum(P) ≥ 0` on valid games |
-| `maxExceeds G r` | Section 2: "Similarly, we define the price of anarchy for the maximum social cost" | [ ] | the same with `Max`; the optimum is the profile that minimises `Max`, as "Similarly" reads, and as Theorem 5's proof uses it ("`P` an optimal strategy profile ... `Max(P)`") |
+| `Game`: `numPlayers`, `numFacilities`, `strategies : Fin n → Finset (Finset (Fin m))`, `slope`, `intercept` | Section 2, the tuple `(N, E, (Σ_i), (f_e))`, `Σ_i ⊆ 2^E`, `f_e(k) = a_e k + b_e` | [x] | players `0, ..., n-1` for the source's `1, ..., n`; `E = Fin m` is finite |
+| `Game.Valid` | Section 2 (see the table above) | [x] | four fields, nothing else |
+| `Game.Profile`, `Game.IsProfile` | Section 2: "`A = (A_1, ..., A_n)` ... one for each player", `A_i ∈ Σ_i` | [x] | `Profile` is any assignment of facility sets; `IsProfile` requires `A_i ∈ Σ_i` |
+| `Game.load` | Section 2: "`n_e(A)` is the number of the players using `e` in `A`" | [x] | `#{i : e ∈ A_i}` |
+| `Game.latency` | Section 2: `f_e(k) = a_e k + b_e` | [x] | `k` is a natural number cast to `ℝ` |
+| `Game.cost` | Section 2: `c_i(A) = Σ_{e ∈ A_i} f_e(n_e(A))` | [x] | |
+| `Game.deviate` | Section 2: `(A_{-i}, S)`, "the strategy profile produced if just player `i` deviates from `A_i` to `S`" | [x] | `Function.update A i S` |
+| `Game.IsPureNash` | Section 2: `∀ i ∈ N, ∀ S ∈ Σ_i, c_i(A) ≤ c_i(A_{-i}, S)` | [x] | pure, weak inequality, deviations only to the player's own strategies; requires `IsProfile A` |
+| `Game.sumCost` | Section 2: `Sum(A) = Σ_{i ∈ N} c_i(A)` | [x] | |
+| `Game.maxCost` | Section 2: `Max(A) = max_{i ∈ N} c_i(A)` | [x] | `⨆ i, c_i(A)` over the finite set `Fin n`; the maximum when `n ≥ 1` |
+| `Game.IsSymmetric` | Section 2: "symmetric ... if all the players have the same strategy set: `Σ_i = Σ`" | [x] | |
+| `family` | | [x] | `Inst := Game`, `valid := Game.Valid` |
+| `sumExceeds G r` | Section 2: `PA = sup_{A Nash} Sum(A)/opt`, `opt = min_{P ∈ Σ} Sum(P)` | [x] | `∃ A` pure Nash, `∃ P` profile, `r * Sum(P) < Sum(A)`; for `r ≥ 0` the same as `r * opt < Sum(A)`, since `opt` is attained. Weaker as `r` decreases because `Sum(P) ≥ 0` on valid games |
+| `maxExceeds G r` | Section 2: "Similarly, we define the price of anarchy for the maximum social cost" | [x] | the same with `Max`; the optimum is the profile that minimises `Max`, as "Similarly" reads, and as Theorem 5's proof uses it ("`P` an optimal strategy profile ... `Max(P)`") |
 
 ## Statements
 
@@ -57,15 +57,15 @@ is paired with a `Witness` for the same condition (`AGENTS.md`, rule 2).
 
 | Item | Source | Status | Notes |
 |---|---|---|---|
-| `Stmt_nonempty`: `Witness family (fun _ => True)` | non-emptiness target | [ ] | e.g. one player, one facility, `Σ_0 = {{0}}`, `a = 1`, `b = 0` |
-| `Stmt_sumUpperBound`: `NeverExceeds family True sumExceeds (5/2)` | Theorem 1 | [ ] | every pure Nash `A` and every profile `P`: `Sum(A) ≤ 5/2 Sum(P)` |
-| `Stmt_sumLowerBound`: `∀ N ≥ 3, ExceedsInLimit (numPlayers = N) sumExceeds (5/2)` | Theorem 2 | [ ] | "linear congestion games with 3 or more players with pure price of anarchy ... equal to 5/2"; the proof builds one game for each `N ≥ 3` |
-| `Stmt_symmetricSumUpperBound`: `∀ N ≥ 1, NeverExceeds (symmetric ∧ numPlayers = N) sumExceeds ((5N-2)/(2N+1))` | Theorem 3 | [ ] | |
-| `Stmt_symmetricSumLowerBound`: `∀ N ≥ 1, ExceedsInLimit (symmetric ∧ numPlayers = N) sumExceeds ((5N-2)/(2N+1))` | Theorem 4 | [ ] | the construction (`α_1 = N+2`, `α_2 = 2`) works for every `N ≥ 1` (checked by brute force for `N = 1..4`) |
-| `Stmt_maxUpperBound`: `∃ C, ∀ N ≥ 1, NeverExceeds (numPlayers = N) maxExceeds (C √N)` | Theorem 5 | [ ] | `O(√N)` as one constant for all `N ≥ 1`; equivalent to "for large `N`" because each fixed `N` has a finite price of anarchy (at most `5N/2`, from Theorem 1). The proof gives `C = 1 + √(5/2)` |
-| `Stmt_maxLowerBound`: `∀ k ≥ 2, ExceedsInLimit (numPlayers = k^2-k+1) maxExceeds k` | Theorem 6 | [ ] | the theorem says `Ω(√N)`; its proof gives ratio exactly `k` for `N = k^2-k+1` players, which is what is stated (see "Open choices") |
-| `Stmt_symmetricMaxUpperBound`: `NeverExceeds symmetric maxExceeds (5/2)` | Theorem 7 | [ ] | |
-| `Stmt_symmetricMaxLowerBound`: `∀ N ≥ 3, ExceedsInLimit (symmetric ∧ numPlayers = N) maxExceeds ((5N+1)/(2N+2))` | Theorem 8 | [ ] | the theorem gives no range of `N`; see "Open choices" |
+| `Stmt_nonempty`: `Witness family (fun _ => True)` | non-emptiness target | [x] | e.g. one player, one facility, `Σ_0 = {{0}}`, `a = 1`, `b = 0` |
+| `Stmt_sumUpperBound`: `NeverExceeds family True sumExceeds (5/2)` | Theorem 1 | [x] | every pure Nash `A` and every profile `P`: `Sum(A) ≤ 5/2 Sum(P)` |
+| `Stmt_sumLowerBound`: `∀ N ≥ 3, ExceedsInLimit (numPlayers = N) sumExceeds (5/2)` | Theorem 2 | [x] | "linear congestion games with 3 or more players with pure price of anarchy ... equal to 5/2"; the proof builds one game for each `N ≥ 3` |
+| `Stmt_symmetricSumUpperBound`: `∀ N ≥ 1, NeverExceeds (symmetric ∧ numPlayers = N) sumExceeds ((5N-2)/(2N+1))` | Theorem 3 | [x] | |
+| `Stmt_symmetricSumLowerBound`: `∀ N ≥ 1, ExceedsInLimit (symmetric ∧ numPlayers = N) sumExceeds ((5N-2)/(2N+1))` | Theorem 4 | [x] | the construction (`α_1 = N+2`, `α_2 = 2`) works for every `N ≥ 1` (checked by brute force for `N = 1..4`) |
+| `Stmt_maxUpperBound`: `∃ C, ∀ N ≥ 1, NeverExceeds (numPlayers = N) maxExceeds (C √N)` | Theorem 5 | [x] | `O(√N)` as one constant for all `N ≥ 1`; equivalent to "for large `N`" because each fixed `N` has a finite price of anarchy (at most `5N/2`, from Theorem 1). The proof gives `C = 1 + √(5/2)` |
+| `Stmt_maxLowerBound`: `∀ k ≥ 2, ExceedsInLimit (numPlayers = k^2-k+1) maxExceeds k` | Theorem 6 | [x] | the theorem says `Ω(√N)`; its proof gives ratio exactly `k` for `N = k^2-k+1` players, which is what is stated (see "Open choices") |
+| `Stmt_symmetricMaxUpperBound`: `NeverExceeds symmetric maxExceeds (5/2)` | Theorem 7 | [x] | |
+| `Stmt_symmetricMaxLowerBound`: `∀ N ≥ 3, ExceedsInLimit (symmetric ∧ numPlayers = N) maxExceeds ((5N+1)/(2N+2))` | Theorem 8 | [x] | the theorem gives no range of `N`; see "Open choices" |
 
 The lower bounds use `ExceedsInLimit` because each construction attains its
 ratio exactly, and `exceeds` is strict (`Core.lean`): attaining `ρ` exceeds
@@ -156,4 +156,13 @@ garbled. Readings taken:
     construction needs `j ≠ 1` and `j, k ≠ 1`.
 *   Section 2 says `f_e` is "associated with facility `j`", a typo for `e`.
 
-Reviewer: ____  Date: ____
+## Reviewer note (2026-12-02)
+
+All 27 items approved on mathematical grounds. Minor typos in [CK05]:
+
+* Theorem 3 (p. 69): the prose reverses the Nash inequality; the displayed inequality is correct.
+* Theorem 6 (p. 70): the denominator in the alternative strategy's facility index should be `k-1`, not `k`.
+
+These do not affect the formal statements.
+
+Reviewer: Chi Zhao  Date: 2026-12-02
