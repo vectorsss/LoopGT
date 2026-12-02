@@ -27,3 +27,12 @@ facilities it already uses, and combines it with the symmetric sum
 inequality of their Theorem 3. It also shows that the asserted formula is
 wrong for small games: two players give `5/3`, not `11/6`, which also raises
 the published two-player lower bound `8/5`.
+
+## Review record
+
+Written by `auto-research` from the review and the record of its run. The reasons are in [review.md](review.md).
+
+*   Round 1: `SIGNIFICANCE: INCREMENTAL`, `VERDICT: APPROVE`.
+*   Review run: `20261202T160944Z-reviewer-claude-code-00ed` (backend `claude-code`, model `claude-opus-5-5`).
+*   Refutation run: `20261202T160132Z-explorer-claude-code-afa5` (backend `claude-code`, model `claude-opus-5-5`): `HYPOTHESES: satisfied`, `REFUTATION: none`, in [review_refutation.md](review_refutation.md).
+*   Unverified sources: none.

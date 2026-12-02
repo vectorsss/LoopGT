@@ -8,10 +8,10 @@
   "status": "candidate",
   "lean_theorem": "LoopGT.AffineCongestion.SymmetricMaxCostExact.symmetricMaxCostExact",
   "certificates": [],
-  "review_verdict": null,
-  "review_significance": null,
+  "review_verdict": "APPROVE",
+  "review_significance": "INCREMENTAL",
   "human_signoff": null,
   "research_run": "20261202T152043Z-researcher-claude-code-db8e",
-  "review_run": null,
+  "review_run": "20261202T160944Z-reviewer-claude-code-00ed",
   "unverified_sources": []
 }
