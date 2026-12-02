@@ -13,8 +13,25 @@ Helper lemmas go here or in `Lemmas/*.lean`.
 
 namespace LoopGT.AffineCongestion
 
-theorem familyNonempty : Stmt_nonempty := by
-  sorry
+/-- A game with `n` players and no facilities, where every player has the one strategy `∅`. It
+is symmetric, and valid when `n ≥ 1`. -/
+def trivialGame (n : ℕ) : Game where
+  numPlayers := n
+  numFacilities := 0
+  strategies := fun _ => {∅}
+  slope := fun _ => 0
+  intercept := fun _ => 0
+
+theorem trivialGame_valid {n : ℕ} (hn : 1 ≤ n) : (trivialGame n).Valid where
+  numPlayers_pos := hn
+  strategies_nonempty := fun _ => Finset.singleton_nonempty _
+  slope_nonneg := fun e => e.elim0
+  intercept_nonneg := fun e => e.elim0
+
+theorem trivialGame_isSymmetric (n : ℕ) : (trivialGame n).IsSymmetric := fun _ _ => rfl
+
+theorem familyNonempty : Stmt_nonempty :=
+  ⟨trivialGame 1, trivialGame_valid le_rfl, trivial⟩
 
 theorem sumUpperBound : Stmt_sumUpperBound := by
   sorry
