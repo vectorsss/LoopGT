@@ -137,3 +137,31 @@ with `N` players.
     `SymSumLowerBound.isNash` and `SymSumLowerBound.sumExceeds_of_lt`.
 *   **Hypotheses found unused.** None. `N ≥ 1` gives a player, which `Valid`
     requires.
+
+## `maxUpperBound` (calibration)
+
+`Stmt_maxUpperBound` restates [CK05], Theorem 5: the pure price of anarchy of
+the maximum social cost is `O(√N)`. One constant `C` works for every number of
+players `N ≥ 1`; the proof takes `C = 1 + √(5/2)`. The `Witness` conjunct is
+`trivialGame N`.
+
+*   **Proof idea.** The proof of [CK05] with `a_e` and `b_e` kept. Player `i`
+    deviates to `P_i`, and every facility of `P_i` carries at least one player
+    at `P`, so `c_i(A) ≤ c_i(P) + ∑_{e ∈ P_i} a_e n_e(A)`. With
+    `s = √(5N/2)`, the inequality `2 s t ≤ s² + t²` applied to
+    `t = n_e(A)` and weighted by `a_e` replaces the paper's Cauchy-Schwarz
+    step: `2 s ∑_{e ∈ P_i} a_e n_e(A) ≤ s² ∑_{e ∈ P_i} a_e + ∑_e a_e n_e(A)²
+    ≤ s² Max(P) + Sum(A)`, and `Sum(A) ≤ 5/2 Sum(P) ≤ 5N/2 Max(P) = s² Max(P)`
+    by Theorem 1. Hence `c_i(A) ≤ (1 + √(5N/2)) Max(P)` for every `i`, and
+    `1 + √(5N/2) ≤ (1 + √(5/2)) √N` because `√N ≥ 1`.
+*   **Helper lemmas.** In `Lemmas/UpperBounds.lean`:
+    `Game.two_mul_sumCost_le` (Theorem 1, see `sumUpperBound`),
+    `Game.cost_le_maxCost` and `Game.maxCost_le` (the maximum of finitely
+    many costs, through `le_ciSup` and `ciSup_le`), `Game.maxCost_nonneg`,
+    `Game.sumCost_le_mul_maxCost` (`Sum(X) ≤ N Max(X)`),
+    `Game.one_le_load_of_mem`, `Game.sum_slope_mul_load_sq_le`
+    (`∑_{e ∈ S} a_e n_e(A)² ≤ Sum(A)`), `Game.sum_slope_le_cost`
+    (`∑_{e ∈ P_i} a_e ≤ c_i(P)`), `Game.cost_le_cost_add` and
+    `Game.maxCost_le_of_isPureNash` (`Max(A) ≤ (1 + √(5N/2)) Max(P)`).
+*   **Hypotheses found unused.** `Valid.strategies_nonempty`; the part
+    `IsProfile A` of `IsPureNash A`. `P` need not minimise `Max`.

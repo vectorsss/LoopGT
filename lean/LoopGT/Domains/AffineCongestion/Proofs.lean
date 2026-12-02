@@ -63,7 +63,21 @@ theorem symmetricSumLowerBound : Stmt_symmetricSumLowerBound := fun _ hN _ hb =>
     SymSumLowerBound.sumExceeds_of_lt hN hb⟩
 
 theorem maxUpperBound : Stmt_maxUpperBound := by
-  sorry
+  refine ⟨1 + Real.sqrt (5 / 2), fun N hN => ⟨⟨trivialGame N, trivialGame_valid hN, rfl⟩, ?_⟩⟩
+  rintro G hG hGN ⟨A, hA, P, hP, hlt⟩
+  have h := G.maxCost_le_of_isPureNash hG hA hP
+  have hM0 := G.maxCost_nonneg hG P
+  rw [hGN] at h
+  have hsq : Real.sqrt (5 * (N : ℝ) / 2) = Real.sqrt (5 / 2) * Real.sqrt N := by
+    rw [← Real.sqrt_mul (by norm_num)]
+    ring_nf
+  have h1 : 1 ≤ Real.sqrt N := Real.one_le_sqrt.2 (by exact_mod_cast hN)
+  have h2 : (1 + Real.sqrt (5 * (N : ℝ) / 2)) * G.maxCost P ≤
+      (1 + Real.sqrt (5 / 2)) * Real.sqrt N * G.maxCost P := by
+    refine mul_le_mul_of_nonneg_right ?_ hM0
+    rw [hsq]
+    nlinarith [Real.sqrt_nonneg (5 / 2)]
+  linarith
 
 theorem maxLowerBound : Stmt_maxLowerBound := by
   sorry
