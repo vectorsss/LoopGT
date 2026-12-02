@@ -1,0 +1,29 @@
+I reviewed the challenge `affine_congestion@max_cost_strategy_size` and approved it, with no required changes. The review is in `domains/affine_congestion/challenges/max_cost_strategy_size_review_agent.md` and ends with `VERDICT: APPROVE`.
+
+**The statement.** The question asks for the price of anarchy as a function of `N` and `s`, but a challenge carries one number. So the challenge asks for one number: the exponent of `N` in the price of anarchy when strategy size is bounded. Every published bound leaves that number somewhere between 0 and 1/2.
+- **`lower c`:** for some fixed `s`, the price of anarchy is at least `N^c` times a factor that is `N^{o(1)}`, for every `N ≥ 1`.
+- **`upper c`:** for every `s`, it is at most `N^c` times such a factor.
+
+The two sides are consistent with each other. The worst-case relation gets weaker as the bound decreases, as the Core requires. Neither side can be met trivially:
+- Strategies of size 0 make every cost zero, so nothing is exceeded.
+- The [CK05] Theorem 6 construction uses strategies of about `√N` facilities, so at a fixed size it gives only a constant ratio.
+- The size condition admits a valid game for every `s`, so the upper side is never vacuous.
+
+The file imports only the Setup, and `lake build` of the module succeeds.
+
+**The baselines.** I checked both against the cited sources before opening the Lean file.
+
+| Side | Value in the Lean file | Source | Verdict |
+|---|---|---|---|
+| lower | 0 | Gairing et al., Parallel Processing Letters 2006, Theorem 3.1: `PoA > Γ⁻¹(m) − 2`. The construction has exactly `N = m` users and fits the Setup exactly, so this is `N^{o(1)}`. Same construction as Lemma 5.1 of their STOC 2004 paper. | right |
+| upper | 1/2 | [CK05] Theorem 5 (Theorem 4 in the authors' version): `Max(A) ≤ (1 + √(5N/2))·Max(P)`. The Setup's sealed calibration already proves this with affine latencies. | right |
+
+Every citation checks out: authors, titles, venues, pages, theorem numbers and links. The publisher pages refuse automated fetches, so I read the authors' own copies and confirmed the bibliographic details through Crossref. A literature search found no later bound on this exponent.
+
+**Suggestions (not required):**
+- The `lowerBaseline` docstring says the construction has "`N ≤ 2m`" users; it has exactly `N = m`.
+- The module docstring could note that the price of anarchy never decreases as `N` grows (`s ≥ 1`). This explains why requiring the lower bound "for every `N`" costs a solution little.
+
+**Open choices** (recorded in the review): stating the answer as the exponent at bounded size, what the two sides require, the `e^{g(N)}` error factors, and counting every strategy of every player rather than only those played.
+
+**Checks:** status and freeze check pass, and the JSON loads correctly. I modified no file of the unit. I recorded my decisions in `notes/max_cost_strategy_size_review_decisions.md`; my notes and the downloaded papers are in the run directory.
