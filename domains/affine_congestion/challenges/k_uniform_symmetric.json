@@ -1,0 +1,14 @@
+{
+  "question": "k_uniform_symmetric",
+  "kind": "bound",
+  "lower": {
+    "predicate": "RaisesLowerBoundInLimit",
+    "type": "Rat",
+    "baseline": "J. de Jong, W. Kern, B. Steenhuisen and M. Uetz, The Asymptotic Price of Anarchy for k-uniform Congestion Games, Approximation and Online Algorithms (WAOA 2017), Lecture Notes in Computer Science, Springer 2018, pp. 317-328, Section 6 and equation (12) (a parametric family of symmetric k-uniform games with affine costs whose PNE-to-OPT ratio is (2 + 1/(a-1) + a(1-1/b)) / (2/b^2 + 1 - 1/b + 1/(a-1) + a(1-1/b)), with supremum 1.35188... over a, b > 1; tight for N to infinity by Theorem 1; numbering of the authors' final version, https://ris.utwente.nl/ws/files/30100390/JKSU2017_final.pdf), https://doi.org/10.1007/978-3-319-89441-6_23"
+  },
+  "upper": {
+    "predicate": "LowersUpperBound",
+    "type": "Rat",
+    "baseline": "J. de Jong, W. Kern, B. Steenhuisen and M. Uetz, The Asymptotic Price of Anarchy for k-uniform Congestion Games, Approximation and Online Algorithms (WAOA 2017), Lecture Notes in Computer Science, Springer 2018, pp. 317-328, abstract and Section 7 (the PoA of symmetric k-uniform congestion games with affine costs is < 1.4131 for all instances, every N and every k; numbering of the authors' final version, https://ris.utwente.nl/ws/files/30100390/JKSU2017_final.pdf; the best bound stated as a numbered theorem is 28/13, J. de Jong, M. Klimm and M. Uetz, Efficiency of Equilibria in Uniform Matroid Congestion Games, SAGT 2016, LNCS 9928, pp. 105-116, Theorem 1, https://doi.org/10.1007/978-3-662-53354-3_9), https://doi.org/10.1007/978-3-319-89441-6_23"
+  }
+}
