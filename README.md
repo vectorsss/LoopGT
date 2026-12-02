@@ -1,4 +1,9 @@
-# LoopGT: A Discovery Loop for Game Theory Research
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/loopgt-dark.svg">
+    <img alt="LoopGT: Loop Discovery for Game Theory" src="docs/images/loopgt-light.svg" width="560">
+  </picture>
+</h1>
 
 Agent + verifier tooling for automated research in game theory. Agents
 propose models, conjectures and proofs. Machines verify them. Humans

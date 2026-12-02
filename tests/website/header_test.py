@@ -1,14 +1,17 @@
 """Tests for the header of the site's pages: the name of the site."""
 
+import pathlib
 import re
 import unittest
 import xml.etree.ElementTree
 
 from loopgt.website import build
+from loopgt.website import wording
 from loopgt.website import wordmark
 from tests import website_fixture as fixture
 
 _SVG = '{http://www.w3.org/2000/svg}'
+_REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
 class HeaderTest(fixture.SiteTestCase):
@@ -44,6 +47,23 @@ class HeaderTest(fixture.SiteTestCase):
             self.assertIsNone(path.get('stroke-width'))
         self.assertEqual(paths[1].get('d'),
                          wordmark.infinity(*_start(paths[1].get('d'))))
+
+    def test_the_readme_shows_the_name_drawn_the_same_way(self):
+        readme = (_REPO_ROOT / 'README.md').read_text()
+        for theme in ('light', 'dark'):
+            with self.subTest(theme=theme):
+                path = f'docs/images/loopgt-{theme}.svg'
+                self.assertIn(f'"{path}"', readme)
+                # Generated: wordmark.readme(theme) writes it again.
+                self.assertEqual((_REPO_ROOT / path).read_text(),
+                                 wordmark.readme(theme))
+                picture = xml.etree.ElementTree.fromstring(
+                    wordmark.readme(theme))
+                paths = [path.get('d') for path in picture.iter(f'{_SVG}path')]
+                self.assertEqual(paths[:6], wordmark.letters())
+                # The light runs around the infinity.
+                self.assertEqual(paths[6:], [paths[1], paths[1]])
+        self.assertIn(f'alt="{wording.SITE_NAME}: {wording.TAGLINE}"', readme)
 
     def test_the_icon_is_the_infinity_of_the_name(self):
         files = build.files(self.corpus())
