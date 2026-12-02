@@ -176,4 +176,34 @@ theorem isSymmetric_toGame (h : ∀ x y, M.strategies x = M.strategies y) :
 
 end Model
 
+/-! ### Sums over `Fin N` -/
+
+/-- A row of a two-valued sum over `Fin N`. -/
+theorem sum_ite_eq_row {N : ℕ} (i : Fin N) (c d : ℝ) :
+    ∑ b : Fin N, (if i = b then c else d) = c + ((N : ℝ) - 1) * d := by
+  have : ∀ b : Fin N, (if i = b then c else d) = d + if i = b then c - d else 0 := fun b => by
+    split_ifs <;> ring
+  simp_rw [this]
+  rw [Finset.sum_add_distrib, Finset.sum_ite_eq]
+  simp
+  ring
+
+/-- A column of a two-valued sum over `Fin N`. -/
+theorem sum_ite_eq_col {N : ℕ} (i : Fin N) (c d : ℝ) :
+    ∑ b : Fin N, (if b = i then c else d) = c + ((N : ℝ) - 1) * d := by
+  simp_rw [@eq_comm _ _ i]
+  exact sum_ite_eq_row i c d
+
+/-- The sum of `w` over the cross of row `i` and column `i`. -/
+theorem sum_cross {N : ℕ} (i : Fin N) (w : Fin N → Fin N → ℝ) :
+    ∑ a, ∑ b, (if a = i ∨ b = i then w a b else 0) = ∑ b, w i b + ∑ a, w a i - w i i := by
+  have : ∀ a b : Fin N, (if a = i ∨ b = i then w a b else 0) =
+      (if a = i then w a b else 0) + (if b = i then w a b else 0) -
+        (if a = i ∧ b = i then w a b else 0) := fun a b => by
+    by_cases ha : a = i <;> by_cases hb : b = i <;> simp [ha, hb]
+  simp_rw [this, Finset.sum_sub_distrib, Finset.sum_add_distrib]
+  rw [Finset.sum_comm (f := fun a b => if b = i then w a b else 0)]
+  simp_rw [ite_and]
+  simp
+
 end LoopGT.AffineCongestion

@@ -107,3 +107,33 @@ conjunct is `trivialGame N`, which is symmetric.
 *   **Hypotheses found unused.** `Valid.strategies_nonempty`; the part
     `IsProfile A` of `IsPureNash A`. As for Theorem 1, `P` need not be
     optimal.
+
+## `symmetricSumLowerBound` (calibration)
+
+`Stmt_symmetricSumLowerBound` restates [CK05], Theorem 4: for every `N ≥ 1`,
+every value below `(5N - 2)/(2N + 1)` is exceeded by a valid symmetric game
+with `N` players.
+
+*   **Proof idea.** The construction of [CK05] with `α_1 = N + 2` and
+    `α_2 = 2`, written with weights instead of copies of facilities. The
+    facilities are the triples `(j, a, b)` of players: `(j, i, i)` has slope
+    `N + 2` (the paper's `α_1` facilities of `j` and `i`), and `(j, a, b)`
+    with `a ≠ b` has slope `1`, so that the two triples of a pair `{a, b}`
+    carry the paper's `α_2 = 2`. Every player may choose any
+    `P_j = {(j, a, b)}` or any `A_i = {(j, a, b) : a = i or b = i}`. At `A`
+    the diagonal facilities carry one player and the others two, so every
+    player pays `N (5N - 2)`; at `P` every facility carries one player, so
+    every player pays `N (2N + 1)`. A switch from `A_i` to `P_j` costs exactly
+    `N (5N - 2)`; a switch to `A_k` costs at least `c_k(A) = N (5N - 2)`. The
+    sums over `Fin N × Fin N` are evaluated by inclusion and exclusion over
+    the row and the column of `i`.
+*   **Helper lemmas.** In `Lemmas/Model.lean`: the transfer lemmas (see
+    `sumLowerBound`), `Model.isSymmetric_toGame`, and the sums
+    `sum_ite_eq_row`, `sum_ite_eq_col` (a sum over `Fin N` that takes one
+    value at `i` and another elsewhere) and `sum_cross` (a sum over the row
+    and the column of `i`). In `Lemmas/SymSumLowerBound.lean`: the game
+    `SymSumLowerBound.model N`, the loads `load_eqStrat` and `load_optStrat`,
+    the costs `cost_eqStrat`, `cost_optStrat` and `cost_deviate_optStrat`,
+    `SymSumLowerBound.isNash` and `SymSumLowerBound.sumExceeds_of_lt`.
+*   **Hypotheses found unused.** None. `N ≥ 1` gives a player, which `Valid`
+    requires.

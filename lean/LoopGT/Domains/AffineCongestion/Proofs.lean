@@ -3,6 +3,7 @@ module
 public import LoopGT.Domains.AffineCongestion.Statements
 public import LoopGT.Domains.AffineCongestion.Lemmas.UpperBounds
 public import LoopGT.Domains.AffineCongestion.Lemmas.SumLowerBound
+public import LoopGT.Domains.AffineCongestion.Lemmas.SymSumLowerBound
 
 /-!
 # Domain `affine_congestion`: proofs
@@ -57,8 +58,9 @@ theorem symmetricSumUpperBound : Stmt_symmetricSumUpperBound := by
   rw [div_mul_eq_mul_div, div_lt_iff₀ hpos] at hlt
   linarith
 
-theorem symmetricSumLowerBound : Stmt_symmetricSumLowerBound := by
-  sorry
+theorem symmetricSumLowerBound : Stmt_symmetricSumLowerBound := fun _ hN _ hb =>
+  ⟨_, SymSumLowerBound.valid hN, ⟨SymSumLowerBound.isSymmetric _, rfl⟩,
+    SymSumLowerBound.sumExceeds_of_lt hN hb⟩
 
 theorem maxUpperBound : Stmt_maxUpperBound := by
   sorry
