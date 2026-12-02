@@ -23,6 +23,10 @@ from loopgt.website import wordmark
 STYLE = 'site.css'
 SCRIPT = 'site.js'
 ICON = 'favicon.svg'
+# The font of the pictures of the method, and its license, which goes with
+# it wherever it goes.
+FONT = 'virgil.woff2'
+FONT_LICENSE = 'virgil-license.md'
 FEED = 'feed.xml'
 INDEX = 'search.json'
 # What an agent reads (``agents``).
@@ -43,8 +47,8 @@ PANEL = 'search-panel'
 
 # Nothing on a page may come from another host.
 _POLICY = ('default-src \'none\'; style-src \'self\'; script-src \'self\'; '
-           'connect-src \'self\'; img-src \'self\'; form-action \'self\'; '
-           'base-uri \'none\'')
+           'connect-src \'self\'; img-src \'self\'; font-src \'self\'; '
+           'form-action \'self\'; base-uri \'none\'')
 # The longest description a page gives to search engines and link previews.
 _DESCRIPTION_LENGTH = 200
 # A table of at most this many columns shows each row as a block on a

@@ -1,0 +1,331 @@
+"""The loop: the picture of the method at the top of the overview and of
+the page about the method, drawn as by hand and animated.
+
+Seven stations stand on a track, from the paper to the seal. Dots, each a
+statement or a claim, ride the track and wait at each station; one goes
+back from the review to the proof once. The agents' loop circles the proof
+and the review, the people's loop goes from the seal back to the model.
+Green badges mark what a machine checks.
+
+The motion is SMIL and the colours are classes of the style sheet, so the
+picture needs no script and no style of its own, as the content security
+policy wants (``layout``). A reader who asks for less motion sees it still.
+"""
+
+import math
+
+from loopgt.website import markup
+from loopgt.website.markup import el
+from loopgt.website import sketch
+from loopgt.website import wording
+
+_WIDTH, _HEIGHT = 1000, 300
+_TOP = 44  # The top of the picture: the people's loop is above it.
+_TRACK = 178
+_FIRST, _STEP = 80, 140  # Where the first station is, and the next ones.
+_RADIUS = 30
+# The stations, by their place on the track.
+_PAPER, _MODEL, _REPRODUCE, _QUESTIONS, _PROVE, _REVIEW, _SEALED = range(7)
+# How long a dot takes from the paper to the seal, in seconds, and which
+# share of the way between two stations it waits.
+_PERIOD = 16
+_WAIT = 0.55
+_SEED = 7
+
+
+def _x(station: int) -> float:
+    return _FIRST + station * _STEP
+
+
+def _text(x: float, y: float, words: str, class_: str) -> markup.Html:
+    return el('text',
+              words,
+              x=sketch.number(x),
+              y=sketch.number(y),
+              text_anchor='middle',
+              class_=class_)
+
+
+def _path(d: str, class_: str) -> markup.Html:
+    return el('path', d=d, class_=class_)
+
+
+def _track(pen: sketch.Pen) -> list[markup.Html]:
+    """Returns two rails from the paper to the seal, and an arrow between
+    each two stations."""
+    first, last = _x(_PAPER), _x(_SEALED)
+    found = [
+        _path(
+            pen.line(
+                (first, _TRACK - 8), (last, _TRACK - 8), bow=2.5) + pen.line(
+                    (first, _TRACK + 8), (last, _TRACK + 8), bow=2.5), 'rail')
+    ]
+    for station in range(_SEALED):
+        middle = _x(station) + _STEP / 2
+        found.append(
+            _path(
+                pen.line((middle - 4, _TRACK - 5), (middle + 3, _TRACK),
+                         passes=1,
+                         bow=0.5) + pen.line((middle + 3, _TRACK),
+                                             (middle - 4, _TRACK + 5),
+                                             passes=1,
+                                             bow=0.5), 'chevron'))
+    return found
+
+
+def _loops(pen: sketch.Pen) -> list[markup.Html]:
+    """Returns the agents' loop around the proof and the review, and the
+    people's loop from the seal back to the model, with their words."""
+    centre = (_x(_PROVE) + _x(_REVIEW)) / 2
+    rx, ry = 128, 54
+    found = [
+        _path(
+            pen.ellipse((centre, _TRACK),
+                        rx,
+                        ry,
+                        points=30,
+                        passes=1,
+                        jitter=1.2,
+                        overshoot=(0.02, 0.05)), 'loop loop-agent'),
+        _path(
+            pen.head((centre + 2, _TRACK - ry), (1, 0)) + pen.head(
+                (centre - 2, _TRACK + ry), (-1, 0)), 'head-agent'),
+        _text(centre, _TRACK - ry - 12, wording.LOOP_AGENTS,
+              'label label-agent'),
+    ]
+    top = 48
+    start, end = _x(_SEALED), _x(_MODEL)
+    arc = []
+    for i in range(13):
+        t = i / 12
+        u = 1 - t
+        arc.append((u**3 * start + 3 * u * u * t * start + 3 * u * t * t * end +
+                    t**3 * end, u**3 * (_TRACK - _RADIUS - 8) +
+                    3 * u * t * top + t**3 * (_TRACK - _RADIUS - 10)))
+    middle = (start + end) / 2
+    found += [
+        _path(pen.through(arc, jitter=1, step=40), 'loop loop-people'),
+        _path(pen.head((end, _TRACK - _RADIUS - 10), (0, 1)), 'head-people'),
+        _path(
+            pen.rectangle(middle - 190,
+                          top + 12,
+                          380,
+                          30,
+                          15,
+                          passes=1,
+                          jitter=0.5), 'pill-fill-people'),
+        _path(pen.rectangle(middle - 190, top + 12, 380, 30, 15, jitter=0.7),
+              'pill-people'),
+        _text(middle, top + 32, wording.LOOP_PEOPLE, 'label label-people'),
+    ]
+    return found
+
+
+def _badge(pen: sketch.Pen, x: float, number: int) -> list[markup.Html]:
+    """Returns a dark badge with a number, at the upper right of a station."""
+    words = str(number)
+    width = 12 + 9 * len(words)
+    left, y = x + _RADIUS - 4, _TRACK - _RADIUS - 2
+    return [
+        _path(
+            pen.rectangle(left - width / 2,
+                          y - 11,
+                          width,
+                          22,
+                          11,
+                          passes=1,
+                          jitter=0.4,
+                          overshoot=(0.02, 0.04)), 'badge'),
+        _text(left, y + 5, words, 'badge-text'),
+    ]
+
+
+def _mark(pen: sketch.Pen, x: float, sealed: bool) -> list[markup.Html]:
+    """Returns a green badge at the foot of a station: a lock for a seal,
+    a check for a proof."""
+    y = _TRACK + _RADIUS + 3
+    if sealed:
+        sign = (pen.rectangle(x - 5, y - 1, 10, 7, 1, passes=1, jitter=0.3) +
+                f'M{x - 3} {y - 1}V{y - 3.5}A3 3 0 0 1 {x + 3} {y - 3.5}'
+                f'V{y - 1}')
+    else:
+        sign = (pen.line(
+            (x - 5, y), (x - 1.5, y + 4), passes=1, bow=0.3) + pen.line(
+                (x - 1.5, y + 4), (x + 5.5, y - 5), passes=1, bow=0.6))
+    return [
+        el('circle', cx=str(x), cy=str(y), r='11', class_='mark-fill'),
+        _path(pen.ellipse((x, y), 11, 11, points=14, passes=1, jitter=0.4),
+              'mark-ring'),
+        _path(sign, 'mark'),
+    ]
+
+
+def _stations(pen: sketch.Pen, counts: dict[int, int]) -> list[markup.Html]:
+    """Returns the stations, with their names and what they do."""
+    found = []
+    for station, (name, does) in enumerate(wording.LOOP_STATIONS):
+        x = _x(station)
+        kind = {_PAPER: 'paper', _SEALED: 'sealed'}.get(station, 'stage')
+        found.append(
+            el('circle',
+               cx=str(x),
+               cy=str(_TRACK),
+               r=str(_RADIUS),
+               class_=f'station-fill station-fill-{kind}'))
+        if station == _SEALED:
+            found.append(_path(pen.hatch((x, _TRACK), _RADIUS), 'hatch'))
+        found.append(
+            _path(pen.ellipse((x, _TRACK), _RADIUS, _RADIUS),
+                  f'station station-{kind}'))
+        # The ring turns about the centre of its group.
+        found.append(
+            el('g',
+               _path(
+                   pen.ellipse((0, 0),
+                               _RADIUS + 7,
+                               _RADIUS + 7,
+                               points=26,
+                               passes=1,
+                               jitter=0.8,
+                               overshoot=(0.06, 0.12)), f'ring ring-{kind}'),
+               transform=f'translate({x} {_TRACK})'))
+        if station in counts:
+            found += _badge(pen, x, counts[station])
+        width = 22 + 9.5 * len(name)
+        found += [
+            _path(
+                pen.rectangle(x - width / 2,
+                              _TRACK + 58,
+                              width,
+                              30,
+                              15,
+                              jitter=0.6), 'pill'),
+            _text(x, _TRACK + 79, name, 'name'),
+            _text(x, _TRACK + 108, does, 'does'),
+        ]
+    for station, sealed in ((_MODEL, True), (_REPRODUCE, False),
+                            (_PROVE, False), (_SEALED, True)):
+        found += _mark(pen, _x(station), sealed)
+    # A sheet with a folded corner, above where the dots wait.
+    x = _x(_PAPER)
+    corners = [(x - 7, _TRACK - 21), (x + 3, _TRACK - 21), (x + 7, _TRACK - 17),
+               (x + 7, _TRACK - 4), (x - 7, _TRACK - 4), (x - 7, _TRACK - 21)]
+    found.append(
+        _path(
+            ''.join(
+                pen.line(a, b, passes=1, bow=0.4, jitter=0.3)
+                for a, b in zip(corners, corners[1:])), 'paper'))
+    return found
+
+
+def _motion(stops: list[float], length: float) -> tuple[str, str]:
+    """Returns keyPoints and keyTimes that wait at each stop, a distance
+    along the path, and move between them."""
+    step = 1 / len(stops)
+    points, times = [], []
+    for i, stop in enumerate(stops):
+        points += [stop / length] * 2
+        times += [i * step, (i + _WAIT) * step]
+    points.append(stops[-1] / length)
+    times.append(1)
+    return (';'.join(f'{p:.4f}' for p in points),
+            ';'.join(f'{t:.4f}' for t in times))
+
+
+def _dot(path: str, stops: list[float], length: float,
+         begin: float) -> markup.Html:
+    """Returns a dot that rides the path, waits at each stop, and turns
+    green once it reaches the last one."""
+    points, times = _motion(stops, length)
+    sealed = float(times.split(';')[-3])
+    timing = {
+        'dur': f'{_PERIOD}s',
+        'begin': f'{begin:g}s',
+        'repeatCount': 'indefinite'
+    }
+    return el('g',
+              el('animateMotion',
+                 path=path,
+                 keyPoints=points,
+                 keyTimes=times,
+                 calcMode='linear',
+                 **timing),
+              el('animate',
+                 attributeName='opacity',
+                 values='0;1;1;0',
+                 keyTimes='0;0.03;0.96;1',
+                 **timing),
+              el('circle', r='7', class_='dot dot-agent'),
+              el('circle',
+                 el('animate',
+                    attributeName='opacity',
+                    values='0;0;1;1',
+                    keyTimes=f'0;{sealed:.4f};{sealed + 0.02:.4f};1',
+                    **timing),
+                 r='7',
+                 opacity='0',
+                 class_='dot dot-sealed'),
+              class_='rider')
+
+
+def _dots() -> list[markup.Html]:
+    """Returns three dots on the straight way and one that goes back from
+    the review to the proof once."""
+    first = _x(_PAPER)
+    stops = [_x(station) - first for station in range(_SEALED + 1)]
+    straight = f'M{first} {_TRACK}H{_x(_SEALED)}'
+    found = [
+        _dot(straight, stops,
+             _x(_SEALED) - first, -k * _PERIOD / 4) for k in range(3)
+    ]
+    depth = 64
+    review, prove = _x(_REVIEW), _x(_PROVE)
+    back = (f'M{first} {_TRACK}H{review}C{review} {_TRACK + depth} {prove} '
+            f'{_TRACK + depth} {prove} {_TRACK}H{_x(_SEALED)}')
+    bend = _length(review, prove, depth)
+    stops = stops[:_REVIEW + 1]
+    stops += [stops[-1] + bend + step for step in (0, _STEP, 2 * _STEP)]
+    found.append(_dot(back, stops, stops[-1], -3 * _PERIOD / 4))
+    return found
+
+
+def _length(start: float, end: float, depth: float) -> float:
+    """Returns the length of the bend below the track from start to end."""
+    points = []
+    for i in range(201):
+        t = i / 200
+        u = 1 - t
+        points.append(
+            (u**3 * start + 3 * u * u * t * start + 3 * u * t * t * end +
+             t**3 * end, _TRACK + 3 * u * t * depth))
+    return sum(math.dist(a, b) for a, b in zip(points, points[1:]))
+
+
+def picture(reproduced: int, questions: int, sealed: int) -> markup.Html:
+    """Returns the loop, with the numbers of the records on its stations.
+
+    Args:
+        reproduced: How many statements of papers are reproduced in Lean.
+        questions: How many open questions are listed.
+        sealed: How many results are proved and sealed.
+    """
+    pen = sketch.Pen(_SEED)
+    counts = {_REPRODUCE: reproduced, _QUESTIONS: questions, _SEALED: sealed}
+    drawn = _track(pen) + _loops(pen) + _stations(pen, counts)
+    return el('figure',
+              el('div',
+                 el('svg',
+                    el('title', wording.LOOP_TITLE, id='loop-title'),
+                    el('desc', wording.LOOP_DESCRIPTION, id='loop-description'),
+                    *drawn,
+                    el('g', *_dots(), class_='moving'),
+                    viewBox=f'0 {_TOP} {_WIDTH} {_HEIGHT - _TOP + 30}',
+                    role='img',
+                    aria_labelledby='loop-title loop-description',
+                    class_='sketch loop'),
+                 class_='scroll-figure'),
+              el('ul',
+                 *(el('li', el('i', class_=f'key key-{kind}'), words)
+                   for kind, words in wording.LOOP_LEGEND),
+                 class_='keys'),
+              class_='figure')

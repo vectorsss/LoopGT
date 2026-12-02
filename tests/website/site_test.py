@@ -863,10 +863,17 @@ class RulesTest(unittest.TestCase):
                     self.assertEqual(content.count(address), expected)
 
     def test_nothing_is_loaded_from_another_host(self):
-        for path in sorted((_PACKAGE / 'static').iterdir()):
+        static = _PACKAGE / 'static'
+        for path in sorted(static.iterdir()):
+            if path.suffix not in ('.css', '.js', '.svg'):
+                continue
             # The namespace of an SVG file names no host it loads from.
             content = path.read_text(encoding='utf-8').replace(
                 'xmlns="http://www.w3.org/2000/svg"', '')
+            # A style sheet may load a file that stands beside it: the font.
+            for target in re.findall(r'url\("([^"]*)"\)', content):
+                self.assertTrue((static / target).is_file(), target)
+            content = re.sub(r'url\("[\w.-]+"\)', '', content)
             for word in ('http:', 'https:', '//cdn', '@import', 'url(',
                          'innerHTML', 'eval('):
                 self.assertNotIn(word, content, path.name)
@@ -894,9 +901,7 @@ class ThisRepositoryTest(unittest.TestCase):
         self.assertEqual(first, second)
         with tempfile.TemporaryDirectory() as name:
             out = pathlib.Path(name)
-            for path, content in first.items():
-                (out / path).parent.mkdir(parents=True, exist_ok=True)
-                (out / path).write_text(content, encoding='utf-8')
+            build.save(first, out)
             self.assertEqual(links.broken(out), [])
 
 
