@@ -1,0 +1,53 @@
+{
+  "name": "affine_congestion",
+  "title": "Pure price of anarchy of atomic congestion games with affine latencies (Christodoulou and Koutsoupias, STOC 2005)",
+  "lean_module": "LoopGT.Domains.AffineCongestion",
+  "result_classes": ["bound", "construction", "property"],
+  "targets": [
+    {
+      "theorem": "LoopGT.AffineCongestion.familyNonempty",
+      "statement": "LoopGT.AffineCongestion.Stmt_nonempty",
+      "kind": "nonempty"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.sumUpperBound",
+      "statement": "LoopGT.AffineCongestion.Stmt_sumUpperBound",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.sumLowerBound",
+      "statement": "LoopGT.AffineCongestion.Stmt_sumLowerBound",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.symmetricSumUpperBound",
+      "statement": "LoopGT.AffineCongestion.Stmt_symmetricSumUpperBound",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.symmetricSumLowerBound",
+      "statement": "LoopGT.AffineCongestion.Stmt_symmetricSumLowerBound",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.maxUpperBound",
+      "statement": "LoopGT.AffineCongestion.Stmt_maxUpperBound",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.maxLowerBound",
+      "statement": "LoopGT.AffineCongestion.Stmt_maxLowerBound",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.symmetricMaxUpperBound",
+      "statement": "LoopGT.AffineCongestion.Stmt_symmetricMaxUpperBound",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.symmetricMaxLowerBound",
+      "statement": "LoopGT.AffineCongestion.Stmt_symmetricMaxLowerBound",
+      "kind": "calibration"
+    }
+  ]
+}
