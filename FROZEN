@@ -29,3 +29,9 @@ lean/LoopGT/Core.lean
 # domains/demo_nfg/fixtures/
 # lean/LoopGT/Domains/DemoNfg/Setup.lean
 # lean/LoopGT/Domains/DemoNfg/Statements.lean
+
+# affine_congestion: reviewed by the owner against its source, every item of
+# domains/affine_congestion/setup_review.md ticked.
+domains/affine_congestion/domain.json
+lean/LoopGT/Domains/AffineCongestion/Setup.lean
+lean/LoopGT/Domains/AffineCongestion/Statements.lean
