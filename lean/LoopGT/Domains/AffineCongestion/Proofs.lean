@@ -48,7 +48,14 @@ theorem sumLowerBound : Stmt_sumLowerBound := by
     SumLowerBound.sumExceeds_of_lt e hb⟩
 
 theorem symmetricSumUpperBound : Stmt_symmetricSumUpperBound := by
-  sorry
+  intro N hN
+  refine ⟨⟨trivialGame N, trivialGame_valid hN, trivialGame_isSymmetric N, rfl⟩, ?_⟩
+  rintro G hG ⟨hS, hGN⟩ ⟨A, hA, P, hP, hlt⟩
+  have h := G.sumCost_le_of_isSymmetric hG hS hA hP
+  rw [hGN] at h
+  have hpos : (0 : ℝ) < 2 * (N : ℝ) + 1 := by positivity
+  rw [div_mul_eq_mul_div, div_lt_iff₀ hpos] at hlt
+  linarith
 
 theorem symmetricSumLowerBound : Stmt_symmetricSumLowerBound := by
   sorry

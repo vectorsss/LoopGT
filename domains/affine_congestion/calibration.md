@@ -80,3 +80,30 @@ so the pure price of anarchy of the sum social cost is `5/2`.
     and `SumLowerBound.sumExceeds_of_lt`.
 *   **Hypotheses found unused.** None. `N ≥ 3` is used to count the players,
     `3 + (N - 3) = N`.
+
+## `symmetricSumUpperBound` (calibration)
+
+`Stmt_symmetricSumUpperBound` restates [CK05], Theorem 3: for symmetric
+congestion games with affine latencies and `N ≥ 1` players, the pure price of
+anarchy of the sum social cost is at most `(5N - 2)/(2N + 1)`. The `Witness`
+conjunct is `trivialGame N`, which is symmetric.
+
+*   **Proof idea.** In a symmetric game every player `i` may switch to every
+    `P_j`. After such a switch a facility `e ∈ P_j` carries `n_e(A)` players
+    if `e ∈ A_i` and `n_e(A) + 1` otherwise, so summing over the players,
+    `∑_i c_i(A_{-i}, P_j) = ∑_{e ∈ P_j} (N f_e(n_e(A)) + a_e (N - n_e(A)))`.
+    Summing over `j` and double counting give
+    `N Sum(A) ≤ ∑_e n_e(P) (N f_e(n_e(A)) + a_e (N - n_e(A)))`. Facility by
+    facility, with `x = n_e(A)` and `y = n_e(P)`,
+    `3 ((N-1) x y + N y) ≤ (N-1) x² + (5N-2) y²`, which is `N - 1` times
+    Lemma 1 plus `3 (y² - y) ≥ 0`; and `3 N b_e y ≤ (N-1) b_e x + (5N-2) b_e y`
+    because `N ≥ 1`. Hence `3N Sum(A) ≤ (N-1) Sum(A) + (5N-2) Sum(P)`.
+*   **Helper lemmas.** In `Lemmas/Basic.lean`: `Game.cost_deviate`,
+    `Game.sum_sum_mem_eq`, `Game.sumCost_eq`, `lemma1` (see
+    `sumUpperBound`). In `Lemmas/UpperBounds.lean`: `Game.sum_cost_deviate`
+    (the sum over the players of their deviations to one strategy) and
+    `Game.sumCost_le_of_isSymmetric`
+    (`(2N + 1) Sum(A) ≤ (5N - 2) Sum(P)`).
+*   **Hypotheses found unused.** `Valid.strategies_nonempty`; the part
+    `IsProfile A` of `IsPureNash A`. As for Theorem 1, `P` need not be
+    optimal.
