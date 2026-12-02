@@ -193,7 +193,7 @@ class PaperPageTest(_SiteTestCase):
 
     def test_the_picture(self):
         page = self._files()[_MODEL]
-        # The first picture of the page is the infinity of the site's name.
+        # The first picture of the page is the name of the site, in its header.
         start = page.index('<svg', page.index('</header>'))
         picture = page[start:page.index('</svg>', start)]
         for words in ('1 of 2 statements', 'Trees: a better bound',

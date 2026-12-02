@@ -12,6 +12,8 @@ from loopgt.records import sources
 from loopgt.website import text
 
 SITE_NAME = 'LoopGT'
+# The line below the name at the top of the README (wordmark.readme).
+TAGLINE = 'Discovery Loop for Game Theory'
 REPOSITORY_URL = 'https://github.com/vectorsss/LoopGT'
 SITE_DESCRIPTION = (
     'Agents propose models, conjectures and proofs in game theory, '

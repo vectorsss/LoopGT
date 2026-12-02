@@ -18,6 +18,7 @@ from loopgt.website import models
 from loopgt.website import papers
 from loopgt.website import results
 from loopgt.website import wording
+from loopgt.website import wordmark
 
 STYLE = 'site.css'
 SCRIPT = 'site.js'
@@ -87,31 +88,11 @@ def card_path(number: int) -> str:
 
 # A lemniscate on a 24 by 14 grid: two loops that cross at the middle with
 # the same tangent, so that the stroke runs through without a corner.
-_LEMNISCATE = ('M12 7C10.1 4.1 8.4 2 6.2 2C3.9 2 2.2 4.2 2.2 7C2.2 9.8 3.9 12 '
-               '6.2 12C8.4 12 10.1 9.9 12 7C13.9 4.1 15.6 2 17.8 2C20.1 2 21.8 '
-               '4.2 21.8 7C21.8 9.8 20.1 12 17.8 12C15.6 12 13.9 9.9 12 7Z')
-
-
 def logo() -> markup.Html:
-    """Returns the name of the site as its header shows it: L∞pGT.
-
-    The two letters o are one drawn infinity, as wide as two letters of the
-    header's monospaced font and as high as their x-height, in the colour of
-    the text. Its link names the site in words (``aria_label``).
-    """
-    infinity = el('svg',
-                  el('path', d=_LEMNISCATE),
-                  viewBox='0 0 24 14',
-                  width='1.2em',
-                  height='0.7em',
-                  fill='none',
-                  stroke='currentColor',
-                  stroke_width='1.8',
-                  stroke_linecap='round',
-                  aria_hidden='true',
-                  focusable='false',
-                  class_='infinity')
-    return join('L', infinity, 'pGT')
+    """Returns the name of the site as its header shows it: L∞pGT, drawn
+    as one picture (``wordmark``). Its link names the site in words
+    (``aria_label``)."""
+    return wordmark.svg()
 
 
 def copy_box(title: str,
