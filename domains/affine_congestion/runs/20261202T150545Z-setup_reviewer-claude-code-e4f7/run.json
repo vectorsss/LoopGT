@@ -1,0 +1,33 @@
+{
+  "run_id": "20261202T150545Z-setup_reviewer-claude-code-e4f7",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.334",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "67205caf88bc4e7830c06a78be14361573c3496f",
+  "started": "2026-12-02T15:05:45+00:00",
+  "finished": "2026-12-02T15:09:18+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "affine_congestion@paving_matroid_symmetric",
+  "reviewed_files": {
+    "domains/affine_congestion/challenges/paving_matroid_symmetric.json": "4657b02a6901135fd47794e3df98d88c2f853dcb415f24a9160511ee8f67d277",
+    "lean/LoopGT/Domains/AffineCongestion/Challenges/PavingMatroidSymmetric.lean": "eaf8f3853395eacf8bcff1cc7e056cc070c3559723974d7ab74197118915c570"
+  },
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 56,
+    "output_tokens": 20302,
+    "cache_read_input_tokens": 1642802,
+    "cache_creation_input_tokens": 75966
+  }
+}

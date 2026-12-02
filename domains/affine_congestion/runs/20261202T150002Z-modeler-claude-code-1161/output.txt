@@ -1,0 +1,34 @@
+I drafted the challenge `affine_congestion@paving_matroid_symmetric` as a bound with a lower and an upper side. The Lean file builds and the domain's checks pass. Nothing is committed.
+
+**Files written**
+- `domains/affine_congestion/challenges/paving_matroid_symmetric.json`
+  - **Lower side:** `RaisesLowerBoundInLimit`, type `Rat`, baseline Hao & Michini, Theorem 1.1.
+  - **Upper side:** `LowersUpperBound`, type `Rat`, baseline Hao & Michini, Theorem 1.3.
+  - Both cite the journal DOI https://doi.org/10.1145/3787968, the manuscript I read and the SAGT 2024 conference version.
+- `lean/LoopGT/Domains/AffineCongestion/Challenges/PavingMatroidSymmetric.lean`
+  - `IsPaving M` says every circuit has at least as many elements as the rank. It uses Mathlib's own matroid definitions (circuits, bases, rank).
+  - `IsPavingMatroidGame G` says one paving matroid on the facilities supplies every player's strategies: exactly its bases.
+  - It also defines `lowerBaseline := 13/9`, `upperBaseline := 17/7`, `lower c` and `upper c`. The docstrings explain how the paper's Section 2 model maps onto the Setup and why `sumExceeds` gets weaker as the bound decreases.
+- `notes/affine_congestion_paving_matroid_symmetric_modeler_decisions.md`: my decisions and what a human should check.
+
+**Sources and checks**
+- **Source:** I read the manuscript submitted to the journal (optimization-online), because the journal version is not open. The theorem numbers are the manuscript's. Crossref confirms the journal record (TEAC 14(3), pp. 1–25, 2026) and the SAGT record. I did not read the SAGT version.
+- **The 13/9 instance:** a brute-force script (`runs/20261202T150002Z-modeler-claude-code-1161/scripts/check_hm_instance.py`) confirms that the instance in the proof of Theorem 1.1 is a valid rank-3 paving matroid game. Its stated profile is a pure Nash equilibrium costing 26, the optimum costs 18, and the ratio is exactly 13/9.
+- **Later work:** a literature search turned up no improvement on either bound. The only paper citing it is about a different problem.
+- **Repository checks:** these all pass:
+  - the Lean build of the challenge
+  - the challenge loader
+  - the Lean lint (no findings)
+  - `status`
+  - `freeze check`
+  - `selftest affine_congestion`
+
+**Choices I made (recorded in the notes)**
+1. **Lower side "in the limit".** The question asks for a supremum. This form says exactly "the worst case is at least c". It also accepts a solution whose game reaches c only with equality, or a sequence of games approaching c. The other form, `RaisesLowerBound`, would only allow a certificate if the domain had a checker, and it has none.
+2. **Matroid ground set.** The matroid may leave some facilities out, as in the paper. Those facilities are then in no strategy.
+3. **Rank 0 is allowed.** Such a matroid has one strategy, the empty set, so every profile costs 0. These games are in the class but harmless.
+4. **No non-emptiness conjunct in `upper`.** This follows the sealed series-parallel challenge. The docstring names the 13/9 instance as a valid game of the class instead.
+
+**For a human to decide**
+- Whether the lower side should require a single game that exceeds c (`RaisesLowerBound`) rather than the "in the limit" form I chose.
+- The theorem numbers (1.1, 1.3, Remark 2) should be checked against the published TEAC version once it is accessible.

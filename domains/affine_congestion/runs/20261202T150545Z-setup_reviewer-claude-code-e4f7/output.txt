@@ -1,0 +1,19 @@
+I reviewed `affine_congestion@paving_matroid_symmetric` and approved it (`VERDICT: APPROVE`) with no required changes. The review is in `domains/affine_congestion/challenges/paving_matroid_symmetric_review_agent.md`. I didn't change either file of the challenge; their hashes match the run record.
+
+**Baselines.** I read the Hao–Michini manuscript (the version submitted to ACM TEAC) before opening the Lean file.
+- **Lower, 13/9 (Theorem 1.1):** the paper proves it with one example game (6 players, 13 resources, a rank-3 paving matroid). I rebuilt that game in a script (`scripts/check_hm_lower.py` in the run directory). Its strategy sets really form a matroid, the paper's equilibrium is one (no player gains by switching) and costs 26, and the paper's optimum costs 18. A short counting argument confirms 18 is the true optimum.
+- **Upper, 17/7 (Theorem 1.3):** it holds for every number of players, under exactly the question's assumptions.
+
+**Lean statement.**
+- **Paving:** `IsPaving` (every circuit has at least rank-many elements) is equivalent to the paper's definition ("rank or rank + 1").
+- **Game class:** `IsPavingMatroidGame` gives every player exactly the bases of one paving matroid, so the game is symmetric. As in the paper, some facilities may lie outside the matroid and then appear in no strategy.
+- **The two sides:** `lower` states that the worst case is at least `c`, with `c` above 13/9. `upper` states that every game in the class stays at or below `c`, with `c` below 17/7.
+- **Not vacuous:** the class has at least one game, the paper's example, so `upper` is a real constraint.
+- **No trivial solution:** games whose optimum costs 0 have equilibria that cost 0 too, so they can't help a solution on either side.
+- **Monotone:** a game that is above a bound is also above every lower bound.
+
+**Checks:** the module builds with `lake build`, the challenge loader and the Lean lint pass, and so do `selftest`, `status` and `freeze check`.
+
+**Doubt for a human:** the ACM site refused my download of the journal version, so I checked the theorem numbers against the manuscript only. Both files say they use the manuscript's numbering. I also couldn't confirm the LNCS volume number (15156) of the conference version online.
+
+I recorded the decision in `notes/affine_congestion_paving_matroid_symmetric_challenge_review_decisions.md`.
