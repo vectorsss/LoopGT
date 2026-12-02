@@ -21,6 +21,7 @@ One row per domain pack, by name:
 
 | Domain | Source | Review level | Calibration targets proved | Findings |
 |---|---|---|---|---|
+| affine_congestion | G. Christodoulou and E. Koutsoupias, \*The price of anarchy of finite congestion games\*, Proceedings of the 37th Annual ACM Symposium on Theory of Computing (STOC 2005), pages 67-73, https://doi.org/10.1145/1060590.1060600, cited below as \[CK05\]. Read in full from the proceedings version (six pages) | agent | [8 / 8](../domains/affine_congestion/calibration.md) | [findings.md](../domains/affine_congestion/findings.md) |
 | demo_nfg | textbook definitions (no paper) | draft | [2 / 2](../domains/demo_nfg/calibration.md) | - |
 
 ## Results

@@ -1,0 +1,19 @@
+I approved the `affine_congestion` Setup with no required changes. The review is in `domains/affine_congestion/setup_review_agent.md` and ends with `VERDICT: APPROVE`.
+
+**How I checked it**
+- I read the whole source (Christodoulou and Koutsoupias, STOC 2005) and wrote my notes on it before opening the unit. They're in the run directory as `source_notes.md`.
+- **Degenerate instances:** `Game.Valid` excludes all four: no players, a player with no strategies, and a negative `a_e` or `b_e`. The types themselves exclude facilities outside `E`, infinite games and weighted players. Empty strategies, zero facilities and zero latencies stay in, because the source allows them too.
+- **Definitions:** each one matches its passage in Section 2. That includes a pure Nash equilibrium with a weak inequality and only one player deviating. The price of anarchy is stated without division, so a game whose best outcome costs 0 loses nothing: every equilibrium there also costs 0.
+- **Calibration targets:** the eight targets are Theorems 1 to 8 as the paper states them. The paper proves the upper bounds (Theorems 1, 3, 5, 7) only for latency `f_e(k) = k`. I re-derived each one by hand for affine latencies `a_e·k + b_e`, and Theorem 5 holds with the same number of players. A random search over 6,000 small affine games found no violation.
+- **Lower-bound constructions:** I checked the constructions of Theorems 2, 4, 6 and 8 with exact arithmetic under the Setup's definitions. Each one is an equilibrium and gives exactly the stated ratio.
+- **Source record:** authors, title, venue, pages, year and DOI all match the PDF and the Crossref record. The DOI redirects to the ACM page, but ACM blocks automated fetches, so I couldn't open the page itself.
+- **Commands:** `status`, `selftest` and `freeze check` all pass, and `lake build` succeeds for the Setup and Statements. The unit has no checkers, so `selftest` passes without testing anything.
+
+**Suggestions (not required)**
+- State Theorem 6 for every number of players, not only along `N = k² − k + 1`.
+- Add a statement that each lower-bound construction actually reaches its value, not just that the worst case is at least that value.
+- Add the explicit bound `1 + √(5N/2)` from Theorem 5's proof as a sharper target than `O(√N)`.
+
+The review also lists the Modeler's ranges of `N` under "Open choices", for example Theorem 8 only for `N ≥ 3`, where its construction works and the stated value is false at `N = 1`. "Doubts for a human" is "none".
+
+I didn't touch any file of the unit, and I didn't seal anything. Besides the review file, I wrote the two check scripts to `scratch/` in the run directory and recorded my decisions in `notes/affine_congestion_setup_review_decisions.md`.

@@ -1,0 +1,41 @@
+I proved all nine targets in order, and the full audit reports every one as `proved`. No `sorry` is left, and no new axioms or `native_decide` are used.
+
+**Audit** (`python -m loopgt audit affine_congestion`): each target is `proved`, using only `propext`, `Classical.choice` and `Quot.sound`, with no literature axioms.
+
+| Target | Paper result | Commit |
+|---|---|---|
+| familyNonempty | – | `0c251a9` |
+| sumUpperBound | Theorem 1, ≤ 5/2 | `652c1df` |
+| sumLowerBound | Theorem 2, 5/2 for N ≥ 3 | `31e7f2d` |
+| symmetricSumUpperBound | Theorem 3, ≤ (5N−2)/(2N+1) | `64a36c7` |
+| symmetricSumLowerBound | Theorem 4 | `b617674` |
+| maxUpperBound | Theorem 5, C = 1 + √(5/2) | `aae5694` |
+| maxLowerBound | Theorem 6, ratio k with k²−k+1 players | `60db577` |
+| symmetricMaxUpperBound | Theorem 7, ≤ 5/2 | `f3bf8f6` |
+| symmetricMaxLowerBound | Theorem 8, (5N+1)/(2N+2) for N ≥ 3 | `dd3b72b` |
+
+Each commit message is a single subject line under 72 characters, with no co-author trailer, because the task asked for exactly one line.
+
+**How the proofs go:**
+- **Where the code is:** helper lemmas are in `lean/LoopGT/Domains/AffineCongestion/Lemmas/`. `Basic.lean` and `UpperBounds.lean` hold the upper bounds. `Model.lean` defines games over any finite player and facility types and carries them to `Game`; it also has some sum lemmas. Each lower-bound construction has its own file.
+- **Upper bounds:** they follow the paper but keep both coefficients a_e and b_e. For Theorem 5, I replaced the Cauchy–Schwarz step with the inequality 2st ≤ s² + t².
+- **Lower bounds, weights:** where the paper uses several copies of a facility with f(k) = k, the proofs use one facility with a larger slope. All the ratios are reached exactly.
+- **Lower bounds, Theorem 2:** for N > 3 players, I added players whose only strategy is the empty set to a three-player game, instead of building the paper's cyclic game on N players. The Setup allows empty strategies.
+- **Unused hypothesis:** `maxLowerBound`'s `2 ≤ k` is only used as `1 ≤ k`.
+
+**Records:**
+- `domains/affine_congestion/calibration.md` has one section per target.
+- `domains/affine_congestion/findings.md` lists what formalising the paper showed: the upper bounds are proved only for f(k) = k in the paper, Theorem 6 is proved only along N = k²−k+1, Theorem 8 needs N ≥ 3, the garbled formulas, and the weighted constructions.
+- Both files are committed with the proofs.
+- Not committed: the report `notes/calibration_affine_congestion.md` and my decisions in `notes/affine_congestion_prover_decisions.md`. The Setup never looked wrong, so nothing went to `notes/frozen_issues.md`.
+
+**Checks:**
+- **Passed:**
+  - `freeze check` and `freeze check --ref origin/main`
+  - `status` (ledger OK)
+  - the Lean lint gate under the strict rules
+  - the 140 unit tests that read the domain records
+- **Not completed:** the full unit-test suite did not finish within the ~10-minute command limit, so I have no overall result for it. I changed no Python code.
+- **Fails, not caused by this run:** the commit-message gate flags `abd4d9b` ("Merge the Setup of affine_congestion") for its `LoopGT-Stage` line. That is the owner's merge commit and this run's starting commit; I didn't touch it, but a pull request from this branch will hit that check.
+
+The run took about 32 minutes. The run record has no token count yet, so I can't give a cost.
