@@ -262,15 +262,14 @@ header {
   color: var(--ink);
 }
 
+/* The name of the site, drawn as one picture (wordmark.py). */
 .bar .name {
-  font: 500 17px var(--mono);
-  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
 }
 
-/* The infinity of L∞pGT: its loops sit on the baseline and reach the
-   x-height (layout.logo). */
-.bar .name .infinity {
-  vertical-align: -0.1em;
+.bar .name .wordmark {
+  display: block;
 }
 
 /* A record of a paper that auto-paper built (model_page._paper). */
