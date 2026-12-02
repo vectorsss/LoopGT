@@ -1,0 +1,28 @@
+I've drafted the challenge `affine_congestion@max_cost_sqrt_constant`. The module builds with `lake build`, the JSON loads through the challenge validator, and the Lean lint, `selftest`, `status` and `freeze check` all pass. Nothing is committed, and the challenge stays at level `draft` until `auto-challenge` reviews and seals it.
+
+**Files written**
+- `domains/affine_congestion/challenges/max_cost_sqrt_constant.json`: kind `bound`, with both sides valued as `Rat`.
+- `lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSqrtConstant.lean`
+- `notes/affine_congestion_max_cost_sqrt_constant_modeler_decisions.md`: my decisions, since nobody was asked.
+
+**How the question is stated**
+PoA(N) is the worst ratio Max(A)/Max(P) over valid games with N players. A solution picks its own error term g with g(N)/√N → 0, of either sign. That choice sits outside the Core predicate, the same way the constant `C` does in `Stmt_maxUpperBound`.
+- **`lower c`**: for every N ≥ 1, PoA(N) ≥ c√N + g(N), stated with `RaisesLowerBoundInLimit` and baseline 1. In other words, liminf PoA(N)/√N ≥ c.
+- **`upper c`**: for every valid game, PoA ≤ c√N + g(N), stated with `LowersUpperBound` and baseline √(5/2). In other words, limsup PoA(N)/√N ≤ c.
+- Taken together, `lower c` and `upper c` say exactly that PoA(N) = (c + o(1))√N.
+- The worst-case relation weakens as the bound decreases, because Max(P) ≥ 0 on valid games. The docstring spells this out.
+
+**Baselines**
+Both come from Christodoulou and Koutsoupias, STOC 2005 (https://doi.org/10.1145/1060590.1060600). I read them in the local copy of the proceedings and in the authors' full version (https://cgi.di.uoa.gr/~gchristo/p67-christodoulou.pdf). The DOI redirects to the ACM Digital Library, which refused the automated fetch.
+- **Lower, 1:** Theorem 6, a game with k² − k + 1 players and ratio exactly k.
+- **Upper, √(5/2):** the last line of the proof of Theorem 5, Max(A) ≤ (1 + √(5N/2)) Max(P). The printed text loses the square root, but the line before it fixes the reading. The domain's Lean lemmas already prove this bound for the Setup.
+- **Numbering:** the full version calls these Theorems 5 and 4. Both the JSON and the Lean docstrings say so.
+
+**Literature search**
+I found no published improvement of either constant. Christodoulou, Koutsoupias and Spirakis on approximate equilibria cover only the sum cost. Bilò (arXiv:1412.0845) calls the CK05 max-cost bound "asymptotically tight" and gives no constant. So the question counts as open on the strength of this search only.
+
+**For a human to decide**
+1. Whether a challenge may quantify the error term outside the Core predicate.
+2. Whether `lower` should use the liminf form I chose, or the weaker limsup form, which only asks for some game with at least N₀ players for every N₀.
+
+   The liminf form needs a construction for every N. A sparse one like CK05's reaches every N by adding players whose only strategy is the empty set, as long as the gaps between player counts grow slower than N.

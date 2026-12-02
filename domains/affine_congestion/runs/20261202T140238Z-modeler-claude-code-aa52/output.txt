@@ -1,0 +1,12 @@
+I fixed the one required change for the challenge `affine_congestion@max_cost_sqrt_constant`. The challenge file builds, and the domain selftest and freeze check pass. Nothing is committed.
+
+**Required change 1: the `upperBaseline` docstring.** The docstring said the proceedings print the last line of Theorem 5's proof as `(1 + 5/2 N)`, without the square root. That is wrong. I rendered page 70 of the proceedings (`notes/sources/ck2005.pdf`) as an image and the line is printed `c_1(A) ≤ (1 + √(5/2 N)) Max(P)`, with the radical. Only the plain-text extraction (`pdftotext`) drops it, which caused the misreading. I removed the sentence about a lost square root. The docstring now says the proceedings (page 70) and the authors' version both print the line with the square root, and shows how it follows from the line before. The baseline value, `√(5/2)`, is unchanged.
+
+**Changed:** only that docstring in `lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSqrtConstant.lean`. The JSON file, the other definitions and the baselines are untouched. I recorded the decision in `notes/max_cost_sqrt_constant_revision.md`.
+
+**Not done, by choice:** the task said to change only what the required change needs, so I skipped Suggestions 1–3 (all wording):
+- call the linked text "the authors' version" rather than "full version";
+- add `1 < c < √(5/2)` to the module docstring;
+- explain in the `lowerBaseline` docstring why the bound of 1 holds for every `N`, not only `N = k² - k + 1`.
+
+**For you to decide:** Suggestion 4. `domains/affine_congestion/frontier.md` and `findings.md` still contain the same misreading ("the printed last line reads `(1 + 5/2 N)`"). They are outside the challenge files, so I left them alone, but you may want to correct them.
