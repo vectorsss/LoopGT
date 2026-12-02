@@ -35,6 +35,23 @@
       },
       "sealed_at": "2026-12-02T14:07:35+00:00"
     },
+    "affine_congestion@max_cost_strategy_size": {
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/challenges/max_cost_strategy_size.json": "526c3a4f96f905ac3d1ea39c730462d7612589954227476b3bc114df63e348c2",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostStrategySize.lean": "f21c1c2c3aade6760e10680e4ccd02399504e8ccd8c652f8914b1f09112094a0"
+      },
+      "kind": "challenge",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/affine_congestion/challenges/max_cost_strategy_size_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261202T142303Z-setup_reviewer-claude-code-bb82",
+        "sha256": "a68ba36739733fb061625a0888dc50518f747b56b0f854ca2f22398531fcc327"
+      },
+      "sealed_at": "2026-12-02T14:29:03+00:00"
+    },
     "affine_congestion@max_cost_symmetric_n_players": {
       "domain": "affine_congestion",
       "files": {
