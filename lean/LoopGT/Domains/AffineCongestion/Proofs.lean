@@ -1,6 +1,7 @@
 module
 
 public import LoopGT.Domains.AffineCongestion.Statements
+public import LoopGT.Domains.AffineCongestion.Lemmas.UpperBounds
 
 /-!
 # Domain `affine_congestion`: proofs
@@ -34,7 +35,10 @@ theorem familyNonempty : Stmt_nonempty :=
   ⟨trivialGame 1, trivialGame_valid le_rfl, trivial⟩
 
 theorem sumUpperBound : Stmt_sumUpperBound := by
-  sorry
+  refine ⟨⟨trivialGame 1, trivialGame_valid le_rfl, trivial⟩, ?_⟩
+  rintro G hG - ⟨A, hA, P, hP, hlt⟩
+  have := G.two_mul_sumCost_le hG hA hP
+  linarith
 
 theorem sumLowerBound : Stmt_sumLowerBound := by
   sorry
