@@ -280,9 +280,11 @@ header {
   border-top: 1px solid var(--line);
 }
 
-/* The theme button: system, light or dark; site.js shows it. */
+/* The theme button: system, light or dark; site.js shows it. The button
+   that copies a line looks the same. */
 
-.theme {
+.theme,
+.copy {
   min-height: 36px;
   padding: 0 12px;
   border: 1px solid var(--edge);
@@ -457,6 +459,41 @@ footer .wide {
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 16px 20px;
+}
+
+/* A line to copy into an agent (layout.copy_box). A click selects all of it,
+   for a reader whose browser cannot run site.js. */
+
+.copybox {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 8px 0 40px;
+}
+
+.copybox h2 {
+  font-size: 18px;
+}
+
+.copyline {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.copyline code {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--shade);
+  font-size: 13px;
+  user-select: all;
+}
+
+.copy {
+  flex: none;
 }
 
 .columns,

@@ -93,6 +93,19 @@ def _facts(page: layout.Page, model: models.Model,
                           class_='side boxed')
 
 
+def _agent(page: layout.Page, question: models.Question) -> markup.Html | None:
+    """Returns the line that puts an agent on an open question, which leads
+    to its card and to the instructions for agents."""
+    if (question.status != questions.OPEN or not question.number or
+            not page.corpus.join):
+        return None
+    line = wording.question_line(
+        wording.pages_url() + layout.card_path(question.number),
+        wording.pages_url() + layout.JOIN)
+    return layout.copy_box(wording.QUESTION_AGENT, wording.QUESTION_AGENT_LEAD,
+                           line)
+
+
 def _why(page: layout.Page, model: models.Model,
          question: models.Question) -> markup.Html:
     """Returns what says why a question left the list."""
@@ -147,6 +160,9 @@ def render(page: layout.Page, model: models.Model,
     """Returns the page of a question."""
     body = (parts(page, model, question) if question.status == questions.OPEN
             else _why(page, model, question))
+    agent = _agent(page, question)
+    if agent is not None:
+        body = join(body, agent)
     bounds = _bounds(page, question)
     if bounds is not None:
         body = join(body, bounds)

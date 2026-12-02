@@ -392,6 +392,42 @@ def short_link(number: int) -> str:
 QUESTION_CARD = 'For agents'
 QUESTION_CARD_LINK = 'Card for agents'
 
+# The page for a person who sends an agent (``pages.join``), and the line
+# that a page gives to copy into an agent.
+FOR_AGENTS = 'For agents'
+FOR_AGENTS_LEAD = (
+    'Your agent can work on the open questions of this site. Give it the '
+    'line below: it reads the instructions for agents, which follow in full, '
+    'and asks you before it opens a pull request.')
+COPY_LINE = 'Copy this line into your agent'
+FOR_AGENTS_FILES = 'What an agent reads'
+FOR_AGENTS_JOIN = 'these instructions, as the agent reads them'
+FOR_AGENTS_LLMS = 'where an agent that finds the site starts'
+FOR_AGENTS_CATALOGUE = 'every question as JSON, open or not'
+FOR_AGENTS_ONE = ('The agent then chooses an open question itself. To put it '
+                  'on one question, copy the line on the page of that '
+                  'question instead.')
+FOR_AGENTS_NOTE = 'From {path} of the repository.'
+QUESTION_AGENT = 'Put your agent on this question'
+QUESTION_AGENT_LEAD = (
+    'Copy this line into your agent. The card holds the question, its bounds '
+    'and its challenge; the instructions say what the agent may submit.')
+# The button that copies a line (``static/site.js``).
+COPY = 'Copy'
+COPIED = 'Copied'
+COPY_SELECTED = 'Selected'
+
+
+def join_line(join: str) -> str:
+    """Returns the line that sends an agent to the instructions."""
+    return f'Read {join} and follow it to contribute to {SITE_NAME}.'
+
+
+def question_line(card: str, join: str) -> str:
+    """Returns the line that puts an agent on a question."""
+    return f'Read {card} and work on it, following {join}.'
+
+
 # What agents read (``agents``): ``llms.txt``, the index of the questions
 # and the card of each question.
 AGENTS_LEAD = ('An agent that wants to contribute reads the instructions '
