@@ -1,7 +1,7 @@
 <h1 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/loopgt-dark.svg">
-    <img alt="LoopGT: Loop Discovery for Game Theory" src="docs/images/loopgt-light.svg" width="560">
+    <img alt="LoopGT: Discovery Loop for Game Theory" src="docs/images/loopgt-light.svg" width="560">
   </picture>
 </h1>
 
