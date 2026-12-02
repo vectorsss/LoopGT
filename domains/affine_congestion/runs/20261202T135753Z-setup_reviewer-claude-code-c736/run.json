@@ -1,0 +1,33 @@
+{
+  "run_id": "20261202T135753Z-setup_reviewer-claude-code-c736",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.334",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "d611c8da5c3be9e2dfb3999e77acd7c6ed07e958",
+  "started": "2026-12-02T13:57:53+00:00",
+  "finished": "2026-12-02T14:02:38+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "affine_congestion@max_cost_sqrt_constant",
+  "reviewed_files": {
+    "domains/affine_congestion/challenges/max_cost_sqrt_constant.json": "9743793b4b0a6bfe764f3a58aff7749bed2ac08f647041951ad8c2195f1086d0",
+    "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSqrtConstant.lean": "e3bc619e5dcfae443b34d776a612e20da6cc36c73ede3678bccbe89acb99713a"
+  },
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 15059,
+    "output_tokens": 29336,
+    "cache_read_input_tokens": 1257923,
+    "cache_creation_input_tokens": 79646
+  }
+}

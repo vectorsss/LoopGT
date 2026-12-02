@@ -1,0 +1,41 @@
+I approved the challenge `affine_congestion@max_cost_sqrt_constant`: it has no required changes. The review is in `domains/affine_congestion/challenges/max_cost_sqrt_constant_review_agent.md` and ends with `VERDICT: APPROVE`.
+
+**Does the statement ask the question?** Yes.
+- `lower c` holds exactly when c > 1 and the lim inf of PoA(N)/√N is at least c, for all N ≥ 1.
+- `upper c` holds exactly when c < √(5/2) and the lim sup of PoA(N)/√N is at most c.
+- Together they hold exactly when PoA(N) = (c + o(1))√N, which is what Q1 asks.
+- The underlying threshold relation gets weaker as the bound decreases on valid games, as the framework requires.
+- No solution can satisfy either side trivially. The paper's own construction gives a lim inf of exactly 1, so it cannot be reused to claim some c > 1.
+- The file imports only the sealed Setup.
+
+**Are the baselines right?** Yes, both match the paper.
+
+| Side | Value in the Lean file | Source |
+|---|---|---|
+| lower | 1 | Christodoulou–Koutsoupias, STOC 2005, Theorem 6 (Theorem 5 in the authors' full version): N = k² − k + 1 players, ratio k = √N + O(1) |
+| upper | √(5/2) | Theorem 5 (Theorem 4 in the full version), last line of the proof: Max(A) ≤ (1 + √(5N/2))·Max(P) |
+
+I rendered the printed page as an image and confirmed that square root.
+
+The paper proves the upper bound only for latency f(x) = x and says it extends to affine latencies. That extension holds with the same N, and the sealed domain already proves both baselines in Lean (`Stmt_maxLowerBound` and `maxCost_le_of_isPureNash`).
+
+**The earlier round's one required change is fixed.** The docstring of `upperBaseline` used to say the paper prints that line without the square root. It now says the line is printed with it, which matches the page.
+
+**Checks:**
+- `lake build` of the challenge module succeeded.
+- The challenge JSON parses.
+- `python -m loopgt status` reported the ledger OK.
+- `freeze check` reported the frozen files unchanged.
+- One web search found no later improvement of either constant.
+
+**Choices the paper leaves open**, which I accepted rather than flagged:
+- Solutions choose their own o(√N) error term.
+- The lower side is stated as a lim inf over all N.
+- Values must be fractions (`Rat`). If the true constant is irrational (the current upper bound √(5/2) is), no single solution can state it exactly. This is a limit of the framework, not of this file.
+
+I changed neither file of the challenge. I added only the review file, my notes in the run directory, and a round-2 entry in `notes/affine_congestion_max_cost_sqrt_constant_challenge_review_decisions.md`. Nothing was sealed or committed.
+
+Sources:
+- [Christodoulou–Koutsoupias, full version (PDF)](https://cgi.di.uoa.gr/~gchristo/p67-christodoulou.pdf)
+- [DOI 10.1145/1060590.1060600](https://doi.org/10.1145/1060590.1060600)
+- Web search results checked for later work: [arXiv 0804.3160](https://arxiv.org/pdf/0804.3160), [arXiv 1701.07614](https://arxiv.org/pdf/1701.07614), [cks11](https://www.cs.ox.ac.uk/people/elias.koutsoupias/Personal/Papers/paper-cks11.pdf)
