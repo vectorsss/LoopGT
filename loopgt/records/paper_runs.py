@@ -4,13 +4,14 @@ A paper's pull request leaves on ``main`` what was merged, and its
 description says the rest: what stayed aside and why, what it cost. The
 description is not in the repository, and the branches left aside are not
 pushed. So ``auto-paper`` writes, at the end of a paper, one record per
-paper's branch, ``domains/<d>/paper_runs/<d>-<stamp>.json``, and merges it
-with the index (``paper``)::
+paper's branch, ``domains/<d>/paper_runs/<name>.json``, named after the
+branch ``paper/<name>`` (``path``), whose name has the domain's underscores
+as hyphens, and merges it with the index (``paper``)::
 
     {
       "schema": 1,
       "domain": "<d>",
-      "branch": "paper/<d>-<stamp>",
+      "branch": "paper/<name>",
       "source": {"name": "<file name>", "sha256": "<hex>", "description": null},
       "options": {"until": "research", "candidates": 1, ...},
       "recorded": "2026-12-02T10:00:00+00:00",
@@ -271,7 +272,7 @@ def tree_problems(root: pathlib.Path) -> list[str]:
         name = file.relative_to(root).as_posix()
         if not is_record(name) or not file.is_file():
             found.append(f'{name}: {paths.DOMAINS_DIR}/<d>/{DIR_NAME}/ holds '
-                         'only records of papers, <d>-<stamp>.json')
+                         'only records of papers, <branch name>.json')
             continue
         try:
             record = json.loads(file.read_text(encoding='utf-8'))

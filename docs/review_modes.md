@@ -82,7 +82,7 @@ remembered: the index says which is which.
 ## The autonomous path
 
 Each step below is a command of its own, with a pull request of its own.
-`python -m loopgt auto-paper <domain> --source papers/<file>.pdf` runs them
+`python -m loopgt auto-paper <domain> --source notes/sources/<file>.pdf` runs them
 in order on one branch, from the Setup to sealed claims, and delivers them
 as one pull request that the CI gate reads step by step (`docs/agents.md`,
 "A whole paper"; `docs/ci.md`, "Stages of a paper"). Its results are what
@@ -92,7 +92,7 @@ does not raise.
 ### Setup
 
 ```bash
-python -m loopgt auto-setup <domain> --source papers/<file>.pdf \
+python -m loopgt auto-setup <domain> --source notes/sources/<file>.pdf \
   --deliver pr
 ```
 

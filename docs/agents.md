@@ -825,7 +825,7 @@ takes none of `--candidates`, `--re-review` and `--revise`.
 ### A whole paper
 
 ```bash
-python -m loopgt auto-paper <d> --source papers/<file>.pdf --deliver pr
+python -m loopgt auto-paper <d> --source notes/sources/<file>.pdf --deliver pr
 ```
 
 takes one paper from its source to its results on one branch,
@@ -835,7 +835,9 @@ on a branch of its own that leaves the paper's tip, as its command would
 run from `main`, and is merged by a merge commit whose message names it,
 `LoopGT-Stage: <kind> <unit>`. The CI gate reads the pull request stage by
 stage, each with the rules it would have had as a pull request of its own
-(`docs/ci.md`, "Stages of a paper").
+(`docs/ci.md`, "Stages of a paper"). Leave the paper in `notes/sources/`,
+which is not committed: no PDF enters the repository, and the record of the
+paper keeps only its file name and digest.
 
 | Stage | Command | Runs when | Merged when |
 |---|---|---|---|
@@ -861,8 +863,10 @@ commit and no commit with a stage line.
 
 **The record of the paper.** What the pull request's description says, and
 the repository would not keep, goes into one record per paper's branch,
-`domains/<d>/paper_runs/<d>-<stamp>.json` (`loopgt/records/paper_runs.py`),
-which the `index` stage merges: the source by its file name and digest, the
+`domains/<d>/paper_runs/<name>.json`, named after the branch without
+`paper/`, where the domain's underscores are hyphens (`toy_game`:
+`toy-game-1202-0613.json`; `loopgt/records/paper_runs.py`). The `index`
+stage merges it: the source by its file name and digest, the
 options, every stage that ran and whether it was merged, the entry of every
 agent run, also of the stages left aside, and the candidates and branches
 left aside, with why, the claim and the review on each, the lesson drafted
@@ -887,7 +891,11 @@ the paper's branch is pushed after every stage, and with `pr` a draft pull
 request is opened at the first push; its description is the report of the
 paper, ordered by what the owner judges: whether the specification is
 right, whether the results matter, what the machines checked, what it cost
-and what needs a person. Before each push the command checks that `origin`
+(per stage, its runs, their time and their tokens, from the records in
+`runs/`) and what needs a person: the review of the Setup and of each
+challenge at the level `agent`, which only a person gives
+(`docs/review_modes.md`, "From `agent` to `human`"), the branches left
+aside and the sources nobody read. Before each push the command checks that `origin`
 has the commit it pushed last, and stops if someone else pushed. At the end
 it rebases onto `main` if `main` moved (below, "Redelivering a branch"),
 regenerates the index, runs every check of the gate, `freeze check` and
@@ -1191,6 +1199,13 @@ and so may `main`: a conflict in one of those three is resolved here,
 `sealed.lock` by its units (a unit that both sides change differently stays
 a conflict), the index by regenerating it, and `lean/LoopGT.lean` by
 keeping the imports of both sides. Any other conflict stops as above.
+Redeliver a paper between its stages: one with a stage in progress, whose
+own branch starts at the paper's commit before the rebase, is refused. The
+commit it pushes is recorded in `runs/paper/<branch>.json`, so that
+`auto-paper`, run again, goes on from it rather than taking it for someone
+else's push. Redelivering is also how a paper's next stages run with what
+was merged into `main` meanwhile, since the command runs the code of the
+branch it is on.
 
 Run it outside any agent run: the rebase changes protected files, which
 would void the run, so `redeliver` refuses when `LOOPGT_RUN_DIR` is set.
