@@ -268,6 +268,47 @@ class ReportTest(PaperTestCase):
         self.assertIn('`domains/toy/setup_review.md`', needs)
         self.assertNotIn('Nothing.', needs)
 
+    def test_the_checklist_that_a_person_ticks(self):
+        outcome = self.run_paper(until=paper.SETUP)
+        state = paper_record.State(outcome.branch, 'toy')
+        checklist = self.root / 'domains' / 'toy' / ledger.SETUP_REVIEW_NAME
+        path = '`domains/toy/setup_review.md`'
+
+        def lines() -> tuple[str, str]:
+            # pylint: disable=protected-access
+            return (paper_record._specification(self.root, state)[0],
+                    '\n'.join(paper_record._reviews(self.root, state)))
+
+        checklist.write_text('| a | [ ] |\n| b | [ ] |\n', encoding='utf-8')
+        setup, needs = lines()
+        self.assertIn('No person has compared it with its source.', setup)
+        self.assertIn('Compare it, definition by definition', needs)
+        checklist.write_text('| a | [x] |\n| b | [ ] |\n', encoding='utf-8')
+        setup, needs = lines()
+        self.assertIn(f'1 of the 2 items of its checklist {path} are ticked',
+                      setup)
+        self.assertIn('Compare it, definition by definition', needs)
+        checklist.write_text('| a | [x] |\n| b | [x] |\n', encoding='utf-8')
+        setup, needs = lines()
+        self.assertIn(f'Every item of its checklist {path} is ticked.', setup)
+        self.assertNotIn('No person', setup)
+        self.assertIn('every item of its checklist', needs)
+        self.assertIn('freezing it raises it to `human`', needs)
+        self.assertNotIn('Compare it', needs)
+        # Once frozen, the Setup needs nobody.
+        with (self.root / freeze.LIST_NAME).open('a',
+                                                 encoding='utf-8') as frozen:
+            frozen.write('domains/toy/domain.json\n'
+                         'lean/LoopGT/Domains/Toy/Setup.lean\n'
+                         'lean/LoopGT/Domains/Toy/Statements.lean\n')
+        freeze.lock(self.root)
+        setup, needs = lines()
+        self.assertEqual(
+            setup, '*   Setup: review level `human`; the agent\'s review is '
+            '`domains/toy/setup_review_agent.md`. Every item of its checklist '
+            f'{path} is ticked.')
+        self.assertEqual(needs, '')
+
     def test_times_in_hours_and_minutes(self):
         state = paper_record.State('paper/toy-1', 'toy')
         record = {
