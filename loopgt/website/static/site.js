@@ -1,4 +1,5 @@
-// The theme, the search of the site and the filters of the list of papers.
+// The theme, the search of the site, the filters of the list of papers and
+// the buttons that copy a line for an agent.
 // Everything works on files that were built with the site; nothing is sent
 // anywhere.
 //
@@ -567,6 +568,35 @@ class Panel {
   }
 }
 
+/**
+ * Shows the buttons that copy a line into the clipboard (layout.copy_box).
+ * Where the browser cannot copy, the button selects the line instead.
+ */
+function startCopyButtons() {
+  for (const button of document.querySelectorAll('button.copy')) {
+    const line = button.parentElement.querySelector('code');
+    if (!line) continue;
+    const label = button.textContent;
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(line.textContent);
+        button.textContent = button.dataset.copied;
+      } catch (error) {
+        const range = document.createRange();
+        range.selectNodeContents(line);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        button.textContent = button.dataset.selected;
+      }
+      setTimeout(() => {
+        button.textContent = label;
+      }, 2000);
+    });
+  }
+}
+
 /** Runs the search and the filters of the page that has them. */
 async function start() {
   const query = new URLSearchParams(location.search);
@@ -601,6 +631,7 @@ if (typeof document === 'undefined') {
   applyTheme(chosenTheme());
   const ready = () => {
     startThemeButton();
+    startCopyButtons();
     start();
   };
   if (document.readyState === 'loading') {

@@ -446,6 +446,43 @@ def timeline(page: layout.Page) -> str:
                        narrow=True)
 
 
+def for_agents(page: layout.Page, path: str) -> str:
+    """Returns the page for a person who sends an agent: the line to copy
+    into it, the files an agent reads, and the instructions for agents.
+
+    Args:
+        page: The page.
+        path: The path of the instructions in the repository.
+    """
+    content = page.corpus.join
+    title = wording.AGENTS_JOIN
+    if content.startswith('# '):
+        title, _, content = content[2:].partition('\n')
+    files = el(
+        'ul',
+        el('li', page.link(el('code', layout.JOIN), layout.JOIN), ': ',
+           wording.FOR_AGENTS_JOIN),
+        el('li', page.link(el('code', layout.LLMS), layout.LLMS), ': ',
+           wording.FOR_AGENTS_LLMS),
+        el('li', page.link(el('code', layout.CATALOGUE), layout.CATALOGUE),
+           ': ', wording.FOR_AGENTS_CATALOGUE))
+    return page.render(
+        wording.FOR_AGENTS,
+        el('section',
+           el('h1', wording.FOR_AGENTS),
+           el('p', wording.FOR_AGENTS_LEAD, class_='lead'),
+           class_='head'),
+        layout.copy_box(wording.COPY_LINE, wording.FOR_AGENTS_ONE,
+                        wording.join_line(wording.pages_url() + layout.JOIN)),
+        layout.section(wording.FOR_AGENTS_FILES, files),
+        layout.section(
+            title.strip(), page.markdown(content, path, level=1, anchors=True),
+            el('p', wording.FOR_AGENTS_NOTE.format(path=path), class_='note')),
+        description=wording.FOR_AGENTS_LEAD,
+        current=wording.FOR_AGENTS,
+        narrow=True)
+
+
 def method(page: layout.Page, path: str) -> str:
     """Returns the page about the method.
 

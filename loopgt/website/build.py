@@ -59,6 +59,8 @@ def files(corpus: corpus_lib.Corpus) -> dict[str, str]:
     }
     if corpus.join:
         found[layout.JOIN] = corpus.join
+        found[layout.JOIN_PAGE] = pages.for_agents(page(layout.JOIN_PAGE),
+                                                   corpus_lib.JOIN_PATH)
     for paper in corpus.all_papers:
         path = layout.paper_path(paper)
         found[path] = paper_page.render(page(path), paper)

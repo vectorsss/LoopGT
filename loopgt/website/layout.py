@@ -27,6 +27,8 @@ INDEX = 'search.json'
 # What an agent reads (``agents``).
 LLMS = 'llms.txt'
 JOIN = 'join.md'
+# The page for a person who sends an agent, with the text of ``JOIN``.
+JOIN_PAGE = 'join.html'
 CATALOGUE = 'index.json'
 PAPERS = 'papers.html'
 RESULTS = 'results.html'
@@ -110,6 +112,31 @@ def logo() -> markup.Html:
                   focusable='false',
                   class_='infinity')
     return join('L', infinity, 'pGT')
+
+
+def copy_box(title: str,
+             lead: str,
+             line: str,
+             class_: str = 'boxed copybox') -> markup.Html:
+    """Returns a line to copy into an agent, under a heading and a lead.
+
+    ``static/site.js`` shows the button that copies it. Without it, a click
+    on the line selects all of it (``site.css``).
+    """
+    return el('section',
+              el('h2', title),
+              el('p', lead),
+              el('div',
+                 el('code', line),
+                 el('button',
+                    wording.COPY,
+                    type='button',
+                    hidden=True,
+                    class_='copy',
+                    data_copied=wording.COPIED,
+                    data_selected=wording.COPY_SELECTED),
+                 class_='copyline'),
+              class_=class_)
 
 
 def badge(content: object, colour: str = 'grey') -> markup.Html:
@@ -348,11 +375,14 @@ class Page:
 
     def _header(self, current: str | None) -> markup.Html:
         search = self._search()
+        sections = list(wording.SECTIONS)
+        if self.corpus.join:
+            sections.append((wording.FOR_AGENTS, JOIN_PAGE))
         links = [
             self.link(name,
                       target,
                       aria_current='page' if name == current else None)
-            for name, target in wording.SECTIONS
+            for name, target in sections
         ]
         return el(
             'header',

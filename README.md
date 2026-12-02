@@ -103,7 +103,10 @@ python -m http.server --directory /tmp/site           # the search needs http
 Besides its pages, the site publishes what an agent reads: `llms.txt`, the
 instructions for agents `join.md` (from `agents/prompts/join.md`), the index
 of the questions `index.json`, and a card per question, `q/<number>.md`. A
-person can hand an agent the link of one card and nothing else.
+person can hand an agent the link of one card and nothing else. The page
+"For agents", `join.html`, shows the instructions to people, with a line to
+copy into an agent, and the page of each open question gives the line that
+puts an agent on it.
 
 ## Status
 
