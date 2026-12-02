@@ -87,7 +87,10 @@ theorem maxLowerBound : Stmt_maxLowerBound := by
     MaxLowerBound.maxExceeds_of_lt (by omega) e hb⟩
 
 theorem symmetricMaxUpperBound : Stmt_symmetricMaxUpperBound := by
-  sorry
+  refine ⟨⟨trivialGame 1, trivialGame_valid le_rfl, trivialGame_isSymmetric 1⟩, ?_⟩
+  rintro G hG hS ⟨A, hA, P, hP, hlt⟩
+  have := G.maxCost_le_of_isSymmetric hG hS hA hP
+  linarith
 
 theorem symmetricMaxLowerBound : Stmt_symmetricMaxLowerBound := by
   sorry

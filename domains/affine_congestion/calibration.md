@@ -45,8 +45,9 @@ a valid game satisfy `Sum(A) ≤ 5/2 Sum(P)`; the `Witness` conjunct is
     costs at most `∑_{e ∈ S} f_e(n_e(A) + 1)`), `Game.sumCost_eq`
     (`Sum(X) = ∑_e n_e(X) f_e(n_e(X))`), and `lemma1` (Lemma 1 of [CK05],
     proved by cases on `β ≤ 1` and with `(2α - 3β)² ≥ 0` otherwise). In
-    `Lemmas/UpperBounds.lean`: `Game.two_mul_sumCost_le`
-    (`2 Sum(A) ≤ 5 Sum(P)`).
+    `Lemmas/UpperBounds.lean`: `Game.three_mul_sum_le` (Lemma 1 summed over
+    the facilities, `3 ∑_e n_e(P) f_e(n_e(A) + 1) ≤ Sum(A) + 5 Sum(P)` for all
+    profiles) and `Game.two_mul_sumCost_le` (`2 Sum(A) ≤ 5 Sum(P)`).
 *   **Hypotheses found unused.** `Valid.numPlayers_pos` and
     `Valid.strategies_nonempty`; the part `IsProfile A` of `IsPureNash A`
     (only the no-deviation inequalities are used). `P` need not be optimal:
@@ -195,3 +196,26 @@ cost is `Ω(√N)`.
 *   **Hypotheses found unused.** `2 ≤ k` is used only as `1 ≤ k`: the
     construction also works for `k = 1`, a one-player game with ratio `1`,
     which the statement leaves out.
+
+## `symmetricMaxUpperBound` (calibration)
+
+`Stmt_symmetricMaxUpperBound` restates [CK05], Theorem 7: for symmetric
+congestion games with affine latencies, the pure price of anarchy of the
+maximum social cost is at most `5/2`. The `Witness` conjunct is
+`trivialGame 1`.
+
+*   **Proof idea.** The proof of [CK05] with `a_e` and `b_e` kept. In a
+    symmetric game player `i` may switch to every `P_j`, and each switch
+    costs at most `∑_{e ∈ P_j} f_e(n_e(A) + 1)`; summing over `j` and double
+    counting give `N c_i(A) ≤ ∑_e n_e(P) f_e(n_e(A) + 1)`. Lemma 1 bounds
+    this by `1/3 Sum(A) + 5/3 Sum(P)`, Theorem 1 by `5/2 Sum(P)`, and
+    `Sum(P) ≤ N Max(P)`. Dividing by `N` gives `c_i(A) ≤ 5/2 Max(P)` for
+    every `i`.
+*   **Helper lemmas.** In `Lemmas/Basic.lean`: `Game.cost_deviate_le`,
+    `Game.sum_sum_mem_eq` (see `sumUpperBound`). In
+    `Lemmas/UpperBounds.lean`: `Game.three_mul_sum_le`,
+    `Game.two_mul_sumCost_le`, `Game.sumCost_le_mul_maxCost`,
+    `Game.maxCost_le` (see `maxUpperBound`) and
+    `Game.maxCost_le_of_isSymmetric` (`Max(A) ≤ 5/2 Max(P)`).
+*   **Hypotheses found unused.** `Valid.strategies_nonempty`; the part
+    `IsProfile A` of `IsPureNash A`. `P` need not minimise `Max`.

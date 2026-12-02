@@ -10,7 +10,8 @@ equilibrium `A` and every pure strategy profile `P` of a valid game satisfy
 
 * `2 Sum(A) ≤ 5 Sum(P)` (Theorem 1);
 * `(2N + 1) Sum(A) ≤ (5N - 2) Sum(P)` if the game is symmetric with `N` players (Theorem 3);
-* `Max(A) ≤ (1 + √(5N/2)) Max(P)` (Theorem 5).
+* `Max(A) ≤ (1 + √(5N/2)) Max(P)` (Theorem 5);
+* `Max(A) ≤ 5/2 Max(P)` if the game is symmetric (Theorem 7).
 -/
 
 @[expose] public section
@@ -23,6 +24,23 @@ namespace Game
 
 variable (G : Game)
 
+/-- Lemma 1 of [CK05] summed over the facilities:
+`3 ∑_e n_e(P) f_e(n_e(A) + 1) ≤ Sum(A) + 5 Sum(P)` for all profiles `A` and `P`. -/
+theorem three_mul_sum_le (hG : G.Valid) (A P : G.Profile) :
+    3 * ∑ e, (G.load P e : ℝ) * G.latency e (G.load A e + 1) ≤
+      G.sumCost A + 5 * G.sumCost P := by
+  rw [G.sumCost_eq A, G.sumCost_eq P, Finset.mul_sum, Finset.mul_sum,
+    ← Finset.sum_add_distrib]
+  refine Finset.sum_le_sum fun e _ => ?_
+  have ha := hG.slope_nonneg e
+  have hb := hG.intercept_nonneg e
+  have hl := lemma1 (G.load A e) (G.load P e)
+  have hx : (0 : ℝ) ≤ G.load A e := Nat.cast_nonneg _
+  have hy : (0 : ℝ) ≤ G.load P e := Nat.cast_nonneg _
+  unfold latency
+  push_cast
+  nlinarith [mul_le_mul_of_nonneg_left hl ha, mul_nonneg hb hx, mul_nonneg hb hy]
+
 /-- [CK05], Theorem 1, cleared of denominators: `2 Sum(A) ≤ 5 Sum(P)`. -/
 theorem two_mul_sumCost_le (hG : G.Valid) {A P : G.Profile} (hA : G.IsPureNash A)
     (hP : G.IsProfile P) : 2 * G.sumCost A ≤ 5 * G.sumCost P := by
@@ -32,19 +50,7 @@ theorem two_mul_sumCost_le (hG : G.Valid) {A P : G.Profile} (hA : G.IsPureNash A
           Finset.sum_le_sum fun i _ =>
             (hA.2 i (P i) (hP i)).trans (G.cost_deviate_le hG A i (P i))
       _ = _ := G.sum_sum_mem_eq P _
-  have h2 : 3 * ∑ e, (G.load P e : ℝ) * G.latency e (G.load A e + 1) ≤
-      G.sumCost A + 5 * G.sumCost P := by
-    rw [G.sumCost_eq A, G.sumCost_eq P, Finset.mul_sum, Finset.mul_sum,
-      ← Finset.sum_add_distrib]
-    refine Finset.sum_le_sum fun e _ => ?_
-    have ha := hG.slope_nonneg e
-    have hb := hG.intercept_nonneg e
-    have hl := lemma1 (G.load A e) (G.load P e)
-    have hx : (0 : ℝ) ≤ G.load A e := Nat.cast_nonneg _
-    have hy : (0 : ℝ) ≤ G.load P e := Nat.cast_nonneg _
-    unfold latency
-    push_cast
-    nlinarith [mul_le_mul_of_nonneg_left hl ha, mul_nonneg hb hx, mul_nonneg hb hy]
+  have h2 := G.three_mul_sum_le hG A P
   linarith
 
 /-- The cost summed over the players of a deviation of each of them to the same strategy `S`:
@@ -214,6 +220,27 @@ theorem maxCost_le_of_isPureNash (hG : G.Valid) {A P : G.Profile} (hA : G.IsPure
       nlinarith [mul_le_mul_of_nonneg_left (h1.trans hcP) (sq_nonneg s)]
     exact le_of_mul_le_mul_left this (by positivity)
   nlinarith
+
+/-- [CK05], Theorem 7: in a symmetric game, `Max(A) ≤ 5/2 Max(P)`. Every player `i` may switch
+to every `P_j`, so `N c_i(A) ≤ ∑_e n_e(P) f_e(n_e(A) + 1) ≤ 1/3 Sum(A) + 5/3 Sum(P)
+≤ 5/2 Sum(P) ≤ 5/2 N Max(P)`. -/
+theorem maxCost_le_of_isSymmetric (hG : G.Valid) (hS : G.IsSymmetric) {A P : G.Profile}
+    (hA : G.IsPureNash A) (hP : G.IsProfile P) : G.maxCost A ≤ 5 / 2 * G.maxCost P := by
+  have hN : (0 : ℝ) < G.numPlayers := by exact_mod_cast hG.numPlayers_pos
+  have hsum := G.two_mul_sumCost_le hG hA hP
+  have h3 := G.three_mul_sum_le hG A P
+  have hPM := G.sumCost_le_mul_maxCost P
+  refine G.maxCost_le hG fun i => ?_
+  have h1 : (G.numPlayers : ℝ) * G.cost A i ≤
+      ∑ e, (G.load P e : ℝ) * G.latency e (G.load A e + 1) := by
+    calc (G.numPlayers : ℝ) * G.cost A i = ∑ _j : Fin G.numPlayers, G.cost A i := by simp
+      _ ≤ ∑ j, ∑ e ∈ P j, G.latency e (G.load A e + 1) :=
+          Finset.sum_le_sum fun j _ =>
+            (hA.2 i (P j) (by rw [hS i j]; exact hP j)).trans (G.cost_deviate_le hG A i (P j))
+      _ = _ := G.sum_sum_mem_eq P _
+  have : (G.numPlayers : ℝ) * G.cost A i ≤ (G.numPlayers : ℝ) * (5 / 2 * G.maxCost P) := by
+    nlinarith
+  exact le_of_mul_le_mul_left this hN
 
 end Game
 
