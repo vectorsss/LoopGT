@@ -1,0 +1,33 @@
+{
+  "run_id": "20261202T143741Z-setup_reviewer-claude-code-75e6",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.334",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "20168429af4b5de9760b52409402657102e8b104",
+  "started": "2026-12-02T14:37:41+00:00",
+  "finished": "2026-12-02T14:40:58+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "affine_congestion@affine_series_parallel_symmetric",
+  "reviewed_files": {
+    "domains/affine_congestion/challenges/affine_series_parallel_symmetric.json": "f629d0559e6f1e8f99b7f72ea14dce9908e00c47e831d2b9ad5012ebdf100e3d",
+    "lean/LoopGT/Domains/AffineCongestion/Challenges/AffineSeriesParallelSymmetric.lean": "03d58b8c9e21c1e2f7fd3954b3b13aa5f738691ec1ebbb3b2b60ed3b4ea1aadb"
+  },
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 17624,
+    "output_tokens": 19561,
+    "cache_read_input_tokens": 1248850,
+    "cache_creation_input_tokens": 65544
+  }
+}
