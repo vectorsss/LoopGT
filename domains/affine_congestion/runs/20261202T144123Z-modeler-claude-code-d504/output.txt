@@ -1,0 +1,25 @@
+I drafted the challenge `affine_congestion@graphic_matroid_symmetric_n_players` as a **conjecture**, not a bound as the task suggested. Its Lean file builds, every local check passes, and nothing is committed.
+
+**Why a conjecture.** The question is a yes-or-no question asked for every N ≥ 5 at once. A bound needs one rational value `c` that shifts a fixed formula in N. The best published lower bound, 5N/(2N+3), and the target value, (5N−2)/(2N+1), are not two values of any natural formula of that kind, so a bound would need an invented parametrisation. The cost of this choice is that the JSON file holds only `{"question", "kind": "conjecture"}`: the format allows no baseline for a conjecture. All citations and their links are in the Lean docstring instead.
+
+**Files written:**
+- `domains/affine_congestion/challenges/graphic_matroid_symmetric_n_players.json`
+- `lean/LoopGT/Domains/AffineCongestion/Challenges/GraphicMatroidSymmetricNPlayers.lean`, with:
+  - `IsGraphicMatroidGame`: the facilities are all the edges of an undirected multigraph, and every player's strategies are its spanning trees. Parallel edges are needed because Fokkema, Hoeksma and Uetz use them.
+  - `IsSpanningTree`: a set of edges that connects every two vertices and has one edge fewer than the graph has vertices.
+  - `stmt`: for every N ≥ 5, no valid graphic game with N players has a ratio above (5N−2)/(2N+1), and every value below it is exceeded by some such game.
+
+  The "every value below it" form is used because their Theorem 4 says no finite graph reaches the value exactly.
+- `notes/affine_congestion_graphic_matroid_symmetric_n_players_modeler_decisions.md`: the decisions and the sources read.
+
+**Sources, all opened and read:**
+- **Fokkema, Hoeksma and Uetz, SAGT 2024:** read in full from the open copy at ris.utwente.nl. Their Theorem 6 instances give 10N²/(4N²+6N) = 5N/(2N+3), which matches the values they list for N = 5 to 8 (1.923 to 2.105). Section 5 names N ≥ 5 as open.
+- **Christodoulou and Koutsoupias, STOC 2005:** Theorems 3 and 4 checked, the upper bound (5N−2)/(2N+1) and the instances that reach it for symmetric games.
+- **Hao and Michini, TEAC 2026, Section 6:** read in their manuscript; it states the question for affine latencies.
+
+**Checks:** `lake build` of the challenge, the Lean lint, loading the JSON, `status`, `selftest`, `freeze check` and `audit affine_congestion` all pass. The audit does not list draft challenges.
+
+**Open choices for a human:**
+1. **Affine or linear latencies.** I followed the question and Hao and Michini and used affine latencies. Fokkema, Hoeksma and Uetz work with linear ones. The linear version implies the affine one, so the affine conjecture is no harder to prove and no easier to refute.
+2. **Both halves in `stmt`.** It includes the known upper bound, so that it states the equality the question asks about. A solver can get that half from the sealed `symmetricSumUpperBound`, since graphic games are symmetric. The open part is the lower half.
+3. **A companion bound challenge.** A bound for one fixed N, for example N = 5 with the published value 25/13, would let solvers record partial progress. It would need its own question in `questions.json`.
