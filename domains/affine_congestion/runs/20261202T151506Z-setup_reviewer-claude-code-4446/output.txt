@@ -1,0 +1,20 @@
+I approved the challenge `affine_congestion@k_uniform_symmetric` with no required changes. The review is in `domains/affine_congestion/challenges/k_uniform_symmetric_review_agent.md` and ends with `VERDICT: APPROVE`. I did not modify the unit's two files.
+
+**Statement.** `IsKUniformGame` says every player's strategies are exactly the sets of `k` facilities, which makes the game symmetric. `lower` and `upper` bound the worst pure price of anarchy of the sum cost over every number of players `N` and every `k`. Both sides use the sealed Setup's `sumExceeds`. Checks on the statement:
+- The class has valid games, so `upper` is not vacuous.
+- `sumExceeds` gets weaker as the bound decreases.
+- No game in the class has an optimum of cost 0 with an equilibrium of positive cost, so `lower` cannot be met trivially. The `k = 0` games are admitted but cannot help either side.
+
+**Baselines,** checked against de Jong, Kern, Steenhuisen and Uetz (WAOA 2017), which I read in full from the authors' copy:
+- **Lower:** the exact supremum of the paper's equation (12), about 1.3518848. I confirmed this value numerically, and it matches the paper's asymptotic upper bound. I also built one instance from Section 6 with 27 players and `k = 35`. It is an exact pure Nash equilibrium, and its ratio is exactly the formula's value, 415/307. Because the baseline is the exact supremum rather than the paper's five decimals, a solution cannot "raise" it just by re-proving the known construction.
+- **Upper:** 1.4131, which the paper states in its abstract and Section 7. It comes from a proof sketch, not a numbered theorem. Redoing the sketch gives 1.41305, consistent with the stated bound. Using 1.4131 instead of 28/13 makes solutions harder to reach.
+
+The citations of de Jong, Klimm and Uetz (SAGT 2016) are also right: Theorem 1 gives 28/13 and Theorem 2 gives 7 − 4√2. The page ranges and years of both papers match Crossref.
+
+**Checks run:** the challenge module builds with `lake build`; the Lean lint found nothing; the domain's selftest, `status` and `freeze check` all pass.
+
+**Two things I accepted rather than required:**
+- The question asks for the price of anarchy as a function of `N` and `k`. The challenge states only the worst case over all `N` and `k`, because every published bound is about that number. Improvements for a fixed `N` or `k` won't count.
+- A solution with an upper bound between 1.41305 and 1.4131 would only formalise the paper's own sketch. I suggested adding that to the `upperBaseline` docstring, but it is not required.
+
+I recorded these decisions in `notes/affine_congestion_k_uniform_symmetric_challenge_review_decisions.md`. My notes and the instance-checking script are in the run directory.
