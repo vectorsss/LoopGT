@@ -52,6 +52,23 @@
       },
       "sealed_at": "2026-12-02T14:59:42+00:00"
     },
+    "affine_congestion@k_uniform_symmetric": {
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/challenges/k_uniform_symmetric.json": "73e7a9584ff4a495a2bf82e27e834d9c28ada01142a4c4dd925acb5381ab1286",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/KUniformSymmetric.lean": "ed6e2ed2aebe5f16aaecbfb5373f07f492bbdc22bb46211a5efdda1776c0051c"
+      },
+      "kind": "challenge",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/affine_congestion/challenges/k_uniform_symmetric_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261202T151506Z-setup_reviewer-claude-code-4446",
+        "sha256": "ad29685aa962d12161ba7bcbf8cfeed2d5812d149d08204c7a002124b004970d"
+      },
+      "sealed_at": "2026-12-02T15:20:15+00:00"
+    },
     "affine_congestion@max_cost_sqrt_constant": {
       "domain": "affine_congestion",
       "files": {
