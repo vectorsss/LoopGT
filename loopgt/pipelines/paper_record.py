@@ -99,19 +99,29 @@ def load_state(root: pathlib.Path, branch: str, domain: str) -> State:
     Raises:
         PipelineError: If the file cannot be read or is another domain's.
     """
-    path = state_path(root, branch)
-    if not path.is_file():
+    state = read_state(root, branch)
+    if state is None:
         return State(branch, domain)
-    try:
-        data = json.loads(path.read_text(encoding='utf-8'))
-        state = State(**data)
-    except (OSError, ValueError, TypeError) as error:
-        raise pipeline.PipelineError(
-            f'cannot read {path.relative_to(root)}: {error}') from error
     if state.domain != domain:
         raise pipeline.PipelineError(
             f'{branch} is the paper of {state.domain}, not of {domain}')
     return state
+
+
+def read_state(root: pathlib.Path, branch: str) -> State | None:
+    """Reads a paper's state; None if it has none.
+
+    Raises:
+        PipelineError: If the file cannot be read.
+    """
+    path = state_path(root, branch)
+    if not path.is_file():
+        return None
+    try:
+        return State(**json.loads(path.read_text(encoding='utf-8')))
+    except (OSError, ValueError, TypeError) as error:
+        raise pipeline.PipelineError(
+            f'cannot read {path.relative_to(root)}: {error}') from error
 
 
 def save_state(root: pathlib.Path, state: State) -> None:
@@ -243,8 +253,7 @@ def _specification(root: pathlib.Path, state: State) -> list[str]:
          if level == seal.AGENT else '')
     ]
     if state.proved:
-        lines.append(f'*   Calibration: {len(state.proved)} target(s) of the '
-                     'Setup proved (`calibration.md`).')
+        lines.append(_calibration(root, state))
     listed = (open_questions(root, name) if
               (root / questions.path(name)).is_file() else [])
     for question in listed:
@@ -253,6 +262,29 @@ def _specification(root: pathlib.Path, state: State) -> list[str]:
                      (' (not sealed; its draft stays on a branch, below)'
                       if question in state.skipped else ''))
     return lines
+
+
+def _calibration(root: pathlib.Path, state: State) -> str:
+    """The line of the calibration: the results of the source that the Setup
+    states, apart from its other targets, such as its ``nonempty``."""
+    kinds = {
+        target.theorem: target.kind
+        for target in domains.load(root, state.domain).targets
+    }
+    calibration = [
+        theorem for theorem, kind in kinds.items()
+        if kind == domains.CALIBRATION
+    ]
+    proved = [theorem for theorem in calibration if theorem in state.proved]
+    line = (f'*   Calibration: {len(proved)} of the {len(calibration)} '
+            'results of its source that the Setup states are proved '
+            '(`calibration.md`).')
+    others = [
+        f'`{theorem.rsplit(".", 1)[-1]}` ({kinds.get(theorem) or "a target"})'
+        for theorem in state.proved
+        if kinds.get(theorem) != domains.CALIBRATION
+    ]
+    return line + (f' Also proved: {", ".join(others)}.' if others else '')
 
 
 def _candidate_lines(root: pathlib.Path, entry: dict) -> list[str]:
@@ -283,9 +315,45 @@ def _candidate_lines(root: pathlib.Path, entry: dict) -> list[str]:
     return lines
 
 
+def _reviews(root: pathlib.Path, state: State) -> list[str]:
+    """The reviews that only a person gives: of each unit at the review level
+    ``agent``, which a person raises to ``human`` (``docs/review_modes.md``,
+    "From ``agent`` to ``human``")."""
+    name = state.domain
+    needs = []
+    if seal.level(root, name) == seal.AGENT:
+        needs.append(
+            '*   The Setup is at review level `agent`: no person has compared '
+            'it with its source. Compare it, definition by definition and '
+            'target by target, using the checklist '
+            f'`{paths.DOMAINS_DIR}/{name}/{ledger.SETUP_REVIEW_NAME}` and '
+            f'the agent\'s review `{seal.review_file(seal.parse_unit(name))}`. '
+            'If nothing needs to change, freezing it raises it to `human`; '
+            'otherwise it is unsealed and corrected, and what relies on it '
+            'is audited again (`docs/review_modes.md`, "From `agent` to '
+            '`human`").')
+    listed = (open_questions(root, name) if
+              (root / questions.path(name)).is_file() else [])
+    sealed = [
+        question for question in listed
+        if seal.level(root, f'{name}@{question}') == seal.AGENT
+    ]
+    if sealed:
+        needs.append(
+            '*   Challenges at review level `agent`: ' +
+            ', '.join(f'`{question}`' for question in sealed) +
+            '. A person raises each to `human` by comparing its two files '
+            'with its question and the sources of its baselines, then '
+            'freezing them.')
+    return needs
+
+
 def _needs(root: pathlib.Path, state: State, stopped: str) -> list[str]:
     """The section on what needs a person."""
-    needs = [f'*   `{entry["branch"]}`: {entry["why"]}' for entry in state.left]
+    needs = _reviews(root, state)
+    needs += [
+        f'*   `{entry["branch"]}`: {entry["why"]}' for entry in state.left
+    ]
     for entry in state.candidates:
         for claim in entry['verdicts']:
             unread = research_outcome.read_record(
@@ -456,6 +524,77 @@ def build_record(root: pathlib.Path, repository: delivery.Repository,
     }
 
 
+@dataclasses.dataclass
+class _Cost:
+    """What runs cost: their number, the time of the runs a stage started,
+    and the tokens of all of them, by the agents' own counters."""
+    runs: int = 0
+    seconds: float = 0.0
+    tokens: dict[str, int] = dataclasses.field(default_factory=dict)
+
+    def add(self, record: Mapping[str, object], own: bool) -> None:
+        """Counts a run; its time only if the stage started it, since a run
+        that another run started ran within it."""
+        self.runs += 1
+        if own:
+            self.seconds += _seconds(record)
+        tokens = record.get('token_usage')
+        for name, count in (tokens.items() if isinstance(tokens, dict) else ()):
+            if isinstance(count, int) and not isinstance(count, bool):
+                self.tokens[name] = self.tokens.get(name, 0) + count
+
+    def row(self, name: str) -> str:
+        """The row of a table of costs."""
+        tokens = ', '.join(
+            f'{counter.removesuffix("_tokens").replace("_", " ")} {count:,}'
+            for counter, count in self.tokens.items()) or '-'
+        return (f'| {name} | {self.runs} | {_duration(self.seconds)} | '
+                f'{tokens} |')
+
+
+def _seconds(record: Mapping[str, object]) -> float:
+    """The time between a run's start and its end, 0 if either is unknown."""
+    try:
+        started = datetime.datetime.fromisoformat(str(record['started']))
+        finished = datetime.datetime.fromisoformat(str(record['finished']))
+        return max((finished - started).total_seconds(), 0.0)
+    except (KeyError, TypeError, ValueError):
+        return 0.0
+
+
+def _duration(seconds: float) -> str:
+    """A time in hours and minutes."""
+    minutes = round(seconds / 60)
+    if minutes < 60:
+        return f'{minutes} min'
+    return f'{minutes // 60} h {minutes % 60} min'
+
+
+def _cost(root: pathlib.Path, state: State) -> list[str]:
+    """The section on what the paper cost: per stage, its agent runs and the
+    runs they started, from their records in ``runs/``."""
+    total = _Cost()
+    rows = []
+    for line, run_ids in state.runs.items():
+        cost = _Cost()
+        for run_id in unit_runs.with_descendants(root, run_ids):
+            record = pipeline.read_record(root, run_id)
+            if record:
+                own = run_id in run_ids
+                cost.add(record, own)
+                total.add(record, own)
+        rows.append(cost.row(f'`{line}`'))
+    if not rows:
+        return ['No agent run.']
+    return [
+        '| Stage | Runs | Agent time | Tokens |', '|---|---|---|---|', *rows,
+        total.row('**All**'), '',
+        'Agent time adds up the runs that each stage started; a run that '
+        'another run started ran within it, and counts among the runs and '
+        'the tokens only. Tokens are summed by the agents\' own counters.'
+    ]
+
+
 def report(root: pathlib.Path,
            repository: delivery.Repository,
            state: State,
@@ -488,8 +627,6 @@ def report(root: pathlib.Path,
         '', 'The CI gate reads this pull request stage by stage '
         '(`docs/ci.md`, "Stages of a paper").', '', '## What it cost', ''
     ]
-    lines += [
-        f'*   {line}: {len(runs)} run(s)' for line, runs in state.runs.items()
-    ] or ['No agent run.']
+    lines += _cost(root, state)
     lines += ['', '## Needs a person', '', *_needs(root, state, stopped)]
     return '\n'.join(lines) + '\n'

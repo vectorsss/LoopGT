@@ -24,6 +24,7 @@ from loopgt.pipelines import interruption
 from loopgt.pipelines import paper
 from loopgt.pipelines import paper_record
 from loopgt.pipelines import pipeline
+from loopgt.pipelines import redelivery
 from loopgt.records import ledger
 from loopgt.records import paper_runs
 from ci.gate import maintainers
@@ -188,6 +189,8 @@ class WholePaperTest(PaperTestCase):
                  paper_record.GATE_MODULES), [])
         self.assertIn('## Is the specification right?', outcome.report)
         self.assertIn(f'`{CLAIM}`: APPROVE, graded INCREMENTAL', outcome.report)
+        self.assertIn(f'Challenges at review level `agent`: `{QUESTION}`',
+                      outcome.report.split('## Needs a person')[1])
         # The pipelines' branches recorded the paper as their home, and the
         # merge commits name the stages from the first column.
         message = self.git('log', '-1', '--format=%B', f'{outcome.branch}~1')
@@ -242,6 +245,42 @@ class WholePaperTest(PaperTestCase):
         # The next run goes on from there.
         outcome = self.run_paper(until=paper.SURVEY)
         self.assertIn('survey toy', outcome.merged)
+
+
+class ReportTest(PaperTestCase):
+    """The report of a paper, the description of its pull request."""
+
+    def test_what_it_cost_and_what_needs_a_person(self):
+        outcome = self.run_paper(until=paper.CALIBRATE)
+        report = outcome.report
+        self.assertIn('| Stage | Runs | Agent time | Tokens |', report)
+        # Every fake run reports 3 input and 4 output tokens.
+        self.assertRegex(
+            report, r'\| `setup toy` \| 2 \| \d+ min \| input 6, output 8 \|')
+        self.assertRegex(
+            report, r'\| \*\*All\*\* \| 3 \| \d+ min \| input 9, output 12 \|')
+        self.assertIn(
+            '*   Calibration: 1 of the 1 results of its source that the Setup '
+            'states are proved (`calibration.md`). Also proved: `nonempty` '
+            '(nonempty).', report)
+        needs = report.split('## Needs a person')[1]
+        self.assertIn('The Setup is at review level `agent`', needs)
+        self.assertIn('`domains/toy/setup_review.md`', needs)
+        self.assertNotIn('Nothing.', needs)
+
+    def test_times_in_hours_and_minutes(self):
+        state = paper_record.State('paper/toy-1', 'toy')
+        record = {
+            'started': '2026-12-02T06:13:01+00:00',
+            'finished': '2026-12-02T07:40:00+00:00'
+        }
+        cost = paper_record._Cost()  # pylint: disable=protected-access
+        cost.add(record, own=True)
+        cost.add({'token_usage': {'output_tokens': 1200}}, own=False)
+        self.assertEqual(cost.row('x'), '| x | 2 | 1 h 27 min | output 1,200 |')
+        self.assertEqual(
+            paper_record._cost(self.root, state),  # pylint: disable=protected-access
+            ['No agent run.'])
 
 
 class StopTest(PaperTestCase):
@@ -494,6 +533,56 @@ class DeliveryTest(PaperTestCase):
             self.run_paper(git_runner=self.remote,
                            deliver=delivery.PUSH,
                            until=paper.CALIBRATE)
+
+    def test_a_paper_redelivered_between_stages_goes_on(self):
+        first = self.run_paper(git_runner=self.remote,
+                               deliver=delivery.PUSH,
+                               until=paper.SETUP)
+        self.assertTrue(first.complete, first.stopped)
+        self.git('switch', '-q', 'main')
+        (self.root / 'other.txt').write_text('Merged elsewhere.\n')
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', 'Merge something else')
+        self.push('main')
+        redelivered = redelivery.redeliver(
+            self.root,
+            first.branch,
+            environ=fake_repo.ENVIRON,
+            build_runner=fake_repo.lean_from_proved_file,
+            git_runner=self.remote,
+            log=self.lines.append)
+        self.assertTrue(redelivered.rebased)
+        self.assertEqual(
+            paper_record.read_state(self.root, first.branch).pushed,
+            redelivered.head)
+        # The next stage takes the push for the command's own.
+        outcome = self.run_paper(git_runner=self.remote,
+                                 deliver=delivery.PUSH,
+                                 until=paper.CALIBRATE)
+        self.assertTrue(outcome.complete, outcome.stopped)
+        self.assertIn('calibrate toy', outcome.merged)
+        self.assertEqual(self.remote.head(outcome.branch),
+                         self.git('rev-parse', outcome.branch))
+
+    def test_a_paper_with_a_stage_in_progress_is_not_redelivered(self):
+        first = self.run_paper(git_runner=self.remote,
+                               deliver=delivery.PUSH,
+                               until=paper.SETUP)
+        state = paper_record.read_state(self.root, first.branch)
+        state.in_progress = {
+            'branch': 'agent/toy-calibration-1202-1000',
+            'stage': 'calibrate toy'
+        }
+        paper_record.save_state(self.root, state)
+        with self.assertRaisesRegex(delivery.DeliveryError,
+                                    'stage in progress'):
+            redelivery.redeliver(self.root,
+                                 first.branch,
+                                 environ=fake_repo.ENVIRON,
+                                 git_runner=self.remote,
+                                 log=self.lines.append)
+        self.assertEqual(self.remote.head(first.branch),
+                         self.git('rev-parse', first.branch))
 
     def test_main_that_moved_is_brought_in_at_the_end(self):
         first = self.run_paper(git_runner=self.remote,

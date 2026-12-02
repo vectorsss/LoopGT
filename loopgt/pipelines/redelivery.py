@@ -13,7 +13,9 @@ request opened by the bot must get its pushes from the bot (``delivery``,
     branch nor a paper's (``paper/``). With the bot, it also refuses if the
     branch's open pull request was opened by another identity
     (``delivery.check_author``), and it refuses a paper's branch, whose pull
-    request is the owner's.
+    request is the owner's. It refuses a paper's branch with a stage in
+    progress (``paper_record.State.in_progress``), whose own branch starts at
+    the paper's present commit and would not fit the rebased one.
 2.  It fetches ``main`` and the branch from ``origin``. A branch that is
     only behind ``origin/<branch>`` is fast-forwarded to it. Otherwise the
     branch must have every commit of ``origin/<branch>``, compared by
@@ -39,6 +41,9 @@ request opened by the bot must get its pushes from the bot (``delivery``,
     because that would mean a second build.
 5.  It pushes with ``--force-with-lease`` against the commit it fetched in
     step 2, so a push that someone made since then is never overwritten.
+    For a paper's branch it records the commit it pushed in the paper's
+    state, so that ``auto-paper`` goes on from it rather than taking the
+    push for someone else's.
 
 With ``bot`` every git and gh command runs as the bot, the rebase too, so
 the rewritten commits name the bot as committer. git's credential helper
@@ -61,6 +66,7 @@ from loopgt.core import paths
 from loopgt.launcher import run_record
 from loopgt.launcher import runner
 from loopgt.pipelines import delivery
+from loopgt.pipelines import paper_record
 from loopgt.pipelines import pipeline
 from loopgt.records import ledger
 
@@ -491,6 +497,26 @@ def _push(repository: delivery.Repository, remote: str | None,
     return head
 
 
+def _check_paper(root: pathlib.Path, branch: str) -> None:
+    """Refuses a paper's branch with a stage in progress (step 1)."""
+    state = (paper_record.read_state(root, branch)
+             if branch.startswith(delivery.PAPER_PREFIX) else None)
+    if state is not None and state.in_progress:
+        raise delivery.DeliveryError(
+            f'{branch} has a stage in progress on '
+            f'{state.in_progress.get("branch")}, which starts at the paper\'s '
+            'present commit: finish it with auto-paper first, then redeliver')
+
+
+def _note_push(root: pathlib.Path, branch: str, head: str) -> None:
+    """Records the commit pushed in a paper's state (step 5)."""
+    state = (paper_record.read_state(root, branch)
+             if branch.startswith(delivery.PAPER_PREFIX) else None)
+    if state is not None:
+        state.pushed = head
+        paper_record.save_state(root, state)
+
+
 def redeliver(root: pathlib.Path,
               branch: str | None = None,
               bot: bool = False,
@@ -516,12 +542,14 @@ def redeliver(root: pathlib.Path,
 
     Raises:
         PipelineError: If this is an agent run or another run is in
-            progress, the frozen files fail their checks, or the audit
-            fails or does not run. After a rebase, the branch stays
-            rebased locally and nothing is pushed.
+            progress, the frozen files fail their checks, the audit
+            fails or does not run, or a paper's state cannot be read.
+            After a rebase, the branch stays rebased locally and nothing is
+            pushed.
         delivery.DeliveryError: If the work tree is not clean, the branch is
             neither an agent branch nor a paper's (with the bot, not a
-            paper's), lacks commits of ``origin/<branch>``, the
+            paper's), is a paper's with a stage in progress, lacks commits
+            of ``origin/<branch>``, the
             rebase stops on a conflict, the pull request was opened by
             another identity, or a git or gh command fails, the push
             included.
@@ -534,6 +562,7 @@ def redeliver(root: pathlib.Path,
         raise delivery.DeliveryError(
             f'{branch} is the branch of a paper, whose pull request is the '
             'owner\'s: redeliver it without --bot')
+    _check_paper(root, branch)
     identity = runner.load_bot(root, environ).login if bot else None
     with _acting(root, environ, bot,
                  delivery.Repository(root, git_runner)) as repository:
@@ -547,6 +576,7 @@ def redeliver(root: pathlib.Path,
         audits = _check(root, repository, rebased, build_runner, log)
         head = _push(repository, remote, identity, log)
         base = repository.git('rev-parse', UPSTREAM)
+    _note_push(root, branch, head)
     return Redelivered(
         branch=branch,
         identity=identity,
