@@ -14,7 +14,10 @@ congestion games*, STOC 2005 ([CK05]). Entries come from
     stated for linear latencies `f_e(k) = a_e k + b_e` with `a_e, b_e ≥ 0`;
     the proofs are written for `f_e(k) = k`, and the text says that they
     extend to the general case. The extensions are re-derived in both Setup
-    reviews.
+    reviews and proved in Lean with `a_e` and `b_e` kept. For Theorem 5 the
+    extension holds with the same number of players `N`, without the paper's
+    device of adding players, and the Cauchy-Schwarz step can be replaced by
+    `2 s t ≤ s² + t²` with `s = √(5N/2)`.
 *   **Lean target**: `sumUpperBound`, `symmetricSumUpperBound`,
     `maxUpperBound`, `symmetricMaxUpperBound`.
 
@@ -25,6 +28,17 @@ congestion games*, STOC 2005 ([CK05]). Entries come from
     `Ω(√N)` for the number of players `N`; the construction has
     `N = k^2 - k + 1` players and ratio `k`.
 *   **Lean target**: `maxLowerBound`.
+
+## Lower-bound constructions with weights
+
+*   **Where**: the proofs of Theorems 4, 6 and 8.
+*   **Found**: a statement that holds more generally. The constructions use
+    `α_1` and `α_2` copies of a facility with `f(k) = k`, and in Theorem 6
+    private strategies of `k` such facilities; with the affine latencies of
+    Section 2 one facility of slope `α_1`, `α_2` or `k` does the same, and
+    the ratios are attained exactly.
+*   **Lean target**: `symmetricSumLowerBound`, `maxLowerBound`,
+    `symmetricMaxLowerBound`.
 
 ## Theorem 8 holds for `N ≥ 3`
 

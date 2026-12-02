@@ -219,3 +219,39 @@ maximum social cost is at most `5/2`. The `Witness` conjunct is
     `Game.maxCost_le_of_isSymmetric` (`Max(A) ≤ 5/2 Max(P)`).
 *   **Hypotheses found unused.** `Valid.strategies_nonempty`; the part
     `IsProfile A` of `IsPureNash A`. `P` need not minimise `Max`.
+
+## `symmetricMaxLowerBound` (calibration)
+
+`Stmt_symmetricMaxLowerBound` restates [CK05], Theorem 8, for every number of
+players `N ≥ 3`: every value below `(5N + 1)/(2N + 2)` is exceeded by a valid
+symmetric game with `N` players.
+
+*   **Proof idea.** The construction of [CK05], written with weights instead
+    of copies of facilities. Write `N = n + 1`; player `1` is apart, and the
+    other `n` players play the construction of Theorem 4 on the facilities
+    `(j, a, b)`, where `j` ranges over all `N` players and `a`, `b` over the
+    other `n`: slope `α = (n - 1)(n + 6)` on the diagonal `a = b` (the paper's
+    `α_1 = (N - 2)(N + 5)`), slope `γ = n - 2` elsewhere (the two triples of a
+    pair carry the paper's `α_2 = 2(N - 3)`; for `N = 3` they are free). A
+    private facility with slope `β = n (n - 1)(5n + 6)` forms the strategy
+    `B`. The common strategies are every `P_j = {(j, a, b)}`, every
+    `A_i = {(j, a, b) : a = i or b = i}` and `B`. At the equilibrium player
+    `1` uses `B` and pays `β`, and every other player `i` uses `A_i` and pays
+    `(n + 1)(α + 4(n - 1)γ)`; at the optimum every player pays
+    `n (α + (n - 1)γ) = n (n - 1)(2n + 4)`, so the ratio is
+    `(5n + 6)/(2n + 4) = (5N + 1)/(2N + 2)`. The switches to some `P_j` cost
+    exactly the current cost, for player `1` (this fixes `β`) and for the
+    others (this is the paper's condition
+    `(N - 3) α_1 = (N - 2)(N + 5)/2 · α_2`). The other switches cost more:
+    player `1` to `A_i` pays `8 n (n + 1)(n - 1) ≥ β`; player `i` to `B` pays
+    `2β`; player `i` to `A_k` pays at least `c_k(A) = c_i(A)`.
+*   **Helper lemmas.** In `Lemmas/Model.lean`: the transfer lemmas (see
+    `sumLowerBound` and `maxLowerBound`), `Model.isSymmetric_toGame`, and the
+    sums `sum_ite_eq_row`, `sum_ite_eq_col`, `sum_cross` and `sum_ite_or_eq`
+    (the number of `x` equal to `a` or `b`). In
+    `Lemmas/SymMaxLowerBound.lean`: the game `SymMaxLowerBound.model n`, its
+    loads, the costs `cost_eqProfile_some`, `cost_eqProfile_none`,
+    `cost_optStrat`, the four deviation costs `cost_deviate_*`,
+    `SymMaxLowerBound.isNash` and `SymMaxLowerBound.maxExceeds_of_lt`.
+*   **Hypotheses found unused.** None. `N ≥ 3` makes the slope `γ = N - 3`
+    nonnegative and the optimal cost `n (n - 1)(2n + 4)` positive.

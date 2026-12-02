@@ -5,6 +5,7 @@ public import LoopGT.Domains.AffineCongestion.Lemmas.UpperBounds
 public import LoopGT.Domains.AffineCongestion.Lemmas.SumLowerBound
 public import LoopGT.Domains.AffineCongestion.Lemmas.SymSumLowerBound
 public import LoopGT.Domains.AffineCongestion.Lemmas.MaxLowerBound
+public import LoopGT.Domains.AffineCongestion.Lemmas.SymMaxLowerBound
 
 /-!
 # Domain `affine_congestion`: proofs
@@ -93,6 +94,11 @@ theorem symmetricMaxUpperBound : Stmt_symmetricMaxUpperBound := by
   linarith
 
 theorem symmetricMaxLowerBound : Stmt_symmetricMaxLowerBound := by
-  sorry
+  intro N hN b hb
+  obtain ⟨n, rfl⟩ : ∃ n, N = n + 1 := ⟨N - 1, by omega⟩
+  let e : SymMaxLowerBound.Player n ≃ Fin (n + 1) := Fintype.equivFinOfCardEq (by simp)
+  push_cast at hb
+  exact ⟨_, SymMaxLowerBound.valid (by omega) e, ⟨SymMaxLowerBound.isSymmetric e, rfl⟩,
+    SymMaxLowerBound.maxExceeds_of_lt (by omega) e hb⟩
 
 end LoopGT.AffineCongestion

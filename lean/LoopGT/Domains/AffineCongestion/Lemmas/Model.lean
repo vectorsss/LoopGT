@@ -206,4 +206,17 @@ theorem sum_cross {N : ℕ} (i : Fin N) (w : Fin N → Fin N → ℝ) :
   simp_rw [ite_and]
   simp
 
+/-- The number of `x` equal to `a` or to `b`. -/
+theorem sum_ite_or_eq {N : ℕ} (a b : Fin N) :
+    ∑ x : Fin N, (if a = x ∨ b = x then (1 : ℝ) else 0) = if a = b then 1 else 2 := by
+  by_cases hab : a = b
+  · subst hab
+    simp
+  · have h : ∀ x : Fin N, (if a = x ∨ b = x then (1 : ℝ) else 0) =
+        (if a = x then 1 else 0) + (if b = x then 1 else 0) := fun x => by
+      by_cases h1 : a = x <;> by_cases h2 : b = x <;> simp_all
+    simp_rw [h, Finset.sum_add_distrib, Finset.sum_ite_eq]
+    simp [hab]
+    norm_num
+
 end LoopGT.AffineCongestion
