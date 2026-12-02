@@ -1,0 +1,32 @@
+The review is written and the verdict is **REVISE**, for one small docstring error. The statement itself is faithful to the question.
+
+**Statement.** For every N ≥ 5, `stmt` says two things about valid games with exactly N players whose facilities are all the edges of a (multi)graph and whose strategies are exactly its spanning trees:
+- no such game has a price of anarchy above (5N−2)/(2N+1) (`NeverExceeds`), and
+- every value below it is exceeded by some such game (`ExceedsInLimit`).
+
+Stating the equality in the limit is correct: Fokkema, Hoeksma and Uetz (Theorem 4) prove that no finite graph attains the value exactly. The quantifiers are in the right order, and the latencies are affine as the question says. The statement can't be met or refuted trivially. The second half also guarantees that a valid game exists, so the first half isn't vacuous. The module builds, and `freeze check` passes.
+
+**Sources.** I read the Fokkema–Hoeksma–Uetz paper (SAGT 2024) in full from the open copy the file names; Springer's own page needs a login. I also read Sections 1 and 6 of Hao–Michini (TEAC 2026) and checked Christodoulou–Koutsoupias (STOC 2005) Theorems 3 and 4. Every quotation in the docstring matches what I read. Crossref confirms both DOIs, the volume and the pages.
+
+**Required change (wording).** The docstring says FHU's best bound for N ≥ 5, 5N/(2N+3), is below (5N−2)/(2N+1) "for every N ≥ 1". At N = 1 both equal 1. The gap is 6(N−1) after clearing denominators, so it should read "N ≥ 2". This is the only thing blocking approval. I counted a false sentence as required rather than a suggestion; that call is recorded in `notes/`.
+
+**Suggestions (not required):**
+- The docstring's sentence on what `¬ stmt` means is exact only given Christodoulou–Koutsoupias Theorem 3; it should say so.
+- It could state that the affine and linear versions of the conjecture are equivalent.
+
+The open choices (multigraphs and loops allowed, the equality in the limit, both halves in `stmt`, kind `conjecture`) are listed in the review. Nothing is left for a human.
+
+I modified no file of the unit and sealed nothing.
+
+Files are in the repository root:
+- `domains/affine_congestion/challenges/graphic_matroid_symmetric_n_players_review_agent.md`
+- `notes/affine_congestion_graphic_matroid_symmetric_n_players_challenge_review_decisions.md`
+- `runs/20261202T144918Z-setup_reviewer-claude-code-d248/notes_question.md`
+
+Sources:
+- [Price of Anarchy for Graphic Matroid Congestion Games (Springer)](https://link.springer.com/chapter/10.1007/978-3-031-71033-9_21)
+- [Open copy, ris.utwente.nl](https://ris.utwente.nl/ws/files/461199951/978-3-031-71033-9_21.pdf)
+- [Price of Anarchy in Paving Matroid Congestion Games (DOI)](https://doi.org/10.1145/3787968)
+- [TEAC manuscript, optimization-online](https://optimization-online.org/wp-content/uploads/2023/11/TEAC_Matroid.pdf)
+- [Ruben Hoeksma, University of Twente](https://research.utwente.nl/en/persons/ruben-pieter-hoeksma/)
+- [dblp: Ruben Hoeksma](https://dblp.org/pid/78/11131.html)

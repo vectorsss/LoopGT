@@ -1,0 +1,13 @@
+I fixed the one required change in the challenge's Lean file. The file builds, `freeze check` reports the frozen files unchanged, and `selftest affine_congestion` passes. Nothing is committed.
+
+**Required change 1 (range of N):** the module docstring said that 5N/(2N + 3) is below (5N − 2)/(2N + 1) "for every `N ≥ 1`", but the two are equal at N = 1. It now says "for every `N ≥ 2`", states the identity (5N − 2)(2N + 3) − 5N(2N + 1) = 6(N − 1), and notes the equality at N = 1. That range matches [FHU24], Lemma 5 ("for any N ≥ 2").
+
+**Suggestions:**
+- **Suggestion 1, taken.** It only changes the docstring. The sentence now begins "Given [CK05], Theorem 3, `¬ stmt` says that for some `N ≥ 5` some value below `(5N - 2) / (2N + 1)` is an upper bound on `PoA_graphic(N)`." Without that opening it wasn't strictly accurate.
+- **Suggestion 2, not taken.** It is optional, and the docstring already says that [CK05]'s upper bound holds for affine latencies and that [FHU24]'s linear instances belong to the class.
+
+**Unchanged:** the definitions, `stmt` and the JSON file (kind `conjecture`, no sides) are as before. These decisions are written down in `notes/graphic_matroid_symmetric_n_players_revision.md`.
+
+**What a human must decide:** nothing new. The open choices the reviewer listed still stand: multigraphs and loops are allowed, the equality is stated as a limit rather than an attained maximum, and the known upper bound is included in `stmt`.
+
+Line 84 of the docstring is 103 characters, over the 100-character limit. It was already like that, and I left it because the review didn't ask for it; the build doesn't complain about it.
