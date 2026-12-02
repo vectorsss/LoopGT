@@ -1,0 +1,29 @@
+I rewrote `domains/affine_congestion/frontier.md` and committed it as `f012bd5`. That commit holds only this file. The work tree is clean and `freeze check` passes. `questions.json` was left alone because it doesn't exist yet, so there was nothing to retire; the pipeline numbers the new ids. No claim was developed and no Reviewer was started.
+
+**What I started from.** `paper/affine-congestion-1202-1340` is the same commit as `main`. This domain has no results, no earlier `frontier.md`, and no literature or no-claim notes. So the file rests on the paper itself (CK05), `findings.md`, the calibration proofs and new literature searches.
+
+**The seven open questions:**
+
+| Id | Question | Best known bounds |
+|---|---|---|
+| `max_cost_sqrt_constant` | Exact constant in the Θ(√N) price of anarchy for maximum cost | lower about √N (CK05 Thm 6); upper 1 + √(5N/2) (CK05 Thm 5) |
+| `max_cost_symmetric_n_players` | Maximum cost, symmetric games, exactly N players | lower (5N+1)/(2N+2) for N ≥ 3; upper 5/2 (CK05 Thms 7, 8) |
+| `max_cost_strategy_size` | CK05's own open question: maximum cost as a function of how many facilities a strategy has | only the two extremes are known |
+| `affine_series_parallel_symmetric` | Symmetric games on series-parallel networks | lower 27/19 − ε, upper 2 (Hao–Michini, Math. Program. 2024) |
+| `graphic_matroid_symmetric_n_players` | Symmetric spanning-tree games, N ≥ 5 | lower 5N/(2N+3) (from Fokkema–Hoeksma–Uetz, SAGT 2024); upper (5N−2)/(2N+1) |
+| `paving_matroid_symmetric` | Symmetric paving-matroid games | lower 13/9, upper 17/7 (Hao–Michini, TEAC 2026) |
+| `k_uniform_symmetric` | Symmetric games where every strategy is any k facilities | about 1.35188 as N grows, at most about 1.4131 (de Jong et al., WAOA 2017) |
+
+**How reliable the citations are:**
+- **Read in full:** CK05, the 2021 preprint of Hao–Michini (Math. Program.), the journal manuscript of Hao–Michini's paving-matroid paper and Fokkema et al. The 5N/(2N+3) lower bound is my own reading of the proof of Fokkema et al.'s Theorem 6. I checked it against the four values the paper lists for N = 5 to 8.
+- **Not read:** Correa et al. (2019), both de Jong papers, Fotakis (2008) and Gairing et al. (2004). I couldn't get their text, so the file marks them "(not read)" and names the paper that quotes them. I checked their publication details and DOIs on Crossref.
+- **Unchecked detail:** the k-uniform constants and theorem numbers come only from other papers quoting them.
+- **Weaker footing:** the first two maximum-cost questions are gaps between CK05's own bounds. They count as open only because my searches found no follow-up that closes them.
+
+**Left out on purpose:**
+- The two-player sum value, 2, because Fokkema et al. cite it as known.
+- Questions that are already settled, such as 4/3 for symmetric singleton games.
+- An undated TU Delft student paper on series-parallel networks, which has no venue.
+- "Proposals" says none, because no candidate exists yet. Each question's "Beyond the Setup" names the definitions a claim would need: networks, spanning trees or matroids.
+
+**Review level:** the file is written by agents and nobody reviews it, as its first line says. My working notes and leads for the next survey are in `notes/survey_affine_congestion.md`, which is not committed.
