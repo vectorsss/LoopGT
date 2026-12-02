@@ -4,6 +4,7 @@ public import LoopGT.Domains.AffineCongestion.Statements
 public import LoopGT.Domains.AffineCongestion.Lemmas.UpperBounds
 public import LoopGT.Domains.AffineCongestion.Lemmas.SumLowerBound
 public import LoopGT.Domains.AffineCongestion.Lemmas.SymSumLowerBound
+public import LoopGT.Domains.AffineCongestion.Lemmas.MaxLowerBound
 
 /-!
 # Domain `affine_congestion`: proofs
@@ -80,7 +81,10 @@ theorem maxUpperBound : Stmt_maxUpperBound := by
   linarith
 
 theorem maxLowerBound : Stmt_maxLowerBound := by
-  sorry
+  intro k hk b hb
+  let e := Fintype.equivFinOfCardEq (MaxLowerBound.card_players (k := k))
+  exact ⟨(MaxLowerBound.model k).toGame e, MaxLowerBound.valid e, rfl,
+    MaxLowerBound.maxExceeds_of_lt (by omega) e hb⟩
 
 theorem symmetricMaxUpperBound : Stmt_symmetricMaxUpperBound := by
   sorry

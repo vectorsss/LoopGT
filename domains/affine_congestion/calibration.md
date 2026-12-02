@@ -165,3 +165,33 @@ players `N ≥ 1`; the proof takes `C = 1 + √(5/2)`. The `Witness` conjunct is
     `Game.maxCost_le_of_isPureNash` (`Max(A) ≤ (1 + √(5N/2)) Max(P)`).
 *   **Hypotheses found unused.** `Valid.strategies_nonempty`; the part
     `IsProfile A` of `IsPureNash A`. `P` need not minimise `Max`.
+
+## `maxLowerBound` (calibration)
+
+`Stmt_maxLowerBound` restates [CK05], Theorem 6, along the family of its
+proof: for every `k ≥ 2`, every value below `k` is exceeded by a valid game
+with `k^2 - k + 1` players, so the pure price of anarchy of the maximum social
+cost is `Ω(√N)`.
+
+*   **Proof idea.** The construction of [CK05]. Player `1` has a single
+    strategy, `k` facilities with `f(n) = n`. Each of them is shared at the
+    equilibrium by `k - 1` further players, `k (k - 1)` in all, and each of
+    these may instead use a private strategy that costs `k`. In [CK05] the
+    private strategy is `k` facilities with `f(n) = n`; the proof uses one
+    facility with `f(n) = k n` instead, which costs the same to its only
+    user. At the equilibrium `A` player `1` pays `k · k` and every other
+    player `k`, which is also what its private strategy would cost, so `A` is
+    a pure Nash equilibrium; at `P` every player pays `k`. So
+    `Max(A) ≥ k² = k Max(P)`. The players are indexed by
+    `Option (Fin k × Fin (k - 1))`, which has `k^2 - k + 1` elements.
+*   **Helper lemmas.** In `Lemmas/Model.lean`: the transfer lemmas (see
+    `sumLowerBound`) and `Model.maxCost_lift`. In
+    `Lemmas/MaxLowerBound.lean`: the game `MaxLowerBound.model k`, its loads
+    `load_eqProfile` and `load_optProfile`, the costs
+    `cost_eqProfile_none`, `cost_eqProfile_some` and `cost_optProfile`,
+    `MaxLowerBound.isNash`, `MaxLowerBound.card_players` and
+    `MaxLowerBound.maxExceeds_of_lt`. Mathlib's `le_ciSup` and `ciSup_const`
+    evaluate the maxima.
+*   **Hypotheses found unused.** `2 ≤ k` is used only as `1 ≤ k`: the
+    construction also works for `k = 1`, a one-player game with ratio `1`,
+    which the statement leaves out.
