@@ -1,0 +1,44 @@
+{
+  "max_cost_sqrt_constant": {
+    "number": 1,
+    "title": "Leading constant of the maximum-cost price of anarchy",
+    "listed": "2026-12-02",
+    "status": "open"
+  },
+  "max_cost_symmetric_n_players": {
+    "number": 2,
+    "title": "Maximum-cost price of anarchy of symmetric games with $N$ players",
+    "listed": "2026-12-02",
+    "status": "open"
+  },
+  "max_cost_strategy_size": {
+    "number": 3,
+    "title": "Maximum-cost price of anarchy and the size of the strategies",
+    "listed": "2026-12-02",
+    "status": "open"
+  },
+  "affine_series_parallel_symmetric": {
+    "number": 4,
+    "title": "Symmetric network games on series-parallel networks",
+    "listed": "2026-12-02",
+    "status": "open"
+  },
+  "graphic_matroid_symmetric_n_players": {
+    "number": 5,
+    "title": "Symmetric graphic matroid games with $N \\ge 5$ players",
+    "listed": "2026-12-02",
+    "status": "open"
+  },
+  "paving_matroid_symmetric": {
+    "number": 6,
+    "title": "Symmetric paving matroid games",
+    "listed": "2026-12-02",
+    "status": "open"
+  },
+  "k_uniform_symmetric": {
+    "number": 7,
+    "title": "Symmetric $k$-uniform games",
+    "listed": "2026-12-02",
+    "status": "open"
+  }
+}
