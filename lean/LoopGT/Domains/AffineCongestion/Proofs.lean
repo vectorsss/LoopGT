@@ -2,6 +2,7 @@ module
 
 public import LoopGT.Domains.AffineCongestion.Statements
 public import LoopGT.Domains.AffineCongestion.Lemmas.UpperBounds
+public import LoopGT.Domains.AffineCongestion.Lemmas.SumLowerBound
 
 /-!
 # Domain `affine_congestion`: proofs
@@ -41,7 +42,10 @@ theorem sumUpperBound : Stmt_sumUpperBound := by
   linarith
 
 theorem sumLowerBound : Stmt_sumLowerBound := by
-  sorry
+  intro N hN b hb
+  let e := Fintype.equivFinOfCardEq (SumLowerBound.card_players hN)
+  exact ⟨(SumLowerBound.model N).toGame e, SumLowerBound.valid e, rfl,
+    SumLowerBound.sumExceeds_of_lt e hb⟩
 
 theorem symmetricSumUpperBound : Stmt_symmetricSumUpperBound := by
   sorry

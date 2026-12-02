@@ -51,3 +51,32 @@ a valid game satisfy `Sum(A) ≤ 5/2 Sum(P)`; the `Witness` conjunct is
     `Valid.strategies_nonempty`; the part `IsProfile A` of `IsPureNash A`
     (only the no-deviation inequalities are used). `P` need not be optimal:
     the bound holds against every pure strategy profile.
+
+## `sumLowerBound` (calibration)
+
+`Stmt_sumLowerBound` restates [CK05], Theorem 2: for every number of players
+`N ≥ 3`, every value below `5/2` is exceeded by a valid game with `N` players,
+so the pure price of anarchy of the sum social cost is `5/2`.
+
+*   **Proof idea.** The game of [CK05] for three players: facilities
+    `h_0, h_1, h_2, g_0, g_1, g_2` with `f(k) = k`, and player `i` chooses
+    between `P_i = {h_i, g_i}` and `A_i = {g_{i+1}, h_{i-1}, h_{i+1}}`. At `A`
+    each `h` carries two players and each `g` one, so every player pays `5`;
+    at `P` every player pays `2`; a switch from `A_i` to `P_i` also costs
+    `3 + 2 = 5`, so `A` is a pure Nash equilibrium with `Sum(A) = 15` and
+    `Sum(P) = 6`. For `N > 3` the proof does not use the paper's cyclic game
+    on `N` players: it adds `N - 3` players whose only strategy is `∅`. They
+    load no facility and pay `0` at every profile, so the equilibrium and both
+    sums are unchanged. The loads and costs of the three-player game are
+    computed by `fin_cases` and `simp`.
+*   **Helper lemmas.** In `Lemmas/Model.lean`: `Model`, a congestion game over
+    arbitrary finite types of players and facilities, its `Game`
+    `Model.toGame` through an equivalence of the players with `Fin N`, and
+    the transfer lemmas `Model.isPureNash_lift`, `Model.isProfile_lift`,
+    `Model.sumCost_lift`, `Model.valid_toGame`; `Model.load_eq_sum` and
+    `Model.cost_update` (the cost after a unilateral deviation). In
+    `Lemmas/SumLowerBound.lean`: the game `SumLowerBound.model N` on the
+    players `Fin 3 ⊕ Fin (N - 3)`, its loads and costs, `SumLowerBound.isNash`
+    and `SumLowerBound.sumExceeds_of_lt`.
+*   **Hypotheses found unused.** None. `N ≥ 3` is used to count the players,
+    `3 + (N - 3) = N`.
