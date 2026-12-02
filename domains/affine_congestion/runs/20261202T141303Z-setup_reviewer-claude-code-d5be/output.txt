@@ -1,0 +1,24 @@
+I approved the challenge `affine_congestion@max_cost_symmetric_n_players`. The review is in `domains/affine_congestion/challenges/max_cost_symmetric_n_players_review_agent.md`. It has no required changes and ends with `VERDICT: APPROVE`.
+
+**What the challenge asks.** It measures progress by a single number `c` in the bound `(5N + c)/(2N + 2)`, for every number of players N ≥ 3:
+- **Lower side:** a solution shows `c > 1`, meaning the price of anarchy is at least `(5N + c)/(2N + 2)` for every N ≥ 3.
+- **Upper side:** a solution shows `c < 5`, meaning the price of anarchy is at most `(5N + c)/(2N + 2)` for every N ≥ 3.
+
+**Baselines.** Both match the source, Christodoulou and Koutsoupias (STOC 2005):
+- **Upper, `c = 5`:** this is the 5/2 bound of Theorem 7 (p. 71), which holds for every N. I checked that its proof still works with affine latencies.
+- **Lower, `c = 1`:** this is Theorem 8 (p. 71). I re-derived its construction: the ratio comes out at `(5N+1)/(2N+2)`, and the construction works exactly when N ≥ 3.
+
+**Other checks:**
+- **Monotonicity:** the "game exceeds the bound" relation gets weaker as `c` decreases, as the Core requires.
+- **No trivial solutions:** the upper side cannot hold vacuously, because valid symmetric 3-player games exist. The lower side cannot be won for free, because a game where some profile costs 0 cannot have a costly equilibrium.
+- **Imports:** the file imports only the Setup.
+- **Build:** the challenge module builds.
+- **Authors' version:** I downloaded the PDF from the authors' site. The docstring's claims about it are correct: its theorem numbering, the "exact price of anarchy is (5N+1)/(2N+2)" remark, and its Theorem 3 covering both social costs.
+
+**Suggestions (not required):**
+1. One docstring sentence, "both `lower c` and `upper c` hold exactly when…", is only exact for 1 < c < 5 and should say so.
+2. Some progress can't be recorded in this form: an exact value at a single N (say N = 3), or a bound that is better only for large N. Counting those would need separate challenges.
+
+**Open choices the review records:** the single-`c` form of the answer, and leaving out N = 1 and N = 2 on both sides. N = 1 is already settled (ratio 1), and the source gives no maximum-cost value for N = 2.
+
+I didn't modify any file of the unit, and `freeze check` passes. I recorded the reasoning in `notes/affine_congestion_max_cost_symmetric_n_players_challenge_review_decisions.md` and in two notes files in the run directory.
