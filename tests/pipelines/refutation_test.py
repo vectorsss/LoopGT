@@ -36,6 +36,8 @@ class RefuterTest(fake_research.ReviewTestCase):
         self.assertIn('Do not change that file', agent.reviews[0])
         record = pipeline.read_record(self.root,
                                       fake_research.refuter_run(self.root))
+        self.assertEqual(outcome.refutation_run,
+                         fake_research.refuter_run(self.root))
         self.assertEqual(record['role'], claim_review.REFUTER_ROLE)
         self.assertEqual(record['base_commit'], outcome.commits[0])
         self.assertTrue(record['headless'])

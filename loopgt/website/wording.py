@@ -531,6 +531,38 @@ RUNS_OF_MODEL = (
     'operator\'s own configuration of the agent could reach the run.')
 RUN_COLUMNS = ('Run', 'Agent', 'Model', 'Effort', 'Not kept out', 'Started',
                'Tokens', 'Outcome')
+# The published files of a run (loopgt.records.run_files), as its row links
+# them.
+RUN_FILES = {
+    'prompt.md': 'prompt',
+    'output.txt': 'final message',
+    'run.json': 'record',
+}
+
+# The records of the papers that auto-paper built on a model
+# (loopgt.records.paper_runs).
+MODEL_PAPERS = 'Built by auto-paper'
+MODEL_PAPERS_NOTE = (
+    'Each run of auto-paper on this model, from its record in paper_runs/: '
+    'the stages it merged, the agent runs of every stage, also of those it '
+    'did not merge, and what it left aside and why, with the claim and the '
+    'review on each branch that was not merged.')
+PAPER_SOURCE = 'Source'
+PAPER_ASIDE = 'Left aside'
+PAPER_NOT_MERGED = 'Not merged'
+PAPER_CLAIM = 'The claim'
+PAPER_REVIEW = 'The review'
+PAPER_LESSON = 'The lesson for negative_examples.md'
+PAPER_NO_CLAIM = 'Why the round found no claim'
+PAPER_QUESTIONS = 'Questions whose challenge was not sealed'
+
+
+def paper_facts(merged: int, stages: int, runs: int) -> str:
+    """Returns what a paper's record says of its stages and runs."""
+    return (f'{merged} of {text.count(stages, "stage")} merged, '
+            f'{text.count(runs, "agent run")}')
+
+
 RUN_NOT_RECORDED = 'not recorded'
 RUN_ROLES = {
     'researcher': 'Researcher',

@@ -486,7 +486,9 @@ def git_runner(argv, cwd, env=None):
 
 def init_git(root: pathlib.Path) -> None:
     """Makes the repository a git work tree with one commit on main."""
-    (root / '.gitignore').write_text('runs/\nnotes/\n')
+    # As the repository's: runs/ at the root only, so that the published
+    # files of runs in results/<id>/runs/ are not ignored.
+    (root / '.gitignore').write_text('/runs/\nnotes/\n')
     git(root, 'init', '-q', '-b', 'main')
     git(root, 'add', '-A')
     git(root, 'commit', '-q', '-m', 'base')

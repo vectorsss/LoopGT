@@ -251,12 +251,20 @@ class RoundTest(fake_research.ReviewTestCase):
             self.git('log', '-1', '--format=%b'),
             f'Round 1 of {_CLAIM} ended with APPROVE, graded INCREMENTAL, in '
             f'the review run {outcome.review_run}.')
+        changed = self.git('diff', '--name-only', 'HEAD^', 'HEAD').splitlines()
+        self.assertEqual([name for name in changed if '/runs/' not in name], [
+            f'{_RESULT}/{name}'
+            for name in ('result.json', 'review.md', 'review_literature.md',
+                         'review_refutation.md', 'runs.json', 'summary.md')
+        ])
+        # The published files of the Researcher's, the refuter's and the
+        # Reviewer's runs.
         self.assertEqual(
-            self.git('diff', '--name-only', 'HEAD^', 'HEAD').splitlines(), [
-                f'{_RESULT}/{name}'
-                for name in ('result.json', 'review.md', 'review_literature.md',
-                             'review_refutation.md', 'runs.json', 'summary.md')
-            ])
+            sorted({
+                name.split('/')[3].split('-')[1]
+                for name in changed
+                if '/runs/' in name
+            }), ['explorer', 'researcher', 'reviewer'])
         self.assertEqual(self.git('status', '--porcelain'), '')
         refuter = fake_research.refuter_run(self.root)
         record = self.record()

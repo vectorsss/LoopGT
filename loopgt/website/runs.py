@@ -11,6 +11,7 @@ configuration was not kept out is listed as the record lists it.
 import datetime
 from typing import Any
 
+from loopgt.records import run_files
 from loopgt.records import unit_runs
 from loopgt.website import layout
 from loopgt.website import markup
@@ -26,13 +27,30 @@ def _value(value: Any) -> object:
     return _missing() if value is None else value
 
 
-def _role(entry: dict) -> markup.Html:
+def _role(entry: dict, files: markup.Html | None) -> markup.Html:
     role = wording.RUN_ROLES.get(entry['role'], entry['role'])
     if entry.get('round') is not None:
         role = wording.run_round(role, entry['round'])
     return el('span', role, el('br'), el('code',
                                          entry['run_id'],
-                                         class_='small'))
+                                         class_='small'),
+              el('br') if files else None, files)
+
+
+def _files(entry: dict, unit_dir: str, published: dict[str, tuple[str, ...]],
+           commit: str) -> markup.Html | None:
+    """Links the published files of a run (``run_files``), or None."""
+    names = published.get(entry['run_id'], ())
+    links = [
+        el('a',
+           wording.RUN_FILES[name],
+           href=wording.file_url(
+               commit, run_files.path(unit_dir, entry['run_id'], name)))
+        for name in run_files.NAMES
+        if name in names
+    ]
+    return el('span', markup.join(*links, sep=' · '),
+              class_='small') if links else None
 
 
 def _agent(entry: dict) -> markup.Html:
@@ -96,15 +114,32 @@ def _tokens(entry: dict) -> object:
         class_='small')
 
 
-def section(entries: tuple[dict, ...], note: str) -> markup.Html | None:
-    """Returns the section of the runs, or None if there is no record."""
+def section(entries: tuple[dict, ...],
+            note: str,
+            unit_dir: str = '',
+            published: tuple[tuple[str, tuple[str, ...]], ...] = (),
+            commit: str = '') -> markup.Html | None:
+    """Returns the section of the runs, or None if there is no record.
+
+    Args:
+        entries: The entries of the unit's record of runs.
+        note: What the section says first.
+        unit_dir: The unit's directory, from the root.
+        published: The published files of each run, by run.
+        commit: The commit at which the files are linked.
+    """
     if not entries:
         return None
+    files = dict(published)
     rows = [
-        el('tr', el('th', _role(entry), scope='row'), el('td', _agent(entry)),
-           el('td', _model(entry)), el('td', _value(entry.get('effort'))),
-           el('td', _configuration(entry)), el('td', _time(entry)),
-           el('td', _tokens(entry)), el('td', _value(entry.get('outcome'))))
+        el(
+            'tr',
+            el('th',
+               _role(entry, _files(entry, unit_dir, files, commit)),
+               scope='row'), el('td', _agent(entry)), el('td', _model(entry)),
+            el('td', _value(entry.get('effort'))),
+            el('td', _configuration(entry)), el('td', _time(entry)),
+            el('td', _tokens(entry)), el('td', _value(entry.get('outcome'))))
         for entry in entries
     ]
     return layout.section(wording.RUNS,

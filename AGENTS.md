@@ -164,10 +164,11 @@ it is acceptable (`docs/ci.md`).
 *   An agent pull request also fails if it changes `results/README.md`,
     the index of the results. It is generated, so that two open claims
     never conflict on it, and `seal-claim` regenerates it after the merge.
-*   No agent writes a record of runs, `runs.json`: the pipelines do, from
-    the run records, and the operator with `record-runs` for runs started
-    by hand (`docs/agents.md`). An agent commit that changes one fails the
-    gate.
+*   No agent writes a record of runs, `runs.json`, the published files of
+    its runs, `runs/<run id>/`, or the record of a paper,
+    `domains/<d>/paper_runs/`: the pipelines do, from the run records, and
+    the operator with `record-runs` for runs started by hand
+    (`docs/agents.md`). An agent commit that changes one fails the gate.
 *   A pull request that adds or changes a result contains its review in a
     later commit: `results/<id>/review.md`, ending with a `SIGNIFICANCE:`
     line and then a `VERDICT:` line. Keep the history linear; rebase, do
@@ -179,9 +180,9 @@ it is acceptable (`docs/ci.md`).
 *   From an agent, a claim keeps one branch and one pull request through
     all of its review rounds, at most five. Each round is two commits: the
     research, with no review file, then its review, with nothing but
-    review files, `summary.md`, the record of runs `runs.json`, the
-    bookkeeping fields of `result.json` and unread sources appended to
-    `sources.json`.
+    review files, `summary.md`, the record of runs `runs.json` with the
+    published files of its runs, the bookkeeping fields of `result.json`
+    and unread sources appended to `sources.json`.
     A later round is pushed to the same branch. The pull request is
     complete only at a final verdict: `APPROVE`, whatever the grade, or
     the status `rejected`.
@@ -212,17 +213,26 @@ it is acceptable (`docs/ci.md`).
     and for a reduction the challenge of its new hypothesis.
     `Proofs.lean`, `Lemmas/` and other claims are out of bounds, so that
     two open claims never edit the same file (`docs/ci.md`).
-*   `runs/` and build output are not committed.
+*   `runs/` at the root and build output are not committed. The pipelines
+    commit a cleaned copy of three files of each recorded run with its
+    unit (below).
 
 ## Where things go
 
 *   `runs/<id>/`: run records and Explorer output (not committed).
 *   `results/<id>/`: one directory per candidate result: `result.json`,
     `claim.md`, `evidence.md`, `sources.json`, `review.md`, `summary.md`,
-    `runs.json`.
+    `runs.json`, `runs/`.
 *   `results/<id>/runs.json` and `domains/<d>/runs.json`: the agent runs
     that made the result or the model: backend, version, model, effort,
     times and tokens (`docs/agents.md`, "Records of runs").
+*   `results/<id>/runs/<run id>/` and `domains/<d>/runs/<run id>/`: the
+    published files of each recorded run, `run.json`, `prompt.md` and
+    `output.txt`, without paths of the machine or credentials
+    (`docs/agents.md`, "Records of runs").
+*   `domains/<d>/paper_runs/`: one record per paper that `auto-paper`
+    built on the model: what it merged, what it left aside and why, and
+    the runs of every stage (`docs/agents.md`, "A whole paper").
 *   `results/<id>/sources.json` and `domains/<d>/sources.json`: what the
     result or the model cites, as records (`docs/source_records.md`). A new
     result or model needs its file, and no PDF enters the repository.

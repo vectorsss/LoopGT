@@ -82,13 +82,20 @@ class _BlindTestCase(fake_research.TestCase):
                 'summary.md': '# Round 1\n'
             }),
             self.commit({
-                'review.md': 'One.\n\nSIGNIFICANCE: KNOWN\nVERDICT: REVISE\n',
-                'review_literature.md': 'First.\n',
+                'review.md':
+                    'One.\n\nSIGNIFICANCE: KNOWN\nVERDICT: REVISE\n',
+                'review_literature.md':
+                    'First.\n',
                 # It names the earlier Reviewer, so the Reviewer does not see
-                # it.
-                'runs.json': '{"runs": []}\n',
-                'result.json': self._record('REVISE', 'KNOWN', 'r1'),
-                'summary.md': '# Round 1\n\n## Review record\n\nREVISE\n'
+                # it, nor what that Reviewer was asked and answered.
+                'runs.json':
+                    '{"runs": []}\n',
+                'runs/20261127T100000Z-reviewer-fake-0001/output.txt':
+                    'The earlier review said REVISE.\n',
+                'result.json':
+                    self._record('REVISE', 'KNOWN', 'r1'),
+                'summary.md':
+                    '# Round 1\n\n## Review record\n\nREVISE\n'
             }),
             self.commit({
                 'claim.md': 'A bound, round 2.\n',

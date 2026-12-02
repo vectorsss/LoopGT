@@ -14,6 +14,7 @@ from loopgt.core import domains
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.records import ledger
+from loopgt.records import run_files
 from loopgt.records import scaffold
 from loopgt.records import sources
 from loopgt.records import unit_runs
@@ -50,6 +51,14 @@ class File:
     lines: int
 
 
+def published_files(root: pathlib.Path,
+                    unit_dir: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """The published files of a unit's runs (``run_files``), by run."""
+    return tuple(
+        (run_id, tuple(names))
+        for run_id, names in run_files.published(root, unit_dir).items())
+
+
 @dataclasses.dataclass(frozen=True)
 class Result:
     """A result.
@@ -71,6 +80,8 @@ class Result:
         files_commit: The commit at which the files are linked.
         runs: The entries of its record of runs (``unit_runs``), as the
             commit that the site is built from has them.
+        published: The published files of each run (``run_files``), by
+            run.
     """
     record: ledger.Result
     title: str
@@ -85,6 +96,7 @@ class Result:
     literature: File | None
     files_commit: str
     runs: tuple[dict, ...] = ()
+    published: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
     @property
     def result_id(self) -> str:
@@ -280,4 +292,5 @@ def load(root: pathlib.Path, repository: gitlog.Repository, head: str,
                   literature=at.file(wording.LITERATURE_SEARCH,
                                      f'{directory}/{_LITERATURE}'),
                   files_commit=commit,
-                  runs=unit_runs.readable(unit_runs.path(root, directory)))
+                  runs=unit_runs.readable(unit_runs.path(root, directory)),
+                  published=published_files(root, directory))

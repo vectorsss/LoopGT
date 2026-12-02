@@ -271,7 +271,7 @@ def _record_runs(root: pathlib.Path, domain: str, run_id: str) -> list[str]:
     added = unit_runs.record_runs(
         root, unit_dir,
         [(run, None) for run in unit_runs.with_descendants(root, [run_id])])
-    return [f'{unit_dir}/{unit_runs.FILE_NAME}'] if added else []
+    return unit_runs.committed_paths(unit_dir) if added else []
 
 
 def _commit_records(context: pipeline.Context, repository: delivery.Repository,

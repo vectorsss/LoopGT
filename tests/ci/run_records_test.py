@@ -6,6 +6,7 @@ import json
 import unittest
 from unittest import mock
 
+from loopgt.records import run_files
 from loopgt.records import unit_runs
 from ci.gate import maintainers
 from ci.gate import run_records
@@ -47,6 +48,18 @@ def _runs(*entries):
     return unit_runs.dump(list(entries))
 
 
+def _published(unit_dir, *run_ids):
+    """The published run.json of each run, as a pipeline writes it."""
+    return {
+        run_files.path(unit_dir, run_id, run_files.RECORD_NAME):
+            json.dumps({
+                **{
+                    key: None for key in run_files.PUBLISHED_KEYS
+                }, 'run_id': run_id
+            }) for run_id in run_ids
+    }
+
+
 def _record(research=_RESEARCH, review=_REVIEW):
     record = json.loads(fake_repo.result_record('APPROVE', research, review))
     return json.dumps(record)
@@ -84,7 +97,10 @@ class EveryAuthorTest(_TestCase):
                          ['This pull request changes no record of runs.'])
 
     def test_complete_entries_for_the_named_runs_pass(self):
-        self.commit({_RUNS: _runs(_entry(), _entry(_REVIEW))})
+        self.commit({
+            _RUNS: _runs(_entry(), _entry(_REVIEW)),
+            **_published(_RESULT, _RESEARCH, _REVIEW)
+        })
         self.assertEqual(self._check(strict=False).problems, [])
 
     def test_runs_named_in_result_json_need_entries(self):
@@ -173,7 +189,8 @@ class StrictTest(_TestCase):
         self.commit({f'{_RESULT}/claim.md': 'The claim.\n'})
         self.commit({
             _RUNS: _runs(_entry(), _entry(_REVIEW, model_source='requested')),
-            f'{_RESULT}/review.md': 'Again.\nVERDICT: APPROVE\n'
+            f'{_RESULT}/review.md': 'Again.\nVERDICT: APPROVE\n',
+            **_published(_RESULT, _RESEARCH, _REVIEW)
         })
         self.assertEqual(self._check(strict=True).problems, [])
 
@@ -189,13 +206,17 @@ class StrictTest(_TestCase):
         self.commit({f'{_RESULT}/claim.md': 'The claim.\n'})
         self.commit({
             _RUNS: _runs(_entry(), _entry(_REVIEW)),
-            f'{_RESULT}/review.md': 'Again.\nVERDICT: APPROVE\n'
+            f'{_RESULT}/review.md': 'Again.\nVERDICT: APPROVE\n',
+            **_published(_RESULT, _RESEARCH, _REVIEW)
         })
         self.assertEqual(self._check(strict=True).problems, [])
 
     def test_model_record_belongs_in_the_last_commit_alone(self):
         self.commit({'domains/toy/frontier.md': 'Questions.\n'})
-        self.commit({_MODEL_RUNS: _runs(_entry())})
+        self.commit({
+            _MODEL_RUNS: _runs(_entry()),
+            **_published('domains/toy', _RESEARCH)
+        })
         self.assertEqual(self._check(strict=True).problems, [])
         self.commit({'domains/toy/frontier.md': 'More questions.\n'})
         self._assert_problem(self._check(strict=True),
@@ -203,10 +224,100 @@ class StrictTest(_TestCase):
         self.git('reset', '-q', '--hard', self.base)
         self.commit({
             'domains/toy/frontier.md': 'Questions.\n',
-            _MODEL_RUNS: _runs(_entry())
+            _MODEL_RUNS: _runs(_entry()),
+            **_published('domains/toy', _RESEARCH)
         })
         self._assert_problem(self._check(strict=True), 'changes nothing else')
         self.assertEqual(self._check(strict=False).problems, [])
+
+    def test_published_files_belong_with_their_record(self):
+        # In the research commit, the Researcher's, they are refused.
+        self.commit({
+            f'{_RESULT}/claim.md': 'The claim.\n',
+            **_published(_RESULT, _RESEARCH)
+        })
+        self.commit({
+            _RUNS: _runs(_entry(), _entry(_REVIEW)),
+            f'{_RESULT}/review.md': 'Again.\nVERDICT: APPROVE\n',
+            **_published(_RESULT, _REVIEW)
+        })
+        self._assert_problem(self._check(strict=True), 'which is no review '
+                             'commit')
+
+    def test_no_agent_writes_the_record_of_a_paper(self):
+        self.commit({'domains/toy/paper_runs/toy-1202-1000.json': '{}'})
+        self._assert_problem(self._check(strict=True),
+                             'only auto-paper writes the record of a paper')
+
+
+class PublishedTest(_TestCase):
+    """Rules 6 to 8: the published files of runs and the records of
+    papers."""
+
+    def test_an_entry_needs_its_published_record(self):
+        self.commit({_RUNS: _runs(_entry(), _entry(_REVIEW))})
+        report = self._check()
+        self._assert_problem(report,
+                             f'{_RESULT}/runs/{_RESEARCH}/run.json is missing')
+        self._assert_problem(report,
+                             f'{_RESULT}/runs/{_REVIEW}/run.json is missing')
+
+    def test_published_files_have_their_form(self):
+        run = f'{_RESULT}/runs/{_RESEARCH}'
+        base = {
+            _RUNS: _runs(_entry(), _entry(_REVIEW)),
+            **_published(_RESULT, _RESEARCH, _REVIEW)
+        }
+        for files, words in (
+            ({
+                f'{run}/notes.md': 'x'
+            }, 'a run publishes only run.json, prompt.md, output.txt'),
+            ({
+                f'{_RESULT}/runs/scratch.txt': 'x'
+            }, 'holds a directory per run'),
+            ({
+                f'{run}/prompt.md': 'See /Users/someone/x.\n'
+            }, 'names a home directory'),
+            ({
+                f'{run}/output.txt': 'token ghs_' + 'a' * 36 + '\n'
+            }, 'looks like a credential'),
+            ({
+                f'{run}/prompt.md': 'x' * (run_files.MAX_BYTES + 1)
+            }, 'bytes; at most'),
+            ({
+                f'{run}/run.json':
+                    json.dumps({
+                        'run_id': _RESEARCH,
+                        'endpoint': 'h'
+                    })
+            }, 'keys that a run does not publish: endpoint'),
+            ({
+                f'{_RESULT}/runs/20261127T100000Z-prover-fake-0001/'
+                'prompt.md':
+                    'x'
+            }, 'has no entry for 20261127T100000Z-prover-fake-0001'),
+        ):
+            with self.subTest(words=words):
+                self.git('reset', '-q', '--hard', self.base)
+                self.commit({**base, **files})
+                self._assert_problem(self._check(), words)
+
+    def test_published_files_only_grow(self):
+        prompt = f'{_RESULT}/runs/{_RESEARCH}/prompt.md'
+        self.base = self.commit({
+            _RUNS: _runs(_entry(), _entry(_REVIEW)),
+            **_published(_RESULT, _RESEARCH, _REVIEW), prompt: 'Asked.\n'
+        })
+        self.commit({f'{_RESULT}/runs/{_RESEARCH}/prompt.md': 'Changed.\n'})
+        self._assert_problem(self._check(), 'never changes')
+        self.git('reset', '-q', '--hard', self.base)
+        self.git('rm', '-q', f'{_RESULT}/runs/{_RESEARCH}/prompt.md')
+        self.git('commit', '-q', '-m', 'Remove.')
+        self._assert_problem(self._check(), 'is removed')
+
+    def test_the_record_of_a_paper_has_its_form(self):
+        self.commit({'domains/toy/paper_runs/toy-1202-1000.json': '{}'})
+        self._assert_problem(self._check(), 'must be an object with exactly')
 
 
 class MainTest(_TestCase):

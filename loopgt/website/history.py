@@ -3,10 +3,11 @@
 Two things a commit does not say by itself are read from the records as they
 were at the commit: which run an agent played (``research_run`` and
 ``review_run`` of ``result.json``), and the model that a Reviewer ran on, which
-the section "Review record" of ``summary.md`` names where ``auto-research``
-wrote it. A run id starts with the time the run started, and that is the time
-of an event if the record names a run that the commit before did not.
-Otherwise it is the author date of the commit.
+the entry of its run in the record of runs, ``runs.json``, names. Nothing is
+read from the prose of ``summary.md``, whose wording may change. A run id
+starts with the time the run started, and that is the time of an event if
+the record names a run that the commit before did not. Otherwise it is the
+author date of the commit.
 """
 
 from collections.abc import Iterable, Sequence
@@ -22,7 +23,9 @@ from loopgt.core import seal
 from loopgt.pipelines import stall
 from loopgt.records import frontier
 from loopgt.records import ledger
+from loopgt.records import run_files
 from loopgt.records import sources
+from loopgt.records import unit_runs
 from loopgt.website import gitlog
 from loopgt.website import models
 from loopgt.website import papers
@@ -40,8 +43,6 @@ _STAMP = re.compile(r'(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z')
 # A run id: the stamp, the role, the backend, which can contain hyphens, and
 # four hexadecimal digits or so.
 _RUN = re.compile(r'(\d{8}T\d{6}Z)-([a-z][a-z_]*)-(.+)-([0-9a-f]+)')
-_REVIEW_RUN = re.compile(
-    r'Review run: `([^`]+)` \(backend `([^`]+)`(?:, model `([^`]+)`)?\)')
 _VERDICT = 'VERDICT:'
 _SIGNIFICANCE = 'SIGNIFICANCE:'
 # The file types of a claim that a review judges or that change with it.
@@ -198,7 +199,7 @@ class _ResultHistory:
         research = {
             path for path in commit.paths
             if not path.startswith(self._directory) or
-            not _REVIEW_FILES.fullmatch(path[len(self._directory):])
+            not _is_bookkeeping(path[len(self._directory):])
         }
         has_review = seal.CLAIM_REVIEW_FILE in own
         if self._sealed and commit.hash == self._sealed.commit:
@@ -233,10 +234,13 @@ class _ResultHistory:
         verdict, grade = outcome(review)
         self._rounds += 1
         run = self._is_new(record, 'review_run')
-        model = None
-        for match in _REVIEW_RUN.finditer(
-                self._show(commit, ledger.SUMMARY_NAME)):
-            model = match[3] if match[1] == run else model
+        try:
+            entries = unit_runs.parse(self._show(commit, unit_runs.FILE_NAME))
+        except unit_runs.RunsError:
+            entries = []
+        model = next((entry.get('model')
+                      for entry in entries
+                      if run is not None and entry.get('run_id') == run), None)
         self.events.append(
             Event(
                 REVIEWED,
@@ -260,6 +264,15 @@ class _ResultHistory:
                       commit.when,
                       commit.hash,
                       details=files))
+
+
+def _is_bookkeeping(name: str) -> bool:
+    """Whether a file of a result's directory records the review rather than
+    the research: a review file, the record of runs or a published file of a
+    run."""
+    return bool(
+        _REVIEW_FILES.fullmatch(name) or name == unit_runs.FILE_NAME or
+        name.startswith(f'{run_files.DIR_NAME}/'))
 
 
 def of_result(repository: gitlog.Repository, result_id: str,

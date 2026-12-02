@@ -150,7 +150,8 @@ class PageTest(fixture.SiteTestCase):
         self.assertEqual(
             sorted(path for path in files
                    if not path.endswith(('.html', '.xml', '.json', '.md',
-                                         '.txt'))), ['site.css', 'site.js'])
+                                         '.txt'))),
+            ['favicon.svg', 'site.css', 'site.js'])
         for path, content in files.items():
             if not path.endswith('.html'):
                 continue

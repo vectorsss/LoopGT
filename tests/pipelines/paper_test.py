@@ -25,6 +25,7 @@ from loopgt.pipelines import paper
 from loopgt.pipelines import paper_record
 from loopgt.pipelines import pipeline
 from loopgt.records import ledger
+from loopgt.records import paper_runs
 from ci.gate import maintainers
 from tests import fake_paper
 from tests import fake_repo
@@ -138,6 +139,13 @@ class PaperTestCase(fake_repo.TestCase):
                                 gate=gate,
                                 log=self.lines.append)
 
+    def paper_record(self, branch: str) -> dict:
+        """Returns the record of a paper on its branch, checked."""
+        name = paper_runs.path('toy', branch)
+        record = json.loads(self.git('show', f'{branch}:{name}'))
+        self.assertEqual(paper_runs.problems(record, name), [])
+        return record
+
     def stages(self, branch: str) -> list[str]:
         """Lists the stages merged into a paper's branch."""
         return paper_record.merged_stages(delivery.Repository(self.root),
@@ -184,6 +192,26 @@ class WholePaperTest(PaperTestCase):
         # merge commits name the stages from the first column.
         message = self.git('log', '-1', '--format=%B', f'{outcome.branch}~1')
         self.assertIn(f'\n\n{paper_record.TRAILER}: ', message)
+        # The record of the paper is merged with the index, last.
+        self.assertEqual(self.stages(outcome.branch)[-1], 'index')
+        record = self.paper_record(outcome.branch)
+        self.assertEqual(record['branch'], outcome.branch)
+        self.assertEqual(record['source']['description'], 'papers/toy.pdf')
+        self.assertEqual([stage['line'] for stage in record['stages']][:6],
+                         expected)
+        self.assertTrue(all(stage['merged'] for stage in record['stages']))
+        staged = {run['stage'] for run in record['runs']}
+        self.assertTrue({'setup toy', 'calibrate toy', 'survey toy'} <= staged,
+                        staged)
+        self.assertEqual(record['candidates'][0]['claims'][0]['grade'],
+                         'INCREMENTAL')
+        self.assertIsNone(record['candidates'][0]['claims'][0]['review'])
+        self.assertEqual(paper_record.status(self.root), [])
+        # The published files of the runs are merged with their records.
+        published = self.git('ls-tree', '-r', '--name-only', outcome.branch,
+                             'domains/toy/runs', f'results/{CLAIM}/runs')
+        self.assertIn('-setup_reviewer-', published)
+        self.assertIn('-reviewer-', published)
 
     def test_running_it_again_finds_nothing_to_do(self):
         first = self.run_paper()
@@ -232,7 +260,8 @@ class StopTest(PaperTestCase):
         # The same command, on the stage's branch, goes on.
         again = self.run_paper(max_rounds=1, until=paper.SETUP)
         self.assertTrue(again.complete, again.stopped)
-        self.assertEqual(again.merged, ('setup toy',))
+        # Each run that does what it was asked records the paper.
+        self.assertEqual(again.merged, ('setup toy', 'index'))
         self.assertEqual(self.git('branch', '--show-current'), outcome.branch)
 
     def test_a_setup_needs_its_source(self):
@@ -256,7 +285,8 @@ class StopTest(PaperTestCase):
         outcome = self.run_paper(allow_open_calibration=True,
                                  until=paper.SURVEY)
         self.assertTrue(outcome.complete, outcome.stopped)
-        self.assertEqual(outcome.merged, ('calibrate toy', 'survey toy'))
+        self.assertEqual(outcome.merged,
+                         ('calibrate toy', 'survey toy', 'index'))
         self.assertEqual(self.agents.roles.count('prover'), provers)
 
     def test_a_calibration_tries_again_on_a_new_branch(self):
@@ -268,7 +298,7 @@ class StopTest(PaperTestCase):
         self.agents.prover = calibration_test.ScriptedProver()
         outcome = self.run_paper(until=paper.CALIBRATE)
         self.assertTrue(outcome.complete, outcome.stopped)
-        self.assertEqual(outcome.merged, ('calibrate toy',))
+        self.assertEqual(outcome.merged, ('calibrate toy', 'index'))
         state = paper_record.load_state(self.root, outcome.branch, 'toy')
         self.assertEqual([entry['branch'] for entry in state.left], [old])
 
@@ -288,6 +318,12 @@ class StopTest(PaperTestCase):
             f'domains/toy/challenges/{QUESTION}.json',
             self.git('show', '--name-only', '--format=', left['branch']))
         self.assertIn(left['branch'], outcome.report)
+        # The record of the paper keeps it, with the review on that branch.
+        record = self.paper_record(outcome.branch)
+        self.assertEqual(record['questions_not_sealed'], [QUESTION])
+        (aside,) = record['aside']
+        self.assertEqual(aside['unit'], f'toy@{QUESTION}')
+        self.assertIn('VERDICT: REVISE', aside['review'])
 
     def test_an_interrupted_round_goes_on_from_its_branch(self):
         self.agents = Agents(researcher=fake_research.InOrder(
@@ -302,8 +338,9 @@ class StopTest(PaperTestCase):
             interruption.find(self.root, delivery.Repository(self.root)))
         again = self.run_paper()
         self.assertTrue(again.complete, again.stopped)
-        self.assertEqual(again.merged,
-                         (f'research toy:{CLAIM}', f'seal toy:{CLAIM}'))
+        self.assertEqual(
+            again.merged,
+            (f'research toy:{CLAIM}', f'seal toy:{CLAIM}', 'index'))
 
     def test_a_stage_line_in_an_agents_commit_is_not_merged(self):
 
@@ -351,6 +388,12 @@ class ResearchTest(PaperTestCase):
         self.assertNotEqual(first['branch'], second['branch'])
         self.assertIn('not merged', outcome.report)
         self.assertFalse((self.root / 'results' / CLAIM).exists())
+        # Not on main, but in the record of the paper: the claim and the
+        # review that judged it known.
+        claim = self.paper_record(outcome.branch)['candidates'][0]['claims'][0]
+        self.assertEqual((claim['claim'], claim['grade']), (CLAIM, 'KNOWN'))
+        self.assertTrue(claim['claim_text'])
+        self.assertIn('SIGNIFICANCE: KNOWN', claim['review'])
 
     def test_a_round_with_no_claim_counts_as_a_candidate(self):
         self.agents = Agents(researcher=fake_research.NoClaimResearcher())
@@ -362,6 +405,9 @@ class ResearchTest(PaperTestCase):
         entry = candidates[0]
         self.assertTrue(entry['no_claim'])
         self.assertIn('found no claim', outcome.report)
+        # The record keeps the notes that say why, which notes/ does not.
+        no_claim = self.paper_record(outcome.branch)['candidates'][0]
+        self.assertIn('Candidate 1 is known', no_claim['no_claim'])
 
 
 class _Remote:
@@ -489,7 +535,7 @@ class DeliveryTest(PaperTestCase):
             any('resolved sealed.lock' in line for line in self.lines),
             self.lines)
         self.assertEqual(self.stages(outcome.branch),
-                         ['setup toy', 'calibrate toy'])
+                         ['setup toy', 'index', 'calibrate toy', 'index'])
         self.assertEqual(self.remote.head(outcome.branch),
                          self.git('rev-parse', outcome.branch))
 

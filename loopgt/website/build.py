@@ -78,7 +78,7 @@ def files(corpus: corpus_lib.Corpus) -> dict[str, str]:
                 found[path] = question_page.short(page(path), model, question)
                 path = layout.card_path(question.number)
                 found[path] = agents.card(page(path), model, question)
-    for name in (layout.STYLE, layout.SCRIPT):
+    for name in (layout.STYLE, layout.SCRIPT, layout.ICON):
         found[name] = (_STATIC / name).read_text(encoding='utf-8')
     return found
 

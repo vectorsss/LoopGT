@@ -194,7 +194,9 @@ class PaperPageTest(_SiteTestCase):
 
     def test_the_picture(self):
         page = self._files()[_MODEL]
-        picture = page[page.index('<svg'):page.index('</svg>')]
+        # The first picture of the page is the infinity of the site's name.
+        start = page.index('<svg', page.index('</header>'))
+        picture = page[start:page.index('</svg>', start)]
         for words in ('1 of 2 statements', 'Trees: a better bound',
                       'Gamma (2026)', 'Delta (2010)', 'Already contains',
                       'href="../results/better_bound.html"'):
@@ -951,7 +953,9 @@ class RulesTest(unittest.TestCase):
 
     def test_nothing_is_loaded_from_another_host(self):
         for path in sorted((_PACKAGE / 'static').iterdir()):
-            content = path.read_text(encoding='utf-8')
+            # The namespace of an SVG file names no host it loads from.
+            content = path.read_text(encoding='utf-8').replace(
+                'xmlns="http://www.w3.org/2000/svg"', '')
             for word in ('http:', 'https:', '//cdn', '@import', 'url(',
                          'innerHTML', 'eval('):
                 self.assertNotIn(word, content, path.name)

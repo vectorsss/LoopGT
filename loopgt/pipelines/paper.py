@@ -36,8 +36,12 @@ makes:
     build on it. A claim graded ``KNOWN`` or ``rejected`` stays on its
     branch, as does a round with no claim (the owner's policy,
     ``docs/review_modes.md``); the next Researcher is told about them.
-6.  ``index``: the index of the results is regenerated if it differs, on a
-    ``seal/`` branch.
+6.  ``index``: the record of the paper, ``domains/<d>/paper_runs/``
+    (``loopgt.records.paper_runs``), is written, and the index of the
+    results regenerated, if either differs, on a ``seal/`` branch. The
+    record keeps what the pull request's description says and the
+    repository would not: the branches left aside, why, and the claim and
+    the review on each, and the runs of every stage.
 
 A stage is merged only by ``git merge --no-ff`` of a branch that starts at
 the paper's tip and holds no merge commit and no commit with a stage line,
@@ -110,6 +114,7 @@ from loopgt.pipelines import stall
 from loopgt.pipelines import survey
 from loopgt.records import frontier
 from loopgt.records import ledger
+from loopgt.records import paper_runs
 
 SETUP = 'setup'
 CALIBRATE = 'calibrate'
@@ -252,10 +257,17 @@ class _Paper:
         if self.repository.branch() != self.branch:
             self.repository.git('switch', '-q', self.branch)
 
-    def leave(self, branch: str, why: str) -> None:
-        """Leaves a stage's branch aside and switches to the paper's."""
+    def leave(self, branch: str, why: str, unit: str | None = None) -> None:
+        """Leaves a stage's branch aside and switches to the paper's.
+
+        Args:
+            branch: The stage's branch.
+            why: Why it stays aside.
+            unit: The unit it holds, if one: the record of the paper keeps
+                its review (``paper_record.build_record``).
+        """
         self.home()
-        self.state.left.append({'branch': branch, 'why': why})
+        self.state.left.append({'branch': branch, 'why': why, 'unit': unit})
         if (self.state.in_progress and
                 self.state.in_progress.get('branch') == branch):
             self.state.in_progress = None
@@ -555,9 +567,10 @@ def _challenge_stage(paper: _Paper) -> None:
             f'Keep the draft of the challenge {question}\n\nIt was not sealed '
             'in its rounds; auto-paper leaves it on this branch.', ['.'])
         paper.state.skipped.append(question)
-        paper.leave(
-            side, f'the challenge {name}@{question} is not sealed after '
-            f'{outcome.rounds} round(s): {outcome.last_objection}')
+        paper.leave(side,
+                    f'the challenge {name}@{question} is not sealed after '
+                    f'{outcome.rounds} round(s): {outcome.last_objection}',
+                    unit=f'{name}@{question}')
 
 
 def _candidate(outcome: research_outcome.ResearchOutcome) -> dict:
@@ -625,8 +638,13 @@ def _research_round(paper: _Paper) -> research_outcome.ResearchOutcome:
             log=paper.log,
             earlier=_earlier(paper.state))
         outcome = outcomes[-1]
-        paper.record_runs(
-            line, [run for run in (outcome.run_id, outcome.review_run) if run])
+        # Under the line of the claim's stage, the one its merge has, so that
+        # the record of the paper says whether the round was merged.
+        claims = list(outcome.verdicts)
+        paper.record_runs(f'{line}:{claims[0]}' if len(claims) == 1 else line, [
+            run for run in (outcome.run_id, outcome.refutation_run,
+                            outcome.review_run) if run
+        ])
         if not _under_review(outcome):
             return outcome
         paper.state.in_progress = {'branch': outcome.branch, 'stage': line}
@@ -685,9 +703,11 @@ def _research_stage(paper: _Paper) -> None:
             problems = outcome.problems or (
                 'the round touches more than one result: ' +
                 ', '.join(outcome.verdicts),)
-            paper.leave(
-                outcome.branch,
-                'the research round has problems: ' + '; '.join(problems))
+            paper.leave(outcome.branch,
+                        'the research round has problems: ' +
+                        '; '.join(problems),
+                        unit=(f'{name}:{next(iter(outcome.verdicts))}'
+                              if len(outcome.verdicts) == 1 else None))
             raise _Stop(f'the research round on {outcome.branch} has '
                         'problems, so it was not merged:\n  ' +
                         '\n  '.join(problems))
@@ -714,21 +734,34 @@ def _research_stage(paper: _Paper) -> None:
                    '(docs/review_modes.md)')
         else:
             why = f'{claim} is rejected'
-        paper.leave(outcome.branch, why)
+        paper.leave(outcome.branch, why, unit=f'{name}:{claim}')
 
 
 def _index_stage(paper: _Paper) -> None:
     """Stage 6 (module docstring)."""
-    if not ledger.index_diff(paper.root):
+    name = paper_runs.path(paper.domain, paper.branch)
+    record = paper_record.build_record(
+        paper.root, paper.repository, paper.state,
+        {key: getattr(paper.options, key) for key in paper_runs.OPTION_KEYS})
+    before = paper_runs.load(paper.root / name)
+    changed = not before or not paper_runs.same(before, record)
+    if not changed and not ledger.index_diff(paper.root):
         return
-    line = 'index'
+    line = paper_record.INDEX_LINE
     side = paper.side(line, f'{paper.domain}-index')
+    if changed:
+        (paper.root / name).parent.mkdir(parents=True, exist_ok=True)
+        (paper.root / name).write_text(paper_runs.dump(record),
+                                       encoding='utf-8')
+        paper.repository.commit(
+            f'Record the paper of {paper.domain}\n\nWhat auto-paper merged, '
+            'what it left aside and why, and the runs of every stage.', [name])
     if ledger.update_index(paper.root):
         paper.repository.commit(
             'Regenerate the index of the results\n\nThe paper\'s stages '
             'changed rows of the index.', [ledger.INDEX_PATH])
     if paper.check_branch(side):
-        paper.merge(side, line, 'Merge the regenerated index')
+        paper.merge(side, line, 'Merge the record of the paper and the index')
     else:
         paper.drop(side)
 

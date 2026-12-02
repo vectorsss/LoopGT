@@ -82,10 +82,19 @@ class CalibrateTest(fake_repo.TestCase):
             fake_repo.git(self.root, 'log', '-1', '--format=%s',
                           outcome.delivered.branch),
             'Record the runs of the calibration')
+        self.assertEqual([
+            name
+            for name in fake_repo.git(self.root, 'diff', '--name-only',
+                                      f'{outcome.delivered.branch}^',
+                                      outcome.delivered.branch).splitlines()
+            if not name.startswith('domains/toy/runs/')
+        ], ['domains/toy/runs.json'])
+        # With the published files of every run.
         self.assertEqual(
-            fake_repo.git(self.root, 'diff', '--name-only',
-                          f'{outcome.delivered.branch}^',
-                          outcome.delivered.branch), 'domains/toy/runs.json')
+            sorted(
+                fake_repo.git(self.root, 'ls-tree', '--name-only',
+                              f'{outcome.delivered.branch}:domains/toy/runs').
+                splitlines()), sorted(outcome.run_ids))
         self.assertEqual([
             entry['run_id'] for entry in json.loads(
                 fake_repo.git(

@@ -51,6 +51,7 @@ from loopgt.pipelines import claim_review
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.records import ledger
+from loopgt.records import run_files
 from loopgt.records import unit_runs
 
 # In the run directory: the files that the Reviewer changed and should not
@@ -251,7 +252,8 @@ def _hide(root: pathlib.Path, repository: delivery.Repository,
         for path in tracked
         if claim_review.is_review_file(claim, path) or path in (
             f'{directory}/{claim_review.RESPONSE_NAME}',
-            f'{directory}/{unit_runs.FILE_NAME}')
+            f'{directory}/{unit_runs.FILE_NAME}') or
+        path.startswith(f'{run_files.directory(directory)}/')
     }
     if removed:
         repository.git('rm', '-q', '--', *removed)

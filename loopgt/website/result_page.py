@@ -253,14 +253,19 @@ def _also(page: layout.Page, result: results.Result) -> markup.Html | None:
 
 def render(page: layout.Page, result: results.Result) -> str:
     """Returns the page of a result."""
-    main = el('div',
-              _statement(result),
-              _literature(page, result),
-              _review(result),
-              _history(result),
-              runs.section(result.runs, wording.RUNS_OF_RESULT),
-              _summary(page, result),
-              class_='main')
+    main = el(
+        'div',
+        _statement(result),
+        _literature(page, result),
+        _review(result),
+        _history(result),
+        # At the commit the site is built from: a run's files can be
+        # published after the seal.
+        runs.section(result.runs, wording.RUNS_OF_RESULT,
+                     f'{paths.RESULTS_DIR}/{result.result_id}',
+                     result.published, page.corpus.head.hash),
+        _summary(page, result),
+        class_='main')
     side = el('aside',
               _verification(page, result),
               _who(result),

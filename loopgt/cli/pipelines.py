@@ -330,15 +330,16 @@ def _cmd_record_runs(args: argparse.Namespace, root: pathlib.Path) -> int:
     for run_id in written.unnamed:
         print(f'note: result.json names {run_id}, which {written.file} still '
               'lacks; the gate refuses the pull request until it has it')
+    files = ' '.join(unit_runs.committed_paths(written.file.rsplit('/', 1)[0]))
     if ':' in args.unit:
-        print(f'Commit {written.file} with the review commit of the round: '
-              'under the strict rules the gate accepts a result\'s record '
-              'only in a commit that also changes its review.md. If HEAD is '
-              f'that commit and is not pushed: git add {written.file} && git '
-              'commit --amend --no-edit')
+        print(f'Commit {files} with the review commit of the round: under '
+              'the strict rules the gate accepts a result\'s record only in a '
+              'commit that also changes its review.md. If HEAD is that commit '
+              f'and is not pushed: git add {files} && git commit --amend '
+              '--no-edit')
     else:
-        print(f'Commit {written.file} on its own, as the last commit of the '
-              'pull request.')
+        print(f'Commit {files} on their own, as the last commit of the pull '
+              'request.')
     return 0
 
 

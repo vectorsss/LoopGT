@@ -2,8 +2,10 @@
 
 import re
 
+from loopgt.records import paper_runs
 from loopgt.records import unit_runs
 from loopgt.website import build
+from tests.records import paper_runs_test
 from tests.records import unit_runs_test
 from tests import website_fixture as fixture
 
@@ -58,7 +60,8 @@ class RunsTest(fixture.SiteTestCase):
                 'gpt-6.2-sol high personal instructions and shell '
                 'environment 2026-11-27 10:00 30 minutes input 1,200, '
                 'output 34 completed',
-                f'Reviewer, round 2 {fixture.REVIEW_RUN} claude-code not '
+                f'Reviewer, round 2 {fixture.REVIEW_RUN} prompt · final '
+                'message claude-code not '
                 'recorded claude-fable-5-2 stated not recorded not recorded '
                 '2026-11-27 10:00 30 minutes not recorded completed',
                 'Explorer, round 1 20261121T120000Z-explorer-codex-0b0b codex '
@@ -73,7 +76,6 @@ class RunsTest(fixture.SiteTestCase):
                                        user_config_not_kept_out=[])
         files = build.files(self.corpus())
         self.assertEqual(_runs(files['models/toy.html']), '')
-        self.assertEqual(_runs(files[f'{_RESULT}.html']), '')
         self.commit({'domains/toy/runs.json': unit_runs.dump([modeler])})
         shown = _runs(build.files(self.corpus())['models/toy.html'])
         self.assertIn('Every agent run that contributed to this model', shown)
@@ -81,3 +83,32 @@ class RunsTest(fixture.SiteTestCase):
                       shown)
         self.assertIn('codex 2.1.332 claude-fable-5-2 high nothing', shown)
         self.assertNotIn('round', shown.split('Modeler', 1)[1])
+
+    def test_a_run_links_its_published_files(self):
+        corpus = self.corpus()
+        page = build.files(corpus)[f'{_RESULT}.html']
+        section = re.search(r'<section id="runs".*?</section>', page,
+                            re.S).group(0)
+        base = (f'https://github.com/vectorsss/LoopGT/blob/{corpus.head.hash}/'
+                f'{_RESULT}/runs/{fixture.REVIEW_RUN}')
+        self.assertIn(f'<a href="{base}/prompt.md">prompt</a>', section)
+        self.assertIn(f'<a href="{base}/output.txt">final message</a>', section)
+        # A run without published files links none.
+        self.assertNotIn(f'runs/{fixture.RESEARCH_RUN}/', section)
+
+    def test_the_model_page_shows_the_record_of_a_paper(self):
+        record = paper_runs_test.record()
+        self.commit({
+            'domains/toy/paper_runs/toy-1202-1000.json': paper_runs.dump(record)
+        })
+        page = build.files(self.corpus())['models/toy.html']
+        found = re.search(r'<section id="papers".*?</section>', page, re.S)
+        shown = _text(found.group(0))
+        for words in ('Built by auto-paper', 'paper/toy-1202-1000',
+                      '2026-12-02', 'Source: toy.pdf',
+                      '1 of 1 stage merged, 1 agent run', 'Not merged',
+                      'better_bound : APPROVE, KNOWN.', 'The claim',
+                      'The review', 'Left aside',
+                      'toy@worst_ratio : not sealed',
+                      'Questions whose challenge was not sealed: worst_ratio'):
+            self.assertIn(words, shown)

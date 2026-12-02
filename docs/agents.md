@@ -422,6 +422,25 @@ it (`loopgt/records/unit_runs.py`):
     identity, no path of a machine, no prompt and no output: its form admits
     nothing else.
 
+Next to the record, the unit keeps the published files of each run in it,
+`results/<id>/runs/<run id>/` and `domains/<d>/runs/<run id>/`
+(`loopgt/records/run_files.py`): the three files that the launcher itself
+writes, and nothing that the agent wrote for itself.
+
+| File | What it is |
+|---|---|
+| `run.json` | the run's record, without the host of an endpoint and without which of your credentials a bot run found |
+| `prompt.md` | what the agent was asked |
+| `output.txt` | its final message; only a headless run has one |
+
+Before a file is published, a path in the repository becomes `.`, a home
+directory `~`, and a string that looks like a credential, or that is the
+value of a variable of the environment named like one (`KEY`, `TOKEN`,
+`SECRET`, `PASSWORD`, `CREDENTIAL`), `[REDACTED]`. A file longer than 256
+KiB keeps its beginning and its end. A published file never changes.
+Whoever adds an entry to a record publishes its files with it, and commits
+both together.
+
 The pipelines write it, without an LLM, from the run records:
 
 | Pipeline | Records | In |
@@ -434,14 +453,17 @@ The pipelines write it, without an LLM, from the run records:
 
 A run started from inside another counts once its record names a model or
 a version: one whose agent never started contributed nothing. `blind-review`
-records nothing, and hides `runs.json` from its Reviewer, because the record
-names the earlier Reviewers.
+records nothing, and hides `runs.json` and the published files from its
+Reviewer, because they name the earlier Reviewers and say what they
+answered.
 
-No agent may change a record. The gate (`docs/ci.md`, "Records of runs")
-checks that entries are only added, that every run that `result.json`
-names has one, and that a new entry names the backend, its version, the
-model and the effort. Under the strict rules a result's record changes only
-in a review commit and a model's only in the pull request's last commit.
+No agent may change a record or a published file. The gate (`docs/ci.md`,
+"Records of runs") checks that entries and published files are only added,
+that every run that `result.json` names has an entry, that a new entry
+names the backend, its version, the model and the effort and has its
+published `run.json`, and the form of every published file. Under the
+strict rules a result's record and published files change only in a review
+commit and a model's only in the pull request's last commit.
 
 ### Runs started by hand
 
@@ -457,7 +479,8 @@ python -m loopgt record-runs <domain> <run id>...
 Each run comes with the interrupted runs it resumed and the runs it started,
 as in a pipeline. The command refuses a run that has not ended or was
 voided, and refuses to run inside an agent's run (`LOOPGT_RUN_DIR` set): no
-agent writes a record. It writes `runs.json` and commits nothing. It says
+agent writes a record. It writes `runs.json` and the published files of the
+runs, and commits nothing. It says
 which entries lack a field that the gate requires, and which run named in
 `result.json` the record still lacks. Then commit the record yourself: a
 result's with the round's review commit, which under the strict rules is
@@ -822,7 +845,7 @@ stage, each with the rules it would have had as a pull request of its own
 | `challenge <d>@<q>` | `auto-challenge` | per open question without a sealed challenge, up to `--challenges` | it is sealed |
 | `research <d>:<claim>` | `auto-research`, one candidate at a time, round by round | up to `--candidates` (default 1) | `APPROVE` graded `SUBSTANTIVE` or `INCREMENTAL` |
 | `seal <d>:<claim>` | `seal-claim` | right after each merged claim | always |
-| `index` | `status --write` | the index differs from the records | always |
+| `index` | writes the record of the paper and runs `status --write` | the record or the index differs from what the repository gives | always |
 
 `--until <stage>` stops after a stage. What is not merged stays on its
 branch, and the report says why: a challenge not sealed in its rounds, a
@@ -835,6 +858,18 @@ the work tree's `ci/`, as a pull request of the first maintainer in
 `ci/maintainers.txt`; a stage that fails them is not merged. A stage's
 branch is merged only if it starts at the paper's tip and holds no merge
 commit and no commit with a stage line.
+
+**The record of the paper.** What the pull request's description says, and
+the repository would not keep, goes into one record per paper's branch,
+`domains/<d>/paper_runs/<d>-<stamp>.json` (`loopgt/records/paper_runs.py`),
+which the `index` stage merges: the source by its file name and digest, the
+options, every stage that ran and whether it was merged, the entry of every
+agent run, also of the stages left aside, and the candidates and branches
+left aside, with why, the claim and the review on each, the lesson drafted
+for a claim graded `KNOWN`, and the notes in which a round said why it
+found no claim. Each run of the command that does what it was asked
+writes it again if it changed, so a paper merged after `--until` has one.
+`status` checks its form, and the model's page on the site shows it.
 
 **Going on.** The command decides the next stage from the repository, so
 running it again goes on where it stopped: on `main` it opens a new paper's

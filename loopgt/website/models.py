@@ -33,7 +33,9 @@ from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.records import frontier
 from loopgt.records import ledger
+from loopgt.records import paper_runs
 from loopgt.records import questions as register_lib
+from loopgt.records import run_files
 from loopgt.records import sources
 from loopgt.records import unit_runs
 from loopgt.website import papers
@@ -204,6 +206,10 @@ class Model:
         retired: The questions that left the list, from the register.
         entries: Its source records.
         runs: The entries of its record of runs (``unit_runs``).
+        published: The published files of each run (``run_files``), by
+            run.
+        papers: The records of the papers that ``auto-paper`` built on it
+            (``paper_runs``) that have their form, the newest first.
     """
     name: str
     title: str
@@ -216,6 +222,8 @@ class Model:
     entries: tuple[papers.Entry, ...]
     runs: tuple[dict, ...] = ()
     retired: tuple[Question, ...] = ()
+    published: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    papers: tuple[dict, ...] = ()
 
     @property
     def calibration(self) -> tuple[Target, ...]:
@@ -458,6 +466,18 @@ def _read(root: pathlib.Path, name: str, file: str) -> str:
     return found.read_text(encoding='utf-8') if found.is_file() else ''
 
 
+def paper_records(root: pathlib.Path, name: str) -> tuple[dict, ...]:
+    """The records of a model's papers that have their form, newest first."""
+    found = []
+    for file in sorted(
+        (root / paths.DOMAINS_DIR / name / paper_runs.DIR_NAME).glob('*.json')):
+        record = paper_runs.load(file)
+        if record and not paper_runs.problems(record):
+            found.append(record)
+    return tuple(
+        sorted(found, key=lambda record: record['recorded'], reverse=True))
+
+
 def load(root: pathlib.Path,
          name: str,
          author: Callable[[str], str] = _no_author) -> Model:
@@ -511,4 +531,9 @@ def load(root: pathlib.Path,
                  runs=unit_runs.readable(
                      unit_runs.path(root, f'{paths.DOMAINS_DIR}/{name}')),
                  retired=with_challenges(root, domain, retired(register),
-                                         author))
+                                         author),
+                 published=tuple(
+                     (run_id, tuple(names))
+                     for run_id, names in run_files.published(
+                         root, f'{paths.DOMAINS_DIR}/{name}').items()),
+                 papers=paper_records(root, name))

@@ -1,7 +1,9 @@
 """The page of a model."""
 
+from loopgt.core import paths
 from loopgt.records import frontier
 from loopgt.records import ledger
+from loopgt.records import paper_runs
 from loopgt.website import layout
 from loopgt.website import markup
 from loopgt.website.markup import el
@@ -100,6 +102,94 @@ def _questions(page: layout.Page, model: models.Model) -> markup.Html | None:
                           anchor='questions')
 
 
+def _text(page: layout.Page, label: str, content: str | None,
+          base: str) -> markup.Html | None:
+    """A text that a record of a paper keeps, folded, or None."""
+    if not content:
+        return None
+    return el('details', el('summary', label), page.markdown(content, base))
+
+
+def _tokens(record: dict) -> str | None:
+    """The tokens of every run of a paper, by counter."""
+    totals: dict[str, int] = {}
+    for run in record['runs']:
+        for name, count in (run['entry'].get('tokens') or {}).items():
+            totals[name] = totals.get(name, 0) + count
+    if not totals:
+        return None
+    return ', '.join(
+        wording.counter(name, count) for name, count in totals.items())
+
+
+def _paper(page: layout.Page, model: models.Model, record: dict) -> markup.Html:
+    """One record of a paper."""
+    base = paper_runs.path(model.name, record['branch'])
+    source = record['source'] or {}
+    merged = sum(1 for stage in record['stages'] if stage['merged'])
+    not_merged = [(entry, claim) for entry in record['candidates']
+                  if not entry['merged'] for claim in entry['claims']]
+    rows = [
+        el('li', el('code', claim['claim']), ': ', claim['verdict'] or '-',
+           ', ', claim['grade'] or '-', '. ', entry['why'],
+           _text(page, wording.PAPER_CLAIM, claim['claim_text'], base),
+           _text(page, wording.PAPER_REVIEW, claim['review'], base),
+           _text(page, wording.PAPER_LESSON, claim['negative_example'], base))
+        for entry, claim in not_merged
+    ]
+    rows += [
+        el('li', wording.PAPER_NO_CLAIM, ': ', el('code', entry['run_id']),
+           _text(page, wording.PAPER_NO_CLAIM, entry['no_claim'], base))
+        for entry in record['candidates']
+        if entry['no_claim']
+    ]
+    aside = [
+        el('li', el('code', entry['unit'] or entry['branch']),
+           ': ', entry['why'],
+           _text(page, wording.PAPER_REVIEW, entry['review'], base))
+        for entry in record['aside']
+        if not (entry['unit'] and ':' in entry['unit'])
+    ]
+    tokens = _tokens(record)
+    return el('article',
+              el('h3', el('code', record['branch'])),
+              el('p',
+                 layout.time(record['recorded']),
+                 ' · ',
+                 wording.PAPER_SOURCE,
+                 ': ',
+                 el(
+                     'code',
+                     source.get('name') or source.get('description') or
+                     wording.RUN_NOT_RECORDED),
+                 ' · ',
+                 wording.paper_facts(merged, len(record['stages']),
+                                     len(record['runs'])),
+                 f' · {tokens}' if tokens else None,
+                 class_='small'),
+              el('h4', wording.PAPER_NOT_MERGED) if rows else None,
+              el('ul', *rows) if rows else None,
+              el('h4', wording.PAPER_ASIDE) if aside else None,
+              el('ul', *aside) if aside else None,
+              el(
+                  'p', wording.PAPER_QUESTIONS, ': ',
+                  join(*(el('code', question)
+                         for question in record['questions_not_sealed']),
+                       sep=', ')) if record['questions_not_sealed'] else None,
+              class_='paper-run')
+
+
+def _papers(page: layout.Page, model: models.Model) -> markup.Html | None:
+    """The section of the records of the papers built on a model."""
+    if not model.papers:
+        return None
+    return layout.section(
+        wording.MODEL_PAPERS,
+        el('p', wording.MODEL_PAPERS_NOTE, class_='note'),
+        *(_paper(page, model, record) for record in model.papers),
+        anchor='papers')
+
+
 def render(page: layout.Page, model: models.Model) -> str:
     """Returns the page of a model."""
     about = page.markdown(model.about, models.path(
@@ -111,7 +201,10 @@ def render(page: layout.Page, model: models.Model) -> str:
                        _results(page, model),
                        _findings(page, model),
                        _questions(page, model),
-                       runs.section(model.runs, wording.RUNS_OF_MODEL),
+                       _papers(page, model),
+                       runs.section(model.runs, wording.RUNS_OF_MODEL,
+                                    f'{paths.DOMAINS_DIR}/{model.name}',
+                                    model.published, page.corpus.head.hash),
                        description=model.title,
                        current=wording.MODELS,
                        narrow=True)

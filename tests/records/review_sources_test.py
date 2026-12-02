@@ -285,12 +285,14 @@ class RoundTest(fake_research.TestCase):
             fake_research.ScriptedResearcher('APPROVE', review_body=self._BODY))
         self.assertEqual(outcome.problems, ())
         self.assertIsNone(outcome.waiting)
-        self.assertEqual(
-            self._git('diff', '--name-only', 'HEAD^', 'HEAD').splitlines(), [
-                f'{_RESULT}/{name}'
-                for name in ('result.json', 'review.md', 'review_refutation.md',
-                             'runs.json', 'sources.json', 'summary.md')
-            ])
+        self.assertEqual([
+            name for name in self._git('diff', '--name-only', 'HEAD^', 'HEAD').
+            splitlines() if '/runs/' not in name
+        ], [
+            f'{_RESULT}/{name}'
+            for name in ('result.json', 'review.md', 'review_refutation.md',
+                         'runs.json', 'sources.json', 'summary.md')
+        ])
         self.assertEqual(sources.parse(self._result('sources.json')),
                          [_READ, _NEW])
         self.assertEqual(self._unverified(),

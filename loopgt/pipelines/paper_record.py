@@ -2,30 +2,39 @@
 
 What the command keeps between runs, the state in
 ``runs/paper/<branch>.json``; how it reads the stages merged into the
-paper's branch; the checks of the gate that it runs on that branch; and the
-report of the paper, which is the description of its pull request.
+paper's branch; the checks of the gate that it runs on that branch; the
+report of the paper, which is the description of its pull request; and the
+record of the paper that it commits with its model (``build_record``,
+``loopgt.records.paper_runs``).
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 import dataclasses
+import datetime
 import json
+import os
 import pathlib
 import re
 import subprocess
 import sys
 
 from loopgt.core import domains
+from loopgt.core import freeze
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import research_outcome
 from loopgt.records import ledger
+from loopgt.records import paper_runs
 from loopgt.records import questions
+from loopgt.records import run_files
 from loopgt.records import sources
 from loopgt.records import unit_runs
 
 TRAILER = 'LoopGT-Stage'
+# The line of the stage that merges the record of the paper and the index.
+INDEX_LINE = 'index'
 STATE_DIR = 'paper'
 # The checks of ``.github/workflows/gate.yml``, in its order. The last one
 # asks that the index match at the pull request's last commit only, so it
@@ -57,7 +66,8 @@ class State:
             ``branch``, ``verdicts``, ``grades``, ``statuses``,
             ``no_claim``, ``merged``, ``status`` (after the seal),
             ``negative_example``.
-        left: The branches left aside, each with ``branch`` and ``why``.
+        left: The branches left aside, each with ``branch``, ``why`` and the
+            ``unit`` it holds, if one.
         proved: The theorems of the Setup's targets that the audit proved
             after the calibration.
         pushed: The commit of the paper's branch that was pushed last.
@@ -207,7 +217,8 @@ def open_questions(root: pathlib.Path, domain: str) -> list[str]:
 
 def status(root: pathlib.Path) -> list[str]:
     """Returns what ``python -m loopgt status`` reports: the ledger, the
-    source records of draft models and the records of runs."""
+    source records of draft models, the records of runs with the published
+    files of runs, and the records of papers."""
     results, problems = ledger.load_all(root)
     for result in results:
         problems.extend(ledger.validate(root, result))
@@ -217,6 +228,7 @@ def status(root: pathlib.Path) -> list[str]:
             if seal.level(root, name) == seal.DRAFT
         ]))
     problems.extend(unit_runs.record_problems(root))
+    problems.extend(paper_runs.tree_problems(root))
     return problems
 
 
@@ -285,6 +297,163 @@ def _needs(root: pathlib.Path, state: State, stopped: str) -> list[str]:
         needs.append('*   Why it stopped:\n\n    ' +
                      stopped.replace('\n', '\n    '))
     return needs or ['Nothing.']
+
+
+def _text(root: pathlib.Path, repository: delivery.Repository, branch: str,
+          name: str) -> str | None:
+    """A file on a branch, as a record of a paper keeps it, or None."""
+    try:
+        text = repository.git('show', f'{branch}:{name}')
+    except delivery.DeliveryError:
+        return None
+    return _kept(root, text)
+
+
+def _kept(root: pathlib.Path, text: str | None) -> str | None:
+    """A text as a record of a paper keeps it (``paper_runs``)."""
+    if text is None:
+        return None
+    return run_files.shorten(run_files.sanitize(text, root, os.environ),
+                             paper_runs.MAX_TEXT)
+
+
+def _source(root: pathlib.Path, source: str | None) -> dict | None:
+    """The source of the Setup: a file by its name and digest, or a text."""
+    if not source:
+        return None
+    file = pathlib.Path(source)
+    file = file if file.is_absolute() else root / file
+    if file.is_file():
+        return {
+            'name': file.name,
+            'sha256': freeze.digest(file),
+            'description': None
+        }
+    return {'name': None, 'sha256': None, 'description': _kept(root, source)}
+
+
+def _record_runs(root: pathlib.Path, state: State) -> list[dict]:
+    """The entries of the runs of every stage and of the runs they started."""
+    runs = []
+    for line, run_ids in state.runs.items():
+        for run_id in unit_runs.with_descendants(root, run_ids):
+            record = pipeline.read_record(root, run_id)
+            if record:
+                runs.append({
+                    'stage': line,
+                    'entry': unit_runs.entry(record, None)
+                })
+    return runs
+
+
+def _record_candidates(root: pathlib.Path, repository: delivery.Repository,
+                       state: State) -> list[dict]:
+    """Each research candidate; a claim not merged with its text and review."""
+    found = []
+    for entry in state.candidates:
+        claims = []
+        for claim, verdict in entry['verdicts'].items():
+            kept = not entry['merged']
+            directory = f'{paths.RESULTS_DIR}/{claim}'
+            claims.append({
+                'claim': claim,
+                'verdict': verdict,
+                'grade': entry['grades'].get(claim),
+                'status': entry.get('status') or entry['statuses'].get(claim),
+                'claim_text':
+                    (_text(root, repository, entry['branch'],
+                           f'{directory}/claim.md') if kept else None),
+                'review': (_text(root, repository, entry['branch'],
+                                 f'{directory}/{seal.CLAIM_REVIEW_FILE}')
+                           if kept else None),
+                'negative_example': entry.get('negative_example'),
+            })
+        notes = entry.get('no_claim')
+        found.append({
+            'run_id': entry['run_id'],
+            'branch': entry['branch'],
+            'merged': entry['merged'],
+            'no_claim': (_kept(root, (root / notes).read_text(
+                encoding='utf-8', errors='replace')) if notes and
+                         (root / notes).is_file() else notes or None),
+            'why': entry.get('why'),
+            'claims': claims,
+        })
+    return found
+
+
+def _record_aside(root: pathlib.Path, repository: delivery.Repository,
+                  state: State) -> list[dict]:
+    """Each branch left aside; for a challenge, the review on it."""
+    found = []
+    for entry in state.left:
+        unit = entry.get('unit')
+        review = None
+        if unit and '@' in unit:
+            review = _text(root, repository, entry['branch'],
+                           seal.review_file(seal.parse_unit(unit)))
+        found.append({
+            'branch': entry['branch'],
+            'unit': unit,
+            'why': _kept(root, entry['why']),
+            'review': review
+        })
+    return found
+
+
+def build_record(root: pathlib.Path, repository: delivery.Repository,
+                 state: State, options: Mapping[str, object]) -> dict:
+    """Builds the record of a paper (``loopgt.records.paper_runs``).
+
+    Args:
+        root: Repository root.
+        repository: The work tree, which holds the paper's branch and the
+            branches left aside.
+        state: The paper's state.
+        options: The options of the command, by ``paper_runs.OPTION_KEYS``.
+
+    Returns:
+        The record.
+    """
+    # Not the stage that merges the record itself: written again, it would
+    # never be the same.
+    merged = [
+        line for line in merged_stages(repository, state.branch)
+        if line != INDEX_LINE
+    ]
+    lines = list(dict.fromkeys([*merged, *state.runs]))
+    return {
+        'schema':
+            paper_runs.SCHEMA,
+        'domain':
+            state.domain,
+        'branch':
+            state.branch,
+        'source':
+            _source(root, state.source),
+        'options': {
+            key: options.get(key) for key in paper_runs.OPTION_KEYS
+        },
+        'recorded':
+            datetime.datetime.now(datetime.timezone.utc
+                                 ).isoformat(timespec='seconds'),
+        'stages': [{
+            'line': line,
+            'merged': line in merged,
+            'runs': list(state.runs.get(line, []))
+        } for line in lines],
+        'runs':
+            _record_runs(root, state),
+        'calibration': {
+            'proved': list(state.proved)
+        },
+        'candidates':
+            _record_candidates(root, repository, state),
+        'aside':
+            _record_aside(root, repository, state),
+        'questions_not_sealed':
+            list(state.skipped),
+    }
 
 
 def report(root: pathlib.Path,
