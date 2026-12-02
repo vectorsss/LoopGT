@@ -1,0 +1,17 @@
+{
+  "id": "symmetric_max_cost_exact",
+  "title": "Exact max-cost price of anarchy of symmetric affine congestion games for every N",
+  "domain": "affine_congestion",
+  "result_class": "bound",
+  "claim": "For symmetric congestion games with affine latencies and N players, the pure price of anarchy of the maximum social cost is exactly (5N+1)/(2N+2) for every N >= 3, 5/3 for N = 2 and 1 for N = 1; the upper bound improves 5/2 of Christodoulou and Koutsoupias (STOC 2005), Theorem 7.",
+  "trust_level": "L1",
+  "status": "candidate",
+  "lean_theorem": "LoopGT.AffineCongestion.SymmetricMaxCostExact.symmetricMaxCostExact",
+  "certificates": [],
+  "review_verdict": "APPROVE",
+  "review_significance": "INCREMENTAL",
+  "human_signoff": null,
+  "research_run": "20261202T152043Z-researcher-claude-code-db8e",
+  "review_run": "20261202T160944Z-reviewer-claude-code-00ed",
+  "unverified_sources": []
+}

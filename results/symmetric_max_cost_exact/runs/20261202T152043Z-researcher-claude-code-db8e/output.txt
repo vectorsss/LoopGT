@@ -1,0 +1,37 @@
+I developed one new claim this round, proved it in Lean, and committed it as the round's research commit (`e9f8ab8`). The working tree is clean, and per the task I started no Reviewer and wrote no review file.
+
+**Claim `symmetric_max_cost_exact`** (domain `affine_congestion`): in symmetric congestion games with affine latencies and N players, the worst-case ratio between the maximum player cost at a pure Nash equilibrium and at any profile (the max-cost pure price of anarchy) is exactly:
+- **(5N+1)/(2N+2)** for every N ≥ 3;
+- **5/3** for N = 2;
+- **1** for N = 1.
+
+**What is new**
+- The best published upper bound was **5/2** for every N (Christodoulou and Koutsoupias, STOC 2005, Theorem 7). Their Table 1 leaves this case as an open range.
+- Their authors' version says "the exact price of anarchy is (5N+1)/(2N+2)" and defers the details to a full version. I found no full version and no later proof.
+- The claim proves that value for N ≥ 3 and shows it is wrong for N = 1 and N = 2, where the true values are 1 and 5/3, not 3/2 and 11/6.
+- For N = 2 it also raises the best published lower bound from 8/5 to 5/3, with an explicit 5-facility game.
+
+**How the bound is proved:** In their proof, a player who switches to an optimal strategy is charged extra load on every facility, including facilities it already uses. I keep the correct, unchanged load on those facilities. I then combine that with the inequality behind their Theorem 3 (the symmetric bound on the sum of player costs), using fixed weights, and the result holds one facility at a time. The lower bound for N ≥ 3 is their construction, already proved in this domain's calibration.
+
+**Checks**
+- **Lean:** the proof is complete. `python -m loopgt audit` reports `proved`, uses only the standard axioms, and the vacuity check passes.
+- **Repository checks:** the Lean lint finds nothing, `freeze check` passes (locally and against `origin/main`), and `loopgt status` reports the ledger OK.
+- **Unit tests:** I started the unit test suite, but it ran for over 10 minutes and I stopped it. The commit changes no Python code.
+- **Numbers:** an exact computation for N = 1 to 5 gave 1, 5/3, 2, 21/10 and 13/6, matching the formula. This is floating-point evidence (trust level L5) and not part of the claim; the scripts are in the run directory, which is not committed.
+
+**Status:** trust level L1 (machine-checked in Lean), review level `draft`, status `candidate`, `unverified_sources` empty.
+
+**Decisions for you**
+- The claim also implies `upper 1` of the sealed challenge `max_cost_symmetric_n_players`. Whether to also file it as a solution is your call; I did not.
+- I chose this question over two others. A plain upper bound of (5N+1)/(2N+1) is weaker than this claim. A better constant for the √N growth of the price of anarchy in general (non-symmetric) games had no evidence yet. My reasoning is in `notes/candidates_symmetric_max_cost.md`.
+
+**Next step:** `auto-research` runs the refuter and the Reviewer. If the claim is approved and merged, it still has to be sealed with `python -m loopgt seal-claim symmetric_max_cost_exact` before it counts. The operator runs that, not an agent.
+
+Files are in `results/symmetric_max_cost_exact/`, with the Lean proof under `lean/LoopGT/Domains/AffineCongestion/Claims/SymmetricMaxCostExact/`. The checkpoint and literature notes are in `notes/`.
+
+Sources:
+- [Christodoulou and Koutsoupias, authors' version](https://cgi.di.uoa.gr/~gchristo/p67-christodoulou.pdf)
+- [STOC 2005 proceedings (DOI)](https://doi.org/10.1145/1060590.1060600)
+- [Bilò, arXiv:1412.0845](https://arxiv.org/abs/1412.0845), not relevant
+- [Kraakman, MSc thesis, Twente 2021](http://essay.utwente.nl/89018/1/Kraakman_MA_EEMCS.pdf), not relevant
+- [Hill, Collins and Brown, arXiv:2609.12220](https://arxiv.org/abs/2609.12220), not relevant
