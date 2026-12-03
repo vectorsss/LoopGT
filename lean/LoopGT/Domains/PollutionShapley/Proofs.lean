@@ -4,6 +4,7 @@ public import LoopGT.Domains.PollutionShapley.Statements
 public import LoopGT.Domains.PollutionShapley.Lemmas.Interior
 public import LoopGT.Domains.PollutionShapley.Lemmas.Stock
 public import LoopGT.Domains.PollutionShapley.Lemmas.Shapley
+public import LoopGT.Domains.PollutionShapley.Lemmas.Cooperative
 
 /-!
 # Domain `pollution_shapley`: proofs
@@ -139,8 +140,49 @@ theorem shapleyThreePlayers : Stmt_shapleyThreePlayers := by
   push_cast
   ring
 
+/-- Under interior emissions, the grand coalition emits `Σ ē - n · n π / (γ (ρ + δ))` in
+total. -/
+theorem sum_coopEmissions_interior {G : Game} (hG : G.Valid) (hI : G.InteriorEmissions) :
+    ∑ j, G.coopEmissions j = (∑ j, G.maxEmission j) -
+      (G.numPlayers : ℝ) * ((G.numPlayers : ℝ) * G.damageCoeff /
+        (G.costCoeff * (G.discountRate + G.absorptionRate))) := by
+  have h : ∀ j, G.coopEmissions j = G.maxEmission j - (G.numPlayers : ℝ) * G.damageCoeff /
+      (G.costCoeff * (G.discountRate + G.absorptionRate)) := fun j => by
+    simp only [coopEmissions, bestEmissions, Finset.mem_univ, ite_true, Finset.card_univ,
+      Fintype.card_fin]
+    rw [optEmission_interior hG hI le_rfl, margDamage_div]
+  simp only [h, Finset.sum_sub_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin,
+    nsmul_eq_mul]
+
 theorem idpThreePlayers : Stmt_idpThreePlayers := by
-  sorry
+  refine ⟨⟨exampleGame, exampleGame_valid, exampleGame_numPlayers, exampleGame_interior⟩,
+    fun (G : Game) hG ⟨hn, hI⟩ => ⟨exists_isConstantFNE hG,
+      ⟨_, isCooperativeOptimal_coop hG _ _⟩, fun eN heN eI heI i t ht => ?_⟩⟩
+  have hρ := hG.discountRate_pos
+  have hδ := hG.absorptionRate_pos
+  have hγ := hG.costCoeff_pos
+  have hπ := hG.damageCoeff_pos
+  have hsh := (shapleyThreePlayers.2 G hG ⟨hn, hI⟩).2 eN heN i
+  set C := ∑ j, G.coopEmissions j
+  have hC : 0 ≤ C := Finset.sum_nonneg (fun j _ =>
+    (bestEmissions_bounds hG _ (fun j hj => absurd (Finset.mem_univ j) hj) j).1)
+  set k := 1 / (2 * G.discountRate * (G.discountRate + G.absorptionRate))
+  have hψ : ∀ τ, 0 ≤ τ → G.shapley eN i (G.coopStock eI τ) τ =
+      k * (2 * G.damageCoeff * (∑ j, G.maxEmission j) -
+        9 * G.damageCoeff ^ 2 / (G.costCoeff * (G.discountRate + G.absorptionRate))) +
+      k * (2 * G.damageCoeff * G.discountRate) *
+        stockPath G.absorptionRate G.initialStock C τ := by
+    intro τ hτ
+    rw [coopStock_eq hG heI hτ, hsh _ τ
+      (stockPath_nonneg hδ hG.initialStock_nonneg hC hτ) hτ]
+    ring
+  unfold idp
+  rw [(idp_affine hρ hδ hψ).1 t ht, coopStock_eq hG heI ht]
+  have hn' : (G.numPlayers : ℝ) = 3 := by exact_mod_cast hn
+  simp only [C, k, sum_coopEmissions_interior hG hI, hn']
+  have : G.discountRate + G.absorptionRate ≠ 0 := by linarith
+  field_simp
+  ring
 
 theorem timeConsistentIDP : Stmt_timeConsistentIDP := by
   sorry

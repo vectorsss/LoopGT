@@ -170,3 +170,39 @@ every such equilibrium the Shapley value of every player in `Γ(S, t)`,
     rest on `charFun_interior` and the lemmas listed under `coalitionValue`.
 *   **Hypotheses found unused.** `0 ≤ S` and `0 ≤ t`. The field
     `initialStock_nonneg` of `Game.Valid`.
+
+## `idpThreePlayers` (calibration)
+
+`Stmt_idpThreePlayers` restates [PZ03], (15): with three players, under
+`InteriorEmissions`, a constant feedback Nash equilibrium and an optimal
+profile `eI` of the grand coalition in `Γ(S^0, 0)` exist. For every such
+pair, the IDP (4) along the cooperative stock is
+`β_i(t) = π S^I(t) + 9 π² / (2 γ (ρ + δ)²)` for every `t ≥ 0`.
+
+*   **Proof idea.** An optimal profile of the grand coalition need not be
+    constant, but it equals the constant optimum `x̂^I` almost everywhere
+    on `(0, ∞)`. Its cost exceeds the optimum by at least
+    `γ/2 ∫ e^{-ρτ} Σ_i (e_i(τ) - x̂_i)² dτ`, and a nonnegative integrable
+    function with integral `0` vanishes almost everywhere. So the
+    cooperative stock is (8) under `x̂^I` for every optimal `eI`. Along it,
+    (14) gives `φ_i(t) = A + B S^I(t)` with `B = π / (ρ + δ)`, and
+    `dS^I/dt = Σ x̂^I - δ S^I`. Hence
+    `β_i = ρ φ_i - φ_i' = ρ A + π S^I - B Σ x̂^I`, which is (15) once
+    `Σ x̂^I = Σ ē - 9 π / (γ (ρ + δ))`. The derivative within `[0, ∞)` is
+    that of the affine expression, since the two functions agree on
+    `[0, ∞)`.
+*   **Helper lemmas.** In `Lemmas/Cooperative.lean`: `coopEmissions`
+    (`x̂^I`), `isCooperativeOptimal_coop` (it is optimal in every subgame),
+    `ae_eq_coop_of_isCooperativeOptimal` (every optimal profile equals it
+    almost everywhere after the start), `coopStock_eq` (the cooperative
+    stock is `stockPath` under `x̂^I`, through
+    `intervalIntegral.integral_congr_ae`), `stockPath_nonneg` and
+    `coopStock_zero`. In `Lemmas/IDP.lean`: `hasDerivAt_exp_neg_mul`,
+    `stockPath` (`e^{-δτ} S^0 + (C/δ)(1 - e^{-δτ})`),
+    `hasDerivAt_stockPath`, and `idp_affine` (the IDP of a function equal to
+    `A + B · stockPath` on `[0, ∞)`, with its integrals; used here for its
+    first part). In `Proofs.lean`: `sum_coopEmissions_interior`. The value
+    of `φ_i` comes from `shapleyThreePlayers`.
+*   **Hypotheses found unused.** None of the statement. The field
+    `initialStock_nonneg` of `Game.Valid` is used only to keep `S^I(t) ≥ 0`,
+    where (14) is stated; the value it gives holds for every `S`.
