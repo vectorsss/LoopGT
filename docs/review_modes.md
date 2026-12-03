@@ -254,7 +254,11 @@ which, for every solution that is still a draft and `candidate`:
     accepts it;
 3.  sets it `verified` and regenerates `results/README.md`.
 
-A solution that fails stays a draft, and the outcome says why. A sealed
+A solution that fails stays a draft, and the outcome says why.
+`auto-paper --auto-solve` does the same for each solution that its Solvers
+prove, in a `seal` stage right after the solution's own stage
+(`seal-solutions` for that claim alone), so its solutions reach `main`
+sealed (`docs/agents.md`, "Solvers in parallel"). A sealed
 solution is at level `agent`, like any seal. It is `verified` at trust
 level `L1`, or `L4` with a certificate; `approved` still needs the Reviewer
 and the grade `SUBSTANTIVE`, and `accepted` a human who freezes its two

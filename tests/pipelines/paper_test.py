@@ -78,7 +78,8 @@ class Agents:
                  setup_verdicts=('APPROVE',),
                  challenge_verdicts=('APPROVE',),
                  prover=None,
-                 researcher=None):
+                 researcher=None,
+                 solver=None):
         self.setup = pipeline_test.ScriptedAgents(
             list(setup_verdicts), modeler_action=fake_repo.write_model_sources)
         self.challenge = challenge_test.ScriptedAgents(list(challenge_verdicts))
@@ -86,6 +87,7 @@ class Agents:
         self.surveyor = fake_paper.Surveyor()
         self.researcher = researcher or fake_research.ScriptedResearcher(
             reviews=[('APPROVE', 'INCREMENTAL')], namespaced=True)
+        self.solver = solver
         self.roles = []
 
     def __call__(self, argv, cwd, env, stdin):
@@ -97,6 +99,8 @@ class Agents:
                      self.challenge)
         elif role == 'prover':
             agent = self.prover
+        elif role == 'solver':
+            agent = self.solver
         elif role == 'researcher' and 'This run is a survey' in prompt:
             agent = self.surveyor
         else:

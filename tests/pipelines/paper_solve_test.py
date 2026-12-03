@@ -1,0 +1,241 @@
+"""Tests for ``auto-paper --auto-solve``: the ``solve`` stage of a paper.
+
+As in ``paper_test``, the pipelines and git are real and the gate runs
+in-process after every merge; the agents, the Solver among them, and Lean
+are stand-ins.
+"""
+
+import fractions
+from unittest import mock
+
+from loopgt.core import seal
+from loopgt.core import solutions
+from loopgt.pipelines import paper
+from loopgt.pipelines import paper_record
+from loopgt.pipelines import solve
+from loopgt.records import paper_runs
+from tests import fake_repo
+from tests.pipelines import paper_test
+from tests.pipelines import solve_test
+
+QUESTION = paper_test.QUESTION
+SOLUTION = solutions.claim_name(QUESTION, 'lower', fractions.Fraction(17, 12))
+THEOREM = f'{solutions.namespace("toy", SOLUTION)}.{solutions.THEOREM}'
+
+
+class Lean:
+    """The stand-in for Lean: it proves what ``proved.txt`` lists in the
+    tree it runs in, and what the Solver proved, in any tree."""
+
+    def __init__(self):
+        self.solved = solve_test.ProvedTheorems()
+
+    def __call__(self, command, cwd):
+        if list(command[:2]) == ['lake', 'build']:
+            return 0, ''
+        listed = cwd / fake_repo.PROVED_FILE
+        proved = listed.read_text().split() if listed.is_file() else []
+        if fake_repo.checked_theorem(command) in proved:
+            return 0, fake_repo.checked_output()
+        return self.solved(command, cwd)
+
+
+class AutoSolveTest(paper_test.PaperTestCase):
+    """A paper with Solvers on its challenge, whose one side is lower."""
+
+    def setUp(self):
+        super().setUp()
+        self.lean = Lean()
+
+    def solve_paper(self,
+                    plans,
+                    gate=paper_test.gate,
+                    **options) -> paper.PaperOutcome:
+        """Runs auto-paper with --auto-solve and a scripted Solver."""
+        self.agents.solver = fake_repo.reporting(
+            solve_test.ScriptedSolver(self.lean.solved, plans))
+        options.setdefault('source', 'papers/toy.pdf')
+        options.setdefault('auto_solve', True)
+        options.setdefault('solve_rounds', 1)
+        # The challenge has one side, so one Solver a round.
+        options.setdefault('solvers', 1)
+        return paper.auto_paper(self.root,
+                                'toy',
+                                paper.PaperOptions(**options),
+                                environ=fake_repo.ENVIRON,
+                                executor=fake_repo.reporting(self.agents),
+                                build_runner=self.lean,
+                                git_runner=fake_repo.git_runner,
+                                gate=gate,
+                                log=self.lines.append,
+                                runner_factory=lambda env: self.lean)
+
+    def test_the_best_solution_is_merged_and_sealed_before_research(self):
+        outcome = self.solve_paper(
+            {'lower': [{
+                'value': '17/12',
+                'method': 'three players'
+            }]})
+        self.assertTrue(outcome.complete, outcome.stopped)
+        expected = [
+            'setup toy', 'calibrate toy', 'survey toy',
+            f'challenge toy@{QUESTION}', f'solve toy:{SOLUTION}',
+            f'seal toy:{SOLUTION}', f'research toy:{paper_test.CLAIM}',
+            f'seal toy:{paper_test.CLAIM}', 'index'
+        ]
+        self.assertEqual(self.stages(outcome.branch), expected)
+        self.assertEqual(self.status(SOLUTION), 'verified')
+        self.assertEqual(seal.level(self.root, f'toy:{SOLUTION}'), seal.AGENT)
+        # The solve stage holds the solution's files alone, in one commit.
+        merge = self.git('log', '--merges', '--format=%H',
+                         f'--grep=solve toy:{SOLUTION}', outcome.branch)
+        files = self.git('diff', '--name-only', f'{merge}^1', merge).split()
+        self.assertEqual(
+            sorted(files),
+            sorted([
+                f'domains/toy/claims/{SOLUTION}.json',
+                f'lean/LoopGT/Domains/Toy/Claims/'
+                f'{solutions.camel_case(SOLUTION)}.lean',
+                f'lean/LoopGT/Domains/Toy/Claims/'
+                f'{solutions.camel_case(SOLUTION)}/Proof.lean',
+                f'results/{SOLUTION}/claim.md',
+                f'results/{SOLUTION}/result.json',
+                f'results/{SOLUTION}/summary.md',
+            ]))
+        # No Solver's branch or work tree is left.
+        self.assertEqual(
+            sorted(self.git('branch', '--format=%(refname:short)').split()),
+            ['main', outcome.branch])
+        self.assertEqual(self.git('worktree', 'list').count('\n'), 0)
+        # The whole pull request passes every check of the gate.
+        base = self.git('merge-base', 'main', outcome.branch)
+        self.assertEqual(
+            paper_test.gate(self.root, base, 'HEAD', outcome.branch,
+                            paper_record.GATE_MODULES), [])
+        self.assertIn(
+            f'Solution `{SOLUTION}` of `{QUESTION}`: the lower 17/12, sealed',
+            outcome.report)
+        record = self.paper_record(outcome.branch)
+        self.assertTrue(record['options']['auto_solve'])
+        stage = [
+            s for s in record['stages'] if s['line'] == f'solve toy:{SOLUTION}'
+        ][0]
+        self.assertTrue(stage['merged'])
+        self.assertEqual(len(stage['runs']), 1)
+
+    def test_a_direction_without_a_verified_solution_is_reported(self):
+        outcome = self.solve_paper({
+            'lower': [{
+                'value': '17/12',
+                'proves': False,
+                'obstacle': 'the case of four players'
+            }]
+        })
+        self.assertTrue(outcome.complete, outcome.stopped)
+        self.assertNotIn(f'solve toy:{SOLUTION}', self.stages(outcome.branch))
+        self.assertIn(
+            f'`{QUESTION}`, lower: no verified solution in 1 attempt(s) on the '
+            'challenge; the last obstacle: the case of four players',
+            outcome.report)
+        record = self.paper_record(outcome.branch)
+        lines = [s['line'] for s in record['stages'] if not s['merged']]
+        self.assertIn(f'solve toy@{QUESTION}', lines)
+
+    def test_until_solve_stops_before_research(self):
+        outcome = self.solve_paper({'lower': [{
+            'value': '17/12'
+        }]},
+                                   until=paper.SOLVE)
+        self.assertTrue(outcome.complete, outcome.stopped)
+        self.assertNotIn(f'research toy:{paper_test.CLAIM}',
+                         self.stages(outcome.branch))
+        self.assertIn(f'seal toy:{SOLUTION}', self.stages(outcome.branch))
+
+    def test_without_auto_solve_no_solver_runs(self):
+        outcome = self.solve_paper({}, auto_solve=False)
+        self.assertTrue(outcome.complete, outcome.stopped)
+        self.assertNotIn('solver', self.agents.roles)
+
+    def test_sides_that_cross_stop_the_paper(self):
+        crossing = solve.SolveOutcome(challenge=f'toy@{QUESTION}',
+                                      best={},
+                                      attempts=(),
+                                      crossing='the sides cross',
+                                      run_ids=())
+        with mock.patch.object(solve, 'solve', return_value=crossing):
+            outcome = self.solve_paper({})
+        self.assertFalse(outcome.complete)
+        self.assertIn('the sides cross', outcome.stopped)
+        state = paper_record.read_state(self.root, outcome.branch)
+        self.assertEqual(state.solved[0]['crossing'], 'the sides cross')
+
+    def test_a_solve_stage_that_stopped_halfway_goes_on(self):
+        # The invocation of auto-paper, whose merge stops halfway once.
+        invocation = paper._Paper  # pylint: disable=protected-access
+        merge = invocation.merge
+        stopped = []
+
+        def interrupted(self_, side, line, subject):
+            if line.startswith('solve ') and not stopped:
+                stopped.append(line)
+                raise KeyboardInterrupt
+            return merge(self_, side, line, subject)
+
+        with mock.patch.object(invocation, 'merge', interrupted):
+            with self.assertRaises(KeyboardInterrupt):
+                self.solve_paper({'lower': [{'value': '17/12'}]})
+        outcome = self.solve_paper({}, source=None)
+        self.assertTrue(outcome.complete, outcome.stopped)
+        stages = self.stages(outcome.branch)
+        self.assertEqual(stages.count(f'solve toy:{SOLUTION}'), 1)
+        self.assertIn(f'seal toy:{SOLUTION}', stages)
+        self.assertEqual(self.status(SOLUTION), 'verified')
+
+    def test_a_solve_stage_that_fails_the_gate_stays_aside(self):
+
+        def refusing(root, base, head, branch, modules):
+            if f'solve toy:{SOLUTION}' in self.git('log', '-1', '--format=%B',
+                                                   head):
+                return ['review_gate: FAIL: refused here']
+            return paper_test.gate(root, base, head, branch, modules)
+
+        outcome = self.solve_paper({'lower': [{
+            'value': '17/12'
+        }]},
+                                   gate=refusing)
+        self.assertFalse(outcome.complete)
+        self.assertIn('fails the checks of the gate', outcome.stopped)
+        outcome = self.solve_paper({}, source=None)
+        self.assertTrue(outcome.complete, outcome.stopped)
+        self.assertNotIn(f'solve toy:{SOLUTION}', self.stages(outcome.branch))
+        state = paper_record.read_state(self.root, outcome.branch)
+        self.assertIn('fails the checks of the gate', state.left[-1]['why'])
+        self.assertEqual(state.solved[0]['pending'], [])
+        self.assertFalse(
+            self.git('branch', '--list', 'agent/solve-*',
+                     '--format=%(refname)'))
+
+    def test_crossing_sides_stop_the_paper_until_it_runs_without_solvers(self):
+        crossing = solve.SolveOutcome(challenge=f'toy@{QUESTION}',
+                                      best={},
+                                      attempts=(),
+                                      crossing='the sides cross',
+                                      run_ids=())
+        with mock.patch.object(solve, 'solve', return_value=crossing):
+            self.solve_paper({})
+        again = self.solve_paper({}, source=None)
+        self.assertFalse(again.complete)
+        self.assertIn('the sides cross', again.stopped)
+        self.assertIn('without --auto-solve', again.stopped)
+        done = self.solve_paper({}, source=None, auto_solve=False)
+        self.assertTrue(done.complete, done.stopped)
+
+    def test_a_record_from_before_auto_solve_is_still_well_formed(self):
+        outcome = self.solve_paper({'lower': [{'value': '17/12'}]})
+        record = self.paper_record(outcome.branch)
+        for key in ('auto_solve', 'solvers', 'solve_rounds'):
+            del record['options'][key]
+        name = paper_runs.path('toy', outcome.branch)
+        self.assertEqual(paper_runs.problems(record, name), [])
+        record['options']['solvers'] = 2
+        self.assertNotEqual(paper_runs.problems(record, name), [])

@@ -747,7 +747,7 @@ entry per candidate, and with `--survey` one object.
 
 | Command | Does | Commits |
 |---|---|---|
-| `auto-paper <d> --source <s>` | every command below in order, for one paper: Setup, calibration, survey, a challenge per open question, research candidates with their seals, the index (below, "A whole paper") | each stage as its command commits it, on a branch of its own; `auto-paper` merges each into the paper's branch `paper/<d>-<stamp>` by a merge commit that names the stage |
+| `auto-paper <d> --source <s>` | every command below in order, for one paper: Setup, calibration, survey, a challenge per open question, with `--auto-solve` Solvers on each sealed challenge and the seals of their solutions, research candidates with their seals, the index (below, "A whole paper") | each stage as its command commits it, on a branch of its own; `auto-paper` merges each into the paper's branch `paper/<d>-<stamp>` by a merge commit that names the stage |
 | `auto-setup <d> --source <s>` | reviews, revises and seals a Setup; continues an existing pack from its review (`docs/review_modes.md`) | itself, with `--deliver commit` or more: the revision, with the record of runs, then the seal (with `results/README.md` if the seal changes a row), on a `seal/` branch |
 | `auto-challenge <d> <question>` | drafts, reviews and seals the challenge of an open question, on a sealed or frozen Setup; continues an existing draft from its review (`docs/review_modes.md`, "Challenge"). The new hypothesis of a merged reduction it reviews as submitted, without drafting it, and registers its question once it seals it (`docs/review_modes.md`, "Solutions") | itself, with `--deliver commit` or more: the draft, with the domain's record of runs, then the seal (with `results/README.md` if the seal changes a row, and `frontier.md` and `questions.json` if it registered the question), on a `seal/` branch |
 | `auto-research <d>` | one round of `agents/prompts/research_loop.md`: a Researcher, then a refuter and a Reviewer on its claim (below). `--candidates <n>`: after a final outcome below `SUBSTANTIVE`, a new candidate on a new branch, up to `n` (default 1). `--re-review <claim>`: first a new review of a claim judged under an earlier rubric (`docs/review_modes.md`). `--revise <claim> <review>`: first a revision of an unsealed claim by the required changes in a review file, whatever its last review says (`docs/review_modes.md`). `--survey`: no claim and no review, but a survey of the open questions (below) | on an `agent/` branch per candidate: the Researcher the research, then `auto-research` itself the review, with the record of runs; with `--survey`, the Researcher `frontier.md`, then `auto-research` the record of runs |
@@ -845,9 +845,57 @@ paper keeps only its file name and digest.
 | `calibrate <d>` | `calibrate` | no calibration stage is merged yet | every target is proved, or with `--allow-open-calibration` |
 | `survey <d>` | `auto-research --survey` | the domain has no `frontier.md` | the survey has no problem |
 | `challenge <d>@<q>` | `auto-challenge` | per open question without a sealed challenge, up to `--challenges` | it is sealed |
+| `solve <d>:<claim>` | the scheduler of `loopgt/pipelines/solve.py` (below, "Solvers in parallel") | with `--auto-solve`, per sealed challenge | the best verified solution of each direction; nothing if the sides cross |
+| `seal <d>:<claim>` | `seal-solutions`, for that solution alone | right after each merged solution | it holds |
 | `research <d>:<claim>` | `auto-research`, one candidate at a time, round by round | up to `--candidates` (default 1) | `APPROVE` graded `SUBSTANTIVE` or `INCREMENTAL` |
 | `seal <d>:<claim>` | `seal-claim` | right after each merged claim | always |
 | `index` | writes the record of the paper and runs `status --write` | the record or the index differs from what the repository gives | always |
+
+#### Solvers in parallel
+
+With `--auto-solve`, the paper runs Solvers (`agents/roles/solver.md`) on
+each sealed challenge of its domain, before the research, so that the
+Researcher sees the bounds they proved
+(`loopgt/pipelines/solve.py`). The scheduler starts no model of its own
+and judges no mathematics:
+
+*   **Directions.** A bound has a direction per side it states, `lower` and
+    `upper`; a conjecture has `proof` and `refutation`. A Solver chooses the
+    value it proves.
+*   **Rounds.** Each of `--solve-rounds` rounds (default 2) gives every
+    direction one Solver, and the places left of `--solvers` (default 2,
+    the most that run at once) to the directions in turn. A settled
+    conjecture gets no more.
+*   **Work trees.** Each Solver works in a work tree of its own, on an
+    `agent/` branch from the paper's tip, which shares only the built Lean
+    packages: freeze protection guards one tree per run. Its run's files are
+    copied into `runs/` before the tree goes.
+*   **The brief.** A Solver's task names the best value of each direction so
+    far, and the method and the obstacle of each earlier attempt in its
+    own, from the three lines that end each run (`ATTEMPT:`, `METHOD:`,
+    `OBSTACLE:`).
+*   **Checking.** No Solver's word counts. An attempt holds if its branch
+    only adds files, regular ones, that make one solution of that challenge
+    and direction; the gate's Lean lint passes on them under the strict
+    rules, before anything of them is built; `solutions.check` passes; the
+    audit proves its theorem in a fresh work tree of its commit with an
+    environment that holds no credentials (or the domain's checker accepts
+    its certificate); and its value beats the best of its side strictly, as
+    the gate's race asks. The Lean packages that the work trees share must
+    be at the commits of `lake-manifest.json`, unchanged, before a round and
+    after it; if a round changed them, none of its attempts counts and the
+    paper stops.
+*   **Delivery.** The best of each direction is merged in a `solve` stage,
+    its files in one commit, and sealed at once by `seal-solutions` in a
+    `seal` stage. If the best lower bound exceeds the best upper one, or a
+    conjecture is both proved and refuted, nothing is merged and the paper
+    stops, every time it runs with `--auto-solve`: the challenge cannot mean
+    what it says. A solution's stage that stopped halfway goes on when the
+    paper does; one that fails the checks of the gate stays on its branch.
+*   **Attempts.** Every attempt is kept in `runs/solve/<d>@<question>.json`,
+    which is not committed; run again, the scheduler goes on from the
+    rounds it ran. The report of the paper lists each solution, and the
+    last obstacle of each direction left without one.
 
 `--until <stage>` stops after a stage. What is not merged stays on its
 branch, and the report says why: a challenge not sealed in its rounds, a
