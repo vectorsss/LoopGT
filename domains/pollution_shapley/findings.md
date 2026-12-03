@@ -41,6 +41,20 @@ Control 27 (2003) 381-398 ([PZ03]). Entries come from `setup_review.md`,
     follows (11), which has no `n`, and refers to (10).
 *   **Lean target**: `nashEquilibrium`.
 
+## (11) needs a weaker condition, and the equilibrium is unique
+
+*   **Where**: Section 5.2, (10) and (11); Section 4.2, on multiple
+    equilibria.
+*   **Found**: a statement that holds more generally. (10) and (11) need
+    only `ē_i ≥ π / (γ (ρ + δ))` for every player `i`, weaker than the
+    condition under which the closed forms are stated. For every game of
+    Section 5, the constant feedback Nash equilibrium exists and is unique:
+    `e_i^N = max 0 (ē_i - π / (γ (ρ + δ)))`, which is (11) when (11) is
+    nonnegative. So the Shapley value of Step 5 is defined without the choice
+    among equilibria that Section 4.2 discusses, within equilibria constant
+    in the stock.
+*   **Lean target**: `nashEquilibrium` (lemma `Game.isConstantFNE_iff`).
+
 ## (12) and (13) for every coalition
 
 *   **Where**: Section 5.3, (12) and (13); the Appendix.

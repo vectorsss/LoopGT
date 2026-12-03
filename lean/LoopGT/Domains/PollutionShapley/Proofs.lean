@@ -73,8 +73,28 @@ theorem cooperativeStock : Stmt_cooperativeStock :=
   ⟨⟨exampleGame, exampleGame_valid, exampleGame_interior⟩,
     fun (G : Game) hG _ t _ => stock_const hG _ _ 0 t |>.trans (by simp only [sub_zero])⟩
 
+/-- Under interior emissions, the Nash emissions are (11) of [PZ03]. -/
+theorem nashEmissions_interior {G : Game} (hG : G.Valid) (hI : G.InteriorEmissions) :
+    G.nashEmissions = fun i => G.maxEmission i - G.damageCoeff /
+      (G.costCoeff * (G.discountRate + G.absorptionRate)) := by
+  funext i
+  rw [nashEmissions, optEmission_interior hG hI hG.numPlayers_pos, margDamage_div]
+  simp
+
 theorem nashEquilibrium : Stmt_nashEquilibrium := by
-  sorry
+  refine ⟨⟨exampleGame, exampleGame_valid, exampleGame_interior⟩,
+    fun (G : Game) hG hI => ⟨?_, fun i S t _ _ => ?_⟩⟩
+  · rw [← nashEmissions_interior hG hI]
+    exact (isConstantFNE_iff hG _).mpr rfl
+  · rw [← nashEmissions_interior hG hI, nashCost, playerCost, coalitionCost_const hG,
+      nashEmissions_interior hG hI]
+    simp only [flowCost, emissionCost, Finset.sum_singleton, Finset.card_singleton,
+      Finset.sum_sub_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
+      margDamage, sub_sub_cancel_left]
+    have := hG.costCoeff_pos; have := hG.discountRate_pos; have := hG.absorptionRate_pos
+    have : G.discountRate + G.absorptionRate ≠ 0 := by linarith
+    field_simp
+    ring
 
 theorem coalitionValue : Stmt_coalitionValue := by
   sorry

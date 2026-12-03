@@ -87,3 +87,33 @@ emissions (7), from `S(0) = S^0`, the stock is
 *   **Hypotheses found unused.** `InteriorEmissions` and `0 ≤ t`: (8) holds
     for any constant emissions and every `t`. Of `Game.Valid` only
     `absorptionRate_pos` is used, and only `δ ≠ 0`.
+
+## `nashEquilibrium` (calibration)
+
+`Stmt_nashEquilibrium` restates [PZ03], (10) and (11): under
+`InteriorEmissions`, the constant emissions
+`e_i^N = ē_i - π / (γ (ρ + δ))` form a feedback Nash equilibrium constant in
+the stock, and the cost-to-go of player `i` in `Γ(S, t)` is
+`F_i(S, t) = π / (ρ (ρ + δ)) · (π / (2 γ (ρ + δ)) + Σ ē - n π / (γ (ρ + δ)) + ρ S)`.
+
+*   **Proof idea.** When the others emit constants, a deviation of player
+    `i` is the coalition problem of `K = {i}`. The cost formula of
+    `grandCoalition` with `k = 1` shows that the constant
+    `max 0 (ē_i - π / (γ (ρ + δ)))` is optimal in every subgame, whatever
+    the others' constants are. So these emissions form a constant feedback
+    Nash equilibrium. It is also the only one: at any other constant profile
+    some player `i` gains `γ / (2ρ) (e_i^N - x̂_i)² > 0` by switching to the
+    constant `x̂_i` in `Γ(0, 0)`. Under the interior condition the
+    projection is (11). The cost (10) is the cost of `{i}` under constant
+    emissions.
+*   **Helper lemmas.** In `Lemmas/Value.lean`: `nashEmissions` (the
+    projected emissions), `bestEmissions_singleton_nash`, and
+    `isConstantFNE_iff` (a constant profile is a feedback Nash equilibrium
+    if and only if it is `nashEmissions`, for every valid game). In
+    `Proofs.lean`: `nashEmissions_interior` (under `InteriorEmissions`,
+    `nashEmissions` is (11)). They rest on the lemmas listed under
+    `grandCoalition`.
+*   **Hypotheses found unused.** `0 ≤ S` and `0 ≤ t` in the cost formula.
+    `InteriorEmissions` is used only through its consequence
+    `ē_i ≥ π / (γ (ρ + δ))`. The field `initialStock_nonneg` of
+    `Game.Valid` is unused.
