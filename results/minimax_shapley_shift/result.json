@@ -1,0 +1,17 @@
+{
+  "id": "minimax_shapley_shift",
+  "title": "Von Neumann-Morgenstern versus Nash-based Shapley values in the Petrosjan-Zaccour game",
+  "domain": "pollution_shapley",
+  "result_class": "property",
+  "claim": "In every valid game of the Petrosjan-Zaccour (2003) model, the Shapley value built on the von Neumann-Morgenstern characteristic function equals the one built on the constant feedback Nash equilibrium plus the constant pi/(2 rho (rho+delta)) (sum_j m_j - n m_i), m_j = min(ebar_j, pi/(gamma(rho+delta))); the IDPs differ by rho times it, and the two Shapley values agree iff every ebar_i >= pi/(gamma(rho+delta)) or all ebar_i are equal.",
+  "trust_level": "L1",
+  "status": "candidate",
+  "lean_theorem": "LoopGT.PollutionShapley.MinimaxShapleyShift.minimaxShapleyShift",
+  "certificates": [],
+  "review_verdict": null,
+  "review_significance": null,
+  "human_signoff": null,
+  "research_run": "20261203T021544Z-researcher-claude-code-e073",
+  "review_run": null,
+  "unverified_sources": []
+}
