@@ -11,8 +11,11 @@ from loopgt.pipelines import delivery
 from loopgt.pipelines import interruption
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import survey
+from loopgt.pipelines import survey_review
+from loopgt.records import frontier
 from loopgt.records import questions
 from tests import fake_repo
+from tests import fake_survey
 from tests.records import frontier_test
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -116,6 +119,8 @@ class _SurveyTestCase(fake_repo.TestCase):
         self.environ = fake_repo.ENVIRON
 
     def _survey(self, agent, deliver=delivery.PR, bot=False):
+        if not hasattr(agent, 'reviewer'):
+            agent = fake_survey.with_review(agent)
         return survey.survey(self.root,
                              'toy',
                              survey.SurveyOptions(deliver=deliver, bot=bot),
@@ -142,19 +147,25 @@ class SurveyTest(_SurveyTestCase):
         outcome = self._survey(agent)
         self.assertEqual(outcome.problems, ())
         self.assertTrue(outcome.branch.startswith('agent/toy-survey-'))
-        # The Researcher's commit, then the pipeline's numbers of the new
-        # questions and its record of the run.
-        self.assertEqual(len(outcome.commits), 3)
+        # The Researcher's commit, then the pipeline's: the order merged with
+        # the review, the numbers of the new questions and the record of the
+        # runs.
+        self.assertEqual(len(outcome.commits), 4)
+        self.assertEqual(
+            self._git('log', '-1', '--format=%s', outcome.commits[1]),
+            'Order the open questions of toy by their review')
+        self.assertIsNotNone(outcome.review)
         changed = self._git('diff', '--name-only',
                             f'main..{outcome.branch}').splitlines()
-        self.assertEqual(
-            [name for name in changed if '/runs/' not in name],
-            [_FILE, 'domains/toy/questions.json', 'domains/toy/runs.json'])
-        # With the published files of the run.
+        self.assertEqual([name for name in changed if '/runs/' not in name], [
+            _FILE, 'domains/toy/frontier_review_agent.md',
+            'domains/toy/questions.json', 'domains/toy/runs.json'
+        ])
+        # With the published files of the survey's run and of its review's.
         self.assertEqual(
             sorted(
                 name.rsplit('/', 1)[1] for name in changed if '/runs/' in name),
-            ['prompt.md', 'run.json'])
+            ['prompt.md', 'prompt.md', 'run.json', 'run.json'])
         self.assertEqual(
             self._git('log', '-1', '--format=%s', f'{outcome.branch}^'),
             'Register the questions of the survey of toy')
@@ -176,7 +187,7 @@ class SurveyTest(_SurveyTestCase):
                     'diff', '--name-only', f'{outcome.branch}^',
                     outcome.branch).splitlines()[1:]))
         self.assertEqual(self._git('log', '-1', '--format=%s', outcome.branch),
-                         'Record the run of the survey of toy')
+                         'Record the runs of the survey of toy')
         self.assertEqual(outcome.delivered.branch, outcome.branch)
         self.assertEqual(outcome.delivered.commits, outcome.commits)
         self.assertEqual(outcome.delivered.pull_request,
@@ -186,11 +197,14 @@ class SurveyTest(_SurveyTestCase):
             if argv[:3] == ['gh', 'pr', 'create']
         ]
         self.assertEqual(len(create), 1)
-        self.assertIn('nobody has reviewed it', create[0][-1])
-        # One Researcher, no Reviewer.
-        self.assertEqual(len(list((self.root / 'runs').iterdir())), runs + 1)
+        self.assertIn('no person has: read the entries', create[0][-1])
+        # One Researcher, and the Reviewer of the survey, whose run's files
+        # came back from its work tree.
+        self.assertEqual(len(list((self.root / 'runs').iterdir())), runs + 2)
         record = pipeline.read_record(self.root, outcome.run_id)
         self.assertEqual(record['role'], 'researcher')
+        record = pipeline.read_record(self.root, outcome.review.run_id)
+        self.assertEqual(record['role'], survey_review.ROLE)
 
     def test_task_names_the_prompt_the_file_and_no_claim(self):
         agent = ScriptedSurveyor()
@@ -219,9 +233,11 @@ class SurveyTest(_SurveyTestCase):
         self._git('commit', '-q', '-m', 'An old survey.')
         outcome = self._survey(ScriptedSurveyor())
         self.assertEqual(outcome.problems, ())
+        # The survey's file, now reviewed by an agent.
         self.assertEqual(
             self._git('show', f'{outcome.branch}:{_FILE}') + '\n',
-            frontier_test.GOOD)
+            frontier_test.GOOD.replace(frontier.FIRST_LINE,
+                                       frontier.REVIEWED_LINE))
 
     def test_bot_pushes_and_opens_the_pull_request(self):
         self.environ = {**fake_repo.bot_environ(self), 'GH_TOKEN': 'owner'}
@@ -256,9 +272,9 @@ class SurveyRetiresTest(_SurveyTestCase):
             ScriptedSurveyor(contents={_REGISTER: questions.dump(retired)},
                              commits=((_FILE, _REGISTER),)))
         self.assertEqual(outcome.problems, ())
-        # Nothing new to number: the Researcher's commit and the record of
-        # its run.
-        self.assertEqual(len(outcome.commits), 2)
+        # Nothing new to number: the Researcher's commit, the order merged
+        # with the review and the record of the runs.
+        self.assertEqual(len(outcome.commits), 3)
         register = questions.parse(
             self._git('show', f'{outcome.branch}:{_REGISTER}'))
         self.assertEqual(register['dropped_gap']['status'], 'superseded')

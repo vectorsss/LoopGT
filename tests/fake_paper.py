@@ -38,6 +38,7 @@ from ci.gate import source_records
 from ci.gate import stages
 from tests import fake_repo
 from tests import fake_research
+from tests import fake_survey
 from tests.pipelines import calibration_test
 from tests.pipelines import challenge_test
 from tests.pipelines import pipeline_test
@@ -188,7 +189,8 @@ class TestCase(fake_repo.TestCase):
                                 'toy',
                                 survey.SurveyOptions(deliver=delivery.COMMIT),
                                 environ=fake_repo.ENVIRON,
-                                executor=fake_repo.reporting(Surveyor()),
+                                executor=fake_repo.reporting(
+                                    fake_survey.with_review(Surveyor())),
                                 git_runner=fake_repo.git_runner,
                                 log=_quiet)
         self.assertEqual(outcome.problems, ())

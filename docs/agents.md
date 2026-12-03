@@ -793,11 +793,12 @@ is delivered:
 
 `auto-research <d> --survey` starts one Researcher that rewrites
 `domains/<d>/frontier.md`, the open questions on the domain's model and on
-its near variants, from the literature, the results on the branch it starts
-from and the notes on this machine (`agents/prompts/survey.md`). It ends its
-run with how far its search went, which the record of the run keeps. It develops no claim and starts no
-Reviewer. It starts on a home branch, `main` or the branch of a paper, and
-takes none of `--candidates`, `--re-review` and `--revise`.
+its near variants, the most important first, from the literature, the
+results on the branch it starts from and the notes on this machine
+(`agents/prompts/survey.md`). It ends its run with how far its search went,
+which the record of the run keeps. It develops no claim. It starts on a home
+branch, `main` or the branch of a paper, and takes none of `--candidates`,
+`--re-review` and `--revise`.
 
 *   The Researcher commits on a new `agent/` branch. Afterwards the pipeline
     checks that the commits change that file, and the register of the
@@ -807,17 +808,33 @@ takes none of `--candidates`, `--re-review` and `--revise`.
     retired and every question it keeps is open. Otherwise it prints
     `NOT DELIVERED:` with each problem and exits with code 1; the branch
     keeps the commits.
+*   Then a Reviewer, with the settings of its role, reviews the questions
+    (`agents/prompts/survey_review.md`, `loopgt/pipelines/survey_review.py`).
+    It runs in a work tree of its own, at the commit that the survey
+    started from, where the survey's file lists the questions in the order
+    of their ids and `notes/` and `runs/` are not, so that it ranks them
+    without the survey's order. It checks that each question is open, its
+    bounds and citations, that it is precise enough for Lean and on this
+    model; it may drop a question that the register does not hold yet,
+    with the reason, and ranks those it keeps. It writes
+    `domains/<d>/frontier_review_agent.md` and nothing else. The pipeline
+    then orders the file by the sum of each question's places in the two
+    orders, ties by the survey's, leaves out what the review dropped, marks
+    the file as reviewed by an agent, appends the merged order to the
+    review and commits both. A review that cannot start, fails, commits,
+    changes another file or has no well-formed order is a problem of the
+    survey, which is not delivered.
 *   Each question keeps its id, a slug in its `Id` part, and its number in
     the register, `Q13`, for good: both appear in links and citations
     (`loopgt/records/questions.py`). After the Researcher's
-    commits the pipeline gives each new question the next number of all
-    domains, in a commit of its own. The next number is also above every
+    commits and its review's the pipeline gives each new question the next
+    number of all domains, in the merged order, in a commit of its own. The next number is also above every
     number that `origin/main` and the branches of papers, here and on
     `origin`, give out, so that two papers open at once do not give one
     number twice.
 *   `--deliver pr` opens a pull request of its own for it, with `--bot` as
-    the bot. Nobody has reviewed the file, so the owner reads it before
-    merging. It touches no result, so *Result review* asks for no review.
+    the bot. No person has reviewed the file, so the owner reads it, and
+    what the review dropped, before merging. It touches no result, so *Result review* asks for no review.
 *   HEAD returns to the branch it started from, unless the work tree has
     changes, so that the next research round does not add a claim to the
     survey's branch.

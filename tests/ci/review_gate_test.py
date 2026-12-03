@@ -288,6 +288,14 @@ class OpenQuestionsTest(_GateTestCase):
         self.commit(_reviewed())
         self._assert_problem(self._check(), _FRONTIER)
 
+    def test_claim_that_changes_the_review_of_the_questions_fails(self):
+        review = 'domains/toy/frontier_review_agent.md'
+        self.commit({**_research(), review: 'Review.\n'})
+        self.commit(_reviewed())
+        self._assert_problem(
+            self._check(True), f'{review}: a pull request that touches a '
+            'result must not change')
+
     def test_claim_that_changes_the_register_fails(self):
         self.commit({**_research(), _REGISTER: '{}\n'})
         self.commit(_reviewed())
@@ -338,6 +346,8 @@ class OpenQuestionsTest(_GateTestCase):
             _FRONTIER: frontier_test.GOOD,
             _REGISTER: questions.dump(_NUMBERED),
             'domains/toy/runs.json': '{}\n',
+            # The agent's review of the survey.
+            'domains/toy/frontier_review_agent.md': 'Review.\n',
         })
         self.assertEqual(self._check(strict=True).problems, [])
         self.commit({'lean/LoopGT/Domains/Toy/Proofs.lean': 'x'})

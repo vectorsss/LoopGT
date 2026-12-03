@@ -3,8 +3,10 @@
 The file has one section per open question on the domain's model, each with
 the parts ``PARTS``, and a last section ``PROPOSALS``: the models and shared
 definitions that candidates needed and the Setup lacks. Agents write it and
-nobody reviews it, as its first line says. It is not part of the sealed
-Setup unit (``seal.unit_files``).
+no person reviews it, as its first line says: ``FIRST_LINE`` as a survey
+writes it, ``REVIEWED_LINE`` once an agent reviewed it (``survey_review``),
+in ``REVIEW_NAME`` beside it. It is not part of the sealed Setup unit
+(``seal.unit_files``).
 
 Only a survey run writes it (``survey``), following
 ``agents/prompts/survey.md``, which defines its form for agents. The
@@ -31,6 +33,9 @@ from loopgt.records import formulas
 
 NAME = 'frontier.md'
 FIRST_LINE = 'Written by agents, not reviewed.'
+REVIEWED_LINE = 'Written by agents and reviewed by an agent, not by a person.'
+# The agent's review of the file, beside it (``survey_review``).
+REVIEW_NAME = 'frontier_review_agent.md'
 # The labels of a question's parts, in order, as ``**<label>.**``.
 PARTS = ('Id', 'Question', 'Lower bound', 'Upper bound', 'Our claims',
          'Beyond the Setup')
@@ -57,11 +62,24 @@ def path(domain: str) -> str:
     return f'{paths.DOMAINS_DIR}/{domain}/{NAME}'
 
 
+def review_path(domain: str) -> str:
+    """Returns the path of the agent's review of a domain's file."""
+    return f'{paths.DOMAINS_DIR}/{domain}/{REVIEW_NAME}'
+
+
 def is_frontier(name: str) -> bool:
     """Whether a path relative to the root is some domain's file."""
     parts = name.split('/')
     return (len(parts) == 3 and parts[0] == paths.DOMAINS_DIR and
             parts[2] == NAME)
+
+
+def is_review(name: str) -> bool:
+    """Whether a path relative to the root is some domain's review of its
+    file."""
+    parts = name.split('/')
+    return (len(parts) == 3 and parts[0] == paths.DOMAINS_DIR and
+            parts[2] == REVIEW_NAME)
 
 
 def problems(text: str) -> list[str]:
@@ -77,7 +95,7 @@ def problems(text: str) -> list[str]:
         the subset of ``formulas``.
     """
     found = []
-    if text.split('\n', 1)[0].rstrip() != FIRST_LINE:
+    if text.split('\n', 1)[0].rstrip() not in (FIRST_LINE, REVIEWED_LINE):
         found.append(f'the first line is not "{FIRST_LINE}"')
     # [text before the first section, title, body, title, body, ...]
     pieces = _SECTION.split(text)
@@ -136,6 +154,37 @@ def ids(text: str) -> list[tuple[str, str]]:
     return found
 
 
+def reordered(text: str, order: list[str], first_line: str) -> str:
+    """Returns a file's text with its questions in another order.
+
+    Args:
+        text: The file's text.
+        order: The ids of the questions to keep, in their new order. A
+            question whose id it lacks is left out.
+        first_line: The first line of the new text.
+
+    Returns:
+        The text before the first question, the questions in ``order`` and
+        then ``PROPOSALS``, each section as it was.
+    """
+    pieces = _SECTION.split(text)
+    head = first_line + '\n' + pieces[0].split('\n', 1)[1]
+    sections = {}
+    proposals = f'## {PROPOSALS}\n\nNone.\n'
+    for title, body in zip(pieces[1::2], pieces[2::2]):
+        section = f'## {title}{body}'
+        if title == PROPOSALS:
+            proposals = section
+            continue
+        value = _id_value(body)
+        question_id = _id_of(value) if value is not None else None
+        if question_id is not None:
+            sections[question_id] = section.rstrip('\n') + '\n\n'
+    return head + ''.join(sections[question_id]
+                          for question_id in order
+                          if question_id in sections) + proposals
+
+
 def question_part(text: str, question_id: str, label: str) -> str | None:
     """Returns one part of the question with an id, as Markdown.
 
@@ -188,6 +237,9 @@ def with_question(text: str,
     if not text:
         text = (f'{FIRST_LINE}\n\n# {heading}\n\n## {PROPOSALS}\n\n'
                 'None.\n')
+    elif text.startswith(REVIEWED_LINE):
+        # The new question has had no review.
+        text = FIRST_LINE + text[len(REVIEWED_LINE):]
     marker = f'## {PROPOSALS}'
     at = text.rfind(f'\n{marker}')
     if at < 0:

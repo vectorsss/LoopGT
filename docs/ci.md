@@ -537,9 +537,11 @@ listed (`loopgt/records/questions.py`). A question retired as `known` names
 its source with a link: a DOI, an arXiv id or a web address.
 
 Under the strict rules, a pull request that changes open questions changes
-those of one domain and nothing but its `frontier.md`, its `questions.json`
-and its record of runs: a survey, or a literature finding that retires one
-question as `known` (`agents/prompts/join.md`). The owner checks the
+those of one domain and nothing but its `frontier.md`, its `questions.json`,
+its record of runs and the agent's review of its questions,
+`frontier_review_agent.md`: a survey, or a literature finding that retires
+one question as `known` (`agents/prompts/join.md`). A pull request that
+touches a result changes none of them. The owner checks the
 citation of a literature finding at its source before merging it.
 
 Under the strict rules, a pull request that changes a challenge drafts one

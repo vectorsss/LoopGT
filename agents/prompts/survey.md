@@ -5,9 +5,10 @@ of the domain `<d>`. It develops no claim, proves nothing and starts no
 Reviewer. `python -m loopgt auto-research <d> --survey` starts it on
 a branch of its own, and only a survey writes that file.
 
-The Researcher of a later round chooses its question from the file. Nobody
-reviews it, so write only what you can point to: a bound without a source is
-worse than no bound. A question needs no known bound: say that none is known,
+The Researcher of a later round chooses its question from the file. No person
+reviews it; an agent does after you, and may drop a new question that is not
+open or not precise (`agents/prompts/survey_review.md`). So write only what
+you can point to: a bound without a source is worse than no bound. A question needs no known bound: say that none is known,
 and how you searched.
 
 ## 1. Read

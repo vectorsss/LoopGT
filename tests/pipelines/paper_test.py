@@ -33,6 +33,7 @@ from ci.gate import maintainers
 from tests import fake_paper
 from tests import fake_repo
 from tests import fake_research
+from tests import fake_survey
 from tests import git_fixture
 from tests.pipelines import calibration_test
 from tests.pipelines import challenge_test
@@ -87,6 +88,7 @@ class Agents:
         self.challenge = challenge_test.ScriptedAgents(list(challenge_verdicts))
         self.prover = prover or calibration_test.ScriptedProver()
         self.surveyor = fake_paper.Surveyor()
+        self.survey_reviewer = fake_survey.SurveyReviewer()
         self.researcher = researcher or fake_research.ScriptedResearcher(
             reviews=[('APPROVE', 'INCREMENTAL')], namespaced=True)
         self.solver = solver
@@ -105,6 +107,8 @@ class Agents:
             agent = self.solver
         elif role == 'researcher' and 'This run is a survey' in prompt:
             agent = self.surveyor
+        elif role == 'reviewer' and 'This run reviews a survey' in prompt:
+            agent = self.survey_reviewer
         else:
             agent = self.researcher
         return agent(argv, cwd, env, stdin)
@@ -283,7 +287,8 @@ class SurveyAgainTest(PaperTestCase):
         record = self.paper_record(again.branch)
         self.assertTrue(record['options']['survey'])
         (stage,) = [s for s in record['stages'] if s['line'] == 'survey toy']
-        self.assertEqual(len(stage['runs']), 2)
+        # Each survey and its review.
+        self.assertEqual(len(stage['runs']), 4)
         # Nothing came after that survey: it is not repeated.
         roles = len(self.agents.roles)
         third = self.run_paper(source=None, survey=True)
@@ -349,6 +354,21 @@ class SurveyAgainTest(PaperTestCase):
 
 class ReportTest(PaperTestCase):
     """The report of a paper, the description of its pull request."""
+
+    def test_what_the_review_of_the_survey_left_for_a_person(self):
+        reason = 'A standard argument settles it.'
+        self.agents.survey_reviewer = fake_survey.SurveyReviewer(
+            drop={QUESTION: reason})
+        outcome = self.run_paper(until=paper.SURVEY)
+        self.assertTrue(outcome.complete, outcome.stopped)
+        self.assertIn(
+            f'The review of the survey dropped `{QUESTION}`, which is not '
+            f'numbered: {reason}', outcome.report)
+        state = paper_record.load_state(self.root, outcome.branch, 'toy')
+        self.assertEqual(state.survey_reviews[0]['dropped'],
+                         [[QUESTION, reason]])
+        # The stage holds the runs of the survey and of its review.
+        self.assertEqual(len(state.runs['survey toy']), 2)
 
     def test_what_it_cost_and_what_needs_a_person(self):
         outcome = self.run_paper(until=paper.CALIBRATE)
@@ -548,7 +568,8 @@ class ResearchTest(PaperTestCase):
                                                         namespaced=True))
         outcome = self.run_paper()
         self.assertTrue(outcome.complete, outcome.stopped)
-        self.assertEqual(self.agents.roles.count('reviewer'), 2)
+        # Two reviews of the claim; the survey's review is not one.
+        self.assertEqual(len(self.agents.researcher.reviews), 2)
         self.assertEqual(self.status(), 'approved')
 
     def test_a_known_claim_stays_aside_and_the_next_researcher_knows(self):
