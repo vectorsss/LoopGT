@@ -314,6 +314,16 @@ class RoundTest(fake_research.TestCase):
                          [_READ, _NEW])
         self.assertEqual(self._gate(), [])
 
+    def test_a_subsection_named_like_the_records_is_passed_over(self):
+        body = ('## Soundness\n\n### Source records\n\nBoth are right.\n\n' +
+                self._BODY)
+        outcome = self.research_one(
+            fake_research.ScriptedResearcher('APPROVE', review_body=body))
+        self.assertEqual(outcome.problems, ())
+        self.assertEqual(sources.parse(self._result('sources.json')),
+                         [_READ, _NEW])
+        self.assertEqual(self._gate(), [])
+
     def test_a_source_without_a_record_is_a_problem(self):
         body = self._BODY.partition('## Source records')[0]
         outcome = self.research_one(

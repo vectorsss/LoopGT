@@ -242,15 +242,16 @@ def is_review_file(claim: str, path: str) -> bool:
 
 
 def _section_span(lines: list[str], title: str) -> tuple[int, int] | None:
-    """Returns where a section starts, at its heading, and where it ends."""
+    """Returns where a section starts, at its heading, and where it ends.
+
+    Of several headings with the title, the first of the highest level
+    starts it: a review may give a subsection the title of a section."""
     heading = re.compile(rf'(#+)\s*{re.escape(title)}\s*:?', re.IGNORECASE)
-    for start, line in enumerate(lines):
-        match = heading.fullmatch(line.strip())
-        if match:
-            level = len(match.group(1))
-            break
-    else:
+    found = [(len(match.group(1)), index) for index, match in enumerate(
+        heading.fullmatch(line.strip()) for line in lines) if match]
+    if not found:
         return None
+    level, start = min(found)
     for end in range(start + 1, len(lines)):
         other = _HEADING.match(lines[end])
         if ((other and len(other.group(1)) <= level) or
@@ -263,8 +264,8 @@ def section(text: str, title: str) -> str | None:
     """Returns a section of a Markdown file without its heading.
 
     The section starts at a heading with this title, of any level and in any
-    case. It ends at the next heading of the same or a higher level, or at
-    the grade of a review.
+    case; of several, at the first of the highest level. It ends at the next
+    heading of the same or a higher level, or at the grade of a review.
 
     Args:
         text: The file's content.

@@ -41,6 +41,15 @@ class SectionTest(unittest.TestCase):
         self.assertEqual(claim_review.section('## Other:\n\nx\n', 'Other'), 'x')
         self.assertIsNone(claim_review.section('## Others\n\nx\n', 'Other'))
 
+    def test_a_subsection_with_the_title_is_passed_over(self):
+        text = ('# Review\n\n## Soundness\n\n### Source records\n\nRight.\n\n'
+                '## Source records\n\nThe block.\n\n## Decision\n\nx\n')
+        self.assertEqual(claim_review.section(text, 'Source records'),
+                         'The block.')
+        self.assertEqual(
+            claim_review.replace_section(text, 'Source records', 'New.'),
+            text.replace('The block.', 'New.'))
+
     def test_missing_and_empty_section(self):
         self.assertIsNone(claim_review.section(self._TEXT, 'Other'))
         self.assertEqual(claim_review.section('## Other\n\n## N\n', 'Other'),
