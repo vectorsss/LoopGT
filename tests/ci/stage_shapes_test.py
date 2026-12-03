@@ -151,11 +151,16 @@ class ShapeTest(_ShapeTestCase):
         allowed = ('domains/toy/challenges/worst_ratio.json',
                    'domains/toy/challenges/worst_ratio_review_agent.md',
                    'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.lean',
-                   'domains/toy/runs.json', 'sealed.lock', 'results/README.md',
+                   'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/'
+                   'Calibration.lean',
+                   'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/'
+                   'Calibration/Proof.lean', 'domains/toy/runs.json',
+                   'sealed.lock', 'results/README.md',
                    'domains/toy/runs/20261202T100000Z-modeler-fake-0001/'
                    'prompt.md')
         refused = ('domains/toy/challenges/other.json',
                    'lean/LoopGT/Domains/Toy/Challenges/Other.lean',
+                   'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Other.lean',
                    'lean/LoopGT/Domains/Toy/Setup.lean',
                    'results/c/result.json')
         self.assertEqual(self._refused('challenge toy@worst_ratio', *allowed),

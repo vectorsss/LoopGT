@@ -19,6 +19,10 @@ and optionally for its base. The gate fails on:
     the diff from ``--base`` to ``--head`` in the repository at ``--root``
     says, whose theorem is not ``proved``: a solution is checked by the
     audit alone, so it is complete when it is submitted;
+*   a theorem of the calibration of such a solution's challenge, or of the
+    conjecture that it assumes, that is not ``proved``: the calibration
+    tests the definitions that a solution proves something of
+    (``loopgt.core.challenges``);
 *   a result that the revision touches and whose record says that a check
     passed, with the status ``verified``, ``approved`` or ``accepted``,
     whose theorem is not ``proved``: a status says what this build shows.
@@ -58,6 +62,7 @@ import json
 import pathlib
 import sys
 
+from loopgt.core import challenges
 from loopgt.core import domains
 from loopgt.core import lean_audit
 from loopgt.core import paths
@@ -220,6 +225,37 @@ def results_checked(root: pathlib.Path, base: str,
     return found, problems
 
 
+def calibrations_touched(root: pathlib.Path, base: str,
+                         head: str) -> dict[str, dict[str, str]]:
+    """Returns the calibration theorems of the challenges that the touched
+    solutions answer or assume, by domain, each with words for a message.
+
+    A solution is touched as for ``solutions_touched``. A challenge whose
+    JSON file cannot be read, or declares no calibration, adds nothing:
+    the rules of solutions refuse it (``solution_rules``).
+    """
+    found: dict[str, dict[str, str]] = {}
+    for result_id in _touched(root, base, head):
+        solution = solution_rules.solution_at(root, head, result_id)
+        if solution is None:
+            continue
+        domain, claim = solution
+        for question in (claim.get('challenge'), claim.get('assuming')):
+            if not isinstance(question, str):
+                continue
+            raw, _ = _object_at(root, head,
+                                challenges.json_file(domain, question))
+            try:
+                challenge = challenges.parse(raw, domain, question)
+            except challenges.ChallengeError:
+                continue
+            words = (f'the solution {result_id} counts only if '
+                     f'{challenge.unit} is calibrated')
+            for target in challenge.calibration or ():
+                found.setdefault(domain, {})[target.theorem] = words
+    return found
+
+
 def _matching(audited: dict[str, str], name: str) -> list[str]:
     """Returns the audited theorems that a name stands for.
 
@@ -307,6 +343,22 @@ def render(head: Statuses, base: Statuses) -> str:
     return '\n'.join(lines) + '\n'
 
 
+def _touched_targets(
+    root: pathlib.Path, base: str, head: str
+) -> tuple[dict[str, set[str]], dict[str, dict[str, str]], list[str]]:
+    """What the touched results ask the audit to prove: the theorems of the
+    solutions, those of the results that say they are checked and of the
+    calibrations of the solutions' challenges, and problems."""
+    try:
+        required = solutions_touched(root, base, head)
+        checked, problems = results_checked(root, base, head)
+        for domain, theorems in calibrations_touched(root, base, head).items():
+            checked.setdefault(domain, {}).update(theorems)
+    except git.GitError as error:
+        return {}, {}, [f'the touched results cannot be found: {error}']
+    return required, checked, problems
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Runs the command line interface. Returns the exit code."""
     parser = argparse.ArgumentParser(prog='python -m ci.lean.audit_gate')
@@ -332,14 +384,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         problems.append('no audit output found')
     required, checked = {}, {}
     if args.root:
-        try:
-            required = solutions_touched(pathlib.Path(args.root), args.base,
-                                         args.head)
-            checked, unread = results_checked(pathlib.Path(args.root),
-                                              args.base, args.head)
-            problems += unread
-        except git.GitError as error:
-            problems.append(f'the touched results cannot be found: {error}')
+        required, checked, found = _touched_targets(pathlib.Path(args.root),
+                                                    args.base, args.head)
+        problems += found
     problems += compare(head, base, required, checked)
     table = render(head, base)
     print(table)

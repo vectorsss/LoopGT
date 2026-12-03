@@ -389,20 +389,31 @@ class OpenQuestionsTest(_GateTestCase):
 _CHALLENGE_JSON = 'domains/toy/challenges/worst_ratio.json'
 _CHALLENGE_LEAN = 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.lean'
 _CHALLENGE_NAMESPACE = 'LoopGT.Toy.Challenges.WorstRatio'
+_CHALLENGE_CALIBRATION = (
+    'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Calibration.lean')
 
 
 def _challenge(question: str = 'worst_ratio',
                record: dict | None = None,
-               namespace: str | None = None) -> dict[str, str]:
+               namespace: str | None = None,
+               calibration: str | None = None) -> dict[str, str]:
+    """The files of a drafted challenge, its calibration's included if its
+    record declares one."""
     camel = ''.join(part.capitalize() for part in question.split('_'))
     namespace = namespace or f'LoopGT.Toy.Challenges.{camel}'
-    return {
-        f'domains/toy/challenges/{question}.json':
-            json.dumps(record or fake_repo.challenge_record(question)) + '\n',
+    record = record or fake_repo.challenge_record(question)
+    files = {
+        f'domains/toy/challenges/{question}.json': json.dumps(record) + '\n',
         f'lean/LoopGT/Domains/Toy/Challenges/{camel}.lean':
             f'namespace {namespace}\n\ndef lower (c : Rat) : Prop := True\n'
             f'\nend {namespace}\n',
     }
+    if 'calibration' in record:
+        calibration = calibration or f'{namespace}.Calibration'
+        path = f'lean/LoopGT/Domains/Toy/Challenges/{camel}/Calibration.lean'
+        files[path] = (f'namespace {calibration}\n\ndef Stmt_a : Prop := '
+                       f'True\n\nend {calibration}\n')
+    return files
 
 
 class ChallengeDraftTest(_GateTestCase):
@@ -439,6 +450,36 @@ class ChallengeDraftTest(_GateTestCase):
         self.commit(_challenge())
         report = self._check(strict=True)
         self.assertEqual(report.problems, [])
+
+    def test_a_challenge_without_a_calibration_passes(self):
+        self.commit(
+            _challenge(record=fake_repo.challenge_record(calibrated=False)))
+        self.assertEqual(self._check(strict=True).problems, [])
+
+    def test_the_proofs_of_its_calibration_may_come_with_it(self):
+        proof = 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Calibration/'
+        self.commit({
+            **_challenge(), f'{proof}Proof.lean': 'theorem a : True '
+                                                  ':= trivial\n'
+        })
+        self.assertEqual(self._check(strict=True).problems, [])
+
+    def test_a_declared_calibration_must_be_added(self):
+        files = _challenge()
+        del files[_CHALLENGE_CALIBRATION]
+        self.commit(files)
+        self._assert_problem(self._check(strict=True),
+                             f'{_CHALLENGE_CALIBRATION} is missing')
+
+    def test_another_file_of_the_challenges_folder_fails(self):
+        other = 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Other.lean'
+        self.commit({**_challenge(), other: 'def x := 1\n'})
+        self._assert_problem(self._check(strict=True), 'exactly one new')
+
+    def test_the_calibration_opens_its_namespace(self):
+        self.commit(_challenge(calibration='LoopGT.Toy.Elsewhere'))
+        self._assert_problem(self._check(strict=True),
+                             f'namespace {_CHALLENGE_NAMESPACE}.Calibration')
 
     def test_a_maintainer_is_not_bound_by_the_strict_rule(self):
         self.commit({**_challenge(), 'docs/x.md': 'x\n'})
