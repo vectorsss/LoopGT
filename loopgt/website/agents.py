@@ -164,7 +164,24 @@ def _challenge(page: layout.Page, question: models.Question) -> dict | None:
             } for name, side in challenge.sides.items()
         },
         'history': [_bound(bound) for bound in challenge.history],
+        'calibration': {
+            'theorems': list(challenge.calibration),
+            'uncalibrated': challenge.uncalibrated or None,
+        },
     }
+
+
+def _calibration_line(page: layout.Page, challenge: models.Challenge) -> str:
+    """Returns the line of a card about a challenge's calibration."""
+    if challenge.calibration:
+        return wording.CARD_CHALLENGE_CALIBRATED.format(
+            count=len(challenge.calibration),
+            file=wording.file_url(
+                page.corpus.head.hash,
+                challenge.lean_file.removesuffix('.lean') +
+                '/Calibration.lean'))
+    return wording.CARD_CHALLENGE_UNCALIBRATED.format(
+        reason=challenge.uncalibrated)
 
 
 def _challenge_lines(page: layout.Page, question: models.Question) -> list[str]:
@@ -179,6 +196,7 @@ def _challenge_lines(page: layout.Page, question: models.Question) -> list[str]:
     ]
     if not challenge.definitions:
         return lines + [wording.CARD_CHALLENGE_MALFORMED]
+    lines += [_calibration_line(page, challenge), '']
     for name in challenge.definitions:
         side = challenge.sides.get(name.rsplit('.', 1)[-1])
         if side is None:

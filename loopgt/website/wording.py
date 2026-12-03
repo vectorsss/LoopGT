@@ -463,6 +463,14 @@ CARD_CHALLENGE_LEAD = ('The question stated in Lean, from the Setup: {file}. A '
 CARD_CHALLENGE_BOUND = ('`{name} c`, with `c : {value_type}`: {side} through '
                         '`{predicate}`. It beats {baseline}')
 CARD_CHALLENGE_CONJECTURE = '`{name}`, or its negation.'
+CHALLENGE_CALIBRATED = 'calibrated: {count} theorem(s) that Lean proves'
+CHALLENGE_UNCALIBRATED = 'not calibrated, so no solution of it is sealed'
+CARD_CHALLENGE_CALIBRATED = (
+    'Its calibration: {count} theorem(s) about its definitions, which Lean '
+    'proved before its seal ({file}), among them one per likely misreading '
+    'of the question.')
+CARD_CHALLENGE_UNCALIBRATED = (
+    'It is not calibrated ({reason}), so no solution of it is sealed.')
 CARD_CHALLENGE_MALFORMED = ('Its JSON file does not have its form yet, so '
                             'nothing can be solved against it.')
 CARD_SIDES = {
