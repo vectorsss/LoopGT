@@ -26,7 +26,7 @@ A solution that does not hold stays a draft and ``candidate``; the outcome
 says why.
 """
 
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterator, Mapping
 import contextlib
 import dataclasses
 import json
@@ -112,20 +112,23 @@ def subprocess_runner(env: Mapping[str, str]) -> lean_audit.Runner:
     return run
 
 
-def _candidates(root: pathlib.Path, skipped: dict[str, str],
-                log: pipeline.Log) -> list[solutions.Solution]:
+def _candidates(root: pathlib.Path, skipped: dict[str, str], log: pipeline.Log,
+                only: Collection[str] | None) -> list[solutions.Solution]:
     """Returns the solutions of step 1 of the module docstring.
 
     Args:
         root: Repository root.
         skipped: Receives each draft solution it leaves alone, with why.
         log: Receives a line per solution it leaves alone.
+        only: The claim units to consider, or None for every one.
     """
     found = []
     for domain in domains.list_names(root):
         pack = root / paths.DOMAINS_DIR / domain
         for claim in domains.claim_ids(pack):
             unit = f'{domain}:{claim}'
+            if only is not None and unit not in only:
+                continue
             try:
                 solution = solutions.load(root, domain, claim)
             except solutions.SolutionError as error:
@@ -162,17 +165,30 @@ def _read_record(root: pathlib.Path, claim: str) -> dict:
 
 
 @contextlib.contextmanager
-def _fresh_tree(root: pathlib.Path,
-                repository: delivery.Repository) -> Iterator[pathlib.Path]:
-    """Checks HEAD out into a fresh work tree that shares the Lean packages.
+def fresh_tree(root: pathlib.Path,
+               repository: delivery.Repository,
+               revision: str = 'HEAD',
+               branch: str | None = None) -> Iterator[pathlib.Path]:
+    """Checks a revision out into a fresh work tree that shares the Lean
+    packages of the repository, and nothing else of its work tree.
+
+    Args:
+        root: Repository root.
+        repository: The repository.
+        revision: What to check out.
+        branch: A new branch to create there and check out, which outlives
+            the work tree; HEAD is detached if None.
 
     Yields:
         The work tree, which is removed afterwards.
     """
-    parent = pathlib.Path(tempfile.mkdtemp(prefix='loopgt-solutions-'))
+    parent = pathlib.Path(tempfile.mkdtemp(prefix='loopgt-tree-'))
     tree = parent / 'tree'
     try:
-        repository.git('worktree', 'add', '--detach', str(tree), 'HEAD')
+        if branch is None:
+            repository.git('worktree', 'add', '--detach', str(tree), revision)
+        else:
+            repository.git('worktree', 'add', '-b', branch, str(tree), revision)
         packages = root / _LAKE_PACKAGES
         if packages.is_dir():
             (tree / '.lake').mkdir(parents=True, exist_ok=True)
@@ -186,7 +202,7 @@ def _fresh_tree(root: pathlib.Path,
 
 
 @contextlib.contextmanager
-def _sandbox(environ: Mapping[str, str] | None) -> Iterator[dict[str, str]]:
+def sandbox(environ: Mapping[str, str] | None) -> Iterator[dict[str, str]]:
     """Yields ``sandbox_environment``, and removes its home afterwards."""
     env = sandbox_environment(environ)
     try:
@@ -231,7 +247,8 @@ def seal_solutions(
         runner_factory: RunnerFactory = subprocess_runner,
         git_runner: delivery.Runner = delivery.run_subprocess,
         environ: Mapping[str, str] | None = None,
-        log: pipeline.Log = pipeline.log_to_stderr) -> SealSolutionsOutcome:
+        log: pipeline.Log = pipeline.log_to_stderr,
+        claims: Collection[str] | None = None) -> SealSolutionsOutcome:
     """Seals the merged solutions that hold (module docstring).
 
     Args:
@@ -243,6 +260,8 @@ def seal_solutions(
         environ: The environment that the sandbox starts from. Defaults to
             ``os.environ``.
         log: Receives progress lines.
+        claims: Only these claim units, ``<domain>:<claim>``, as the seal
+            stage of a paper wants (``paper``); every one if None.
 
     Returns:
         The outcome.
@@ -259,11 +278,11 @@ def seal_solutions(
             'commit or stash your changes first')
     pipeline.check_seal_branch(root, deliver, git_runner)
     skipped: dict[str, str] = {}
-    found = _candidates(root, skipped, log)
+    found = _candidates(root, skipped, log, claims)
     if not found:
         log('no solution to seal')
         return SealSolutionsOutcome(skipped=skipped)
-    with _sandbox(environ) as env, _fresh_tree(root, repository) as tree:
+    with sandbox(environ) as env, fresh_tree(root, repository) as tree:
         sealed, failed = _seal_each(root, found, runner_factory(env), tree, log)
     if sealed and ledger.update_index(root):
         log(f'regenerated {ledger.INDEX_PATH}')
