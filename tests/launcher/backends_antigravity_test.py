@@ -94,8 +94,8 @@ class AntigravityRowTest(unittest.TestCase):
             auto.stop_if_printed,
             ('auto is not available', 'auto mode is not available'))
         self.assertEqual((auto.log_file, auto.log_line, auto.log_must_show),
-                         ('runs/r1/agent.log', '[Sonar] Resolved active tags:',
-                          '[jetski_mode_auto '))
+                         ('runs/r1/agent.log', '] SetCycleMode called: ',
+                          '] SetCycleMode called: auto'))
         for options in ({
                 'permission': 'auto'
         }, {
