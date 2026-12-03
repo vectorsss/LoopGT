@@ -2,6 +2,7 @@ module
 
 public import LoopGT.Domains.PollutionShapley.Statements
 public import LoopGT.Domains.PollutionShapley.Lemmas.Interior
+public import LoopGT.Domains.PollutionShapley.Lemmas.Stock
 
 /-!
 # Domain `pollution_shapley`: proofs
@@ -68,8 +69,9 @@ theorem grandCoalition : Stmt_grandCoalition := by
     field_simp
     ring
 
-theorem cooperativeStock : Stmt_cooperativeStock := by
-  sorry
+theorem cooperativeStock : Stmt_cooperativeStock :=
+  ⟨⟨exampleGame, exampleGame_valid, exampleGame_interior⟩,
+    fun (G : Game) hG _ t _ => stock_const hG _ _ 0 t |>.trans (by simp only [sub_zero])⟩
 
 theorem nashEquilibrium : Stmt_nashEquilibrium := by
   sorry

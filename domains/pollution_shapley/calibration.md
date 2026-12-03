@@ -68,3 +68,22 @@ coalition, and its minimal cost is
 *   **Hypotheses found unused.** `0 ≤ S` and `0 ≤ t`: (6) and (7) hold in
     every subgame. The fields `numPlayers_pos` and `initialStock_nonneg` of
     `Game.Valid`. The value does not depend on `eN`, as the statement says.
+
+## `cooperativeStock` (calibration)
+
+`Stmt_cooperativeStock` restates [PZ03], (8): under the grand coalition's
+emissions (7), from `S(0) = S^0`, the stock is
+`S^I(t) = e^{-δt} S^0 + (1/δ) [Σ_i e_i^I] (1 - e^{-δt})` for `t ≥ 0`.
+
+*   **Proof idea.** Under constant emissions the variation-of-constants
+    integral is `(Σ_j c_j) ∫_0^t e^{-δ(t-s)} ds`, and
+    `∫_0^t e^{-δ(t-s)} ds = (1 - e^{-δt}) / δ` by the fundamental theorem of
+    calculus with the primitive `e^{-δ(t-s)} / δ`.
+*   **Helper lemmas.** In `Lemmas/Stock.lean`: `integral_exp_stock`
+    (`∫_t^τ e^{-δ(τ-s)} ds = (1 - e^{-δ(τ-t)}) / δ`, through
+    `intervalIntegral.integral_eq_sub_of_hasDerivAt`) and
+    `Game.stock_const` (the stock under any constant emissions, from any
+    `(S, t)`).
+*   **Hypotheses found unused.** `InteriorEmissions` and `0 ≤ t`: (8) holds
+    for any constant emissions and every `t`. Of `Game.Valid` only
+    `absorptionRate_pos` is used, and only `δ ≠ 0`.
