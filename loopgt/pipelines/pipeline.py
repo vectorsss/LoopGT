@@ -31,6 +31,7 @@ import dataclasses
 import json
 import os
 import pathlib
+import shutil
 import sys
 import tempfile
 
@@ -178,6 +179,15 @@ def require_idle(root: pathlib.Path) -> None:
 def read_record(root: pathlib.Path, run_id: str) -> dict:
     """Returns a run record, or {} if it is missing or unreadable."""
     return read_json(root / paths.RUNS_DIR / run_id / run_record.RECORD_NAME)
+
+
+def keep_run(tree: pathlib.Path, root: pathlib.Path, run_id: str) -> None:
+    """Copies the files of a run made in another work tree into the root's
+    ``runs/``, before that work tree goes."""
+    source = tree / paths.RUNS_DIR / run_id
+    target = root / paths.RUNS_DIR / run_id
+    if source.is_dir() and not target.exists():
+        shutil.copytree(source, target)
 
 
 def read_json(path: pathlib.Path) -> dict:

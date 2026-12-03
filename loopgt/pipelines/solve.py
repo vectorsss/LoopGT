@@ -67,7 +67,6 @@ import fractions
 import json
 import pathlib
 import re
-import shutil
 import subprocess
 import sys
 
@@ -328,14 +327,6 @@ def _trees(root: pathlib.Path, repository: delivery.Repository, base: str,
                 seal_solutions.fresh_tree(root, repository, base, job.branch))
             for job in jobs
         ]
-
-
-def _keep_run(tree: pathlib.Path, root: pathlib.Path, run_id: str) -> None:
-    """Copies a run's files from a work tree into the root's ``runs/``."""
-    source = tree / paths.RUNS_DIR / run_id
-    target = root / paths.RUNS_DIR / run_id
-    if source.is_dir() and not target.exists():
-        shutil.copytree(source, target)
 
 
 def _output(root: pathlib.Path, run_id: str) -> str:
@@ -679,7 +670,7 @@ class _Scheduler:
                 for tree, record in zip(trees, records):
                     if isinstance(record, run_record.RunRecord):
                         self.run_ids.append(record.run_id)
-                        _keep_run(tree, self.root, record.run_id)
+                        pipeline.keep_run(tree, self.root, record.run_id)
         except BaseException:
             self._drop(jobs)
             raise

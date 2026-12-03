@@ -4,8 +4,11 @@ import pathlib
 import shutil
 import unittest
 
+from loopgt.core import domains
+from loopgt.core import solutions
 from loopgt.pipelines import claim_review
 from loopgt.pipelines import pipeline
+from tests import fake_repo
 from tests import fake_research
 
 _CLAIM = fake_research.CLAIM
@@ -44,6 +47,63 @@ class RefuterTest(fake_research.ReviewTestCase):
         repository = pathlib.Path(__file__).resolve().parents[2]
         self.assertTrue((repository / claim_review.REFUTATION_PROMPT).is_file())
 
+    def test_the_refuter_sees_the_claim_but_not_how_it_was_proved(self):
+        statement = solutions.statement_file(domains.load(self.root, 'toy'),
+                                             _CLAIM)
+        proof = statement.removesuffix('.lean') + '/Proof.lean'
+        seen = {}
+
+        def prove(root):
+            (root / proof).parent.mkdir(parents=True, exist_ok=True)
+            (root / proof).write_text('-- The proof.\n')
+            (root / _RESULT / 'evidence.md').write_text('How it was found.\n')
+            fake_repo.git(root, 'add', '-A')
+            fake_repo.git(root, 'commit', '-q', '--amend', '--no-edit')
+
+        def look(tree):
+            seen['tree'] = tree
+            seen['result'] = sorted(
+                path.name for path in (tree / _RESULT).iterdir())
+            seen['lean'] = [(tree / statement).exists(),
+                            (tree / proof).exists()]
+
+        agent = fake_research.ScriptedResearcher('APPROVE',
+                                                 during_research=prove,
+                                                 during_refutation=look)
+        outcome = self.research_one(agent)
+        self.assertEqual(outcome.problems, ())
+        self.assertEqual(outcome.verdicts, {_CLAIM: 'APPROVE'})
+        self.assertNotEqual(seen['tree'], self.root)
+        self.assertEqual(seen['result'],
+                         ['claim.md', claim_review.REFUTATION_FILE])
+        self.assertEqual(seen['lean'], [False, False])
+        # After the review, the review files are hidden too.
+        hidden = claim_review.hidden(self.root, 'toy', _CLAIM)
+        for name in (statement, proof, f'{_RESULT}/evidence.md',
+                     f'{_RESULT}/result.json', self._REPORT,
+                     f'{_RESULT}/review.md'):
+            self.assertIn(name, hidden)
+        self.assertNotIn(f'{_RESULT}/claim.md', hidden)
+        # Its report and the files of its run came back; its tree is gone.
+        self.assertEqual(self.git('show', f'HEAD:{self._REPORT}'),
+                         fake_research.REFUTATION.strip())
+        run = self.root / 'runs' / fake_research.refuter_run(self.root)
+        self.assertTrue((run / claim_review.REFUTATION_FILE).is_file())
+        self.assertEqual(self.git('worktree', 'list').count('\n'), 0)
+        self.assertTrue((self.root / proof).is_file())
+
+    def test_a_refuter_that_commits_is_not_recorded(self):
+
+        def commit(tree):
+            fake_repo.git(tree, 'add', '-A')
+            fake_repo.git(tree, 'commit', '-q', '-m', 'Mine.')
+
+        agent = fake_research.ScriptedResearcher('APPROVE',
+                                                 during_refutation=commit)
+        outcome = self.wait(agent, 'committed in its work tree')
+        self.assertEqual(agent.reviews, [])
+        self._assert_waits_cleanly(outcome)
+
     def test_a_round_whose_refuter_leaves_no_report_waits(self):
         for options, reason in (
             ({
@@ -77,7 +137,8 @@ class RefuterTest(fake_research.ReviewTestCase):
             (root / 'scratch.txt').write_text('x\n'))
         self.wait(agent, 'changed files that are not its report: scratch.txt')
         self.assertEqual(agent.reviews, [])
-        self.assertEqual(self.git('status', '--porcelain'), '?? scratch.txt')
+        # The change was in the refuter's own work tree, which is gone.
+        self.assertEqual(self.git('status', '--porcelain'), '')
 
     def test_a_reviewer_that_changes_the_report_is_not_recorded(self):
         report = self.root / self._REPORT

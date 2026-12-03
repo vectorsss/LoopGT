@@ -173,6 +173,11 @@ class Repository:
         """Returns the same work tree, with git and gh run in ``env``."""
         return Repository(self.root, self._runner, env)
 
+    def in_tree(self, tree: pathlib.Path) -> 'Repository':
+        """Returns another work tree of this repository, whose git and gh
+        run as this one's."""
+        return Repository(tree, self._runner, self._env)
+
     def git(self, *args: str) -> str:
         """Runs git and returns its output. Raises on a non-zero exit."""
         return self._run('git', *args)

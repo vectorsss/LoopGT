@@ -987,8 +987,12 @@ none depends on what another's sandbox or approval policy allows:
     that satisfies the claim's hypotheses and for a counterexample, checked
     in exact arithmetic. It writes `review_refutation.md`, which ends with
     `HYPOTHESES: satisfied` or `unknown` and then `REFUTATION: found` or
-    `none`, and nothing else. The report of an earlier round is deleted
-    before it starts, so the report is this round's.
+    `none`, and nothing else. It runs in a work tree of its own at the
+    research commit, from which the pipeline removed the claim's files in
+    `results/` but `claim.md`, the reports of earlier rounds among them,
+    and its Lean statement and proof; `notes/` and `runs/` are not
+    committed, so they are not there either. Only its report comes back,
+    replacing an earlier round's, and the files of its run into `runs/`.
 3.  The Reviewer gets the claim as its unit (`--unit`) and the settings of
     its own role: `LOOPGT_BACKEND_REVIEWER`, `LOOPGT_MODEL_REVIEWER`,
     `LOOPGT_PERMISSION_REVIEWER` and so on. Preferably it is another model.
@@ -1018,9 +1022,10 @@ name, for a person to read the report and the review.
 A branch with a research commit and no review of it is a round that *waits
 for its review*. A round ends like that if
 
-*   the refuter cannot start, fails, changes anything but its report, or
-    leaves no report that ends with the two lines above; the Reviewer does
-    not start then, and the earlier report comes back;
+*   the refuter cannot start, fails, commits, changes anything but its
+    report in its work tree, or leaves no report that ends with the two
+    lines above; the Reviewer does not start then, and the earlier report
+    stays;
 *   the Reviewer cannot start, fails, changes anything but its review files,
     changes the refuter's report, or leaves no new `review.md` that ends
     with a grade and a verdict;
