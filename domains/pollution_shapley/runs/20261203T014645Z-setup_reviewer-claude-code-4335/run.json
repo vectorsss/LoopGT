@@ -1,0 +1,33 @@
+{
+  "run_id": "20261203T014645Z-setup_reviewer-claude-code-4335",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.334",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "899161a74f6bd75985d40b1969299f855b34022a",
+  "started": "2026-12-03T01:46:45+00:00",
+  "finished": "2026-12-03T01:50:20+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "pollution_shapley@convex_game_binding_emissions",
+  "reviewed_files": {
+    "domains/pollution_shapley/challenges/convex_game_binding_emissions.json": "fa42ed0835c331e1439fb0bc9353747e7320d3569fac56658a75da29f53939fc",
+    "lean/LoopGT/Domains/PollutionShapley/Challenges/ConvexGameBindingEmissions.lean": "1352fe6cdfdb23ffa23cd241f04d47c7ec5c384b139188411b4350c87734a131"
+  },
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 40,
+    "output_tokens": 14912,
+    "cache_read_input_tokens": 983237,
+    "cache_creation_input_tokens": 57059
+  }
+}
