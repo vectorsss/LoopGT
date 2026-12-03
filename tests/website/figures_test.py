@@ -62,26 +62,30 @@ class SketchTest(unittest.TestCase):
 class LoopTest(unittest.TestCase):
     """The loop, on the overview and on the page about the method."""
 
-    def test_it_names_the_stations_and_shows_the_numbers(self):
-        picture = _svg(loop_figure.picture(8, 7, 1))
+    def test_it_names_the_stations_and_holds_no_numbers(self):
+        figure = loop_figure.picture()
+        picture = _svg(figure)
         words = _words(picture)
         for name, does in wording.LOOP_STATIONS:
             self.assertIn(name, words)
             self.assertIn(does, words)
-        for number in ('8', '7', '1'):
-            self.assertIn(number, words)
+        # The numbers of the records stand below the picture, not on it.
+        self.assertNotIn('badge', figure)
+        self.assertFalse(any(word.isdigit() for word in words), words)
         self.assertIn(wording.LOOP_AGENTS, words)
         self.assertIn(wording.LOOP_PEOPLE, words)
+        # The survey's review, and the way back from the seal to the survey.
+        self.assertIn(wording.LOOP_SURVEY, words)
+        self.assertIn(wording.LOOP_NEXT, words)
         self.assertEqual(picture.find(f'{_SVG}title').text, wording.LOOP_TITLE)
         self.assertEqual(picture.get('aria-labelledby'),
                          'loop-title loop-description')
 
     def test_it_is_the_same_at_every_build(self):
-        self.assertEqual(loop_figure.picture(8, 7, 1),
-                         loop_figure.picture(8, 7, 1))
+        self.assertEqual(loop_figure.picture(), loop_figure.picture())
 
     def test_it_moves_without_a_script_or_a_style_of_its_own(self):
-        figure = loop_figure.picture(8, 7, 1)
+        figure = loop_figure.picture()
         picture = _svg(figure)
         self.assertNotIn(' style=', figure)
         self.assertNotIn('<script', figure)
@@ -97,7 +101,7 @@ class LoopTest(unittest.TestCase):
         self.assertRegex(reduced, r'\.loop \.moving \{\s*display: none;')
 
     def test_its_legend_names_each_colour(self):
-        figure = loop_figure.picture(0, 0, 0)
+        figure = loop_figure.picture()
         for kind, words in wording.LOOP_LEGEND:
             self.assertIn(f'class="key key-{kind}"', figure)
             self.assertIn(words, figure)
@@ -137,6 +141,8 @@ class PagesTest(fixture.SiteTestCase):
         self.assertIn(
             f'<p class="more"><a href="method.html">{wording.LOOP_MORE}</a>',
             page)
+        # Its numbers below say what a line below the loop would.
+        self.assertNotIn('loop-counts', page)
 
     def test_the_method_shows_both_pictures_before_its_text(self):
         page = build.files(self.corpus())['method.html']
@@ -148,6 +154,17 @@ class PagesTest(fixture.SiteTestCase):
         self.assertLess(loop, roles)
         self.assertLess(roles, text)
         self.assertIn(f'<h2>{wording.ROLES}</h2>', page)
+        # Below the loop, the numbers of the records, each a link to its list.
+        line = page[page.index('<figcaption class="loop-counts">'):]
+        line = line[:line.index('</figcaption>')]
+        self.assertLess(loop, page.index('class="loop-counts"'))
+        self.assertLess(page.index('class="loop-counts"'), roles)
+        for target, (one, many) in zip(
+            (layout.MODELS, layout.QUESTIONS, layout.RESULTS),
+                wording.LOOP_COUNTS):
+            self.assertRegex(line,
+                             rf'<a href="{target}">\d+ ({one}|{many})</a>')
+        self.assertEqual(line.count(' · '), 2)
 
     def test_the_font_comes_with_its_license_and_from_the_site(self):
         files = build.files(self.corpus())

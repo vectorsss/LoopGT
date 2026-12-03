@@ -786,19 +786,24 @@ METHOD_NOTE = 'From {path} of the repository.'
 LOOP_TITLE = 'The loop, from a paper to sealed results'
 LOOP_DESCRIPTION = (
     'A paper becomes a model in Lean, and its theorems are reproduced there. '
-    'Its open questions are stated in Lean. Agents prove claims and '
+    'A survey lists its open questions, which an agent reviews and ranks, '
+    'and each is stated in Lean as a challenge. Agents prove claims and '
     'solutions, and review a claim in up to five rounds. What passes is '
-    'sealed. People check the model and judge what matters.')
+    'sealed, and the next survey starts from it. People check the model and '
+    'judge what matters.')
 LOOP_STATIONS = (
     ('Paper', 'the source'),
     ('Model', 'Setup in Lean'),
     ('Reproduce', 'its theorems'),
-    ('Questions', 'open, in Lean'),
+    ('Survey', 'open questions'),
+    ('Challenge', 'stated in Lean'),
     ('Prove', 'claim or solution'),
     ('Review', 'refute, referee'),
     ('Sealed', 'fixed for good'),
 )
 LOOP_AGENTS = 'agents · up to 5 rounds'
+LOOP_SURVEY = 'agents · reviewed, ranked'
+LOOP_NEXT = 'the next survey starts from the sealed results'
 LOOP_PEOPLE = 'people · check the model, judge what matters'
 LOOP_LEGEND = (
     ('agent', 'a statement or a claim, while agents work on it'),
@@ -806,6 +811,13 @@ LOOP_LEGEND = (
     ('people', 'where people check and judge'),
 )
 LOOP_MORE = 'How it works, step by step'
+# The line below the loop on the page about the method: what the records
+# hold, each a link to its list.
+LOOP_COUNTS = (
+    ('statement reproduced', 'statements reproduced'),
+    ('open question', 'open questions'),
+    ('result proved', 'results proved'),
+)
 ROLES = 'Who does what'
 ROLES_DESCRIPTION = (
     'The stages of a paper, and who does each: agents propose, machines '
@@ -827,6 +839,8 @@ ROLES_BOXES = {
     'audit': ('Lean audit', ('every proof, with', 'standard axioms')),
     'survey':
         ('Researcher', ('lists the open', 'questions and', 'their bounds')),
+    'survey_reviewer':
+        ('Reviewer', ('ranks them blind,', 'drops what is', 'not open')),
     'challenge': ('Modeler', ('states an open', 'question in Lean')),
     'challenge_reviewer':
         ('Setup Reviewer', ('checks it says', 'what is open')),

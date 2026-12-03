@@ -1153,6 +1153,12 @@ details > summary {
   height: auto;
 }
 
+/* The numbers of the records, in a line below the loop. */
+.loop-counts {
+  margin: 6px 0 2px;
+  font-size: 15px;
+}
+
 /* A link below the loop on the overview, to the method. */
 .more {
   margin: -16px 0 28px;
@@ -1237,16 +1243,6 @@ details > summary {
   to {
     transform: rotate(360deg);
   }
-}
-
-.loop .badge {
-  fill: var(--strong-bg);
-  stroke: var(--strong-bg);
-}
-
-.loop .badge-text {
-  fill: var(--strong-fg);
-  font-size: 14px;
 }
 
 .loop .pill {

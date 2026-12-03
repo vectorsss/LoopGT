@@ -1,11 +1,14 @@
 """The loop: the picture of the method at the top of the overview and of
 the page about the method, drawn as by hand and animated.
 
-Seven stations stand on a track, from the paper to the seal. Dots, each a
+Eight stations stand on a track, from the paper to the seal. Dots, each a
 statement or a claim, ride the track and wait at each station; one goes
 back from the review to the proof once. The agents' loop circles the proof
-and the review, the people's loop goes from the seal back to the model.
-Green badges mark what a machine checks.
+and the review; the survey's questions are reviewed and ranked by an agent
+too. The people's loop goes from the seal back to the model, and below the
+track the next survey starts from what is sealed. Green badges mark what a
+machine checks. The numbers of the records stand
+in a line below the picture, which the page writes (``picture``).
 
 The motion is SMIL and the colours are classes of the style sheet, so the
 picture needs no script and no style of its own, as the content security
@@ -19,13 +22,14 @@ from loopgt.website.markup import el
 from loopgt.website import sketch
 from loopgt.website import wording
 
-_WIDTH, _HEIGHT = 1000, 300
+_WIDTH, _HEIGHT = 1000, 362
 _TOP = 44  # The top of the picture: the people's loop is above it.
 _TRACK = 178
-_FIRST, _STEP = 80, 140  # Where the first station is, and the next ones.
+_FIRST, _STEP = 62, 125  # Where the first station is, and the next ones.
 _RADIUS = 30
 # The stations, by their place on the track.
-_PAPER, _MODEL, _REPRODUCE, _QUESTIONS, _PROVE, _REVIEW, _SEALED = range(7)
+(_PAPER, _MODEL, _REPRODUCE, _SURVEY, _CHALLENGE, _PROVE, _REVIEW,
+ _SEALED) = range(8)
 # How long a dot takes from the paper to the seal, in seconds, and which
 # share of the way between two stations it waits.
 _PERIOD = 16
@@ -74,10 +78,11 @@ def _track(pen: sketch.Pen) -> list[markup.Html]:
 
 
 def _loops(pen: sketch.Pen) -> list[markup.Html]:
-    """Returns the agents' loop around the proof and the review, and the
-    people's loop from the seal back to the model, with their words."""
+    """Returns the agents' loop around the proof and the review, the words on
+    the survey's review, the people's loop from the seal back to the model,
+    and the next survey's way back from the seal, with their words."""
     centre = (_x(_PROVE) + _x(_REVIEW)) / 2
-    rx, ry = 128, 54
+    rx, ry = 114, 54
     found = [
         _path(
             pen.ellipse((centre, _TRACK),
@@ -92,7 +97,10 @@ def _loops(pen: sketch.Pen) -> list[markup.Html]:
                 (centre - 2, _TRACK + ry), (-1, 0)), 'head-agent'),
         _text(centre, _TRACK - ry - 12, wording.LOOP_AGENTS,
               'label label-agent'),
+        _text(_x(_SURVEY), _TRACK - _RADIUS - 22, wording.LOOP_SURVEY,
+              'label label-agent'),
     ]
+    found += _next_survey(pen)
     top = 48
     start, end = _x(_SEALED), _x(_MODEL)
     arc = []
@@ -121,25 +129,6 @@ def _loops(pen: sketch.Pen) -> list[markup.Html]:
     return found
 
 
-def _badge(pen: sketch.Pen, x: float, number: int) -> list[markup.Html]:
-    """Returns a dark badge with a number, at the upper right of a station."""
-    words = str(number)
-    width = 12 + 9 * len(words)
-    left, y = x + _RADIUS - 4, _TRACK - _RADIUS - 2
-    return [
-        _path(
-            pen.rectangle(left - width / 2,
-                          y - 11,
-                          width,
-                          22,
-                          11,
-                          passes=1,
-                          jitter=0.4,
-                          overshoot=(0.02, 0.04)), 'badge'),
-        _text(left, y + 5, words, 'badge-text'),
-    ]
-
-
 def _mark(pen: sketch.Pen, x: float, sealed: bool) -> list[markup.Html]:
     """Returns a green badge at the foot of a station: a lock for a seal,
     a check for a proof."""
@@ -160,7 +149,27 @@ def _mark(pen: sketch.Pen, x: float, sealed: bool) -> list[markup.Html]:
     ]
 
 
-def _stations(pen: sketch.Pen, counts: dict[int, int]) -> list[markup.Html]:
+def _next_survey(pen: sketch.Pen) -> list[markup.Html]:
+    """Returns the way back from the seal to the survey, below the words of
+    the stations: the next survey starts from what is sealed."""
+    start, end = _x(_SEALED), _x(_SURVEY)
+    high, low = _TRACK + 122, _TRACK + 150
+    arc = []
+    for i in range(13):
+        t = i / 12
+        u = 1 - t
+        arc.append((u**3 * start + 3 * u * u * t * start + 3 * u * t * t * end +
+                    t**3 * end, u**3 * high + 3 * u * u * t * low +
+                    3 * u * t * t * low + t**3 * high))
+    return [
+        _path(pen.through(arc, jitter=1, step=40), 'loop loop-agent'),
+        _path(pen.head((end, high), (0, -1)), 'head-agent'),
+        _text((start + end) / 2, low + 20, wording.LOOP_NEXT,
+              'label label-agent'),
+    ]
+
+
+def _stations(pen: sketch.Pen) -> list[markup.Html]:
     """Returns the stations, with their names and what they do."""
     found = []
     for station, (name, does) in enumerate(wording.LOOP_STATIONS):
@@ -189,8 +198,6 @@ def _stations(pen: sketch.Pen, counts: dict[int, int]) -> list[markup.Html]:
                                jitter=0.8,
                                overshoot=(0.06, 0.12)), f'ring ring-{kind}'),
                transform=f'translate({x} {_TRACK})'))
-        if station in counts:
-            found += _badge(pen, x, counts[station])
         width = 22 + 9.5 * len(name)
         found += [
             _path(
@@ -204,7 +211,8 @@ def _stations(pen: sketch.Pen, counts: dict[int, int]) -> list[markup.Html]:
             _text(x, _TRACK + 108, does, 'does'),
         ]
     for station, sealed in ((_MODEL, True), (_REPRODUCE, False),
-                            (_PROVE, False), (_SEALED, True)):
+                            (_CHALLENGE, True), (_PROVE, False), (_SEALED,
+                                                                  True)):
         found += _mark(pen, _x(station), sealed)
     # A sheet with a folded corner, above where the dots wait.
     x = _x(_PAPER)
@@ -301,18 +309,11 @@ def _length(start: float, end: float, depth: float) -> float:
     return sum(math.dist(a, b) for a, b in zip(points, points[1:]))
 
 
-def svg(numbers: tuple[int, int, int] | None = None) -> markup.Html:
-    """Returns the loop as one picture.
-
-    Args:
-        numbers: How many statements of papers are reproduced in Lean, how
-            many open questions are listed and how many results are proved,
-            shown on their stations; none on the picture of the README,
-            which does not follow the records.
-    """
+def svg() -> markup.Html:
+    """Returns the loop as one picture, the same on the site and in the
+    README."""
     pen = sketch.Pen(_SEED)
-    counts = dict(zip((_REPRODUCE, _QUESTIONS, _SEALED), numbers or ()))
-    drawn = _track(pen) + _loops(pen) + _stations(pen, counts)
+    drawn = _track(pen) + _loops(pen) + _stations(pen)
     return el('svg',
               el('title', wording.LOOP_TITLE, id='loop-title'),
               el('desc', wording.LOOP_DESCRIPTION, id='loop-description'),
@@ -324,19 +325,12 @@ def svg(numbers: tuple[int, int, int] | None = None) -> markup.Html:
               class_='sketch loop')
 
 
-def picture(reproduced: int, questions: int, sealed: int) -> markup.Html:
-    """Returns the loop with the numbers of the records on its stations, and
-    the colours it uses.
-
-    Args:
-        reproduced: How many statements of papers are reproduced in Lean.
-        questions: How many open questions are listed.
-        sealed: How many results are proved and sealed.
-    """
+def picture(counts: markup.Html | None = None) -> markup.Html:
+    """Returns the loop, a line below it with the numbers of the records if
+    the page gives one, and the colours it uses."""
     return el('figure',
-              el('div',
-                 svg((reproduced, questions, sealed)),
-                 class_='scroll-figure'),
+              el('div', svg(), class_='scroll-figure'),
+              counts,
               el('ul',
                  *(el('li', el('i', class_=f'key key-{kind}'), words)
                    for kind, words in wording.LOOP_LEGEND),

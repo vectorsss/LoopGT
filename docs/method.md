@@ -25,7 +25,10 @@ of each: agents propose, machines verify, people judge.
     before anything new is tried. A model that cannot prove what its paper
     proves is not used.
 3.  **Survey.** A Researcher searches the literature and lists what is open on
-    the model, with the best bounds it found: the *open questions*.
+    the model and its near variants, with the best bounds it found: the
+    *open questions*, the most important first. A Reviewer ranks them again
+    without seeing that order, and drops a new question that is not open or
+    not precise; the two orders are merged.
 4.  **Challenge.** The Modeler states an open question in Lean, with the known
     bounds as its baselines, and the Setup Reviewer checks that the statement
     says what is open. Sealed, it is a *challenge*.
