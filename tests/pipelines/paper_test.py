@@ -479,6 +479,23 @@ class ResearchTest(PaperTestCase):
         self.assertTrue(claim['claim_text'])
         self.assertIn('SIGNIFICANCE: KNOWN', claim['review'])
 
+    def test_a_round_with_problems_is_among_the_results(self):
+        # The review lists a source it could not read, without its record.
+        self.agents = Agents(researcher=fake_research.ScriptedResearcher(
+            reviews=[('APPROVE', 'INCREMENTAL')],
+            namespaced=True,
+            review_body='## Unverified sources\n\n'
+            '*   Q. Nobody, "An unread text" (1999).\n'))
+        outcome = self.run_paper()
+        self.assertFalse(outcome.complete)
+        self.assertIn('has problems', outcome.stopped)
+        results = outcome.report.split('## Do the results matter?')[1].split(
+            '## What the machines checked')[0]
+        self.assertNotIn('No research candidate yet', results)
+        self.assertIn(f'`{CLAIM}`: APPROVE, graded INCREMENTAL, trust level',
+                      results)
+        self.assertIn('left aside on `agent/toy-research-', results)
+
     def test_a_round_with_no_claim_counts_as_a_candidate(self):
         self.agents = Agents(researcher=fake_research.NoClaimResearcher())
         outcome = self.run_paper()

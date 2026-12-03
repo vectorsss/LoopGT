@@ -416,6 +416,39 @@ def _solved_lines(entry: dict) -> list[str]:
     return lines
 
 
+def _aside_lines(root: pathlib.Path, repository: delivery.Repository,
+                 state: State) -> list[str]:
+    """The lines of each claim whose round stayed aside before it was a
+    candidate, for example because it had problems: its review as its
+    branch records it. A stage of a solution or of a candidate's seal that
+    stayed aside is not one: it has no review, or its claim is listed."""
+    lines = []
+    listed = {
+        claim for entry in state.candidates for claim in entry['verdicts']
+    }
+    for entry in state.left:
+        unit = entry.get('unit') or ''
+        if '@' in unit or ':' not in unit or unit.split(':', 1)[1] in listed:
+            continue
+        claim = unit.split(':', 1)[1]
+        try:
+            record = json.loads(
+                _text(root, repository, entry['branch'],
+                      f'{paths.RESULTS_DIR}/{claim}/{ledger.RECORD_NAME}') or
+                '{}')
+        except ValueError:
+            continue
+        if not isinstance(record, dict) or not record.get('review_verdict'):
+            continue
+        lines.append(
+            f'*   `{claim}`: {record["review_verdict"]}, '
+            f'graded {record.get("review_significance") or "-"}, trust level '
+            f'{record.get("trust_level", "-")}, status '
+            f'`{record.get("status")}`; not merged, left aside on '
+            f'`{entry["branch"]}` (see "Needs a person").')
+    return lines
+
+
 def _reviews(root: pathlib.Path, state: State) -> list[str]:
     """The reviews that only a person gives: of each unit at the review level
     ``agent``, which a person raises to ``human`` (``docs/review_modes.md``,
@@ -721,7 +754,7 @@ def report(root: pathlib.Path,
     lines += [
         line for entry in state.candidates
         for line in _candidate_lines(root, entry)
-    ] or ['No research candidate yet.']
+    ] + _aside_lines(root, repository, state) or ['No research candidate yet.']
     lines += [line for entry in state.solved for line in _solved_lines(entry)]
     lines += ['', '## What the machines checked', '']
     lines += [

@@ -206,6 +206,10 @@ class AutoSolveTest(paper_test.PaperTestCase):
                                    gate=refusing)
         self.assertFalse(outcome.complete)
         self.assertIn('fails the checks of the gate', outcome.stopped)
+        # A solution aside is not a claim among the results.
+        results = outcome.report.split('## Do the results matter?')[1].split(
+            '## What the machines checked')[0]
+        self.assertNotIn('left aside on', results)
         outcome = self.solve_paper({}, source=None)
         self.assertTrue(outcome.complete, outcome.stopped)
         self.assertNotIn(f'solve toy:{SOLUTION}', self.stages(outcome.branch))
