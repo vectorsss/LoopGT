@@ -1,0 +1,24 @@
+I've drafted the challenge `pollution_shapley@stock_dependent_feedback_equilibria` as a yes-or-no conjecture. It covers only the first part of Q10, whether a stock-dependent equilibrium exists; the second part can't be stated from the Setup. Nothing is committed. The module builds, the Lean lint finds nothing, the challenge loader accepts the JSON, `selftest` passes and `freeze check` reports the frozen files unchanged.
+
+**Files written**
+- `domains/pollution_shapley/challenges/stock_dependent_feedback_equilibria.json`: kind `conjecture`. A yes-or-no question has no published bound to beat, so the file has no baseline.
+- `lean/LoopGT/Domains/PollutionShapley/Challenges/StockDependentFeedbackEquilibria.lean`: `stmt` and its helper definitions, built from the Setup alone (`IsStrategyProfile`, `realised`, `deviation`, `IsStockPath`, `IsStationaryFNE`, `DependsOnStock`).
+- `notes/challenge_stock_dependent_feedback_equilibria.md`: the decisions below.
+
+**What `stmt` says:** some valid game has a feedback Nash equilibrium in stationary strategies that depends on the stock. Here:
+- "Depends on the stock" means some player's strategy takes different values at two stocks `S, S' ≥ 0`. Negative stocks don't count, because no path reaches them.
+- Strategies are locally Lipschitz in the stock, with values in `[0, ē_i]`.
+- The stock path is a fixed point of the Setup's `stock` over the emissions realised along it.
+- A player deviates by any admissible open-loop path, as in `IsConstantFNE`. For a constant profile the new definition is exactly `IsConstantFNE`.
+
+Proving `¬ stmt` means: in every valid game, the only equilibrium in this class is the constant one.
+
+**Decisions for you to confirm**
+1. **Which strategies count (the main decision).** [PZ03] doesn't say. I chose locally Lipschitz strategies, the standard way to make the stock path well defined that Jaakkola and Wagener (2020) name. Then every deviation has exactly one stock path, so a player's options don't depend on the others' strategies.
+   - With no regularity condition, strategies could win by making deviations produce no stock path at all.
+   - The cost: a "no" answer won't cover discontinuous strategies. Those are where Jaakkola and Wagener find many equilibria in a related model.
+   - The alternatives are measurable strategies whose stock equation has a unique solution (Boucekkine et al. 2025, Section 2.2.2), or Filippov solutions.
+2. **Existence in some game, not in every game.** `stmt` asks whether *some* valid game has a stock-dependent equilibrium. That matches "are there", and its negation is a meaningful uniqueness result.
+3. **Second part left out.** Q10 also asks for the characteristic function, Shapley value and IDP built on such an equilibrium, and whether the game is still convex. That can't be stated from the Setup, because its `charFun` holds the players outside a coalition at constant emissions. Stating it needs new modelling; I suggest a separate question if the first part turns out yes.
+
+**Sources:** I read the relevant passages of arXiv:2501.01749 and of the Tinbergen paper TI 2020-020/II. I didn't reopen [PZ03]; it is the Setup's source, already recorded and read by you.
