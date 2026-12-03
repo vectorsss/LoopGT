@@ -1,0 +1,27 @@
+I've finished the round-2 review of `minimax_shapley_shift`: **APPROVE, graded INCREMENTAL**.
+
+**Soundness**
+- **Lean audit:** `python -m loopgt audit pollution_shapley` reports `minimaxShapleyShift` as `proved`, using only the standard axioms `propext`, `Classical.choice` and `Quot.sound`.
+- **Checks:** `freeze check` passes. The claim has no certificates, so `verify` had nothing to check.
+- **Faithfulness:** the two Shapley values and the two IDPs copy the Setup's formulas exactly. The von Neumann–Morgenstern characteristic function is imported from the sealed challenge, not defined again.
+- **Round 1's required change is done.** The record for Marova et al. (2020) now exists, and I checked its details against Crossref.
+- **My own check:** an exact-arithmetic script that searches the outsiders' worst reply instead of assuming it reproduces the claim's example, a shift of (1/8, −1/8). It found no failure in 60 random games.
+- **Refutation report:** it holds no counterexample, and I confirmed its instances. It has one typo: v^M({1}) = 1/8 should be 3/8. Its Shapley values are right, so the conclusion stands. I noted this in the review and left the report unchanged, as instructed.
+
+**Significance: INCREMENTAL**
+- The closest prior result is Gromova, Marova and Gromov (2020), Proposition 4.4. In a different pollution game where no emission bound binds, it finds the two Shapley values equal.
+- The claim is new for the Petrosjan–Zaccour model with binding bounds. But where no bound binds it only gives back that equality, and it uses a short standard argument.
+
+**Sources**
+- I read the full text of Gromova and Plekhanova (2015), which earlier rounds could only report second hand, except its plots, which are images. The claim describes it correctly, so I dropped it from the unverified list.
+- Two sources remain unverified, with only their abstracts read:
+  - Zaccour (2003), in the Journal of Optimization Theory and Applications.
+  - Marova et al. (2020), in Mathematics: its publisher's site refuses automated downloads.
+- I judge it unlikely either one changes the grade.
+
+**Files**
+- I wrote only `results/minimax_shapley_shift/review_literature.md`, which replaces round 1's, and `results/minimax_shapley_shift/review.md`.
+- `review_refutation.md` was already modified before I started, and I didn't touch it.
+- Scratch files are in the run directory, and nothing is committed.
+
+One fetch attempt with `curl` was blocked by the permission classifier. I got the texts through the web-fetch tool instead.

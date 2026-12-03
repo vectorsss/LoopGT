@@ -41,9 +41,9 @@ binding bound. The claim gives the difference in closed form, in [PZ03]'s model,
 
 Written by `auto-research` from the review and the record of its run. The reasons are in [review.md](review.md).
 
-*   Round 1: `SIGNIFICANCE: INCREMENTAL`, `VERDICT: REVISE`.
-*   Review run: `20261203T024215Z-reviewer-claude-code-4b53` (backend `claude-code`, model `claude-opus-5-5`).
-*   Refutation run: `20261203T023714Z-explorer-claude-code-6220` (backend `claude-code`, model `claude-opus-5-5`): `HYPOTHESES: satisfied`, `REFUTATION: none`, in [review_refutation.md](review_refutation.md).
+*   Round 2: `SIGNIFICANCE: INCREMENTAL`, `VERDICT: APPROVE`.
+*   Review run: `20261203T224945Z-reviewer-claude-code-d9c7` (backend `claude-code`, model `claude-opus-5-5`).
+*   Refutation run: `20261203T224625Z-explorer-claude-code-c423` (backend `claude-code`, model `claude-opus-5-5`): `HYPOTHESES: satisfied`, `REFUTATION: none`, in [review_refutation.md](review_refutation.md).
 *   Unverified sources:
     *   G. Zaccour, *Computation of characteristic function values for linear-state differential games*, Journal of Optimization Theory and Applications 117(1) (2003) 183-194, https://doi.org/10.1023/A:1023612725533.
-    *   E. Gromova and K. Plekhanova, *A differential game of pollution control with participation of developed and developing countries*, Contributions to Game Theory and Management 8 (2015) 64-83.
+    *   E. Marova, E. Gromova, P. Barsuk and A. Shagushina, *On the effect of the absorption coefficient in a differential game of pollution control*, Mathematics 8(6) (2020) 961, https://doi.org/10.3390/math8060961.

@@ -1,119 +1,125 @@
 # Refutation attempt: minimax_shapley_shift
 
-Explorer run `20261203T023714Z-explorer-claude-code-6220`. Scripts in
-`runs/20261203T023714Z-explorer-claude-code-6220/scripts/`, run from that directory with
-Python 3.12.9, sympy 1.14.0, mpmath 1.3.0.
-
-Process note: before starting, I opened `results/minimax_shapley_shift/evidence.md` and
-`result.json` while listing the result's files. `agents/prompts/refutation.md` asks the Explorer
-not to read them. I did not reuse anything from them. The scripts below compute the optima by
-exact search over candidate points, not from the claim's closed forms, and check the cost formula
-against the Setup's definition by quadrature. I did not read `Claims/` or `notes/`, or the runs of
-other agents.
+Explorer run `20261203T224625Z-explorer-claude-code-c423`. I read only
+`claim.md`, the Setup (`lean/LoopGT/Domains/PollutionShapley/Setup.lean`) and
+the sealed challenge `Challenges/MinimaxCharacteristicFunction.lean` that
+defines `minimaxCharFun`. I did not read the claim's Lean files or its other
+result files. Scripts are in
+`runs/20261203T224625Z-explorer-claude-code-c423/scripts/`. I ran them from
+that directory with Python 3.14.3 and the standard library only (`fractions`,
+`random`, `math`). scipy, mpmath and cvxpy are not installed.
 
 ## Reading
 
-Hypotheses: a game `G` with `Game.Valid` (`n ≥ 1`, `ρ, δ, γ, π > 0`, `ē_i ≥ 0`, `S^0 ≥ 0`).
-There is no other hypothesis. In particular, an emission bound may bind.
+Let `G` be any valid game (`Game.Valid`: `n ≥ 1`, `ρ, δ, γ, π > 0`,
+`ē_i ≥ 0`, `S^0 ≥ 0`). `InteriorEmissions` is not assumed. Let
+`a = π/(γ(ρ+δ))`, `m_j = min(ē_j, a)` and
+`s_i = π/(2ρ(ρ+δ)) (Σ_j m_j − n m_i)`.
 
-Conclusion, with every quantifier:
+*   (E) Some `eN` satisfies `Game.IsConstantFNE G eN`.
+*   For every `eN` with `IsConstantFNE G eN`:
+    1.  for all `i` and all real `S`, `t`, including `S < 0` and `t < 0`
+        because the claim says "all `S`, `t`":
+        `minimaxShapley i S t = G.shapley eN i S t + s_i`. Here
+        `minimaxShapley` is the Setup's Shapley formula applied to
+        `minimaxCharFun`. A singleton gets its guaranteed cost under `v^M` and
+        its Nash cost under `v`.
+    2.  for every emission profile `eI`, admissible or not, every `i` and
+        every real `t`: `β^M_i(t) = β_i(t) + ρ s_i`, where `β` is `Game.idp`
+        with `derivWithin … (Set.Ici 0)`.
+    3.  `(∀ i S t, φ^M_i = φ_i)` holds exactly when `(∀ i, ē_i ≥ a)` or
+        `(∀ i j, ē_i = ē_j)`.
+*   (W) Some valid game has `s_i ≠ 0` for some `i`. The claim's example is
+    `n = 2`, `ρ = δ = γ = π = 1`, `ē = (0, 1)`, with `s = (1/8, −1/8)`.
 
-0.  There exists `eN` with `IsConstantFNE G eN`. Then, for every such `eN`:
-1.  for all `i`, all real `S` and all real `t`,
-    `minimaxShapley i S t = shapley eN i S t + s_i`, where
-    `s_i = π/(2ρ(ρ+δ)) (Σ_j m_j - n m_i)`, `m_j = min(ē_j, a)` and `a = π/(γ(ρ+δ))`;
-2.  for every emission profile `eI` (not even required to be admissible), all `i` and all real
-    `t`, `β^M_i(t) = β_i(t) + ρ s_i`;
-3.  `(∀ i S t, φ^M_i = φ_i)` holds if and only if
-    `(∀ i, ē_i ≥ a) ∨ (∀ i j, ē_i = ē_j)`.
-4.  Moreover, some valid game has some `s_i ≠ 0`. The claimed example is `n = 2`,
-    `ρ = δ = γ = π = 1`, `ē = (0, 1)`, with `s = (1/8, -1/8)`.
-
-I tested "all `S`, `t`" in its widest reading, including `S < 0` and `t < 0`, where the Setup's
-`IsConstantFNE` says nothing. I took `v^M` as the challenge defines it: the inf-sup, with
-singletons at their own guaranteed cost. I took `v` as the Setup defines it: singletons at their
-Nash cost.
-
-An independent derivation, as a reader would make it. By Fubini, the cost of `K` is
-`Σ_{i∈K} ∫ e^{-ρ(τ-t)} γ/2 (e_i-ē_i)² dτ + |K|π S/(ρ+δ) + |K|π/(ρ+δ) ∫ e^{-ρ(τ-t)} Σ_j e_j dτ`.
-This gives the following facts:
-
-*   the optimal members' emissions are `max(0, ē_i - |K|a)` pointwise, whoever the outsiders are;
-*   the outsiders' worst reply is `ē_j`, for any path of `K`, because the weight `|K|π/(ρ+δ)` is
-    positive;
-*   `eN_i = max(0, ē_i - a)`;
-*   `v^M(K) - v(K) = |K| π/(ρ(ρ+δ)) Σ_{j∉K} m_j`, including singletons;
-*   the Shapley value of that difference game is `s_i`.
-
-This agrees with the claim's sketch. None of the steps needs `S ≥ 0` or `t ≥ 0`, and the constant
-equilibrium is unique. Part 2 follows from part 1, because `derivWithin` of a function plus a
-constant equals `derivWithin` of the function, differentiable or not. Part 3 follows because all
-`s_i = 0` exactly when all `m_i` are equal. That happens when every `m_i = a` (every `ē_i ≥ a`).
-Otherwise some `m_i = ē_i < a`, and then equality forces every `ē_j = ē_i`.
+I read "for every such `eN`" as a universal quantifier. It has content only if
+the constant FNE is unique, and a second one would break the identity
+`m_j = ē_j − e^N_j`. So I tested uniqueness separately. I found no other
+reading that changes what has to be tested.
 
 ## Instances that satisfy the hypotheses
 
-*   The smallest: `n = 1`, `ρ = δ = γ = π = 1`, `ē = (0)`, `S^0 = 0`. Here `eN = (0)` and `s = (0)`.
-*   The claim's example: `n = 2`, `ρ = δ = γ = π = 1`, `ē = (0, 1)`, `S^0 = 0`. Here `a = 1/2`,
-    `eN = (0, 1/2)` and `m = (0, 1/2)`. The exact Shapley values from the factorial formula give
-    `φ^M - φ = (1/8, -1/8)`, equal to the claimed `s` (`scripts/exact_shapley.py`, first output
-    line). In this game the first player's emission bound binds.
+The claim's own example satisfies every hypothesis: `n = 2`,
+`ρ = δ = γ = π = 1`, `ē = (0, 1)`, `S^0 = 0`. Here `a = 1/2`,
+`eN = (0, 1/2)` and `m = (0, 1/2)`. At `S = 0` I computed exactly:
+
+*   `v({0}) = 1/4`, `v({1}) = 3/8`, `v(I) = 1/2`, so `φ = (3/16, 5/16)`;
+*   `v^M({0}) = 1/2`, `v^M({1}) = 1/8`, `v^M(I) = 1/2`, so
+    `φ^M = (5/16, 3/16)`.
+
+So `φ^M − φ = (1/8, −1/8) = s`. This also confirms the witness (W), and it is
+a case where part 3's condition fails and the Shapley values do differ.
+
+(E): `eN_i = max(0, ē_i − a)` is a constant FNE. Player `i`'s cost against
+constant others is a constant plus
+`∫ e^{−ρ(τ−t)} [γ/2 (e_i − ē_i)² + γ a e_i] dτ`. Its pointwise minimiser on
+`[0, ē_i]` is unique. `scripts/nash_unique.py` checks exactly, over a rational
+grid of candidates, that this minimiser is the only constant that survives
+every grid deviation.
 
 ## Attempts
 
-1.  `python3 -I scripts/exact_shapley.py` (seed `20261203`, 400 random games, about 2 minutes)
-    checks parts 1 and 3 in exact rationals (`fractions.Fraction`) as follows:
-    *   It finds each coalition's optimum, the outsiders' worst replies and the Nash emissions by
-        exact search over candidate points: the box corners and the clipped stationary point for
-        members, the corners `{0, ē_j}` for outsiders. It does not use the claim's formulas.
-    *   It checks that `v^M` is not lowered by any members' corner choice.
-    *   It computes both Shapley values from `Game.shapley`'s factorial formula and compares
-        `φ^M - φ` with `s_i`, and `[all equal] ⇔ [condition of 3]`. It also checks that the two
-        games give the grand coalition the same value.
+1.  `scripts/shapley_exact.py`, run as
+    `python3 -I scripts/shapley_exact.py 20261204 3000` and
+    `python3 -I scripts/shapley_exact.py 99 3000`. Each run tests 3000 random
+    valid games, exactly in `Fraction`:
+    *   `n` from 1 to 6, and `ρ, δ, γ, π` in `{1} ∪ {p/q : 1 ≤ p, q ≤ 9}`;
+    *   `ē_i` drawn half the time from `{0, a/3, a/2, a, 2a, n a}`, the
+        boundary and tie values, and otherwise as `(p/q)·a`;
+    *   in 15% of the games all `ē_i` are equal;
+    *   `S` in `[−20, 20]` with denominators up to 5.
 
-    The instances:
-    *   the grid: three parameter sets, `(ρ, δ, γ, π) = (1, 1, 1, 1)`, `(1/3, 2, 5, 7/2)` and
-        `(3, 1/10, 1/2, 1/7)`;
-    *   for each, `n = 1..4` and every `ē ∈ {0, 1/4, 1/2, 3/4, 1, 2}^n`. These values include 0,
-        ties, and values below, at and above `a` when `a = 1/2`;
-    *   for each, `S ∈ {0, 5/2, -3}`;
-    *   in total 13,986 instances, of which 9,546 have some `s_i ≠ 0`, with no failure;
-    *   400 random games: `n = 1..6`, random positive rationals, and `ē_i` drawn as `0`, exactly
-        `a`, a repeat of an earlier `ē_j`, or a rational multiple of `a` in `[0, 3a]`, with
-        `S ∈ [-10, 10]`. No failure.
-2.  `python3 -I scripts/definition_check.py` (seed 7, 60 random games with `n ≤ 4`,
-    `S ∈ [-5/2, 5]`, `t ∈ [-2, 4]`) uses mpmath at 30 digits, so it supports the result at L5 and
-    is not a proof. It evaluates the Setup's `coalitionCost` by quadrature of its integrand, with
-    `stock` solved exactly on each piece of piecewise-constant, time-varying admissible paths. It
-    checks four things:
-    *   (A) For constant profiles, the quadrature agrees with the closed form of attempt 1 within
-        6.3e-30 (120 cases).
-    *   (B) No time-varying members' path beats `max(0, ē_i - |K|a)`, with the outsiders at `eN`
-        or at `ē` (360 cases). The minimum gap is -2.5e-32: quadrature rounding where a random
-        path equals the optimum.
-    *   (C) No time-varying outsiders' path raises `K`'s cost above the cost with the outsiders at
-        `ē`, for random member paths (84 cases, minimum gap 0).
-    *   (D) No unilateral time-varying deviation beats `eN` (120 cases, minimum gap -2.5e-32,
-        which is rounding).
-3.  `python3 -I scripts/idp_check.py` checks part 2 symbolically (sympy) on the game
-    `ρ = δ = γ = π = 1`, `ē = (0, 1, 1/3)`, `S^0 = 2`. It uses a non-constant `eI`,
-    `eI_j(τ) = ē_j(1 + sin τ)/2`, and `φ`, `φ^M` from the exact Shapley values (affine in `S`).
-    For every player, `β^M - β` simplifies to exactly `ρ s_i = (5/24, -1/6, -1/24)`.
-4.  By hand:
-    *   `n = 1`: `s = 0`, and the condition of part 3 holds trivially.
+    For each game the script builds `v` and `v^M` on every coalition and
+    applies the Setup's Shapley formula to both. The coalition values are
+    exact costs at constant profiles: the members at `max(0, ē_i − |K| a)`,
+    and the outsiders at `eN` for `v` or at `ē` for `v^M`. The script then
+    checks three things: part 1 against `s_i`, part 3's "if and only if", and
+    `v(I) = v^M(I)`. For `n ≤ 3` it also checks a sample of about 5% of the
+    coalitions: no constant member profile on a rational grid of 9 points per
+    member beats the stated optimum. Results:
+    *   seed 20261204: 1693 games with `s ≠ 0`, **0 failures**;
+    *   seed 99: 1690 games with `s ≠ 0`, **0 failures**.
+2.  `scripts/simulate_paths.py`, run as
+    `python3 -I scripts/simulate_paths.py 7 40`. This is floating point, L5.
+    It checks that the infimum and supremum in `coalitionValue`, `worstCost`
+    and `minimaxCharFun` are attained at the constant profiles used in
+    attempt 1. For non-constant paths the script computes costs piece by
+    piece from the explicit solution of `Ṡ = E − δS`. This calculation does
+    not use the claim's pointwise argument. Setup of the test:
+    *   40 random games, `n ≤ 4`, parameters in `[0.1, 2]`, `ē_i` from
+        `{0, a, U(0, 3a)}`;
+    *   every coalition, with outsiders at `eN` and at `ē`;
+    *   piecewise-constant paths on 12 pieces, random, bang-bang or ramps,
+        some of them improved by coordinate descent.
+
+    Results:
+    *   minimum of `(path cost − claimed optimum)/|optimum|`: `0.000e+00`. No
+        member path beat the constant optimum.
+    *   maximum of `(cost with outsider path − cost with outsiders at ē)/|·|`:
+        `0.000e+00`. No outsider path hurt the coalition more than `ē` did.
+3.  Part 2, by argument. Part 1 gives `φ^M(S, t) = φ(S, t) + s_i` for all real
+    `S`, `t`, with `s_i` constant. So along any `coopStock eI` the two
+    functions of `τ` differ by a constant. Their `derivWithin (Set.Ici 0)`
+    values are then equal wherever either one is differentiable. Where
+    neither is differentiable, both are `0` in Mathlib, and that includes
+    `t < 0`, where the filter `𝓝[Ici 0 \ {t}] t` is `⊥`. Hence
+    `β^M_i − β_i = ρ s_i` for every `eI` and `t`. This step needs no number,
+    so I did not sample it.
+4.  Degenerate cases:
+    *   `n = 1`: `s = 0`, and part 3's condition holds trivially.
     *   All `ē_i = 0`: `m = 0` and `s = 0`.
-    *   `ē_i = a` exactly: `m_i = a`, the boundary case of "`≥`", which is covered in the grid.
-    *   Negative `S` and `t`: neither the derivation nor the tests need a sign.
-    *   Non-admissible `eI` in part 2: part 1 holds for every real stock, so the shift persists.
-    *   Points where `φ` is not differentiable: Lean's `derivWithin` is 0 for both `φ` and
-        `φ + s`, so the difference is still `ρ s_i`.
+    *   All `ē_i ≥ a`: `m_i = a` and `s = 0`.
+    *   `ē_i = a` exactly, at the boundary.
+    *   Equal `ē_i < a`, the second branch of part 3.
+    *   Negative `S`: the coalition costs are affine in `S`, with slope
+        `|K|π/(ρ+δ)` whatever the paths, so the difference does not depend
+        on `S`.
 
-The domain has no certificate checker (`domain.json` lists none), so there is no certificate to
-run `python -m loopgt verify` on.
+    The exact runs of attempt 1 cover all of these, and none fails.
 
 ## Counterexample
 
-none found
+None found. No domain checker applies, and I wrote no certificate.
 
 HYPOTHESES: satisfied
 REFUTATION: none
