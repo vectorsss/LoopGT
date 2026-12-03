@@ -1,0 +1,21 @@
+My verdict on `pollution_shapley@stock_dependent_feedback_equilibria` is **APPROVE**, with no required changes. The review is in `domains/pollution_shapley/challenges/stock_dependent_feedback_equilibria_review_agent.md`.
+
+**What the challenge asks.** It is a yes-or-no conjecture, so there are no baselines to check. `stmt` says that some valid game has a feedback Nash equilibrium whose stationary strategies change with the pollution stock. The strategies must be locally Lipschitz in the stock and keep emissions between 0 and the cap ē_i. Proving `¬ stmt` instead answers no, within that class of strategies.
+
+**Why I approve it:**
+- **The equilibrium is the right kind.** The Nash condition is required in every subgame with stock S ≥ 0 and time t ≥ 0, which makes it a feedback (subgame-perfect) equilibrium. A player may deviate to any allowed emission path while the others keep their strategies. For constant strategies, the definition is exactly the Setup's `IsConstantFNE`, so it extends what is already sealed.
+- **No integral silently becomes 0.** Lean gives an integral it cannot compute the value 0, which could make every profile look equally good. Here every emission profile must be measurable and within bounds, so all stock paths and costs are real integrals.
+- **No easy way to satisfy it.** `DependsOnStock` only looks at stocks S ≥ 0. That rules out the cheap witness of the constant equilibrium changed only at negative stocks, which no path reaches. A game with one player, or with only one player whose cap is above zero, cannot satisfy it either: that player's best response is unique and constant.
+- **The question has real content.** I also don't see an easy proof that the answer is no. A rough calculation, which I did not check and which played no part in the verdict, suggests smooth stock-dependent candidates exist near a saddle point of the symmetric HJB equation. Turning one into a proof still means showing it is an equilibrium from every stock, with the emission caps in place.
+- **Checks pass.** The challenge builds with `lake build`, the Lean lint reports nothing, and selftest, status and freeze check all pass. The Setup's hash matches `sealed.lock`, and the file imports only the Setup.
+- **Citations are accurate.** I read [PZ03] Sections 2, 3.1, 4.2 and 5.2 from the owner's copy. I checked the Jaakkola–Wagener (2020) quotation and the claims about Boucekkine et al. (arXiv:2501.01749) word for word against their PDFs.
+
+**Main open choices.** Both are documented in the Lean file.
+- **Strategy class.** Only locally Lipschitz strategies count, so a "no" answer would leave discontinuous strategies open.
+- **Second part of Q10.** The question also asks for the Shapley value and IDP built on a stock-dependent equilibrium. The challenge leaves that part out, because stating it needs definitions the Setup does not have.
+
+I made two optional suggestions: a lemma that machine-checks the match with `IsConstantFNE`, and a separate question for discontinuous strategies if the answer turns out to be no.
+
+`frontier.md` lists the Boucekkine et al. paper as LIDAM Discussion Paper IRES 2025/01. The arXiv text does not mention that series, so I could not confirm it. That file is outside this unit, so I only recorded it in my notes.
+
+I did not change any file of the unit. Besides the review, I wrote my notes on what the statement had to say in the run directory (`notes_step1.md`). My decisions are in `notes/pollution_shapley_stock_dependent_feedback_equilibria_challenge_review_decisions.md`.
