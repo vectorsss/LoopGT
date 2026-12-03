@@ -70,7 +70,14 @@ Control 27 (2003) 381-398 ([PZ03]). Entries come from `setup_review.md`,
     integration after (16).
 *   **Found**: a proof that differs from its statement. The proof shows (2)
     and then states (3) as what is to be proved, and stops. In Section 5.6,
-    "Substitute `S^I(t)` by its value in (6)" refers to (8).
+    "Substitute `S^I(t)` by its value in (6)" refers to (8). Proposition 1
+    assumes that the Shapley value is differentiable along the cooperative
+    trajectory. For the model of Section 5 this holds for every game,
+    including those where the constraint `0 ≤ e_i ≤ ē_i` binds: every value
+    of the characteristic function is affine in the stock and does not
+    depend on the time. It holds for every optimal cooperative profile,
+    since such a profile equals the constant optimum almost everywhere.
+    (2) and (3) then hold without the interior condition.
 *   **Lean target**: `timeConsistentIDP`.
 
 ## Proposition 2 at one subgame and for every `n`

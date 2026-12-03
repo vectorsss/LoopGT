@@ -185,7 +185,29 @@ theorem idpThreePlayers : Stmt_idpThreePlayers := by
   ring
 
 theorem timeConsistentIDP : Stmt_timeConsistentIDP := by
-  sorry
+  refine ⟨⟨exampleGame, exampleGame_valid, trivial⟩,
+    fun (G : Game) hG _ => ⟨exists_isConstantFNE hG,
+      ⟨_, isCooperativeOptimal_coop hG _ _⟩, fun eN heN eI heI => ?_⟩⟩
+  rw [isConstantFNE_iff hG] at heN
+  subst heN
+  have hρ := hG.discountRate_pos
+  have hδ := hG.absorptionRate_pos
+  have key : ∀ i, ∃ A B : ℝ, ∀ τ, 0 ≤ τ →
+      G.shapley G.nashEmissions i (G.coopStock eI τ) τ =
+        A + B * stockPath G.absorptionRate G.initialStock (∑ j, G.coopEmissions j) τ := by
+    intro i
+    obtain ⟨A, B, hAB⟩ := shapley_affine hG i
+    exact ⟨A, B, fun τ hτ => by rw [hAB, coopStock_eq hG heI hτ]⟩
+  have h0 : ∀ i, G.shapley G.nashEmissions i G.initialStock 0 =
+      G.shapley G.nashEmissions i (G.coopStock eI 0) 0 := fun i => by rw [coopStock_zero]
+  refine ⟨fun i => ?_, fun i t ht => ?_⟩
+  · obtain ⟨A, B, hψ⟩ := key i
+    obtain ⟨-, hint, hIoi, -⟩ := idp_affine hρ hδ hψ
+    exact ⟨hint, (h0 i).trans hIoi⟩
+  · obtain ⟨A, B, hψ⟩ := key i
+    obtain ⟨-, -, -, hfin⟩ := idp_affine hρ hδ hψ
+    obtain ⟨hii, heq⟩ := hfin t ht
+    exact ⟨hii, (h0 i).trans heq⟩
 
 theorem convexGame : Stmt_convexGame := by
   sorry

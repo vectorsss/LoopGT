@@ -206,3 +206,37 @@ pair, the IDP (4) along the cooperative stock is
 *   **Hypotheses found unused.** None of the statement. The field
     `initialStock_nonneg` of `Game.Valid` is used only to keep `S^I(t) ≥ 0`,
     where (14) is stated; the value it gives holds for every `S`.
+
+## `timeConsistentIDP` (calibration)
+
+`Stmt_timeConsistentIDP` restates [PZ03], Proposition 1, with the IDP
+property (17), for the model of Section 5 and every valid game, without the
+interior condition. A constant feedback Nash equilibrium `eN` and an optimal
+profile `eI` of the grand coalition in `Γ(S^0, 0)` exist. For every such
+pair, the IDP `β` of (4) along the cooperative stock is integrable against
+`e^{-ρt}` on `(0, ∞)`, with `φ_i(v, S^0, 0) = ∫_0^∞ e^{-ρt} β_i(t) dt`
+(Definition 1). For every `t ≥ 0`,
+`φ_i(v, S^0, 0) = ∫_0^t e^{-ρτ} β_i(τ) dτ + e^{-ρt} φ_i(v, S^I(t), t)`
+(Definition 2).
+
+*   **Proof idea.** The equilibrium is unique, `nashEmissions`. At it,
+    every `v(K, S, t)` is `valueConst K + a_k S`, even where the constraint
+    `0 ≤ e_i ≤ ē_i` binds, so the Shapley value is `A_i + B_i S` and does
+    not depend on `t`. As in `idpThreePlayers`, the cooperative stock is the
+    stock `S^I(t) = e^{-δt} S^0 + (C/δ)(1 - e^{-δt})` under the constant
+    optimum, `C = Σ x̂^I`. So `φ_i(t) = A_i + B_i S^I(t)` on `[0, ∞)`, a smooth
+    function, and `β_i = ρ φ_i - φ_i'` there. The fundamental theorem of
+    calculus applied to `-e^{-ρτ} φ_i(τ)`, whose derivative is
+    `e^{-ρτ} β_i(τ)`, gives (3). `e^{-ρt} β_i(t)` is a combination of
+    `e^{-ρt}` and `e^{-(ρ+δ)t}`, so it is integrable on `(0, ∞)`, and its
+    integral is `A_i + B_i S^0 = φ_i(v, S^0, 0)`, which is (2).
+*   **Helper lemmas.** In `Lemmas/Cooperative.lean`: `shapley_affine` (at
+    the equilibrium the Shapley value is `A_i + B_i S` for every `S` and
+    `t`), with `coopStock_eq`, `coopStock_zero` and
+    `isCooperativeOptimal_coop` as under `idpThreePlayers`. In
+    `Lemmas/IDP.lean`: `idp_affine` (all its parts: the value of the IDP,
+    integrability on `(0, ∞)` and on `[0, t]`, (2) and (3)). In
+    `Lemmas/Value.lean`: `charFun_eq`, `isConstantFNE_iff` and
+    `exists_isConstantFNE`.
+*   **Hypotheses found unused.** The fields `numPlayers_pos` and
+    `initialStock_nonneg` of `Game.Valid`.
