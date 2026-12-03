@@ -298,6 +298,33 @@ class SurveyAgainTest(PaperTestCase):
         self.assertEqual(again.merged, ())
         self.assertEqual(first.branch, again.branch)
 
+    def test_the_questions_in_the_order_of_the_survey(self):
+        (self.root / 'domains' / 'toy').mkdir(parents=True)
+        for number, question in enumerate(('first', 'second', 'third'), 1):
+            fake_repo.write_question(self.root,
+                                     question=question,
+                                     number=number)
+        fake_repo.write_question(self.root,
+                                 question='gone',
+                                 number=4,
+                                 status='known')
+        text = ''
+        # The survey puts the third question first, and leaves the first
+        # out of its file.
+        for question in ('third', 'second'):
+            text = frontier.with_question(
+                text, f'The {question} question', {
+                    'Id': f'`{question}`',
+                    'Question': 'Does it hold?',
+                    'Lower bound': 'None known.',
+                    'Upper bound': 'None known.',
+                    'Our claims': 'None.',
+                    'Beyond the Setup': 'Nothing.',
+                }, 'Open questions on `toy`')
+        (self.root / frontier.path('toy')).write_text(text)
+        self.assertEqual(paper_record.open_questions(self.root, 'toy'),
+                         ['third', 'second', 'first'])
+
     def test_no_new_survey_while_a_stage_is_in_progress(self):
         path = self.root / frontier.path('toy')
         path.parent.mkdir(parents=True)

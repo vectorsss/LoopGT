@@ -845,7 +845,7 @@ paper keeps only its file name and digest.
 | `setup <d>` | `auto-setup` | the Setup is not sealed or frozen; needs `--source` | it is sealed |
 | `calibrate <d>` | `calibrate` | no calibration stage is merged yet | every target is proved, or with `--allow-open-calibration` |
 | `survey <d>` | `auto-research --survey` | the domain has no `frontier.md`; with `--survey`, also if the paper has merged no survey since its last `research` or `solve` stage | the survey has no problem |
-| `challenge <d>@<q>` | `auto-challenge` | per open question without a sealed challenge, up to `--challenges` | it is sealed |
+| `challenge <d>@<q>` | `auto-challenge` | per open question without a sealed challenge, in the order of `frontier.md`, the most important first, up to `--challenges` | it is sealed |
 | `solve <d>:<claim>` | the scheduler of `loopgt/pipelines/solve.py` (below, "Solvers in parallel") | with `--auto-solve`, per sealed challenge | the best verified solution of each direction; nothing if the sides cross |
 | `seal <d>:<claim>` | `seal-solutions`, for that solution alone | right after each merged solution | it holds |
 | `research <d>:<claim>` | `auto-research`, one candidate at a time, round by round | up to `--candidates` (default 1) | `APPROVE` graded `SUBSTANTIVE` or `INCREMENTAL` |

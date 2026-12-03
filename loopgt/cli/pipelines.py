@@ -148,8 +148,8 @@ def _add_paper_command(commands) -> None:
         '--challenges',
         type=_challenges,
         default=None,
-        help='how many open questions get a sealed challenge: a number, or '
-        'all (default: all)')
+        help='how many open questions get a sealed challenge, the first in '
+        'the order of frontier.md: a number, or all (default: all)')
     paper_parser.add_argument(
         '--allow-open-calibration',
         action='store_true',

@@ -25,6 +25,7 @@ from loopgt.core import seal
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import research_outcome
+from loopgt.records import frontier
 from loopgt.records import ledger
 from loopgt.records import paper_runs
 from loopgt.records import questions
@@ -279,11 +280,21 @@ def run_gate(root: pathlib.Path, base: str, head: str, branch: str,
 
 
 def open_questions(root: pathlib.Path, domain: str) -> list[str]:
-    """Lists a domain's open questions, by number."""
+    """Lists a domain's open questions in the order of its ``frontier.md``,
+    the most important first (``agents/prompts/survey.md``); a question that
+    the file does not list comes after them, by number."""
     register = questions.load(root, domain)
+    path = root / frontier.path(domain)
+    listed = ([
+        question
+        for _, question in frontier.ids(path.read_text(encoding='utf-8'))
+    ] if path.is_file() else [])
+    place = {question: index for index, question in enumerate(listed)}
     return [
-        question for question, record in sorted(
-            register.items(), key=lambda item: item[1].get('number', 0))
+        question for question, record in
+        sorted(register.items(),
+               key=lambda item:
+               (place.get(item[0], len(place)), item[1].get('number', 0)))
         if record.get('status') == questions.OPEN
     ]
 

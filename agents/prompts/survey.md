@@ -123,8 +123,15 @@ Written by agents, not reviewed.
     "Our claims" and not under the bounds.
 *   "Proposals" is a list for the owner. Only the owner decides whether a
     model or a definition is added, in a Setup of its own.
-*   The wording is neutral. Do not rank the questions and do not say which
-    one to pick.
+*   Order the questions by how much an answer would matter, the most
+    first. Weigh its importance: papers ask it, its answer would close a
+    known gap or bear on results that others use, and it would change what
+    is known about the model, not only a constant. Weigh its novelty: no
+    answer is known, and no standard argument gives one. The Researcher
+    reads the file in this order, and when the number of challenges is
+    limited (`auto-paper --challenges`), the first questions get theirs.
+*   Keep each entry neutral: the order says what you think matters, the
+    entry says only what is known.
 
 ## 4. Retire what you dropped
 
@@ -155,4 +162,5 @@ yourself.
 End your last message with how far the search went, which the record of your
 run keeps: for each place of step 2, what you searched and read; for each
 axis, the variants you considered and what became of each (listed, known,
-settled by a standard argument, or left out, and why).
+settled by a standard argument, or left out, and why); and for each question
+listed, in one line, why it stands where it does in the order.
