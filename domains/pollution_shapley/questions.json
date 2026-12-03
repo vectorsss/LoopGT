@@ -1,0 +1,26 @@
+{
+  "convex_game_binding_emissions": {
+    "number": 8,
+    "title": "Convexity of the cooperative game when an emission bound binds",
+    "listed": "2026-12-03",
+    "status": "open"
+  },
+  "irrational_behavior_proof": {
+    "number": 9,
+    "title": "Yeung's irrational-behavior-proof condition",
+    "listed": "2026-12-03",
+    "status": "open"
+  },
+  "stock_dependent_feedback_equilibria": {
+    "number": 10,
+    "title": "Feedback Nash equilibria that depend on the stock",
+    "listed": "2026-12-03",
+    "status": "open"
+  },
+  "minimax_characteristic_function": {
+    "number": 11,
+    "title": "The von Neumann-Morgenstern characteristic function",
+    "listed": "2026-12-03",
+    "status": "open"
+  }
+}
