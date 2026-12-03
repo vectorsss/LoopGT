@@ -74,6 +74,9 @@ class LoopTest(unittest.TestCase):
         self.assertFalse(any(word.isdigit() for word in words), words)
         self.assertIn(wording.LOOP_AGENTS, words)
         self.assertIn(wording.LOOP_PEOPLE, words)
+        # The survey's review, and the way back from the seal to the survey.
+        self.assertIn(wording.LOOP_SURVEY, words)
+        self.assertIn(wording.LOOP_NEXT, words)
         self.assertEqual(picture.find(f'{_SVG}title').text, wording.LOOP_TITLE)
         self.assertEqual(picture.get('aria-labelledby'),
                          'loop-title loop-description')
