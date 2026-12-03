@@ -1,0 +1,17 @@
+I wrote the survey file `domains/pollution_shapley/frontier.md` from scratch, since none existed, and committed it as 682817e on `agent/pollution-shapley-survey-1203-0135`. The commit holds only that file. There was no `questions.json`, so no question was retired, and no claim was developed. The file passes the pipeline's form check, `freeze check` passes, and the work tree is clean. I didn't push or open a pull request; the pipeline does that.
+
+**The four open questions:**
+1. **`convex_game_binding_emissions`**: is the cooperative game still convex when the interior-emissions condition fails? The paper (Petrosjan and Zaccour 2003) proves convexity only under that condition (its Proposition 2). I found nothing in the literature for the case where an emission bound binds.
+2. **`irrational_behavior_proof`**: does Yeung's condition hold for every valid game? Under the interior condition it is already known. Iljina and Kozlovskaya (2010, Section 5) prove it, and with all players in one coalition their inequality (27) becomes $(n-1)^2/2 \ge 0$. The case where a bound binds is open.
+3. **`stock_dependent_feedback_equilibria`**: are there equilibria whose strategies depend on the pollution stock? The two closest papers don't cover this model. Jaakkola and Wagener (2020) assume something that fails with linear decay and linear damage. Boucekkine et al. (2025, Proposition 2.14) prove uniqueness only when emissions are unbounded, and this model bounds them. The Setup would need new definitions for this question.
+4. **`minimax_characteristic_function`**: the same questions with the von Neumann–Morgenstern characteristic function, where outsiders try to maximise a coalition's cost. Gromova et al. (2020) and Marova et al. (2020) compare characteristic functions only for different, finite-horizon pollution models. This also needs a definition the Setup lacks.
+
+**Settled, not listed:** under the interior condition, the Shapley value is $v(I)/n$ and the payment schedule over time is known for every number of players. Both are equations (22) and (25) of Iljina and Kozlovskaya with a single coalition. "Proposals" says none, because no candidate result exists yet.
+
+**Sources:** every DOI and arXiv id was checked against Crossref or arXiv. I read Iljina–Kozlovskaya in full. I read only the relevant sections of the other cited papers. Marova et al. was read only in part, through a fetch agent. I didn't read Yeung's 2006 paper and the frontier says so. Three papers I saw only as abstracts are not cited (Jørgensen–Martín-Herrán–Zaccour 2003, Benchekroun–Taherkhani 2014, Reddy–Zaccour 2016).
+
+**Leads kept out of the frontier** (it lists only sourced results), recorded in `notes/survey_pollution_shapley.md`:
+- A numerical check with exact fractions found no convexity violation in 4,000 random games with 2 to 5 players where a bound binds. That is numerical evidence only (L5).
+- An unchecked derivation of mine suggests Yeung's condition is equivalent to the Shapley value being individually rational, for every valid game. If so, question 2 may follow largely from question 1, and the Reviewer should weigh that.
+
+The frontier is written by agents and not reviewed; no result here has a review level.
