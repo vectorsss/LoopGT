@@ -585,13 +585,17 @@ def _challenge_paths(root: pathlib.Path, segment: Segment, unit: seal.Unit,
     }
     if registers:
         files.update((f'{pack}{FRONTIER_NAME}', f'{pack}{REGISTER_NAME}'))
+    folders = [f'{pack}{RUN_FILES_NAME}/']
     if lean_dir is not None:
-        files.add(f'{lean_dir}/{challenges.LEAN_DIR}/'
-                  f'{seal.camel_case(unit.question)}.lean')
-    published = f'{pack}{RUN_FILES_NAME}/'
+        own = (f'{lean_dir}/{challenges.LEAN_DIR}/'
+               f'{seal.camel_case(unit.question)}')
+        # The challenge, its calibration's statements and their proofs.
+        files.update(
+            (f'{own}.lean', f'{own}/{challenges.CALIBRATION_LEAN}.lean'))
+        folders.append(f'{own}/{challenges.CALIBRATION_LEAN}/')
 
     def allowed(path: str) -> bool:
-        return path in files or path.startswith(published)
+        return path in files or path.startswith(tuple(folders))
 
     return allowed, why
 

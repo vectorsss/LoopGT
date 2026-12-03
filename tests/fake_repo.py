@@ -182,9 +182,51 @@ def write_question(root: pathlib.Path,
     register.write_text(json.dumps(found, indent=2) + '\n')
 
 
+def calibration_namespace(question: str = 'worst_ratio',
+                          domain: str = 'toy') -> str:
+    """The namespace of a challenge's calibration."""
+    camel = ''.join(part.capitalize() for part in question.split('_'))
+    return f'LoopGT.{domain.capitalize()}.Challenges.{camel}.Calibration'
+
+
+def calibration_record(
+    question: str = 'worst_ratio',
+    kind: str = 'bound',
+    domain: str = 'toy',
+    sides: Sequence[str] = ('lower',)) -> list[dict]:
+    """Returns a calibration with every kind that a challenge needs: a bound
+    with these sides, or a conjecture."""
+    space = calibration_namespace(question, domain)
+
+    def target(name: str, kind_of: str, **fields) -> dict:
+        return {
+            'theorem': f'{space}.{name}',
+            'statement': f'{space}.Stmt_{name}',
+            'kind': kind_of,
+            **fields
+        }
+
+    found = []
+    if kind == 'bound':
+        for side in sides:
+            found.append(target(f'{side}Monotone', 'monotone', side=side))
+            if side == 'upper':
+                found.append(
+                    target('upperFloor', 'floor', side=side, source=BASELINE))
+    else:
+        found.append(target('inhabited', 'witness'))
+    found.append(
+        target('notTheMisreading',
+               'distinguish',
+               note='a bound that every instance attains'))
+    return found
+
+
 def challenge_record(question: str = 'worst_ratio',
-                     kind: str = 'bound') -> dict:
-    """Returns a well-formed JSON record of a challenge."""
+                     kind: str = 'bound',
+                     calibrated: bool = True) -> dict:
+    """Returns a well-formed JSON record of a challenge of ``toy``, with its
+    calibration unless told otherwise."""
     record = {'question': question, 'kind': kind}
     if kind == 'bound':
         record['lower'] = {
@@ -192,6 +234,8 @@ def challenge_record(question: str = 'worst_ratio',
             'type': 'Rat',
             'baseline': BASELINE,
         }
+    if calibrated:
+        record['calibration'] = calibration_record(question, kind)
     return record
 
 
@@ -199,24 +243,84 @@ def write_challenge(root: pathlib.Path,
                     domain: str = 'toy',
                     question: str = 'worst_ratio',
                     record: dict | None = None) -> list[str]:
-    """Writes a draft challenge: its JSON file and its Lean file.
+    """Writes a draft challenge: its JSON file and its Lean file, and if the
+    record has a calibration, its statements and their proofs.
 
     Returns:
-        The two paths, from the root.
+        The paths of the unit's files, from the root.
     """
     camel_domain = domain.capitalize()
     camel = ''.join(part.capitalize() for part in question.split('_'))
+    record = record or challenge_record(question)
     json_file = f'domains/{domain}/challenges/{question}.json'
     lean_file = f'{_LEAN_BASE}/{camel_domain}/Challenges/{camel}.lean'
     (root / json_file).parent.mkdir(parents=True, exist_ok=True)
-    (root / json_file).write_text(
-        json.dumps(record or challenge_record(question), indent=2) + '\n')
+    (root / json_file).write_text(json.dumps(record, indent=2) + '\n')
     (root / lean_file).parent.mkdir(parents=True, exist_ok=True)
     (root / lean_file).write_text(
         f'namespace LoopGT.{camel_domain}.Challenges.{camel}\n\n'
         'def lower (c : Rat) : Prop := True\n\n'
         f'end LoopGT.{camel_domain}.Challenges.{camel}\n')
-    return [json_file, lean_file]
+    if not isinstance(record.get('calibration'), list):
+        return [json_file, lean_file]
+    return [
+        json_file, lean_file,
+        write_calibration(root, record['calibration'], domain, question)
+    ]
+
+
+def write_calibration(root: pathlib.Path,
+                      targets: list,
+                      domain: str = 'toy',
+                      question: str = 'worst_ratio') -> str:
+    """Writes the statements of a calibration's targets and their proofs.
+
+    Returns:
+        The path of the statements' file, from the root.
+    """
+    camel = ''.join(part.capitalize() for part in question.split('_'))
+    folder = f'{_LEAN_BASE}/{domain.capitalize()}/Challenges/{camel}'
+    statements = f'{folder}/Calibration.lean'
+    proofs = f'{folder}/Calibration/Proof.lean'
+    targets = [
+        target for target in targets if isinstance(target, dict) and
+        'theorem' in target and 'statement' in target
+    ]
+    (root / proofs).parent.mkdir(parents=True, exist_ok=True)
+    (root / statements).write_text(''.join(
+        f'def {target["statement"]} : Prop := True\n' for target in targets))
+    (root / proofs).write_text(''.join(
+        f'theorem {target["theorem"]} : {target["statement"]} := trivial\n'
+        for target in targets))
+    return statements
+
+
+def calibrate(root: pathlib.Path,
+              question: str = 'worst_ratio',
+              kind: str = 'conjecture',
+              domain: str = 'toy') -> None:
+    """Gives a challenge a calibration of every kind it needs, and changes
+    nothing else of it, as the Modeler does for a reduction's hypothesis."""
+    path = root / f'domains/{domain}/challenges/{question}.json'
+    record = json.loads(path.read_text())
+    record['calibration'] = calibration_record(question, kind, domain)
+    path.write_text(json.dumps(record, indent=2) + '\n')
+    write_calibration(root, record['calibration'], domain, question)
+
+
+def write_misreadings(root: pathlib.Path,
+                      unit: str = 'toy@worst_ratio',
+                      text: str = '1.  A bound that every instance attains.',
+                      run_id: str = '20261201T000000Z-misreadings') -> None:
+    """Records a list of a challenge's misreadings, as its misreading run
+    leaves it (``challenge.last_misreadings``)."""
+    folder = root / 'runs' / run_id
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / 'misreadings.json').write_text(
+        json.dumps({
+            'unit': unit,
+            'misreadings': text
+        }))
 
 
 # A checker of the toy domain: an instance, a number, is above the value.
@@ -290,11 +394,13 @@ def write_solvable(root: pathlib.Path,
             'type': 'big_instance',
             'threshold': '1'
         }
+    record['calibration'] = calibration_record(
+        kind=kind, sides=[side for side in sides if side in record])
     write_challenge(root, record=record)
     seal.seal(root,
               'toy@worst_ratio',
               review(root, 'toy@worst_ratio').run_id,
-              runner=lean_ok)
+              runner=lean_from_proved_file)
 
 
 def source(**fields) -> dict:
@@ -408,12 +514,17 @@ def lean_ok(command, cwd):
 PROVED_FILE = 'proved.txt'
 
 
-def checked_output(*axioms: str, module: str = 'Init.Core') -> str:
+def checked_output(*axioms: str,
+                   module: str = 'Init.Core',
+                   command: Sequence[str] | None = None) -> str:
     """The output of ``AuditCheck.lean`` for a theorem with these axioms.
 
     Args:
         *axioms: The axioms' names.
         module: The module that declares each of them.
+        command: The command of ``lean_audit.check_command`` it answers. Its
+            first module is reported as the statement's, as it is wherever
+            the audit loads a statement module.
     """
     report = {
         'status': lean_audit.CHECKED,
@@ -422,7 +533,27 @@ def checked_output(*axioms: str, module: str = 'Init.Core') -> str:
             'module': module
         } for name in axioms]
     }
+    if command is not None:
+        report[lean_audit.STATEMENT_MODULE] = statement_module(command)
     return lean_audit.REPORT_PREFIX + json.dumps(report)
+
+
+def statement_module(command: Sequence[str]) -> str:
+    """The first module that a command of ``lean_audit.check_command``
+    loads."""
+    rest = list(command)[list(command).index(str(lean_audit.CHECK_PROGRAM)) +
+                         1:]
+    if rest[0] == lean_audit.CLAIM_FLAG:
+        rest = rest[1:]
+    return rest[2]
+
+
+def proves_calibration(command: Sequence[str]) -> bool:
+    """Whether a fake Lean proves the theorem a check names because it is a
+    challenge's calibration: every one is proved but those whose name says
+    ``unproved``."""
+    theorem = checked_theorem(command)
+    return '.Calibration.' in theorem and 'unproved' not in theorem
 
 
 def checked_theorem(command: Sequence[str]) -> str:
@@ -443,9 +574,9 @@ def lean_from_proved_file(command, cwd):
         return 0, ''
     proved_file = cwd / PROVED_FILE
     proved = proved_file.read_text().split() if proved_file.is_file() else []
-    if checked_theorem(command) in proved:
-        return 0, checked_output()
-    return 0, checked_output('sorryAx', module='Init.Prelude')
+    if checked_theorem(command) in proved or proves_calibration(command):
+        return 0, checked_output(command=command)
+    return 0, checked_output('sorryAx', module='Init.Prelude', command=command)
 
 
 def git(root: pathlib.Path, *args: str) -> str:

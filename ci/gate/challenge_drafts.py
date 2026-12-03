@@ -2,23 +2,28 @@
 
 A challenge (``loopgt.core.challenges``) is a unit of two files,
 ``domains/<d>/challenges/<question>.json`` and the Lean file
-``Challenges/<Question>.lean`` below the domain's Lean directory. The
-owner's pipeline, ``auto-challenge``, reviews and seals one, and adds its
-review, ``domains/<d>/challenges/<question>_review_agent.md``. A path
-*belongs to challenges* if it is in a domain's ``challenges/`` directory or
-is a Lean file in a ``Challenges/`` directory outside every claim's folder.
+``Challenges/<Question>.lean`` below the domain's Lean directory, and of a
+third, ``Challenges/<Question>/Calibration.lean``, if its JSON file declares
+a calibration; the proofs of the calibration are in the folder
+``Challenges/<Question>/Calibration/``. The owner's pipeline,
+``auto-challenge``, reviews and seals one, and adds its review,
+``domains/<d>/challenges/<question>_review_agent.md``. A path *belongs to
+challenges* if it is in a domain's ``challenges/`` directory or is a Lean
+file in a ``Challenges/`` directory outside every claim's folder.
 
 *   A pull request that touches results changes no path that belongs to
     challenges: a claim does not edit the question it answers
     (``review_gate``).
 *   Under the strict rules, a pull request that changes a path that belongs
     to challenges drafts one new challenge and does nothing else. It adds
-    exactly the challenge's two files, which the base does not have, and
-    no review. The JSON file has the form of ``challenges``, names an open
-    question of the domain's register, and the domain's Setup is sealed or
-    frozen. The Lean file opens the challenge's namespace. The draft stays
-    at the level ``draft`` until the owner's pipeline seals it. The Lean
-    lint reads the Lean file like any other (``lean_lint``).
+    the challenge's files, which the base does not have, and may add the
+    proofs of its calibration, and no review. The JSON file has the form of
+    ``challenges``, names an open question of the domain's register, and
+    the domain's Setup is sealed or frozen. The Lean file opens the
+    challenge's namespace, and the calibration's file the calibration's.
+    The draft stays at the level ``draft`` until the owner's pipeline seals
+    it, with a calibration that the audit proves (``loopgt.core.seal``).
+    The Lean lint reads the Lean files like any other (``lean_lint``).
 """
 
 from collections.abc import Sequence
@@ -49,7 +54,8 @@ def belongs_to_challenges(path: str) -> bool:
 
 
 def _lean_files(root: pathlib.Path) -> dict[str, _Key]:
-    """Maps the Lean file of every challenge in the tree to the challenge."""
+    """Maps the Lean files of every challenge in the tree, and the folder of
+    its calibration's proofs, to the challenge."""
     found = {}
     for name in domains.list_names(root):
         try:
@@ -57,14 +63,18 @@ def _lean_files(root: pathlib.Path) -> dict[str, _Key]:
         except domains.DomainError:
             continue
         for question in challenges.ids(domain.path):
-            found[challenges.lean_file(domain, question)] = (name, question)
+            for path in (challenges.lean_file(domain, question),
+                         challenges.calibration_file(domain, question),
+                         challenges.calibration_proof_dir(domain, question)):
+                found[path] = (name, question)
     return found
 
 
 def _challenge_of(path: str, lean_files: dict[str, _Key]) -> _Key | None:
     """Returns the domain and question of a challenge's file, or None.
 
-    The files of a challenge are its JSON file, its review and its Lean file.
+    The files of a challenge are its JSON file, its review, its Lean files
+    and the proofs of its calibration.
     """
     parts = path.split('/')
     if (len(parts) == 4 and parts[0] == paths.DOMAINS_DIR and
@@ -72,11 +82,14 @@ def _challenge_of(path: str, lean_files: dict[str, _Key]) -> _Key | None:
         for suffix in ('.json', seal.CHALLENGE_REVIEW_SUFFIX):
             if parts[3].endswith(suffix):
                 return parts[1], parts[3][:-len(suffix)]
-    return lean_files.get(path)
+    if path in lean_files:
+        return lean_files[path]
+    return next((key for folder, key in lean_files.items()
+                 if folder.endswith('/') and path.startswith(folder)), None)
 
 
 def _content_problems(root: pathlib.Path, domain: str, question: str,
-                      lean_file: str) -> list[str]:
+                      lean_files: Sequence[str]) -> list[str]:
     """Checks what a new challenge's files say, and what it is about."""
     unit = f'{domain}@{question}'
     problems = []
@@ -95,12 +108,54 @@ def _content_problems(root: pathlib.Path, domain: str, question: str,
     if seal.level(root, domain) == seal.DRAFT:
         problems.append(f'{unit}: the Setup of {domain} is a draft; a '
                         'challenge is drafted on a sealed or frozen Setup')
-    namespace = challenges.namespace(domain, question)
-    text = (root / lean_file).read_text(encoding='utf-8', errors='replace')
-    if not re.search(rf'^namespace {re.escape(namespace)}\s*$', text, re.M):
-        problems.append(f'{lean_file}: its definitions are in the namespace '
-                        f'{namespace}, which it opens with `namespace '
-                        f'{namespace}`')
+    spaces = (challenges.namespace(domain, question),
+              challenges.calibration_namespace(domain, question))
+    for lean_file, namespace in zip(lean_files, spaces):
+        text = (root / lean_file).read_text(encoding='utf-8', errors='replace')
+        if not re.search(rf'^namespace {re.escape(namespace)}\s*$', text, re.M):
+            problems.append(f'{lean_file}: its definitions are in the '
+                            f'namespace {namespace}, which it opens with '
+                            f'`namespace {namespace}`')
+    return problems
+
+
+def _unit_files(root: pathlib.Path, domain: domains.Domain, question: str,
+                changed: Sequence[str]) -> list[str]:
+    """The files of a drafted challenge: its JSON file and Lean file, and
+    its calibration's file if the JSON file declares one or the pull request
+    adds it."""
+    files = [
+        challenges.json_file(domain.name, question),
+        challenges.lean_file(domain, question)
+    ]
+    calibration = challenges.calibration_file(domain, question)
+    if (challenges.declares_calibration(root, domain.name, question) or
+            calibration in changed):
+        files.append(calibration)
+    return files
+
+
+def _file_problems(root: pathlib.Path, base: str, domain: domains.Domain,
+                   question: str, changed: Sequence[str],
+                   files: Sequence[str]) -> list[str]:
+    """Checks that a draft changes its own files alone, and adds them."""
+    unit = f'{domain.name}@{question}'
+    proofs = challenges.calibration_proof_dir(domain, question)
+    problems = [
+        f'{path}: a pull request that drafts the challenge {unit} changes '
+        f'nothing but {", ".join(files)} and the proofs in {proofs}'
+        for path in sorted(set(changed) - set(files))
+        if not path.startswith(proofs)
+    ]
+    for path in files:
+        if git.show(root, base, path) is not None:
+            problems.append(f'{path}: the challenge {unit} exists at the base; '
+                            'a pull request drafts a new challenge, and the '
+                            'owner\'s pipeline revises and seals it')
+        elif not (root / path).is_file():
+            problems.append(f'{path} is missing: a challenge has its JSON '
+                            'file, its Lean file and, if the JSON file '
+                            'declares one, its calibration\'s')
     return problems
 
 
@@ -136,20 +191,6 @@ def check_strict(root: pathlib.Path, base: str,
         domain = domains.load(root, domain_name)
     except domains.DomainError as error:
         return [f'{unit}: the domain does not load: {error}']
-    files = [
-        challenges.json_file(domain_name, question),
-        challenges.lean_file(domain, question)
-    ]
-    problems = [
-        f'{path}: a pull request that drafts the challenge {unit} changes '
-        f'nothing but {" and ".join(files)}'
-        for path in sorted(set(changed) - set(files))
-    ]
-    for path in files:
-        if git.show(root, base, path) is not None:
-            problems.append(f'{path}: the challenge {unit} exists at the base; '
-                            'a pull request drafts a new challenge, and the '
-                            'owner\'s pipeline revises and seals it')
-        elif not (root / path).is_file():
-            problems.append(f'{path} is missing: a challenge has both files')
-    return problems or _content_problems(root, domain_name, question, files[1])
+    files = _unit_files(root, domain, question, changed)
+    problems = _file_problems(root, base, domain, question, changed, files)
+    return problems or _content_problems(root, domain_name, question, files[1:])

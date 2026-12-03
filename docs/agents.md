@@ -747,9 +747,9 @@ entry per candidate, and with `--survey` one object.
 
 | Command | Does | Commits |
 |---|---|---|
-| `auto-paper <d> --source <s>` | every command below in order, for one paper: Setup, calibration, survey, a challenge per open question, with `--auto-solve` Solvers on each sealed challenge and the seals of their solutions, research candidates with their seals, the index (below, "A whole paper") | each stage as its command commits it, on a branch of its own; `auto-paper` merges each into the paper's branch `paper/<d>-<stamp>` by a merge commit that names the stage |
+| `auto-paper <d> --source <s>` | every command below in order, for one paper: Setup, calibration, survey, a challenge per open question, with `--auto-solve` Solvers on each sealed, calibrated challenge and the seals of their solutions, research candidates with their seals, the index (below, "A whole paper") | each stage as its command commits it, on a branch of its own; `auto-paper` merges each into the paper's branch `paper/<d>-<stamp>` by a merge commit that names the stage |
 | `auto-setup <d> --source <s>` | reviews, revises and seals a Setup; continues an existing pack from its review (`docs/review_modes.md`) | itself, with `--deliver commit` or more: the revision, with the record of runs, then the seal (with `results/README.md` if the seal changes a row), on a `seal/` branch |
-| `auto-challenge <d> <question>` | drafts, reviews and seals the challenge of an open question, on a sealed or frozen Setup; continues an existing draft from its review (`docs/review_modes.md`, "Challenge"). The new hypothesis of a merged reduction it reviews as submitted, without drafting it, and registers its question once it seals it (`docs/review_modes.md`, "Solutions") | itself, with `--deliver commit` or more: the draft, with the domain's record of runs, then the seal (with `results/README.md` if the seal changes a row, and `frontier.md` and `questions.json` if it registered the question), on a `seal/` branch |
+| `auto-challenge <d> <question>` | lists the misreadings of an open question, then drafts, calibrates, reviews and seals its challenge, on a sealed or frozen Setup; continues an existing draft from its calibration (`docs/review_modes.md`, "Challenge"). The new hypothesis of a merged reduction it reviews as submitted, giving it only a calibration, and registers its question once it seals it (`docs/review_modes.md`, "Solutions") | itself, with `--deliver commit` or more: the draft, with the domain's record of runs, then the seal (with `results/README.md` if the seal changes a row, and `frontier.md` and `questions.json` if it registered the question), on a `seal/` branch |
 | `auto-research <d>` | one round of `agents/prompts/research_loop.md`: a Researcher, then a refuter and a Reviewer on its claim (below). `--candidates <n>`: after a final outcome below `SUBSTANTIVE`, a new candidate on a new branch, up to `n` (default 1). `--re-review <claim>`: first a new review of a claim judged under an earlier rubric (`docs/review_modes.md`). `--revise <claim> <review>`: first a revision of an unsealed claim by the required changes in a review file, whatever its last review says (`docs/review_modes.md`). `--survey`: no claim and no review, but a survey of the open questions (below) | on an `agent/` branch per candidate: the Researcher the research, then `auto-research` itself the review, with the record of runs; with `--survey`, the Researcher `frontier.md`, then `auto-research` the record of runs |
 | `blind-review <claim>` | one Reviewer on a claim, at one commit and without its earlier reviews (below) | nothing |
 | `calibrate [<d>...]` | one Prover per domain on the open `nonempty` and `calibration` targets, then a report in `runs/calibration_report.md` built from the audit and the run records | the Prover, on an `agent/` branch: one commit per proved target; then `calibrate` the record of runs |
@@ -863,7 +863,7 @@ paper keeps only its file name and digest.
 | `calibrate <d>` | `calibrate` | no calibration stage is merged yet | every target is proved, or with `--allow-open-calibration` |
 | `survey <d>` | `auto-research --survey` | the domain has no `frontier.md`; with `--survey`, also if the paper has merged no survey since its last `research` or `solve` stage | the survey has no problem |
 | `challenge <d>@<q>` | `auto-challenge` | per open question without a sealed challenge, in the order of `frontier.md`, the most important first, up to `--challenges` | it is sealed |
-| `solve <d>:<claim>` | the scheduler of `loopgt/pipelines/solve.py` (below, "Solvers in parallel") | with `--auto-solve`, per sealed challenge | the best verified solution of each direction; nothing if the sides cross |
+| `solve <d>:<claim>` | the scheduler of `loopgt/pipelines/solve.py` (below, "Solvers in parallel") | with `--auto-solve`, per sealed, calibrated challenge | the best verified solution of each direction; nothing if the sides cross |
 | `seal <d>:<claim>` | `seal-solutions`, for that solution alone | right after each merged solution | it holds |
 | `research <d>:<claim>` | `auto-research`, one candidate at a time, round by round | up to `--candidates` (default 1) | `APPROVE` graded `SUBSTANTIVE` or `INCREMENTAL` |
 | `seal <d>:<claim>` | `seal-claim` | right after each merged claim | always |
@@ -872,9 +872,12 @@ paper keeps only its file name and digest.
 #### Solvers in parallel
 
 With `--auto-solve`, the paper runs Solvers (`agents/roles/solver.md`) on
-each sealed challenge of its domain, before the research, so that the
-Researcher sees the bounds they proved
-(`loopgt/pipelines/solve.py`). The scheduler starts no model of its own
+each sealed challenge of its domain that is calibrated, before the
+research, so that the Researcher sees the bounds they proved
+(`loopgt/pipelines/solve.py`). A sealed challenge without a calibration
+gets no Solver, since no solution of it would be sealed, and the report of
+the paper says why (`docs/domain_packs.md`, "Calibration of a
+challenge"). The scheduler starts no model of its own
 and judges no mathematics:
 
 *   **Directions.** A bound has a direction per side it states, `lower` and

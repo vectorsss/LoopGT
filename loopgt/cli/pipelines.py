@@ -172,8 +172,8 @@ def _add_paper_command(commands) -> None:
     paper_parser.add_argument(
         '--auto-solve',
         action='store_true',
-        help='run Solvers in parallel on each sealed challenge, and merge and '
-        'seal the best verified solution of each direction')
+        help='run Solvers in parallel on each sealed, calibrated challenge, '
+        'and merge and seal the best verified solution of each direction')
     paper_parser.add_argument(
         '--solvers',
         type=int,
@@ -205,8 +205,8 @@ def _add_challenge_command(commands) -> None:
     """Adds ``auto-challenge``."""
     challenge_parser = commands.add_parser(
         'auto-challenge',
-        help='draft, review and seal the challenge of an open question '
-        'unattended')
+        help='draft, calibrate, review and seal the challenge of an open '
+        'question unattended')
     challenge_parser.add_argument('domain')
     challenge_parser.add_argument('question', help='the question\'s id')
     challenge_parser.add_argument(

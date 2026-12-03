@@ -208,7 +208,7 @@ class TestCase(fake_repo.TestCase):
                 environ=fake_repo.ENVIRON,
                 executor=fake_repo.reporting(
                     challenge_test.ScriptedAgents(['APPROVE'])),
-                build_runner=fake_repo.lean_ok,
+                build_runner=fake_repo.lean_from_proved_file,
                 git_runner=fake_repo.git_runner,
                 log=_quiet)
             self.assertTrue(outcome.sealed)

@@ -7,6 +7,7 @@ from unittest import mock
 
 from ci.gate import lean_lint
 from ci.gate import maintainers
+from ci.gate import stages
 from tests import git_fixture
 
 _CLAIM = 'lean/LoopGT/Domains/Toy/Claims/BetterBound/Proof.lean'
@@ -150,6 +151,31 @@ class CheckTest(git_fixture.GitTestCase):
         code, output = self._main('agent/x')
         self.assertEqual(code, 0, output)
         self.assertIn('No Lean file holds', output)
+
+
+class CalibrationProofTest(unittest.TestCase):
+    """A Prover's calibration proofs fail a challenge's stage whatever its
+    rules."""
+
+    _PROOF = ('lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Calibration/'
+              'Proof.lean')
+
+    def _report(self, kind: str, path: str) -> str:
+        segment = stages.Segment(
+            'base', 'head',
+            maintainers.Rules(False, 'the owner', 'paper/x', 'owner'), kind)
+        # pylint: disable-next=protected-access
+        return lean_lint._calibration_proofs({path: ['line 1: "sorryAx"']},
+                                             segment)
+
+    def test_a_proof_in_a_challenges_stage_fails(self):
+        report = self._report(stages.CHALLENGE, self._PROOF)
+        self.assertIn('FAIL', report)
+        self.assertIn(self._PROOF, report)
+
+    def test_other_files_and_stages_keep_their_rules(self):
+        self.assertEqual(self._report(stages.RESEARCH, self._PROOF), '')
+        self.assertEqual(self._report(stages.CHALLENGE, _CLAIM), '')
 
 
 if __name__ == '__main__':

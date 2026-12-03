@@ -198,8 +198,12 @@ def new_claim(root: pathlib.Path, domain_name: str,
     return list(files)
 
 
-def _challenge_json(question: str, kind: str, value_type: str) -> str:
-    """The JSON file of a new challenge, with its baselines left empty."""
+def _challenge_json(question: str,
+                    kind: str,
+                    value_type: str,
+                    calibration: bool = True) -> str:
+    """The JSON file of a new challenge, with its baselines left empty, and
+    its calibration, if it has one."""
     record: dict = {'question': question, 'kind': kind}
     if kind == challenges.BOUND:
         for side in challenges.SIDES:
@@ -208,6 +212,8 @@ def _challenge_json(question: str, kind: str, value_type: str) -> str:
                 'type': value_type,
                 'baseline': '',
             }
+    if calibration:
+        record[challenges.CALIBRATION] = []
     return json.dumps(record, indent=2, ensure_ascii=False) + '\n'
 
 
@@ -227,9 +233,10 @@ def new_challenge(
         value_type: For a bound, the type of a solution's value.
 
     Returns:
-        The files that were written: the JSON file, whose baselines are
-        empty until the drafter cites them, and the Lean file, whose
-        definitions are ``sorry``.
+        The files that were written: the JSON file, whose baselines and
+        calibration are empty until the drafter fills them, the Lean file,
+        whose definitions are ``sorry``, and the calibration's file, which
+        has no statement yet.
 
     Raises:
         domains.DomainError: If the domain does not load, the question is not
@@ -256,6 +263,18 @@ def new_challenge(
             _challenge_json(question, kind, value_type),
         root / challenges.lean_file(domain, question):
             _challenge_lean(domain, question, kind, value_type),
+        root / challenges.calibration_file(domain, question):
+            _fill(
+                'Calibration.lean', {
+                    '__CHALLENGE_MODULE__':
+                        challenges.module(domain, question),
+                    '__NAMESPACE__':
+                        challenges.calibration_namespace(domain.name, question),
+                    '__QUESTION__':
+                        question,
+                    '__DOMAIN__':
+                        domain.name,
+                }),
     }
     existing = [
         path.relative_to(root).as_posix() for path in files if path.exists()
@@ -272,15 +291,19 @@ def new_challenge(
 def _challenge_lean(domain: domains.Domain, question: str, kind: str,
                     value_type: str) -> str:
     """The Lean file of a new challenge."""
-    template = 'Bound.lean' if kind == challenges.BOUND else 'Conjecture.lean'
+    return _fill(
+        'Bound.lean' if kind == challenges.BOUND else 'Conjecture.lean', {
+            '__DOMAIN_MODULE__': domain.lean_module,
+            '__NAMESPACE__': challenges.namespace(domain.name, question),
+            '__QUESTION__': question,
+            '__DOMAIN__': domain.name,
+            '__TYPE__': value_type,
+        })
+
+
+def _fill(template: str, values: dict[str, str]) -> str:
+    """A template of a challenge's files, with its placeholders filled."""
     text = (TEMPLATES / 'challenge' / template).read_text(encoding='utf-8')
-    values = {
-        '__DOMAIN_MODULE__': domain.lean_module,
-        '__NAMESPACE__': challenges.namespace(domain.name, question),
-        '__QUESTION__': question,
-        '__DOMAIN__': domain.name,
-        '__TYPE__': value_type,
-    }
     for placeholder, value in values.items():
         text = text.replace(placeholder, value)
     return text
@@ -384,8 +407,10 @@ def _solution_files(root: pathlib.Path, solution: solutions.Solution,
             solution.domain, solution.assuming)).exists():
         files[challenges.json_file(solution.domain,
                                    solution.assuming)] = (_challenge_json(
-                                       solution.assuming, challenges.CONJECTURE,
-                                       challenges.VALUE_TYPES[0]))
+                                       solution.assuming,
+                                       challenges.CONJECTURE,
+                                       challenges.VALUE_TYPES[0],
+                                       calibration=False))
         files[challenges.lean_file(domain,
                                    solution.assuming)] = (_challenge_lean(
                                        domain, solution.assuming,

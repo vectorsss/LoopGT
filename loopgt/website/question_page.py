@@ -6,6 +6,7 @@ a page that leads to the first at once (``layout.Page.render``). Both stay,
 so that links and citations keep working after the question left the list.
 """
 
+from loopgt.core import seal
 from loopgt.records import frontier
 from loopgt.records import questions
 from loopgt.website import agents
@@ -58,14 +59,21 @@ def _head(page: layout.Page, model: models.Model,
 
 def _challenge(page: layout.Page,
                question: models.Question) -> markup.Html | None:
-    """Returns the link of a question's challenge, with its review level."""
+    """Returns the link of a question's challenge, with its review level and
+    whether it is calibrated."""
     challenge = question.challenge
     if challenge is None:
         return None
     link = el('a',
               el('code', challenge.unit),
               href=wording.file_url(page.corpus.head.hash, challenge.lean_file))
-    return join(link, ' (', wording.LEVELS[challenge.level], ')')
+    if challenge.level == seal.DRAFT:
+        return join(link, ' (', wording.LEVELS[challenge.level], ')')
+    calibrated = (wording.CHALLENGE_CALIBRATED.format(
+        count=len(challenge.calibration))
+                  if challenge.calibration else wording.CHALLENGE_UNCALIBRATED)
+    return join(link, ' (', wording.LEVELS[challenge.level], '; ', calibrated,
+                ')')
 
 
 def _facts(page: layout.Page, model: models.Model,

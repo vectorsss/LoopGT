@@ -142,6 +142,10 @@ class Challenge:
         sides: For a bound, each side's predicate, value type and baseline.
         definitions: The full names of what a solution proves.
         history: Its baselines, then its verified solutions, oldest first.
+        calibration: The theorems of its calibration that its seal records
+            as proved (``seal.uncalibrated``); empty if it is not
+            calibrated.
+        uncalibrated: Why it is not calibrated, or '' if it is.
     """
     unit: str
     level: str
@@ -151,6 +155,8 @@ class Challenge:
     sides: dict[str, challenges.Side] = dataclasses.field(default_factory=dict)
     definitions: tuple[str, ...] = ()
     history: tuple[Bound, ...] = ()
+    calibration: tuple[str, ...] = ()
+    uncalibrated: str = ''
 
 
 @dataclasses.dataclass(frozen=True)
@@ -408,14 +414,21 @@ def _challenge(root: pathlib.Path,
                author: Callable[[str], str] = _no_author) -> Challenge:
     """Reads the challenge of a question, which has its JSON file."""
     unit = f'{domain.name}@{question}'
+    reason = seal.uncalibrated(root, unit)
     found = Challenge(unit=unit,
                       level=seal.level(root, unit),
                       lean_file=challenges.lean_file(domain, question),
-                      namespace=challenges.namespace(domain.name, question))
+                      namespace=challenges.namespace(domain.name, question),
+                      uncalibrated=reason or '')
     try:
         parsed = challenges.load(root, domain.name, question)
     except challenges.ChallengeError:
         return found
+    if reason is None:
+        found = dataclasses.replace(
+            found,
+            calibration=tuple(
+                target.theorem for target in parsed.calibration or ()))
     baselines = [
         Bound(side=side, citation=side_found.baseline)
         for side, side_found in parsed.sides.items()

@@ -43,6 +43,50 @@ The Lean file defines, for each side of a bound, ``lower c`` or ``upper c``:
 the value ``c`` of the JSON's ``type`` is a better bound than the baseline;
 and for a conjecture, ``stmt``. A solution proves one of them
 (``docs/domain_packs.md``, "Challenges").
+
+Calibration
+===========
+
+A solution needs no review, so a challenge whose definitions do not say
+what its question says would turn a wrong statement into a ``verified``
+result. Its calibration tests the definitions with theorems that Lean
+proves. The JSON file lists them under ``calibration``, a list of objects:
+
+*   ``theorem`` and ``statement``: full names in the namespace
+    ``<challenge namespace>.Calibration``. The statement, a ``Prop``
+    definition, is in ``Challenges/<Question>/Calibration.lean``, which
+    belongs to the unit and is sealed with it; the theorem is in
+    ``Challenges/<Question>/Calibration/Proof.lean``, which is audited and
+    not sealed (``lean_audit``);
+*   ``kind``, one of ``CALIBRATION_KINDS``:
+
+    *   ``floor``, on an ``upper`` side: no value at or below one that an
+        explicit instance attains is an upper bound, ``∀ c ≤ c₀, ¬ upper
+        c``, so that the side is not empty and cannot be won with a value
+        too small;
+    *   ``ceiling``, on a ``lower`` side: ``∀ c ≥ c₁, ¬ lower c``;
+    *   ``monotone``, on a side: its ``exceeds`` gets weaker as the bound
+        decreases, without which ``floor`` and every solution mean little;
+    *   ``known``: the value or the truth that a source gives for a small
+        instance, in the challenge's own terms;
+    *   ``baseline``, on a ``lower`` side: the published bound holds in the
+        challenge's terms;
+    *   ``witness``: a class that the statement quantifies over has a valid
+        instance;
+    *   ``distinguish``: a fact that the intended definitions satisfy and a
+        likely misreading of the question would not;
+
+*   ``side``, for ``floor``, ``ceiling``, ``monotone`` and ``baseline``:
+    the side it tests;
+*   ``source``, for ``floor``, ``ceiling``, ``known`` and ``baseline``: the
+    citation of the instance or the value, with a link;
+*   ``note``, for ``distinguish``: the misreading it rules out.
+
+Every ``upper`` side needs a ``floor`` and every side a ``monotone``; a
+conjecture needs a ``witness``; and every challenge needs a
+``distinguish`` (``calibration_problems``). A challenge without the key is
+not calibrated: it keeps its seal, but no solution of it is sealed
+(``seal``).
 """
 
 import dataclasses
@@ -90,6 +134,30 @@ CERTIFIED_PREDICATE = 'RaisesLowerBound'
 _VALUE = re.compile(r'-?(?:0|[1-9][0-9]*)(?:/[1-9][0-9]*)?')
 _CERTIFICATE_TYPE = re.compile(r'[a-z][a-z0-9_]*')
 
+# The key of the calibration in the JSON file, and the Lean names below the
+# challenge's own: the namespace and file of the statements, the module of
+# the proofs.
+CALIBRATION = 'calibration'
+CALIBRATION_LEAN = 'Calibration'
+CALIBRATION_PROOF = 'Proof'
+FLOOR = 'floor'
+CEILING = 'ceiling'
+MONOTONE = 'monotone'
+KNOWN = 'known'
+BASELINE = 'baseline'
+WITNESS = 'witness'
+DISTINGUISH = 'distinguish'
+CALIBRATION_KINDS = (FLOOR, CEILING, MONOTONE, KNOWN, BASELINE, WITNESS,
+                     DISTINGUISH)
+# The side that a kind tests, if it tests one: ``None`` for either side.
+_KIND_SIDES = {FLOOR: UPPER, CEILING: LOWER, MONOTONE: None, BASELINE: LOWER}
+# The kinds whose target needs a cited source, and the one that needs a note.
+_SOURCED = (FLOOR, CEILING, KNOWN, BASELINE)
+_TARGET_KEYS = frozenset(
+    {'theorem', 'statement', 'kind', 'side', 'source', 'note'})
+# A full Lean name, as ``domains`` checks one.
+_LEAN_NAME = re.compile(r"[A-Za-z_][\w']*(?:\.[A-Za-z_][\w']*)*")
+
 
 class ChallengeError(ValueError):
     """A challenge's file is missing or malformed."""
@@ -127,6 +195,26 @@ class Side:
 
 
 @dataclasses.dataclass(frozen=True)
+class CalibrationTarget:
+    """One theorem of a challenge's calibration (module docstring).
+
+    Attributes:
+        theorem: The full name of the theorem.
+        statement: The full name of the ``Prop`` it proves.
+        kind: One of ``CALIBRATION_KINDS``.
+        side: The side it tests, or None.
+        source: The citation of its instance or value, or ''.
+        note: The misreading that a ``distinguish`` target rules out, or ''.
+    """
+    theorem: str
+    statement: str
+    kind: str
+    side: str | None = None
+    source: str = ''
+    note: str = ''
+
+
+@dataclasses.dataclass(frozen=True)
 class Challenge:
     """A challenge, as its JSON file says.
 
@@ -135,11 +223,13 @@ class Challenge:
         question: The question's id.
         kind: ``bound`` or ``conjecture``.
         sides: For a bound, its sides by name; empty for a conjecture.
+        calibration: Its calibration, or None if the file has none.
     """
     domain: str
     question: str
     kind: str
     sides: dict[str, Side]
+    calibration: tuple[CalibrationTarget, ...] | None = None
 
     @property
     def unit(self) -> str:
@@ -175,6 +265,46 @@ def module(domain: domains.Domain, question: str) -> str:
 def lean_file(domain: domains.Domain, question: str) -> str:
     """Returns the path of a challenge's Lean file, from the root."""
     return f'{domain.lean_dir}/{LEAN_DIR}/{camel_case(question)}.lean'
+
+
+def calibration_file(domain: domains.Domain, question: str) -> str:
+    """Returns the path of a challenge's calibration statements."""
+    return (f'{domain.lean_dir}/{LEAN_DIR}/{camel_case(question)}/'
+            f'{CALIBRATION_LEAN}.lean')
+
+
+def calibration_module(domain: domains.Domain, question: str) -> str:
+    """Returns the Lean module of a challenge's calibration statements."""
+    return f'{module(domain, question)}.{CALIBRATION_LEAN}'
+
+
+def calibration_proof_module(domain: domains.Domain, question: str) -> str:
+    """Returns the Lean module of a challenge's calibration proofs."""
+    return f'{calibration_module(domain, question)}.{CALIBRATION_PROOF}'
+
+
+def calibration_proof_dir(domain: domains.Domain, question: str) -> str:
+    """Returns the folder of a challenge's calibration proofs, with a
+    slash."""
+    return (f'{domain.lean_dir}/{LEAN_DIR}/{camel_case(question)}/'
+            f'{CALIBRATION_LEAN}/')
+
+
+def calibration_namespace(domain: str, question: str) -> str:
+    """Returns the namespace of a challenge's calibration."""
+    return f'{namespace(domain, question)}.{CALIBRATION_LEAN}'
+
+
+def declares_calibration(root: pathlib.Path, domain: str,
+                         question: str) -> bool:
+    """Whether a challenge's JSON file has the key ``calibration``, as far
+    as it can be read: a file that cannot be read has none."""
+    try:
+        raw = json.loads(
+            (root / json_file(domain, question)).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return False
+    return isinstance(raw, dict) and CALIBRATION in raw
 
 
 def namespace(domain: str, question: str) -> str:
@@ -278,6 +408,107 @@ def _side(raw, where: str, name: str) -> Side:
     return Side(predicate, value_type, baseline.strip(), certificate)
 
 
+def _calibration_target(raw, where: str, prefix: str, kind_of_challenge: str,
+                        sides: dict[str, Side]) -> CalibrationTarget:
+    """Checks one target of a calibration (module docstring)."""
+    if not isinstance(raw, dict):
+        raise ChallengeError(f'{where}: a calibration target is not an object')
+    unknown = sorted(set(raw) - _TARGET_KEYS)
+    if unknown:
+        raise ChallengeError(f'{where}: a calibration target has unknown keys '
+                             f'{unknown}')
+    for key in ('theorem', 'statement'):
+        name = raw.get(key)
+        if (not isinstance(name, str) or not _LEAN_NAME.fullmatch(name) or
+                not name.startswith(prefix)):
+            raise ChallengeError(
+                f'{where}: the {key} of a calibration target is "{name}", not '
+                f'a full name in the namespace {prefix[:-1]}')
+    if raw['theorem'] == raw['statement']:
+        raise ChallengeError(
+            f'{where}: the calibration target {raw["theorem"]} '
+            'names the same theorem and statement')
+    kind = raw.get('kind')
+    if kind not in CALIBRATION_KINDS:
+        raise ChallengeError(
+            f'{where}: the kind of {raw["theorem"]} is "{kind}", not one of '
+            f'{", ".join(CALIBRATION_KINDS)}')
+    side = raw.get('side')
+    if kind in _KIND_SIDES:
+        wanted = _KIND_SIDES[kind]
+        if side not in sides or (wanted is not None and side != wanted):
+            raise ChallengeError(
+                f'{where}: {raw["theorem"]}, a "{kind}" target, names the side '
+                f'"{side}"; it tests ' +
+                (f'the "{wanted}" side' if wanted else 'a side') +
+                ' that the challenge has')
+    elif side is not None and (kind_of_challenge != BOUND or side not in sides):
+        raise ChallengeError(f'{where}: {raw["theorem"]} names the side '
+                             f'"{side}", which the challenge does not have')
+    source = raw.get('source', '')
+    if kind in _SOURCED and (not isinstance(source, str) or
+                             not _LINK.search(source)):
+        raise ChallengeError(
+            f'{where}: {raw["theorem"]}, a "{kind}" target, must cite the '
+            'source of its instance or value with a link')
+    note = raw.get('note', '')
+    if kind == DISTINGUISH and (not isinstance(note, str) or not note.strip()):
+        raise ChallengeError(f'{where}: {raw["theorem"]}, a "{DISTINGUISH}" '
+                             'target, must name the misreading it rules out '
+                             'in its "note"')
+    if not isinstance(source, str) or not isinstance(note, str):
+        raise ChallengeError(f'{where}: the source and the note of '
+                             f'{raw["theorem"]} are strings')
+    return CalibrationTarget(raw['theorem'], raw['statement'], kind, side,
+                             source.strip(), note.strip())
+
+
+def _calibration(raw, where: str, domain: str, question: str, kind: str,
+                 sides: dict[str, Side]) -> tuple[CalibrationTarget, ...]:
+    if not isinstance(raw, list):
+        raise ChallengeError(f'{where}: "{CALIBRATION}" is not a list')
+    prefix = f'{calibration_namespace(domain, question)}.'
+    found = tuple(
+        _calibration_target(entry, where, prefix, kind, sides) for entry in raw)
+    theorems = [target.theorem for target in found]
+    if len(set(theorems)) != len(theorems):
+        raise ChallengeError(f'{where}: a calibration theorem is named twice')
+    return found
+
+
+def calibration_problems(challenge: Challenge) -> list[str]:
+    """Says which kinds a challenge's calibration lacks (module docstring).
+
+    Returns:
+        One message per missing kind, or a single one if the challenge has
+        no calibration at all; nothing if it has every kind it needs.
+    """
+    unit = challenge.unit
+    if challenge.calibration is None:
+        return [
+            f'{unit} has no calibration: its JSON file has no '
+            f'"{CALIBRATION}"'
+        ]
+    have = {(target.kind, target.side) for target in challenge.calibration}
+    kinds = {target.kind for target in challenge.calibration}
+    wanted = []
+    for side in challenge.sides:
+        wanted.append((MONOTONE, side))
+        if side == UPPER:
+            wanted.append((FLOOR, side))
+    problems = [
+        f'{unit}: its calibration has no "{kind}" target on the "{side}" side'
+        for kind, side in wanted
+        if (kind, side) not in have
+    ]
+    if challenge.kind == CONJECTURE and WITNESS not in kinds:
+        problems.append(f'{unit}: its calibration has no "{WITNESS}" target')
+    if DISTINGUISH not in kinds:
+        problems.append(f'{unit}: its calibration has no "{DISTINGUISH}" '
+                        'target')
+    return problems
+
+
 def parse(raw, domain: str, question: str) -> Challenge:
     """Checks the content of a challenge's JSON file.
 
@@ -306,7 +537,8 @@ def parse(raw, domain: str, question: str) -> Challenge:
     if kind not in KINDS:
         raise ChallengeError(
             f'{where}: the kind is "{kind}", not one of {", ".join(KINDS)}')
-    allowed = {'question', 'kind'} | (set(SIDES) if kind == BOUND else set())
+    allowed = {'question', 'kind', CALIBRATION
+              } | (set(SIDES) if kind == BOUND else set())
     unknown = sorted(set(raw) - allowed)
     if unknown:
         raise ChallengeError(f'{where}: unknown keys {unknown} for a {kind}')
@@ -316,7 +548,11 @@ def parse(raw, domain: str, question: str) -> Challenge:
     if kind == BOUND and not sides:
         raise ChallengeError(f'{where}: a bound has a "lower" or an "upper" '
                              'side, or both')
-    return Challenge(domain, question, kind, sides)
+    calibration = None
+    if CALIBRATION in raw:
+        calibration = _calibration(raw[CALIBRATION], where, domain, question,
+                                   kind, sides)
+    return Challenge(domain, question, kind, sides, calibration)
 
 
 def load(root: pathlib.Path, domain: str, question: str) -> Challenge:
@@ -343,6 +579,38 @@ def load(root: pathlib.Path, domain: str, question: str) -> Challenge:
         raise ChallengeError(
             f'{json_file(domain, question)}: not JSON: {error}') from error
     return parse(raw, domain, question)
+
+
+def calibration_targets(
+        root: pathlib.Path,
+        domain: domains.Domain) -> tuple[list[domains.Target], list[str]]:
+    """Lists the calibration targets of a domain's challenges.
+
+    They are audited like a Setup's targets (``lean_audit``), but are not
+    the domain's: ``domains.load`` and the Setup's calibration never see
+    them.
+
+    Args:
+        root: Repository root.
+        domain: The domain.
+
+    Returns:
+        The targets, with the unit ``<domain>@<question>``; and the JSON
+        file of each challenge that cannot be read.
+    """
+    found, broken = [], []
+    for question in ids(domain.path):
+        try:
+            challenge = load(root, domain.name, question)
+        except ChallengeError:
+            broken.append(json_file(domain.name, question))
+            continue
+        found += [
+            domains.Target(target.theorem, target.statement, target.kind,
+                           challenge.unit)
+            for target in challenge.calibration or ()
+        ]
+    return found, broken
 
 
 def definitions(challenge: Challenge) -> list[str]:

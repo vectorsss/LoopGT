@@ -45,6 +45,9 @@ from ci.gate import maintainers
 from ci.gate import stages
 from ci import git
 
+# The folder of a challenge's calibration proofs (``loopgt.core.challenges``).
+_CALIBRATION_PROOF = re.compile(r'/Challenges/[^/]+/Calibration/')
+
 BANNED = ('axiom', 'unsafe', 'extern', 'implemented_by', 'native',
           'native_decide', 'ofReduceBool', 'ofReduceNat', 'reduceBool',
           'reduceNat', 'trustCompiler', 'sorryAx', 'macro', 'macro_rules',
@@ -212,6 +215,30 @@ def _report(found: dict[str, list[str]], rules: maintainers.Rules) -> str:
     return '\n'.join(lines) + '\n'
 
 
+def _calibration_proofs(found: dict[str, list[str]],
+                        segment: stages.Segment) -> str:
+    """Reports what the strict rules forbid in a challenge's calibration
+    proofs that a stage of a challenge adds: a Prover wrote them, so they
+    fail the stage whatever its rules (``docs/ci.md``, "Lean lint")."""
+    if segment.kind != stages.CHALLENGE:
+        return ''
+    proofs = {
+        path: items
+        for path, items in found.items()
+        if _CALIBRATION_PROOF.search(path)
+    }
+    if not proofs:
+        return ''
+    lines = [
+        'FAIL: a Prover wrote these calibration proofs, which are linted '
+        'under the strict rules in every stage:'
+    ]
+    for path, items in proofs.items():
+        lines.append(f'    {path}')
+        lines.extend(f'        {item}' for item in items)
+    return '\n'.join(lines) + '\n'
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Runs the command line interface. Returns the exit code."""
     parser = argparse.ArgumentParser(prog='python -m ci.gate.lean_lint')
@@ -230,6 +257,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             found = check(root, segment.base, segment.head)
             report += segment.heading + _report(found, segment.rules)
             failed = failed or (segment.rules.strict and bool(found))
+            proofs = _calibration_proofs(found, segment)
+            report += proofs
+            failed = failed or bool(proofs)
     except (git.GitError, maintainers.MaintainersError) as error:
         print(f'error: {error}')
         return 2

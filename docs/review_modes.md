@@ -158,12 +158,18 @@ python -m loopgt seal <domain> --review-run <run id>
     known result is reproduced), and the checkers accept their valid
     fixtures and reject their forged ones; for a claim or a challenge, the
     domain's Setup is sealed or frozen, and a challenge's JSON file has its
-    form;
+    form, with a calibration of every kind it needs
+    (`docs/domain_packs.md`, "Calibration of a challenge");
 3.  a completed run of the reviewing role recorded the hashes of the unit's
     files when it started, and the files still have those hashes, so the
     reviewer saw exactly the bytes being sealed;
 4.  the review file ends with `VERDICT: APPROVE`;
-5.  the domain's Lean module builds, and so does a challenge's module.
+5.  the domain's Lean module builds, and so do a challenge's module and its
+    calibration's;
+6.  for a challenge, the audit proves every target of its calibration from
+    the three standard axioms alone. The seal records each theorem with its
+    axioms. Sealed with the build skipped, a challenge has no such record
+    and is not calibrated.
 
 Sealing fixes the *statements* of the `nonempty` and `calibration` targets.
 Their *proofs* come afterwards, from Provers, and the audit checks them.
@@ -208,25 +214,33 @@ python -m loopgt auto-challenge <domain> <question> --deliver pr
 
 works like `auto-setup`, on the unit `<domain>@<question>`, and continues a
 draft that exists, for example one that an outside pull request added
-(`agents/prompts/join.md`). Round by round:
+(`agents/prompts/join.md`). First a **Setup Reviewer** run lists the likely
+misreadings of the question, from the question and its sources, without the
+challenge's files (`agents/prompts/misreadings.md`). Then, round by round:
 
-1.  The **Modeler** drafts the challenge, or answers a review or a failed
+1.  The **Modeler** drafts the challenge and its calibration's statements
+    (`docs/domain_packs.md`, "Calibration of a challenge"), with a
+    `distinguish` target per misreading, or answers a review or a failed
     check. It takes each baseline from the literature and cites it with a
     link, never from the question's bounds in `frontier.md`: otherwise the
     question and the bound to beat would come from the same hand.
-2.  The challenge's JSON file must have its form.
-3.  The **Setup Reviewer** compares the challenge with the question, and
-    each baseline with the source it cites, in a fresh context, and ends
-    with a verdict. Its review is
+2.  The challenge's JSON file must have its form, with a calibration of
+    every kind it needs.
+3.  The audit checks the calibration. A **Prover** proves the targets that
+    are not proved, without changing a statement; one that stays open goes
+    back to the Modeler with the Prover's report.
+4.  The **Setup Reviewer** compares the challenge with the question, each
+    baseline with the source it cites, and the calibration with the
+    misreadings, in a fresh context, and ends with a verdict. Its review is
     `domains/<domain>/challenges/<question>_review_agent.md`.
-4.  On `APPROVE`, `seal` runs. On anything else, the objections go back to
-    the Modeler.
+5.  On `APPROVE`, `seal` runs, and audits and records the calibration. On
+    anything else, the objections go back to the Modeler.
 
 With `--deliver commit` or more, a sealed challenge becomes two commits on
 a `seal/` branch: the draft, with the domain's record of runs, then the
 seal, with the index of the results, `results/README.md`, if the seal
-raises the level of a result whose statement imports the challenge. A human raises a challenge to `human` by reviewing its two files and
-freezing them.
+raises the level of a result whose statement imports the challenge. A human raises a challenge to `human` by reviewing its files,
+its calibration's statements included, and freezing them.
 
 ### Solutions
 
@@ -249,10 +263,11 @@ which, for every solution that is still a draft and `candidate`:
 1.  checks HEAD out into a fresh work tree that shares only the built Lean
     packages, and runs Lean there with no credentials in its environment;
 2.  seals the claim without a review run (`seal.seal_derived`): its files
-    are what `new-solution` writes, its challenge is sealed or frozen, and
-    the audit proves its theorem from the three standard axioms alone, or,
-    for a solution that gives a certificate, the checker of the side's type
-    accepts it;
+    are what `new-solution` writes, its challenge is sealed or frozen and
+    calibrated, the audit still proves the challenge's calibration, and the
+    audit proves the solution's theorem from the three standard axioms
+    alone, or, for a solution that gives a certificate, the checker of the
+    side's type accepts it;
 3.  sets it `verified` and regenerates `results/README.md`.
 
 A solution that fails stays a draft, and the outcome says why.

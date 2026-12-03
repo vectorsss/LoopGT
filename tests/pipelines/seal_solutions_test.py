@@ -139,7 +139,9 @@ class SealCertificatesTest(fake_repo.TestCase):
         fake_repo.init_git(self.root)
         return seal_solutions.seal_solutions(
             self.root,
-            runner_factory=lambda env: fake_repo.lean_ok,
+            # A certificate takes no proof, but the challenge's calibration
+            # is audited again.
+            runner_factory=lambda env: fake_repo.lean_from_proved_file,
             git_runner=fake_repo.git_runner,
             environ={'PATH': '/usr/bin'},
             log=lambda message: None)
@@ -191,10 +193,11 @@ class SealReductionsTest(fake_repo.TestCase):
                     'the conjecture toy@big_conjecture that it assumes is a '
                     'draft'
             })
+        fake_repo.calibrate(self.root, 'big_conjecture')
         seal.seal(self.root,
                   'toy@big_conjecture',
                   fake_repo.review(self.root, 'toy@big_conjecture').run_id,
-                  runner=fake_repo.lean_ok)
+                  runner=fake_repo.lean_from_proved_file)
         fake_repo.git(self.root, 'add', '-A')
         fake_repo.git(self.root, 'commit', '-q', '-m', 'Seal the hypothesis')
         self.assertEqual(self._seal().sealed, (f'toy:{self._CLAIM}',))

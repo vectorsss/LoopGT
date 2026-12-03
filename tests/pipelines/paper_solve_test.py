@@ -37,7 +37,7 @@ class Lean:
         listed = cwd / fake_repo.PROVED_FILE
         proved = listed.read_text().split() if listed.is_file() else []
         if fake_repo.checked_theorem(command) in proved:
-            return 0, fake_repo.checked_output()
+            return 0, fake_repo.checked_output(command=command)
         return self.solved(command, cwd)
 
 

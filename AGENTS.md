@@ -81,7 +81,10 @@ See `docs/agents.md` for backends, models and endpoints.
     unit of its own (`domains/<d>/challenges/<question>.json` and
     `Challenges/<Question>.lean`, `python -m loopgt new-challenge`), drafted
     by the Modeler and sealed only by the owner's pipeline,
-    `auto-challenge`. A solution of a sealed or frozen challenge
+    `auto-challenge`. A challenge carries a calibration: theorems that
+    Lean proves about its definitions, so that a misstated challenge is
+    caught before anyone solves it (`docs/domain_packs.md`, "Calibration of
+    a challenge"). A solution of a sealed or frozen, calibrated challenge
     (`python -m loopgt new-solution`) is a claim generated from it, so it
     needs no review: after its merge, `seal-solutions` seals it once the
     audit proves it, or the domain's checker accepts its certificate, and

@@ -4,7 +4,9 @@ import fractions
 import json
 import unittest
 
+from loopgt.core import challenges
 from loopgt.core import domains
+from loopgt.core import freeze
 from loopgt.core import seal
 from loopgt.core import solutions
 from loopgt.records import scaffold
@@ -152,6 +154,16 @@ class SubmitTest(_SolutionTestCase):
             (self.root / path).write_text(text)
         self._assert_problem(self._check(), 'the challenge toy@worst_ratio is '
                              'a draft')
+
+    def test_an_uncalibrated_challenge_fails(self):
+        # A challenge sealed before calibrations existed: no record of its
+        # calibration's audit.
+        units = freeze.read_seals(self.root)
+        del units['toy@worst_ratio']['calibration']
+        (self.root / freeze.SEAL_NAME).write_text(json.dumps({'units': units}))
+        self.base = self._commit('Seal without a calibration')
+        self._assert_problem(self._submit(),
+                             'the challenge toy@worst_ratio is not calibrated')
 
     def test_two_solutions_or_a_solution_and_a_claim_fail(self):
         scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
@@ -312,6 +324,25 @@ class AuditGateTest(_SolutionTestCase):
                 'submitted, but it is sorry'
             ])
         self.assertIn('not audited', audit_gate.compare({}, {}, required)[0])
+
+    def test_the_calibration_of_its_challenge_must_be_proved(self):
+        scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
+        head = self._commit()
+        theorems = [
+            target.theorem for target in challenges.load(
+                self.root, 'toy', 'worst_ratio').calibration
+        ]
+        self.assertEqual(len(theorems), 4)
+        words = ('the solution worst_ratio_lower_17_over_12 counts only if '
+                 'toy@worst_ratio is calibrated')
+        checked = audit_gate.calibrations_touched(self.root, self.base, head)
+        self.assertEqual(checked, {'toy': dict.fromkeys(theorems, words)})
+        statuses = {'toy': dict.fromkeys(theorems, 'proved')}
+        self.assertEqual(audit_gate.compare(statuses, {}, {}, checked), [])
+        statuses['toy'][theorems[1]] = 'sorry'
+        self.assertEqual(
+            audit_gate.compare(statuses, {}, {}, checked),
+            [f'toy: {theorems[1]}: {words}, but its theorem is sorry'])
 
     def test_an_ordinary_claim_may_stay_open(self):
         fake_repo.write_claim(self.root)
@@ -509,10 +540,15 @@ class ReductionTest(_SolutionTestCase):
         (self.root / fake_repo.PROVED_FILE).write_text(
             'LoopGT.Toy.WorstRatioLower17Over12AssumingBigConjecture.'
             'solution\n')
+        # The owner's pipeline calibrates the hypothesis, then seals it.
+        fake_repo.write_challenge(self.root,
+                                  question='big_conjecture',
+                                  record=fake_repo.challenge_record(
+                                      'big_conjecture', kind='conjecture'))
         seal.seal(self.root,
                   'toy@big_conjecture',
                   fake_repo.review(self.root, 'toy@big_conjecture').run_id,
-                  runner=fake_repo.lean_ok)
+                  runner=fake_repo.lean_from_proved_file)
         self.base = self._commit('Merge the reduction and seal its hypothesis')
         seal.seal_derived(self.root,
                           f'toy:{_REDUCTION}',

@@ -13,7 +13,11 @@ It loads the modules as data and reads from the declarations they hold:
 * whether the type of `<theorem>` is `<statement>`, a proposition, up to
   unfolding of definitions, as Lean's kernel decides it;
 * with `--claim`, whether the statement could hold vacuously (below);
-* the axioms that `<theorem>` depends on, with the module that declares each.
+* the axioms that `<theorem>` depends on, with the module that declares each;
+* the module that declares `<statement>`, so that the audit can require it
+  to be the sealed module that states the target, and not a proof module
+  that brings in a statement of its own under a name that the sealed module
+  does not declare.
 
 ## Statements that could hold vacuously
 
@@ -49,7 +53,8 @@ the kernel switched off is caught by the Lean lint in CI, not here
 
 It prints exactly one line: `loopgt-audit: ` and a JSON object, one of
 
-* `{"status": "checked", "axioms": [{"name": ..., "module": ...}, ...]}`;
+* `{"status": "checked", "axioms": [{"name": ..., "module": ...}, ...],
+  "statement_module": ...}`;
 * `{"status": "mismatch", "reason": ...}`, when the modules do not load
   together, a declaration is missing, unsafe or universe-polymorphic, the
   statement is not a proposition, or the theorem's type is not the statement;
@@ -239,7 +244,8 @@ def check (env : Environment) (claim : Bool) (theoremName statementName : Name) 
   let axioms := (collectAxioms theoremName : EnvM (Array Name)).run' env
   let entries := axioms.map fun name =>
     Json.mkObj [("name", toString name), ("module", moduleOf env name)]
-  report [("status", "checked"), ("axioms", Json.arr entries)]
+  report [("status", "checked"), ("axioms", Json.arr entries),
+    ("statement_module", moduleOf env statementName)]
 
 def main (args : List String) : IO UInt32 := do
   let (claim, args) := match args with

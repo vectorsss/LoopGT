@@ -19,7 +19,9 @@ rules of ``review_gate``, whoever its author is:
     the claim unit and the Markdown files byte for byte, and ``result.json``
     key for key, but for what its contributor declares
     (``solution_records``). Its status is ``candidate``.
-3.  Its challenge, in the same domain, is sealed or frozen.
+3.  Its challenge, in the same domain, is sealed or frozen, and
+    calibrated (``seal.uncalibrated``): a solution of a challenge whose
+    definitions no theorem tests could solve a misstated question.
 4.  It beats every solution of the same challenge and side on the base that
     is not rejected: a larger lower bound, a smaller upper bound. A
     conjecture is solved once, by a proof or by a refutation.
@@ -351,6 +353,12 @@ def _check_new(root: pathlib.Path, base: str, head: str, result_id: str,
         problems.append(f'{solution.unit}: the challenge {solution.challenge} '
                         'is a draft; a solution counts only against a sealed '
                         'or frozen challenge')
+    else:
+        reason = seal.uncalibrated(root, solution.challenge)
+        if reason:
+            problems.append(f'{solution.unit}: the challenge '
+                            f'{solution.challenge} is not calibrated, so no '
+                            f'solution of it counts: {reason}')
     lower = challenge.sides.get(challenges.LOWER)
     problems += _race(solution, lower.predicate if lower else None,
                       _solutions_at(root, base, solution.domain))

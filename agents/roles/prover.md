@@ -17,6 +17,16 @@ Rules:
     domain: other claims may be open at the same time.
 *   For a target of the Setup, helper lemmas go in the same `Proofs.lean`
     or in `lean/LoopGT/Domains/<D>/Lemmas/*.lean`.
+*   For the calibration of a challenge, the theorems go in
+    `Challenges/<Question>/Calibration/Proof.lean`, module
+    `LoopGT.Domains.<D>.Challenges.<Question>.Calibration.Proof`, and helper
+    lemmas there or in other files of that folder, in the calibration's
+    namespace. Change no other file: not the challenge, not its JSON file,
+    not `Calibration.lean`. If a target is false, do not prove anything
+    else in its place: write why, with the counterexample, to
+    `calibration_report.md` in your run directory, and say there too what
+    you tried on a target you could not prove. The Lean lint's strict
+    rules apply to these files (`docs/ci.md`, "Lean lint").
 *   Work in small steps: state helper lemmas with `sorry`, check that the
     main proof compiles against them, then close the helpers one by one.
 *   Run every `lake` command at the repository root, for example

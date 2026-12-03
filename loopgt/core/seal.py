@@ -13,7 +13,11 @@ A *unit* is a set of files that is reviewed and made immutable as a whole:
   of its result directory ``results/<claim>/``;
 * a **challenge** unit, named ``<domain>@<question>``: one open question
   stated in Lean, in ``domains/<domain>/challenges/<question>.json`` and
-  ``lean/.../<Domain>/Challenges/<Question>.lean`` (``challenges``).
+  ``lean/.../<Domain>/Challenges/<Question>.lean``, and, when the JSON file
+  declares a calibration, the statements of that calibration in
+  ``lean/.../<Domain>/Challenges/<Question>/Calibration.lean``
+  (``challenges``). A challenge sealed before calibrations existed keeps its
+  two files and its level, but is not calibrated (``uncalibrated``).
 
 Review levels
 =============
@@ -44,13 +48,20 @@ What a seal guarantees
 2.  For a Setup: the manifest has a non-emptiness target and a calibration
     target, and the checkers pass their valid and forged fixtures. For a
     claim or a challenge: its domain's Setup is already sealed or frozen,
-    and a challenge's JSON file has the form of ``challenges``.
+    and a challenge's JSON file has the form of ``challenges``, with a
+    calibration of every kind that it needs.
 3.  A completed run of the reviewing role recorded the hashes of the unit's
     files when it started, and the files still have exactly those hashes.
     The reviewer therefore saw the bytes that are being sealed.
 4.  The review file ends with ``VERDICT: APPROVE``.
-5.  The domain's Lean module builds, and so does a challenge's own module
-    (unless skipped explicitly).
+5.  The domain's Lean module builds, and so do a challenge's own module and
+    its calibration's (unless skipped explicitly).
+6.  For a challenge, unless the build is skipped: the audit proves every
+    target of its calibration from the three standard axioms alone
+    (``lean_audit``), on a tree that holds the same files of the challenge
+    and of its calibration's proofs. The seal records each theorem with its
+    axioms under ``calibration``; a seal without it, made with the build
+    skipped, leaves the challenge uncalibrated.
 
 After that, the unit's files are protected like frozen files: every run
 treats them as read-only and is voided if they change, and every audit
@@ -70,8 +81,10 @@ not seen. ``seal_derived`` seals one without a review run, and with no LLM,
 after conditions 1 and 2 above and these:
 
 *   the claim's files are exactly what ``solutions.files`` writes for it, and
-    its challenge, in the same domain, is sealed or frozen, and so is the
-    conjecture that a reduction assumes;
+    its challenge, in the same domain, is sealed or frozen and calibrated
+    (``uncalibrated``), and so is the conjecture that a reduction assumes;
+*   the audit still proves the calibration of each of these challenges, on
+    the same tree as the solution;
 *   the audit proves its theorem from the three standard axioms alone, on a
     tree that holds the same files of the claim, its proof's folder
     included; or, for a solution that gives a certificate, the certificate
@@ -218,10 +231,13 @@ def required_files(root: pathlib.Path, unit: Unit) -> list[str]:
             f'{domain.lean_dir}/Statements.lean',
         ]
     if unit.kind == CHALLENGE:
-        return [
+        found = [
             challenges.json_file(unit.domain, unit.question),
             challenges.lean_file(domain, unit.question),
         ]
+        if challenges.declares_calibration(root, unit.domain, unit.question):
+            found.append(challenges.calibration_file(domain, unit.question))
+        return found
     return [
         f'{pack}/{domains.CLAIMS_DIR}/{unit.claim}.json',
         f'{domain.lean_dir}/Claims/{camel_case(unit.claim)}.lean',
@@ -514,6 +530,8 @@ def _check_build(root: pathlib.Path, unit: Unit,
     modules = [domain.lean_module]
     if unit.kind == CHALLENGE:
         modules.append(challenges.module(domain, unit.question))
+        if challenges.declares_calibration(root, unit.domain, unit.question):
+            modules.append(challenges.calibration_module(domain, unit.question))
     for module in modules:
         try:
             returncode, output = runner(['lake', 'build', module], root)
@@ -559,6 +577,9 @@ def _require_sealable(root: pathlib.Path, unit: Unit) -> None:
         if missing:
             raise SealError(f'{unit.name}: the domain checks no certificate of '
                             f'the type {", ".join(sorted(missing))}')
+        problems = challenges.calibration_problems(challenge)
+        if problems:
+            raise SealError('; '.join(problems))
 
 
 def _write_units(root: pathlib.Path, units: dict[str, dict]) -> None:
@@ -574,11 +595,117 @@ def _read_units(root: pathlib.Path) -> dict[str, dict]:
         raise SealError(str(error)) from error
 
 
+def _calibration_tree(root: pathlib.Path, unit: Unit) -> dict[str, str | None]:
+    """Hashes a challenge's files and the files of its calibration's
+    proofs."""
+    domain = domains.load(root, unit.domain)
+    folder = challenges.calibration_proof_dir(domain, unit.question)
+    found = hashes(root, unit)
+    found.update({
+        name: freeze.digest(root / name)
+        for name in freeze.expand_entries(root, [folder])
+    })
+    return found
+
+
+def _calibration_holds(root: pathlib.Path, unit: Unit,
+                       runner: lean_audit.Runner,
+                       audit_root: pathlib.Path) -> dict[str, list[str]]:
+    """Audits a challenge's calibration (condition 6 of the module
+    docstring).
+
+    Returns:
+        Each theorem of the calibration with its axioms.
+
+    Raises:
+        SealError: If the challenge declares no calibration, ``audit_root``
+            holds other files of it, or a target is not proved from the
+            standard axioms alone.
+    """
+    challenge = challenges.load(root, unit.domain, unit.question)
+    if challenge.calibration is None:
+        raise SealError(f'{unit.name} has no calibration')
+    if _calibration_tree(audit_root, unit) != _calibration_tree(root, unit):
+        raise SealError(f'{unit.name}: the tree of the audit holds other files '
+                        'of the challenge or its calibration than the '
+                        'repository')
+    try:
+        results = lean_audit.audit(audit_root,
+                                   domains.load(audit_root, unit.domain),
+                                   runner=runner,
+                                   unit=unit.name)
+    except (lean_audit.FrozenFilesChangedError,
+            lean_audit.LeanNotFoundError) as error:
+        raise SealError(
+            f'{unit.name}: the audit did not run: {error}') from error
+    wanted = {target.theorem for target in challenge.calibration}
+    proved = {
+        result.theorem: list(result.axioms)
+        for result in results
+        if result.status == lean_audit.PROVED and not result.literature_axioms
+    }
+    if set(proved) != wanted or len(results) != len(wanted):
+        found = ', '.join(f'{result.theorem or "(build)"}: {result.status}'
+                          for result in results
+                          if result.theorem not in proved) or 'nothing audited'
+        raise SealError(f'{unit.name}: the audit does not prove its '
+                        f'calibration from the standard axioms alone: {found}')
+    return dict(sorted(proved.items()))
+
+
+def uncalibrated(root: pathlib.Path, unit_name: str) -> str | None:
+    """Says why a challenge is not calibrated, or returns None.
+
+    A challenge is calibrated if it is sealed or frozen and declares a
+    calibration of every kind it needs, and, if it is sealed, its seal
+    records the audit of every target of that calibration (module
+    docstring, condition 6). A frozen challenge's calibration is audited by
+    CI.
+
+    Args:
+        root: Repository root.
+        unit_name: ``<domain>@<question>``.
+
+    Returns:
+        None if it is calibrated, otherwise why not.
+    """
+    try:
+        unit = parse_unit(unit_name)
+    except SealError as error:
+        return str(error)
+    if unit.kind != CHALLENGE:
+        return f'{unit_name} is not a challenge'
+    found = level(root, unit_name)
+    if found == DRAFT:
+        return f'{unit_name} is a draft'
+    try:
+        challenge = challenges.load(root, unit.domain, unit.question)
+    except challenges.ChallengeError as error:
+        return str(error)
+    problems = challenges.calibration_problems(challenge)
+    if problems:
+        return problems[0]
+    if found == HUMAN:
+        return None
+    try:
+        entry = freeze.read_seals(root).get(unit_name) or {}
+    except ValueError as error:
+        return str(error)
+    recorded = entry.get('calibration')
+    if not isinstance(recorded, dict) or set(recorded) != {
+            target.theorem for target in challenge.calibration
+    }:
+        return (f'the seal of {unit_name} records no audit of its '
+                'calibration; it was sealed with the build skipped')
+    return None
+
+
 def seal(root: pathlib.Path,
          unit_name: str,
          review_run: str,
          skip_build: bool = False,
-         runner: lean_audit.Runner = lean_audit.run_subprocess) -> dict:
+         runner: lean_audit.Runner = lean_audit.run_subprocess,
+         audit_root: pathlib.Path | None = None) -> dict:
     """Seals a unit after an agent review. Contains no LLM.
 
     Args:
@@ -588,8 +715,14 @@ def seal(root: pathlib.Path,
         review_run: Id of the completed run in which the reviewing role
             reviewed this unit.
         skip_build: Do not require the domain's Lean module, or a
-            challenge's module, to build.
-        runner: Command runner for the build; tests replace it with a fake.
+            challenge's module, to build, and do not audit a challenge's
+            calibration, which leaves it uncalibrated.
+        runner: Command runner for the build and the audit; tests replace
+            it with a fake.
+        audit_root: Where a challenge's calibration is audited, for example
+            a fresh work tree of the same commit; defaults to ``root``. It
+            must hold the same files of the challenge and of its
+            calibration's proofs.
 
     Returns:
         The entry written to ``sealed.lock``.
@@ -613,8 +746,12 @@ def seal(root: pathlib.Path,
         raise SealError(
             f'{review_file(unit)} does not end with "{_VERDICT_PREFIX} '
             f'{APPROVE}" (found: {found or "no verdict"})')
+    calibration = None
     if not skip_build:
         _check_build(root, unit, runner)
+        if unit.kind == CHALLENGE:
+            calibration = _calibration_holds(
+                root, unit, runner, root if audit_root is None else audit_root)
     entry = {
         'kind':
             unit.kind,
@@ -633,6 +770,9 @@ def seal(root: pathlib.Path,
             'file': review_file(unit),
             'sha256': freeze.digest(review_path),
         },
+        **({
+            'calibration': calibration
+        } if calibration is not None else {}),
     }
     units = _read_units(root)
     units[unit.name] = entry
@@ -683,10 +823,16 @@ def seal_derived(root: pathlib.Path,
     if problems:
         raise SealError(f'{unit.name}: ' + '; '.join(problems))
     solution = solutions.load(root, unit.domain, unit.claim)
+    where = root if audit_root is None else audit_root
     for challenge in filter(None, (solution.challenge, solution.assumed)):
         if level(root, challenge) == DRAFT:
             raise SealError(f'{unit.name}: the challenge {challenge} is still '
                             'a draft. Seal or freeze it first')
+        reason = uncalibrated(root, challenge)
+        if reason:
+            raise SealError(f'{unit.name}: the challenge {challenge} is not '
+                            f'calibrated: {reason}')
+        _calibration_holds(root, parse_unit(challenge), runner, where)
     if solution.certificate:
         evidence = _certified(root, unit, solution)
     else:

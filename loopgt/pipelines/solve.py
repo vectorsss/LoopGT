@@ -75,6 +75,7 @@ from loopgt.core import challenges
 from loopgt.core import domains
 from loopgt.core import lean_audit
 from loopgt.core import paths
+from loopgt.core import seal
 from loopgt.core import solutions
 from loopgt.launcher import run_record
 from loopgt.launcher import runner
@@ -806,8 +807,9 @@ def solve(root: pathlib.Path,
         The outcome (module docstring).
 
     Raises:
-        PipelineError: If the challenge cannot be read, the options do not
-            fit, the work tree has changes, or a Solver cannot start.
+        PipelineError: If the challenge cannot be read or is not
+            calibrated (``seal.uncalibrated``), the options do not fit, the
+            work tree has changes, or a Solver cannot start.
         run_record.RunRefusedError: If the Solver would run at a permission
             level that a headless run cannot work at.
     """
@@ -818,6 +820,11 @@ def solve(root: pathlib.Path,
         challenge = challenges.load(root, domain, question)
     except challenges.ChallengeError as error:
         raise pipeline.PipelineError(str(error)) from error
+    if seal.uncalibrated(root, challenge.unit) is not None:
+        raise pipeline.PipelineError(
+            f'{challenge.unit}: Solvers start only on a sealed or frozen, '
+            f'calibrated challenge, since no solution of another is sealed: '
+            f'{seal.uncalibrated(root, challenge.unit)}')
     repository = delivery.Repository(root, git_runner)
     if not repository.is_clean():
         raise delivery.DeliveryError(

@@ -63,7 +63,11 @@ report it, and the ledger caps the status of `agent`-level results.
         declarations themselves, private helpers included.
 *   The check also loads the module that states the target,
     `Statements.lean` or the claim's statement file, so a proof that
-    brings its own declaration of the statement's name fails to load.
+    brings its own declaration of the statement's name fails to load. It
+    reports the module that declares the statement, which must be that
+    sealed module (`Statements.lean` or `Setup.lean` for a Setup's
+    target), so that a proof cannot declare a statement that the sealed
+    file lacks; otherwise the target is a `statement_mismatch`.
 *   The axioms must be the three standard ones plus approved registry
     entries, and an approved entry counts only if a frozen file declares
     it, so that an axiom of the same name elsewhere does not pass for it.
@@ -88,7 +92,8 @@ report it, and the ledger caps the status of `agent`-level results.
     (`loopgt/core/AuditCheck.lean`). A solution is not
     checked: its statement is its challenge's, which the challenge's review
     judged. The Setup's targets are not either: its `nonempty` target shows
-    that its standing assumptions are satisfiable.
+    that its standing assumptions are satisfiable. A challenge's
+    calibration is checked, like a claim.
 *   The program prints one line, `loopgt-audit: ` and a JSON report. The
     audit reads that line and nothing else, and a second such line fails
     the target.
@@ -97,7 +102,16 @@ report it, and the ledger caps the status of `agent`-level results.
 *   The audit of a domain also builds the module of each of its challenges
     (`docs/domain_packs.md`, "Challenges"), which nothing else imports, and
     reports one that does not build as `build_failed`, under the module's
+    name, and a challenge whose JSON file cannot be read under the file's
     name.
+*   It audits each challenge's calibration (`docs/domain_packs.md`,
+    "Calibration of a challenge") like the Setup's targets, under the unit
+    `<domain>@<question>`: each theorem in the challenge's
+    `Calibration/Proof.lean`, which it builds, against its statement in the
+    sealed `Calibration.lean`. `seal` requires them `proved` from the
+    standard axioms alone before it seals a challenge, and records them;
+    `seal-solutions` audits them again before it seals a solution of that
+    challenge.
 
 Statuses: `proved`, `sorry`, `forbidden_axioms`, `statement_mismatch`,
 `vacuous`, `build_failed`.

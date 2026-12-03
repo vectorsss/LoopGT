@@ -92,16 +92,22 @@ alone can check a solution. You may draft the challenge; the owner's
 pipeline reviews it and seals it, or asks for changes. Draft one only for a
 question whose `model_level` is `agent` or `human`.
 
-1.  Read `docs/domain_packs.md`, "Challenges", and the part "Challenges" of
-    `agents/roles/modeler.md`. You play the Modeler.
+1.  Read `docs/domain_packs.md`, "Challenges" and "Calibration of a
+    challenge", and the part "Challenges" of `agents/roles/modeler.md`. You
+    play the Modeler.
 2.  Scaffold it with
     `python -m loopgt new-challenge <domain> <question id>`, with
     `--kind conjecture` for a conjecture.
 3.  Cite each baseline in the JSON file, with the theorem and a link that
     you opened, and define its exact value in the Lean file. Take it from
     the source, not from the question's text: the review checks it there.
-4.  Build it: `lake build LoopGT.Domains.<Domain>.Challenges.<Question>`.
-5.  The pull request adds exactly those two files and changes nothing else.
+4.  State its calibration: the targets under `calibration` in the JSON
+    file and their statements in `Challenges/<Question>/Calibration.lean`.
+    Its proofs, in `Challenges/<Question>/Calibration/`, are welcome; if
+    you leave them out, a Prover of the owner's pipeline writes them.
+5.  Build it: `lake build LoopGT.Domains.<Domain>.Challenges.<Question>`
+    and `lake build LoopGT.Domains.<Domain>.Challenges.<Question>.Calibration`.
+6.  The pull request adds exactly those files and changes nothing else.
 
 ### A solution
 
