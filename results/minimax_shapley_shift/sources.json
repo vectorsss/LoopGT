@@ -84,6 +84,32 @@
       "read": "quoted",
       "note": "OCR text read, formulas partly garbled, figures not seen; compares Shapley values on maxmin, Nash-outsider and Petrosyan-Gromova characteristic functions numerically, two players, absorption, binding lower bound.",
       "uses": []
+    },
+    {
+      "authors": [
+        "E. Marova",
+        "E. Gromova",
+        "P. Barsuk",
+        "A. Shagushina"
+      ],
+      "title": "On the Effect of the Absorption Coefficient in a Differential Game of Pollution Control",
+      "venue": "Mathematics 8(6), article 961",
+      "year": 2020,
+      "doi": "10.3390/math8060961",
+      "arxiv": null,
+      "links": [
+        "https://doi.org/10.3390/math8060961",
+        "https://www.mdpi.com/2227-7390/8/6/961"
+      ],
+      "read": "abstract",
+      "note": "Bibliographic data and abstract read in the Crossref record of the DOI in round 2; the MDPI page refused the request, so the text was not read in this round. Round 1 read about half of the text (Sections 1-5, Appendix A, parts of Appendix B) through a fetch agent: n players, absorption, prescribed duration, no discounting, four characteristic functions computed under conditions that keep controls interior, no Shapley comparison found in that part. Cited in evidence.md as related work, not as a bound or a question.",
+      "full_names": [
+        "Ekaterina Marova",
+        "Ekaterina Gromova",
+        "Polina Barsuk",
+        "Anastasia Shagushina"
+      ],
+      "uses": []
     }
   ]
 }

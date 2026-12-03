@@ -52,11 +52,13 @@ function in linear-state pollution games; Reddy and Zaccour's δ characteristic 
 Zaccour's computation of characteristic function values for linear-state differential games;
 [PZ03] with the von Neumann-Morgenstern characteristic function, asymmetric emission bounds,
 corner solutions. Read: [PZ03], Section 4.2; [GMG20] (arXiv version, Sections 1 to 4 and the
-appendices up to eq. (29) of the proof of Proposition 4.4). Seen but not cited by the claim:
-E. Marova, E. Gromova, P. Barsuk and A. Shagushina, Mathematics 8(6) (2020) 961, which computes
-the same four characteristic functions with absorption, under conditions that keep controls
-interior, and compares no Shapley values in the part read. None treats [PZ03]'s model with a
-binding emission bound.
+appendices up to eq. (29) of the proof of Proposition 4.4). Related work, not cited by
+`claim.md`: E. Marova, E. Gromova, P. Barsuk and A. Shagushina, Mathematics 8(6) (2020) 961,
+https://doi.org/10.3390/math8060961 (record in `sources.json`). It computes the same four
+characteristic functions with absorption, under conditions that keep controls interior, and
+compares no Shapley values in the part read in round 1, about half of the text. In round 2 only
+its abstract was read, so whether its remaining part compares Shapley values is unknown; it is
+listed in `unverified_sources`. None of these treats [PZ03]'s model with a binding emission bound.
 
 ## Audit
 

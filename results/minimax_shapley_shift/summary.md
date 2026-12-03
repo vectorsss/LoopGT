@@ -32,7 +32,10 @@ or all players are alike. It is not zero otherwise: the threat that outsiders em
 shifts cost onto the players who abate least at the Nash equilibrium. This contrasts with
 Gromova, Marova and Gromov (Journal of Dynamics and Games 2020, Proposition 4.4), who find the
 two Shapley values equal in a pollution game with interior controls, and shows that their
-coincidence does not extend to the corner solutions that the bounds of [PZ03] allow.
+coincidence does not extend to the corner solutions that the bounds of [PZ03] allow. Gromova
+and Plekhanova (Contributions to Game Theory and Management 2015) are reported, by the first
+review, to find such values different, numerically, in a two-player model with absorption and a
+binding bound. The claim gives the difference in closed form, in [PZ03]'s model, for any `n`.
 
 ## Review record
 

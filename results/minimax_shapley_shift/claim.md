@@ -75,9 +75,19 @@ depend on `S` or `t`, which gives 2.
     (von Neumann-Morgenstern) and δ ([PZ03]) characteristic functions equal. Their model has stock
     `ẋ = Σ u_i`, a finite horizon, no discounting, and controls that their regularity condition
     (15) keeps interior; there `V^δ(S) - V^α(S) = (1/3) D_S D_{N∖S} (T-t)³` is symmetric in the
-    pairs `(i ∈ S, j ∉ S)`. In [PZ03]'s model the claim shows that equality holds when every
-    Nash emission is interior (`ē_i ≥ a`, weaker than `InteriorEmissions`), and fails as soon as
-    some but not every player has a binding Nash emission bound, unless all `ē_i` are equal.
+    pairs `(i ∈ S, j ∉ S)`. In [PZ03]'s model the claim shows that equality holds when no bound
+    cuts off a Nash emission (`ē_i ≥ a` for every `i`, weaker than `InteriorEmissions`). Otherwise
+    it holds exactly when all `ē_i` are equal (part 3 of the Statement). So the Shapley values
+    differ whenever some `ē_i < a` and the `ē_i` are not all equal, also when every player's bound
+    binds.
+*   [GP15] is reported by the review of round 1 (run
+    `20261203T024215Z-reviewer-claude-code-4b53`) to compare, numerically, the Shapley values on
+    the maxmin, Nash-outsider and Petrosyan-Gromova characteristic functions in a two-player model
+    with absorption and a binding lower bound on emissions, and to find them different. The
+    review calls it the closest prior instance of the claim's qualitative message. I could not
+    read its text, because the only open copy sits behind a browser verification. So this is what
+    the review reports, not my reading, and the source is in `unverified_sources`. Its model is
+    not [PZ03]'s, and by that report it gives no closed form and no general statement.
 *   No source treats [PZ03]'s model with a binding emission bound
     (`domains/pollution_shapley/frontier.md`; searches in `evidence.md`).
 
@@ -90,3 +100,6 @@ depend on `S` or `t`, which gives 2.
     Neumann-Morgenstern characteristic function in cooperative differential games*, Journal of
     Dynamics and Games 7(2) (2020) 105-122, https://doi.org/10.3934/jdg.2020007,
     arXiv:1907.07528 (read in the arXiv version).
+*   [GP15] E. Gromova and K. Plekhanova, *A differential game of pollution control with
+    participation of developed and developing countries*, Contributions to Game Theory and
+    Management 8 (2015) 64-83 (not read; see Baseline).
