@@ -42,12 +42,23 @@ The check also loads the module that states the target: the claim's
 statement module, or for a manifest target the domain's ``Statements``
 module, if the file exists. A proof module therefore cannot bring in a
 statement of its own under the same name, because two modules that declare
-one name do not load together.
+one name do not load together. Nor can it declare a statement that the
+sealed module lacks: the check reports the module that declares the
+statement, and a target whose statement module exists must have its
+statement there (for a manifest target, in ``Statements`` or ``Setup``);
+otherwise the target is a ``statement_mismatch``.
 
-The audit of a whole domain also builds the module of each of its
-challenges (``challenges``), which nothing else imports, and reports one
-that does not build as ``build_failed`` under the module's name. A challenge
-has no theorem of its own: a solution to it is a claim.
+A challenge (``challenges``) has no theorem of its own: a solution to it is
+a claim. Its calibration is audited here like a Setup's targets, with the
+unit ``<domain>@<question>``: each statement in the sealed module
+``Challenges/<Question>/Calibration``, each theorem in
+``Challenges/<Question>/Calibration/Proof``, which the audit builds, and
+each checked for vacuity as a claim is. They are not the domain's targets
+(``domains``), so the Setup's calibration never sees them. The audit of a
+whole domain also builds the module of each challenge, which nothing else
+imports, and reports one that does not build as ``build_failed`` under the
+module's name, and a challenge whose JSON file cannot be read under the
+file's name.
 
 This is weaker than leanprover/comparator, which also replays the proofs in
 the kernel, in a sandbox. Moving to Comparator is planned
@@ -90,6 +101,8 @@ MISMATCH = 'mismatch'
 # The flag that asks the program for step 5, and the status it reports then.
 CLAIM_FLAG = '--claim'
 UNWITNESSED = 'vacuous'
+# The field of a checked report that names the module of the statement.
+STATEMENT_MODULE = 'statement_module'
 
 # A runner executes a command in a directory and returns (exit code, output).
 Runner = Callable[[Sequence[str], pathlib.Path], tuple[int, str]]
@@ -188,8 +201,11 @@ def guarded(root: pathlib.Path, target: domains.Target) -> bool:
 
     Returns:
         True for a claim whose file names no challenge: a claim that is no
-        solution. A file that cannot be read counts as a claim.
+        solution; and for a challenge's calibration. A file that cannot be
+        read counts as a claim.
     """
+    if '@' in target.unit:
+        return True
     domain, _, claim = target.unit.partition(':')
     if not claim:
         return False
@@ -268,6 +284,12 @@ def claim_modules(root: pathlib.Path, domain: domains.Domain,
         the target is proved in the domain's module (module docstring); and
         the modules that the check loads.
     """
+    question = target.unit.partition('@')[2]
+    if question:
+        proof_module = challenges.calibration_proof_module(domain, question)
+        return proof_module, _if_present(
+            root, challenges.calibration_module(domain,
+                                                question)) + [proof_module]
     claim = target.unit.partition(':')[2]
     if not claim:
         statements = f'{domain.lean_module}.{_STATEMENTS_MODULE}'
@@ -283,9 +305,37 @@ def claim_modules(root: pathlib.Path, domain: domains.Domain,
     return None, imports + [domain.lean_module]
 
 
-def _audit_target(target: domains.Target, imports: Sequence[str],
-                  root: pathlib.Path, literature: frozenset[str],
-                  frozen: frozenset[str], runner: Runner) -> TargetResult:
+def statement_modules(root: pathlib.Path, domain: domains.Domain,
+                      target: domains.Target) -> frozenset[str] | None:
+    """The modules that may declare a target's statement (module docstring).
+
+    Returns:
+        For a challenge's calibration, its statement module; for a claim,
+        its statement module if the file exists; for a manifest target, the
+        Setup's and the ``Statements`` module if the latter exists; None
+        where nothing is required.
+    """
+    question = target.unit.partition('@')[2]
+    if question:
+        return frozenset({challenges.calibration_module(domain, question)})
+    claim = target.unit.partition(':')[2]
+    if claim:
+        camel = ''.join(part.capitalize() for part in claim.split('_'))
+        found = _if_present(root, f'{domain.lean_module}.{_CLAIMS_DIR}.{camel}')
+        return frozenset(found) or None
+    statements = f'{domain.lean_module}.{_STATEMENTS_MODULE}'
+    if not _if_present(root, statements):
+        return None
+    return frozenset({statements, f'{domain.lean_module}.Setup'})
+
+
+def _audit_target(target: domains.Target,
+                  imports: Sequence[str],
+                  root: pathlib.Path,
+                  literature: frozenset[str],
+                  frozen: frozenset[str],
+                  runner: Runner,
+                  modules: frozenset[str] | None = None) -> TargetResult:
     """Checks one target with ``AuditCheck.lean`` (module docstring).
 
     Args:
@@ -297,6 +347,8 @@ def _audit_target(target: domains.Target, imports: Sequence[str],
             frozen file declares it, so that an axiom of the same name
             elsewhere does not pass for it.
         runner: Command runner.
+        modules: The modules that may declare the statement, or None
+            (``statement_modules``).
 
     Returns:
         The target's result.
@@ -319,6 +371,13 @@ def _audit_target(target: domains.Target, imports: Sequence[str],
         return TargetResult(target.theorem,
                             BUILD_FAILED,
                             log=output[-_LOG_TAIL:])
+    if modules is not None and report.get(STATEMENT_MODULE) not in modules:
+        return TargetResult(
+            target.theorem,
+            STATEMENT_MISMATCH,
+            log=(f'{target.statement} is declared in '
+                 f'"{report.get(STATEMENT_MODULE)}", not in '
+                 f'{" or ".join(sorted(modules))}, the module that states it'))
     names = tuple(name for name, _ in axioms)
     if 'sorryAx' in names:
         return TargetResult(target.theorem, SORRY, axioms=names)
@@ -361,8 +420,9 @@ def _build_challenges(root: pathlib.Path, domain: domains.Domain,
 def audit(root: pathlib.Path,
           domain: domains.Domain,
           only: str | None = None,
-          runner: Runner = run_subprocess) -> list[TargetResult]:
-    """Audits the Lean targets of a domain.
+          runner: Runner = run_subprocess,
+          unit: str | None = None) -> list[TargetResult]:
+    """Audits the Lean targets of a domain and its challenges' calibration.
 
     Args:
         root: Repository root.
@@ -370,6 +430,8 @@ def audit(root: pathlib.Path,
         only: If given, audit only targets whose theorem name ends with it,
             and build no challenge.
         runner: Command runner; tests replace it with a fake.
+        unit: If given, audit only the targets of this unit, such as a
+            challenge's calibration, and build no challenge.
 
     Returns:
         One result per audited target. A failed build of the domain's
@@ -392,24 +454,52 @@ def audit(root: pathlib.Path,
         return [TargetResult('', BUILD_FAILED, log=output[-_LOG_TAIL:])]
     literature = approved_literature_axioms(root)
     frozen = frozenset(freeze.expand_entries(root, freeze.read_entries(root)))
+    calibration, broken = challenges.calibration_targets(root, domain)
     results = []
-    for target in domain.targets:
-        if only is not None and not target.theorem.endswith(only):
+    for target in list(domain.targets) + calibration:
+        if (only is not None and
+                not target.theorem.endswith(only)) or (unit is not None and
+                                                       target.unit != unit):
             continue
-        proof_module, imports = claim_modules(root, domain, target)
-        if proof_module is not None:
-            returncode, output = runner(['lake', 'build', proof_module], root)
-            if returncode != 0:
-                results.append(
-                    TargetResult(target.theorem,
-                                 BUILD_FAILED,
-                                 log=output[-_LOG_TAIL:]))
-                continue
         results.append(
-            _audit_target(target, imports, root, literature, frozen, runner))
-    if only is None:
+            _audit_one(root, domain, target, literature, frozen, runner))
+    if only is not None:
+        return results
+    results += _unreadable(domain, broken, unit)
+    if unit is None:
         results += _build_challenges(root, domain, runner)
     return results
+
+
+def _audit_one(root: pathlib.Path, domain: domains.Domain,
+               target: domains.Target, literature: frozenset[str],
+               frozen: frozenset[str], runner: Runner) -> TargetResult:
+    """Builds a target's own proof module, if it has one, and checks it."""
+    proof_module, imports = claim_modules(root, domain, target)
+    if proof_module is not None:
+        returncode, output = runner(['lake', 'build', proof_module], root)
+        if returncode != 0:
+            return TargetResult(target.theorem,
+                                BUILD_FAILED,
+                                log=output[-_LOG_TAIL:])
+    return _audit_target(target, imports, root, literature, frozen, runner,
+                         statement_modules(root, domain, target))
+
+
+def _unreadable(domain: domains.Domain, broken: Sequence[str],
+                unit: str | None) -> list[TargetResult]:
+    """One ``BUILD_FAILED`` result per challenge whose JSON file cannot be
+    read, of the domain or of the unit, named by the file."""
+    if unit is not None:
+        question = unit.partition('@')[2]
+        broken = [
+            name for name in broken
+            if question and name == challenges.json_file(domain.name, question)
+        ]
+    return [
+        TargetResult(name, BUILD_FAILED, log=f'{name} cannot be read')
+        for name in broken
+    ]
 
 
 def all_proved(results: Sequence[TargetResult]) -> bool:

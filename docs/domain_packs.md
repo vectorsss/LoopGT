@@ -144,7 +144,13 @@ of its own, `<name>@<question>`, reviewed and sealed after the Setup
 ```
 domains/<name>/challenges/<question>.json
 lean/LoopGT/Domains/<Name>/Challenges/<Question>.lean
+lean/LoopGT/Domains/<Name>/Challenges/<Question>/Calibration.lean
+lean/LoopGT/Domains/<Name>/Challenges/<Question>/Calibration/Proof.lean
 ```
+
+The last two are its calibration (below, "Calibration of a challenge"): the
+statements belong to the unit and are sealed with it; the proofs are audited
+and not sealed.
 
 `<question>` is the question's id in `questions.json`, and `<Question>` its
 `UpperCamelCase` form. `python -m loopgt new-challenge <name> <question>`
@@ -215,14 +221,65 @@ as `build_failed` if it does not build (`docs/verification.md`). Like a
 claim's statement file, it imports only what no later change can alter:
 the Setup, the Core and libraries.
 
-Anyone may draft a challenge, in a pull request of its own that adds
-exactly these two files for an open question on a sealed or frozen Setup
-(`docs/ci.md`, "Result review"). The draft stays at the level `draft` until
-the owner's pipeline, `auto-challenge`, has it reviewed and seals it.
+Anyone may draft a challenge, in a pull request of its own that adds its
+files, its calibration's included, for an open question on a sealed or
+frozen Setup (`docs/ci.md`, "Result review"). The draft stays at the level
+`draft` until the owner's pipeline, `auto-challenge`, has it reviewed and
+seals it.
+
+### Calibration of a challenge
+
+A solution needs no review (below), so a challenge whose definitions do not
+say what its question says would turn a wrong statement into a `verified`
+result: an allocation that may leave goods unallocated, a period that need
+not be the least one, `Set.ncard` of an infinite set, which is `0`. The
+calibration tests the definitions with theorems that Lean proves, before
+the challenge is sealed, as a Setup's calibration tests the Setup.
+
+The JSON file lists them under `calibration`:
+
+```json
+"calibration": [
+  {"theorem": "LoopGT.<Name>.Challenges.<Question>.Calibration.upperFloor",
+   "statement": "LoopGT.<Name>.Challenges.<Question>.Calibration.Stmt_upperFloor",
+   "kind": "floor", "side": "upper",
+   "source": "<authors>, <title>, <year>, Example <n>, https://doi.org/<doi>"},
+  {"theorem": "...Calibration.notPartial",
+   "statement": "...Calibration.Stmt_notPartial",
+   "kind": "distinguish",
+   "note": "an allocation that leaves a good unallocated"}
+]
+```
+
+Each statement is a `Prop` definition in `Calibration.lean`, in the
+namespace `LoopGT.<Name>.Challenges.<Question>.Calibration`, from the
+challenge, the Setup, the Core and libraries; each theorem proves its
+statement in `Calibration/Proof.lean`, from the three standard axioms alone.
+The kinds:
+
+| kind | needed | says |
+|---|---|---|
+| `floor` | on every `upper` side | `∀ c ≤ c₀, ¬ upper c`: an explicit instance, cited in `source`, attains `c₀`, so the side is not empty and no value at or below `c₀` wins it |
+| `monotone` | on every side | the side's `exceeds` gets weaker as the bound decreases, without which `floor` and a solution mean little |
+| `witness` | for a conjecture | a class that `stmt` quantifies over has a valid instance |
+| `distinguish` | at least one | a fact that the intended definitions satisfy and a likely misreading of the question would not; `note` names the misreading |
+| `known` | where a source gives one | the value or the truth of a small instance, cited in `source` |
+| `ceiling` | optional, on a `lower` side | `∀ c ≥ c₁, ¬ lower c` |
+| `baseline` | optional, on a `lower` side | the published bound holds in the challenge's terms |
+
+`seal` refuses a challenge without the kinds it needs, and audits every
+target of its calibration before it seals: the seal records each theorem
+with its axioms (`docs/review_modes.md`, "What `seal` requires"). A
+challenge sealed before calibrations existed keeps its two files and its
+level, but is not calibrated: no Solver of the owner's pipelines starts on
+it, and no solution of it is sealed, until it is sealed again with a
+calibration. The audit checks the calibration's theorems with the other
+targets of the domain, each statement in the module that seals it
+(`docs/verification.md`).
 
 ## Solutions
 
-A *solution* proves what a sealed or frozen challenge asks. It is a claim
+A *solution* proves what a sealed or frozen, calibrated challenge asks. It is a claim
 whose files are generated from the challenge, so it needs no review
 (`docs/review_modes.md`, "Solutions"):
 

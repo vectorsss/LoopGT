@@ -158,12 +158,18 @@ python -m loopgt seal <domain> --review-run <run id>
     known result is reproduced), and the checkers accept their valid
     fixtures and reject their forged ones; for a claim or a challenge, the
     domain's Setup is sealed or frozen, and a challenge's JSON file has its
-    form;
+    form, with a calibration of every kind it needs
+    (`docs/domain_packs.md`, "Calibration of a challenge");
 3.  a completed run of the reviewing role recorded the hashes of the unit's
     files when it started, and the files still have those hashes, so the
     reviewer saw exactly the bytes being sealed;
 4.  the review file ends with `VERDICT: APPROVE`;
-5.  the domain's Lean module builds, and so does a challenge's module.
+5.  the domain's Lean module builds, and so do a challenge's module and its
+    calibration's;
+6.  for a challenge, the audit proves every target of its calibration from
+    the three standard axioms alone. The seal records each theorem with its
+    axioms. Sealed with the build skipped, a challenge has no such record
+    and is not calibrated.
 
 Sealing fixes the *statements* of the `nonempty` and `calibration` targets.
 Their *proofs* come afterwards, from Provers, and the audit checks them.
@@ -249,10 +255,11 @@ which, for every solution that is still a draft and `candidate`:
 1.  checks HEAD out into a fresh work tree that shares only the built Lean
     packages, and runs Lean there with no credentials in its environment;
 2.  seals the claim without a review run (`seal.seal_derived`): its files
-    are what `new-solution` writes, its challenge is sealed or frozen, and
-    the audit proves its theorem from the three standard axioms alone, or,
-    for a solution that gives a certificate, the checker of the side's type
-    accepts it;
+    are what `new-solution` writes, its challenge is sealed or frozen and
+    calibrated, the audit still proves the challenge's calibration, and the
+    audit proves the solution's theorem from the three standard axioms
+    alone, or, for a solution that gives a certificate, the checker of the
+    side's type accepts it;
 3.  sets it `verified` and regenerates `results/README.md`.
 
 A solution that fails stays a draft, and the outcome says why.

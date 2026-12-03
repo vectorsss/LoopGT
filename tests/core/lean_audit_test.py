@@ -40,6 +40,17 @@ def _mismatch(reason: str) -> str:
     })
 
 
+def _with_statement_module(output: str, command) -> str:
+    """Adds to a checked report the module of the statement, as the real
+    check reports it: the first module the command loads."""
+    report = lean_audit.parse_report(output)
+    if (report is None or report.get('status') != lean_audit.CHECKED or
+            lean_audit.STATEMENT_MODULE in report):
+        return output
+    report[lean_audit.STATEMENT_MODULE] = fake_repo.statement_module(command)
+    return lean_audit.REPORT_PREFIX + json.dumps(report)
+
+
 class FakeLean:
     """Stands in for ``lake``: records commands and replays canned output.
 
@@ -70,7 +81,7 @@ class FakeLean:
         output = self.check_output
         if isinstance(output, dict):
             output = output[fake_repo.checked_theorem(command)]
-        return self.check_code, output
+        return self.check_code, _with_statement_module(output, command)
 
 
 class _ToyDomainTestCase(unittest.TestCase):
@@ -253,7 +264,9 @@ class ChallengeBuildTest(_ToyDomainTestCase):
 
     def setUp(self):
         super().setUp()
-        fake_repo.write_challenge(self.root)
+        # Without a calibration, a challenge only builds.
+        fake_repo.write_challenge(
+            self.root, record=fake_repo.challenge_record(calibrated=False))
 
     def test_a_challenge_that_builds_adds_nothing(self):
         fake = FakeLean(fake_repo.checked_output('propext'))
@@ -290,6 +303,91 @@ class ChallengeBuildTest(_ToyDomainTestCase):
                                    runner=fake)
         self.assertTrue(lean_audit.all_proved(results))
         self.assertNotIn(['lake', 'build', self._MODULE], fake.commands)
+
+
+class CalibrationAuditTest(_ToyDomainTestCase):
+    """A challenge's calibration, audited like the Setup's targets."""
+
+    _UNIT = 'toy@worst_ratio'
+    _STATEMENTS = 'LoopGT.Domains.Toy.Challenges.WorstRatio.Calibration'
+    _PROOFS = f'{_STATEMENTS}.Proof'
+    _SPACE = 'LoopGT.Toy.Challenges.WorstRatio.Calibration'
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_challenge(self.root)
+
+    def test_each_target_is_checked_against_its_sealed_statement(self):
+        fake = FakeLean(fake_repo.checked_output('propext'))
+        results = lean_audit.audit(self.root, self.domain, runner=fake)
+        self.assertEqual(
+            [(result.theorem, result.status) for result in results],
+            [(_THEOREM, lean_audit.PROVED),
+             (f'{self._SPACE}.lowerMonotone', lean_audit.PROVED),
+             (f'{self._SPACE}.notTheMisreading', lean_audit.PROVED)])
+        self.assertIn(['lake', 'build', self._PROOFS], fake.commands)
+        # Checked for vacuity, with the statements and the proofs loaded.
+        self.assertIn(
+            _check_claim(f'{self._SPACE}.lowerMonotone',
+                         f'{self._SPACE}.Stmt_lowerMonotone', self._STATEMENTS,
+                         self._PROOFS), fake.checks)
+
+    def test_a_statement_from_another_module_is_a_mismatch(self):
+        output = fake_repo.checked_output('propext')
+        report = lean_audit.parse_report(output)
+        report[lean_audit.STATEMENT_MODULE] = self._PROOFS
+        fake = FakeLean(lean_audit.REPORT_PREFIX + json.dumps(report))
+        results = lean_audit.audit(self.root,
+                                   self.domain,
+                                   runner=fake,
+                                   unit=self._UNIT)
+        self.assertEqual({result.status for result in results},
+                         {lean_audit.STATEMENT_MISMATCH})
+        self.assertIn(f'not in {self._STATEMENTS}', results[0].log)
+
+    def test_a_unit_audits_its_calibration_alone_and_builds_no_challenge(self):
+        fake = FakeLean(fake_repo.checked_output('propext'))
+        results = lean_audit.audit(self.root,
+                                   self.domain,
+                                   runner=fake,
+                                   unit=self._UNIT)
+        self.assertEqual(len(results), 2)
+        self.assertNotIn(
+            ['lake', 'build', 'LoopGT.Domains.Toy.Challenges.WorstRatio'],
+            fake.commands)
+
+    def test_proofs_that_do_not_build_fail_their_targets(self):
+        fake = FakeLean(fake_repo.checked_output('propext'),
+                        failing_builds=frozenset({self._PROOFS}))
+        results = lean_audit.audit(self.root,
+                                   self.domain,
+                                   runner=fake,
+                                   unit=self._UNIT)
+        self.assertEqual({result.status for result in results},
+                         {lean_audit.BUILD_FAILED})
+
+    def test_a_challenge_file_that_cannot_be_read_fails(self):
+        (self.root / 'domains/toy/challenges/worst_ratio.json').write_text('{')
+        fake = FakeLean(fake_repo.checked_output('propext'))
+        results = lean_audit.audit(self.root, self.domain, runner=fake)
+        self.assertIn(('domains/toy/challenges/worst_ratio.json',
+                       lean_audit.BUILD_FAILED),
+                      [(result.theorem, result.status) for result in results])
+
+    def test_a_claim_in_another_module_is_a_mismatch_too(self):
+        fake_repo.write_claim(self.root)
+        raw = json.loads(
+            (self.root / 'domains/toy/claims/better_bound.json').read_text())
+        output = fake_repo.checked_output('propext')
+        report = lean_audit.parse_report(output)
+        report[lean_audit.STATEMENT_MODULE] = 'LoopGT.Domains.Toy.Lemmas'
+        fake = FakeLean(lean_audit.REPORT_PREFIX + json.dumps(report))
+        results = lean_audit.audit(self.root,
+                                   domains.load(self.root, 'toy'),
+                                   runner=fake,
+                                   only=raw['theorem'])
+        self.assertEqual([result.status for result in results],
+                         [lean_audit.STATEMENT_MISMATCH])
 
 
 class ReportTest(_ToyDomainTestCase):

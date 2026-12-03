@@ -96,6 +96,116 @@ class ParseTest(unittest.TestCase):
                     self._parse(fake_repo.challenge_record(question), question)
 
 
+class CalibrationTest(unittest.TestCase):
+    """The form of a challenge's calibration, and the kinds it needs."""
+
+    _SPACE = fake_repo.calibration_namespace()
+
+    def _parse(self, record: dict):
+        return challenges.parse(record, 'toy', 'worst_ratio')
+
+    def _with(self, *targets: dict, **record) -> dict:
+        found = fake_repo.challenge_record()
+        found.update(record)
+        found['calibration'] = list(targets)
+        return found
+
+    def _target(self, name: str, kind: str, **fields) -> dict:
+        return {
+            'theorem': f'{self._SPACE}.{name}',
+            'statement': f'{self._SPACE}.Stmt_{name}',
+            'kind': kind,
+            **fields
+        }
+
+    def test_a_calibration_of_every_kind_it_needs(self):
+        found = self._parse(fake_repo.challenge_record())
+        self.assertEqual([target.kind for target in found.calibration],
+                         ['monotone', 'distinguish'])
+        self.assertEqual(found.calibration[0].side, 'lower')
+        self.assertEqual(found.calibration[1].note,
+                         'a bound that every instance attains')
+        self.assertEqual(challenges.calibration_problems(found), [])
+
+    def test_the_kinds_that_each_challenge_needs(self):
+        both = fake_repo.challenge_record()
+        both['upper'] = dict(both['lower'], predicate='LowersUpperBound')
+        both['calibration'] = fake_repo.calibration_record(sides=('lower',
+                                                                  'upper'))
+        self.assertEqual(challenges.calibration_problems(self._parse(both)), [])
+        both['calibration'] = fake_repo.calibration_record()
+        self.assertEqual(challenges.calibration_problems(self._parse(both)), [
+            'toy@worst_ratio: its calibration has no "monotone" target on '
+            'the "upper" side',
+            'toy@worst_ratio: its calibration has no "floor" target on the '
+            '"upper" side'
+        ])
+        conjecture = fake_repo.challenge_record(kind='conjecture')
+        conjecture['calibration'] = conjecture['calibration'][1:]
+        self.assertEqual(
+            challenges.calibration_problems(self._parse(conjecture)),
+            ['toy@worst_ratio: its calibration has no "witness" target'])
+        self.assertEqual(
+            challenges.calibration_problems(
+                self._parse(fake_repo.challenge_record(calibrated=False))), [
+                    'toy@worst_ratio has no calibration: its JSON file has no '
+                    '"calibration"'
+                ])
+        empty = self._parse(self._with())
+        self.assertEqual(len(challenges.calibration_problems(empty)), 2)
+
+    def test_malformed_calibrations_are_refused(self):
+        floor = self._target('floor', 'floor', side='upper', source='x')
+        cases = (
+            (self._with('x'), 'not an object'),
+            (dict(fake_repo.challenge_record(), calibration={}), 'not a list'),
+            (self._with(self._target('a', 'witness', extra=1)), 'unknown keys'),
+            (self._with(
+                dict(self._target('a', 'witness'), theorem='LoopGT.Toy.a')),
+             'not a full name in the namespace'),
+            (self._with(
+                dict(self._target('a', 'witness'),
+                     statement=f'{self._SPACE}.a')), 'the same theorem'),
+            (self._with(self._target('a', 'guess')), 'not one of'),
+            (self._with(self._target('a', 'monotone')), 'names the side'),
+            (self._with(self._target('a', 'monotone',
+                                     side='upper')), 'names the side'),
+            (self._with(self._target('a', 'ceiling', side='lower',
+                                     source='x')), 'with a link'),
+            (self._with(floor), 'names the side'),
+            (self._with(self._target('a', 'distinguish')), 'misreading'),
+            (self._with(self._target('a', 'distinguish',
+                                     note=' ')), 'misreading'),
+            (self._with(self._target('a', 'witness',
+                                     side='upper')), 'does not have'),
+            (self._with(self._target('a', 'witness'),
+                        self._target('a', 'witness')), 'named twice'),
+        )
+        for record, words in cases:
+            with self.subTest(words=words):
+                with self.assertRaisesRegex(challenges.ChallengeError, words):
+                    self._parse(record)
+
+    def test_the_files_of_a_calibration(self):
+        domain = domains.Domain(name='toy',
+                                path=None,
+                                title='Toy',
+                                lean_module='LoopGT.Domains.Toy',
+                                result_classes=(),
+                                targets=())
+        self.assertEqual(
+            challenges.calibration_file(domain, 'worst_ratio'),
+            'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Calibration.lean')
+        self.assertEqual(
+            challenges.calibration_proof_dir(domain, 'worst_ratio'),
+            'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Calibration/')
+        self.assertEqual(
+            challenges.calibration_proof_module(domain, 'worst_ratio'),
+            'LoopGT.Domains.Toy.Challenges.WorstRatio.Calibration.Proof')
+        self.assertEqual(challenges.calibration_namespace('toy', 'worst_ratio'),
+                         self._SPACE)
+
+
 class FilesTest(fake_repo.TestCase):
     """Where a challenge's files are, and their names in Lean."""
 
