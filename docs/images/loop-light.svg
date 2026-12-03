@@ -73,6 +73,12 @@ THE FONT SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, E
   height: auto;
 }
 
+/* The numbers of the records, in a line below the loop. */
+.loop-counts {
+  margin: 6px 0 2px;
+  font-size: 15px;
+}
+
 /* A link below the loop on the overview, to the method. */
 .more {
   margin: -16px 0 28px;
@@ -157,16 +163,6 @@ THE FONT SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, E
   to {
     transform: rotate(360deg);
   }
-}
-
-.loop .badge {
-  fill: #16181d;
-  stroke: #16181d;
-}
-
-.loop .badge-text {
-  fill: #fff;
-  font-size: 14px;
 }
 
 .loop .pill {

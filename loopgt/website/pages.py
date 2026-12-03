@@ -164,10 +164,22 @@ def _proved(page: layout.Page) -> list[results.Result]:
     return [r for r in page.corpus.results if r.is_proved]
 
 
-def loop(page: layout.Page) -> markup.Html:
-    """Returns the picture of the loop, with the numbers of the records."""
-    return loop_figure.picture(_reproduced(page), _listed(page),
-                               len(_proved(page)))
+def loop(page: layout.Page, counts: bool = True) -> markup.Html:
+    """Returns the picture of the loop. With ``counts``, a line below it says
+    how many statements are reproduced, questions listed and results proved,
+    each a link to its list; the overview shows them in its numbers."""
+    line = None
+    if counts:
+        found = zip((_reproduced(page), _listed(page), len(_proved(page))),
+                    wording.LOOP_COUNTS,
+                    (layout.MODELS, layout.QUESTIONS, layout.RESULTS))
+        line = el('figcaption',
+                  markup.join(*(page.link(f'{number} {names[number != 1]}',
+                                          target)
+                                for number, names, target in found),
+                              sep=' · '),
+                  class_='loop-counts')
+    return loop_figure.picture(line)
 
 
 def _counts(page: layout.Page) -> markup.Html:
@@ -281,7 +293,7 @@ def overview(page: layout.Page) -> str:
            el('h1', wording.HEADLINE),
            el('p', wording.LEAD, class_='lead'),
            class_='head'),
-        loop(page),
+        loop(page, counts=False),
         el('p', page.link(wording.LOOP_MORE, layout.METHOD), class_='more'),
         _counts(page),
         layout.section(

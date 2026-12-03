@@ -806,6 +806,13 @@ LOOP_LEGEND = (
     ('people', 'where people check and judge'),
 )
 LOOP_MORE = 'How it works, step by step'
+# The line below the loop on the page about the method: what the records
+# hold, each a link to its list.
+LOOP_COUNTS = (
+    ('statement reproduced', 'statements reproduced'),
+    ('open question', 'open questions'),
+    ('result proved', 'results proved'),
+)
 ROLES = 'Who does what'
 ROLES_DESCRIPTION = (
     'The stages of a paper, and who does each: agents propose, machines '

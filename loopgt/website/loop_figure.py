@@ -5,7 +5,8 @@ Seven stations stand on a track, from the paper to the seal. Dots, each a
 statement or a claim, ride the track and wait at each station; one goes
 back from the review to the proof once. The agents' loop circles the proof
 and the review, the people's loop goes from the seal back to the model.
-Green badges mark what a machine checks.
+Green badges mark what a machine checks. The numbers of the records stand
+in a line below the picture, which the page writes (``picture``).
 
 The motion is SMIL and the colours are classes of the style sheet, so the
 picture needs no script and no style of its own, as the content security
@@ -121,25 +122,6 @@ def _loops(pen: sketch.Pen) -> list[markup.Html]:
     return found
 
 
-def _badge(pen: sketch.Pen, x: float, number: int) -> list[markup.Html]:
-    """Returns a dark badge with a number, at the upper right of a station."""
-    words = str(number)
-    width = 12 + 9 * len(words)
-    left, y = x + _RADIUS - 4, _TRACK - _RADIUS - 2
-    return [
-        _path(
-            pen.rectangle(left - width / 2,
-                          y - 11,
-                          width,
-                          22,
-                          11,
-                          passes=1,
-                          jitter=0.4,
-                          overshoot=(0.02, 0.04)), 'badge'),
-        _text(left, y + 5, words, 'badge-text'),
-    ]
-
-
 def _mark(pen: sketch.Pen, x: float, sealed: bool) -> list[markup.Html]:
     """Returns a green badge at the foot of a station: a lock for a seal,
     a check for a proof."""
@@ -160,7 +142,7 @@ def _mark(pen: sketch.Pen, x: float, sealed: bool) -> list[markup.Html]:
     ]
 
 
-def _stations(pen: sketch.Pen, counts: dict[int, int]) -> list[markup.Html]:
+def _stations(pen: sketch.Pen) -> list[markup.Html]:
     """Returns the stations, with their names and what they do."""
     found = []
     for station, (name, does) in enumerate(wording.LOOP_STATIONS):
@@ -189,8 +171,6 @@ def _stations(pen: sketch.Pen, counts: dict[int, int]) -> list[markup.Html]:
                                jitter=0.8,
                                overshoot=(0.06, 0.12)), f'ring ring-{kind}'),
                transform=f'translate({x} {_TRACK})'))
-        if station in counts:
-            found += _badge(pen, x, counts[station])
         width = 22 + 9.5 * len(name)
         found += [
             _path(
@@ -301,18 +281,11 @@ def _length(start: float, end: float, depth: float) -> float:
     return sum(math.dist(a, b) for a, b in zip(points, points[1:]))
 
 
-def svg(numbers: tuple[int, int, int] | None = None) -> markup.Html:
-    """Returns the loop as one picture.
-
-    Args:
-        numbers: How many statements of papers are reproduced in Lean, how
-            many open questions are listed and how many results are proved,
-            shown on their stations; none on the picture of the README,
-            which does not follow the records.
-    """
+def svg() -> markup.Html:
+    """Returns the loop as one picture, the same on the site and in the
+    README."""
     pen = sketch.Pen(_SEED)
-    counts = dict(zip((_REPRODUCE, _QUESTIONS, _SEALED), numbers or ()))
-    drawn = _track(pen) + _loops(pen) + _stations(pen, counts)
+    drawn = _track(pen) + _loops(pen) + _stations(pen)
     return el('svg',
               el('title', wording.LOOP_TITLE, id='loop-title'),
               el('desc', wording.LOOP_DESCRIPTION, id='loop-description'),
@@ -324,19 +297,12 @@ def svg(numbers: tuple[int, int, int] | None = None) -> markup.Html:
               class_='sketch loop')
 
 
-def picture(reproduced: int, questions: int, sealed: int) -> markup.Html:
-    """Returns the loop with the numbers of the records on its stations, and
-    the colours it uses.
-
-    Args:
-        reproduced: How many statements of papers are reproduced in Lean.
-        questions: How many open questions are listed.
-        sealed: How many results are proved and sealed.
-    """
+def picture(counts: markup.Html | None = None) -> markup.Html:
+    """Returns the loop, a line below it with the numbers of the records if
+    the page gives one, and the colours it uses."""
     return el('figure',
-              el('div',
-                 svg((reproduced, questions, sealed)),
-                 class_='scroll-figure'),
+              el('div', svg(), class_='scroll-figure'),
+              counts,
               el('ul',
                  *(el('li', el('i', class_=f'key key-{kind}'), words)
                    for kind, words in wording.LOOP_LEGEND),
