@@ -23,11 +23,18 @@ decides nothing from it: a counterexample, or hypotheses that nothing was
 found to satisfy, beside the verdict ``APPROVE`` is a problem of the round,
 for a person to read.
 
-The report of an earlier round is deleted before the refuter starts, so the
-report that the Reviewer reads is this round's. If the refuter does not start,
-fails, changes other files or writes no such report, the earlier report comes
-back, the Reviewer does not start, and the round waits for its review as
-below.
+The refuter runs in a work tree of its own at the research commit
+(``seal_solutions.fresh_tree``), from which the pipeline removed what it does
+not read (``hidden``): the claim's files in ``results/`` but ``claim.md``,
+the reports of earlier rounds among them, and its Lean statement and proof.
+``notes/`` and ``runs/`` are not committed, so they are not there either. Git's
+history still holds the removed files, and the prompt forbids reading them;
+the work tree keeps the refuter from reading them by chance. Only its report
+comes back into the repository's work tree, replacing an earlier round's, and
+the files of its run into ``runs/``. If the refuter does not start, fails,
+commits, changes other files of its work tree or writes no such report,
+nothing comes back but the files of its run, the Reviewer does not start, and
+the round waits for its review as below.
 
 Rounds that wait for their review
 =================================
@@ -83,10 +90,12 @@ from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import paths
 from loopgt.core import seal
+from loopgt.core import solutions
 from loopgt.launcher import backends
 from loopgt.launcher import run_record
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
+from loopgt.pipelines import seal_solutions
 from loopgt.pipelines import stall
 from loopgt.records import ledger
 from loopgt.records import review_sources
@@ -604,12 +613,19 @@ def _keep(root: pathlib.Path, run_id: str, files: list[str]) -> None:
 def _refuter_refusal(root: pathlib.Path, claim: str,
                      record: run_record.RunRecord,
                      changed: list[str]) -> str | None:
-    """Says why a refuter run left no report to record, or returns None."""
+    """Says why a refuter run left no report to record, or returns None.
+
+    Args:
+        root: The refuter's work tree.
+        claim: The claim.
+        record: The refuter's run.
+        changed: What the run changed in its work tree.
+    """
     name = refutation_path(claim)
     other = [path for path in changed if path != name]
     if other:
         return (f'the refuter run {record.run_id} changed files that are not '
-                f'its report: {", ".join(other)}. Discard these changes first')
+                f'its report: {", ".join(other)}')
     if not record.ok:
         return (f'the refuter run {record.run_id} ended with status '
                 f'"{record.status}"')
@@ -624,44 +640,94 @@ def _refuter_refusal(root: pathlib.Path, claim: str,
     return None
 
 
+def hidden(tree: pathlib.Path, domain: str, claim: str) -> list[str]:
+    """Lists the files of a claim that its refuter does not read, as a work
+    tree holds them: those of its ``results/`` directory but ``claim.md``, and
+    its Lean statement and proof (module docstring, "The refuter")."""
+    statement = solutions.statement_file(domains.load(tree, domain), claim)
+    found = [tree / statement]
+    for folder in (tree / paths.RESULTS_DIR / claim,
+                   tree / statement.removesuffix('.lean')):
+        if folder.is_dir():
+            found += folder.rglob('*')
+    return sorted({
+        path.relative_to(tree).as_posix()
+        for path in found
+        if path.is_file() and
+        path.relative_to(tree).as_posix() != claim_file(claim)
+    })
+
+
+def claim_file(claim: str) -> str:
+    """Returns the path of a claim's ``claim.md``, from the root."""
+    return f'{paths.RESULTS_DIR}/{claim}/claim.md'
+
+
 def _refute(context: pipeline.Context, repository: delivery.Repository,
-            claim: str, start: tuple[str, str]) -> Refutation:
-    """Has the refuter try to refute a claim (module docstring).
+            domain: str, claim: str, start: tuple[str, str]) -> Refutation:
+    """Has the refuter try to refute a claim, in a work tree of its own
+    (module docstring).
 
     Returns:
-        Its report, which it left in the work tree.
+        Its report, which is now in the work tree.
 
     Raises:
-        ReviewMissingError: If it left no report to record. Its report, if
-            any, is taken back.
-        PipelineError: If its run was voided, or it moved HEAD.
+        ReviewMissingError: If it left no report to record.
+        PipelineError: If its run was voided, or HEAD moved.
     """
     root = context.root
     name = refutation_path(claim)
-    (root / name).unlink(missing_ok=True)
-    try:
-        record = pipeline.run_role(context, REFUTER_ROLE, refuter_task(claim))
-    except (backends.BackendError, run_record.RunRefusedError,
-            run_record.AgentNotFoundError) as error:
-        repository.restore([name])
-        raise ReviewMissingError(
-            f'the refuter did not start: {error}') from error
-    changed = repository.changed_paths()
+    with seal_solutions.fresh_tree(root, repository, start[1]) as tree:
+        own = repository.in_tree(tree)
+        record, changed = _run_refuter(context, own, domain, claim)
+        if (repository.branch(), repository.git('rev-parse', 'HEAD')) != start:
+            raise pipeline.PipelineError(
+                f'HEAD moved while the refuter run {record.run_id} ran, so no '
+                f'review was started. Go back to {start[0]} at '
+                f'{start[1][:12]} and run auto-research there again')
+        refusal = (f'the refuter run {record.run_id} committed in its work '
+                   'tree' if own.git('rev-parse', 'HEAD') != start[1] else
+                   _refuter_refusal(tree, claim, record, changed))
+        if refusal:
+            raise ReviewMissingError(refusal)
+        hypotheses, refutation = read_refutation(tree / name)
+        shutil.copyfile(tree / name, root / name)
     _keep(root, record.run_id, [name])
-    if record.status == run_record.VOIDED:
-        pipeline.require_ok(record)
-    if (repository.branch(), repository.git('rev-parse', 'HEAD')) != start:
-        raise pipeline.PipelineError(
-            f'the refuter run {record.run_id} committed or left the branch, '
-            f'so no review was started. Go back to {start[0]} at '
-            f'{start[1][:12]} and run auto-research there again')
-    refusal = _refuter_refusal(root, claim, record, changed)
-    if refusal:
-        repository.restore([name])
-        raise ReviewMissingError(refusal)
-    hypotheses, refutation = read_refutation(root / name)
     return Refutation(record.run_id, hypotheses or UNKNOWN, refutation or
                       NONE_FOUND)
+
+
+def _run_refuter(context: pipeline.Context, own: delivery.Repository,
+                 domain: str,
+                 claim: str) -> tuple[run_record.RunRecord, list[str]]:
+    """Runs the refuter in its work tree, ``own``, without the files that it
+    does not read (``hidden``), and keeps the files of its run.
+
+    Returns:
+        Its run, and what it changed in its work tree.
+
+    Raises:
+        ReviewMissingError: If it did not start.
+        PipelineError: If its run was voided.
+    """
+    tree = own.root
+    removed = hidden(tree, domain, claim)
+    for path in removed:
+        (tree / path).unlink()
+    try:
+        record = pipeline.run_role(dataclasses.replace(context, root=tree),
+                                   REFUTER_ROLE, refuter_task(claim))
+    except (backends.BackendError, run_record.RunRefusedError,
+            run_record.AgentNotFoundError) as error:
+        raise ReviewMissingError(
+            f'the refuter did not start: {error}') from error
+    pipeline.keep_run(tree, context.root, record.run_id)
+    if record.status == run_record.VOIDED:
+        pipeline.require_ok(record)
+    return record, [
+        path for path in own.changed_paths()
+        if path not in removed or (tree / path).exists()
+    ]
 
 
 def _refusal(root: pathlib.Path, claim: str, record: run_record.RunRecord,
@@ -801,7 +867,7 @@ def review_claim(context: pipeline.Context, repository: delivery.Repository,
             f'that the research commit does not hold: {", ".join(left)}. Add '
             'them to that commit or discard them first')
     start = (repository.branch(), repository.git('rev-parse', 'HEAD'))
-    refutation = _refute(context, repository, claim, start)
+    refutation = _refute(context, repository, domain, claim, start)
     record, files = _review(context, repository, f'{domain}:{claim}', start)
     return _record(context, repository, record, refutation, files,
                    root / paths.RESULTS_DIR / claim, number, last)

@@ -1,8 +1,9 @@
 # Refutation of a claim (Explorer)
 
 Before the Reviewer of an unattended round reads a claim, you try to refute
-it. `python -m loopgt auto-research` starts you in every review round, on the
-claim's branch at its research commit, and gives your report to the Reviewer.
+it. `python -m loopgt auto-research` starts you in every review round, in a
+work tree of your own at the claim's research commit, and gives your report
+to the Reviewer.
 
 You test the claim as a reader understands it, from its statement in English
 alone, not as its author proved it. Whether it is new or matters is the
@@ -20,7 +21,9 @@ Do not read the claim's Lean statement or proof (`Claims/<Id>.lean`,
 `Claims/<Id>/`), its other files in `results/<id>/` (`evidence.md`,
 `summary.md`, `response.md`, the review files of earlier rounds), `notes/`,
 or the runs of other agents in `runs/`. They show how the author read the
-claim, and you are to read it on your own.
+claim, and you are to read it on your own. Your work tree does not hold them:
+of the claim, only `claim.md` is there. Do not look for them in git's history
+or in another work tree either.
 
 ## 2. Read the claim precisely
 
