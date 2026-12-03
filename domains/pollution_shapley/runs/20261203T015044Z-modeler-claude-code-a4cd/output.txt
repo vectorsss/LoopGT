@@ -1,0 +1,20 @@
+I've drafted the challenge `pollution_shapley@irrational_behavior_proof` as a **conjecture**. It builds, the domain's selftest passes, `freeze check` passes and `levels` lists it as `draft`. Nothing is committed.
+
+**Files written**
+- `domains/pollution_shapley/challenges/irrational_behavior_proof.json`: just `{"question": ..., "kind": "conjecture"}`. A conjecture's JSON may hold only those two keys, so there is no baseline. The question asks yes or no for every game at once, so there is no value to improve and no bound to beat. The sources are cited in the Lean file instead.
+- `lean/LoopGT/Domains/PollutionShapley/Challenges/IrrationalBehaviorProof.lean`: `stmt` follows the shape of the calibration target `Stmt_timeConsistentIDP`. It states:
+  - some game is valid (`Witness`);
+  - for every valid game, a Nash equilibrium `eN` and a cooperative optimum `eI` exist (both already proved by the domain's lemmas);
+  - for every such `eN` and `eI`, every player `i` and every `t ≥ 0`: the discounted IDP `e^{-ρτ} idp` is integrable on `[0, t]`, and `∫₀ᵗ e^{-ρτ} idp + e^{-ρt} nashCost(coopStock t, t) ≤ nashCost(S⁰, 0)`.
+- `notes/irrational_behavior_proof_challenge.md`: the decisions below.
+
+**Sources**
+- **Iljina and Kozlovskaya (2010)**, Contributions to Game Theory and Management 3, pp. 171–181. I read (26) on the [cyberleninka page](https://cyberleninka.ru/article/n/d-w-k-yeung-s-condition-for-the-coalitional-solution-of-the-game-of-pollution-cost-reduction). That text is a scan of the printed article and its formulas are partly garbled, so I read (26) together with the definitions around it, (21) and Theorem 1. Volume and pages are from the [mathnet.ru](https://www.mathnet.ru/eng/cgtm84) and [geodesic.mathdoc.fr](https://geodesic.mathdoc.fr/item/CGTM_2010_3_a14) citation records as they appeared in search results; I did not open those pages.
+- **Yeung (2006)**, International Game Theory Review 8(4) 739–744, https://doi.org/10.1142/S0219198906001223: not read. The publisher's site refused automated access (403), so the bibliographic data come from the DOI's Crossref record. The docstring says so.
+
+**Open choices for the reviewer or a human**
+1. **Scope:** `stmt` covers every valid game, as the question asks, not only the games where an emission bound binds. Iljina and Kozlovskaya's proof uses first-order conditions, so it covers only the games where no bound binds. Unlike for the convexity challenge, that case is not a calibration target of the domain, so I did not split it off.
+2. **Integrability:** I made it part of what a solution must prove, as `IsTimeConsistentIDP` does. Otherwise Lean's default value `0` for an integral that doesn't exist could make the inequality hold trivially. You might prefer it as a hypothesis instead.
+3. **Reading of (26):** weak inequality, starting time 0, the discount `e^{-ρt}` on the continuation cost, and every `t ≥ 0` over the infinite horizon. All of it rests on the poor scan.
+
+A remark for whoever attempts it, recorded in the notes and not checked in Lean: in this model every coalition's cost is affine in the stock, with the same slope per member. If the IDP is time-consistent, the condition then seems to reduce to individual rationality of the Shapley value, `φ_i ≤ F_i`.
