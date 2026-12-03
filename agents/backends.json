@@ -211,8 +211,8 @@
           "stop_if_printed": ["auto is not available", "auto mode is not available"],
           "stop_unless_logged": {
             "flag": "--log-file",
-            "line": "[Sonar] Resolved active tags:",
-            "text": "[jetski_mode_auto "
+            "line": "] SetCycleMode called: ",
+            "text": "] SetCycleMode called: auto"
           }
         },
         {

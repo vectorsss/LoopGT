@@ -696,15 +696,14 @@ headless runs of `agy` 1.5.18:
         `init` event says `request-review` in every mode. Hence the log.
     *   **What the launcher checks** (`stop_unless_logged` and
         `stop_if_printed` in the row). A headless `auto` run writes `agy`'s
-        log to `runs/<run_id>/agent.log`. When `agy` sends the prompt, it
-        logs the mode of the conversation in a line such as `[Sonar]
-        Resolved active tags: [jetski_mode_auto policy_guardian
-        sonar_skip_tags]`. The tag is `jetski_mode_default` in the default
-        and `accept-edits` modes, and `jetski_mode_turbo` with
-        `--dangerously-skip-permissions`.
-        *   The first line with `[Sonar] Resolved active tags:` must contain
-            `[jetski_mode_auto `. Otherwise the agent is stopped at once,
-            before the model has answered.
+        log to `runs/<run_id>/agent.log`. Once the session has applied its
+        settings, before it sends the prompt, `agy` logs the mode it set in
+        a line such as `manager.go:1813] SetCycleMode called: auto`; the
+        mode is `accept-edits` when `--mode accept-edits` overrides the
+        settings.
+        *   The first line with `] SetCycleMode called: ` must contain
+            `] SetCycleMode called: auto`. Otherwise the agent is stopped at
+            once, before the model has answered.
         *   If no such line has been logged by the agent's first step, an
             answer or a tool call, the agent is stopped then. A later
             version that no longer logs this line stops every run; it
@@ -712,12 +711,22 @@ headless runs of `agy` 1.5.18:
         *   The agent is also stopped if it prints that auto mode is not
             available.
 
-        The line is not part of `agy`'s documented interface; it was
-        checked with 1.5.18. In real runs, a signed-in run logged
-        `jetski_mode_auto` and went on. A run whose auto mode was overridden
-        (`-- --mode accept-edits`) logged `jetski_mode_default` and was
-        stopped before the model answered. A run with `-- --mode auto` was
-        stopped on the warning.
+        The line is not part of `agy`'s documented interface. With 1.5.18
+        the launcher checked another line, which `agy` logs when it sends
+        the prompt: `[Sonar] Resolved active tags: [jetski_mode_auto
+        policy_guardian sonar_skip_tags]`, with `jetski_mode_default` in the
+        default and `accept-edits` modes and `jetski_mode_turbo` with
+        `--dangerously-skip-permissions`. On some installations of 1.5.23,
+        signed in to the same account, the component that logs it does not
+        start, and every run was stopped although it ran in auto mode. In
+        real headless runs of 1.5.23, every log held exactly one
+        `SetCycleMode` line, and it named the mode in effect: `auto`, with
+        `[Sonar] ... jetski_mode_auto` where that line was logged, in the
+        runs that went on, and `accept-edits`, with `jetski_mode_default`,
+        in a run whose auto mode was overridden (`--mode accept-edits`).
+        Where the `[Sonar]` line is missing, `policy_guardian`, the review
+        that the tag names, may not run either: a command that leaves the
+        sandbox may then run without even that review.
     *   **What it does not check.** It does not check what a command does,
         inside or outside the sandbox, or whether `agy`'s review lets a
         risky command through. It ignores any mode logged after the first
