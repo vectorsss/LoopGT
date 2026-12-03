@@ -1,0 +1,14 @@
+I approved the challenge `pollution_shapley@convex_game_binding_emissions`, with no required changes. The review is in `domains/pollution_shapley/challenges/convex_game_binding_emissions_review_agent.md` and ends with `VERDICT: APPROVE`.
+
+**What I checked**
+- **Statement:** `stmt` is the already-sealed convexity statement for the interior case (`Stmt_convexGame`) with `InteriorEmissions` replaced by its negation. That is exactly the question: every valid game in which an emission bound binds, every `S, t ≥ 0`, and the cost form of convexity, [PZ03] (18).
+- **Not vacuous:** some valid game breaks `InteriorEmissions`; any game where one player's maximum emission `ē_i` is 0 is one. So the "for every such game" part has games to apply to, and only that part can be refuted.
+- **The equilibrium:** the statement asks for a constant feedback Nash equilibrium and then covers every such equilibrium. An existing proved lemma (`isConstantFNE_iff`, no `sorry`) shows there is exactly one in every valid game, binding ones included. So this says the same as "the unique equilibrium" in the question, and that extra conjunct is already known.
+- **The characteristic function:** the Setup computes each coalition's value as a minimum over emissions within `0 ≤ e_i ≤ ē_i`. When a bound binds, it is the real constrained value, not the paper's first-order formula (12).
+- **Baselines:** none. The JSON is a conjecture with no sides, which is right, since no published result covers the binding case.
+- **Source:** the docstring's quote of Proposition 2 is word for word from the PDF. The passage putting the Shapley value in the core is in Section 5.6. The Shapley (1972) citation and its DOI agree with Crossref.
+- **Builds and checks:** `lake build` of the challenge module succeeds. The Lean lint finds nothing, the JSON loads, and `selftest`, `status` and `freeze check` pass. The sealed Setup's hash matches `sealed.lock`.
+
+**Numerical check:** I tested about 4,000 random binding games with 2 to 5 players in exact arithmetic and found no counterexample. So the conjecture isn't false by an easy example. This is evidence only and didn't count toward the verdict.
+
+The decision note is in `notes/pollution_shapley_convex_game_binding_emissions_challenge_review_decisions.md`. I modified neither file of the unit, and nothing is still running.

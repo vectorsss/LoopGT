@@ -1,0 +1,22 @@
+I've drafted the challenge `pollution_shapley@convex_game_binding_emissions` as a **conjecture**. The Lean file builds, `freeze check` passes, the selftest passes and `levels` lists the unit as `draft`. Nothing is committed.
+
+**Files written**
+- `domains/pollution_shapley/challenges/convex_game_binding_emissions.json`: the question and `"kind": "conjecture"`, with no sides and no baseline. The question is yes or no for every game at once, so there is no value to beat. This is the same form as the existing conjecture challenge `affine_congestion@graphic_matroid_symmetric_n_players`.
+- `lean/LoopGT/Domains/PollutionShapley/Challenges/ConvexGameBindingEmissions.lean`: `stmt` is the sealed calibration target `Stmt_convexGame`, with `InteriorEmissions` replaced by its negation:
+  ```lean
+  Witness family (fun G => ¬ G.InteriorEmissions) ∧
+    Holds family (fun G => ¬ G.InteriorEmissions) (fun G =>
+      (∃ eN, G.IsConstantFNE eN) ∧
+        ∀ eN, G.IsConstantFNE eN → ∀ S t, 0 ≤ S → 0 ≤ t → G.IsConvexGame eN S t)
+  ```
+  The module docstring quotes Proposition 2 and (18) of Petrosjan and Zaccour (2003), and explains why the Appendix proof covers only the interior case. It also cites Shapley, "Cores of convex games", for the core consequence, which is not part of `stmt`.
+- `notes/convex_game_binding_emissions_challenge.md`: the decisions below and how I checked the sources.
+
+**Open choices (decided, recorded in notes)**
+- **Witness and equilibrium existence are part of `stmt`,** so it can't hold vacuously. Both parts are known to be true: any valid game with some `ē_i = 0` is a witness, and the domain's lemma `isConstantFNE_iff` gives a unique equilibrium for every valid game. A refutation therefore has to show a real failure of convexity.
+- **The scope is the games where `InteriorEmissions` fails,** exactly as the question says. The interior case is already the sealed calibration target.
+- **Sources:** I checked Proposition 2 in the owner's copy of Petrosjan and Zaccour (`notes/sources/pz2003.pdf`), and both DOIs resolve. Crossref dates the Shapley issue December 1971, while Petrosjan and Zaccour cite it as 1972, so the docstring writes 1971/72.
+
+**Quick check, not evidence for a claim:** I worked out a closed form in which each coalition member's choice is independent of the others, from my own derivation, not the Setup's lemmas. With it, 4,000 random games with 2 to 5 players and some bound binding gave no violation of (18), using exact fractions. So the conjecture isn't false by an easy example, and the answer looks likely to be yes.
+
+**For a human to decide:** whether the conjecture form, with the two known conjuncts, is the statement you want. After that, `auto-challenge` does the review and seal.
