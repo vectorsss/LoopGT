@@ -1,0 +1,29 @@
+I've drafted the `pollution_shapley` domain pack from Petrosjan and Zaccour (JEDC 2003), ready for the Setup Reviewer. Nothing is committed. The pack builds with `lake build LoopGT.Domains.PollutionShapley`, and `selftest`, `status` and `freeze check` (also `--ref origin/main`) pass. The full unit-test suite did not finish: it was stopped after about 20 minutes with no result, so it is still unverified.
+
+**What the pack covers.** The Setup formalises the paper's Section 5 model for any number of players:
+- the pollution stock, emission paths with the paper's bound 0 ≤ eᵢ ≤ ēᵢ, and each coalition's discounted cost;
+- each coalition's minimal cost, a Nash equilibrium as the benchmark, the characteristic function and the Shapley value;
+- the allocation-over-time rule (4) and the paper's two definitions of a valid, time-consistent allocation, plus convexity (18).
+
+The standing assumptions exclude the degenerate cases: no players, an empty emission range (ēᵢ < 0), a non-positive discount, absorption, cost or damage coefficient, and a negative initial stock.
+
+**Statements.** There is one non-emptiness target and eight calibration targets: equations (6)+(7), (8), (10)+(11), (12)+(13), (14), (15), Proposition 1 with (17), and Proposition 2. I checked these formulas symbolically before stating them, and all are consistent. `Proofs.lean` holds only `sorry` stubs, since the Modeler doesn't write proofs.
+
+**Files written:**
+- `lean/LoopGT/Domains/PollutionShapley/Setup.lean`, `Statements.lean`, `Proofs.lean`, and `PollutionShapley.lean`. The scaffolder also added this one import to `lean/LoopGT.lean`.
+- `domains/pollution_shapley/domain.json`, `setup_review.md`, `sources.json`. I checked the DOI and author names against Crossref. There are no checkers or fixtures, as the task asked.
+- `notes/pollution_shapley_modeler_decisions.md`.
+
+**Choices I made that a reviewer or human should confirm** (each is also listed in `setup_review.md`):
+1. **The paper's formulas only hold when no emission hits zero.** The paper states the bound 0 ≤ eᵢ ≤ ēᵢ but derives (6)–(15) without using it. Those formulas are only right when ēᵢ ≥ nπ/(γ(ρ+δ)) for every player. I kept the bound and stated those targets under that condition, which the paper never states. It is not a standing assumption.
+2. **Nash equilibria are limited to emission strategies that don't depend on the stock.** That is the kind the paper finds in its Section 5.2. Equilibria where emissions react to the stock are not covered.
+3. **Proposition 1 is stated with no extra condition**, as the paper states it. I argued by hand that it still holds when the emission bound binds.
+4. **Proposition 2 is stated for any number of players at a single stock and time,** as (18) is written. The paper's appendix proof mixes four different stocks and has a typo. At a single stock its first term is the whole difference, and it is ≤ 0.
+5. **Smaller conventions:**
+   - the empty coalition's value is 0;
+   - the integrals in Definitions 1–2 are required to converge;
+   - a "time-consistent" allocation must also satisfy Definition 1;
+   - the time derivative in (4) is taken on [0, ∞).
+6. **I did not require at least two players or ēᵢ > 0**, because the paper doesn't.
+
+**Possible open questions for a later survey:** whether (14) and Proposition 2 survive when the emission bound binds, and whether equilibria with stock-dependent strategies exist and change the characteristic function.
