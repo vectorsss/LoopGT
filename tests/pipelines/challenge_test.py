@@ -1,6 +1,7 @@
 """Tests for loopgt.pipelines.challenge, with scripted stand-in agents."""
 
 import json
+import shutil
 import unittest
 
 from loopgt.core import freeze
@@ -19,6 +20,9 @@ _UNIT = 'toy@worst_ratio'
 _JSON = 'domains/toy/challenges/worst_ratio.json'
 _LEAN = 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.lean'
 _REVIEW = 'domains/toy/challenges/worst_ratio_review_agent.md'
+_CALIBRATION = 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Calibration.lean'
+_PROOF = 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Calibration/Proof.lean'
+_MISREADING = '1.  A bound that every instance attains.'
 _FRONTIER = '''Written by agents, not reviewed.
 
 # Toy
@@ -39,14 +43,24 @@ None.
 
 
 class ScriptedAgents:
-    """Stand-ins for the Modeler and the Setup Reviewer.
+    """Stand-ins for the Modeler, the Prover and the Setup Reviewer, which
+    also lists the misreadings.
 
     Attributes:
-        roles: The roles that ran, in order.
+        roles: The roles that ran, in order; ``misreadings`` for a Setup
+            Reviewer run that lists them.
         tasks: The prompt each run was given, in order.
+        trees: The work tree of each run, in order.
     """
 
-    def __init__(self, verdicts, records=None, reviewer_action=None):
+    def __init__(self,
+                 verdicts,
+                 records=None,
+                 reviewer_action=None,
+                 prover_action=None,
+                 modeler_action=None,
+                 review=_REVIEW,
+                 watched=(_JSON,)):
         """Initializes the script.
 
         Args:
@@ -55,19 +69,47 @@ class ScriptedAgents:
             records: The JSON record the Modeler writes in each of its runs.
                 Defaults to a well-formed one every time.
             reviewer_action: Extra action of the reviewer, given the root.
+            prover_action: What the Prover does, given its work tree and its
+                run's directory; nothing by default.
+            modeler_action: What the Modeler does, given its work tree, in
+                place of writing a record.
+            review: The review file that the reviewer writes.
+            watched: Files whose presence in its work tree each run
+                records, in ``seen``.
         """
         self._verdicts = list(verdicts)
         self._records = list(records or [])
         self._reviewer_action = reviewer_action
+        self._prover_action = prover_action
+        self._modeler_action = modeler_action
+        self._review = review
         self.roles = []
         self.tasks = []
+        self.trees = []
+        self._watched = watched
+        self.seen = []
 
     def __call__(self, argv, cwd, env, stdin):
         del argv, stdin  # Unused.
         role = env['LOOPGT_ROLE']
+        run_dir = cwd / env['LOOPGT_RUN_DIR']
+        task = (run_dir / 'prompt.md').read_text()
+        if role == 'setup_reviewer' and 'Misreadings of the challenge' in task:
+            role = 'misreadings'
+            (run_dir / 'misreadings.md').write_text(_MISREADING + '\n')
         self.roles.append(role)
-        self.tasks.append(
-            (cwd / env['LOOPGT_RUN_DIR'] / 'prompt.md').read_text())
+        self.tasks.append(task)
+        self.trees.append(cwd)
+        self.seen.append(tuple((cwd / name).exists() for name in self._watched))
+        if role == 'misreadings':
+            return 0
+        if role == 'prover':
+            if self._prover_action is not None:
+                self._prover_action(cwd, run_dir)
+            return 0
+        if role == 'modeler' and self._modeler_action is not None:
+            self._modeler_action(cwd)
+            return 0
         if role == 'modeler':
             record = self._records.pop(0) if self._records else None
             fake_repo.write_challenge(cwd, record=record)
@@ -79,8 +121,22 @@ class ScriptedAgents:
             self._reviewer_action(cwd)
         verdict = self._verdicts.pop(0)
         if verdict:
-            (cwd / _REVIEW).write_text(f'Review.\n\nVERDICT: {verdict}\n')
+            (cwd / self._review).write_text(f'Review.\n\nVERDICT: {verdict}\n')
         return 0
+
+
+def _with_target(name: str) -> dict:
+    """A challenge's record whose calibration has one more ``known`` target,
+    named ``name``."""
+    record = fake_repo.challenge_record()
+    space = fake_repo.calibration_namespace()
+    record['calibration'].append({
+        'theorem': f'{space}.{name}',
+        'statement': f'{space}.Stmt_{name}',
+        'kind': 'known',
+        'source': fake_repo.BASELINE
+    })
+    return record
 
 
 def _no_link():
@@ -103,15 +159,16 @@ class _ChallengeTestCase(fake_repo.TestCase):
         (self.root / 'domains/toy/frontier.md').write_text(_FRONTIER)
 
     def _auto_challenge(self, agents, **options):
-        return challenge.auto_challenge(self.root,
-                                        'toy',
-                                        'worst_ratio',
-                                        challenge.ChallengeOptions(**options),
-                                        environ=fake_repo.ENVIRON,
-                                        executor=agents,
-                                        build_runner=fake_repo.lean_ok,
-                                        git_runner=fake_repo.git_runner,
-                                        log=lambda message: None)
+        return challenge.auto_challenge(
+            self.root,
+            'toy',
+            'worst_ratio',
+            challenge.ChallengeOptions(**options),
+            environ=fake_repo.ENVIRON,
+            executor=agents,
+            build_runner=fake_repo.lean_from_proved_file,
+            git_runner=fake_repo.git_runner,
+            log=lambda message: None)
 
 
 class AutoChallengeTest(_ChallengeTestCase):
@@ -122,21 +179,40 @@ class AutoChallengeTest(_ChallengeTestCase):
         outcome = self._auto_challenge(agents)
         self.assertTrue(outcome.sealed)
         self.assertEqual((outcome.rounds, outcome.resumed_from), (1, 'draft'))
-        self.assertEqual(agents.roles, ['modeler', 'setup_reviewer'])
+        # Lean proves the calibration as drafted, so no Prover runs.
+        self.assertEqual(agents.roles,
+                         ['misreadings', 'modeler', 'setup_reviewer'])
         self.assertEqual(seal.level(self.root, _UNIT), seal.AGENT)
-        self.assertEqual(sorted(outcome.entry['files']), [_JSON, _LEAN])
-        self.assertEqual(outcome.entry['review']['run_id'], outcome.run_ids[1])
+        self.assertEqual(sorted(outcome.entry['files']),
+                         [_JSON, _LEAN, _CALIBRATION])
+        self.assertEqual(sorted(outcome.entry['calibration']), [
+            f'{fake_repo.calibration_namespace()}.lowerMonotone',
+            f'{fake_repo.calibration_namespace()}.notTheMisreading'
+        ])
+        self.assertEqual(outcome.entry['review']['run_id'], outcome.run_ids[2])
         self.assertEqual(freeze.check(self.root), [])
-        drafter, reviewer = agents.tasks[0], agents.tasks[1]
-        for task in (drafter, reviewer):
+        self.assertIsNone(seal.uncalibrated(self.root, _UNIT))
+        misreading, drafter, reviewer = (agents.tasks[0], agents.tasks[1],
+                                         agents.tasks[2])
+        for task in agents.tasks:
             self.assertIn('Question Q1 (`worst_ratio`)', task)
             self.assertIn('How large can the ratio get', task)
             self.assertNotIn('SECRET', task)
+        self.assertIn('agents/prompts/misreadings.md', misreading)
         self.assertIn('new-challenge toy worst_ratio --kind bound', drafter)
         self.assertIn('from the literature', drafter)
         self.assertIn('# Unit under review', reviewer)
         self.assertIn(_LEAN, reviewer)
-        kept = (self.root / 'runs' / outcome.run_ids[1] /
+        self.assertIn(_CALIBRATION, reviewer)
+        for task in (drafter, reviewer):
+            self.assertIn(_MISREADING, task)
+        self.assertIn(
+            '| `LoopGT.Toy.Challenges.WorstRatio.Calibration.'
+            'notTheMisreading` | proved | none |', reviewer)
+        self.assertEqual(
+            challenge.last_misreadings(self.root, seal.parse_unit(_UNIT)),
+            _MISREADING)
+        kept = (self.root / 'runs' / outcome.run_ids[2] /
                 'worst_ratio_review_agent.md')
         self.assertIn('VERDICT: APPROVE', kept.read_text())
 
@@ -145,28 +221,34 @@ class AutoChallengeTest(_ChallengeTestCase):
         outcome = self._auto_challenge(agents)
         self.assertTrue(outcome.sealed)
         self.assertEqual(outcome.rounds, 2)
-        self.assertEqual(
-            agents.roles,
-            ['modeler', 'setup_reviewer', 'modeler', 'setup_reviewer'])
-        self.assertIn('revision round', agents.tasks[2])
-        self.assertIn(_REVIEW, agents.tasks[2])
+        # The misreadings are listed once.
+        self.assertEqual(agents.roles, [
+            'misreadings', 'modeler', 'setup_reviewer', 'modeler',
+            'setup_reviewer'
+        ])
+        self.assertIn('revision round', agents.tasks[3])
+        self.assertIn(_REVIEW, agents.tasks[3])
+        self.assertIn(_MISREADING, agents.tasks[3])
 
     def test_a_malformed_draft_goes_back_before_any_review(self):
         agents = ScriptedAgents(['APPROVE'], records=[_no_link()])
         outcome = self._auto_challenge(agents)
         self.assertTrue(outcome.sealed)
-        self.assertEqual(agents.roles, ['modeler', 'modeler', 'setup_reviewer'])
-        self.assertIn('baseline', agents.tasks[1])
+        self.assertEqual(
+            agents.roles,
+            ['misreadings', 'modeler', 'modeler', 'setup_reviewer'])
+        self.assertIn('baseline', agents.tasks[2])
 
     def test_a_refused_build_goes_back_to_the_modeler(self):
         agents = ScriptedAgents(['APPROVE', 'APPROVE'])
         builds = []
 
         def runner(command, cwd):
-            del cwd  # Unused.
-            builds.append(command[-1])
-            failing = 'Challenges' in command[-1] and len(builds) <= 2
-            return (1, 'unknown identifier') if failing else (0, '')
+            if command[-1] == 'LoopGT.Domains.Toy.Challenges.WorstRatio':
+                builds.append(command[-1])
+                if len(builds) == 1:
+                    return 1, 'unknown identifier'
+            return fake_repo.lean_from_proved_file(command, cwd)
 
         outcome = challenge.auto_challenge(self.root,
                                            'toy',
@@ -177,7 +259,70 @@ class AutoChallengeTest(_ChallengeTestCase):
                                            log=lambda message: None)
         self.assertTrue(outcome.sealed)
         self.assertEqual(outcome.rounds, 2)
-        self.assertIn('Sealing was refused', agents.tasks[2])
+        self.assertIn('Sealing was refused', agents.tasks[3])
+
+    def test_a_calibration_without_a_kind_goes_back_before_any_proof(self):
+        agents = ScriptedAgents(
+            ['APPROVE'], records=[fake_repo.challenge_record(calibrated=False)])
+        outcome = self._auto_challenge(agents)
+        self.assertTrue(outcome.sealed)
+        self.assertEqual(
+            agents.roles,
+            ['misreadings', 'modeler', 'modeler', 'setup_reviewer'])
+        self.assertIn('has no calibration', agents.tasks[2])
+
+    def test_the_prover_proves_what_the_audit_finds_open(self):
+        theorem = f'{fake_repo.calibration_namespace()}.unprovedYet'
+
+        def prove(tree, run_dir):
+            del run_dir  # Unused.
+            (tree / fake_repo.PROVED_FILE).write_text(theorem + '\n')
+            # It changes the challenge too, which the pipeline restores.
+            (tree / _LEAN).write_text('def lower (c : Rat) : Prop := False\n')
+
+        agents = ScriptedAgents(['APPROVE'],
+                                records=[_with_target('unprovedYet')],
+                                prover_action=prove)
+        outcome = self._auto_challenge(agents)
+        self.assertTrue(outcome.sealed)
+        self.assertEqual(agents.roles,
+                         ['misreadings', 'modeler', 'prover', 'setup_reviewer'])
+        self.assertIn(f'`{theorem}` proves', agents.tasks[2])
+        self.assertIn('Calibration/Proof.lean', agents.tasks[2])
+        self.assertIn('-- draft 1', (self.root / _LEAN).read_text())
+        self.assertIn(theorem, outcome.entry['calibration'])
+
+    def test_a_target_the_prover_cannot_prove_goes_to_the_modeler(self):
+
+        def report(tree, run_dir):
+            del tree  # Unused.
+            (run_dir / 'calibration_report.md'
+            ).write_text('False: the instance 2 has ratio 1.\n')
+
+        agents = ScriptedAgents(['APPROVE'],
+                                records=[_with_target('unprovedYet'), None],
+                                prover_action=report)
+        outcome = self._auto_challenge(agents)
+        self.assertTrue(outcome.sealed)
+        self.assertEqual(outcome.rounds, 2)
+        self.assertEqual(
+            agents.roles,
+            ['misreadings', 'modeler', 'prover', 'modeler', 'setup_reviewer'])
+        self.assertIn('could not prove', agents.tasks[3])
+        self.assertIn('unprovedYet` (sorry)', agents.tasks[3])
+        self.assertIn('False: the instance 2 has ratio 1.', agents.tasks[3])
+
+    def test_a_seal_without_a_build_is_not_calibrated(self):
+        agents = ScriptedAgents(['APPROVE'],
+                                records=[_with_target('unprovedYet')])
+        outcome = self._auto_challenge(agents, skip_build=True)
+        self.assertTrue(outcome.sealed)
+        self.assertEqual(agents.roles,
+                         ['misreadings', 'modeler', 'setup_reviewer'])
+        self.assertIn('The audit has not proved the calibration',
+                      agents.tasks[2])
+        self.assertNotIn('calibration', outcome.entry)
+        self.assertIn('records no audit', seal.uncalibrated(self.root, _UNIT))
 
     def test_round_limit_leaves_a_draft_with_its_reviews(self):
         agents = ScriptedAgents(['REVISE', 'REVISE'])
@@ -213,13 +358,28 @@ class AutoChallengeTest(_ChallengeTestCase):
 class AutoChallengeResumeTest(_ChallengeTestCase):
     """The pipeline continues a challenge that exists."""
 
-    def test_an_existing_draft_starts_with_the_review(self):
+    def test_an_existing_draft_starts_with_its_calibration(self):
         fake_repo.write_challenge(self.root)
+        fake_repo.write_misreadings(self.root)
         agents = ScriptedAgents(['APPROVE'])
         outcome = self._auto_challenge(agents)
         self.assertTrue(outcome.sealed)
-        self.assertEqual(outcome.resumed_from, 'review')
+        self.assertEqual(outcome.resumed_from, 'prove')
         self.assertEqual(agents.roles, ['setup_reviewer'])
+        self.assertIn(_MISREADING, agents.tasks[0])
+
+    def test_misreadings_of_an_existing_draft_are_listed_without_it(self):
+        fake_repo.write_challenge(self.root)
+        fake_repo.init_git(self.root)
+        agents = ScriptedAgents(['APPROVE'])
+        outcome = self._auto_challenge(agents)
+        self.assertTrue(outcome.sealed)
+        self.assertEqual(agents.roles, ['misreadings', 'setup_reviewer'])
+        self.assertEqual(agents.seen, [(False,), (True,)])
+        self.assertNotEqual(agents.trees[0], self.root)
+        self.assertTrue((self.root / 'runs' / outcome.run_ids[0] /
+                         challenge.MISREADINGS_RECORD).is_file())
+        self.assertIn(_MISREADING, agents.tasks[1])
 
     def test_an_approved_unchanged_draft_is_sealed_without_a_run(self):
         fake_repo.write_challenge(self.root)
@@ -232,6 +392,7 @@ class AutoChallengeResumeTest(_ChallengeTestCase):
 
     def test_an_unanswered_review_goes_to_the_modeler_first(self):
         fake_repo.write_challenge(self.root)
+        fake_repo.write_misreadings(self.root)
         fake_repo.review(self.root, _UNIT, 'REVISE')
         agents = ScriptedAgents(['APPROVE'])
         outcome = self._auto_challenge(agents)
@@ -242,6 +403,15 @@ class AutoChallengeResumeTest(_ChallengeTestCase):
     def test_a_sealed_challenge_is_refused(self):
         self._auto_challenge(ScriptedAgents(['APPROVE']))
         with self.assertRaisesRegex(pipeline.PipelineError, 'already at'):
+            self._auto_challenge(ScriptedAgents(['APPROVE']))
+
+    def test_a_challenge_sealed_without_a_calibration_says_so(self):
+        self._auto_challenge(ScriptedAgents(['APPROVE']))
+        units = freeze.read_seals(self.root)
+        del units[_UNIT]['calibration']
+        (self.root / freeze.SEAL_NAME).write_text(json.dumps({'units': units}))
+        with self.assertRaisesRegex(pipeline.PipelineError,
+                                    'not calibrated .* the owner unseals it'):
             self._auto_challenge(ScriptedAgents(['APPROVE']))
 
 
@@ -265,7 +435,8 @@ class AutoChallengeDeliveryTest(_ChallengeTestCase):
         files = sorted(self._files(draft))
         self.assertEqual([
             name for name in files if not name.startswith('domains/toy/runs/')
-        ], [_JSON, 'domains/toy/runs.json', _LEAN])
+        ], sorted([_JSON, 'domains/toy/runs.json', _LEAN, _CALIBRATION,
+                   _PROOF]))
         # The published files of the runs go with their record.
         self.assertEqual(
             {
@@ -334,52 +505,45 @@ class HypothesisTest(_ChallengeTestCase):
         seal.seal(self.root,
                   'toy@worst_ratio',
                   fake_repo.review(self.root, 'toy@worst_ratio').run_id,
-                  runner=fake_repo.lean_ok)
+                  runner=fake_repo.lean_from_proved_file)
         scaffold.new_solution(self.root,
                               'worst_ratio',
                               'lower',
                               '17/12',
                               assuming='big_conjecture')
+        fake_repo.write_misreadings(self.root, self._UNIT)
 
-    def _agents(self, verdict):
-
-        def review(cwd):
-            del cwd  # Unused.
-
-        agents = ScriptedAgents([], reviewer_action=review)
-        agents_call = agents.__call__
-
-        def call(argv, cwd, env, stdin):
-            if env['LOOPGT_ROLE'] == 'setup_reviewer':
-                agents.roles.append('setup_reviewer')
-                agents.tasks.append(
-                    (cwd / env['LOOPGT_RUN_DIR'] / 'prompt.md').read_text())
-                (cwd /
-                 self._REVIEW).write_text(f'Review.\n\nVERDICT: {verdict}\n')
-                return 0
-            return agents_call(argv, cwd, env, stdin)
-
-        return agents, call
+    def _agents(self, verdict, modeler=None):
+        agents = ScriptedAgents(
+            [verdict],
+            modeler_action=modeler or
+            (lambda cwd: fake_repo.calibrate(cwd, 'big_conjecture')),
+            review=self._REVIEW)
+        return agents, agents
 
     def _run(self, call, deliver=delivery.NONE):
-        return challenge.auto_challenge(self.root,
-                                        'toy',
-                                        'big_conjecture',
-                                        challenge.ChallengeOptions(
-                                            kind='conjecture', deliver=deliver),
-                                        environ=fake_repo.ENVIRON,
-                                        executor=call,
-                                        build_runner=fake_repo.lean_ok,
-                                        git_runner=fake_repo.git_runner,
-                                        log=lambda message: None)
+        return challenge.auto_challenge(
+            self.root,
+            'toy',
+            'big_conjecture',
+            challenge.ChallengeOptions(kind='conjecture', deliver=deliver),
+            environ=fake_repo.ENVIRON,
+            executor=call,
+            build_runner=fake_repo.lean_from_proved_file,
+            git_runner=fake_repo.git_runner,
+            log=lambda message: None)
 
     def test_an_approved_hypothesis_is_sealed_and_registered(self):
         agents, call = self._agents('APPROVE')
         outcome = self._run(call)
         self.assertTrue(outcome.sealed)
-        self.assertEqual(agents.roles, ['setup_reviewer'])
-        self.assertIn('worst_ratio_lower_17_over_12_assuming_big_conjecture',
-                      agents.tasks[0])
+        # The Modeler gives it a calibration, and changes nothing else.
+        self.assertEqual(agents.roles, ['modeler', 'setup_reviewer'])
+        self.assertIn('change nothing else', agents.tasks[0])
+        for task in agents.tasks:
+            self.assertIn(
+                'worst_ratio_lower_17_over_12_assuming_big_conjecture', task)
+        self.assertIsNone(seal.uncalibrated(self.root, self._UNIT))
         self.assertEqual(seal.level(self.root, self._UNIT), seal.AGENT)
         register = json.loads(
             (self.root / 'domains/toy/questions.json').read_text())
@@ -413,8 +577,40 @@ class HypothesisTest(_ChallengeTestCase):
         with self.assertRaisesRegex(pipeline.PipelineError,
                                     'reviewed as it was submitted'):
             self._run(call)
-        self.assertEqual(agents.roles, ['setup_reviewer'])
+        self.assertEqual(agents.roles, ['modeler', 'setup_reviewer'])
         self.assertEqual(seal.level(self.root, self._UNIT), seal.DRAFT)
+
+    def test_its_misreadings_are_listed_from_its_statement(self):
+        fake_repo.init_git(self.root)
+        lean = 'lean/LoopGT/Domains/Toy/Challenges/BigConjecture.lean'
+        agents = ScriptedAgents(
+            ['APPROVE'],
+            modeler_action=lambda cwd: fake_repo.calibrate(
+                cwd, 'big_conjecture'),
+            review=self._REVIEW,
+            watched=(lean, 'domains/toy/challenges/big_conjecture.json'))
+        shutil.rmtree(self.root / 'runs/20261201T000000Z-misreadings')
+        outcome = self._run(agents)
+        self.assertTrue(outcome.sealed)
+        self.assertEqual(agents.roles,
+                         ['misreadings', 'modeler', 'setup_reviewer'])
+        # Its statement is the question, so the run reads it, but not the
+        # rest of the challenge.
+        self.assertEqual(agents.seen[0], (True, False))
+        self.assertIn(f'`stmt` in {lean}', agents.tasks[0])
+
+    def test_a_modeler_that_changes_its_statement_stops_it(self):
+
+        def rewrite(cwd):
+            fake_repo.calibrate(cwd, 'big_conjecture')
+            lean = cwd / 'lean/LoopGT/Domains/Toy/Challenges/BigConjecture.lean'
+            lean.write_text(lean.read_text() + '-- changed\n')
+
+        agents, call = self._agents('APPROVE', modeler=rewrite)
+        with self.assertRaisesRegex(pipeline.PipelineError,
+                                    'changed more of it than its calibration'):
+            self._run(call)
+        self.assertEqual(agents.roles, ['modeler'])
 
 
 if __name__ == '__main__':

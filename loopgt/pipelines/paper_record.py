@@ -88,6 +88,9 @@ class State:
         survey_reviews: The review of each merged survey (``survey_review``):
             its ``run``, what it ``dropped`` (id and reason) and the ids
             whose places in the two orders lie ``apart``.
+        uncalibrated: Each sealed challenge that ``--auto-solve`` left to
+            no Solver, by its question, with why it is not calibrated
+            (``seal.uncalibrated``), as the last solve stage found them.
     """
     branch: str
     domain: str
@@ -102,6 +105,7 @@ class State:
     runs: dict[str, list[str]] = dataclasses.field(default_factory=dict)
     solved: list[dict] = dataclasses.field(default_factory=list)
     survey_reviews: list[dict] = dataclasses.field(default_factory=list)
+    uncalibrated: dict[str, str] = dataclasses.field(default_factory=dict)
 
 
 def state_path(root: pathlib.Path, branch: str) -> pathlib.Path:
@@ -801,6 +805,11 @@ def report(root: pathlib.Path,
         for line in _candidate_lines(root, entry)
     ] + _aside_lines(root, repository, state) or ['No research candidate yet.']
     lines += [line for entry in state.solved for line in _solved_lines(entry)]
+    lines += [
+        f'*   `{question}`: no Solver started, since its challenge is not '
+        f'calibrated: {reason}.'
+        for question, reason in sorted(state.uncalibrated.items())
+    ]
     lines += ['', '## What the machines checked', '']
     lines += [
         f'*   `{TRAILER}: {line}`'

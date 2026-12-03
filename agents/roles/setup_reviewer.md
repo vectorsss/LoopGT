@@ -73,9 +73,11 @@ Procedure (the order matters):
         `VERDICT: REVISE`.
 
 Challenges. If the unit under review is a challenge, `<domain>@<question>`
-(`docs/domain_packs.md`, "Challenges"), your task quotes the question and
-the unit is its JSON file and its Lean file. The Setup is already sealed or
-frozen; do not review it again. Instead:
+(`docs/domain_packs.md`, "Challenges"), your task quotes the question, the
+misreadings that an earlier run listed, and the audit of the challenge's
+calibration, and the unit is its JSON file, its Lean file and its
+calibration's statements, `Challenges/<Question>/Calibration.lean`. The
+Setup is already sealed or frozen; do not review it again. Instead:
 
 1.  Read the question first, and write down, in your run directory, what a
     faithful statement must say: the quantity, over which instances, and,
@@ -100,8 +102,20 @@ frozen; do not review it again. Instead:
         satisfies the side's condition and `exceeds` the certificate's
         `data.value`, and that the threshold is at or above the baseline.
         A checker that decides anything weaker is a required change;
-    *   that the file imports only the Setup, the Core and libraries.
-4.  Run `lake build LoopGT.Domains.<D>.Challenges.<Question>`.
+    *   that the file imports only the Setup, the Core and libraries;
+    *   that each calibration statement says what its kind requires
+        (`docs/domain_packs.md`, "Calibration of a challenge"), about the
+        challenge's own definitions: a `floor` that names an instance its
+        source gives, a `monotone` that is the side's `exceeds`, a
+        `distinguish` target whose fact the misreading in its `note`
+        would not satisfy;
+    *   that each misreading of your task is ruled out by a
+        `distinguish` target, or cannot be stated from the challenge's
+        definitions; one that neither holds for is a required change.
+    The audit has proved every calibration target; you judge what they
+    say, not whether they hold.
+4.  Run `lake build LoopGT.Domains.<D>.Challenges.<Question>` and
+    `lake build LoopGT.Domains.<D>.Challenges.<Question>.Calibration`.
 5.  Write the review to the file `seal.review_file` names,
     `domains/<domain>/challenges/<question>_review_agent.md`, in the form
     of step 7 above, with a table of the sides and the baselines (the
@@ -118,7 +132,8 @@ Skip step 2, which has no baseline, and in step 3 check that `stmt` is a
 conjecture about the Setup worth stating: not false by an easy argument,
 not the conclusion of a reduction in other words, and no stronger than the
 reductions need. Approve it, or reject it with the reasons; a required
-change cannot be made to it.
+change cannot be made to it. Its calibration was added after it was
+submitted: review that as for any challenge.
 
 Required changes:
 

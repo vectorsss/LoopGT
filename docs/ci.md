@@ -20,7 +20,7 @@ This page says what each workflow checks, why, and what it cannot check.
 | Unit tests (Python 3.10, 3.x) | `python -m unittest discover -s tests -t . -p '*_test.py'` on the oldest supported and the latest stable Python; then `python -m loopgt site`, so a pull request that breaks the public site is red |
 | Lint | `yapf --diff` and `pylint` with the commands of `docs/style.md`, tool versions pinned with hashes in `ci/lint-requirements.txt` |
 | Verification checks | `freeze check`; that `.github/CODEOWNERS` is up to date; `selftest` and `verify` of the valid fixtures of every domain; `status` |
-| Lean build and audit | `lake exe cache get`, `lake build`, then `audit` of every domain on the revision under test and on its base. `ci/lean/audit_gate.py` fails on `forbidden_axioms`, `statement_mismatch`, `vacuous` (a claim's statement that could hold vacuously: `docs/verification.md`) and `build_failed`, on any target that is `proved` on the base and is not `proved`, or no longer audited, now, on a solution that the diff from the base touches and that is not `proved` (below, "Solutions"), on a result that the diff touches whose record says a check passed (status `verified`, `approved` or `accepted`) and whose theorem, the one its claim names or the one its record names, is not `proved`, whatever trust level the record gives, on a theorem that two targets name, and on a touched result whose record or claim is not a regular file that holds a JSON object. The ledger (`status`) asks that the two names are one. `sorry` passes otherwise: open targets are expected. A pull request that changes nothing the job reads reuses the run of its base on `main` (below) |
+| Lean build and audit | `lake exe cache get`, `lake build`, then `audit` of every domain on the revision under test and on its base. `ci/lean/audit_gate.py` fails on `forbidden_axioms`, `statement_mismatch`, `vacuous` (a claim's statement that could hold vacuously: `docs/verification.md`) and `build_failed`, on any target that is `proved` on the base and is not `proved`, or no longer audited, now, on a solution that the diff from the base touches and that is not `proved` (below, "Solutions"), on a theorem of the calibration of such a solution's challenge, or of the conjecture it assumes, that is not `proved`, on a result that the diff touches whose record says a check passed (status `verified`, `approved` or `accepted`) and whose theorem, the one its claim names or the one its record names, is not `proved`, whatever trust level the record gives, on a theorem that two targets name, and on a touched result whose record or claim is not a regular file that holds a JSON object. The ledger (`status`) asks that the two names are one. `sorry` passes otherwise: open targets are expected. A pull request that changes nothing the job reads reuses the run of its base on `main` (below) |
 
 The base is the target branch for a pull request and the previous commit
 for a push.
@@ -210,8 +210,9 @@ else:
     directory of the layout, `LoopGT/Domains/<D>`, with the module file
     beside it and `lean/LoopGT.lean`, `sealed.lock` and the index, but no
     open question, no challenge and no claim. The stage of a challenge
-    changes the challenge's files, its review, the domain's record of runs
-    and the published files of its runs, `sealed.lock` and the index. The
+    changes the challenge's files, its calibration's statements and
+    proofs, its review, the domain's record of runs and the published
+    files of its runs, `sealed.lock` and the index. The
     stage of the index changes the index and records of papers. A stage of
     seals changes `sealed.lock`,
     the index and the `result.json` of the claims it names, which are
@@ -328,7 +329,8 @@ and which part a machine checks.
 | a result that the contributor's own review grades `KNOWN` is not submitted | a maintainer |
 | the review on record is a maintainer's | a maintainer, and `seal`, which needs that review run's record in `runs/` |
 | only a maintainer seals | the gate: `sealed.lock` is a protected path |
-| a challenge is drafted alone, as two new files, for an open question on a sealed or frozen Setup | the gate (above, "Result review") |
+| a challenge is drafted alone, as new files, for an open question on a sealed or frozen Setup | the gate (above, "Result review") |
+| a challenge is sealed with a calibration that the audit proves, and recorded | `seal`, run by a maintainer with `auto-challenge` |
 | a drafted challenge is reviewed and sealed by the owner's pipeline | a maintainer, with `auto-challenge` |
 | a solution is written by `new-solution`, beats the base and is proved | the gate (above, "Solutions") and the Lean job |
 | a merged solution is sealed without a review, after a fresh audit | a maintainer, with `seal-solutions` |
@@ -482,7 +484,10 @@ the strict rules it fails a file that holds:
 It reads the text as it is, comments and strings included, because Lean's
 comments nest and its strings have escapes: removing them could hide code
 from the check. A comment that names a banned word has to be reworded.
-Under the owner's rules the findings are only reported.
+Under the owner's rules the findings are only reported, but for the proofs
+of a challenge's calibration in the stage of a challenge,
+`Challenges/<Question>/Calibration/`: a Prover wrote them, so they fail the
+stage under any rules.
 
 ## Result review
 
@@ -546,11 +551,14 @@ citation of a literature finding at its source before merging it.
 
 Under the strict rules, a pull request that changes a challenge drafts one
 new challenge and does nothing else (`docs/domain_packs.md`, "Challenges"):
-it adds exactly its `domains/<d>/challenges/<question>.json` and its Lean
-file, which the base does not have, and no review. The JSON file has the
-form of `loopgt/core/challenges.py` and names a question that is open in
-the domain's register, the domain's Setup is sealed or frozen, and the
-Lean file opens the challenge's namespace. The draft stays a draft until
+it adds its `domains/<d>/challenges/<question>.json` and its Lean file,
+and its calibration's statements, `Challenges/<Question>/Calibration.lean`,
+if the JSON file declares a calibration, all of which the base does not
+have, and may add the proofs of that calibration in
+`Challenges/<Question>/Calibration/`; it adds no review. The JSON file has
+the form of `loopgt/core/challenges.py` and names a question that is open
+in the domain's register, the domain's Setup is sealed or frozen, and each
+Lean file opens its namespace. The draft stays a draft until
 the owner's pipeline, `auto-challenge`, reviews and seals it in a pull
 request of its own.
 
@@ -604,7 +612,10 @@ and no other result skips the review rules above and follows these
     claim's JSON file, its statement file, `claim.md` and `summary.md` byte
     for byte, and `result.json` key for key, but for `declared`, the agent
     and the model that its contributor names. Its status is `candidate`.
-3.  Its challenge, in the same domain, is sealed or frozen.
+3.  Its challenge, in the same domain, is sealed or frozen, and calibrated
+    (`docs/domain_packs.md`, "Calibration of a challenge"): its seal
+    records the audit of its calibration. The audit gate also requires
+    the theorems of that calibration to be `proved`.
 4.  It beats every solution of the same challenge and side on the base that
     is not rejected: a larger lower bound, a smaller upper bound. A
     conjecture is settled once.

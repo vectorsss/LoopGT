@@ -62,7 +62,7 @@ games. Both example domains missed this in their first version.
 Challenges. A task may instead name a challenge, `<d>@<question>`: one open
 question of `domains/<d>/questions.json` to state in Lean, on a Setup that
 is sealed or frozen (`docs/domain_packs.md`, "Challenges"). Then produce
-only its two files, scaffolded with
+only its files, scaffolded with
 `python -m loopgt new-challenge <d> <question>`:
 
 *   `domains/<d>/challenges/<question>.json`: the kind, `bound` or
@@ -75,6 +75,17 @@ only its two files, scaffolded with
     JSON file names, with each baseline defined at its exact published value
     and cited in its docstring. Compare a real-valued quantity with
     `(c : ℝ)` inside the definition.
+*   Its calibration (`docs/domain_packs.md`, "Calibration of a
+    challenge"): the targets under `calibration` in the JSON file, and
+    their statements, `Stmt_<name> : Prop`, in
+    `lean/LoopGT/Domains/<D>/Challenges/<Question>/Calibration.lean`. Give
+    every kind the challenge needs: `monotone` on each side, `floor` on an
+    `upper` side, from a cited instance that attains a value, `witness`
+    for a conjecture, and one `distinguish` target per misreading that
+    your task lists, whose `note` names it. Add `known` targets where a
+    source gives the value of a small instance. Choose the smallest
+    instances you can: a Prover must prove every target, and you write
+    no proof.
 
 If the domain's `checkers.py` checks a certificate that an instance has a
 value above `c`, a `lower` side stated with `RaisesLowerBound` may take it:
@@ -89,7 +100,15 @@ meaningful only if `exceeds i b` gets weaker as `b` decreases
 (`lean/LoopGT/Core.lean`); say in the docstring why yours does. If the
 question cannot be stated from the Setup, say so in your report instead of
 stating something else. Run
-`lake build LoopGT.Domains.<D>.Challenges.<Question>` before reporting.
+`lake build LoopGT.Domains.<D>.Challenges.<Question>` and
+`lake build LoopGT.Domains.<D>.Challenges.<Question>.Calibration` before
+reporting.
+
+When a calibration target turns out false, the definitions or the target
+are wrong: find which, and fix it. When it is true but too hard to prove,
+replace it with one of the same kind on a smaller instance. The
+hypothesis of a reduction keeps its statement as it was submitted: give it
+a calibration and change nothing else.
 
 Rules:
 

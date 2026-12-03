@@ -685,7 +685,9 @@ class CertifiedSolutionTest(fake_repo.TestCase):
 
     def test_verified_at_l4_after_the_derived_seal(self):
         self.assertEqual(self._problems(), [])
-        seal.seal_derived(self.root, f'toy:{self._ID}')
+        seal.seal_derived(self.root,
+                          f'toy:{self._ID}',
+                          runner=fake_repo.lean_from_proved_file)
         self.assertEqual(self._problems(status='verified'), [])
 
     def test_a_fixture_cannot_pass_for_a_certificate(self):

@@ -10,8 +10,10 @@ claim's proof are yours.
 
 Procedure:
 
-1.  Read the challenge's two files: `domains/<d>/challenges/<question>.json`
-    and `Challenges/<Question>.lean`. `lower c` says that `c` is a lower
+1.  Read the challenge's files: `domains/<d>/challenges/<question>.json`,
+    `Challenges/<Question>.lean` and its calibration,
+    `Challenges/<Question>/Calibration.lean`, which says what Lean has
+    proved about its definitions. `lower c` says that `c` is a lower
     bound above the published one, `upper c` an upper bound below it, and
     `stmt` is a conjecture. Read the definitions they rest on in the Setup.
 2.  Find a value you can prove: above every lower bound that a solution on

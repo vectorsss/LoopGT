@@ -45,9 +45,12 @@ class ProvedTheorems:
         del cwd  # Unused.
         if list(command[:2]) == ['lake', 'build']:
             return 0, ''
-        if fake_repo.checked_theorem(command) in self.proved:
-            return 0, fake_repo.checked_output()
-        return 0, fake_repo.checked_output('sorryAx', module='Init.Prelude')
+        if (fake_repo.checked_theorem(command) in self.proved or
+                fake_repo.proves_calibration(command)):
+            return 0, fake_repo.checked_output(command=command)
+        return 0, fake_repo.checked_output('sorryAx',
+                                           module='Init.Prelude',
+                                           command=command)
 
 
 class ScriptedSolver:

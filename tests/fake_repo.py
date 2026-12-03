@@ -263,13 +263,28 @@ def write_challenge(root: pathlib.Path,
         f'end LoopGT.{camel_domain}.Challenges.{camel}\n')
     if not isinstance(record.get('calibration'), list):
         return [json_file, lean_file]
-    folder = f'{_LEAN_BASE}/{camel_domain}/Challenges/{camel}'
+    return [
+        json_file, lean_file,
+        write_calibration(root, record['calibration'], domain, question)
+    ]
+
+
+def write_calibration(root: pathlib.Path,
+                      targets: list,
+                      domain: str = 'toy',
+                      question: str = 'worst_ratio') -> str:
+    """Writes the statements of a calibration's targets and their proofs.
+
+    Returns:
+        The path of the statements' file, from the root.
+    """
+    camel = ''.join(part.capitalize() for part in question.split('_'))
+    folder = f'{_LEAN_BASE}/{domain.capitalize()}/Challenges/{camel}'
     statements = f'{folder}/Calibration.lean'
     proofs = f'{folder}/Calibration/Proof.lean'
     targets = [
-        target for target in record['calibration']
-        if isinstance(target, dict) and 'theorem' in target and
-        'statement' in target
+        target for target in targets if isinstance(target, dict) and
+        'theorem' in target and 'statement' in target
     ]
     (root / proofs).parent.mkdir(parents=True, exist_ok=True)
     (root / statements).write_text(''.join(
@@ -277,7 +292,35 @@ def write_challenge(root: pathlib.Path,
     (root / proofs).write_text(''.join(
         f'theorem {target["theorem"]} : {target["statement"]} := trivial\n'
         for target in targets))
-    return [json_file, lean_file, statements]
+    return statements
+
+
+def calibrate(root: pathlib.Path,
+              question: str = 'worst_ratio',
+              kind: str = 'conjecture',
+              domain: str = 'toy') -> None:
+    """Gives a challenge a calibration of every kind it needs, and changes
+    nothing else of it, as the Modeler does for a reduction's hypothesis."""
+    path = root / f'domains/{domain}/challenges/{question}.json'
+    record = json.loads(path.read_text())
+    record['calibration'] = calibration_record(question, kind, domain)
+    path.write_text(json.dumps(record, indent=2) + '\n')
+    write_calibration(root, record['calibration'], domain, question)
+
+
+def write_misreadings(root: pathlib.Path,
+                      unit: str = 'toy@worst_ratio',
+                      text: str = '1.  A bound that every instance attains.',
+                      run_id: str = '20261201T000000Z-misreadings') -> None:
+    """Records a list of a challenge's misreadings, as its misreading run
+    leaves it (``challenge.last_misreadings``)."""
+    folder = root / 'runs' / run_id
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / 'misreadings.json').write_text(
+        json.dumps({
+            'unit': unit,
+            'misreadings': text
+        }))
 
 
 # A checker of the toy domain: an instance, a number, is above the value.

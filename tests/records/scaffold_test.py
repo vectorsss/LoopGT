@@ -166,10 +166,21 @@ class ChallengeScaffoldTest(unittest.TestCase):
         self.assertEqual(
             [path.relative_to(self.root).as_posix() for path in written], [
                 'domains/opinion_poa/challenges/worst_ratio.json',
-                'lean/LoopGT/Domains/OpinionPoa/Challenges/WorstRatio.lean'
+                'lean/LoopGT/Domains/OpinionPoa/Challenges/WorstRatio.lean',
+                'lean/LoopGT/Domains/OpinionPoa/Challenges/WorstRatio/'
+                'Calibration.lean'
             ])
         with self.assertRaisesRegex(challenges.ChallengeError, 'baseline'):
             challenges.load(self.root, 'opinion_poa', 'worst_ratio')
+        calibration = written[2].read_text()
+        self.assertIn(
+            'public import LoopGT.Domains.OpinionPoa.Challenges.WorstRatio\n',
+            calibration)
+        self.assertIn(
+            'namespace LoopGT.OpinionPoa.Challenges.WorstRatio.Calibration\n',
+            calibration)
+        self.assertNotIn('__', calibration)
+        self.assertEqual(lean_lint.findings(calibration), [])
         lean = written[1].read_text()
         self.assertIn('public import LoopGT.Domains.OpinionPoa.Setup', lean)
         self.assertIn('namespace LoopGT.OpinionPoa.Challenges.WorstRatio', lean)
@@ -185,6 +196,9 @@ class ChallengeScaffoldTest(unittest.TestCase):
                                          kind=challenges.CONJECTURE)
         found = challenges.load(self.root, 'opinion_poa', 'worst_ratio')
         self.assertEqual(found.kind, challenges.CONJECTURE)
+        # The calibration is empty, so it lacks every kind it needs.
+        self.assertEqual(found.calibration, ())
+        self.assertEqual(len(challenges.calibration_problems(found)), 2)
         lean = written[1].read_text()
         self.assertIn('def stmt : Prop', lean)
         self.assertNotIn('__', lean)
@@ -277,7 +291,7 @@ class SolutionScaffoldTest(fake_repo.TestCase):
         seal.seal(self.root,
                   'toy@worst_ratio',
                   fake_repo.review(self.root, 'toy@worst_ratio').run_id,
-                  runner=fake_repo.lean_ok)
+                  runner=fake_repo.lean_from_proved_file)
         written = scaffold.new_solution(self.root, 'worst_ratio', 'refutation')
         self.assertIn('¬ LoopGT.Toy.Challenges.WorstRatio.stmt',
                       written[1].read_text())
@@ -302,21 +316,23 @@ class SolutionScaffoldTest(fake_repo.TestCase):
             scaffold.new_solution(self.root, 'worst_ratio', 'lower', '3')
 
     def test_the_type_of_a_side(self):
-        fake_repo.write_challenge(self.root,
-                                  record={
-                                      'question': 'worst_ratio',
-                                      'kind': 'bound',
-                                      'lower': {
-                                          'predicate': 'RaisesLowerBound',
-                                          'type': 'Nat',
-                                          'baseline': fake_repo.BASELINE
-                                      }
-                                  })
+        fake_repo.write_challenge(
+            self.root,
+            record={
+                'question': 'worst_ratio',
+                'kind': 'bound',
+                'lower': {
+                    'predicate': 'RaisesLowerBound',
+                    'type': 'Nat',
+                    'baseline': fake_repo.BASELINE
+                },
+                'calibration': fake_repo.calibration_record()
+            })
         seal.unseal(self.root, 'toy@worst_ratio')
         seal.seal(self.root,
                   'toy@worst_ratio',
                   fake_repo.review(self.root, 'toy@worst_ratio').run_id,
-                  runner=fake_repo.lean_ok)
+                  runner=fake_repo.lean_from_proved_file)
         for value in ('1/2', '-1'):
             with self.subTest(value=value):
                 with self.assertRaisesRegex(domains.DomainError, 'Nat'):

@@ -154,7 +154,7 @@ and not sealed.
 
 `<question>` is the question's id in `questions.json`, and `<Question>` its
 `UpperCamelCase` form. `python -m loopgt new-challenge <name> <question>`
-writes both, for an open question, with `--kind conjecture` for a
+writes the first three, for an open question, with `--kind conjecture` for a
 conjecture and `--type Int` or `--type Nat` for a bound whose values are not
 rational.
 
@@ -270,7 +270,7 @@ The kinds:
 `seal` refuses a challenge without the kinds it needs, and audits every
 target of its calibration before it seals: the seal records each theorem
 with its axioms (`docs/review_modes.md`, "What `seal` requires"). A
-challenge sealed before calibrations existed keeps its two files and its
+challenge sealed before calibrations existed keeps its files and its
 level, but is not calibrated: no Solver of the owner's pipelines starts on
 it, and no solution of it is sealed, until it is sealed again with a
 calibration. The audit checks the calibration's theorems with the other
