@@ -1,6 +1,7 @@
 module
 
 public import LoopGT.Domains.PollutionShapley.Statements
+public import LoopGT.Domains.PollutionShapley.Lemmas.Interior
 
 /-!
 # Domain `pollution_shapley`: proofs
@@ -12,6 +13,8 @@ Helper lemmas go here or in `Lemmas/*.lean`.
 @[expose] public section
 
 namespace LoopGT.PollutionShapley
+
+open Game
 
 /-- A game with three players, `ρ = δ = γ = π = 1`, `ē_i = 10` and `S^0 = 0`. It is valid,
 and its emissions are interior: `n π / (γ (ρ + δ)) = 3 / 2 ≤ 10`. -/
@@ -42,7 +45,28 @@ theorem familyNonempty : Stmt_nonempty :=
   ⟨exampleGame, exampleGame_valid, trivial⟩
 
 theorem grandCoalition : Stmt_grandCoalition := by
-  sorry
+  refine ⟨⟨exampleGame, exampleGame_valid, exampleGame_interior⟩,
+    fun (G : Game) hG hI S t _ _ => ?_⟩
+  have hbest : ∀ eN : Fin G.numPlayers → ℝ, G.bestEmissions Finset.univ eN =
+      fun i => G.maxEmission i - (G.numPlayers : ℝ) * G.damageCoeff /
+        (G.costCoeff * (G.discountRate + G.absorptionRate)) := by
+    intro eN
+    funext i
+    simp only [bestEmissions, Finset.mem_univ, ite_true, Finset.card_univ, Fintype.card_fin]
+    rw [optEmission_interior hG hI le_rfl, margDamage_div]
+  refine ⟨?_, fun eN => ?_⟩
+  · rw [← hbest 0]
+    obtain ⟨hfix, hopt⟩ := isCoalitionOptimal_best hG Finset.univ (eN := 0)
+      (fun j hj => absurd (Finset.mem_univ j) hj) S t
+    exact ⟨hfix.1, fun e' he' => hopt e' ⟨he', fun j hj => absurd (Finset.mem_univ j) hj⟩⟩
+  · rw [coalitionValue_eq hG Finset.univ (fun j hj => absurd (Finset.mem_univ j) hj), hbest]
+    simp only [flowCost, emissionCost, sub_sub_cancel_left, Finset.card_univ, Fintype.card_fin,
+      Finset.sum_sub_distrib]
+    simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, margDamage]
+    have := hG.costCoeff_pos; have := hG.discountRate_pos; have := hG.absorptionRate_pos
+    have : G.discountRate + G.absorptionRate ≠ 0 := by linarith
+    field_simp
+    ring
 
 theorem cooperativeStock : Stmt_cooperativeStock := by
   sorry

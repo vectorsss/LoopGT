@@ -27,3 +27,44 @@ Notation: `ρ = discountRate`, `δ = absorptionRate`, `γ = costCoeff`,
     of the calibration targets.
 *   **Hypotheses found unused.** None (the condition of the `Witness` is
     `True`).
+
+## `grandCoalition` (calibration)
+
+`Stmt_grandCoalition` restates [PZ03], (6) and (7): under
+`InteriorEmissions`, in every subgame `Γ(S, t)` with `S, t ≥ 0`, the constant
+emissions `e_i^I = ē_i - n π / (γ (ρ + δ))` are optimal for the grand
+coalition, and its minimal cost is
+`F(I, S, t) = n π / (ρ (ρ + δ)) · (Σ ē - n² π / (2 γ (ρ + δ)) + ρ S)`.
+
+*   **Proof idea.** Exchanging the order of integration (Fubini) turns the
+    discounted damage into
+    `∫_t^∞ e^{-ρ(τ-t)} π S(τ) dτ = π S / (ρ + δ) + π / (ρ + δ) ∫_t^∞ e^{-ρ(τ-t)} Σ_j e_j(τ) dτ`.
+    So the cost of a coalition `K` of `k` players is
+    `∫_t^∞ e^{-ρ(τ-t)} [Σ_{i ∈ K} C_i(e_i(τ)) + a_k Σ_j e_j(τ)] dτ + a_k S`,
+    where `a_k = k π / (ρ + δ)`, and it is minimised instant by instant. On
+    `[0, ē_i]`, `C_i(x) + a x` is least at `x̂ = max 0 (ē_i - a / γ)`, and
+    `C_i(x) + a x ≥ C_i(x̂) + a x̂ + γ/2 (x - x̂)²` for `x ≥ 0`. The constant
+    profile `x̂` therefore attains the infimum, and the value follows by
+    integrating constants. Under `InteriorEmissions`, `x̂ = ē_i - a_n / γ`,
+    which is (7).
+*   **Helper lemmas.** In `Lemmas/Integral.lean`:
+    `integrableOn_exp_decay` and `integral_exp_decay`
+    (`∫_t^∞ e^{-c(τ-t)} dτ = 1/c`), `integrableOn_exp_decay_mul` (a bounded
+    measurable function times `e^{-c(τ-t)}` is integrable on `(t, ∞)`), and
+    `integral_exp_mul_convolution`, the exchange of the order of integration,
+    proved with `MeasureTheory.integral_integral_swap` on
+    `(t, ∞) × (t, ∞)`. Integrability on the product comes from the bound
+    `e^{-ρ(τ-t)} ≤ e^{-ρ(τ-t)/2} e^{-ρ(s-t)/2}` for `s ≤ τ`. In
+    `Lemmas/Cost.lean`: `margDamage` (`a_k`), `flowCost`, `optEmission`
+    (`x̂`) and `bestEmissions` (`x̂` inside `K`, `eN` outside);
+    `coalitionCost_eq` (the cost formula for a profile of bounded measurable
+    paths), `coalitionCost_const` (for constant emissions,
+    `flowCost K c / ρ + a_k S`), `emissionCost_add_ge` (the pointwise
+    inequality), and `flowCost_ge` (the same summed over `K`). In
+    `Lemmas/Value.lean`: `coalitionCost_best_le`, `isCoalitionOptimal_best`
+    and `coalitionValue_eq` (`F(K, S, t) = flowCost K x̂ / ρ + a_k S`, through
+    `IsLeast.csInf_eq`). In `Lemmas/Interior.lean`: `margDamage_div` and
+    `optEmission_interior` (`x̂ = ē_i - a_k / γ` for `k ≤ n`).
+*   **Hypotheses found unused.** `0 ≤ S` and `0 ≤ t`: (6) and (7) hold in
+    every subgame. The fields `numPlayers_pos` and `initialStock_nonneg` of
+    `Game.Valid`. The value does not depend on `eN`, as the statement says.
