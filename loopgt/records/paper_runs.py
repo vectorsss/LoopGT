@@ -68,7 +68,11 @@ KEYS = ('schema', 'domain', 'branch', 'source', 'options', 'recorded', 'stages',
 # What the paper's last run was asked: not how it delivered, which changes
 # nothing of the paper.
 OPTION_KEYS = ('until', 'candidates', 'challenges', 'allow_open_calibration',
-               'checkers', 'max_rounds', 'bot')
+               'checkers', 'max_rounds', 'bot', 'auto_solve', 'solvers',
+               'solve_rounds')
+# The options that auto-paper took later: a record from before has none of
+# them.
+_LATER_OPTION_KEYS = ('auto_solve', 'solvers', 'solve_rounds')
 _SOURCE_KEYS = ('name', 'sha256', 'description')
 _STAGE_KEYS = ('line', 'merged', 'runs')
 _CANDIDATE_KEYS = ('run_id', 'branch', 'merged', 'no_claim', 'why', 'claims')
@@ -129,6 +133,14 @@ def _shape(value: Any, keys: tuple[str, ...], where: str) -> list[str]:
     if not isinstance(value, dict) or set(value) != set(keys):
         return [f'{where} must be an object with exactly the keys {list(keys)}']
     return []
+
+
+def _option_problems(options: Any) -> list[str]:
+    """The options take every key, or every key but the later ones."""
+    earlier = tuple(key for key in OPTION_KEYS if key not in _LATER_OPTION_KEYS)
+    if isinstance(options, dict) and set(options) == set(earlier):
+        return []
+    return _shape(options, OPTION_KEYS, 'options')
 
 
 def _strings(value: Any) -> bool:
@@ -235,7 +247,7 @@ def problems(record: Any, found: str = '') -> list[str]:
             _TIME.fullmatch(record['recorded'])):
         wrong.append('recorded must be a time in ISO 8601')
     wrong += _source_problems(record['source'])
-    wrong += _shape(record['options'], OPTION_KEYS, 'options')
+    wrong += _option_problems(record['options'])
     wrong += _stage_problems(record)
     calibration = record['calibration']
     if (_shape(calibration, ('proved',), 'calibration') or

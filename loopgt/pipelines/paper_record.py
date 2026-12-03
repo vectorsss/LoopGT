@@ -51,6 +51,10 @@ Gate = Callable[[pathlib.Path, str, str, str, Sequence[str]], list[str]]
 _LINE = re.compile(rf'^{re.escape(TRAILER)}[ \t]*:', re.I | re.M)
 
 
+class Stop(Exception):
+    """The paper stops here; the message says why (``paper``)."""
+
+
 @dataclasses.dataclass
 class State:
     """What the command remembers between runs (module docstring).
@@ -73,6 +77,13 @@ class State:
         pushed: The commit of the paper's branch that was pushed last.
         pull_request: The URL of the pull request.
         runs: The agent runs of each stage, by its line.
+        solved: Each challenge that ``--auto-solve`` worked on:
+            ``question``, ``attempts`` (how many), ``crossing`` (why its
+            sides cannot both hold, or ''), ``obstacles`` (the last obstacle
+            of each direction with no verified attempt), ``pending`` (the
+            best attempts not delivered yet) and ``solutions`` (each
+            delivered one: ``claim``, ``side``, ``value``, ``sealed``,
+            ``why``).
     """
     branch: str
     domain: str
@@ -85,6 +96,7 @@ class State:
     pushed: str | None = None
     pull_request: str | None = None
     runs: dict[str, list[str]] = dataclasses.field(default_factory=dict)
+    solved: list[dict] = dataclasses.field(default_factory=list)
 
 
 def state_path(root: pathlib.Path, branch: str) -> pathlib.Path:
@@ -130,6 +142,57 @@ def save_state(root: pathlib.Path, state: State) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(dataclasses.asdict(state), indent=2) + '\n',
                     encoding='utf-8')
+
+
+def enter(repository: delivery.Repository, root: pathlib.Path,
+          domain: str) -> State:
+    """Finds or opens the paper's branch (``paper``, module docstring).
+
+    Raises:
+        PipelineError: If HEAD is somewhere a paper cannot start or go on.
+    """
+    current = repository.branch()
+    if current == delivery.DEFAULT_BRANCH:
+        if not repository.is_clean():
+            raise delivery.DeliveryError(
+                'the work tree has uncommitted changes; commit or stash them '
+                'first')
+        open_papers = repository.git(
+            'branch', '--list', '--no-merged', delivery.DEFAULT_BRANCH,
+            '--format=%(refname:short)',
+            f'{delivery.PAPER_PREFIX}{delivery.slug(domain)}-*').split()
+        if open_papers:
+            raise pipeline.PipelineError(
+                f'the paper of {domain} on {open_papers[0]} is not merged: '
+                f'switch to it to go on (git switch {open_papers[0]}), or '
+                'delete it to start again')
+        branch = repository.free_name(f'{delivery.PAPER_PREFIX}'
+                                      f'{delivery.slug(domain)}-'
+                                      f'{delivery.stamp()}')
+        repository.git('switch', '-q', '-c', branch)
+        state = State(branch, domain)
+        save_state(root, state)
+        return state
+    if current.startswith(delivery.PAPER_PREFIX):
+        if not repository.is_clean():
+            raise delivery.DeliveryError(
+                'the work tree has uncommitted changes; commit or stash them '
+                'first')
+        return load_state(root, current, domain)
+    home = repository.home(current)
+    if not home.startswith(delivery.PAPER_PREFIX):
+        raise pipeline.PipelineError(
+            f'HEAD is on "{current or "a detached commit"}". auto-paper '
+            f'starts on {delivery.DEFAULT_BRANCH}, goes on on a '
+            f'{delivery.PAPER_PREFIX} branch, and continues a stage on its own '
+            'branch')
+    state = load_state(root, home, domain)
+    found = state.in_progress or {}
+    if found.get('branch') != current:
+        raise pipeline.PipelineError(
+            f'HEAD is on {current}, a branch of the paper {home} on which no '
+            f'stage is in progress; switch to {home}')
+    return state
 
 
 def stage_lines(message: str) -> list[str]:
@@ -329,6 +392,27 @@ def _candidate_lines(root: pathlib.Path, entry: dict) -> list[str]:
                   for line in entry['negative_example'].splitlines()), '',
                 '    </details>'
             ]
+    return lines
+
+
+def _solved_lines(entry: dict) -> list[str]:
+    """The lines of one challenge that ``--auto-solve`` worked on."""
+    question = entry['question']
+    lines = [
+        f'*   Solution `{found["claim"]}` of `{question}`: the '
+        f'{found["side"]}' + (f' {found["value"]}' if found['value'] else '') +
+        (', sealed, status `verified`' if found['sealed'] else
+         f', merged but not sealed: {found.get("why") or "-"}') + '.'
+        for found in entry['solutions']
+    ]
+    if entry['crossing']:
+        lines.append(f'*   `{question}`: {entry["crossing"]}.')
+    lines += [
+        f'*   `{question}`, {side}: no verified solution in '
+        f'{entry["attempts"]} attempt(s) on the challenge; the last obstacle: '
+        f'{obstacle or "not said"}.'
+        for side, obstacle in sorted(entry['obstacles'].items())
+    ]
     return lines
 
 
@@ -638,6 +722,7 @@ def report(root: pathlib.Path,
         line for entry in state.candidates
         for line in _candidate_lines(root, entry)
     ] or ['No research candidate yet.']
+    lines += [line for entry in state.solved for line in _solved_lines(entry)]
     lines += ['', '## What the machines checked', '']
     lines += [
         f'*   `{TRAILER}: {line}`'

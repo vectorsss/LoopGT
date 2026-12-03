@@ -42,7 +42,7 @@ BOT = github_app.AppConfig(app_id=42,
                            bot_user_id=99)
 
 _ROLES = ('modeler', 'setup_reviewer', 'reviewer', 'prover', 'researcher',
-          'explorer')
+          'explorer', 'solver')
 _LEAN_BASE = 'lean/LoopGT/Domains'
 
 

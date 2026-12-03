@@ -25,6 +25,7 @@ from loopgt.pipelines import revision
 from loopgt.pipelines import seal_claim
 from loopgt.pipelines import seal_solutions
 from loopgt.pipelines import setup
+from loopgt.pipelines import solve
 from loopgt.pipelines import stall
 from loopgt.pipelines import survey
 from loopgt.records import unit_runs
@@ -82,6 +83,9 @@ def _cmd_auto_paper(args: argparse.Namespace, root: pathlib.Path) -> int:
                            allow_open_calibration=args.allow_open_calibration,
                            checkers=args.checkers,
                            max_rounds=args.max_rounds,
+                           auto_solve=args.auto_solve,
+                           solvers=args.solvers,
+                           solve_rounds=args.solve_rounds,
                            skip_build=args.skip_build,
                            permission=common.permission_flag(args),
                            allow_unlocked=args.allow_unlocked,
@@ -158,6 +162,23 @@ def _add_paper_command(commands) -> None:
                               default=setup.DEFAULT_MAX_ROUNDS,
                               help='round limit of the Setup and of each '
                               'challenge')
+    paper_parser.add_argument(
+        '--auto-solve',
+        action='store_true',
+        help='run Solvers in parallel on each sealed challenge, and merge and '
+        'seal the best verified solution of each direction')
+    paper_parser.add_argument(
+        '--solvers',
+        type=int,
+        default=solve.DEFAULT_SOLVERS,
+        help='with --auto-solve, how many Solvers run at once, each in a work '
+        f'tree of its own (default: {solve.DEFAULT_SOLVERS})')
+    paper_parser.add_argument(
+        '--solve-rounds',
+        type=int,
+        default=solve.DEFAULT_ROUNDS,
+        help='with --auto-solve, how many rounds of Solvers each challenge '
+        f'gets (default: {solve.DEFAULT_ROUNDS})')
     paper_parser.add_argument('--skip-build', action='store_true')
     common.add_start_flags(
         paper_parser, 'the agents',

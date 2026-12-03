@@ -80,3 +80,27 @@ Rules:
     background command is still running; wait for it in the foreground.
     The run can end with your turn, and what is still running may be
     stopped with it.
+
+When a pipeline started you (`auto-paper --auto-solve`):
+
+*   Your task names one direction: `lower`, `upper`, `proof` or
+    `refutation`. Work in it alone, and give no reduction.
+*   You are in a work tree of your own, on an `agent/` branch. Commit your
+    solution there; do not push and open no pull request. The scheduler
+    that started you checks it itself, and delivers it if it is the best of
+    its direction.
+*   The task names the best value of each direction so far, and the method
+    and the obstacle of each earlier attempt in yours. Beat that value;
+    do not repeat a method that met its obstacle unless you know how to get
+    past it. A branch that the task names holds a proof you may read with
+    `git show <branch>:<path>`.
+*   End your last message with three lines, each on its own:
+
+    ```
+    ATTEMPT: proved <value> | failed
+    METHOD: <how you went about it, in one sentence>
+    OBSTACLE: <what stopped you, or what the next attempt should try; none if proved>
+    ```
+
+    The scheduler gives them to the next Solver in your direction. It does
+    not believe them: it audits your commit itself.

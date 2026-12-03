@@ -29,14 +29,16 @@ makes:
     seals it, one ``seal/`` branch and one stage per question. A challenge
     that is not sealed in its rounds stays on its branch, and the paper
     goes on.
-5.  ``research``: ``auto-research`` takes one candidate at a time to a final
+5.  ``solve``, with ``auto_solve`` only: Solvers on each sealed challenge,
+    whose best solutions are merged and sealed (``paper_solve``).
+6.  ``research``: ``auto-research`` takes one candidate at a time to a final
     verdict, round by round on its ``agent/`` branch. An approved claim
     graded ``SUBSTANTIVE`` or ``INCREMENTAL`` is merged, and ``seal-claim``
     seals it at once in a ``seal`` stage, so that the next candidate can
     build on it. A claim graded ``KNOWN`` or ``rejected`` stays on its
     branch, as does a round with no claim (the owner's policy,
     ``docs/review_modes.md``); the next Researcher is told about them.
-6.  ``index``: the record of the paper, ``domains/<d>/paper_runs/``
+7.  ``index``: the record of the paper, ``domains/<d>/paper_runs/``
     (``loopgt.records.paper_runs``), is written, and the index of the
     results regenerated, if either differs, on a ``seal/`` branch. The
     record keeps what the pull request's description says and the
@@ -98,17 +100,20 @@ from loopgt.core import freeze
 from loopgt.core import lean_audit
 from loopgt.core import paths
 from loopgt.core import seal
+from loopgt.core import solutions
 from loopgt.launcher import runner
 from loopgt.pipelines import calibration
 from loopgt.pipelines import challenge
 from loopgt.pipelines import claim_review
 from loopgt.pipelines import delivery
 from loopgt.pipelines import paper_record
+from loopgt.pipelines import paper_solve
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import redelivery
 from loopgt.pipelines import research
 from loopgt.pipelines import research_outcome
 from loopgt.pipelines import seal_claim
+from loopgt.pipelines import seal_solutions
 from loopgt.pipelines import setup
 from loopgt.pipelines import stall
 from loopgt.pipelines import survey
@@ -120,9 +125,10 @@ SETUP = 'setup'
 CALIBRATE = 'calibrate'
 SURVEY = 'survey'
 CHALLENGES = 'challenges'
+SOLVE = paper_solve.SOLVE
 RESEARCH = 'research'
 # What ``until`` may name, in the order the stages run.
-UNTIL = (SETUP, CALIBRATE, SURVEY, CHALLENGES, RESEARCH)
+UNTIL = (SETUP, CALIBRATE, SURVEY, CHALLENGES, SOLVE, RESEARCH)
 _FAILING = frozenset({
     lean_audit.FORBIDDEN_AXIOMS,
     lean_audit.STATEMENT_MISMATCH,
@@ -147,6 +153,9 @@ class PaperOptions:
         allow_open_calibration: Go on when a calibration target stays open.
         checkers: Ask the Modeler for certificate checkers and fixtures.
         max_rounds: The round limit of the Setup and of each challenge.
+        auto_solve: Run Solvers on the sealed challenges (stage 5).
+        solvers: How many Solvers run at once, at most.
+        solve_rounds: How many rounds of Solvers each challenge gets.
         skip_build: Seal without requiring the Lean modules to build.
         permission: Permission level of every agent, or None for the
             environment's.
@@ -161,6 +170,9 @@ class PaperOptions:
     allow_open_calibration: bool = False
     checkers: bool = False
     max_rounds: int = setup.DEFAULT_MAX_ROUNDS
+    auto_solve: bool = False
+    solvers: int = paper_solve.DEFAULT_SOLVERS
+    solve_rounds: int = paper_solve.DEFAULT_ROUNDS
     skip_build: bool = False
     permission: str | None = None
     allow_unlocked: bool = False
@@ -193,8 +205,8 @@ class PaperOutcome:
     merge_command: str | None = None
 
 
-class _Stop(Exception):
-    """The paper stops here; the message says why."""
+# The paper stops here; the message says why.
+_Stop = paper_record.Stop
 
 
 @dataclasses.dataclass
@@ -211,6 +223,8 @@ class _Paper:
     log: pipeline.Log
     repository: delivery.Repository
     state: paper_record.State
+    runner_factory: seal_solutions.RunnerFactory = (
+        seal_solutions.subprocess_runner)
     merged: list[str] = dataclasses.field(default_factory=list)
     voided: bool = False
 
@@ -681,9 +695,12 @@ def _research_stage(paper: _Paper) -> None:
     name = paper.domain
     line = f'{RESEARCH} {name}'
     found = paper.state.in_progress or {}
-    if str(found.get('stage', '')).startswith(f'seal {name}:'):
+    stage = str(found.get('stage', ''))
+    if (stage.startswith(f'seal {name}:') and
+            solutions.find(paper.root,
+                           stage.split(':', 1)[1]) is None):
         # A claim was merged, and its seal stopped halfway.
-        _seal_merged(paper, found['stage'].split(':', 1)[1])
+        _seal_merged(paper, stage.split(':', 1)[1])
     while len(paper.state.candidates) < paper.options.candidates:
         found = paper.state.in_progress
         if found and found.get('stage') != line:
@@ -804,6 +821,7 @@ def _final_audit(paper: _Paper) -> tuple[dict[str, str], list[str]]:
                 if target.unit == f'{paper.domain}:{claim}' and
                 statuses.get(target.theorem) != lean_audit.PROVED
             ]
+    problems += paper_solve.audit_problems(paper, statuses)
     return statuses, problems
 
 
@@ -828,57 +846,6 @@ def _finish(paper: _Paper) -> list[str]:
     return problems
 
 
-def _enter(repository: delivery.Repository, root: pathlib.Path,
-           domain: str) -> paper_record.State:
-    """Finds or opens the paper's branch (module docstring).
-
-    Raises:
-        PipelineError: If HEAD is somewhere a paper cannot start or go on.
-    """
-    current = repository.branch()
-    if current == delivery.DEFAULT_BRANCH:
-        if not repository.is_clean():
-            raise delivery.DeliveryError(
-                'the work tree has uncommitted changes; commit or stash them '
-                'first')
-        open_papers = repository.git(
-            'branch', '--list', '--no-merged', delivery.DEFAULT_BRANCH,
-            '--format=%(refname:short)',
-            f'{delivery.PAPER_PREFIX}{delivery.slug(domain)}-*').split()
-        if open_papers:
-            raise pipeline.PipelineError(
-                f'the paper of {domain} on {open_papers[0]} is not merged: '
-                f'switch to it to go on (git switch {open_papers[0]}), or '
-                'delete it to start again')
-        branch = repository.free_name(f'{delivery.PAPER_PREFIX}'
-                                      f'{delivery.slug(domain)}-'
-                                      f'{delivery.stamp()}')
-        repository.git('switch', '-q', '-c', branch)
-        state = paper_record.State(branch, domain)
-        paper_record.save_state(root, state)
-        return state
-    if current.startswith(delivery.PAPER_PREFIX):
-        if not repository.is_clean():
-            raise delivery.DeliveryError(
-                'the work tree has uncommitted changes; commit or stash them '
-                'first')
-        return paper_record.load_state(root, current, domain)
-    home = repository.home(current)
-    if not home.startswith(delivery.PAPER_PREFIX):
-        raise pipeline.PipelineError(
-            f'HEAD is on "{current or "a detached commit"}". auto-paper '
-            f'starts on {delivery.DEFAULT_BRANCH}, goes on on a '
-            f'{delivery.PAPER_PREFIX} branch, and continues a stage on its own '
-            'branch')
-    state = paper_record.load_state(root, home, domain)
-    found = state.in_progress or {}
-    if found.get('branch') != current:
-        raise pipeline.PipelineError(
-            f'HEAD is on {current}, a branch of the paper {home} on which no '
-            f'stage is in progress; switch to {home}')
-    return state
-
-
 def merge_command(url: str, head: str) -> str:
     """Returns the command that merges a pull request at a commit."""
     number = url.rstrip('/').rsplit('/', 1)[-1]
@@ -886,15 +853,19 @@ def merge_command(url: str, head: str) -> str:
             f'{head}')
 
 
-def auto_paper(root: pathlib.Path,
-               domain: str,
-               options: PaperOptions = PaperOptions(),
-               environ: Mapping[str, str] | None = None,
-               executor: runner.Executor = runner.run_subprocess,
-               build_runner: lean_audit.Runner = lean_audit.run_subprocess,
-               git_runner: delivery.Runner = delivery.run_subprocess,
-               gate: paper_record.Gate | None = paper_record.run_gate,
-               log: pipeline.Log = pipeline.log_to_stderr) -> PaperOutcome:
+def auto_paper(
+    root: pathlib.Path,
+    domain: str,
+    options: PaperOptions = PaperOptions(),
+    environ: Mapping[str, str] | None = None,
+    executor: runner.Executor = runner.run_subprocess,
+    build_runner: lean_audit.Runner = lean_audit.run_subprocess,
+    git_runner: delivery.Runner = delivery.run_subprocess,
+    gate: paper_record.Gate | None = paper_record.run_gate,
+    log: pipeline.Log = pipeline.log_to_stderr,
+    runner_factory: seal_solutions.RunnerFactory = (
+        seal_solutions.subprocess_runner)
+) -> PaperOutcome:
     """Takes a domain from its source to its results on one branch.
 
     Args:
@@ -909,6 +880,8 @@ def auto_paper(root: pathlib.Path,
         gate: Runs checks of the gate on the paper's branch, or None to run
             none.
         log: Receives progress lines.
+        runner_factory: Returns the runner of Lean of an audit without
+            credentials (``seal_solutions``); tests replace it.
 
     Returns:
         The outcome. A paper that stopped is not complete, and running the
@@ -926,7 +899,7 @@ def auto_paper(root: pathlib.Path,
     repository = delivery.Repository(root, git_runner)
     paper = _Paper(root, domain, options, environ, executor, build_runner,
                    git_runner, gate, log, repository,
-                   _enter(repository, root, domain))
+                   paper_record.enter(repository, root, domain), runner_factory)
     if options.source:
         paper.state.source = options.source
         paper.save()
@@ -956,6 +929,9 @@ def _check_options(domain: str, options: PaperOptions) -> None:
                                   options.challenges < 0):
         raise pipeline.PipelineError(
             'candidates and challenges are numbers from 0')
+    if options.solvers < 1 or options.solve_rounds < 0:
+        raise pipeline.PipelineError(
+            'solvers is a number from 1, and solve rounds a number from 0')
     if not delivery.at_least(options.deliver, delivery.COMMIT):
         raise pipeline.PipelineError(
             'a paper commits every stage: deliver is commit, push or pr')
@@ -965,7 +941,7 @@ def _run(paper: _Paper) -> str:
     """Runs the stages asked for, then the end. Returns why it stopped, or
     ''."""
     stages = (_setup_stage, _calibrate_stage, _survey_stage, _challenge_stage,
-              _research_stage)
+              paper_solve.solve_stage, _research_stage)
     try:
         for stage, name in zip(stages, UNTIL):
             stage(paper)

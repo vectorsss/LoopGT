@@ -37,7 +37,7 @@ class SealSolutionsTest(fake_repo.TestCase):
         self.environments.append(dict(env))
         return fake_repo.lean_from_proved_file
 
-    def _seal(self, deliver: str = delivery.NONE):
+    def _seal(self, deliver: str = delivery.NONE, claims=None):
         return seal_solutions.seal_solutions(self.root,
                                              deliver,
                                              runner_factory=self._runner,
@@ -47,10 +47,19 @@ class SealSolutionsTest(fake_repo.TestCase):
                                                  'HOME': '/home/someone',
                                                  'GH_TOKEN': 'secret'
                                              },
-                                             log=lambda message: None)
+                                             log=lambda message: None,
+                                             claims=claims)
 
     def _status(self) -> str:
         return json.loads((self.root / _RECORD).read_text())['status']
+
+    def test_only_the_solutions_named_are_sealed(self):
+        self._commit()
+        outcome = self._seal(claims=['toy:another_solution'])
+        self.assertEqual(outcome.sealed, ())
+        self.assertEqual(seal.level(self.root, _UNIT), seal.DRAFT)
+        outcome = self._seal(claims=[_UNIT])
+        self.assertEqual(outcome.sealed, (_UNIT,))
 
     def test_a_proved_solution_is_sealed_and_verified(self):
         self._commit()
