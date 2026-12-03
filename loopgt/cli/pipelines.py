@@ -83,6 +83,7 @@ def _cmd_auto_paper(args: argparse.Namespace, root: pathlib.Path) -> int:
                            allow_open_calibration=args.allow_open_calibration,
                            checkers=args.checkers,
                            max_rounds=args.max_rounds,
+                           survey=args.survey,
                            auto_solve=args.auto_solve,
                            solvers=args.solvers,
                            solve_rounds=args.solve_rounds,
@@ -147,8 +148,8 @@ def _add_paper_command(commands) -> None:
         '--challenges',
         type=_challenges,
         default=None,
-        help='how many open questions get a sealed challenge: a number, or '
-        'all (default: all)')
+        help='how many open questions get a sealed challenge, the first in '
+        'the order of frontier.md: a number, or all (default: all)')
     paper_parser.add_argument(
         '--allow-open-calibration',
         action='store_true',
@@ -162,6 +163,12 @@ def _add_paper_command(commands) -> None:
                               default=setup.DEFAULT_MAX_ROUNDS,
                               help='round limit of the Setup and of each '
                               'challenge')
+    paper_parser.add_argument(
+        '--survey',
+        action='store_true',
+        help='survey the open questions again, although the domain has them, '
+        'unless this paper merged a survey after its last research or solve '
+        'stage (default: only a domain without frontier.md is surveyed)')
     paper_parser.add_argument(
         '--auto-solve',
         action='store_true',

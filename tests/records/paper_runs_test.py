@@ -80,6 +80,20 @@ class ProblemsTest(unittest.TestCase):
         self.assertTrue(paper_runs.is_record(_PATH))
         self.assertFalse(paper_runs.is_record('domains/toy/runs.json'))
 
+    def test_a_record_from_before_later_options(self):
+        # Before --survey, and before --auto-solve and --survey.
+        for gone in (('survey',), ('auto_solve', 'solvers', 'solve_rounds',
+                                   'survey')):
+            with self.subTest(gone=gone):
+                found = record()
+                for key in gone:
+                    del found['options'][key]
+                self.assertEqual(paper_runs.problems(found, _PATH), [])
+        # A later option without the earlier ones is no record's.
+        found = record()
+        del found['options']['auto_solve']
+        self.assertTrue(paper_runs.problems(found, _PATH))
+
     def test_records_out_of_form(self):
         cases = (
             (lambda r: r.pop('aside'), 'exactly the keys'),

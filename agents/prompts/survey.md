@@ -7,7 +7,8 @@ a branch of its own, and only a survey writes that file.
 
 The Researcher of a later round chooses its question from the file. Nobody
 reviews it, so write only what you can point to: a bound without a source is
-worse than no bound.
+worse than no bound. A question needs no known bound: say that none is known,
+and how you searched.
 
 ## 1. Read
 
@@ -26,10 +27,33 @@ worse than no bound.
 
 ## 2. Search the literature
 
-Search for the open questions on this model, and for the strongest known
-result on each, in the source's follow-ups and under other names. Open
-questions come from papers that pose them, from a gap between the best known
-bounds, and from the reviews and notes above.
+Search for the open questions on this model and on its near variants, and
+for the strongest known result on each. Look in each of these places, also
+under other names for the model:
+
+*   the source itself: its conclusion, its remarks, and the cases that its
+    theorems leave out, such as a condition that they assume;
+*   the papers that cite the source, and their follow-ups;
+*   the papers that the source cites for its own open questions, and the
+    surveys of the area.
+
+A near variant changes the model along one of these axes:
+
+*   the solution concept, or the rule that allocates the payoffs or costs;
+*   the quantity studied, or the measure of efficiency;
+*   the class of games: the number of players, players that differ, the
+    range of the parameters, the structure of the strategies;
+*   what the players know, or what their strategies may depend on;
+*   time: the horizon, the order of the moves, repetition.
+
+Open questions come from papers that pose them, from a gap between the best
+known bounds, from a variant that a paper studies without settling it, from
+a natural variant that no paper studies, and from the reviews and notes
+above. Consider each axis. A variant that no paper studies is open if it
+stays next to a known result: give that result, for the nearest case, under
+its bounds. A variant that a standard argument settles, or that only
+restates a known result, is not open: leave it out, and say why in your
+notes.
 
 Getting the text of a source is as in `agents/prompts/research_loop.md`,
 step 1: try open versions first, then `notes/sources/`. Do not wait for a
@@ -99,8 +123,15 @@ Written by agents, not reviewed.
     "Our claims" and not under the bounds.
 *   "Proposals" is a list for the owner. Only the owner decides whether a
     model or a definition is added, in a Setup of its own.
-*   The wording is neutral. Do not rank the questions and do not say which
-    one to pick.
+*   Order the questions by how much an answer would matter, the most
+    first. Weigh its importance: papers ask it, its answer would close a
+    known gap or bear on results that others use, and it would change what
+    is known about the model, not only a constant. Weigh its novelty: no
+    answer is known, and no standard argument gives one. The Researcher
+    reads the file in this order, and when the number of challenges is
+    limited (`auto-paper --challenges`), the first questions get theirs.
+*   Keep each entry neutral: the order says what you think matters, the
+    entry says only what is known.
 
 ## 4. Retire what you dropped
 
@@ -127,3 +158,9 @@ working notes in `notes/`, which is not committed. Leave nothing else changed
 in the work tree: the pipeline does not deliver a survey that changes any
 other file. It then pushes the branch and opens the pull request; do neither
 yourself.
+
+End your last message with how far the search went, which the record of your
+run keeps: for each place of step 2, what you searched and read; for each
+axis, the variants you considered and what became of each (listed, known,
+settled by a standard argument, or left out, and why); and for each question
+listed, in one line, why it stands where it does in the order.

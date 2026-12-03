@@ -50,6 +50,9 @@ claim needs. In an interactive session you do step 4 yourself.
 If the domain has a `frontier.md`, start from it: the questions it lists, the
 bounds and their citations. They are leads, not baselines. Check a bound you
 rely on in the source it cites, and search for anything newer than the file.
+The file lists the questions in the order of how much an answer would matter,
+as its survey judged it; nobody reviewed that order, so weigh it with your
+own judgement.
 
 Search for the source's follow-ups and for the strongest known result on the
 question you target. Write `notes/literature_<topic>.md` with exact

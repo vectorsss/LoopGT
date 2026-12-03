@@ -14,6 +14,7 @@ import pathlib
 import shutil
 import subprocess
 import tempfile
+import types
 import unittest
 from unittest import mock
 
@@ -25,6 +26,7 @@ from loopgt.pipelines import paper
 from loopgt.pipelines import paper_record
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import redelivery
+from loopgt.records import frontier
 from loopgt.records import ledger
 from loopgt.records import paper_runs
 from ci.gate import maintainers
@@ -249,6 +251,100 @@ class WholePaperTest(PaperTestCase):
         # The next run goes on from there.
         outcome = self.run_paper(until=paper.SURVEY)
         self.assertIn('survey toy', outcome.merged)
+
+
+def _survey_again(argv, cwd, env, stdin):
+    """Plays a later survey: it finds a second source for a bound."""
+    del argv, env, stdin  # Unused.
+    path = cwd / frontier.path('toy')
+    path.write_text(path.read_text().replace(
+        'Theorem 1.', 'Theorem 1, and by B. Jones (2012), Theorem 3.'))
+    fake_repo.git(cwd, 'commit', '-q', '-a', '-m', 'Survey toy again')
+    return 0
+
+
+class SurveyAgainTest(PaperTestCase):
+    """``--survey`` on a domain that has its open questions."""
+
+    def surveys(self, branch):
+        """Counts the surveys merged into a paper's branch."""
+        return self.stages(branch).count('survey toy')
+
+    def test_a_survey_after_the_research_and_not_twice(self):
+        first = self.run_paper()
+        self.assertTrue(first.complete, first.stopped)
+        self.agents.surveyor = _survey_again
+        again = self.run_paper(source=None, survey=True)
+        self.assertTrue(again.complete, again.stopped)
+        self.assertIn('survey toy', again.merged)
+        self.assertEqual(self.surveys(again.branch), 2)
+        self.assertIn('B. Jones (2012)',
+                      (self.root / frontier.path('toy')).read_text())
+        record = self.paper_record(again.branch)
+        self.assertTrue(record['options']['survey'])
+        (stage,) = [s for s in record['stages'] if s['line'] == 'survey toy']
+        self.assertEqual(len(stage['runs']), 2)
+        # Nothing came after that survey: it is not repeated.
+        roles = len(self.agents.roles)
+        third = self.run_paper(source=None, survey=True)
+        self.assertTrue(third.complete, third.stopped)
+        self.assertEqual(self.surveys(third.branch), 2)
+        self.assertEqual(len(self.agents.roles), roles)
+
+    def test_without_survey_a_domain_with_questions_is_not_surveyed(self):
+        first = self.run_paper()
+        again = self.run_paper(source=None)
+        self.assertEqual(self.surveys(again.branch), 1)
+        self.assertEqual(again.merged, ())
+        self.assertEqual(first.branch, again.branch)
+
+    def test_the_questions_in_the_order_of_the_survey(self):
+        (self.root / 'domains' / 'toy').mkdir(parents=True)
+        for number, question in enumerate(('first', 'second', 'third'), 1):
+            fake_repo.write_question(self.root,
+                                     question=question,
+                                     number=number)
+        fake_repo.write_question(self.root,
+                                 question='gone',
+                                 number=4,
+                                 status='known')
+        text = ''
+        # The survey puts the third question first, and leaves the first
+        # out of its file.
+        for question in ('third', 'second'):
+            text = frontier.with_question(
+                text, f'The {question} question', {
+                    'Id': f'`{question}`',
+                    'Question': 'Does it hold?',
+                    'Lower bound': 'None known.',
+                    'Upper bound': 'None known.',
+                    'Our claims': 'None.',
+                    'Beyond the Setup': 'Nothing.',
+                }, 'Open questions on `toy`')
+        (self.root / frontier.path('toy')).write_text(text)
+        self.assertEqual(paper_record.open_questions(self.root, 'toy'),
+                         ['third', 'second', 'first'])
+
+    def test_no_new_survey_while_a_stage_is_in_progress(self):
+        path = self.root / frontier.path('toy')
+        path.parent.mkdir(parents=True)
+        path.write_text('Open questions.\n')
+        lines = []
+        invocation = types.SimpleNamespace(
+            root=self.root,
+            domain='toy',
+            options=paper.PaperOptions(survey=True),
+            state=types.SimpleNamespace(in_progress={
+                'branch': 'agent/toy-research-1',
+                'stage': 'research toy'
+            }),
+            log=lines.append)
+        # pylint: disable=protected-access
+        with mock.patch.object(paper, '_survey_due', return_value=True), \
+                mock.patch.object(paper.survey, 'survey') as started:
+            paper._survey_stage(invocation)
+        started.assert_not_called()
+        self.assertIn('"research toy" is in progress', lines[0])
 
 
 class ReportTest(PaperTestCase):

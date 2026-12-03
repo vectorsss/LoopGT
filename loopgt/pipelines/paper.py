@@ -24,7 +24,11 @@ makes:
     cannot prove the known results of its source is not used, unless
     ``allow_open_calibration``.
 3.  ``survey``: ``auto-research --survey`` lists the open questions, on an
-    ``agent/`` branch, if the domain has no ``frontier.md`` yet.
+    ``agent/`` branch, if the domain has no ``frontier.md`` yet; with
+    ``survey``, again once the paper merged a research or solve stage since
+    its last survey, or if it has none, so that the survey reads the results
+    that came after the last one. The challenges of the new questions follow
+    in stage 4. No new survey starts while another stage is in progress.
 4.  ``challenge``: ``auto-challenge`` states each open question in Lean and
     seals it, one ``seal/`` branch and one stage per question. A challenge
     that is not sealed in its rounds stays on its branch, and the paper
@@ -153,6 +157,8 @@ class PaperOptions:
         allow_open_calibration: Go on when a calibration target stays open.
         checkers: Ask the Modeler for certificate checkers and fixtures.
         max_rounds: The round limit of the Setup and of each challenge.
+        survey: Survey the open questions again, although the domain has
+            them (``_survey_due``).
         auto_solve: Run Solvers on the sealed challenges (stage 5).
         solvers: How many Solvers run at once, at most.
         solve_rounds: How many rounds of Solvers each challenge gets.
@@ -170,6 +176,7 @@ class PaperOptions:
     allow_open_calibration: bool = False
     checkers: bool = False
     max_rounds: int = setup.DEFAULT_MAX_ROUNDS
+    survey: bool = False
     auto_solve: bool = False
     solvers: int = paper_solve.DEFAULT_SOLVERS
     solve_rounds: int = paper_solve.DEFAULT_ROUNDS
@@ -518,7 +525,14 @@ def _survey_stage(paper: _Paper) -> None:
     """Stage 3 (module docstring)."""
     name = paper.domain
     if (paper.root / frontier.path(name)).is_file():
-        return
+        if not (paper.options.survey and _survey_due(paper)):
+            return
+        found = paper.state.in_progress
+        if found:
+            paper.log(f'{name}: no new survey while the stage '
+                      f'"{found.get("stage")}" is in progress; run auto-paper '
+                      'with --survey again once it has ended')
+            return
     line = f'{SURVEY} {name}'
     options = paper.options
     outcome = survey.survey(paper.root,
@@ -539,6 +553,20 @@ def _survey_stage(paper: _Paper) -> None:
         raise _Stop(f'the survey of {name} on {outcome.branch} has problems, '
                     'so it was not merged:\n  ' + '\n  '.join(outcome.problems))
     paper.merge(outcome.branch, line, f'Merge the survey of {name}')
+
+
+def _survey_due(paper: _Paper) -> bool:
+    """Whether ``--survey`` surveys again: unless the paper merged a survey
+    after its last research or solve stage, which read what a survey would
+    read now."""
+    kinds = [
+        line.split(' ', 1)[0]
+        for line in paper_record.merged_stages(paper.repository, paper.branch)
+    ]
+    if SURVEY not in kinds:
+        return True
+    last = len(kinds) - 1 - kinds[::-1].index(SURVEY)
+    return any(kind in (RESEARCH, SOLVE) for kind in kinds[last + 1:])
 
 
 def _challenge_stage(paper: _Paper) -> None:

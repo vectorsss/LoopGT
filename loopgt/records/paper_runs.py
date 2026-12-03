@@ -69,10 +69,11 @@ KEYS = ('schema', 'domain', 'branch', 'source', 'options', 'recorded', 'stages',
 # nothing of the paper.
 OPTION_KEYS = ('until', 'candidates', 'challenges', 'allow_open_calibration',
                'checkers', 'max_rounds', 'bot', 'auto_solve', 'solvers',
-               'solve_rounds')
-# The options that auto-paper took later: a record from before has none of
-# them.
-_LATER_OPTION_KEYS = ('auto_solve', 'solvers', 'solve_rounds')
+               'solve_rounds', 'survey')
+# The options that auto-paper took later, group by group in the order it took
+# them: a record from before a group has none of its keys, nor of the later
+# groups'.
+_LATER_OPTION_KEYS = (('auto_solve', 'solvers', 'solve_rounds'), ('survey',))
 _SOURCE_KEYS = ('name', 'sha256', 'description')
 _STAGE_KEYS = ('line', 'merged', 'runs')
 _CANDIDATE_KEYS = ('run_id', 'branch', 'merged', 'no_claim', 'why', 'claims')
@@ -136,10 +137,13 @@ def _shape(value: Any, keys: tuple[str, ...], where: str) -> list[str]:
 
 
 def _option_problems(options: Any) -> list[str]:
-    """The options take every key, or every key but the later ones."""
-    earlier = tuple(key for key in OPTION_KEYS if key not in _LATER_OPTION_KEYS)
-    if isinstance(options, dict) and set(options) == set(earlier):
-        return []
+    """The options take every key, or every key but those of the later groups
+    from one group on."""
+    keys = set(OPTION_KEYS)
+    for group in reversed(_LATER_OPTION_KEYS):
+        keys -= set(group)
+        if isinstance(options, dict) and set(options) == keys:
+            return []
     return _shape(options, OPTION_KEYS, 'options')
 
 
