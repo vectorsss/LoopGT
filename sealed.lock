@@ -188,6 +188,23 @@
         "sha256": "d7afdda88d11b9b574f0cfef4f6a32f4170a2d6c3a0e4127499dbbb75dc1eba7"
       },
       "sealed_at": "2026-12-03T01:50:28+00:00"
+    },
+    "pollution_shapley@irrational_behavior_proof": {
+      "domain": "pollution_shapley",
+      "files": {
+        "domains/pollution_shapley/challenges/irrational_behavior_proof.json": "e113afefab7f31f5af5f34e7ff6bca2b95113f5b276703cfb66d35c433efe52a",
+        "lean/LoopGT/Domains/PollutionShapley/Challenges/IrrationalBehaviorProof.lean": "07ee5b7c69d5c601cb907a52b2c993779dcaf039431884ea6b030215c209203c"
+      },
+      "kind": "challenge",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/pollution_shapley/challenges/irrational_behavior_proof_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261203T015344Z-setup_reviewer-claude-code-afa1",
+        "sha256": "ac0d3486bf6062a24629840bf462148bbb1d2f61d46512322d404ee88176b002"
+      },
+      "sealed_at": "2026-12-03T01:57:07+00:00"
     }
   }
 }
