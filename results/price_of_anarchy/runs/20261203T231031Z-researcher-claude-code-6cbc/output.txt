@@ -1,0 +1,29 @@
+This round's research is committed as `9c27ea1` and the work tree is clean. I started no Reviewer: `auto-research` runs the refuter and the Reviewer next.
+
+**Choice of round.** The claim already on this branch, `minimax_shapley_shift`, got a final APPROVE (graded INCREMENTAL), not REVISE. So, as the task says, I developed a new claim on this branch. I recorded that choice in `notes/checkpoint_price_of_anarchy.md`. The four open questions on the frontier already have sealed challenges, and answering one of those is a Solver's job, so I picked a question that no challenge or earlier claim covers.
+
+**New claim: `price_of_anarchy`** (trust level **L1**, review level **draft**). It compares the players' total cost at the Nash equilibrium with the lowest total cost they could reach by cooperating, in the Petrosjan–Zaccour model:
+- **All valid games:** for n players, in every subgame, the Nash total is at most n²/(2n−1) times the cooperative cost. For every n some game reaches that exactly: each player's maximum emission is (2−1/n)·π/(γ(ρ+δ)) and the initial pollution stock is 0.
+- **Unbounded:** n²/(2n−1) grows like n/2, so across the whole model the ratio has no upper limit.
+- **When no emission limit binds** (the condition the calibration uses): the exact bound is (2n²−2n+1)/n², which stays below 2. For n ≥ 2 it is strictly smaller than the general bound; the gap comes down to (n−1)⁴ > 0.
+- **Worst case:** the worst games are those where each player on their own would still emit something, but the grand coalition would want emissions below zero, so its limit at zero binds.
+
+**Checks:**
+- **Lean audit:** proved with only the three standard axioms, and the audit did not report the statement as vacuous.
+- **Exact arithmetic:** the bound held in 20,000 random games with n from 1 to 6. In 200 of them the totals also matched a direct cost computation.
+- **Other checks:** the Lean lint, `loopgt status` and `freeze check` all passed.
+
+**Two limits on the statement:**
+- **Form of the bound:** because the bound depends on n, the upper side is stated per game with `Holds` rather than with one `NeverExceeds` for each n. The audit needs each such predicate as a top-level conjunct, which a statement covering all n can't have. `claim.md` explains this.
+- **Likely grade:** the bound under the no-binding condition follows in a few lines from the paper's own formulas. Only the general bound and the unboundedness are new, so I expect the Reviewer to grade the claim INCREMENTAL at best.
+
+**Literature.** I found no published price of anarchy for this model. The nearest work is Başar and Zhu (2011), which studies the same ratio in a different game: quadratic pollution cost and no limits on emissions. I read only Sections 1–3.1 of it, through a fetch agent; their N/√(2N−1) value comes from the agent's summary, which I did not check. `unverified_sources` is empty.
+
+**Process note.** The branch now holds two claims, although the rules expect one branch per claim. The task told me to work on this branch, so I did; the operator should check that the gate accepts it.
+
+Files are in `results/price_of_anarchy/`, with the Lean statement in `Claims/PriceOfAnarchy.lean` and the proof in `Claims/PriceOfAnarchy/Proof.lean`.
+
+Sources:
+- [Başar & Zhu, arXiv:1103.2579](https://arxiv.org/abs/1103.2579) / [DOI 10.1007/s13235-010-0002-3](https://doi.org/10.1007/s13235-010-0002-3)
+- [Petrosjan & Zaccour 2003, DOI 10.1016/S0165-1889(01)00053-7](https://doi.org/10.1016/S0165-1889(01)00053-7)
+- [Benchekroun & Taherkhani 2014 (RePEc)](https://ideas.repec.org/a/spr/dyngam/v4y2014i1p32-57.html), checked and not cited

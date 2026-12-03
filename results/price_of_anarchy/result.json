@@ -8,10 +8,12 @@
   "status": "candidate",
   "lean_theorem": "LoopGT.PollutionShapley.PriceOfAnarchy.priceOfAnarchy",
   "certificates": [],
-  "review_verdict": null,
-  "review_significance": null,
+  "review_verdict": "REVISE",
+  "review_significance": "INCREMENTAL",
   "human_signoff": null,
   "research_run": "20261203T231031Z-researcher-claude-code-6cbc",
-  "review_run": null,
-  "unverified_sources": []
+  "review_run": "20261203T233343Z-reviewer-claude-code-b589",
+  "unverified_sources": [
+    "E. Parilina, A. Sedakov, G. Zaccour, *Price of anarchy in a linear-state stochastic dynamic game*, European Journal of Operational Research 258(2) (2017) 790-800, https://doi.org/10.1016/j.ejor.2016.09.025."
+  ]
 }

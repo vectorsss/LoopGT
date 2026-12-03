@@ -1,31 +1,71 @@
 {
   "sources": [
     {
-      "authors": ["L. Petrosjan", "G. Zaccour"],
+      "authors": [
+        "L. Petrosjan",
+        "G. Zaccour"
+      ],
       "title": "Time-consistent Shapley value allocation of pollution cost reduction",
       "venue": "Journal of Economic Dynamics and Control 27(3), pages 381-398",
       "year": 2003,
       "doi": "10.1016/S0165-1889(01)00053-7",
       "arxiv": null,
-      "links": ["https://doi.org/10.1016/S0165-1889(01)00053-7"],
+      "links": [
+        "https://doi.org/10.1016/S0165-1889(01)00053-7"
+      ],
       "read": "full",
       "note": "Published version, read from the copy in notes/sources/pz2003.pdf in an earlier round of this domain: Sections 3 and 5 (model, closed forms (6), (7), (10), (11)). No ratio of noncooperative to cooperative cost is computed there.",
-      "full_names": ["Leon Petrosjan", "Georges Zaccour"],
+      "full_names": [
+        "Leon Petrosjan",
+        "Georges Zaccour"
+      ],
       "uses": [
-        {"role": "model", "place": "Section 5", "value": null}
+        {
+          "role": "model",
+          "place": "Section 5",
+          "value": null
+        }
       ]
     },
     {
-      "authors": ["T. Başar", "Q. Zhu"],
+      "authors": [
+        "T. Başar",
+        "Q. Zhu"
+      ],
       "title": "Prices of Anarchy, Information, and Cooperation in Differential Games",
       "venue": "Dynamic Games and Applications 1(1), pages 50-73",
       "year": 2011,
       "doi": "10.1007/s13235-010-0002-3",
       "arxiv": "1103.2579",
-      "links": ["https://arxiv.org/abs/1103.2579", "https://doi.org/10.1007/s13235-010-0002-3"],
+      "links": [
+        "https://arxiv.org/abs/1103.2579",
+        "https://doi.org/10.1007/s13235-010-0002-3"
+      ],
       "read": "full",
       "note": "arXiv version v1 (HTML), read through a fetch agent: Sections 1, 2 (Definition 2, the price of anarchy) and 3.1 (model (5)-(6), quadratic state cost, no control bounds) verbatim; the later sections only as the agent's summary. Bibliographic data from the Crossref record of the DOI (online 2010, volume 1 2011). Cited for the definition of the price of anarchy and as work on a different model, not as a bound on this claim's quantity.",
-      "full_names": ["Tamer Başar", "Quanyan Zhu"],
+      "full_names": [
+        "Tamer Başar",
+        "Quanyan Zhu"
+      ],
+      "uses": []
+    },
+    {
+      "authors": [
+        "E. Parilina",
+        "A. Sedakov",
+        "G. Zaccour"
+      ],
+      "title": "Price of anarchy in a linear-state stochastic dynamic game",
+      "venue": "European Journal of Operational Research 258(2), pages 790-800",
+      "year": 2017,
+      "doi": "10.1016/j.ejor.2016.09.025",
+      "arxiv": null,
+      "links": [
+        "https://doi.org/10.1016/j.ejor.2016.09.025",
+        "https://ideas.repec.org/a/eee/ejores/v258y2017i2p790-800.html"
+      ],
+      "read": "abstract",
+      "note": "Added by the Reviewer. Abstract read on IDEAS and EconPapers; working paper GERAD Cahier G-2016-15 (2016), https://www.gerad.ca/en/papers/G-2016-15, without a PDF. Analytic price of anarchy, with lower and upper bounds, in a linear-state pollution game on an event tree; may contain the interior ratio of this claim as a special case.",
       "uses": []
     }
   ]
