@@ -792,9 +792,10 @@ is delivered:
 ### Survey
 
 `auto-research <d> --survey` starts one Researcher that rewrites
-`domains/<d>/frontier.md`, the open questions on the domain's model, from the
-literature, the results on the branch it starts from and the notes on this
-machine (`agents/prompts/survey.md`). It develops no claim and starts no
+`domains/<d>/frontier.md`, the open questions on the domain's model and on
+its near variants, from the literature, the results on the branch it starts
+from and the notes on this machine (`agents/prompts/survey.md`). It ends its
+run with how far its search went, which the record of the run keeps. It develops no claim and starts no
 Reviewer. It starts on a home branch, `main` or the branch of a paper, and
 takes none of `--candidates`, `--re-review` and `--revise`.
 
@@ -843,7 +844,7 @@ paper keeps only its file name and digest.
 |---|---|---|---|
 | `setup <d>` | `auto-setup` | the Setup is not sealed or frozen; needs `--source` | it is sealed |
 | `calibrate <d>` | `calibrate` | no calibration stage is merged yet | every target is proved, or with `--allow-open-calibration` |
-| `survey <d>` | `auto-research --survey` | the domain has no `frontier.md` | the survey has no problem |
+| `survey <d>` | `auto-research --survey` | the domain has no `frontier.md`; with `--survey`, also if the paper has merged no survey since its last `research` or `solve` stage | the survey has no problem |
 | `challenge <d>@<q>` | `auto-challenge` | per open question without a sealed challenge, up to `--challenges` | it is sealed |
 | `solve <d>:<claim>` | the scheduler of `loopgt/pipelines/solve.py` (below, "Solvers in parallel") | with `--auto-solve`, per sealed challenge | the best verified solution of each direction; nothing if the sides cross |
 | `seal <d>:<claim>` | `seal-solutions`, for that solution alone | right after each merged solution | it holds |
@@ -899,6 +900,13 @@ and judges no mathematics:
     which is not committed; run again, the scheduler goes on from the
     rounds it ran. The report of the paper lists each solution, and the
     last obstacle of each direction left without one.
+
+`--survey` surveys a domain that has its open questions again, so that the
+survey reads the results that the paper merged since the last one; the
+challenges of the questions it adds follow. Run it once the research of a
+paper is merged: a paper that merged a survey after its last `research` or
+`solve` stage does not survey again, and no survey starts while another
+stage is in progress.
 
 `--until <stage>` stops after a stage. What is not merged stays on its
 branch, and the report says why: a challenge not sealed in its rounds, a
