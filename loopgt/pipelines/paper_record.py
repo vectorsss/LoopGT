@@ -85,6 +85,9 @@ class State:
             best attempts not delivered yet) and ``solutions`` (each
             delivered one: ``claim``, ``side``, ``value``, ``sealed``,
             ``why``).
+        survey_reviews: The review of each merged survey (``survey_review``):
+            its ``run``, what it ``dropped`` (id and reason) and the ids
+            whose places in the two orders lie ``apart``.
     """
     branch: str
     domain: str
@@ -98,6 +101,7 @@ class State:
     pull_request: str | None = None
     runs: dict[str, list[str]] = dataclasses.field(default_factory=dict)
     solved: list[dict] = dataclasses.field(default_factory=list)
+    survey_reviews: list[dict] = dataclasses.field(default_factory=list)
 
 
 def state_path(root: pathlib.Path, branch: str) -> pathlib.Path:
@@ -496,9 +500,39 @@ def _reviews(root: pathlib.Path, state: State) -> list[str]:
     return needs
 
 
+def note_survey_review(state: State, review: object) -> None:
+    """Notes what the review of a merged survey dropped and where it
+    disagreed (``survey_review``)."""
+    if review is None:
+        return
+    state.survey_reviews.append({
+        'run': review.run_id,
+        'dropped': [list(found) for found in review.dropped],
+        'apart': list(review.apart),
+    })
+
+
+def _survey_needs(state: State) -> list[str]:
+    """What the review of the paper's last survey left for a person."""
+    if not state.survey_reviews:
+        return []
+    last = state.survey_reviews[-1]
+    where = f'`{frontier.review_path(state.domain)}`'
+    needs = [
+        f'*   The review of the survey dropped `{found}`, which is not '
+        f'numbered: {reason} ({where})' for found, reason in last['dropped']
+    ]
+    if last['apart']:
+        needs.append(
+            "*   The survey's order and its review's lie far apart on " +
+            ', '.join(f'`{found}`' for found in last['apart']) +
+            f': read both, and the merged order, in {where}.')
+    return needs
+
+
 def _needs(root: pathlib.Path, state: State, stopped: str) -> list[str]:
     """The section on what needs a person."""
-    needs = _reviews(root, state)
+    needs = _reviews(root, state) + _survey_needs(state)
     needs += [
         f'*   `{entry["branch"]}`: {entry["why"]}' for entry in state.left
     ]

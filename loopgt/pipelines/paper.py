@@ -27,7 +27,8 @@ makes:
     ``agent/`` branch, if the domain has no ``frontier.md`` yet; with
     ``survey``, again once the paper merged a research or solve stage since
     its last survey, or if it has none, so that the survey reads the results
-    that came after the last one. The challenges of the new questions follow
+    that came after the last one. A Reviewer checks and ranks the questions
+    first (``survey_review``). The challenges of the new questions follow
     in stage 4. No new survey starts while another stage is in progress.
 4.  ``challenge``: ``auto-challenge`` states each open question in Lean and
     seals it, one ``seal/`` branch and one stage per question. A challenge
@@ -546,13 +547,16 @@ def _survey_stage(paper: _Paper) -> None:
                             executor=paper.executor,
                             git_runner=paper.git_runner,
                             log=paper.log)
-    paper.record_runs(line, [outcome.run_id])
+    paper.record_runs(
+        line, [run for run in (outcome.run_id, outcome.review_run) if run])
     if outcome.problems:
         paper.leave(outcome.branch,
                     'the survey has problems: ' + '; '.join(outcome.problems))
         raise _Stop(f'the survey of {name} on {outcome.branch} has problems, '
                     'so it was not merged:\n  ' + '\n  '.join(outcome.problems))
     paper.merge(outcome.branch, line, f'Merge the survey of {name}')
+    paper_record.note_survey_review(paper.state, outcome.review)
+    paper.save()
 
 
 def _survey_due(paper: _Paper) -> bool:

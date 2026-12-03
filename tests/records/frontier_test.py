@@ -43,6 +43,29 @@ class FrontierTest(unittest.TestCase):
             self.assertIn(f'the first line is not "{frontier.FIRST_LINE}"',
                           frontier.problems(text))
 
+    def test_a_reviewed_file_says_so(self):
+        reviewed = GOOD.replace(frontier.FIRST_LINE, frontier.REVIEWED_LINE)
+        self.assertEqual(frontier.problems(reviewed), [])
+
+    def test_reordered(self):
+        text = frontier.reordered(GOOD, ['another_gap', 'the_gap'],
+                                  frontier.REVIEWED_LINE)
+        self.assertEqual(frontier.problems(text), [])
+        self.assertEqual([found for _, found in frontier.ids(text)],
+                         ['another_gap', 'the_gap'])
+        self.assertTrue(text.startswith(f'{frontier.REVIEWED_LINE}\n\n# '))
+        self.assertTrue(
+            text.endswith(f'## {frontier.PROPOSALS}\n\n*   None.\n'))
+        # A question that the order lacks is left out; the same order is the
+        # same text.
+        self.assertEqual(
+            frontier.ids(
+                frontier.reordered(GOOD, ['the_gap'], frontier.FIRST_LINE)),
+            [('The gap', 'the_gap')])
+        self.assertEqual(
+            frontier.reordered(GOOD, ['the_gap', 'another_gap'],
+                               frontier.FIRST_LINE), GOOD)
+
     def test_proposals_is_the_last_section(self):
         expected = ['the last section is not "## Proposals"']
         self.assertEqual(
@@ -105,6 +128,10 @@ class FrontierTest(unittest.TestCase):
         for name in ('domains/frontier.md', 'domains/toy/x/frontier.md',
                      'results/toy/frontier.md', 'domains/toy/findings.md'):
             self.assertFalse(frontier.is_frontier(name), name)
+        self.assertEqual(frontier.review_path('toy'),
+                         'domains/toy/frontier_review_agent.md')
+        self.assertTrue(frontier.is_review(frontier.review_path('toy')))
+        self.assertFalse(frontier.is_review('domains/toy/frontier.md'))
 
     def test_survey_prompt_shows_the_form_that_is_checked(self):
         prompt = (_REPO_ROOT / 'agents' / 'prompts' /
@@ -134,6 +161,11 @@ class WithQuestionTest(unittest.TestCase):
         self.assertLess(text.index('## A new one'),
                         text.index(f'## {frontier.PROPOSALS}'))
         self.assertTrue(text.startswith(GOOD[:GOOD.index('## The gap')]))
+
+    def test_a_question_added_to_a_reviewed_file_was_not_reviewed(self):
+        reviewed = GOOD.replace(frontier.FIRST_LINE, frontier.REVIEWED_LINE)
+        text = frontier.with_question(reviewed, 'A new one', self._PARTS)
+        self.assertTrue(text.startswith(f'{frontier.FIRST_LINE}\n'))
 
     def test_a_new_file_has_its_heading_and_proposals(self):
         text = frontier.with_question('', 'A new one', self._PARTS,

@@ -21,7 +21,7 @@ whole instruction set for the role, whichever agent plays it.
 | Modeler | `agents/roles/modeler.md` | turns a source into a domain pack draft and a review checklist | write proofs, freeze anything |
 | Explorer | `agents/roles/explorer.md` | experiments, conjectures with evidence, certificates; before each unattended review, tries to refute the claim from its English statement (`agents/prompts/refutation.md`) | call a numerical result a theorem |
 | Prover | `agents/roles/prover.md` | closes one named `sorry` | change statements |
-| Reviewer | `agents/roles/reviewer.md` | independent literature search, then falsification | read the Researcher's notes before its own search |
+| Reviewer | `agents/roles/reviewer.md` | independent literature search, then falsification; after each survey, checks and ranks its open questions (`agents/prompts/survey_review.md`) | read the Researcher's notes before its own search |
 | Setup Reviewer | `agents/roles/setup_reviewer.md` | compares a Setup with its source, definition by definition | edit the Setup it reviews |
 | Solver | `agents/roles/solver.md` | proves a better bound on a sealed challenge, or settles its conjecture, as a solution | change a file of the solution but its proof |
 | Verifier | not an LLM | `python -m loopgt audit`, `verify`, `selftest`, `freeze check` | |

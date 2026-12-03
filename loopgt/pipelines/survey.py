@@ -17,11 +17,14 @@ not start. Afterwards the pipeline
 checks, from git and the files alone, that the agent's commits change the
 open questions and no other file, that nothing is left uncommitted, that the
 file has its form, and that the agent only retired questions in the
-register, every question it dropped and none that the list keeps. A survey
-with problems is not delivered. One without gets two commits of the
-pipeline's own: the register gives each new question its number
-(``questions.update``), and the domain's record of runs,
-``domains/<d>/runs.json``, adds the run (``unit_runs``).
+register, every question it dropped and none that the list keeps. Then a
+Reviewer checks and ranks the questions, and the pipeline merges the
+survey's order with the review's and commits both (``survey_review``). A
+survey with problems, its review's among them, is not delivered. One
+without gets two more commits of the pipeline's own: the register gives each
+new question its number (``questions.update``), in the merged order, and the
+domain's record of runs, ``domains/<d>/runs.json``, adds the runs of the
+survey and of its review (``unit_runs``).
 
 However the survey ends, HEAD returns to the home branch, unless the work
 tree has changes. A research round started on the survey's branch would add
@@ -46,6 +49,7 @@ from loopgt.launcher import runner
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import research
+from loopgt.pipelines import survey_review
 from loopgt.records import frontier
 from loopgt.records import questions
 from loopgt.records import unit_runs
@@ -85,12 +89,16 @@ class SurveyOutcome:
         problems: What is wrong with them. If there is any, nothing was
             delivered.
         delivered: What delivery did.
+        review: The review of the survey, merged, if it was recorded.
+        review_run: The run of its Reviewer, if one started.
     """
     run_id: str
     branch: str
     commits: tuple[str, ...]
     problems: tuple[str, ...]
     delivered: delivery.Delivered = delivery.Delivered()
+    review: survey_review.Review | None = None
+    review_run: str | None = None
 
 
 def survey_task(domain: str, home: str = delivery.DEFAULT_BRANCH) -> str:
@@ -187,13 +195,27 @@ def _register_problems(root: pathlib.Path, repository: delivery.Repository,
     return [f'{register}: {problem}' for problem in problems]
 
 
-def _summary(domain: str, run_id: str) -> str:
+def _summary(domain: str, run_id: str, review: survey_review.Review) -> str:
     """Renders the pull request description."""
-    return (f'Survey of the open questions on `{domain}`, by `auto-research '
-            f'{domain} --survey` (run `{run_id}`). It rewrites '
-            f'`{frontier.path(domain)}`, and the pipeline numbers its new '
-            f'questions in `{questions.path(domain)}`. It holds no claim, '
-            'and nobody has reviewed it: read the entries before merging.\n')
+    lines = [
+        f'Survey of the open questions on `{domain}`, by `auto-research '
+        f'{domain} --survey` (run `{run_id}`). It rewrites '
+        f'`{frontier.path(domain)}`, and the pipeline numbers its new '
+        f'questions in `{questions.path(domain)}`. It holds no claim. An '
+        f'agent reviewed it (run `{review.run_id}`, '
+        f'`{frontier.review_path(domain)}`), and the order of the file merges '
+        "the survey's and the review's; no person has: read the entries "
+        'before merging.'
+    ]
+    lines += [
+        f'*   Dropped by the review: `{found}`: {reason}'
+        for found, reason in review.dropped
+    ]
+    lines += [
+        f"*   Far apart in the survey's order and the review's: `{found}`"
+        for found in review.apart
+    ]
+    return '\n'.join(lines) + '\n'
 
 
 def _require_commits(context: pipeline.Context, repository: delivery.Repository,
@@ -253,8 +275,9 @@ def _register(context: pipeline.Context, repository: delivery.Repository,
 
 
 def _record_runs(context: pipeline.Context, repository: delivery.Repository,
-                 domain: str, run_id: str) -> tuple[str, ...]:
-    """Adds the survey's runs to the domain's record of runs, and commits it.
+                 domain: str, run_ids: list[str]) -> tuple[str, ...]:
+    """Adds the runs of the survey and of its review to the domain's record of
+    runs, and commits it.
 
     The commit is the pipeline's, as the bot with ``--bot``, after the
     Researcher's commits (``unit_runs``).
@@ -265,13 +288,13 @@ def _record_runs(context: pipeline.Context, repository: delivery.Repository,
     unit_dir = f'{paths.DOMAINS_DIR}/{domain}'
     if not unit_runs.record_runs(context.root, unit_dir, [
         (run, None)
-            for run in unit_runs.with_descendants(context.root, [run_id])
+            for run in unit_runs.with_descendants(context.root, run_ids)
     ]):
         return ()
     with pipeline.agent_delivery(context, repository) as committer:
         commit = committer.commit(
-            f'Record the run of the survey of {domain}\n\nThe survey pipeline '
-            'adds the run to the record of runs of the model.',
+            f'Record the runs of the survey of {domain}\n\nThe survey '
+            'pipeline adds the runs to the record of runs of the model.',
             unit_runs.committed_paths(unit_dir))
     return (commit,) if commit else ()
 
@@ -288,18 +311,27 @@ def _run(context: pipeline.Context, repository: delivery.Repository,
     _require_commits(context, repository, record, branch, commits, home)
     problems = tuple(_problems(context.root, repository, domain, base))
     delivered = delivery.Delivered()
+    review, review_run = None, ''
     if not problems:
+        review, found, review_run = survey_review.review(
+            context, repository, domain, base)
+        problems += tuple(found)
+    if review is not None and not problems:
+        commits += (review.commit,) if review.commit else ()
         commits += _register(context, repository, domain)
-        commits += _record_runs(context, repository, domain, record.run_id)
+        commits += _record_runs(context, repository, domain,
+                                [record.run_id, review.run_id])
         delivered = pipeline.publish_agent_work(
             context, repository, deliver, branch, list(commits),
             f'Survey of the open questions on {domain}',
-            _summary(domain, record.run_id))
+            _summary(domain, record.run_id, review))
     return SurveyOutcome(run_id=record.run_id,
                          branch=branch,
                          commits=commits,
                          problems=problems,
-                         delivered=delivered)
+                         delivered=delivered,
+                         review=review,
+                         review_run=review_run or None)
 
 
 def survey(root: pathlib.Path,
@@ -357,11 +389,12 @@ def survey(root: pathlib.Path,
                                     executor,
                                     log,
                                     bot=options.bot,
-                                    roles=(research.RESEARCHER_ROLE,))
+                                    roles=(research.RESEARCHER_ROLE,
+                                           survey_review.ROLE))
     branch = delivery.branch_for_agents(
         repository, f'{delivery.AGENT_PREFIX}{delivery.slug(domain)}-survey-'
         f'{delivery.stamp()}')
-    pipeline.check_start(context, research.RESEARCHER_ROLE)
+    pipeline.check_start(context, research.RESEARCHER_ROLE, survey_review.ROLE)
     try:
         return _run(context, repository, domain, options.deliver, branch)
     finally:

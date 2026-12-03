@@ -59,8 +59,9 @@ it may add questions, change titles and retire questions, and the ids and
 numbers stay unique across all domains (``questions``). Every question of a
 ``frontier.md`` it changes must be open in the register, and every open one
 listed. Under the strict rules, such a pull request changes nothing but one
-domain's ``frontier.md``, its register and its record of runs: a survey, or
-a literature finding that retires a question as ``known``
+domain's ``frontier.md``, its register, its record of runs and the agent's
+review of its open questions, ``frontier_review_agent.md``: a survey, or a
+literature finding that retires a question as ``known``
 (``agents/prompts/join.md``). Under the strict rules, a pull request that
 changes challenges drafts one new challenge and nothing else
 (``challenge_drafts``).
@@ -618,7 +619,8 @@ def _check_frontier(changed: Sequence[str], report: Report) -> None:
     """A pull request that touches results leaves the open questions and
     the challenges alone."""
     for path in changed:
-        if frontier.is_frontier(path) or questions.is_register(path):
+        if (frontier.is_frontier(path) or frontier.is_review(path) or
+                questions.is_register(path)):
             report.problems.append(
                 f'{path}: a pull request that touches a result must not '
                 'change a domain\'s open questions. Only a survey writes '
@@ -667,9 +669,8 @@ def _check_strict_questions(changed: Sequence[str], report: Report) -> None:
     """Under the strict rules, open questions change in a pull request of their
     own."""
     domains_changed = sorted({
-        path.split('/')[1]
-        for path in changed
-        if frontier.is_frontier(path) or questions.is_register(path)
+        path.split('/')[1] for path in changed if frontier.is_frontier(path) or
+        frontier.is_review(path) or questions.is_register(path)
     })
     if not domains_changed:
         return
@@ -681,6 +682,7 @@ def _check_strict_questions(changed: Sequence[str], report: Report) -> None:
     domain = domains_changed[0]
     allowed = {
         frontier.path(domain),
+        frontier.review_path(domain),
         questions.path(domain),
         f'{paths.DOMAINS_DIR}/{domain}/{unit_runs.FILE_NAME}',
     }
@@ -691,8 +693,8 @@ def _check_strict_questions(changed: Sequence[str], report: Report) -> None:
         report.problems.append(
             f'{path}: a pull request that changes the open questions of '
             f'{domain} changes nothing but {frontier.path(domain)}, '
-            f'{questions.path(domain)}, its record of runs and the published '
-            'files of its runs')
+            f'{questions.path(domain)}, {frontier.review_path(domain)}, its '
+            'record of runs and the published files of its runs')
 
 
 def _sealed_units(text: bytes | None) -> dict[str, dict]:
