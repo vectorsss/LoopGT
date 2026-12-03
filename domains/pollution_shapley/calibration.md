@@ -117,3 +117,31 @@ the stock, and the cost-to-go of player `i` in `Γ(S, t)` is
     `InteriorEmissions` is used only through its consequence
     `ē_i ≥ π / (γ (ρ + δ))`. The field `initialStock_nonneg` of
     `Game.Valid` is unused.
+
+## `coalitionValue` (calibration)
+
+`Stmt_coalitionValue` restates [PZ03], (12) and (13): under
+`InteriorEmissions`, a constant feedback Nash equilibrium `eN` exists. When
+the players outside a coalition `K` of `k` players play any such `eN`, the
+constants `e_i^K = ē_i - k π / (γ (ρ + δ))`, `i ∈ K`, are optimal for `K` in
+every `Γ(S, t)` with `S, t ≥ 0`, and the minimal cost is
+`F(K, S, t) = k π / (ρ (ρ + δ)) · (Σ ē - k² π / (2 γ (ρ + δ)) - (n - k) π / (γ (ρ + δ)) + ρ S)`.
+
+*   **Proof idea.** By `isConstantFNE_iff` the only constant equilibrium is
+    `nashEmissions`, which under the interior condition is (11). With the
+    outsiders fixed at it, the pointwise minimisation of `grandCoalition`
+    gives `ē_i - a_k / γ` for the members, and the value is
+    `flowCost K x̂ / ρ + a_k S`. The flow cost evaluates to
+    `k a_k² / (2γ) + a_k (Σ ē - k a_k / γ - (n - k) a_1 / γ)`, which is (13).
+    It holds for `K = ∅` (both sides are `0`) and `K = I` (it is (6)) as
+    well.
+*   **Helper lemmas.** In `Lemmas/Value.lean`: `valueConst` (the part of the
+    value that does not depend on `S`) and `charFun_eq`
+    (`v(K, S, t) = valueConst K + a_k S` at the equilibrium, for every `K`,
+    `S` and `t`). In `Lemmas/Interior.lean`: `card_le_numPlayers`,
+    `sum_ite_mem` (`Σ_j [j ∈ K ? x : y] = k x + (n - k) y`),
+    `valueConst_interior` and `charFun_interior` (`v(K, S, t)` equals (13)).
+    They rest on the lemmas listed under `grandCoalition` and
+    `nashEquilibrium`.
+*   **Hypotheses found unused.** `0 ≤ S` and `0 ≤ t`. The field
+    `initialStock_nonneg` of `Game.Valid`.

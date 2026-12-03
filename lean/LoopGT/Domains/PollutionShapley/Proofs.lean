@@ -97,7 +97,25 @@ theorem nashEquilibrium : Stmt_nashEquilibrium := by
     ring
 
 theorem coalitionValue : Stmt_coalitionValue := by
-  sorry
+  refine ⟨⟨exampleGame, exampleGame_valid, exampleGame_interior⟩,
+    fun (G : Game) hG hI => ⟨exists_isConstantFNE hG, fun eN heN K S t _ _ => ?_⟩⟩
+  rw [isConstantFNE_iff hG] at heN
+  subst heN
+  have hbest : (fun i _ => if i ∈ K then
+      G.maxEmission i - (K.card : ℝ) * G.damageCoeff /
+        (G.costCoeff * (G.discountRate + G.absorptionRate))
+      else G.nashEmissions i : G.Emissions) =
+      G.constEmissions (G.bestEmissions K G.nashEmissions) := by
+    funext i τ
+    simp only [constEmissions, bestEmissions]
+    split_ifs
+    · rw [optEmission_interior hG hI (card_le_numPlayers K), margDamage_div]
+    · rfl
+  rw [hbest]
+  refine ⟨isCoalitionOptimal_best hG K (fun j _ => nashEmissions_bounds hG j) S t, ?_⟩
+  rw [coalitionValue_eq hG K (fun j _ => nashEmissions_bounds hG j),
+    show G.flowCost K (G.bestEmissions K G.nashEmissions) / G.discountRate = G.valueConst K
+      from rfl, ← charFun_eq hG K S t, charFun_interior hG hI]
 
 theorem shapleyThreePlayers : Stmt_shapleyThreePlayers := by
   sorry
