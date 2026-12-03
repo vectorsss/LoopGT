@@ -50,6 +50,40 @@
         "Dmitry Gromov"
       ],
       "uses": []
+    },
+    {
+      "authors": [
+        "G. Zaccour"
+      ],
+      "title": "Computation of Characteristic Function Values for Linear-State Differential Games",
+      "venue": "Journal of Optimization Theory and Applications 117(1), pages 183-194",
+      "year": 2003,
+      "doi": "10.1023/A:1023612725533",
+      "arxiv": null,
+      "links": [
+        "https://gerad.ca/en/papers/G-2002-19",
+        "https://doi.org/10.1023/A:1023612725533"
+      ],
+      "read": "abstract",
+      "note": "Abstract of the GERAD working paper G-2002-19 read; says two definitions of the characteristic function coincide in linear-state games, without naming them in the abstract.",
+      "uses": []
+    },
+    {
+      "authors": [
+        "E. Gromova",
+        "K. Plekhanova"
+      ],
+      "title": "A Differential Game of Pollution Control with Participation of Developed and Developing Countries",
+      "venue": "Contributions to Game Theory and Management 8, pages 64-83",
+      "year": 2015,
+      "doi": null,
+      "arxiv": null,
+      "links": [
+        "https://cyberleninka.ru/article/n/a-di-erential-game-of-pollution-control-with-participation-of-developed-and-developing-countries"
+      ],
+      "read": "quoted",
+      "note": "OCR text read, formulas partly garbled, figures not seen; compares Shapley values on maxmin, Nash-outsider and Petrosyan-Gromova characteristic functions numerically, two players, absorption, binding lower bound.",
+      "uses": []
     }
   ]
 }

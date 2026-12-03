@@ -1,0 +1,67 @@
+{
+  "runs": [
+    {
+      "run_id": "20261203T021544Z-researcher-claude-code-e073",
+      "role": "researcher",
+      "round": 1,
+      "backend": "claude-code",
+      "backend_version": "2.1.334",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "66bce69f010d08d196973c644894f8c1e380a62e",
+      "started": "2026-12-03T02:15:44+00:00",
+      "finished": "2026-12-03T02:37:14+00:00",
+      "tokens": {
+        "input_tokens": 106679,
+        "output_tokens": 127406,
+        "cache_read_input_tokens": 7857587,
+        "cache_creation_input_tokens": 359327
+      },
+      "outcome": "completed"
+    },
+    {
+      "run_id": "20261203T023714Z-explorer-claude-code-6220",
+      "role": "explorer",
+      "round": 1,
+      "backend": "claude-code",
+      "backend_version": "2.1.334",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "7588feee2c85787085b6e54b571af25fb6adccbf",
+      "started": "2026-12-03T02:37:14+00:00",
+      "finished": "2026-12-03T02:42:15+00:00",
+      "tokens": {
+        "input_tokens": 24,
+        "output_tokens": 19399,
+        "cache_read_input_tokens": 518984,
+        "cache_creation_input_tokens": 51555
+      },
+      "outcome": "completed"
+    },
+    {
+      "run_id": "20261203T024215Z-reviewer-claude-code-4b53",
+      "role": "reviewer",
+      "round": 1,
+      "backend": "claude-code",
+      "backend_version": "2.1.334",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "7588feee2c85787085b6e54b571af25fb6adccbf",
+      "started": "2026-12-03T02:42:15+00:00",
+      "finished": "2026-12-03T02:58:21+00:00",
+      "tokens": {
+        "input_tokens": 275829,
+        "output_tokens": 76616,
+        "cache_read_input_tokens": 2181908,
+        "cache_creation_input_tokens": 317904
+      },
+      "outcome": "completed"
+    }
+  ]
+}

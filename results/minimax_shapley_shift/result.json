@@ -8,10 +8,13 @@
   "status": "candidate",
   "lean_theorem": "LoopGT.PollutionShapley.MinimaxShapleyShift.minimaxShapleyShift",
   "certificates": [],
-  "review_verdict": null,
-  "review_significance": null,
+  "review_verdict": "REVISE",
+  "review_significance": "INCREMENTAL",
   "human_signoff": null,
   "research_run": "20261203T021544Z-researcher-claude-code-e073",
-  "review_run": null,
-  "unverified_sources": []
+  "review_run": "20261203T024215Z-reviewer-claude-code-4b53",
+  "unverified_sources": [
+    "G. Zaccour, *Computation of characteristic function values for linear-state differential games*, Journal of Optimization Theory and Applications 117(1) (2003) 183-194, https://doi.org/10.1023/A:1023612725533.",
+    "E. Gromova and K. Plekhanova, *A differential game of pollution control with participation of developed and developing countries*, Contributions to Game Theory and Management 8 (2015) 64-83."
+  ]
 }

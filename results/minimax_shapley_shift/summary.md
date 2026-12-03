@@ -33,3 +33,14 @@ shifts cost onto the players who abate least at the Nash equilibrium. This contr
 Gromova, Marova and Gromov (Journal of Dynamics and Games 2020, Proposition 4.4), who find the
 two Shapley values equal in a pollution game with interior controls, and shows that their
 coincidence does not extend to the corner solutions that the bounds of [PZ03] allow.
+
+## Review record
+
+Written by `auto-research` from the review and the record of its run. The reasons are in [review.md](review.md).
+
+*   Round 1: `SIGNIFICANCE: INCREMENTAL`, `VERDICT: REVISE`.
+*   Review run: `20261203T024215Z-reviewer-claude-code-4b53` (backend `claude-code`, model `claude-opus-5-5`).
+*   Refutation run: `20261203T023714Z-explorer-claude-code-6220` (backend `claude-code`, model `claude-opus-5-5`): `HYPOTHESES: satisfied`, `REFUTATION: none`, in [review_refutation.md](review_refutation.md).
+*   Unverified sources:
+    *   G. Zaccour, *Computation of characteristic function values for linear-state differential games*, Journal of Optimization Theory and Applications 117(1) (2003) 183-194, https://doi.org/10.1023/A:1023612725533.
+    *   E. Gromova and K. Plekhanova, *A differential game of pollution control with participation of developed and developing countries*, Contributions to Game Theory and Management 8 (2015) 64-83.

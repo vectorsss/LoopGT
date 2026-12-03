@@ -1,0 +1,33 @@
+I developed one new claim on pollution_shapley, `minimax_shapley_shift`, proved it in Lean and made the round's research commit. The work tree is clean. As the task says, I started no Reviewer and wrote no review file; auto-research does the review next.
+
+**The claim.** It holds in every valid game of the Petrosjan–Zaccour (2003) model, including games where an emission bound binds. It compares two ways of valuing a coalition: the paper's own, where players outside the coalition keep their Nash emissions, and von Neumann–Morgenstern's, where they emit to maximise the coalition's cost. The Shapley value under the second equals the paper's Shapley value plus a fixed amount:
+
+  `s_i = π/(2ρ(ρ+δ)) · (Σ_j m_j − n·m_i)`, where `m_j = min(ē_j, π/(γ(ρ+δ)))` is player j's abatement at the Nash equilibrium.
+
+- The amount depends on neither the stock nor the time.
+- The time-allocation schemes (IDPs) built on the two Shapley values therefore differ by `ρ·s_i`.
+- The two Shapley values are equal exactly when every `ē_i ≥ π/(γ(ρ+δ))`, or when all `ē_i` are equal.
+- A two-player example (`ē = (0, 1)`, all other parameters 1) gives `s = (1/8, −1/8)`, so the difference really occurs.
+- In words: when an emission bound binds, the outsiders' threat moves cost onto the players who abate least at the Nash equilibrium.
+
+**Baseline.** The open question on the von Neumann–Morgenstern characteristic function asks how its Shapley value and IDP compare with the paper's, and its sealed challenge leaves that part out. This claim answers it; it does not address convexity. Gromova, Marova and Gromov (Journal of Dynamics and Games, 2020, Proposition 4.4) found the two Shapley values equal in a different pollution game where controls stay interior. Here they stop being equal once bounds bind. I found nothing on this model with binding bounds.
+
+**Verification.**
+- **Audit:** `proved`, using only the standard axioms (`propext`, `Classical.choice`, `Quot.sound`).
+- **Trust and review level:** trust level L1, review level `draft`. The claim is not sealed; the Setup and the imported challenge are at level `agent`.
+- **Earlier numerical check:** before the proof, the formula matched in exact arithmetic on 300 random games with 1 to 5 players.
+- **Gate checks:** `freeze check` and `status` both pass.
+
+**Decisions to know about:**
+- **Statement change after the proof:** the first audit reported the statement as `vacuous`, so I added a second witness conjunct (`Witness family (fun _ => True)`) and updated the proof. It now audits as `proved`.
+- **Imported challenge definition:** the claim reuses `minimaxCharFun` from the sealed challenge `minimax_characteristic_function` rather than defining it again. The proof scaffold advises importing only the Setup, the Core and libraries, and the reviewer may raise this; the seal code does count imported challenges toward a claim's level.
+- **Candidates I did not develop:** convexity when an emission bound binds, and Yeung's condition, which reduces to individual rationality of the Shapley value. Each is exactly the statement of a sealed challenge, so its answer belongs to a Solver, not a research claim. Convexity held in 20,000 random games with binding bounds; this is numerical evidence only.
+- **Unread sources:** Zaccour (JOTA 2003) could not be read (login page, and the GERAD PDF returns 404). The claim does not cite it, so `unverified_sources` is empty.
+
+Notes are in `notes/checkpoint_minimax_shapley_shift.md`, `notes/literature_minimax_shapley_shift.md` and `notes/candidates_minimax_shapley_shift.md`. If the review approves the claim, the operator runs `python -m loopgt seal-claim minimax_shapley_shift --deliver pr` after the merge.
+
+Sources:
+- [arXiv:1907.07528 (Gromova, Marova, Gromov)](https://arxiv.org/abs/1907.07528) / [doi:10.3934/jdg.2020007](https://doi.org/10.3934/jdg.2020007)
+- [Marova et al., Mathematics 8(6) 961](https://www.mdpi.com/2227-7390/8/6/961)
+- [GERAD G-2002-19 (Zaccour)](https://gerad.ca/en/papers/G-2002-19)
+- [Reddy & Zaccour 2016 (RePEc)](https://ideas.repec.org/a/eee/matsoc/v82y2016icp18-25.html)
