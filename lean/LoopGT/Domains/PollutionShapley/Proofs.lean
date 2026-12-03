@@ -3,6 +3,7 @@ module
 public import LoopGT.Domains.PollutionShapley.Statements
 public import LoopGT.Domains.PollutionShapley.Lemmas.Interior
 public import LoopGT.Domains.PollutionShapley.Lemmas.Stock
+public import LoopGT.Domains.PollutionShapley.Lemmas.Shapley
 
 /-!
 # Domain `pollution_shapley`: proofs
@@ -118,7 +119,25 @@ theorem coalitionValue : Stmt_coalitionValue := by
       from rfl, ← charFun_eq hG K S t, charFun_interior hG hI]
 
 theorem shapleyThreePlayers : Stmt_shapleyThreePlayers := by
-  sorry
+  refine ⟨⟨exampleGame, exampleGame_valid, exampleGame_numPlayers, exampleGame_interior⟩,
+    fun (G : Game) hG ⟨hn, hI⟩ => ⟨exists_isConstantFNE hG, fun eN heN i S t _ _ => ?_⟩⟩
+  rw [isConstantFNE_iff hG] at heN
+  subst heN
+  rw [shapley_eq_sum_card hG hI, sum_filter_mem_card_three hn i (fun k =>
+    ((G.numPlayers - k).factorial * (k - 1).factorial : ℝ) / (G.numPlayers.factorial : ℝ) *
+      (G.sizeValue S k - G.sizeValue S (k - 1)))]
+  have hn' : (G.numPlayers : ℝ) = 3 := by exact_mod_cast hn
+  have f3 : G.numPlayers.factorial = 6 := by rw [hn]; rfl
+  have f2 : (G.numPlayers - 1).factorial = 2 := by rw [hn]; rfl
+  have f1 : (G.numPlayers - 2).factorial = 1 := by rw [hn]; rfl
+  have f0 : (G.numPlayers - 3).factorial = 1 := by rw [hn]; rfl
+  simp only [sizeValue, f0, f1, f2, f3, hn', Nat.factorial, Nat.succ_sub_succ_eq_sub,
+    Nat.sub_zero, Nat.cast_ofNat]
+  have := hG.costCoeff_pos; have := hG.discountRate_pos; have := hG.absorptionRate_pos
+  have : G.discountRate + G.absorptionRate ≠ 0 := by linarith
+  field_simp
+  push_cast
+  ring
 
 theorem idpThreePlayers : Stmt_idpThreePlayers := by
   sorry

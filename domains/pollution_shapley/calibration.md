@@ -145,3 +145,28 @@ every `Γ(S, t)` with `S, t ≥ 0`, and the minimal cost is
     `nashEquilibrium`.
 *   **Hypotheses found unused.** `0 ≤ S` and `0 ≤ t`. The field
     `initialStock_nonneg` of `Game.Valid`.
+
+## `shapleyThreePlayers` (calibration)
+
+`Stmt_shapleyThreePlayers` restates [PZ03], (14): with three players, under
+`InteriorEmissions`, a constant feedback Nash equilibrium exists, and at
+every such equilibrium the Shapley value of every player in `Γ(S, t)`,
+`S, t ≥ 0`, is
+`φ_i(v, S, t) = 1 / (2 ρ (ρ + δ)) · (2 π (Σ ē + ρ S) - 9 π² / (γ (ρ + δ)))`.
+
+*   **Proof idea.** The equilibrium is unique (`isConstantFNE_iff`). At it,
+    `v(K, S, t)` is (13) for every coalition, singletons and `∅` included
+    (`charFun_interior`), so it depends on `K` only through `k = |K|`; call
+    it `f(k)`. With three players, the coalitions that contain a player are
+    one of size `1`, two of size `2` and one of size `3`. So
+    `φ_i = (1/3)(f(1) - f(0)) + 2 · (1/6)(f(2) - f(1)) + (1/3)(f(3) - f(2)) = f(3)/3`,
+    which is (14).
+*   **Helper lemmas.** In `Lemmas/Shapley.lean`:
+    `sum_filter_mem_card_three` (for three players,
+    `Σ_{K ∋ i} g(|K|) = g(1) + 2 g(2) + g(3)`, by summing over the fibres
+    of `|K|` with `Finset.sum_fiberwise_of_maps_to` and counting each fibre
+    by `decide`), `Game.sizeValue` ((13) as a function of `k`) and
+    `Game.shapley_eq_sum_card` (the Shapley value as a sum over sizes). They
+    rest on `charFun_interior` and the lemmas listed under `coalitionValue`.
+*   **Hypotheses found unused.** `0 ≤ S` and `0 ≤ t`. The field
+    `initialStock_nonneg` of `Game.Valid`.
