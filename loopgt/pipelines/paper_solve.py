@@ -14,6 +14,10 @@ paper that stopped halfway delivers them when it goes on, and the solutions
 delivered. A stage that stopped halfway goes on, and one that fails the
 checks of the gate stays on its branch (``_resume``). A challenge whose
 sides cross stops the paper every time it runs with ``auto_solve``.
+While a later stage is in progress, a research round or a claim's seal, no
+Solver starts: the solutions would move the paper's tip from under it. That
+happens when ``auto_solve`` is first given to a paper whose research has
+begun; the Solvers start in a run after that stage has ended.
 
 The functions take the invocation of ``auto-paper`` (``paper._Paper``),
 which imports this module.
@@ -34,6 +38,8 @@ from loopgt.pipelines import solve
 
 SOLVE = 'solve'
 _SEAL = 'seal'
+# The kind of a research stage, ``paper.RESEARCH``.
+_RESEARCH = 'research'
 # The longest subject of a commit that the gate takes.
 _SUBJECT = 72
 _GO_ON = ('. Run auto-paper without --auto-solve to go on without the '
@@ -58,6 +64,12 @@ def solve_stage(paper: Any) -> None:
         return
     name = paper.domain
     _resume(paper)
+    later = _later_stage(paper)
+    if later:
+        paper.log(f'{name}: no Solver starts while the stage "{later}" is in '
+                  'progress; run auto-paper with --auto-solve again once it '
+                  'has ended')
+        return
     for entry in paper.state.solved:
         _deliver_pending(paper, entry)
     for entry in paper.state.solved:
@@ -102,6 +114,20 @@ def solve_stage(paper: Any) -> None:
         if outcome.crossing:
             raise paper_record.Stop(outcome.crossing + _GO_ON)
         _deliver_pending(paper, entry)
+
+
+def _later_stage(paper: Any) -> str | None:
+    """The stage in progress if it comes after this one: a research round
+    or the seal of a claim that is not a solution."""
+    stage = str((paper.state.in_progress or {}).get('stage', ''))
+    kind, _, unit = stage.partition(' ')
+    if kind == _RESEARCH:
+        return stage
+    if (kind == _SEAL and unit.startswith(f'{paper.domain}:') and
+            solutions.find(paper.root,
+                           unit.split(':', 1)[1]) is None):
+        return stage
+    return None
 
 
 def _last_obstacle(attempts: Sequence[dict], side: str) -> str:

@@ -892,6 +892,9 @@ and judges no mathematics:
     stops, every time it runs with `--auto-solve`: the challenge cannot mean
     what it says. A solution's stage that stopped halfway goes on when the
     paper does; one that fails the checks of the gate stays on its branch.
+    Given to a paper whose research round or claim's seal stopped halfway,
+    `--auto-solve` starts no Solver until that stage has ended: a solution
+    would move the paper's tip from under it. Run the paper again then.
 *   **Attempts.** Every attempt is kept in `runs/solve/<d>@<question>.json`,
     which is not committed; run again, the scheduler goes on from the
     rounds it ran. The report of the paper lists each solution, and the

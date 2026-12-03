@@ -15,6 +15,7 @@ from loopgt.pipelines import paper_record
 from loopgt.pipelines import solve
 from loopgt.records import paper_runs
 from tests import fake_repo
+from tests import fake_research
 from tests.pipelines import paper_test
 from tests.pipelines import solve_test
 
@@ -229,6 +230,30 @@ class AutoSolveTest(paper_test.PaperTestCase):
         self.assertIn('without --auto-solve', again.stopped)
         done = self.solve_paper({}, source=None, auto_solve=False)
         self.assertTrue(done.complete, done.stopped)
+
+    def test_solvers_wait_for_a_research_round_in_progress(self):
+        self.agents = paper_test.Agents(researcher=fake_research.InOrder(
+            fake_research.InterruptedResearcher(),
+            fake_research.ScriptedResearcher(
+                reviews=[('APPROVE', 'INCREMENTAL')], namespaced=True)))
+        stopped = self.solve_paper({}, auto_solve=False)
+        self.assertIn('did not end', stopped.stopped)
+        plans = {'lower': [{'value': '17/12'}]}
+        # The round goes on from its branch, and no Solver starts.
+        outcome = self.solve_paper(plans, source=None)
+        self.assertTrue(outcome.complete, outcome.stopped)
+        self.assertEqual(outcome.merged,
+                         (f'research toy:{paper_test.CLAIM}',
+                          f'seal toy:{paper_test.CLAIM}', 'index'))
+        self.assertNotIn('solver', self.agents.roles)
+        self.assertTrue(
+            any('"research toy" is in progress' in line for line in self.lines),
+            self.lines)
+        # The next run solves the challenge.
+        outcome = self.solve_paper(plans, source=None)
+        self.assertTrue(outcome.complete, outcome.stopped)
+        self.assertIn(f'seal toy:{SOLUTION}', self.stages(outcome.branch))
+        self.assertEqual(self.status(SOLUTION), 'verified')
 
     def test_a_record_from_before_auto_solve_is_still_well_formed(self):
         outcome = self.solve_paper({'lower': [{'value': '17/12'}]})
