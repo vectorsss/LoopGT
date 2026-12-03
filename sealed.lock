@@ -153,6 +153,24 @@
         "sha256": "2c58bef6e5a4d1fa0abd925964e0a4006bdde5f25a7d01f22605837751b54f1c"
       },
       "sealed_at": "2026-12-02T15:09:28+00:00"
+    },
+    "pollution_shapley": {
+      "domain": "pollution_shapley",
+      "files": {
+        "domains/pollution_shapley/domain.json": "e1af6de9508a1942065317f6c0a7d38fe45f7f587aff20eb039e1fd72b615f19",
+        "lean/LoopGT/Domains/PollutionShapley/Setup.lean": "9ccbe22bc9e05d63e111fe732d38a7eed8ef48488fe932a2db490a27bf8e0973",
+        "lean/LoopGT/Domains/PollutionShapley/Statements.lean": "c1a2236f7373157f1c230218f8e5e3e5868f3540497956b81ed9469a2f542e0d"
+      },
+      "kind": "setup",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/pollution_shapley/setup_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261203T005448Z-setup_reviewer-claude-code-0fff",
+        "sha256": "33a51555fd65a58c2f3b2b43b2ed2025ceacfd12bf7109b61bf283a93b8333bc"
+      },
+      "sealed_at": "2026-12-03T01:00:04+00:00"
     }
   }
 }

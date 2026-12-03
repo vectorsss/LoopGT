@@ -1,0 +1,53 @@
+{
+  "name": "pollution_shapley",
+  "title": "Time-consistent Shapley value allocation in a linear-state differential game of pollution reduction (Petrosjan and Zaccour, JEDC 2003)",
+  "lean_module": "LoopGT.Domains.PollutionShapley",
+  "result_classes": ["construction", "property"],
+  "targets": [
+    {
+      "theorem": "LoopGT.PollutionShapley.familyNonempty",
+      "statement": "LoopGT.PollutionShapley.Stmt_nonempty",
+      "kind": "nonempty"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.grandCoalition",
+      "statement": "LoopGT.PollutionShapley.Stmt_grandCoalition",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.cooperativeStock",
+      "statement": "LoopGT.PollutionShapley.Stmt_cooperativeStock",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.nashEquilibrium",
+      "statement": "LoopGT.PollutionShapley.Stmt_nashEquilibrium",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.coalitionValue",
+      "statement": "LoopGT.PollutionShapley.Stmt_coalitionValue",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.shapleyThreePlayers",
+      "statement": "LoopGT.PollutionShapley.Stmt_shapleyThreePlayers",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.idpThreePlayers",
+      "statement": "LoopGT.PollutionShapley.Stmt_idpThreePlayers",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.timeConsistentIDP",
+      "statement": "LoopGT.PollutionShapley.Stmt_timeConsistentIDP",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.convexGame",
+      "statement": "LoopGT.PollutionShapley.Stmt_convexGame",
+      "kind": "calibration"
+    }
+  ]
+}

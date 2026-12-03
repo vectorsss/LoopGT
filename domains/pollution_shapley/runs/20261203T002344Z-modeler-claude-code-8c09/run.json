@@ -1,0 +1,30 @@
+{
+  "run_id": "20261203T002344Z-modeler-claude-code-8c09",
+  "status": "completed",
+  "role": "modeler",
+  "backend": "claude-code",
+  "backend_version": "2.1.334",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "d64f75064f3dbef7f69ae73e91e89dbf692cb2e2",
+  "started": "2026-12-03T00:23:44+00:00",
+  "finished": "2026-12-03T00:54:47+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": null,
+  "reviewed_files": null,
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 78,
+    "output_tokens": 67059,
+    "cache_read_input_tokens": 4229414,
+    "cache_creation_input_tokens": 159496
+  }
+}
