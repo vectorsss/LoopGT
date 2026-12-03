@@ -90,7 +90,7 @@ theorem nashEquilibrium : Stmt_nashEquilibrium := by
     exact (isConstantFNE_iff hG _).mpr rfl
   · rw [← nashEmissions_interior hG hI, nashCost, playerCost, coalitionCost_const hG,
       nashEmissions_interior hG hI]
-    simp only [flowCost, emissionCost, Finset.sum_singleton, Finset.card_singleton,
+    simp only [flowCost, emissionCost, Finset.card_singleton,
       Finset.sum_sub_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
       margDamage, sub_sub_cancel_left]
     have := hG.costCoeff_pos; have := hG.discountRate_pos; have := hG.absorptionRate_pos
@@ -209,7 +209,58 @@ theorem timeConsistentIDP : Stmt_timeConsistentIDP := by
     obtain ⟨hii, heq⟩ := hfin t ht
     exact ⟨hii, (h0 i).trans heq⟩
 
+/-- The sizes of four coalitions that meet as `K ∪ M`, `K ∩ M`, `K`, `M`: with `a = |K ∩ M|`,
+`|K| = a + p`, `|M| = a + q` and `|K ∪ M| = a + p + q`,
+`f(a + p + q) + f(a) - f(a + p) - f(a + q) = π² / (ρ γ (ρ + δ)²) · p q (2 - 3a - 3(p + q)/2)`
+for (13) as a function `f` of the size. -/
+theorem sizeValue_convex {G : Game} (hG : G.Valid) (S : ℝ) (a p q : ℕ) :
+    G.sizeValue S (a + p + q) + G.sizeValue S a ≤
+      G.sizeValue S (a + p) + G.sizeValue S (a + q) := by
+  have hρ := hG.discountRate_pos
+  have hδ := hG.absorptionRate_pos
+  have hγ := hG.costCoeff_pos
+  have hπ := hG.damageCoeff_pos
+  have key : G.sizeValue S (a + p + q) + G.sizeValue S a -
+      (G.sizeValue S (a + p) + G.sizeValue S (a + q)) =
+      G.damageCoeff ^ 2 / (G.discountRate * G.costCoeff *
+        (G.discountRate + G.absorptionRate) ^ 2) *
+        ((p : ℝ) * q * (2 - 3 * a - 3 * (p + q) / 2)) := by
+    unfold sizeValue
+    push_cast
+    have : G.discountRate + G.absorptionRate ≠ 0 := by linarith
+    field_simp
+    ring
+  have hc0 : 0 ≤ G.damageCoeff ^ 2 / (G.discountRate * G.costCoeff *
+      (G.discountRate + G.absorptionRate) ^ 2) := by positivity
+  have hpq : (p : ℝ) * q * (2 - 3 * a - 3 * (p + q) / 2) ≤ 0 := by
+    rcases Nat.eq_zero_or_pos p with hp | hp
+    · simp [hp]
+    rcases Nat.eq_zero_or_pos q with hq | hq
+    · simp [hq]
+    have hp' : (1 : ℝ) ≤ p := by exact_mod_cast hp
+    have hq' : (1 : ℝ) ≤ q := by exact_mod_cast hq
+    have ha : (0 : ℝ) ≤ a := Nat.cast_nonneg a
+    have : 2 - 3 * (a : ℝ) - 3 * (p + q) / 2 ≤ 0 := by linarith
+    exact mul_nonpos_of_nonneg_of_nonpos (by positivity) this
+  have := mul_nonpos_of_nonneg_of_nonpos hc0 hpq
+  linarith
+
 theorem convexGame : Stmt_convexGame := by
-  sorry
+  refine ⟨⟨exampleGame, exampleGame_valid, exampleGame_interior⟩,
+    fun (G : Game) hG hI => ⟨exists_isConstantFNE hG, fun eN heN S t _ _ K M => ?_⟩⟩
+  rw [isConstantFNE_iff hG] at heN
+  subst heN
+  have hv : ∀ L : Finset (Fin G.numPlayers),
+      G.charFun G.nashEmissions L S t = G.sizeValue S L.card := fun L => by
+    rw [charFun_interior hG hI]; rfl
+  rw [hv, hv, hv, hv]
+  obtain ⟨p, hp⟩ := Nat.exists_eq_add_of_le (Finset.card_le_card (Finset.inter_subset_left
+    (s₁ := K) (s₂ := M)))
+  obtain ⟨q, hq⟩ := Nat.exists_eq_add_of_le (Finset.card_le_card (Finset.inter_subset_right
+    (s₁ := K) (s₂ := M)))
+  have hu := Finset.card_union_add_card_inter K M
+  have hd : (K ∪ M).card = (K ∩ M).card + p + q := by omega
+  rw [hd, hp, hq]
+  exact sizeValue_convex hG S _ p q
 
 end LoopGT.PollutionShapley

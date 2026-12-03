@@ -43,8 +43,9 @@ theorem card_le_numPlayers (K : Finset (Fin G.numPlayers)) : K.card ≤ G.numPla
 theorem sum_ite_mem (K : Finset (Fin G.numPlayers)) (x y : ℝ) :
     ∑ j, (if j ∈ K then x else y) = K.card * x + ((G.numPlayers : ℝ) - K.card) * y := by
   rw [← Finset.sum_add_sum_compl K]
-  rw [Finset.sum_congr rfl (fun j hj => ite_cond_eq_true _ _ (eq_true hj)),
-    Finset.sum_congr rfl (fun j hj => ite_cond_eq_false _ _ (eq_false (Finset.mem_compl.mp hj)))]
+  rw [Finset.sum_congr rfl (fun j hj => ite_eq_left_of_eq_true _ _ (eq_true hj)),
+    Finset.sum_congr rfl (fun j hj =>
+      ite_eq_right_of_eq_false _ _ (eq_false (Finset.mem_compl.mp hj)))]
   simp only [Finset.sum_const, nsmul_eq_mul, Finset.card_compl, Fintype.card_fin]
   rw [Nat.cast_sub (card_le_numPlayers K)]
 
@@ -71,7 +72,7 @@ theorem valueConst_interior (hG : G.Valid) (hI : G.InteriorEmissions)
   rw [Finset.sum_congr rfl (fun i hi => by
     show G.emissionCost i (G.maxEmission i - _) = G.costCoeff / 2 * (G.margDamage K.card /
       G.costCoeff) ^ 2
-    rw [ite_cond_eq_true _ _ (eq_true hi)]
+    rw [ite_eq_left_of_eq_true _ _ (eq_true hi)]
     unfold emissionCost; ring)]
   simp only [Finset.sum_const, nsmul_eq_mul]
   field_simp

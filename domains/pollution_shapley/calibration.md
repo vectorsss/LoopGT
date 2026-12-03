@@ -240,3 +240,27 @@ pair, the IDP `β` of (4) along the cooperative stock is integrable against
     `exists_isConstantFNE`.
 *   **Hypotheses found unused.** The fields `numPlayers_pos` and
     `initialStock_nonneg` of `Game.Valid`.
+
+## `convexGame` (calibration)
+
+`Stmt_convexGame` restates [PZ03], Proposition 2, (18), for every number
+of players: under `InteriorEmissions`, a constant feedback Nash equilibrium
+exists, and at every such equilibrium the cooperative game `Γ(S, t)`,
+`S, t ≥ 0`, is convex for costs. That is,
+`v(K ∪ M) + v(K ∩ M) ≤ v(K) + v(M)` for all coalitions `K` and `M`.
+
+*   **Proof idea.** At the (unique) equilibrium, `v(K, S, t) = f(|K|)` with
+    `f` the right-hand side of (13) (`charFun_interior`). Write
+    `a = |K ∩ M|`, `|K| = a + p`, `|M| = a + q`; then `|K ∪ M| = a + p + q`.
+    The terms of `f` linear in the size cancel, and
+    `f(a + p + q) + f(a) - f(a + p) - f(a + q) = π² / (ρ γ (ρ + δ)²) · p q (2 - 3a - 3(p + q)/2)`.
+    This is `0` if `p = 0` or `q = 0`, and negative otherwise, since then
+    `p + q ≥ 2`. It is the first term of (A.1) of [PZ03] with `k = a + p`,
+    `l = a + q`, `x = a`, the stock terms cancelling at one `(S, t)`.
+*   **Helper lemmas.** In `Proofs.lean`: `sizeValue_convex` (the
+    inequality for the sizes, through the identity above). In
+    `Lemmas/Shapley.lean`: `Game.sizeValue`. The lemmas listed under
+    `coalitionValue` give `v(K, S, t) = f(|K|)`.
+    `Finset.card_union_add_card_inter` gives `|K ∪ M| + |K ∩ M| = |K| + |M|`.
+*   **Hypotheses found unused.** `0 ≤ S` and `0 ≤ t`. The field
+    `initialStock_nonneg` of `Game.Valid`.
