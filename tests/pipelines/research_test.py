@@ -495,10 +495,11 @@ class InterruptedRoundTest(fake_research.TestCase):
                       task)
         self.assertIn('> Domain: toy. Follow agents/prompts/research_loop.md',
                       task)
-        # The round is committed now, so the next run is an ordinary round.
+        # The round is committed and approved now: a later run resumes
+        # nothing, and starts no agent.
         later = fake_research.ScriptedResearcher()
-        self.research_one(later)
-        self.assertNotIn('Resume', later.tasks[0])
+        self.assertIsNone(self.research_one(later).interrupted)
+        self.assertEqual(later.tasks, [])
 
     def test_resume_refuses_changes_the_round_did_not_leave(self):
         self._interrupt()

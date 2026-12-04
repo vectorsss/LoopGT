@@ -461,6 +461,31 @@ class WaitingTest(fake_research.ReviewTestCase):
         self.assertEqual(len(later.tasks), 1)
         self.assertEqual(len(self.subjects()), 4)
 
+    def test_a_round_with_a_final_verdict_is_delivered_as_it_is(self):
+        # The review was run by hand on a waiting round, as auto-paper's
+        # message says; a later run, auto-paper's, starts no agent.
+        self.wait(fake_research.ScriptedResearcher(review_exit_code=1),
+                  'failed')
+        reviewed = self.finish(fake_research.ScriptedResearcher('APPROVE'))
+        subjects = self.subjects()
+        later = fake_research.ScriptedResearcher('APPROVE')
+        again = self.research_one(later, candidates=1)
+        self.assertEqual((later.tasks, later.reviews), ([], []))
+        self.assertEqual(self.subjects(), subjects)
+        self.assertEqual(again.branch, reviewed.branch)
+        self.assertEqual(again.run_id, reviewed.run_id)
+        self.assertEqual(again.verdicts, {_CLAIM: 'APPROVE'})
+        self.assertEqual(again.problems, ())
+
+    def test_a_rejected_claim_is_delivered_as_it_is(self):
+        self.wait(fake_research.ScriptedResearcher(review_exit_code=1),
+                  'failed')
+        self.finish(fake_research.ScriptedResearcher('REJECT'))
+        later = fake_research.ScriptedResearcher('APPROVE')
+        again = self.research_one(later)
+        self.assertEqual(later.tasks, [])
+        self.assertEqual(again.statuses, {_CLAIM: 'rejected'})
+
     def test_reviewer_that_is_not_installed(self):
 
         def agent(argv, cwd, env, stdin):

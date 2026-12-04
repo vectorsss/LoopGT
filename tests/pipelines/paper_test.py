@@ -26,6 +26,8 @@ from loopgt.pipelines import paper
 from loopgt.pipelines import paper_record
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import redelivery
+from loopgt.pipelines import research
+from loopgt.pipelines import research_outcome
 from loopgt.records import frontier
 from loopgt.records import ledger
 from loopgt.records import paper_runs
@@ -541,6 +543,42 @@ class StopTest(PaperTestCase):
         self.assertEqual(
             again.merged,
             (f'research toy:{CLAIM}', f'seal toy:{CLAIM}', 'index'))
+
+    def test_a_review_run_by_hand_is_merged_by_the_next_run(self):
+        self.agents = Agents(
+            researcher=fake_research.ScriptedResearcher(reviews=[(
+                'APPROVE', 'INCREMENTAL')],
+                                                        namespaced=True,
+                                                        review_exit_code=1))
+        outcome = self.run_paper()
+        self.assertIn('waits for its review', outcome.stopped)
+        # The review, and only the review, run by hand on that branch, as
+        # the message says.
+        by_hand = fake_research.ScriptedResearcher(reviews=[('APPROVE',
+                                                             'INCREMENTAL')],
+                                                   namespaced=True)
+        research.auto_research(
+            self.root,
+            'toy',
+            research_outcome.ResearchOptions(deliver=delivery.COMMIT),
+            environ=fake_repo.ENVIRON,
+            executor=fake_repo.reporting(by_hand),
+            git_runner=fake_repo.git_runner,
+            log=self.lines.append)
+        self.assertEqual(by_hand.tasks, [])
+        self.assertEqual(len(by_hand.reviews), 1)
+        # The next run of the paper starts no agent on that round, and merges
+        # and seals its claim.
+        later = fake_research.ScriptedResearcher(reviews=[('APPROVE',
+                                                           'INCREMENTAL')],
+                                                 namespaced=True)
+        self.agents.researcher = later
+        again = self.run_paper()
+        self.assertTrue(again.complete, again.stopped)
+        self.assertEqual(
+            again.merged,
+            (f'research toy:{CLAIM}', f'seal toy:{CLAIM}', 'index'))
+        self.assertEqual((later.tasks, later.reviews), ([], []))
 
     def test_a_stage_line_in_an_agents_commit_is_not_merged(self):
 
