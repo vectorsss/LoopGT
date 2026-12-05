@@ -446,6 +446,27 @@ class LockTest(_LockTestCase):
         self.assertEqual(freeze.check(self.root),
                          [f'm.json: MODIFIED (attested by {key})'])
 
+    def test_a_reseal_on_the_same_bytes_keeps_the_record_it_adopted(self):
+        # Attested, then unsealed and sealed again on the same content: the
+        # seal wrote no second record, and rests on this one.
+        key = 'u/calibration/20270101T000000Z'
+        resealed = dict(self.lock.units['u'],
+                        sealed_at='2027-02-01T00:00:00+00:00')
+        found = freeze.Lock(2, {'u': resealed}, self.lock.attestations)
+        freeze.write_lock(self.root, found)
+        self.assertEqual(freeze.current_records(found),
+                         [(key, self.lock.attestations[key])])
+        (self.root / 'm_review.md').write_text('VERDICT: REJECT\n')
+        self.assertEqual(freeze.check(self.root),
+                         [f'm_review.md: MODIFIED (attested by {key})'])
+        # Of two such records, the later one replaced the earlier.
+        later = self._record(recorded_at='2027-01-15T00:00:00+00:00')
+        later_key = 'u/calibration/20270115T000000Z'
+        found = freeze.Lock(2, {'u': resealed}, {
+            **self.lock.attestations, later_key: later
+        })
+        self.assertEqual(freeze.current_records(found), [(later_key, later)])
+
     def test_check_leaves_the_history_of_records_alone(self):
         key = 'u/calibration/20270101T000000Z'
         revoke_key = 'u/revoke/20270102T000000Z'
@@ -461,9 +482,21 @@ class LockTest(_LockTestCase):
                      sealed_at='2026-12-01T00:00:00+00:00')
         resealed = dict(self.lock.units['u'],
                         sealed_at='2027-02-01T00:00:00+00:00')
+        # A record of origin seal rests on the review that its seal names.
+        founding = self._record(origin='seal',
+                                review=dict(self.lock.units['u']['review'],
+                                            run_id='20270101T000000Z-'
+                                            'setup_reviewer-fake-0',
+                                            backend='fake',
+                                            model=None,
+                                            endpoint=None))
+        reviewed = dict(resealed,
+                        review=dict(resealed['review'],
+                                    run_id='20270201T000000Z-'
+                                    'setup_reviewer-fake-1'))
         for name, found in (
-            ('a record from before the unit was sealed again',
-             freeze.Lock(2, {'u': resealed}, self.lock.attestations)),
+            ('a record that rests on the review of an earlier seal',
+             freeze.Lock(2, {'u': reviewed}, {key: founding})),
             ('a revoked record',
              freeze.Lock(2, self.lock.units, {
                  **self.lock.attestations, revoke_key: withdrawal

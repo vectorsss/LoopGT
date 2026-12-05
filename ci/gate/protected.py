@@ -7,10 +7,11 @@ A path is protected if it is
   check runs, ``loopgt/__init__.py``;
 * covered by an entry of ``FROZEN`` (a file, a directory or a glob); or
 * protected by ``sealed.lock``: a file of a seal's content, the review file
-  that a seal names, or a file of a record of evidence that is in force
-  (``loopgt.core.freeze``). Whether a record is in force depends on the
-  digests of files, so it is read in a work tree of the revision, and only
-  for a path that a record names (``lock_rules.snapshot``).
+  that a seal names, or the material or the review file of a record of
+  evidence that is in force (``loopgt.core.freeze``). Whether a record is in
+  force depends on the digests of files, so it is read in a work tree of
+  the revision, and only for a path that a record names
+  (``lock_rules.snapshot``).
 
 ``sealed.lock`` is read with the core's strict parse (``lock_rules``). One
 that does not read protects nothing less: the check fails.
@@ -32,8 +33,10 @@ Two mechanisms use this module (``docs/ci.md``):
     approval for any other pull request that changes one. The file is
     generated here and CI fails when it is out of date. The files that
     ``sealed.lock`` protects need no line of their own: none can change
-    unless ``sealed.lock`` changes too, or ``freeze check`` fails, and
-    ``sealed.lock`` is fixed.
+    unless ``sealed.lock`` changes too, or ``freeze check`` fails, which
+    compares the files of every seal, of its review and of every record
+    that a seal rests on (``freeze.current_records``), and ``sealed.lock``
+    is fixed. The gate lists a change to any of them all the same.
 
 The same check holds each part of a pull request to the rules of
 ``sealed.lock``: what it may append there, and what a pipeline's stage may
@@ -185,9 +188,11 @@ def protected_paths(root: pathlib.Path, revision: str,
     sealed = lock_rules.sealed_files(lock)
     wanted = set(paths)
     found = {path for path in wanted if is_protected(path, entries, sealed)}
+    # What a record protects while it is in force, its material and its
+    # review file (``freeze.record_files``), which only a tree decides.
     named = {
         name for record in lock.attestations.values()
-        if freeze.is_digests(record.get('files')) for name in record['files']
+        for name in freeze.record_files(record)
     }
     if (wanted - found) & named:
         found |= (wanted - found) & lock_rules.snapshot(root, revision).attested

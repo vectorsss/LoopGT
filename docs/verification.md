@@ -61,11 +61,16 @@ Every run treats them as read-only and is voided if they change, and
 seal or a record that exists at the trusted revision, and no lower schema.
 `freeze check` verifies the digests of the files of every seal and of the
 review that each seal names, and those of the material and the review file
-of every record made under the current seal of its unit: not revoked, about
-exactly the content of that seal, and recorded at its time or later. It
-names the record whose file changed. A record from before its unit was
-sealed again, a revoked one and one about other content are history, which
-it does not read.
+of every record that the current seal of its unit rests on: not revoked,
+about exactly the content of that seal, and either recorded at its time or
+later, or the record that the seal adopted. A seal of the very content that
+a valid record in force is about writes no second record, so a calibration
+attested before its challenge was unsealed and sealed again on the same
+bytes is the one that the new seal rests on: the latest record of its unit
+and kind made before the seal whose review is its own. It names the record
+whose file changed. Any other record is history, which it does not read: a
+revoked one, one about other content, one that a later record replaced,
+and one that rests on the review of an earlier seal.
 
 A record whose content, material, imports or review file then change
 stops being in force by itself, and its files are free again. A judgment

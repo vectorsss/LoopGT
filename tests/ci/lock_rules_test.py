@@ -228,6 +228,23 @@ class ResealTest(_RulesCase):
         self.assertIsNone(seal.uncalibrated(self.root, _UNIT))
         self.assertEqual(self._found(stages.CHALLENGE, _UNIT), [])
 
+    def test_the_record_it_rests_on_stays_protected_and_checked(self):
+        key, _ = self._attest()
+        seal.unseal(self.root, _UNIT)
+        with fake_repo.at(_LATER):
+            self._seal(_UNIT)
+        lock_fixture.publish_runs(self.root)
+        self.base = self._commit('Attest, unseal, seal again')
+        self.assertEqual(
+            [name for name, _ in freeze.current_records(self._lock())], [key])
+        review = challenges.calibration_review_file('toy', 'worst_ratio')
+        (self.root / review).write_text('Changed.\n\nVERDICT: REJECT\n')
+        self._commit('Change the review of the calibration')
+        self.assertEqual(
+            protected.changed_protected(self.root, self.base, 'HEAD'), [review])
+        self.assertIn(f'freeze check: {review}: MODIFIED (attested by {key})',
+                      review_gate._freeze_problems(self.root))  # pylint: disable=protected-access
+
 
 class OtherStagesTest(_RulesCase):
     """Other pipelines' stages append no record, and a revoke is the

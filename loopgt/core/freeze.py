@@ -58,13 +58,14 @@ material and the review file of every record in force are protected too
 change to a file that its base protects.
 
 A change to one of them also puts its record out of force, so ``check``
-compares them with a record of their own: the records made under the
-current seal of their unit (``current_records``). Such a record is not
-revoked, its unit is sealed now with exactly its ``content``, and it was
-recorded at the seal's time or later. ``check`` reports a file of its
-``files`` or its review file that changed or is gone, and names the
-record. A record from before the unit was sealed again, a revoked one and
-one about other content are history, which ``check`` does not read.
+compares them with a record of their own: the records that the current
+seal of their unit rests on (``current_records``), made at its time or
+later, or adopted by it, as a seal of the content that a valid record in
+force is about writes no second record. ``check`` reports a file of such a
+record that changed or is gone, and names the record. Any other record is
+history, which ``check`` does not read: a revoked one, one about other
+content, one that a later record replaced, and one that rests on the
+review of an earlier seal.
 
 Seals are append-only: ``check_against_ref`` accepts new units and new
 records but no change to a unit or a record that exists at the trusted
@@ -548,6 +549,15 @@ def _attested(record: dict) -> list[dict[str, str]] | None:
     return [record['imports'], record['files'], reviewed]
 
 
+def record_files(record: object) -> dict[str, str]:
+    """Returns the material and the review file of a record, with the
+    digests it records: what ``attested_files`` protects of it while it is
+    in force. Nothing for a record that does not name them in the form of a
+    record (``parse_lock``)."""
+    attested = _attested(record) if isinstance(record, dict) else None
+    return {} if attested is None else {**attested[1], **attested[2]}
+
+
 def record_in_force(root: pathlib.Path,
                     found: Lock,
                     key: str,
@@ -627,26 +637,15 @@ def attested_files(root: pathlib.Path,
     found = read_lock(root) if found is None else found
     files: dict[str, str] = {}
     for record in in_force(root, found).values():
-        files.update(record['files'])
-        files[record['review']['file']] = record['review']['sha256']
+        files.update(record_files(record))
     return files
 
 
 def read_time(text: object) -> datetime.datetime | None:
-    """Reads a time with its time zone, as seals and records note it.
-
-    It reads one form of ISO 8601, the same way on every version of Python,
-    which ``datetime.datetime.fromisoformat`` does not: a date, ``T``,
-    hours, minutes and seconds, a fraction of a second of any length, or
-    none, and ``Z`` or an offset ``+HH:MM`` or ``-HH:MM``. A fraction is
-    cut to microseconds.
-
-    Args:
-        text: The text.
-
-    Returns:
-        The time, or None if the text is not a time of that form.
-    """
+    """Reads a time with its time zone, as seals and records note it, or
+    returns None: one form of ISO 8601 (``_TIME``), read alike on every
+    version of Python, as ``datetime.fromisoformat`` is not. A fraction of a
+    second of any length is cut to microseconds."""
     found = _TIME.fullmatch(text) if isinstance(text, str) else None
     if found is None:
         return None
@@ -668,20 +667,30 @@ def read_time(text: object) -> datetime.datetime | None:
 
 
 def _moment(text: object) -> datetime.datetime | None:
-    """Reads a time with its time zone, to the second, as seals and records
-    note it (``read_time``); None if it is not one."""
+    """``read_time``, to the second."""
     moment = read_time(text)
     return None if moment is None else moment.replace(microsecond=0)
 
 
-def current_records(found: Lock) -> list[tuple[str, dict]]:
-    """Lists the records made under the current seal of their unit.
+def _adoptable(record: dict, entry: dict) -> bool:
+    """Whether a seal can rest on a record made before it: one whose review
+    is its own, not that of an earlier seal of its unit."""
+    sealed = entry['review'] if isinstance(entry.get('review'), dict) else {}
+    return record['review']['file'] != sealed.get(
+        'file') or record['review']['run_id'] == sealed.get('run_id')
 
-    Such a record is not a ``revoke`` and is not revoked; its unit is sealed
-    with exactly the ``files`` of its ``content``; and its ``recorded_at`` is
-    not earlier than the seal's ``sealed_at``, both read as times to the
-    second. A time that does not read counts as not earlier. ``check``
-    compares the bytes that these records attest (module docstring).
+
+def current_records(found: Lock) -> list[tuple[str, dict]]:
+    """Lists the records that the current seal of their unit rests on.
+
+    Such a record is not a ``revoke`` and is not revoked, and its unit is
+    sealed with exactly the ``files`` of its ``content``. Its
+    ``recorded_at`` is not earlier than the seal's ``sealed_at``, both read
+    to the second, a time that does not read counting as not earlier; or it
+    is the record that the seal adopted, as a seal of the content that a
+    valid record in force is about writes no second one (``seal.seal``):
+    the latest of its unit and kind whose review is its own
+    (``_adoptable``). ``check`` compares the bytes that they attest.
 
     Args:
         found: The lock.
@@ -691,7 +700,7 @@ def current_records(found: Lock) -> list[tuple[str, dict]]:
         files and their review file in the form of a record.
     """
     withdrawn = revoked(found)
-    current = []
+    eligible = []
     for key, record in sorted(found.attestations.items()):
         if (not isinstance(record, dict) or record.get('kind') == REVOKE or
                 key in withdrawn or _attested(record) is None):
@@ -702,9 +711,17 @@ def current_records(found: Lock) -> list[tuple[str, dict]]:
             continue
         recorded = _moment(record.get('recorded_at'))
         sealed = _moment(entry.get('sealed_at'))
-        if recorded is None or sealed is None or recorded >= sealed:
-            current.append((key, record))
-    return current
+        since = recorded is None or sealed is None or recorded >= sealed
+        if since or _adoptable(record, entry):
+            eligible.append((key, record, recorded, since))
+    # A record made before the seal counts only if no later one of its unit
+    # and kind that the seal may rest on replaced it.
+    return [(key, record)
+            for key, record, recorded, since in eligible
+            if since or not any(other is not None and other > recorded and
+                                (item.get('unit'), item.get('kind')) ==
+                                (record.get('unit'), record.get('kind'))
+                                for _, item, other, _ in eligible)]
 
 
 def _check_attested(root: pathlib.Path, found: Lock,
@@ -714,11 +731,7 @@ def _check_attested(root: pathlib.Path, found: Lock,
     seal records with the same digest is compared already (``check``)."""
     problems = []
     for key, record in current_records(found):
-        attested = {
-            **record['files'], record['review']['file']:
-                record['review']['sha256']
-        }
-        for name, sha in sorted(attested.items()):
+        for name, sha in sorted(record_files(record).items()):
             if checked.get(name) == sha:
                 continue
             now = current_digest(root, name)

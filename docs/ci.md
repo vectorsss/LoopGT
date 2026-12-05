@@ -421,10 +421,12 @@ Two layers protect them.
     not name it yet (`protected.NOT_YET_OWNED`). What `sealed.lock`
     protects has no line of its own. Such a file cannot change unless
     `sealed.lock` changes too, which has a line, otherwise `freeze check`
-    fails; the one exception is a file of a record made before its unit
-    was sealed again, which `freeze check` leaves to history
-    (`docs/verification.md`, "Sealed files"). The gate lists a change to
-    any of them all the same, since it reads what the base protects.
+    fails: it compares the files of every seal and of its review, and the
+    material and the review file of every record that a seal rests on,
+    the one that a seal adopted included (`docs/verification.md`, "Sealed
+    files"). The gate lists a change to any of them all the same, the
+    review file of a record included, since it reads what the base
+    protects.
 
 Under the owner's rules a pull request may change protected paths. The gate
 then lists the paths, and the second ruleset holds the merge until a code
