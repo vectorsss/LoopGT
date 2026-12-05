@@ -192,6 +192,26 @@
       "kind": "claim",
       "sealed_at": "2026-12-05T13:02:32+00:00"
     },
+    "pollution_shapley:minimax_characteristic_function_proof": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "pollution_shapley@minimax_characteristic_function",
+        "side": "proof",
+        "theorem": "LoopGT.PollutionShapley.MinimaxCharacteristicFunctionProof.solution",
+        "value": null
+      },
+      "domain": "pollution_shapley",
+      "files": {
+        "domains/pollution_shapley/claims/minimax_characteristic_function_proof.json": "0b066c216798353e9fb853e5bc6bd77b813b8eac4bbc1cb5e3449ae6ddde94a3",
+        "lean/LoopGT/Domains/PollutionShapley/Claims/MinimaxCharacteristicFunctionProof.lean": "d1644ce9a981f19e34fa17269e1b37673a2a99054a72e22f85fb0218ef19953f"
+      },
+      "kind": "claim",
+      "sealed_at": "2026-12-05T13:11:12+00:00"
+    },
     "pollution_shapley:minimax_shapley_shift": {
       "domain": "pollution_shapley",
       "files": {

@@ -5,7 +5,7 @@
   "result_class": "property",
   "claim": "Solves the challenge pollution_shapley@minimax_characteristic_function of Q11: a proof of the conjecture.",
   "trust_level": "L1",
-  "status": "candidate",
+  "status": "verified",
   "lean_theorem": "LoopGT.PollutionShapley.MinimaxCharacteristicFunctionProof.solution",
   "certificates": [],
   "review_verdict": null,
