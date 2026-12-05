@@ -206,6 +206,23 @@
       },
       "sealed_at": "2026-12-05T02:34:47+00:00"
     },
+    "pollution_shapley:shapley_side_payments": {
+      "domain": "pollution_shapley",
+      "files": {
+        "domains/pollution_shapley/claims/shapley_side_payments.json": "df13c61d7bbacaf970587e7bf6401949ee047d5a357ce93c37f21b3925f82011",
+        "lean/LoopGT/Domains/PollutionShapley/Claims/ShapleySidePayments.lean": "31e722d547d0ff84f372b918a48ec8041c2cbd7af85ad7fb2185c6230d64e728"
+      },
+      "kind": "claim",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "results/shapley_side_payments/review.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261205T033114Z-reviewer-claude-code-2c54",
+        "sha256": "d84ccd7a049188ba71e6fed95254298986ac215b76b56be8c0bb44c7c16d1b3f"
+      },
+      "sealed_at": "2026-12-05T03:41:49+00:00"
+    },
     "pollution_shapley@convex_game_binding_emissions": {
       "domain": "pollution_shapley",
       "files": {
