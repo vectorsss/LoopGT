@@ -62,6 +62,29 @@
     },
     {
       "authors": [
+        "Y. Wu",
+        "A. Tur",
+        "P. Ye"
+      ],
+      "title": "Sustainable cooperation on the hybrid pollution-control game with heterogeneous players",
+      "venue": "arXiv preprint, math.OC",
+      "year": 2025,
+      "doi": null,
+      "arxiv": "2504.12059",
+      "links": [
+        "https://arxiv.org/abs/2504.12059"
+      ],
+      "read": "abstract",
+      "note": "Version v1, 16 April 2025, no journal reference. Abstract read in round 2 (three-player hybrid game, two farsighted and one myopic player, seasonal regime shifts, a coalition-structure optimality principle, a seasonal IDP); the round-1 Researcher read its first sections through a fetch agent and found interior strategies only. Cited in evidence.md as one of the closest search results; it treats another model, with no binding emission bound, no Shapley value of [PZ03] and no sign of an IDP in what was read.",
+      "full_names": [
+        "Yilun Wu",
+        "Anna Tur",
+        "Peichen Ye"
+      ],
+      "uses": []
+    },
+    {
+      "authors": [
         "H. Benchekroun",
         "F. Taherkhani"
       ],

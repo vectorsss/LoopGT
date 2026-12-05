@@ -22,9 +22,9 @@ feedback Nash equilibrium:
   the `τ_i` sum to `0`. Along the cooperative stock the IDP of [PZ03], (4), is player `i`'s
   instantaneous cooperative cost plus the constant flow `ρ τ_i`:
   `β_i(t) = C_i(e^I_i) + π S^I(t) + ρ τ_i`, `e^I_i = max(0, ē_i - n a)`;
-* `D_n` is `0` on `[0, 1]`, strictly decreasing on `[1, n]` and constant on `[n, ∞)`, so a player
-  with a larger `ē_i` never pays more: `ē_i ≤ ē_j` implies `τ_j ≤ τ_i`, strictly if
-  `ē_i < ē_j`, `ē_i < n a` and `ē_j > a`;
+* for `n ≥ 2`, `D_n` is `0` on `[0, 1]`, strictly decreasing on `[1, n]` and constant on `[n, ∞)`
+  (for `n = 1`, `τ = 0` whatever `D_1` is), so a player with a larger `ē_i` never pays more:
+  `ē_i ≤ ē_j` implies `τ_j ≤ τ_i`, strictly if `ē_i < ē_j`, `ē_i < n a` and `ē_j > a`;
 * no side payment is needed, `τ = 0`, if and only if every `ē_i ≤ a`, or every `ē_i ≥ n a`
   (`InteriorEmissions`), or all `ē_i` are equal;
 * with at most four players the IDP is nonnegative at every `t ≥ 0`; for every `n ≥ 5` some valid

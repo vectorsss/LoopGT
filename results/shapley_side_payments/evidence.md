@@ -63,6 +63,9 @@ emission constraints and transfers; nonnegative IDP in linear-state differential
 value side payments with heterogeneous emission constraints. None of the results treats the model
 of [PZ03] with a binding emission bound, or the side payments or the sign of its IDP. The closest
 results: Luqman et al. (2018), read in part (see `claim.md`), and Wu, Tur and Ye,
-arXiv:2504.12059, a three-player pollution game with periodic absorption whose results are derived
-for interior strategies only (read through a fetch agent, first sections only; not cited in the
-claim).
+arXiv:2504.12059 (record in `sources.json`), a three-player hybrid pollution-control game (two
+farsighted players, one myopic) with seasonal regime shifts. In round 1 its first sections were
+read through a fetch agent, which reported that its results are derived for interior strategies
+only; in round 2 its abstract page was read again: it builds a coalition-structure optimality
+principle and a seasonal IDP, and its abstract mentions no binding emission bound, no Shapley value
+of [PZ03] and no sign of an IDP. It is not cited in the claim.

@@ -33,11 +33,15 @@ Defined in the claim file (`Claims/ShapleySidePayments.lean`): with `a = π / (�
   `τ_i = γ a² / ρ · (D_n(x_i) - (1/n) Σ_j D_n(x_j))`  (`transfer`),
 
 and `e^I_i = max(0, ē_i - n a)` (`coopEmission`), the emission of player `i` in the grand
-coalition's optimum. For `n = 1`, `τ = 0` (Lean reads `1/0` as `0`; the mean removes `D_1`).
+coalition's optimum. For `n = 1`, `τ = 0` whatever `D_1` is (Lean reads `1/0` as `0`; the mean
+removes `D_1`). Every property of the shape of `D_n` stated below is for `n ≥ 2`; it fails for
+`n = 1`, where the sum is empty and `D_1(x) = -min(x, 1)²/2 - max(x - 1, 0)/2`.
 
 ## Statement
 
-In every valid game a constant feedback Nash equilibrium `eN` exists, and:
+In every valid game a constant feedback Nash equilibrium `eN` exists, and it is the unique one
+(`isConstantFNE_iff` in `lean/LoopGT/Domains/PollutionShapley/Lemmas/Value.lean`, a lemma of the
+domain, proved outside this theorem). Moreover:
 
 1.  **Shapley value = own cooperative cost + a constant side payment.** For every such `eN`, every
     `S`, `t`, every optimal profile `e` of the grand coalition in `Γ(S, t)` and every player `i`:
@@ -46,8 +50,9 @@ In every valid game a constant feedback Nash equilibrium `eN` exists, and:
     `β_i(t) = γ/2 (e^I_i - ē_i)² + π S^I(t) + ρ τ_i`, player `i`'s instantaneous cost under
     cooperation plus a constant flow `ρ τ_i`.
 3.  **Who pays whom.** `ē_i ≤ ē_j` implies `τ_j ≤ τ_i`; strictly, `τ_j < τ_i`, if moreover
-    `ē_i < ē_j`, `ē_i < n a` and `ē_j > a`. (`D_n` is `0` on `[0, 1]`, strictly decreasing on
-    `[1, n]` with slope at most `-n/2`, and equal to `-n(8n - 7)/12` on `[n, ∞)`.)
+    `ē_i < ē_j`, `ē_i < n a` and `ē_j > a`. (For `n ≥ 2`, `D_n` is `0` on `[0, 1]`, strictly
+    decreasing on `[1, n]` with slope at most `-n/2`, and equal to `-n(8n - 7)/12` on `[n, ∞)`.
+    For `n = 1`, `τ = 0`, so part 3 holds trivially whatever `D_1` is.)
 4.  **When no payment is needed.** `τ_i = 0` for every `i` if and only if every `ē_i ≤ a`, or every
     `ē_i ≥ n a` (`InteriorEmissions`), or all `ē_i` are equal.
 5.  **Sign of the IDP.** In every valid game with `n ≤ 4`, `β_i(t) ≥ 0` for every `i` and
@@ -67,6 +72,19 @@ players with larger ones: those that cooperation asks to abate more are compensa
 abate less. When the payments are large enough, an IDP flow becomes negative: the player is paid
 more, at that instant, than it bears. This happens for some game exactly when `n ≥ 5`.
 
+A negative `β_i(t)` is a negative instantaneous allocated cost: at that instant the scheme pays
+player `i` a net amount above its own flow cost. It is not a failure of time consistency, since
+the IDP still sums along the cooperative path to the Shapley value in every subgame
+(`Game.idp`, [PZ03] (4)). It matters for implementation: the player receives money at that
+instant rather than bearing a share of the cost.
+
+Part 5's witness has players with `ē_j = 0`, but a negative IDP does not need them. Outside the
+theorem, by exact rational arithmetic from the formula of part 2 (not proved in Lean as an
+instance, trust level L5 for this example only): `n = 6`, `a = γ = 1`, `S^0 = 0`,
+`x = (3, 7/6, 7/6, 7/6, 7/6, 7/6)`, where every player emits at the Nash equilibrium
+(`x_j > 1`), gives `β_0(0) = -215/432 < 0`. The Reviewer of round 1 found the same value by a
+brute-force computation of the Shapley value.
+
 Lean: `LoopGT.PollutionShapley.ShapleySidePayments.Stmt_shapleySidePayments`, stated as
 `Witness family (∃ i, τ_i ≠ 0) ∧ Witness family True ∧ Holds family True (parts 1 to 4) ∧
 Witness family (n ≤ 4) ∧ Holds family (n ≤ 4) (β ≥ 0) ∧ ∀ n ≥ 5, Witness family (n players ∧ some
@@ -83,7 +101,8 @@ that of the second part, a cut game, is `(Σ_l p_l - n p_i)/2` (as in `minimax_s
 After an Abel summation, `φ_i(w) = min(x_i, n)²/2 + Σ_l max(x_l - n, 0) + D_n(x_i) - mean D_n`,
 and the first two terms are player `i`'s own cooperative flow cost. Every optimal cooperative
 profile equals the constant optimum almost everywhere, which gives part 1; part 2 is the IDP of
-an affine function of the stock. For `1 ≤ x ≤ y ≤ n`, `g(y, k) - g(x, k) ≤ (y² - x²)/2` gives
+an affine function of the stock. For `n = 1`, `τ = 0` and parts 3 to 5 are immediate; take
+`n ≥ 2`. For `1 ≤ x ≤ y ≤ n`, `g(y, k) - g(x, k) ≤ (y² - x²)/2` gives
 `D_n(y) - D_n(x) ≤ -(n/2)(y - x)`, which with the two constant pieces gives parts 3 and 4. For
 part 5, `D_n ≤ 0`, so `β_i(t) ≥ γ a² (min(x_i, n)²/2 + (1 - 1/n) D_n(x_i))`, and with
 `D_n(x) ≥ x - 1/2 - (n/2)(x - 1) - x²/2` on `[1, n]` this is at least `γ a²` times
@@ -105,6 +124,15 @@ part 5, `D_n ≤ 0`, so `β_i(t) ≥ γ a² (min(x_i, n)²/2 + (1 - 1/n) D_n(x_i
 *   [LPHBA18] apply the model of [PZ03] to CO2 emissions and restate its closed forms. I read
     Sections 2 and 4.1 (model and IDP): the IDP (35) is the interior formula with `n² π²`, and no
     binding bound, transfer or sign of the IDP is discussed there.
+*   [BT14] Benchekroun and Taherkhani (2014) allocate the cost of pollution reduction by a
+    time-consistent Shapley value and study how it changes when countries adapt, that is, when
+    their damages change; the Reviewer of round 1 names it the closest follow-up that uses the
+    Shapley value of [PZ03] and its IDP in closed form. I read only its abstract (EconPapers),
+    which mentions no binding bound, no side payment and no IDP. The Reviewer of round 1 read its working paper (CIREQ Cahier 03-2013) in full and
+    reports that it assumes interior emissions, computes no side payment and does not discuss the
+    sign of the IDP. Whether the journal version goes further is unknown (it is in
+    `unverified_sources`); if it treated binding bounds or compared the Shapley value with own
+    cooperative cost, parts 1 to 4 could be partly known.
 *   The sealed claim `minimax_shapley_shift` compares two Shapley values of this model. This claim
     compares the Shapley value with the outcome without transfers. The two are different
     questions, but they share the cut-game step.
@@ -122,3 +150,6 @@ part 5, `D_n ≤ 0`, so `β_i(t) ≥ γ a² (min(x_i, n)²/2 + (1 - 1/n) D_n(x_i
     of pollution reduction: a dynamic cooperative game approach*, Economic Research-Ekonomska
     Istraživanja 31(1) (2018) 1717-1736, https://doi.org/10.1080/1331677X.2018.1515642
     (open copy https://hrcak.srce.hr/file/316734; Sections 2 and 4.1 read).
+*   [BT14] H. Benchekroun and F. Taherkhani, *Adaptation and the Allocation of Pollution Reduction
+    Costs*, Dynamic Games and Applications 4(1) (2014) 32-57,
+    https://doi.org/10.1007/s13235-013-0085-8 (abstract read; journal text not read).
