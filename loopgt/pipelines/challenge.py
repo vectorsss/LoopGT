@@ -590,9 +590,8 @@ def _start(challenge: _Challenge) -> _State:
             attest.check_targets(root, unit, state.registration)
     record = _last_review(challenge)
     if record is None or not setup.reviewed_as_is(
-            root, unit, record, challenge.review_kind) or (
-                challenge.attest and record.get('review_sha256')
-                != freeze.current_digest(root, review_file)):
+            root, unit, record, challenge.review_kind) or record.get(
+                'review_sha256') != freeze.current_digest(root, review_file):
         return state
     found = seal.verdict(root / review_file)
     if found == seal.APPROVE:

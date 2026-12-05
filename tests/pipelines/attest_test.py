@@ -333,6 +333,19 @@ class AttestTest(AttestTestCase):
         record = freeze.read_lock(self.root).attestations[outcome.attested]
         self.assertEqual(record['review']['run_id'], run_id)
 
+    def test_a_review_changed_after_its_run_is_not_resumed_from(self):
+        write_calibration(self.root, targets())
+        fake_repo.review(self.root,
+                         UNIT,
+                         review_kind=attestations.CALIBRATION_REVIEW)
+        path = self.root / CALIBRATION_REVIEW
+        path.write_text('Edited.\n\n' + path.read_text())
+        agents = Agents()
+        outcome = self.run_pipeline(agents)
+        self.assertEqual(outcome.resumed_from, 'prove')
+        self.assertEqual(agents.roles, ['misreadings', 'setup_reviewer'])
+        self.assertTrue(outcome.attested)
+
     def test_a_run_that_a_record_rests_on_is_not_resumed_from(self):
         write_calibration(self.root, targets())
         fake_repo.review(self.root,
