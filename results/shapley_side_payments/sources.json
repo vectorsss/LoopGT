@@ -100,6 +100,24 @@
       "read": "abstract",
       "note": "Journal version: abstract only (EconPapers). The working paper, CIREQ Cahier 03-2013 (second link), was read in full by the Reviewer: the model of [PZ03] with damages pi_i S, interior emissions assumed ((11)), sensitivity of the Shapley value and its IDP to pi_i; no binding bound, no comparison with own cooperative cost, no sign of the IDP. The journal version might differ.",
       "uses": []
+    },
+    {
+      "authors": [
+        "L. A. Petrosyan",
+        "G. Zaccour"
+      ],
+      "title": "Cooperative Differential Games with Transferable Payoffs",
+      "venue": "Handbook of Dynamic Game Theory, Springer, pages 595-632",
+      "year": 2018,
+      "doi": "10.1007/978-3-319-44374-4_12",
+      "arxiv": null,
+      "links": [
+        "https://link.springer.com/10.1007/978-3-319-44374-4_12",
+        "https://econpapers.repec.org/RePEc:spr:sprchp:978-3-319-44374-4_12"
+      ],
+      "read": "none",
+      "note": "Survey chapter by the authors of [PZ03] on time consistency, IDPs and the Shapley value in cooperative differential games; not read. It may restate the pollution example of [PZ03] and may remark on transfers or on the sign of IDPs; unlikely to treat binding emission bounds.",
+      "uses": []
     }
   ]
 }
