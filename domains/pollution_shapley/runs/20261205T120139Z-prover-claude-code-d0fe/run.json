@@ -1,0 +1,30 @@
+{
+  "run_id": "20261205T120139Z-prover-claude-code-d0fe",
+  "status": "completed",
+  "role": "prover",
+  "backend": "claude-code",
+  "backend_version": "2.1.337",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "6cf5385cd9e74303339b525464ce952fa8a41b5f",
+  "started": "2026-12-05T12:01:39+00:00",
+  "finished": "2026-12-05T12:21:59+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": null,
+  "reviewed_files": null,
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 48,
+    "output_tokens": 53318,
+    "cache_read_input_tokens": 2219312,
+    "cache_creation_input_tokens": 121515
+  }
+}
