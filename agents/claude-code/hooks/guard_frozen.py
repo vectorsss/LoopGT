@@ -6,19 +6,17 @@ message on stderr to the agent.
 
 Protected are the files that ``FROZEN`` lists, ``FROZEN`` itself, the files
 that ``sealed.lock`` protects, the two locks and the hook's own
-configuration. ``sealed.lock`` protects what ``loopgt/core/freeze.py``
-protects: the content of every sealed unit, the review file that each seal
-names, and the material and the review file of every record of evidence in
-force (``freeze.record_in_force``), which is decided from recorded hashes
-alone: a record is in force while its unit is sealed or frozen with its
-content and every file it attests, its material, what the material imports
-and its review file, has the digest it records. This hook copies that rule
-and the core's strict reading of the lock (``sealed_protection``), and a
-test compares the copy with the core. If ``sealed.lock`` is missing or does
-not parse as the core parses it, for example in the middle of a merge, the
-hook takes what the committed version, ``git show HEAD:sealed.lock``,
-protects, so that a broken lock blocks writes to itself and not the whole
-session.
+configuration. ``sealed.lock`` protects what ``freeze.protected_files``
+(``loopgt/core/freeze.py``) adds for it: the content of every sealed unit,
+the review file that each seal names, with its digest or not, and the
+material and the review file of every record of evidence in force
+(``freeze.record_in_force``), decided from recorded hashes alone. This hook
+copies that rule and the core's strict reading of the lock
+(``sealed_protection``), and a test compares the copy with the core. If
+``sealed.lock`` is missing or does not parse, for example in the middle of a
+merge, the hook takes what the committed version protects, so that a broken
+lock blocks writes to itself and not the whole session; if that does not
+parse either, it protects more, never less (``sealed_files``).
 
 The hook blocks:
 
@@ -30,7 +28,10 @@ The hook blocks:
     moving a directory that holds a protected file counts too;
 *   a Bash command that runs ``freeze lock``, or one of the owner's commands
     on seals: ``seal``, ``unseal``, ``attest``, ``revoke`` and
-    ``migrate-seals``.
+    ``migrate-seals``, wherever the shell runs a command: after a reserved
+    word such as ``then``, behind a command that runs another such as
+    ``timeout 600`` or ``uv run``, and however Python runs the package
+    (``_action``).
 
 Only the project's own files count. A path is resolved from the command's
 working directory, following ``cd``, and a path outside the project is never
@@ -89,12 +90,16 @@ UNSEAL = 'unseal'
 SEAL = 'seal'
 ATTEST = 'attest'
 REVOKE = 'revoke'
+# Transitional, like the command: it goes once the seals are migrated.
 MIGRATE = 'migrate-seals'
 # The owner's commands on seals: blocked in every session.
 _OWNER_COMMANDS = (UNSEAL, SEAL, ATTEST, REVOKE, MIGRATE)
 
 # How ``sealed.lock`` is read: a copy of ``loopgt/core/freeze.py``'s rule.
 _SECTIONS = frozenset({'schema', 'units', 'attestations'})
+# Transitional: schema 1, an entry without ``imports`` and the field
+# ``calibration`` of an entry are read until the seals are migrated, as the
+# core reads them.
 _SCHEMAS = (1, 2)
 _SCHEMA = 2
 _REVOKE_KIND = 'revoke'
@@ -112,17 +117,32 @@ _ENTRY_FIELDS = {
 }
 _IGNORED_NAMES = frozenset({'.DS_Store'})
 _IGNORED_DIRS = frozenset({'__pycache__'})
-# How long the hook waits for git to show the committed lock.
+# How long the hook waits for git to show a committed lock.
 _GIT_SECONDS = 10
+# How many committed versions the hook reads for a lock that parses.
+_HISTORY = 20
 
 _GLOB_CHARS = frozenset('*?[')
 _OPERATOR_CHARS = frozenset('();<>|&')
 # Redirections that write their target.
 _WRITE_REDIRECTIONS = frozenset({'>', '>>', '>|', '&>', '&>>', '<>'})
-# Words that run the rest of the line as a command.
-_PREFIXES = frozenset(
-    {'sudo', 'env', 'command', 'nohup', 'time', 'exec', 'nice', 'xargs'})
+# Words of the shell after which a command starts, and commands that run a
+# command among their operands, after options, values and durations.
+_RESERVED = frozenset(
+    {'!', '{', 'then', 'do', 'else', 'elif', 'if', 'while', 'until', 'coproc'})
+_PREFIXES = frozenset({
+    'sudo', 'doas', 'env', 'command', 'builtin', 'nohup', 'time', 'exec',
+    'nice', 'ionice', 'chrt', 'taskset', 'xargs', 'timeout', 'gtimeout',
+    'stdbuf', 'caffeinate', 'flock', 'watch', 'uv', 'uvx', 'poetry', 'pipenv',
+    'pdm', 'hatch', 'rye', 'pixi', 'conda', 'mamba', 'micromamba'
+})
+# How many words a prefix may take before its command.
+_PREFIX_REACH = 8
 _ASSIGNMENT = re.compile(r'[A-Za-z_][A-Za-z0-9_]*=')
+_PACKAGE = 'loopgt'
+_FREEZE_SCRIPT = 'freeze.py'
+# Python's options that take a value.
+_PYTHON_VALUES = frozenset('WX')
 # Commands that change every file below each operand.
 _REMOVING = frozenset(
     {'rm', 'rmdir', 'unlink', 'shred', 'chmod', 'chown', 'chgrp'})
@@ -140,8 +160,8 @@ _MAX_DEPTH = 3
 
 # The judgement by text, for a command that cannot be split into words.
 _ACTION_TEXT = re.compile(r'(freeze(?:\.py)?\s+lock)|\b(unseal)\b|'
-                          r'\bloopgt\s+(seal|attest|revoke|migrate-seals)'
-                          r'(?![\w-])')
+                          r'(?:\b|(?<=-m))loopgt\s+(seal|attest|revoke|'
+                          r'migrate-seals)(?![\w-])')
 _WRITE_TEXT = re.compile(
     r'(>|>>|\btee\b|\bsed\s+-i|\bperl\s+-pi|\bmv\b|\bcp\b|\brm\b'
     r'|\btruncate\b|\bchmod\b|git\s+(checkout|restore|reset|apply))')
@@ -288,17 +308,19 @@ def _names_review(review: object) -> bool:
 
 
 def _entry_reads(entry: dict) -> bool:
-    """Whether a unit entry has its form, as ``freeze.parse_lock`` and
-    ``freeze.review_files`` read it."""
+    """Whether a unit entry has its form, as ``freeze.parse_lock`` reads it.
+
+    A review that names no file or no digest reads, as it does in the core:
+    the seal still protects its files and the review file it names
+    (``sealed_protection``), and ``freeze check`` reports the review.
+    """
     for field in ('files', *(('imports',) if 'imports' in entry else ())):
         if not _is_paths(entry.get(field)):
             return False
     for field, form in _ENTRY_FIELDS.items():
         if field in entry and not isinstance(entry[field], form):
             return False
-    if 'relies_on' in entry and not _is_text_list(entry['relies_on']):
-        return False
-    return 'review' not in entry or _names_review(entry['review'])
+    return 'relies_on' not in entry or _is_text_list(entry['relies_on'])
 
 
 def _audit_reads(audit: object) -> bool:
@@ -330,16 +352,15 @@ def _record_reads(record: dict) -> bool:
 
 
 def _parse_lock(text: bytes) -> tuple[dict, dict] | None:
-    """Reads ``sealed.lock`` as ``freeze.parse_lock`` and
-    ``freeze.review_files`` do.
+    """Reads ``sealed.lock`` as ``freeze.parse_lock`` does.
 
     Returns:
         Its units and its records, or None if the core would refuse it: it
         is not JSON, nests deeper than any lock, has a section the core does
         not know, a section of the wrong form or a schema the core does not
-        read; a unit entry without ``files`` of path -> sha256, with another
-        field of the wrong type, or with a review that names no file and
-        digest; or a record without the form of one.
+        read; a unit entry without ``files`` of path -> sha256 or with
+        another field of the wrong type; or a record without the form of
+        one.
     """
     try:
         raw = json.loads(text)
@@ -402,8 +423,8 @@ def sealed_protection(root: pathlib.Path, text: bytes) -> set[str] | None:
     """Returns the files that a text of ``sealed.lock`` protects.
 
     They are what ``freeze.protected_files`` adds for it: the files of every
-    unit, the review file of every seal that has a review, and the material
-    and the review file of every record in force.
+    unit, the review file that every seal names, and the material and the
+    review file of every record in force.
 
     Args:
         root: The project root, whose files decide which records are in
@@ -420,8 +441,9 @@ def sealed_protection(root: pathlib.Path, text: bytes) -> set[str] | None:
     files = set()
     for entry in units.values():
         files.update(entry['files'])
-        if 'review' in entry:
-            files.add(entry['review']['file'])
+        review = entry.get('review')
+        if isinstance(review, dict) and _is_path(review.get('file')):
+            files.add(review['file'])
     revoked = {
         record.get('revokes')
         for record in records.values()
@@ -442,10 +464,10 @@ def sealed_protection(root: pathlib.Path, text: bytes) -> set[str] | None:
     return files
 
 
-def _committed_lock(root: pathlib.Path) -> bytes | None:
-    """The committed ``sealed.lock``, or None if git does not show one."""
+def _git(root: pathlib.Path, *args: str) -> bytes | None:
+    """The output of a git command, or None if it fails."""
     try:
-        completed = subprocess.run(['git', 'show', f'HEAD:./{_SEAL_LOCK}'],
+        completed = subprocess.run(['git', *args],
                                    cwd=root,
                                    capture_output=True,
                                    check=False,
@@ -455,26 +477,72 @@ def _committed_lock(root: pathlib.Path) -> bytes | None:
     return completed.stdout if completed.returncode == 0 else None
 
 
-def sealed_files(root: pathlib.Path) -> list[str]:
-    """Returns the files that ``sealed.lock`` protects (module docstring).
+def _committed_lock(root: pathlib.Path, revision: str = 'HEAD') -> bytes | None:
+    """A committed ``sealed.lock``; b'' if there is none, None if unknown."""
+    listed = _git(root, 'ls-tree', '--name-only', revision, '--', _SEAL_LOCK)
+    if listed is None:
+        return None
+    if not listed.strip():
+        return b''
+    return _git(root, 'show', f'{revision}:./{_SEAL_LOCK}')
 
-    Args:
-        root: The project root.
 
-    Returns:
-        What ``sealed_protection`` finds in ``sealed.lock``, or, if it is
-        missing or does not parse, in the committed version; nothing if
-        neither parses.
-    """
+def _named_paths(text: bytes | None) -> set[str]:
+    """Every path that a text of ``sealed.lock`` that does not parse names
+    as the files, the content or the review file of a unit or a record."""
     try:
-        found = sealed_protection(root, (root / _SEAL_LOCK).read_bytes())
+        raw = json.loads(text) if text else {}
+    except (ValueError, UnicodeDecodeError, RecursionError):
+        raw = {}
+    found = set()
+    for section in ('units', 'attestations'):
+        items = raw.get(section) if isinstance(raw, dict) else None
+        for item in items.values() if isinstance(items, dict) else ():
+            if not isinstance(item, dict):
+                continue
+            named = [item.get('files'), item.get('content')]
+            if isinstance(item.get('review'), dict):
+                named.append({item['review'].get('file'): None})
+            for value in named:
+                if isinstance(value, dict):
+                    found.update(name for name in value if _is_path(name))
+    return found
+
+
+def _last_readable(root: pathlib.Path) -> set[str]:
+    """What the newest committed ``sealed.lock`` that parses protects."""
+    commits = _git(root, 'log', f'-{_HISTORY}', '--format=%H', '--', _SEAL_LOCK)
+    for commit in (commits or b'').decode('ascii', 'replace').split():
+        text = _committed_lock(root, commit)
+        found = sealed_protection(root, text) if text else None
+        if found is not None:
+            return found
+    return set()
+
+
+def sealed_files(root: pathlib.Path) -> list[str]:
+    """Returns the files that ``sealed.lock`` protects (module docstring):
+    what ``sealed_protection`` finds in it or, if it is missing or does not
+    parse, in the committed version; if neither parses, every path that
+    either names (``_named_paths``) and what the newest committed version
+    that parses protects (``_last_readable``)."""
+    try:
+        text = (root / _SEAL_LOCK).read_bytes()
     except OSError:
-        found = None
-    if found is None:
-        committed = _committed_lock(root)
-        found = (sealed_protection(root, committed)
-                 if committed is not None else None)
-    return sorted(found or ())
+        text = None
+    found = sealed_protection(root, text) if text is not None else None
+    if found is not None:
+        return sorted(found)
+    committed = _committed_lock(root)
+    found = sealed_protection(root, committed) if committed else None
+    if found is not None:
+        return sorted(found)
+    found = _named_paths(text)
+    if committed != b'':
+        # The lock that HEAD holds does not parse, or git does not show it:
+        # protect more, never less.
+        found |= _named_paths(committed) | _last_readable(root)
+    return sorted(found)
 
 
 def protected(root: pathlib.Path, maintainer: bool) -> list[str]:
@@ -597,14 +665,36 @@ def _simple_commands(command: str) -> list[tuple[list[str], list[str]]] | None:
     return commands
 
 
+def _judged(word: str) -> bool:
+    """Whether a word names a command that this hook judges."""
+    name = os.path.basename(word)
+    return not word.startswith('-') and (
+        name.startswith(('python', 'pypy')) or
+        name in (_PACKAGE, _FREEZE_SCRIPT, 'git', 'eval') or name
+        in _REMOVING | _WRITING | _COPYING | _EDITING | _SHELLS | _PREFIXES)
+
+
 def _argv(words: list[str]) -> list[str]:
-    """Drops variable assignments and prefixes such as ``sudo``."""
+    """Returns the command that a simple command runs, without assignments,
+    reserved words and prefixes such as ``sudo`` or ``nice -n 5``."""
     argv = list(words)
-    while argv and (_ASSIGNMENT.match(argv[0]) or
-                    os.path.basename(argv[0]) in _PREFIXES):
-        argv.pop(0)
-        while argv and argv[0].startswith('-'):
+    while argv:
+        if _ASSIGNMENT.match(argv[0]) or argv[0] in _RESERVED:
             argv.pop(0)
+        elif argv[0] == 'function':
+            del argv[:2]
+        elif os.path.basename(argv[0]) in _PREFIXES:
+            argv.pop(0)
+            found = next(
+                (index for index, word in enumerate(argv[:_PREFIX_REACH])
+                 if _judged(word)), None)
+            if found is not None:
+                del argv[:found]
+            else:
+                while argv and argv[0].startswith('-'):
+                    argv.pop(0)
+        else:
+            break
     return argv
 
 
@@ -626,25 +716,65 @@ def _in_place(words: list[str]) -> bool:
         for word in words)
 
 
+def _script_words(script: str, rest: list[str]) -> list[str] | None:
+    """The words of the package's command line when Python runs
+    ``freeze.py``, the package's folder or its ``__main__.py``, or None."""
+    path = script.rstrip('/')
+    name = os.path.basename(path)
+    if name == _FREEZE_SCRIPT:
+        return ['freeze', *rest]
+    if name == _PACKAGE or (name == '__main__.py' and os.path.basename(
+            os.path.dirname(path)) == _PACKAGE):
+        return rest
+    return None
+
+
+def _python_words(rest: list[str]) -> list[str] | None:
+    """The words of the package's command line that Python runs, or None:
+    options read as Python reads them, ``-m`` and the values of ``-W`` and
+    ``-X`` in their word or the next, then the script (``_script_words``)."""
+    index = 0
+    while index < len(rest):
+        word = rest[index]
+        index += 1
+        if word == '--':
+            return (_script_words(rest[index], rest[index + 1:])
+                    if index < len(rest) else None)
+        if not word.startswith('-') or word == '-':
+            return _script_words(word, rest[index:])
+        if word.startswith('--'):
+            index += 1 if word == '--check-hash-based-pycs' else 0
+            continue
+        for position, flag in enumerate(word[1:], 2):
+            if flag == 'c':
+                return None
+            if flag != 'm' and flag not in _PYTHON_VALUES:
+                continue
+            value = word[position:]
+            if not value:
+                value = rest[index] if index < len(rest) else ''
+                index += 1
+            if flag != 'm':
+                break
+            if value.split('.')[0] != _PACKAGE:
+                return None
+            return (['freeze']
+                    if value.endswith('.freeze') else []) + rest[index:]
+    return None
+
+
 def _action(argv: list[str]) -> str | None:
     """Returns the command of this hook's list that a command runs, if any:
     ``LOCK`` or one of the owner's commands on seals."""
     name = os.path.basename(argv[0])
     rest = argv[1:]
-    if name.startswith('python'):
-        if '-m' in rest:
-            module = rest[rest.index('-m') + 1:]
-            if not module or module[0].split('.')[0] != 'loopgt':
-                return None
-            words = (['freeze']
-                     if module[0].endswith('.freeze') else []) + module[1:]
-        elif rest and os.path.basename(rest[0]) == 'freeze.py':
-            words = ['freeze'] + rest[1:]
-        else:
+    if name.startswith(('python', 'pypy')):
+        words = _python_words(rest)
+        if words is None:
             return None
-    elif name == 'loopgt':
+    elif name == _PACKAGE:
         words = rest
-    elif name == 'freeze.py':
+    elif name == _FREEZE_SCRIPT:
         words = ['freeze'] + rest
     else:
         return None
