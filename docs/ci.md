@@ -992,11 +992,13 @@ What each tier means for the mechanism above:
 *   **Environment manipulation in Lean.** The audit trusts the `lake build`
     environment: its check reads the built modules without replaying them
     in the kernel (`docs/verification.md`). The Lean lint (above) keeps the
-    commands that could forge them out of pull requests under the strict
-    rules, but it reads words, not Lean. leanprover/comparator would replace
-    the per-target check in `ci/lean/audit_domains.sh`: build as now, then
-    replay each target's proof in comparator's sandbox, and report the same
-    statuses to `ci/lean/audit_gate.py`.
+    commands that could forge them out of the Lean files that agents write,
+    under the strict rules, in every stage that a pipeline committed and in
+    every calibration, but it reads words, not Lean.
+    leanprover/comparator would replace the per-target check in
+    `ci/lean/audit_domains.sh`: build as now, then replay each target's
+    proof in comparator's sandbox, and report the same statuses to
+    `ci/lean/audit_gate.py`.
 *   **Workflow edits in a maintainer's pull request.** `ci.yml` runs the
     workflow file of the pull request. The owner reviews every change to
     `.github/`; `gate.yml` is immune because it always runs from `main`.
