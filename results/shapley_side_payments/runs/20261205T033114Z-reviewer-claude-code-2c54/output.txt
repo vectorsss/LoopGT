@@ -1,0 +1,25 @@
+Round 2 of the review of `shapley_side_payments` is finished: **VERDICT: APPROVE**, **SIGNIFICANCE: SUBSTANTIVE**, with no required changes. I'm moderately confident in the grade, because three possibly relevant texts were out of reach (listed below).
+
+**Soundness**
+- **Lean audit:** `python -m loopgt audit pollution_shapley` reports `shapleySidePayments` as proved, using only the standard axioms. The proof folder has no `sorry`, `axiom` or `native_decide`, and `freeze check` passes.
+- **Round-1 fixes:** all three required changes are done.
+  - The shape of `D_n` is now stated for `n ≥ 2` only, in all four places.
+  - The overreaching "first statements" sentence is gone, and `summary.md` now names `minimax_shapley_shift`.
+  - The missing source record for Wu, Tur and Ye was added.
+
+  The only Lean change since round 1 is a docstring; the definitions and the statement are untouched.
+- **The Explorer's refutation report:** I rechecked every instance it gives with my own exact brute-force Shapley computation, built from the Setup's definitions. All of them match the claim, including the n = 5 value −2/15, the n = 6 to 11 values, and the n = 6 example where every player emits (−215/432). 1,500 random games found no failure.
+  - One remark in the report is wrong: that for n = 4 the zero lower bound is also reached at x = 3. The exact value there is 7/8, not 0; the Explorer probably confused it with the proof sketch's lower bound, which is 0 at x = 3. The claim makes no such tightness claim, so this doesn't affect it.
+- **Source records:** all four are right. I checked the source paper against the copy in `notes/sources/pz2003.pdf`, and the follow-up paper of Luqman et al. against its open copy.
+
+**Significance**
+- My own literature search found no work on this model that computes the Shapley value, the side payments, or the sign of the payment-over-time scheme (the IDP) when an emission bound binds. The follow-ups I could read all assume no bound binds, or use a different model.
+- The strongest objection I weighed: the domain's two sibling claims were graded INCREMENTAL. It fails, because this claim gives the complete allocation in every game, says exactly when no payments are needed, and finds an exact five-player threshold for a negative IDP that intuition does not predict.
+
+**Sources I could not read** (listed under "Unverified sources" in the review):
+- the journal version of Benchekroun and Taherkhani (2014); I read its working paper instead;
+- Petrosyan and Zaccour's 2018 Handbook chapter, for which the review adds a source record.
+
+**For you:** `python -m loopgt status` warns that `results/shapley_side_payments/runs.json` has no entry for the round-2 research run that `result.json` names. Agents don't write that file, so the pipeline needs to record that run when it commits this round.
+
+I changed only `review.md` and `review_literature.md`, and added an addendum to the latter after reading the source paper's copy. `review_refutation.md` already showed as modified before this run, and I didn't touch it. My scratch files are in `runs/20261205T033114Z-reviewer-claude-code-2c54/scratch/`, including `check.py`. Nothing is committed.
