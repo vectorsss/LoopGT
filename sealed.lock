@@ -222,6 +222,56 @@
         "sha256": "d84ccd7a049188ba71e6fed95254298986ac215b76b56be8c0bb44c7c16d1b3f"
       },
       "sealed_at": "2026-12-05T03:41:49+00:00"
+    },
+    "pollution_shapley@minimax_characteristic_function": {
+      "calibration": {
+        "LoopGT.PollutionShapley.Challenges.MinimaxCharacteristicFunction.Calibration.costDirection": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "LoopGT.PollutionShapley.Challenges.MinimaxCharacteristicFunction.Calibration.outsidersMaximise": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "LoopGT.PollutionShapley.Challenges.MinimaxCharacteristicFunction.Calibration.outsidersOppose": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "LoopGT.PollutionShapley.Challenges.MinimaxCharacteristicFunction.Calibration.singletonGuaranteed": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "LoopGT.PollutionShapley.Challenges.MinimaxCharacteristicFunction.Calibration.witness": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "LoopGT.PollutionShapley.Challenges.MinimaxCharacteristicFunction.Calibration.worstCaseFinite": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "domain": "pollution_shapley",
+      "files": {
+        "domains/pollution_shapley/challenges/minimax_characteristic_function.json": "3fec0fdc5451bce2a9c92cc85ae4c91e9cec45b14156301478bcc94a1b653a7f",
+        "lean/LoopGT/Domains/PollutionShapley/Challenges/MinimaxCharacteristicFunction.lean": "152cc16503570efb49e3f37793bbcc8f8ba1ddae12b225655af8cdcfd516df23",
+        "lean/LoopGT/Domains/PollutionShapley/Challenges/MinimaxCharacteristicFunction/Calibration.lean": "1bbb21347611f99aa2b6bb6bed27bbca6dceba7b110844a3e9bc5850edcddd58"
+      },
+      "kind": "challenge",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/pollution_shapley/challenges/minimax_characteristic_function_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261205T093719Z-setup_reviewer-claude-code-437f",
+        "sha256": "ce2bc56f933cc51cd2f8457c82ee5a6a44eb2ce8a807f269e61ddcb877cad5c3"
+      },
+      "sealed_at": "2026-12-05T09:43:20+00:00"
     }
   }
 }
