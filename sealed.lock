@@ -337,6 +337,66 @@
         "sha256": "ce2bc56f933cc51cd2f8457c82ee5a6a44eb2ce8a807f269e61ddcb877cad5c3"
       },
       "sealed_at": "2026-12-05T09:43:20+00:00"
+    },
+    "pollution_shapley@stock_dependent_feedback_equilibria": {
+      "calibration": {
+        "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.admissibleStrategies": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.allSubgames": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.dependsOnStock": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.feedbackDeviation": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.notEveryGame": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.pathExists": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.somePlayer": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.witness": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "domain": "pollution_shapley",
+      "files": {
+        "domains/pollution_shapley/challenges/stock_dependent_feedback_equilibria.json": "fa0b47eda99d11d747505a6e0c5e847ae82f37f9e91680e0c490b359ab483a31",
+        "lean/LoopGT/Domains/PollutionShapley/Challenges/StockDependentFeedbackEquilibria.lean": "de8af5f8f6c967163e6fbdb5b26fbc52f6a705a275957e1868d674435a620224",
+        "lean/LoopGT/Domains/PollutionShapley/Challenges/StockDependentFeedbackEquilibria/Calibration.lean": "cc3925d9685e2cde968c8b1355d376ec158b15afffb34f25b2d9929126b72f9d"
+      },
+      "kind": "challenge",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/pollution_shapley/challenges/stock_dependent_feedback_equilibria_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261205T122331Z-setup_reviewer-claude-code-d229",
+        "sha256": "f6da8664ebb30af4d8765ec1a1b74a0b4841813fb96149642ad22dfe6487ae3d"
+      },
+      "sealed_at": "2026-12-05T12:31:18+00:00"
     }
   }
 }

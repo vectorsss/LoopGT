@@ -1,186 +1,149 @@
 # Challenge review: `pollution_shapley@stock_dependent_feedback_equilibria`
 
-Run: `runs/20261203T020242Z-setup_reviewer-claude-code-dc39` (Setup
-Reviewer, unattended). Before I opened the Lean file, I wrote
-`notes_step1.md` in the run directory. It says what a faithful statement
+Run: `runs/20261205T122331Z-setup_reviewer-claude-code-d229` (Setup
+Reviewer, unattended). Before I opened the challenge's files, I wrote
+`notes_question.md` in the run directory. It says what a faithful statement
 must say. The JSON file is of kind `conjecture` and names no baseline, so
-there were no baseline notes to write.
+step 2 (baselines) did not apply.
 
 Files reviewed:
 
 *   `domains/pollution_shapley/challenges/stock_dependent_feedback_equilibria.json`
 *   `lean/LoopGT/Domains/PollutionShapley/Challenges/StockDependentFeedbackEquilibria.lean`
+    (unchanged since the earlier seal; its review is repeated here because
+    the unit is reviewed as a whole)
+*   `lean/LoopGT/Domains/PollutionShapley/Challenges/StockDependentFeedbackEquilibria/Calibration.lean`
+    (new), and I read `Calibration/Proof.lean` to see how the targets are
+    proved.
 
 Sources read:
 
-*   [PZ03] I read Sections 2, 3.1 (Step 2), 4.2 and 5.2 in full, from the
-    owner's copy `notes/sources/pz2003.pdf`. Step 2 seeks "stationary
-    strategies" and assumes the value function is differentiable. Section
-    4.2 says: "In the event that our Step 2 gives multiple equilibria, we
-    could still compute a Shapley value for each of them". Section 5.2
-    gives (11), and notes that "Nash emission strategy is constant".
-*   [JW20] I read Section 1 of N. Jaakkola and F. Wagener, *All symmetric
-    equilibria in differential games with public goods*, TI 2020-020/II,
-    from https://papers.tinbergen.nl/20020.pdf. The title page matches the
-    citation. The quoted phrase is verbatim: "to ensure existence and
-    uniqueness by imposing Lipschitz continuity on allowed strategies". It
-    follows "The typical solution is to rule out strategy profiles which
-    generate ill-defined solutions", whose drawback is, as the docstring
-    says, that the strategy set comes to depend on the other players'
-    strategies. The paper uses Filippov solutions with adapted payoffs.
-*   [BFFGLR25] I read arXiv:2501.01749v1, Section 2.2.2, Definition 2.10,
-    Remark 2.11 and Proposition 2.14. A measurable feedback map is
-    admissible if the closed-loop equation (24) "admits a unique solution"
-    that meets the state and control constraints. Definition 2.10 compares
-    the equilibrium with each player's admissible deviations. Remark 2.11
-    says: "for (Markovian) optimal control problems, there is no difference
-    between optimizing over open-loop controls or over closed-loop
-    (Markovian) controls". The docstring's account is right.
+*   [PZ03], in full, from the owner's copy `notes/sources/pz2003.pdf`.
+    These passages matter here. Section 3, Step 2, asks for "stationary
+    strategies" and a feedback Nash equilibrium through the HJB equations.
+    Section 3 defines the subgames `Γ(S, t)`. Section 4.2 says: "In the event
+    that our Step 2 gives multiple equilibria, we could still compute a
+    Shapley value for each of them". Section 5 gives `0 ≤ e_i ≤ ē_i`, and
+    Section 5.2 gives (11), with "Nash emission strategy is constant".
+*   [JW20] N. Jaakkola and F. Wagener, TI 2020-020/II. I read the title page
+    and Section 1 from https://papers.tinbergen.nl/20020.pdf, and the title,
+    authors, number and year match. The phrase the docstring quotes is
+    verbatim: "The alternative is either to just ignore discontinuous
+    strategies, or to ensure existence and uniqueness by imposing Lipschitz
+    continuity on allowed strategies." The sentence before it describes the
+    "typical solution", where a player's strategy set depends on the others'
+    strategies.
+*   [BFFGLR25] arXiv:2501.01749v1. A fetch read Section 2.2.2, Definition
+    2.10, Remark 2.11 and Proposition 2.14, and the authors and title match.
+    In Section 2.2.2, a measurable feedback map is admissible if the
+    closed-loop equation "admits a unique solution" that meets the
+    constraints. Definition 2.10 is a Markov-Nash equilibrium against
+    admissible deviations. Remark 2.11 says: "there is no difference between
+    optimizing over open-loop controls or over closed-loop (Markovian)
+    controls". The docstring's account is right.
 
 Checks run:
 
 *   `lake build LoopGT.Domains.PollutionShapley.Challenges.StockDependentFeedbackEquilibria`:
     Build completed successfully.
-*   `loopgt.core.challenges.load(...)` returned kind `conjecture` and no
-    sides.
-*   `ci.gate.lean_lint.findings` on the Lean file reported no findings.
+*   `lake build LoopGT.Domains.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration`:
+    Build completed successfully.
+*   `lake build ...Calibration.Proof`: Build completed successfully, and
+    `Proof.lean` holds no `sorry`. The audit in the task reports all eight
+    targets proved from `propext`, `Classical.choice` and `Quot.sound`.
 *   `python -m loopgt selftest pollution_shapley`: the checkers pass their
-    fixtures.
-*   `python -m loopgt status` reported the ledger OK, and
-    `python -m loopgt freeze check` reported the frozen files OK.
-*   The SHA-256 of `Setup.lean` matches its entry in `sealed.lock`.
-*   `Lemmas/` holds no `sorry`. `isConstantFNE_iff`
-    (`Lemmas/Value.lean`), cited in the docstring, states
-    `G.IsConstantFNE eN ↔ eN = G.nashEmissions` for every valid game, as
-    the docstring says.
+    fixtures. `python -m loopgt freeze check`: frozen files OK.
+    `python -m loopgt status`: ledger OK.
 
-## The question and the statement
+## The statement
 
-Q10 asks whether the games of the Setup have stationary feedback Nash
-equilibria that depend on the stock, besides the constant equilibrium (11).
-If they do, it then asks about the cooperative game built on one of them.
-`stmt` states the first part as a yes:
+`stmt := Witness family (fun G => ∃ φ, IsStationaryFNE G φ ∧ DependsOnStock G φ)`,
+the answer yes to the first part of Q10. I compared it with my notes.
 
-`stmt := Witness family (fun G => ∃ φ, IsStationaryFNE G φ ∧ DependsOnStock G φ)`.
-
-I checked it against my notes, item by item.
-
-*   **Strategies** (`IsStrategyProfile`). Each `φ_i : ℝ → ℝ` is
-    stationary, because it has no time argument (Step 2, "stationary
-    strategies"). It is locally Lipschitz and takes its values in
-    `[0, ē_i]` (Section 5). The source leaves the regularity class open
-    (open choice 1). On `[0, ∞)`, locally Lipschitz in the relative sense
-    is the same restriction as on `ℝ`: extend by `φ_i(0)` to negative
-    stocks. So the domain `ℝ` loses nothing. Right.
+*   **Strategies** (`IsStrategyProfile`). Each `φ_i : ℝ → ℝ` has no time
+    argument, so it is stationary (Step 2). It is locally Lipschitz and
+    bounded in `[0, ē_i]` at every stock (Section 5). Being continuous, it
+    is measurable. The class is an open choice (below).
 *   **Stock path** (`IsStockPath`, `realised`). `X` is a fixed point,
-    `X(τ) = Game.stock (φ ∘ X) S t τ` for `τ ≥ t`. Its realised profile
-    must be `Admissible`, which means measurable and within the bounds.
-    That makes it the absolutely continuous solution of (1), never Lean's
-    default value for a non-integrable integrand. With locally Lipschitz,
-    bounded strategies, the solution exists and is unique from every
-    `(S, t)`. This holds for the profile and for every admissible open-loop
-    deviation of one player (Carathéodory and Gronwall, with the state
-    bounded on bounded intervals). So the existence conjunct holds, and the
-    `∀ X` and `∀ Y` clauses each range over one path on `[t, ∞)`. Values
-    of `X` before `t` enter only the measurability of the realised profile.
-    One can always choose them, and they do not enter the costs. Right.
-*   **Cost.** `Game.playerCost i e S t` is the sealed `W_i` from `t` on,
-    `∫_t^∞ e^{-ρ(τ-t)} (γ/2 (e_i - ē_i)^2 + π S(τ)) dτ`, evaluated on the
-    path just described. For an admissible profile the integrand is
-    measurable and bounded by an exponential, so it is integrable, and no
-    tie arises from a junk integral. Right.
-*   **Solution concept** (`IsStationaryFNE`). The condition is imposed in
-    every subgame `Γ(S, t)` with `S ≥ 0` and `t ≥ 0`, which makes the
-    profile feedback, or Markov perfect, as in Step 2's HJB system over all
-    states. Each player `i` is compared with every admissible open-loop
-    path `d`, while the others play `φ_j(Y(τ))` along the deviation's own
-    path `Y`. The inequality is weak, which is Nash, and the direction is
-    right for costs. Any feedback deviation realises an admissible
-    open-loop path. Conversely, against fixed feedbacks of the others,
-    open-loop and feedback optimisation coincide ([BFFGLR25], Remark 2.11).
-    So the deviation set is neither too small, which would make existence
-    easy, nor too large. The pure, complete-information concept is that of
-    the source. Right.
-*   **Consistency with the Setup.** For a constant profile
-    `φ_j ≡ eN_j`, `IsStationaryFNE φ` unfolds to `Game.IsConstantFNE eN`.
-    The bounds are the same, the path is `Game.stock (constEmissions eN)`,
-    and a deviation `deviation φ i d Y` is exactly a profile with
-    `FixesOutside {i} eN`. Every such profile `e` arises from `d := e i`
-    and `Y := stock e S t`. I checked this by hand, and the docstring
-    states it. So the class extends the sealed concept, and by
-    `isConstantFNE_iff` the definition is satisfiable in every valid game.
-    Right.
-*   **"Depends on the stock"** (`DependsOnStock`). Some player's strategy
-    takes two different values on `[0, ∞)`. Restricting to `S ≥ 0`
-    excludes the trivial witness I listed in my notes: the constant
-    equilibrium changed only at negative stocks, which no path from
-    `S ≥ 0` reaches. Paths stay nonnegative because `e ≥ 0` and `δ > 0`.
-    Every `S ≥ 0` is the start of a subgame in which the Nash condition is
-    imposed, so no nonnegative stock is "unreached". With continuity, a
-    change at one stock changes `φ` on an interval that the paths from
-    there traverse. Right.
-*   **Instances.** `Witness family` is a valid game of the sealed Setup,
-    with no interior condition. A "yes" needs one game. `¬ stmt` says that
-    in every valid game every such equilibrium is constant on `[0, ∞)`
-    (open choice 2). Right.
-
-Non-triviality. I checked whether `stmt` could hold through a degenerate
-valid game, and found no way. For `n = 1`, or when all players but one
-have `ē_j = 0`, the remaining player faces linear dynamics with a strictly
-convex cost (`γ > 0`). Its optimal control is unique almost everywhere and
-constant, and by continuity `φ` is then constant on `[0, ∞)`. So `stmt`
-needs at least two active players with genuinely interacting feedbacks.
-Nor is `stmt` false by an easy argument. The following is a heuristic,
-which I did not check and which plays no part in the verdict. In the
-symmetric interior case the HJB system gives
-`p'(S) (nē - δS - (2n-1)p/γ) = (ρ+δ)p - π` for `p = V'`. In the
-`(S, p)` plane this has a saddle at `p = π/(ρ+δ)`, and its unstable
-manifold is a smooth graph `p(S)` that is not constant, so candidate
-stock-dependent strategies exist locally. A solution must still provide a
-global verification on `[0, ∞)` with the bounds `0 ≤ e_i ≤ ē_i`, which is
-real work. A "no" would need a uniqueness theorem that [BFFGLR25],
-Proposition 2.14, does not give: it covers affine feedbacks only, without
-control constraints. Either answer has content.
-
-Imports: only `LoopGT.Domains.PollutionShapley.Setup`, which imports
-`LoopGT.Core` and Mathlib. `Witness` comes from the Core. The lemma is
-cited in the docstring, not imported. Right.
-
-Docstring and citations:
-
-*   [PZ03] The reference matches `domains/pollution_shapley/sources.json`
-    and the paper (JEDC 27, 381-398, DOI 10.1016/S0165-1889(01)00053-7).
-    Section 3, Step 2 ("stationary"), Section 4.2 (multiple equilibria)
-    and Section 5.2, (11), are cited correctly.
-*   [JW20] The authors, title, series number, year and link match the
-    paper's title page. The quoted phrase is verbatim, and the paraphrase
-    of the alternatives is fair.
-*   [BFFGLR25] The authors and title match arXiv:2501.01749v1, dated 3 Jan
-    2025. The account of Section 2.2.2, Definition 2.10 and Remark 2.11 is
-    right. The Lean file does not claim the LIDAM series, which I could not
-    confirm in the arXiv text. That series is named only in `frontier.md`,
-    outside this unit.
+    `X(τ) = Game.stock (φ ∘ X) S t τ` for `τ ≥ t`. That is the integral form
+    of (1), and the profile it realises must be `Admissible`, so the integral
+    is never Lean's default value. Locally Lipschitz bounded strategies give
+    exactly one absolutely continuous solution from every `(S, t)`. They do
+    so for the profile and for every admissible open-loop deviation of one
+    player. So the `∀ X` and `∀ Y` clauses each range over a single path on
+    `[t, ∞)`. Values before `t` enter only measurability and not the costs.
+*   **Equilibrium** (`IsStationaryFNE`). The condition is imposed in every
+    `Γ(S, t)` with `S ≥ 0` and `t ≥ 0`, so it is feedback, or subgame
+    perfect, as Step 2 requires. Existence of the path is a conjunct. The
+    deviation is an admissible open-loop path `d`, and
+    `IsStockPath G (deviation G φ i d Y) Y S t` passes the deviation's own
+    path `Y` to the others' strategies, so they react to it. The
+    comparison is the weak inequality on the cost `W_i`, in the direction
+    for costs. On constant profiles the definition reduces to the sealed
+    `Game.IsConstantFNE`, as the docstring says. The target `witness`
+    confirms this on three games.
+*   **Depends on the stock** (`DependsOnStock`). Some player's strategy
+    takes two values at stocks `S, S' ≥ 0`. A strategy in the class is
+    continuous, so if it is not constant on `[0, ∞)` it differs from every
+    constant at some `S₁ ≥ 0`. The emissions along the path from `(S₁, t)`
+    then differ from it on an interval of time, a set of positive measure,
+    for one player. This is the faithful reading of my notes, and it
+    excludes changes made only at negative stocks.
+*   **Games.** `Witness family`: some valid game of the sealed Setup, with
+    no further restriction. A "yes" needs one game. `¬ stmt` says that no
+    valid game has such an equilibrium in this class.
+*   **Not trivial.** If at most one player has `ē_i > 0`, that player faces
+    a linear problem with a strictly convex cost (`γ > 0`). Its optimal
+    emission is then constant almost everywhere, so its strategy is constant
+    on `[0, ∞)`. So `stmt` needs two players whose feedbacks interact.
+    Neither answer follows from a short argument. A "no" would need a
+    uniqueness theorem beyond [BFFGLR25], Proposition 2.14, which covers
+    affine feedbacks without control constraints.
+*   **Imports.** The challenge imports only the Setup, which imports the
+    Core and Mathlib. `Calibration.lean` imports only the challenge.
 
 ## Sides and baselines
 
 | Side | Value in the Lean file | Value in the source | Verdict |
 |---|---|---|---|
-| none (`kind: conjecture`, `stmt : Prop`) | none | none. [PZ03] gives only the constant equilibrium (11); [JW20] and [BFFGLR25] treat other models or other classes, and are context in `frontier.md`, not baselines. | right |
+| none (`kind: conjecture`, `stmt : Prop`) | none | none. [PZ03] gives only the constant equilibrium (11). [JW20] and [BFFGLR25] treat other models or classes and are cited as context. | right |
 
 ## Definitions and statements
 
 | Item | Source reference | Verdict | Note |
 |---|---|---|---|
-| `Strategies` | [PZ03], Section 3, Step 2 ("stationary") | right | maps stock to emission, no time argument |
-| `IsStrategyProfile` | [PZ03], Section 5 (`0 ≤ e_i ≤ ē_i`); [JW20], Section 1 | right | locally Lipschitz: open choice 1, documented |
-| `realised` | [PZ03], Section 3, Step 2 (`e_i^N(S)`) | right | `e_j(τ) = φ_j(X(τ))` |
-| `deviation` | [PZ03], Section 3, Step 2; [BFFGLR25], Remark 2.11 | right | open-loop deviator, others' feedback on the deviation's own path |
-| `IsStockPath` | [PZ03], (1); sealed `Game.stock`, `Game.Admissible` | right | fixed point; admissibility keeps the integral meaningful |
-| `IsStationaryFNE` | [PZ03], Section 3, Step 2, (9) | right | every `S ≥ 0`, `t ≥ 0`; path exists; weak Nash inequality on costs; reduces to `IsConstantFNE` on constants |
-| `DependsOnStock` | question Q10 | right | only `S, S' ≥ 0`; excludes changes at unreached negative stocks |
-| `stmt` | question Q10, first part | right | `Witness family`; yes-answer; `¬ stmt` is the no-answer within the class |
-| JSON file | `docs/domain_packs.md`, "Challenges" | right | `kind: conjecture`, no sides |
-| module and definition docstrings | [PZ03], [JW20], [BFFGLR25] | right | citations and quotations checked |
+| `Strategies` | [PZ03], Section 3, Step 2 ("stationary") | right | maps the stock to an emission, with no time argument |
+| `IsStrategyProfile` | [PZ03], Section 5 (`0 ≤ e_i ≤ ē_i`); [JW20], Section 1 | right | locally Lipschitz, an open choice that the docstring documents |
+| `realised` | [PZ03], Section 3, Step 2 | right | `e_j(τ) = φ_j(X(τ))` |
+| `deviation` | [PZ03], Section 3, Step 2; [BFFGLR25], Remark 2.11 | right | the others play `φ_j(Y(τ))` on the deviation's own path |
+| `IsStockPath` | [PZ03], (1); sealed `Game.stock`, `Game.Admissible` | right | fixed point, absolutely continuous solution, never a junk integral |
+| `IsStationaryFNE` | [PZ03], Section 3, Step 2, (9) | right | every `S, t ≥ 0`; the path must exist; `Y` in both places; weak inequality on costs |
+| `DependsOnStock` | Q10; [PZ03], Sections 2 and 4.2 | right | some player; only stocks `≥ 0` |
+| `stmt` | Q10, first part | right | `Witness family`, the answer yes |
+| JSON `kind`, `calibration` | `docs/domain_packs.md`, "Challenges" | right | `conjecture`, no sides; one `witness` and seven `distinguish` targets; each `theorem` and `statement` name matches the files |
+| `Stmt_witness` (`witness`) | [PZ03], (11) | right | Three valid games have an equilibrium of the class: the constant `max 0 (ē_i - 1/2)` in `game1`, `game2` and `game4` (`game4` is outside `InteriorEmissions`). So `IsStationaryFNE` is satisfiable and admits (11), and `¬ stmt` does not hold through an empty class. |
+| `Stmt_feedbackDeviation` (misreading 1) | [PZ03], Section 3, Step 2 | right | I checked the arithmetic. The path is `X = e^{-τ/2}`; `Y ≡ 1` under the deviation `1/2`; the open-loop stock is `1/2 + e^{-τ/2} - e^{-τ}/2`, about `0.923` at `τ = 1`. The target tests `deviation`. How `IsStationaryFNE` uses it is checked by reading (Suggestion 1). |
+| `Stmt_dependsOnStock` (misreading 2) | [PZ03], Sections 2, 4.2 | right | `max 0 (min (1/2) (1/2+S))` is in the class, is `1/2` on `S ≥ 0` and `0` at `-1`. The one-point change at `0` is outside the class. |
+| `Stmt_somePlayer` (misreading 2, every player) | Q10 | right | In `game4`, player 0 can emit only `0`. Player 1's `clip(S)` depends on the stock. |
+| `Stmt_allSubgames` (misreading 3) | [PZ03], Section 3 | right | `max (1/2) (min S 1)` emits `1/2` along the path from `(0, 0)`. From `S = 1` it costs `1`, against `7/8` for the constant `1/2`. The version that checks only `Γ(S^0, 0)` accepts it, and the definition rejects it. |
+| `Stmt_pathExists` (misreading 4) | [PZ03], (1) | right | The step strategy has no stock path from `(1/2, 0)`. The proof of `¬ IsStationaryFNE` uses the existence conjunct. Without that conjunct and without the class, it is an equilibrium vacuously. Read as a Filippov solution, it stays at `1/2`. |
+| `Stmt_admissibleStrategies` (misreading 5) | [PZ03], Section 5 | right | With `ē = 0` the only strategy is `0`. The class excludes a strategy that emits `2 > ē`. |
+| `Stmt_notEveryGame` (misreading 7, `Holds`) | [PZ03], Sections 2, 5 | right | `game3` is valid and has no stock-dependent equilibrium. |
+| Calibration docstring, "Misreadings without a target" | task's misreadings 6, 7 (restrictions), 8 | right | 6 and 8 concern the second part, which the challenge does not define. For 7, a restricted `stmt` differs from `stmt` only through the unknown answer, so no provable fact separates them, and by reading, `stmt` has no restriction. |
+| module docstrings | [PZ03], [JW20], [BFFGLR25] | right | I checked the citations and the quotation (above) |
+
+### Misreadings of the task
+
+| Misreading | Ruled out by |
+|---|---|
+| 1 (open-loop deviation) | `feedbackDeviation` for `deviation`, and reading for its use in `IsStationaryFNE` (see Suggestion 1 on why no stronger target exists) |
+| 2 (not constant on `ℝ`; one stock; every player) | `dependsOnStock`, `somePlayer` |
+| 3 (initial subgame only) | `allSubgames` |
+| 4 (any solution, vacuity, Filippov) | `pathExists` |
+| 5 (no bounds, no measurability) | `admissibleStrategies`; the class is continuous, so it is measurable |
+| 6 (characteristic function) | cannot be stated: the challenge defines no characteristic function on a stock-dependent equilibrium |
+| 7 (`Holds`; restricted family) | `notEveryGame`; a restriction cannot be told apart without the answer, and `stmt` has none |
+| 8 (convexity direction, place, quantifier) | cannot be stated: the second part is left out |
 
 ## Required changes
 
@@ -188,42 +151,48 @@ none
 
 ## Suggestions
 
-1.  The module docstring says that for a constant profile
-    `IsStationaryFNE φ` is `Game.IsConstantFNE eN`. A lemma in the
-    domain's `Lemmas/`, `isStationaryFNE_const_iff`, would make this a
-    machine-checked fact. With `isConstantFNE_iff` it would show in Lean
-    that the equilibrium class is nonempty in every valid game. It is not
-    needed for `stmt`, which is existential.
-2.  `¬ stmt` would leave the question open for discontinuous strategies,
-    and the docstring says so. If the answer turns out to be no, the
-    register could list the discontinuous case (Filippov solutions, as in
-    [JW20]) as a question of its own. This is outside the unit.
+1.  Two readings of misreading 1 are possible. One passes the profile's
+    path `X` in place of `Y` inside `IsStationaryFNE`. `Stmt_feedbackDeviation`
+    tests the definition `deviation` and would still hold under that reading.
+    No provable target on `IsStationaryFNE` can tell the two apart.
+    Within the class, an equilibrium under open-loop deviations has
+    `φ_i ≡ e^N_i` on `[0, ∞)`, by strict convexity and continuity, and so it
+    is also an equilibrium of the challenge. The two definitions therefore
+    differ exactly when `stmt` holds. The calibration's docstring could
+    record this argument, so that a later reader knows why the target
+    stops at `deviation` and that the wiring is checked by reading.
+2.  [JW20], in the passage the docstring quotes, goes on to say that
+    restricting to Lipschitz strategies is "also problematic", because in
+    their model the resulting equilibrium is Pareto-dominated by every
+    discontinuous one. The module docstring could mention this caveat next
+    to the remark that `¬ stmt` leaves discontinuous strategies open.
+3.  As the earlier round suggested, a lemma `isStationaryFNE_const_iff` in
+    the domain's `Lemmas/` would prove in Lean that the definition reduces
+    to `Game.IsConstantFNE` on constant profiles. `witness` checks this
+    only on three games.
 
 ## Open choices
 
-1.  Strategy class. [PZ03] does not fix it beyond "stationary" and a
+1.  Strategy class. [PZ03] says only "stationary" and assumes a
     differentiable value function. The challenge takes locally Lipschitz
-    strategies with values in `[0, ē_i]`. These cover constant, affine
-    (clipped) and smooth strategies, and leave out discontinuous ones. So
-    `stmt` is stronger and `¬ stmt` weaker than the same statement over
-    all measurable feedbacks.
-2.  "For the games of the Setup". The challenge reads it existentially:
-    some valid game, with no interior condition, for `stmt`, and every
-    valid game for `¬ stmt`.
+    strategies with values in `[0, ē_i]`, so `stmt` is stronger, and
+    `¬ stmt` weaker, than the same statement over all measurable feedbacks.
+    The docstring says so.
+2.  Solution concept for the stock: the absolutely continuous
+    (Carathéodory) solution of (1), required to exist. Within the class it
+    is also unique.
 3.  Deviations are admissible open-loop paths, as in the sealed
-    `IsConstantFNE`. Against fixed feedbacks of the others this is
-    equivalent to feedback deviations.
-4.  The equilibrium condition is imposed in every subgame `Γ(S, t)` with
-    `S ≥ 0` and `t ≥ 0`, not only along the path from `S^0`. This is the
-    feedback, or subgame perfect, reading of Step 2.
-5.  Strategies are functions on `ℝ`. Their values at negative stocks are
-    unconstrained except for the bounds and the Lipschitz condition, and
-    are ignored by `DependsOnStock`.
-6.  The second part of Q10 is not stated: the characteristic function,
-    the Shapley value and the IDP on a stock-dependent equilibrium, and
-    convexity. The sealed `charFun` fixes the outsiders at constant
-    emissions, so stating it needs new definitions. The part is
-    conditional on a yes to the first.
+    `IsConstantFNE`. Against fixed feedbacks of the others, this is
+    equivalent to feedback deviations ([BFFGLR25], Remark 2.11).
+4.  "For the games of the Setup" is read existentially: `stmt` asks for
+    some valid game, and `¬ stmt` covers every valid game.
+5.  "Depends on the stock" means some player's strategy is not constant on
+    `[0, ∞)`. Values at negative stocks are ignored.
+6.  The second part of Q10 is not stated: the characteristic function, the
+    Shapley value, the IDP and convexity on a stock-dependent equilibrium.
+    It is conditional on a yes to the first part, and it would need new
+    definitions, because the sealed `charFun` fixes the outsiders at
+    constant emissions.
 
 ## Doubts for a human
 

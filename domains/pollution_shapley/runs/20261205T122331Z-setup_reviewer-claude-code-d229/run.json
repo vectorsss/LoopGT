@@ -1,0 +1,34 @@
+{
+  "run_id": "20261205T122331Z-setup_reviewer-claude-code-d229",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.337",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "6cf5385cd9e74303339b525464ce952fa8a41b5f",
+  "started": "2026-12-05T12:23:31+00:00",
+  "finished": "2026-12-05T12:29:24+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "pollution_shapley@stock_dependent_feedback_equilibria",
+  "reviewed_files": {
+    "domains/pollution_shapley/challenges/stock_dependent_feedback_equilibria.json": "fa0b47eda99d11d747505a6e0c5e847ae82f37f9e91680e0c490b359ab483a31",
+    "lean/LoopGT/Domains/PollutionShapley/Challenges/StockDependentFeedbackEquilibria.lean": "de8af5f8f6c967163e6fbdb5b26fbc52f6a705a275957e1868d674435a620224",
+    "lean/LoopGT/Domains/PollutionShapley/Challenges/StockDependentFeedbackEquilibria/Calibration.lean": "cc3925d9685e2cde968c8b1355d376ec158b15afffb34f25b2d9929126b72f9d"
+  },
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 235920,
+    "output_tokens": 41295,
+    "cache_read_input_tokens": 1541957,
+    "cache_creation_input_tokens": 209964
+  }
+}
