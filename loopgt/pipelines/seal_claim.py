@@ -12,8 +12,10 @@ runs after the merge, outside any agent run:
     ``review.md`` must be the ``review_significance`` of the record.
 2.  It audits the claim's theorem against the now sealed statement, and
     verifies its certificates.
-3.  Only if they hold, it sets the status: ``approved`` for the grade
-    ``SUBSTANTIVE``, ``verified`` for any other grade.
+3.  Only if they hold, and what the claim's statement rests on is not stale
+    (``seal.result_stale``), it sets the status: ``approved`` for the grade
+    ``SUBSTANTIVE``, ``verified`` for any other grade. The ledger refuses
+    either status for a stale result.
 4.  It regenerates the index of the results, ``results/README.md``: the
     claim's row is new on ``main`` or has a new review level and status.
 5.  With delivery, it commits ``sealed.lock``, ``result.json`` and the
@@ -108,6 +110,15 @@ def _claim_holds(root: pathlib.Path, domain: domains.Domain, unit: str,
         if not verdict.valid:
             return f'certificate {name} does not verify'
     return ''
+
+
+def _stale(root: pathlib.Path, domain: str, result_id: str) -> str:
+    """Says why what a claim's statement rests on is stale, or ''."""
+    reasons = seal.result_stale(root, domain, result_id)
+    if not reasons:
+        return ''
+    return ('its specification is stale, so its status stays: ' +
+            '; '.join(reasons))
 
 
 def _approved_grade(root: pathlib.Path, result_id: str, record: dict) -> str:
@@ -226,7 +237,8 @@ def seal_claim(root: pathlib.Path,
     entry = seal.seal(root, unit, review_run, runner=build_runner)
     log(f'{unit}: sealed on review run {review_run}')
     reason = _claim_holds(root, domains.load(root, record['domain']), unit,
-                          record, build_runner)
+                          record, build_runner) or _stale(
+                              root, record['domain'], result_id)
     if not reason and _raise_status(record, grade):
         record_path.write_text(
             json.dumps(record, indent=2, ensure_ascii=False) + '\n',

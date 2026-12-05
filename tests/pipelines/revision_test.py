@@ -9,6 +9,7 @@ import shutil
 import tempfile
 import unittest
 
+from loopgt.core import freeze
 from loopgt.pipelines import claim_review
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
@@ -295,7 +296,11 @@ class RefusedRevisionTest(_RevisionTestCase):
             f'domains/toy/claims/{_CLAIM}.json',
             'lean/LoopGT/Domains/Toy/Claims/BetterBound.lean'
         ]
-        lock['units'][f'toy:{_CLAIM}'] = {'files': {name: '' for name in names}}
+        lock['units'][f'toy:{_CLAIM}'] = {
+            'files': {
+                name: freeze.digest(self.root / name) for name in names
+            }
+        }
         (self.root / 'sealed.lock').write_text(json.dumps(lock))
         self.assert_refused('is at review level "agent"')
 

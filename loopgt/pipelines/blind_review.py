@@ -18,7 +18,10 @@ needs its Lean build. Out of the work tree are
 *   what an earlier review left in the other files (``_mask_summary``,
     ``_mask_record``): the section "Review record" of ``summary.md``, and in
     ``result.json`` the verdict, the grade, the review run and a status that
-    only a review gives.
+    only a review gives;
+*   the claim's seal, if it is sealed at the commit, and the records about
+    it, in ``sealed.lock`` (``pipeline.drop_seal``): the seal protects its
+    review file, so the run would not start without it.
 
 These changes are staged, so a plain ``git diff`` does not show them. What
 can still be read, ``runs/``, ``notes/``, the history, other branches and
@@ -43,6 +46,7 @@ import pathlib
 import shutil
 
 from loopgt.core import domains
+from loopgt.core import freeze
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.launcher import run_record
@@ -239,7 +243,7 @@ def _mask_record(text: str) -> str:
     return json.dumps(masked, indent=2, ensure_ascii=False) + '\n'
 
 
-def _hide(root: pathlib.Path, repository: delivery.Repository,
+def _hide(root: pathlib.Path, repository: delivery.Repository, domain: str,
           claim: str) -> _Hidden:
     """Takes earlier reviews of the claim out of the work tree, staged."""
     directory = f'{paths.RESULTS_DIR}/{claim}'
@@ -270,6 +274,8 @@ def _hide(root: pathlib.Path, repository: delivery.Repository,
         if after != before:
             (root / path).write_text(after, encoding='utf-8')
             masked[path] = after.encode('utf-8')
+    if pipeline.drop_seal(root, f'{domain}:{claim}'):
+        masked[freeze.SEAL_NAME] = (root / freeze.SEAL_NAME).read_bytes()
     if masked:
         repository.git('add', '--', *masked)
     return _Hidden(removed, masked)
@@ -380,7 +386,7 @@ def _review(context: pipeline.Context, repository: delivery.Repository,
     """
     root = context.root
     _require_claim(root, domain, claim, commit)
-    hidden = _hide(root, repository, claim)
+    hidden = _hide(root, repository, domain, claim)
     run_dir = None
     written: list[str] = []
     other: list[str] = []

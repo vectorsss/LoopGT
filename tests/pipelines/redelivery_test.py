@@ -11,6 +11,8 @@ import subprocess
 import tempfile
 import unittest
 
+from loopgt.core import attestations
+from loopgt.core import seal
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import redelivery
@@ -275,14 +277,129 @@ class TouchedTest(fake_repo.TestCase):
                          ([], set()))
 
 
+@unittest.skipUnless(shutil.which('git'), 'git is not installed')
+class StaleRebaseTest(fake_repo.TestCase):
+    """A paper's rebase after which a sealed claim would be stale."""
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_domain(self.root)
+        seal.seal(self.root,
+                  'toy',
+                  fake_repo.review(self.root, 'toy').run_id,
+                  runner=fake_repo.lean_ok)
+        fake_repo.init_git(self.root)
+        self.git('switch', '-q', '-c', 'paper/toy-1201-0000')
+        fake_repo.write_claim(self.root)
+        statement = (self.root /
+                     'lean/LoopGT/Domains/Toy/Claims/BetterBound.lean')
+        statement.write_text('module\n\npublic import LoopGT.Domains.Toy.Setup'
+                             '\n\ndef Stmt_claim : Prop := True\n')
+        seal.seal(self.root,
+                  'toy:better_bound',
+                  fake_repo.review(self.root, 'toy:better_bound').run_id,
+                  runner=fake_repo.lean_ok)
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', 'Seal the claim')
+        self.tip = self.git('rev-parse', 'HEAD')
+        self.lines = []
+
+    def git(self, *args: str) -> str:
+        """Runs git in the repository."""
+        return fake_repo.git(self.root, *args)
+
+    def _main(self, setup_text: str) -> None:
+        """Gives main a Setup with this text, sealed again by its owner."""
+        self.git('switch', '-q', 'main')
+        seal.unseal(self.root, 'toy')
+        (self.root /
+         'lean/LoopGT/Domains/Toy/Setup.lean').write_text(setup_text)
+        with fake_repo.at('2026-12-02T00:00:00+00:00'):
+            seal.seal(self.root,
+                      'toy',
+                      fake_repo.review(self.root, 'toy').run_id,
+                      runner=fake_repo.lean_ok)
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', 'Seal the Setup again')
+        self.git('update-ref', 'refs/remotes/origin/main', 'main')
+        self.git('switch', '-q', 'paper/toy-1201-0000')
+
+    def _rebase(self) -> bool:
+        return redelivery.rebase_paper(delivery.Repository(
+            self.root, fake_repo.git_runner),
+                                       self.lines.append,
+                                       fetch=False)
+
+    def test_a_claim_on_what_changed_is_not_rebased(self):
+        self._main('def setup := 2\n')
+        self.assertEqual(redelivery.stale_claims(self.root), {})
+        with self.assertRaisesRegex(
+                delivery.DeliveryError,
+                'toy:better_bound: lean/LoopGT/Domains/Toy/Setup.lean, which '
+                'it imports, changed after its seal'):
+            self._rebase()
+        # The branch is as it was.
+        self.assertEqual(self.git('rev-parse', 'HEAD'), self.tip)
+        self.assertEqual(self.git('status', '--porcelain'), '')
+
+    def test_a_claim_on_what_stayed_is_rebased(self):
+        # The owner sealed the Setup again as it was: nothing that the claim
+        # rests on changed, so the seals merge.
+        self._main('def setup := 1\n')
+        self.assertTrue(self._rebase())
+        self.assertTrue(
+            any('resolved sealed.lock' in line for line in self.lines),
+            self.lines)
+        self.assertEqual(redelivery.stale_claims(self.root), {})
+        self.assertEqual(seal.level(self.root, 'toy:better_bound'), seal.AGENT)
+
+    def test_a_claim_stale_before_the_rebase_does_not_stop_it(self):
+        # The claim rests on a Setup that was unsealed on the branch: it is
+        # stale there already, which the rebase does not change.
+        seal.unseal(self.root, 'toy')
+        self.git('commit', '-q', '-a', '-m', 'Unseal the Setup')
+        self.assertIn('toy:better_bound', redelivery.stale_claims(self.root))
+        self.git('switch', '-q', 'main')
+        (self.root / 'other.txt').write_text('Merged elsewhere.\n')
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', 'Change main')
+        self.git('update-ref', 'refs/remotes/origin/main', 'main')
+        self.git('switch', '-q', 'paper/toy-1201-0000')
+        self.assertTrue(self._rebase())
+
+
+def _entry(digit: str) -> dict:
+    """A seal entry whose one file has a digest of one repeated digit."""
+    return {'files': {'x': digit * 64}}
+
+
 def _lock(**units: str) -> str:
+    """A lock of schema 1: the units, each with ``_entry`` of its digit."""
+    return json.dumps(
+        {'units': {
+            name: _entry(digit) for name, digit in units.items()
+        }})
+
+
+def _record(unit: str, digit: str, second: int = 0) -> tuple[str, dict]:
+    """A calibration record about a unit's ``_entry`` of a digit, by its
+    key."""
+    record = {
+        'kind': 'calibration',
+        'unit': unit,
+        'recorded_at': f'2026-12-01T00:00:{second:02d}+00:00',
+        'content': _entry(digit)['files'],
+    }
+    return attestations.key_of(record), record
+
+
+def _locked(units: dict[str, str], *records: tuple[str, dict]) -> str:
+    """A lock of schema 2: the units of ``_lock``, and the records."""
     return json.dumps({
+        'attestations': dict(records),
+        'schema': 2,
         'units': {
-            name: {
-                'files': {
-                    'x': digest
-                }
-            } for name, digest in units.items()
+            name: _entry(digit) for name, digit in units.items()
         }
     })
 
@@ -317,6 +434,67 @@ class PaperMergeTest(unittest.TestCase):
         self.assertIsNone(redelivery.merge_seals('', _lock(a='2'),
                                                  _lock(a='3')))
         self.assertIsNone(redelivery.merge_seals('', 'not JSON', _lock()))
+
+    def test_records_are_merged_by_key_in_the_higher_schema(self):
+        first, second = _record('toy@q', '1'), _record('toy@r', '2')
+        merged = json.loads(
+            redelivery.merge_seals(_lock(toy='1'),
+                                   _locked({
+                                       'toy': '1',
+                                       'toy@q': '1'
+                                   }, first),
+                                   _locked({
+                                       'toy': '1',
+                                       'toy@r': '2'
+                                   }, second)))
+        self.assertEqual(merged['schema'], 2)
+        self.assertEqual(merged['attestations'], dict([first, second]))
+        self.assertEqual(sorted(merged['units']), ['toy', 'toy@q', 'toy@r'])
+        # Two locks of schema 1 stay in it.
+        self.assertNotIn(
+            'schema',
+            json.loads(redelivery.merge_seals('', _lock(a='1'), _lock(b='2'))))
+        # A record that one side has is kept, whatever the other's schema.
+        self.assertEqual(
+            json.loads(
+                redelivery.merge_seals(_lock(toy='1'),
+                                       _locked({'toy': '1'}, first),
+                                       _lock(toy='1', b='2')))['attestations'],
+            dict([first]))
+
+    def test_a_record_that_both_sides_change_stays_a_conflict(self):
+        name, record = _record('toy@q', '1')
+        other = dict(record, content={'x': '2' * 64})
+        self.assertIsNone(
+            redelivery.merge_seals('', _locked({'toy@q': '1'}, (name, record)),
+                                   _locked({'toy@q': '1'}, (name, other))))
+
+    def test_two_records_in_force_of_one_unit_are_a_conflict(self):
+        first, second = _record('toy@q', '1'), _record('toy@q', '1', 1)
+        base = _locked({'toy@q': '1'})
+        self.assertIsNone(
+            redelivery.merge_seals(base, _locked({'toy@q': '1'}, first),
+                                   _locked({'toy@q': '1'}, second)))
+        # One about other content is not in force: the unit is sealed on
+        # another version.
+        stale = _record('toy@q', '2', 2)
+        self.assertIsNotNone(
+            redelivery.merge_seals(base, _locked({'toy@q': '1'}, first),
+                                   _locked({'toy@q': '1'}, stale)))
+        # Nor is one that a revoke withdraws.
+        withdrawal = {
+            'kind': 'revoke',
+            'unit': 'toy@q',
+            'revokes': first[0],
+            'reason': 'A wrong floor.',
+            'recorded_at': '2026-12-01T00:01:00+00:00'
+        }
+        self.assertIsNotNone(
+            redelivery.merge_seals(
+                base,
+                _locked({'toy@q': '1'}, first,
+                        (attestations.key_of(withdrawal), withdrawal)),
+                _locked({'toy@q': '1'}, second)))
 
     def test_the_lean_root_file_keeps_the_imports_of_both_sides(self):
         ours = 'module\n\npublic import LoopGT.Core\npublic import LoopGT.A\n'

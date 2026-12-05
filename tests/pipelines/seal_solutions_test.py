@@ -190,8 +190,8 @@ class SealReductionsTest(fake_repo.TestCase):
         self.assertEqual(
             outcome.skipped, {
                 f'toy:{self._CLAIM}':
-                    'the conjecture toy@big_conjecture that it assumes is a '
-                    'draft'
+                    'the conjecture toy@big_conjecture that it assumes is not '
+                    'calibrated: toy@big_conjecture is a draft'
             })
         fake_repo.calibrate(self.root, 'big_conjecture')
         seal.seal(self.root,

@@ -99,6 +99,28 @@ class SealClaimTest(fake_repo.TestCase):
         self.assertIn('| candidate | SUBSTANTIVE | agent |',
                       (self.root / 'results' / 'README.md').read_text())
 
+    def test_a_claim_on_a_draft_challenge_keeps_its_status(self):
+        # Its seal records the bytes of the challenge it imports, which is
+        # still a draft, so what it rests on is stale until that is sealed.
+        fake_repo.write_challenge(self.root)
+        (self.root /
+         'lean/LoopGT/Domains/Toy/Claims/BetterBound.lean').write_text(
+             'module\n\npublic import '
+             'LoopGT.Domains.Toy.Challenges.WorstRatio\n\n'
+             'def Stmt_claim : Prop := True\n')
+        self._review('SUBSTANTIVE')
+        fake_repo.git(self.root, 'add', '-A')
+        fake_repo.git(self.root, 'commit', '-q', '-m', 'Import the challenge.')
+        self._prove()
+        outcome = self._seal_claim()
+        self.assertFalse(outcome.holds)
+        self.assertIn(
+            'its specification is stale, so its status stays: '
+            'toy:better_bound: toy@worst_ratio, which it imports, is not '
+            'sealed or frozen', outcome.reason)
+        self.assertEqual(seal.level(self.root, f'toy:{_CLAIM}'), seal.AGENT)
+        self.assertEqual(self._status(), 'candidate')
+
     def test_the_record_does_not_choose_the_theorem_that_is_audited(self):
         # The record names a target of the Setup, which is proved; the
         # theorem that the claim names is not. Nothing is sealed.
