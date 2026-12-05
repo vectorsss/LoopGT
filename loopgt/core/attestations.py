@@ -369,14 +369,9 @@ def utc_now() -> str:
 
 def _moment(recorded_at: object) -> datetime.datetime | None:
     """Reads a time in UTC in the one form records use, or None."""
-    if not isinstance(recorded_at, str):
-        return None
-    try:
-        moment = datetime.datetime.fromisoformat(recorded_at)
-    except ValueError:
-        return None
-    if moment.utcoffset() != datetime.timedelta(0) or moment.isoformat(
-            timespec='seconds') != recorded_at:
+    moment = freeze.read_time(recorded_at)
+    if moment is None or moment.utcoffset() != datetime.timedelta(
+            0) or moment.isoformat(timespec='seconds') != recorded_at:
         return None
     return moment
 
@@ -385,12 +380,15 @@ def canonical_time(text: str) -> str:
     """Returns a time with a time zone as records note it: in UTC, ISO
     8601, in seconds.
 
+    It reads the time the same way on every version of Python
+    (``freeze.read_time``), and drops a fraction of a second.
+
     Raises:
         ValueError: If the text is not an ISO 8601 time with a time zone.
     """
-    moment = datetime.datetime.fromisoformat(text)
-    if moment.tzinfo is None:
-        raise ValueError(f'"{text}" has no time zone')
+    moment = freeze.read_time(text)
+    if moment is None:
+        raise ValueError(f'"{text}" is not an ISO 8601 time with a time zone')
     return moment.astimezone(datetime.timezone.utc).replace(
         microsecond=0).isoformat(timespec='seconds')
 

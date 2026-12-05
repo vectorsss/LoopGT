@@ -98,6 +98,12 @@ _IGNORED_NAMES = frozenset({'.DS_Store'})
 _IGNORED_DIRS = frozenset({'__pycache__'})
 _SECTIONS = frozenset({'schema', 'units', 'attestations'})
 _SHA256 = re.compile(r'[0-9a-f]{64}')
+# A time with its time zone, in the form of ISO 8601 that seals and records
+# note (``read_time``): a date, ``T``, hours, minutes and seconds, a
+# fraction of a second or none, and ``Z`` or an offset ``+HH:MM``.
+_TIME = re.compile(r'(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})'
+                   r'(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})')
+_MICROSECOND_DIGITS = 6
 # How deep ``sealed.lock`` may nest; the records nest five levels.
 _MAX_DEPTH = 32
 # The fields of a record that hold files with their digests.
@@ -626,18 +632,46 @@ def attested_files(root: pathlib.Path,
     return files
 
 
-def _moment(text: object) -> datetime.datetime | None:
-    """Reads a time with its time zone, to the second, as seals and records
-    note it; None if it is not one."""
-    if not isinstance(text, str):
+def read_time(text: object) -> datetime.datetime | None:
+    """Reads a time with its time zone, as seals and records note it.
+
+    It reads one form of ISO 8601, the same way on every version of Python,
+    which ``datetime.datetime.fromisoformat`` does not: a date, ``T``,
+    hours, minutes and seconds, a fraction of a second of any length, or
+    none, and ``Z`` or an offset ``+HH:MM`` or ``-HH:MM``. A fraction is
+    cut to microseconds.
+
+    Args:
+        text: The text.
+
+    Returns:
+        The time, or None if the text is not a time of that form.
+    """
+    found = _TIME.fullmatch(text) if isinstance(text, str) else None
+    if found is None:
         return None
+    zone = found[8]
+    offset = datetime.timedelta(0)
+    if zone != 'Z':
+        hours, minutes = int(zone[1:3]), int(zone[4:6])
+        if hours > 23 or minutes > 59:
+            return None
+        offset = (-1 if zone[0] == '-' else 1) * datetime.timedelta(
+            hours=hours, minutes=minutes)
+    fraction = (found[7] or '')[:_MICROSECOND_DIGITS]
     try:
-        moment = datetime.datetime.fromisoformat(text)
+        return datetime.datetime(*(int(part) for part in found.groups()[:6]),
+                                 int(fraction.ljust(_MICROSECOND_DIGITS, '0')),
+                                 tzinfo=datetime.timezone(offset))
     except ValueError:
         return None
-    if moment.utcoffset() is None:
-        return None
-    return moment.replace(microsecond=0)
+
+
+def _moment(text: object) -> datetime.datetime | None:
+    """Reads a time with its time zone, to the second, as seals and records
+    note it (``read_time``); None if it is not one."""
+    moment = read_time(text)
+    return None if moment is None else moment.replace(microsecond=0)
 
 
 def current_records(found: Lock) -> list[tuple[str, dict]]:

@@ -1,6 +1,7 @@
 """Tests for loopgt.core.attestations: records, force and validity."""
 
 import copy
+import datetime
 import json
 import unittest
 
@@ -34,11 +35,34 @@ class KeyTest(unittest.TestCase):
                     attestations.stamp(text)
 
     def test_a_time_with_a_zone_in_the_form_of_records(self):
+        # Read alike on every version of Python: 3.10's fromisoformat reads
+        # neither "Z" nor a fraction of 1, 2, 4, 5 or 7 digits.
+        for text in ('2026-12-05T10:43:20.7+01:00', '2026-12-05T09:43:20Z',
+                     '2026-12-05T09:43:20.5Z', '2026-12-05T09:43:20.12+00:00',
+                     '2026-12-05T09:43:20.1234567+00:00',
+                     '2026-12-05T09:43:20+00:00', '2026-12-05T04:13:20-05:30',
+                     '2026-12-06T00:43:20.999999+15:00'):
+            with self.subTest(text=text):
+                self.assertEqual(attestations.canonical_time(text),
+                                 '2026-12-05T09:43:20+00:00')
+        for text in ('2026-12-05T09:43:20', '2026-12-05 09:43:20+00:00',
+                     '2026-12-05T09:43:20+24:00', '2026-12-05T09:43:20+01:60',
+                     '2026-12-05T09:43:60+00:00', '2026-02-30T09:43:20Z',
+                     '2026-12-05T09:43:20.Z', '2026-12-05T9:43:20Z',
+                     '2026-12-05T09:43:20z', 'today', ''):
+            with self.subTest(text=text):
+                with self.assertRaises(ValueError):
+                    attestations.canonical_time(text)
+
+    def test_the_time_reader_of_the_core(self):
+        moment = freeze.read_time('2026-12-05T10:43:20.7+01:00')
+        self.assertEqual(moment.utcoffset(), datetime.timedelta(hours=1))
+        self.assertEqual(moment.microsecond, 700000)
         self.assertEqual(
-            attestations.canonical_time('2026-12-05T10:43:20.7+01:00'),
-            '2026-12-05T09:43:20+00:00')
-        with self.assertRaises(ValueError):
-            attestations.canonical_time('2026-12-05T09:43:20')
+            freeze.read_time('2026-12-05T09:43:20.1234567Z').microsecond,
+            123456)
+        self.assertIsNone(freeze.read_time(None))
+        self.assertIsNone(freeze.read_time('2026-12-05T09:43:20'))
 
 
 class RecordTestCase(fake_repo.TestCase):
