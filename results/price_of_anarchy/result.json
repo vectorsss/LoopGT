@@ -5,7 +5,7 @@
   "result_class": "bound",
   "claim": "In every valid n-player game of the Petrosjan-Zaccour (2003) model and every subgame, the total cost at the feedback Nash equilibrium in strategies constant in the stock (unique in that class; stock-dependent feedback equilibria are not covered) is at most n^2/(2n-1) times the grand coalition's minimal cost, attained for every n (ebar_i = (2-1/n) pi/(gamma(rho+delta)), S = 0), so the price of anarchy is unbounded over the family; under the interior condition the sharp bound is (2n^2-2n+1)/n^2 < 2.",
   "trust_level": "L1",
-  "status": "candidate",
+  "status": "verified",
   "lean_theorem": "LoopGT.PollutionShapley.PriceOfAnarchy.priceOfAnarchy",
   "certificates": [],
   "review_verdict": "APPROVE",
