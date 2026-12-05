@@ -1,0 +1,34 @@
+{
+  "run_id": "20261205T113933Z-setup_reviewer-claude-code-e541",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.337",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "c607b1d15ebdcc384ad20b8775fb2f4474377418",
+  "started": "2026-12-05T11:39:33+00:00",
+  "finished": "2026-12-05T11:43:57+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "pollution_shapley@irrational_behavior_proof",
+  "reviewed_files": {
+    "domains/pollution_shapley/challenges/irrational_behavior_proof.json": "aa263336200733640fda14e6a97c8a7278923f841aff1c45445015fa237369d6",
+    "lean/LoopGT/Domains/PollutionShapley/Challenges/IrrationalBehaviorProof.lean": "aff8a73be9a2c4ea4eb88c5bc89b3473e08062b421553d6a380053a036573da8",
+    "lean/LoopGT/Domains/PollutionShapley/Challenges/IrrationalBehaviorProof/Calibration.lean": "b652f9e20ecfa16128cfc8137981eb39378f65170113c166980ab6e99de9d468"
+  },
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 12917,
+    "output_tokens": 31062,
+    "cache_read_input_tokens": 1511043,
+    "cache_creation_input_tokens": 99861
+  }
+}

@@ -1,0 +1,11 @@
+I've fixed the one change the Setup Reviewer required for `pollution_shapley@irrational_behavior_proof`. It was a wording error only, so no definition or statement changed.
+
+**The fix:** The docstring of `Stmt_cooperativeStock` in `Challenges/IrrationalBehaviorProof/Calibration.lean` gave the wrong value at `t = 1` for the misreading that uses the Nash stock. It said `1/2 + e^{-1}(5/8 + (1 - e^{-1})/2)`, about 0.846. That is wrong because the integral `∫_0^1 e^{-τ}/2 dτ` equals `(1 - e^{-1})/2`, not `1/2`. It now reads `(1 - e^{-1})/2 + e^{-1}(5/8 + (1 - e^{-1})/2) = 1/2 + e^{-1}(1/8 + (1 - e^{-1})/2)`, about 0.6623. I checked by hand and numerically that this equals `5/8 + (1 - e^{-1})(4e^{-1} - 1)/8`, so it matches the excess the same sentence states.
+
+**Not done:** I skipped both optional suggestions, a `known` target from Iljina and Kozlovskaya (2010) and rewording how the challenge docstring describes `x^N`. The task said to change only what the objection requires.
+
+**Checks:**
+- `lake build` passes for the challenge, its calibration, and the Prover's existing `Calibration/Proof.lean`.
+- `python -m loopgt freeze check` reports the frozen files unchanged.
+
+The decision is recorded in `notes/irrational_behavior_proof_modeler.md`. Nothing is committed and nothing waits on a human: the reviewer listed no doubts for one. The next step is another Setup Reviewer round.
