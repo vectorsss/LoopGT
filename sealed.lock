@@ -189,6 +189,23 @@
       },
       "sealed_at": "2026-12-05T02:17:38+00:00"
     },
+    "pollution_shapley:price_of_anarchy": {
+      "domain": "pollution_shapley",
+      "files": {
+        "domains/pollution_shapley/claims/price_of_anarchy.json": "d86591a02562057680744e026a171f7da305c8e976138f08668cd3fb1f38bff6",
+        "lean/LoopGT/Domains/PollutionShapley/Claims/PriceOfAnarchy.lean": "323ba7468c403c7daf1ce2f8f26f5f6c20152c1f62a7e4caab4f8092e23ef451"
+      },
+      "kind": "claim",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "results/price_of_anarchy/review.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261205T022742Z-reviewer-claude-code-95ca",
+        "sha256": "5ec42a9aeb2cb6ab907ca37dd1f16eff945942d4940f17dacbf755b988efb268"
+      },
+      "sealed_at": "2026-12-05T02:34:47+00:00"
+    },
     "pollution_shapley@convex_game_binding_emissions": {
       "domain": "pollution_shapley",
       "files": {
