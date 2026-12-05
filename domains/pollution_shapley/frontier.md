@@ -1,4 +1,4 @@
-Written by agents, not reviewed.
+Written by agents and reviewed by an agent, not by a person.
 
 # Open questions on `pollution_shapley`
 
@@ -115,46 +115,6 @@ price of anarchy $n^{2}/(2n - 1)$ (`price_of_anarchy`).
     covers only strategies constant in the stock; the sealed challenge
     defines the Lipschitz stationary strategies and their equilibria, but no
     characteristic function on them.
-
-## Yeung's condition for coalitions
-
-*   **Id.** `coalitional_irrational_behavior_proof`
-*   **Question.** The condition of Yeung, Petrosyan, Zhuk and Iljina (2010,
-    below), (9), for the characteristic function of the Setup: for every
-    coalition $K$ and every $t \ge 0$,
-    $v(K, S^{0}, 0) \ge \sum_{i \in K} \int_{0}^{t} e^{-\rho \tau} \beta_{i}(\tau) d\tau + e^{-\rho t} v(K, S^{I}(t), t)$,
-    with $\beta_{i}$ the IDP of the Shapley value (`idp`) along the
-    cooperative stock (`coopStock`): a coalition whose members receive the
-    IDP up to time $t$, after which the grand coalition breaks up and $K$
-    stays together, is no worse off than if $K$ had acted alone from the
-    start. Does it hold for every valid game of the Setup, the games in which
-    an emission bound binds included? An argument of this survey, in no
-    source and not checked in Lean: in every valid game $v(K, S, t)$ is
-    affine in $S$ with a coefficient proportional to $|K|$ and does not
-    depend on $t$ (`findings.md`, on Proposition 1), so with the time
-    consistency of the IDP (calibration target `timeConsistentIDP`) the
-    condition for $K$ is equivalent to
-    $\sum_{i \in K} \varphi_{i}(S, t) \le v(K, S, t)$: for every $K$ it says
-    that the Shapley value lies in the core. A positive answer to
-    `convex_game_binding_emissions` would then give it.
-*   **Lower bound.** It holds under the interior condition for every $n$ and
-    every coalition: D. W. K. Yeung, L. Petrosyan, V. Zhuk and A. V. Iljina,
-    *The detalization of the irrational behavior proof condition*,
-    Contributions to Game Theory and Management 3 (2010) 431-440,
-    https://www.mathnet.ru/eng/cgtm102 (read in full), Section 2.1, (16) to
-    (21): for a coalition of $k$ players the condition reduces to
-    $(n - k)(n + k - 2) \ge 0$. Their values of the characteristic function,
-    (13), are the first-order formulas of [PZ03], with the emissions
-    $\bar{u}_{i} - k \pi / (\gamma (\rho + \delta))$ not cut off at zero, so
-    they hold under the interior condition. For games in which a bound
-    binds, none known.
-*   **Upper bound.** None known: no valid game in which the condition fails
-    for some coalition has been found, by the searches listed under
-    `convex_game_binding_emissions`.
-*   **Our claims.** none
-*   **Beyond the Setup.** nothing: the condition is written with `charFun`,
-    `idp` and `coopStock`. No predicate of the Core expresses it, so a claim
-    would state it directly (`AGENTS.md`, rule 2).
 
 ## Yeung's irrational-behavior-proof condition
 
