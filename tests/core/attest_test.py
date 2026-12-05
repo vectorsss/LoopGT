@@ -334,6 +334,32 @@ class AttestRefusalTest(AttestTestCase):
                                     'a review of its calibration needs'):
             self._review()
 
+    def test_a_calibration_that_imports_a_draft(self):
+        # A draft's files are protected by nothing: an edit of one would
+        # put the record out of force with no revoke.
+        fake_repo.write_domain(self.root, name='other')
+        statements = self.root / _STATEMENTS
+        statements.write_text('module\n\npublic import '
+                              f'LoopGT.Domains.Other.Setup\n\n'
+                              f'{statements.read_text()}')
+        words = 'its calibration imports other, which is not sealed or frozen'
+        with self.assertRaisesRegex(seal.SealError, words):
+            seal.material_imports(self.root, seal.parse_unit(_UNIT))
+        with self.assertRaisesRegex(run_record.RunRefusedError, words):
+            self._review()
+        # Nor does a review from before the import make a record.
+        statements.write_text(statements.read_text().replace(
+            'public import LoopGT.Domains.Other.Setup\n', ''))
+        run = self._review()
+        statements.write_text('module\n\npublic import '
+                              f'LoopGT.Domains.Other.Setup\n\n'
+                              f'{statements.read_text()}')
+        self._refused(words, record=run)
+        # Once the draft is sealed, the calibration may rest on it.
+        self._seal('other')
+        self.assertIn('lean/LoopGT/Domains/Other/Setup.lean',
+                      seal.material_imports(self.root, seal.parse_unit(_UNIT)))
+
 
 if __name__ == '__main__':
     unittest.main()

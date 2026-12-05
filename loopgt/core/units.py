@@ -35,8 +35,11 @@ rests on: for a challenge with a side that takes a certificate, its
 domain's ``checkers.py``; for a solution, its challenge's JSON file, the
 JSON file of the conjecture that a reduction assumes, and ``checkers.py``
 for one that gives a certificate. Every module reached must belong to a
-unit and none may be a calibration's, which is evidence; a unit that is
-still a draft may be imported, and its bytes are recorded like any other.
+unit and none may be a calibration's, which is evidence. Content may
+import a draft unit, and its seal is stale until that unit is sealed or
+frozen (``stale``). The material of evidence may not
+(``material_imports``): a record is in force or not, never stale, and an
+edit of a draft, which nothing protects, would withdraw it unrevoked.
 
 The imports of a file are read from its header as Lean reads it
 (``module_imports``, ``lean_imports``), and every module must be named in
@@ -47,13 +50,10 @@ anywhere in the text is followed by anything but a plain name, or by a
 module of the library outside the header, the file is unreadable
 (``ImportsUnreadable``): its unit counts as a draft and is not sealed.
 
-What a unit rests on is what its files import. A Lean file can also read
-other files while it is elaborated, with ``include_str`` or a command that
-runs code; no seal records those. The Lean lint refuses ``include_str`` and
-its kin in every pull request, and code that runs wherever agents wrote the
-file: under the strict rules, in every stage that a pipeline committed and
-in every calibration (``ci/gate/lean_lint.py``). The owner's own Lean files
-are the owner's to review.
+A Lean file can also read other files while it is elaborated, with
+``include_str`` or code that runs; no seal records those. The Lean lint
+refuses ``include_str`` and its kin in every pull request, and code that
+runs wherever agents wrote the file (``ci/gate/lean_lint.py``).
 
 Review levels
 =============
@@ -510,7 +510,8 @@ def material_imports(root: pathlib.Path, unit: Unit) -> dict[str, str]:
         for another unit or if the file does not exist.
 
     Raises:
-        SealError: As ``imports``.
+        SealError: As ``imports``, and if a file reached belongs to a unit
+            that is a draft (module docstring, "Imports").
         domains.DomainError: If the unit's domain cannot be loaded.
     """
     if unit.kind != CHALLENGE:
@@ -519,7 +520,16 @@ def material_imports(root: pathlib.Path, unit: Unit) -> dict[str, str]:
                                              unit.question)
     own = set(unit_files(root, unit)) | set(material_files(root, unit))
     found = [name for name in closure(root, [statements]) if name not in own]
-    return _pinned(root, unit, found, [], _owners(root))
+    owners = _owners(root)
+    pinned = _pinned(root, unit, found, [], owners)
+    drafts = sorted(owner for owner in {owners[name] for name in found} -
+                    {unit.name} if level(root, owner) == DRAFT)
+    if drafts:
+        raise SealError(
+            f'{unit.name}: its calibration imports {", ".join(drafts)}, '
+            'which is not sealed or frozen. A record of evidence rests only on '
+            'units whose files are protected: seal or freeze it first')
+    return pinned
 
 
 def review_scope(

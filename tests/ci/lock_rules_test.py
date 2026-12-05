@@ -321,6 +321,77 @@ class KeptTest(_RulesCase):
             [])
 
 
+class WithdrawalTest(_RulesCase):
+    """A record in force stays in force, unless the owner revokes it."""
+
+    _OTHER = 'lean/LoopGT/Domains/Other/Setup.lean'
+
+    def setUp(self):
+        super().setUp()
+        # The calibration rests on the Setup of another pack, sealed when
+        # it was attested and unsealed by the owner since: its files are
+        # protected by nothing now.
+        fake_repo.write_domain(self.root, name='other')
+        self._seal('other')
+        fake_repo.calibrate(self.root, kind='bound')
+        statements = (self.root / lock_fixture.LEAN /
+                      'Challenges/WorstRatio/Calibration.lean')
+        statements.write_text('module\n\npublic import '
+                              'LoopGT.Domains.Other.Setup\n\n'
+                              f'{statements.read_text()}')
+        run = fake_repo.review(self.root, _UNIT, review_kind='calibration')
+        self.key, record = seal.attest(self.root,
+                                       _UNIT,
+                                       run.run_id,
+                                       runner=fake_repo.lean_from_proved_file)
+        self.assertIn(self._OTHER, record['imports'])
+        seal.unseal(self.root, 'other')
+        lock_fixture.publish_runs(self.root)
+        self.base = self._commit('Attest, then unseal what it rests on')
+        self.assertIn(self.key, lock_rules.snapshot(self.root, 'HEAD').in_force)
+
+    def test_an_edit_of_what_a_record_rests_on_withdraws_it(self):
+        (self.root / self._OTHER).write_text('def setup := 2\n')
+        for kind, strict, refused in (
+            ('', True, True),
+            (stages.RESEARCH, True, True),
+            (stages.SETUP, False, True),
+            (stages.MANUAL, False, False),
+            ('', False, False),
+        ):
+            with self.subTest(kind=kind, strict=strict):
+                units = ('other',) if kind == stages.SETUP else ()
+                segment = self._segment(kind, *units, strict=strict)
+                # Nothing protects the file: the check of protected paths
+                # does not see it.
+                self.assertEqual(
+                    protected.changed_protected(self.root, self.base, 'HEAD'),
+                    [])
+                found = lock_rules.problems(self.root, segment)
+                self.assertEqual(
+                    any(f'puts the record {self.key}, which is in force at '
+                        f'its base, out of force without a revoke: it changes '
+                        f'{self._OTHER}, which the record rests on' in problem
+                        for problem in found), refused, found)
+                fake_repo.git(self.root, 'reset', '-q', '--soft', 'HEAD~1')
+
+    def test_a_revoke_of_the_owner_withdraws_it(self):
+        with fake_repo.at(_LATER):
+            seal.revoke(self.root, self.key, 'It rests on a draft.')
+        (self.root / self._OTHER).write_text('def setup := 2\n')
+        self.assertEqual(
+            lock_rules.problems(self.root, self._segment(stages.MANUAL)), [])
+
+    def test_a_segment_that_touches_nothing_a_record_rests_on(self):
+        (self.root / 'notes.txt').write_text('A note.\n')
+        segment = self._segment(stages.RESEARCH, strict=True)
+        # No tree is read: no file that decides a record's force changed.
+        with mock.patch.object(lock_rules,
+                               'snapshot',
+                               side_effect=AssertionError('read a tree')):
+            self.assertEqual(lock_rules.problems(self.root, segment), [])
+
+
 class ProtectionTest(_RulesCase):
     """A pipeline's stage protects only the files of what it names."""
 

@@ -33,6 +33,15 @@ the check of protected files applies (``protected``):
     file, or of a record about such a unit that is in force again: a seal
     of the very content that a valid record is about appends no second one
     (``seal.seal``).
+5.  A record in force at a segment's base is in force at its head, unless
+    the segment revokes it, but in the owner's own stage and in the owner's
+    pull request that is not staged. Only the owner withdraws evidence, and
+    a record goes out of force without a ``revoke`` whenever a file it
+    attests or rests on changes: its material, its review, a file its
+    material imports, its unit's content or seal. Rule 4 keeps a pipeline's
+    stage off what is protected; this rule also holds every other segment,
+    a pull request under the strict rules included, to the files that a
+    record rests on and that nothing protects.
 
 *Protected* is what the core protects in a revision's files
 (``freeze.protected_files``): the files of ``FROZEN``, the content of every
@@ -219,10 +228,16 @@ def _kept(segment: stages.Segment, before: freeze.Lock,
     return found
 
 
+def owners_work(segment: stages.Segment) -> bool:
+    """Whether a segment is the owner's own work: a stage ``manual``, or a
+    pull request under the owner's rules that is not staged."""
+    return segment.kind == stages.MANUAL or (not segment.kind and
+                                             not segment.rules.strict)
+
+
 def _revokes(segment: stages.Segment, added: dict[str, dict]) -> list[str]:
     """Applies rule 2 of the module docstring."""
-    if segment.kind == stages.MANUAL or (not segment.kind and
-                                         not segment.rules.strict):
+    if owners_work(segment):
         return []
     return [
         f'{segment.label} appends the revoke record {key}: only the owner '
@@ -341,6 +356,55 @@ def _protection_problems(root: pathlib.Path, segment: stages.Segment,
     return found
 
 
+def _rested_on(record: object) -> set[str]:
+    """The files whose digests decide whether a record is in force
+    (``freeze.record_in_force``): its unit's content, the files its
+    material imports, its material and its review file."""
+    if not isinstance(record, dict) or record.get('kind') == freeze.REVOKE:
+        return set()
+    found = set()
+    for field in ('content', 'imports', 'files'):
+        if isinstance(record.get(field), dict):
+            found.update(record[field])
+    review = record.get('review')
+    if isinstance(review, dict) and isinstance(review.get('file'), str):
+        found.add(review['file'])
+    return found
+
+
+def _withdrawal_problems(root: pathlib.Path, segment: stages.Segment,
+                         changed: Sequence[str]) -> list[str]:
+    """Applies rule 5 of the module docstring.
+
+    A record's force depends on ``sealed.lock``, the lists of frozen files
+    and the files it rests on (``_rested_on``), so a segment that changes
+    none of them leaves every record as it was, and no tree is read.
+    """
+    if owners_work(segment):
+        return []
+    base = lock_at(root, segment.base)
+    touched = set(changed)
+    if not touched & {freeze.SEAL_NAME, freeze.LIST_NAME, freeze.LOCK_NAME
+                     } and not any(touched & _rested_on(record)
+                                   for record in base.attestations.values()):
+        return []
+    before = snapshot(root, segment.base)
+    after = snapshot(root, segment.head)
+    withdrawn = freeze.revoked(after.lock)
+    found = []
+    for key in sorted(before.in_force - after.in_force - withdrawn):
+        paths = sorted(touched & _rested_on(base.attestations[key]))
+        what = (f'it changes {", ".join(paths)}, which the record rests on'
+                if paths else 'its seal or the frozen files change')
+        found.append(
+            f'{segment.label} puts the record {key}, which is in force at its '
+            f'base, out of force without a revoke: {what}. Only the owner '
+            'withdraws a record, with a revoke in a stage of the owner\'s own '
+            f'work (the line "{stages.TRAILER}: {stages.MANUAL}") or in a pull '
+            'request of the owner\'s that is not staged')
+    return found
+
+
 def problems(root: pathlib.Path, segment: stages.Segment) -> list[str]:
     """Applies the rules of the module docstring to one segment.
 
@@ -349,20 +413,21 @@ def problems(root: pathlib.Path, segment: stages.Segment) -> list[str]:
         segment: A segment of a pull request (``stages.plan``).
 
     Returns:
-        One message per problem; none for a segment that is no pipeline's
-        and leaves ``sealed.lock`` as it is.
+        One message per problem; none for a segment that is no pipeline's,
+        leaves ``sealed.lock`` as it is and leaves every record in force.
 
     Raises:
         git.GitError: If a git command fails.
     """
     changed = git.changed_between(root, segment.base, segment.head)
     pipeline = segment.kind in stages.PIPELINE_KINDS
-    if not pipeline and freeze.SEAL_NAME not in changed:
-        return []
     try:
+        found = _withdrawal_problems(root, segment, changed)
+        if not pipeline and freeze.SEAL_NAME not in changed:
+            return found
         before = lock_at(root, segment.base)
         after = lock_at(root, segment.head)
-        found = _kept(segment, before, after)
+        found += _kept(segment, before, after)
         found += _revokes(segment, appended(before, after))
         if pipeline:
             found += _append_problems(root, segment, before, after)

@@ -253,7 +253,9 @@ else:
     stage's base. No other stage of a pipeline appends a record, no stage
     changes or removes one that is there, and the schema never goes
     down. A `revoke` record appears only in a `manual` stage or in the
-    owner's own pull request without stages.
+    owner's own pull request without stages, and only there does a record
+    that is in force at a stage's base go out of force by its end (below,
+    "Protected files").
 *   Protection. A pipeline's stage changes no file that is protected at
     its base, but `sealed.lock` and the index by the appends above, and
     every file that is protected at its end and was not at its base is a
@@ -427,6 +429,18 @@ Two layers protect them.
 Under the owner's rules a pull request may change protected paths. The gate
 then lists the paths, and the second ruleset holds the merge until a code
 owner approves.
+
+A record of evidence stays in force while every file it rests on is as it
+recorded it: its material and its review, which are protected, but also
+its unit's content and seal and the files that its material imports. Those
+can change without a protected path changing, for example a Setup that was
+unsealed after the record was made. So *Protected files* also fails every
+pull request, and every stage of a paper, that ends with a record out of
+force that was in force at its start and that it does not revoke, but the
+owner's own work: a `manual` stage and the owner's pull request without
+stages, where a `revoke` withdraws evidence (`ci/gate/lock_rules.py`). And
+the material of a record may import only units that are sealed or frozen
+(`docs/review_modes.md`).
 
 The checks read a file as git stores it, and the tools as the file system
 gives it. For a symbolic link these are two things: git stores the link's
