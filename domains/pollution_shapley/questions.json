@@ -19,7 +19,7 @@
   },
   "minimax_characteristic_function": {
     "number": 11,
-    "title": "The von Neumann-Morgenstern characteristic function",
+    "title": "Convexity of the von Neumann-Morgenstern cooperative game",
     "listed": "2026-12-03",
     "status": "open"
   }
