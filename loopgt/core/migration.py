@@ -1,4 +1,4 @@
-"""The one migration of the seals to schema 2. Transitional.
+"""The one migration of the seals to schema 2. Transitional: removed in PR C.
 
 Seals made before ``attestations`` existed record no imports, and a
 challenge in the legacy layout lists its calibration in its JSON file and

@@ -158,7 +158,8 @@ def _unit_files(root: pathlib.Path, domain: domains.Domain, question: str,
 
 def _legacy_problems(root: pathlib.Path, domain: str,
                      question: str) -> list[str]:
-    """Refuses a draft that lists its calibration in its JSON file."""
+    """Refuses a draft that lists its calibration in its JSON file, the
+    legacy layout. Transitional: removed in PR C."""
     if not challenges.legacy_calibration(root, domain, question):
         return []
     listed = challenges.calibration_json(domain, question)

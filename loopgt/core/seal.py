@@ -363,6 +363,7 @@ def _require_sealable(root: pathlib.Path, unit: Unit,
             'Seal or freeze the Setup first')
     if unit.kind != CHALLENGE:
         return
+    # The legacy layout, transitional: removed in PR C.
     if challenges.legacy_calibration(root, unit.domain, unit.question):
         raise SealError(
             f'{unit.name}: its JSON file lists its calibration: move the '
@@ -630,6 +631,7 @@ def check_attestable(root: pathlib.Path, unit: Unit,
         raise SealError(
             f'{unit.name} is at level "{current}": only a sealed challenge is '
             'attested, and a frozen one is calibrated before it is frozen')
+    # Legacy seals, transitional: removed in PR C.
     if challenges.legacy_calibration(root, unit.domain, unit.question):
         raise SealError(f'{unit.name}: its JSON file lists its calibration: '
                         'migrate the seals first')
@@ -812,6 +814,7 @@ def _relied_on(root: pathlib.Path, unit: Unit, found: freeze.Lock,
         raise SealError(f'{unit.name}: the challenge {challenge} is still '
                         'a draft. Seal or freeze it first')
     domain, _, question = challenge.partition('@')
+    # The legacy layout, transitional: removed in PR C.
     if challenges.legacy_calibration(root, domain, question):
         raise SealError(f'{unit.name}: the challenge {challenge} lists its '
                         'calibration in its JSON file: migrate the seals first')
@@ -957,7 +960,7 @@ def unseal(root: pathlib.Path, unit_name: str) -> list[str]:
 
     While a seal that records no imports rests on the unit's files, the
     unit is not unsealed: that seal could not tell when they change. This
-    rule ends with the migration of the seals.
+    rule is transitional: removed in PR C.
 
     Args:
         root: Repository root.

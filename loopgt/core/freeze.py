@@ -40,7 +40,8 @@ records specifications that were made immutable *without* a human review
     ever appended; a ``revoke`` record withdraws one.
 
 A file without ``schema`` is the format of schema 1, which has no
-attestations. ``read_lock`` reads both and never fails open: JSON that does
+attestations (transitional: removed in PR C). ``read_lock`` reads both and
+never fails open: JSON that does
 not read or nests too deep, a section it does not know, a section of the
 wrong form, a unit entry or a record whose fields do not have their form
 (``parse_lock``) is an error, never an empty lock. ``write_lock``, the only
@@ -88,7 +89,7 @@ LOCK_NAME = 'frozen.lock'
 SEAL_NAME = 'sealed.lock'
 
 # The schema that ``write_lock`` writes, and every schema ``read_lock``
-# reads.
+# reads; schema 1 is transitional: removed in PR C.
 SCHEMA = 2
 SCHEMAS = (1, 2)
 # The kind of a record that withdraws another (``attestations``).
@@ -117,6 +118,7 @@ _ENTRY_FIELDS = {
     'sealed_at': str,
     'review': dict,
     'derived': dict,
+    # A seal's own audit, legacy, transitional: removed in PR C.
     'calibration': dict,
 }
 
@@ -126,7 +128,8 @@ class Lock:
     """The content of ``sealed.lock``.
 
     Attributes:
-        schema: 1 for the legacy format, which has no attestations, or 2.
+        schema: 1 for the legacy format, which has no attestations
+            (transitional: removed in PR C), or 2.
         units: The seal entries, by unit name.
         attestations: The records of evidence, by key.
     """
@@ -306,6 +309,7 @@ def _entry_problem(name: str, entry: dict) -> str | None:
     """Says why the unit entry of a unit in ``sealed.lock`` does not have
     its form, or returns None. Its other fields are the readers' to
     judge."""
+    # Imports are optional, transitional: removed in PR C.
     for field in ('files', *(('imports',) if 'imports' in entry else ())):
         if not is_paths(entry.get(field)):
             return (f'the "{field}" of {name} are not an object of '
@@ -425,7 +429,8 @@ def read_lock(root: pathlib.Path) -> Lock:
         root: Repository root.
 
     Returns:
-        The lock; schema 1 with nothing in it if the file does not exist.
+        The lock; schema 1 with nothing in it if the file does not exist
+        (transitional: removed in PR C, with schema 1).
 
     Raises:
         ValueError: If the file exists but is not a valid seal file

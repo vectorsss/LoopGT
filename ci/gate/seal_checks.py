@@ -630,6 +630,7 @@ def check(root: pathlib.Path, base: str, changed: Sequence[str],
         return report
     names = sorted(name for name, entry in after.units.items()
                    if before.units.get(name) != entry)
+    # The seals that rule 5 migrates, transitional: removed in PR C.
     legacy = [
         name for name in names
         if name in before.units and 'imports' not in before.units[name]

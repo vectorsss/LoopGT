@@ -71,8 +71,9 @@ never sealed (``lean_audit``). ``ids`` lists only the JSON files directly in
 A challenge drafted before this layout listed its targets in its JSON file,
 under ``calibration``. ``load`` still reads that list when
 ``calibration.json`` does not exist (``legacy_calibration``), and refuses a
-challenge that has both. This fallback is transitional: the migration of
-the seals (``migration``) moves every such list to ``calibration.json``.
+challenge that has both. This fallback is transitional: removed in PR C,
+once the migration of the seals (``migration``) moved every such list to
+``calibration.json``.
 
 Each target is an object:
 
@@ -156,9 +157,9 @@ CERTIFIED_PREDICATE = 'RaisesLowerBound'
 _VALUE = re.compile(r'-?(?:0|[1-9][0-9]*)(?:/[1-9][0-9]*)?')
 _CERTIFICATE_TYPE = re.compile(r'[a-z][a-z0-9_]*')
 
-# The key of the calibration in a legacy JSON file, and the Lean names below
-# the challenge's own: the namespace and file of the statements, the module
-# of the proofs.
+# The key of the calibration in a legacy JSON file (transitional: removed in
+# PR C), and the Lean names below the challenge's own: the namespace and file
+# of the statements, the module of the proofs.
 CALIBRATION = 'calibration'
 # The material of a calibration and its review, in ``<question>/``, and the
 # keys of ``calibration.json``.
@@ -355,7 +356,7 @@ def legacy_calibration(root: pathlib.Path, domain: str, question: str) -> bool:
     as it can be read: a file that cannot be read has none.
 
     Such a challenge is in the legacy layout (module docstring), which the
-    migration of the seals ends.
+    migration of the seals ends. Transitional: removed in PR C.
     """
     try:
         raw = json.loads(
@@ -363,13 +364,6 @@ def legacy_calibration(root: pathlib.Path, domain: str, question: str) -> bool:
     except (OSError, ValueError):
         return False
     return isinstance(raw, dict) and CALIBRATION in raw
-
-
-def declares_calibration(root: pathlib.Path, domain: str,
-                         question: str) -> bool:
-    """The former name of ``legacy_calibration``, for the callers outside
-    the core until they move. Transitional, like the legacy layout."""
-    return legacy_calibration(root, domain, question)
 
 
 def namespace(domain: str, question: str) -> str:
@@ -709,7 +703,8 @@ def load(root: pathlib.Path, domain: str, question: str) -> Challenge:
     """Reads and checks a challenge and its calibration.
 
     The calibration comes from ``calibration.json`` if it exists, else from
-    the key ``calibration`` of a legacy JSON file (module docstring).
+    the key ``calibration`` of a legacy JSON file (module docstring;
+    transitional: removed in PR C).
 
     Args:
         root: Repository root.

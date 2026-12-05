@@ -21,7 +21,7 @@ content: ``attestations`` records it beside the seal, about one version of
 the content. Its files are the unit's *material* (``material_files``). A
 challenge in the legacy layout, whose JSON file lists its calibration,
 keeps ``Calibration.lean`` among its content until the migration of the
-seals (``migration``) moves it out.
+seals (``migration``) moves it out (transitional: removed in PR C).
 
 Imports
 =======
@@ -78,7 +78,7 @@ sealed or frozen, or, for a solution, a calibration it relies on is no
 longer effective and no effective record of the same bytes replaced it
 (``attestations.effective_for``), read with the runs that the repository
 publishes (``attestations.published_reader``). A seal made before imports
-were recorded is never stale.
+were recorded is never stale (transitional: removed in PR C).
 
 A result takes the lowest level among its domain's Setup, its claim and
 every unit that the claim's statement file imports, at any depth: Setups,
@@ -231,6 +231,7 @@ def required_files(root: pathlib.Path, unit: Unit) -> list[str]:
             challenges.json_file(unit.domain, unit.question),
             challenges.lean_file(domain, unit.question),
         ]
+        # The legacy layout, transitional: removed in PR C.
         if challenges.legacy_calibration(root, unit.domain, unit.question):
             found.append(challenges.calibration_file(domain, unit.question))
         return found
@@ -651,6 +652,8 @@ def _stale(root: pathlib.Path, unit: Unit, found: freeze.Lock,
            owners: dict[str, str]) -> list[str]:
     """Says why a sealed unit is stale (``stale``)."""
     entry = found.units.get(unit.name)
+    # A seal made before imports were recorded, transitional: removed in
+    # PR C.
     if entry is None or 'imports' not in entry:
         return []
     recorded = entry['imports']
@@ -706,7 +709,8 @@ def stale(root: pathlib.Path, unit_name: str) -> list[str]:
         imports that is no longer sealed or frozen, and, for a solution, per
         calibration it relies on that is no longer effective and that no
         effective record of the same bytes replaced. Nothing if it is fresh,
-        has no seal, or its seal records no imports.
+        has no seal, or its seal records no imports (transitional: removed
+        in PR C).
     """
     try:
         found = freeze.read_lock(root)
@@ -946,6 +950,7 @@ def uncalibrated(root: pathlib.Path, unit_name: str) -> str | None:
     found = level(root, unit_name)
     if found == DRAFT:
         return f'{unit_name} is a draft'
+    # The legacy layout, transitional: removed in PR C.
     if challenges.legacy_calibration(root, unit.domain, unit.question):
         return _legacy_uncalibrated(root, unit, found)
     reasons = stale(root, unit_name)
