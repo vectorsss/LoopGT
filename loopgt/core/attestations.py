@@ -191,7 +191,10 @@ _STAMP = '%Y%m%dT%H%M%SZ'
 # this module is frozen and imports no module that is not.
 _RUN_ID = re.compile(r'\d{8}T\d{6}Z-[a-z][a-z_]*-[a-z0-9][a-z0-9-]*-[0-9a-f]+')
 _RUN_RECORD = 'run.json'
-_VERDICT_APPROVE = 'VERDICT: APPROVE'
+# The line that ends a review: ``VERDICT: APPROVE``, for one that approves.
+VERDICT_PREFIX = 'VERDICT:'
+APPROVE = 'APPROVE'
+_VERDICT_APPROVE = f'{VERDICT_PREFIX} {APPROVE}'
 
 
 @dataclasses.dataclass(frozen=True)
@@ -560,19 +563,28 @@ def _material_problems(root: pathlib.Path, kind: Kind,
     ]
 
 
-def _approves(path: pathlib.Path) -> bool:
-    """Whether a review file ends with ``VERDICT: APPROVE``, read as
-    ``seal.verdict`` reads it."""
+def verdict(path: pathlib.Path) -> str | None:
+    """Reads the verdict of a review file.
+
+    Every check of a review reads it so: ``seal``, as ``units.verdict``,
+    the checks of records here, the ledger and the gate.
+
+    Args:
+        path: The review file.
+
+    Returns:
+        The word after ``VERDICT:`` on the last non-empty line, for example
+        ``APPROVE``; None if the file is missing, cannot be read or is not
+        UTF-8 text, or has no verdict line.
+    """
     try:
-        lines = [
-            line.strip()
-            for line in path.read_text(encoding='utf-8').splitlines()
-            if line.strip()
-        ]
+        text = path.read_text(encoding='utf-8') if path.is_file() else ''
     except (OSError, UnicodeDecodeError):
-        return False
-    return bool(lines) and lines[-1].startswith('VERDICT:') and (
-        lines[-1][len('VERDICT:'):].strip() == 'APPROVE')
+        return None
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if not lines or not lines[-1].startswith(VERDICT_PREFIX):
+        return None
+    return lines[-1][len(VERDICT_PREFIX):].strip()
 
 
 def _review_problems(root: pathlib.Path, lock: freeze.Lock, kind: Kind,
@@ -594,7 +606,7 @@ def _review_problems(root: pathlib.Path, lock: freeze.Lock, kind: Kind,
         return found + [f'its review is {review["file"]}, not {expected}']
     if freeze.current_digest(root, expected) != review['sha256']:
         found.append(f'{expected} is not the review it records')
-    elif not _approves(root / expected):
+    elif verdict(root / expected) != APPROVE:
         found.append(f'{expected} does not end with "{_VERDICT_APPROVE}"')
     return found
 

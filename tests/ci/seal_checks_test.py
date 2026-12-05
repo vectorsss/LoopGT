@@ -214,6 +214,27 @@ class SealTest(lock_fixture.AttestCase):
             self._problems(), f'{_UNIT}: its review run '
             f'{entry["review"]["run_id"]} saw other files than its seal holds')
 
+    def test_a_review_that_is_no_utf_8_fails_without_a_traceback(self):
+        fake_repo.write_claim(self.root, claim='second_claim')
+        self.base = self._commit('A second claim')
+        self._seal('toy:second_claim')
+        review = self.root / 'results/second_claim/review.md'
+        review.write_bytes(b'ok\n\xff\nSIGNIFICANCE: SUBSTANTIVE\n'
+                           b'VERDICT: APPROVE\n')
+        found = self._lock()
+        entry = found.units['toy:second_claim']
+        self._write(
+            freeze.Lock(
+                found.schema, {
+                    **found.units, 'toy:second_claim': {
+                        **entry, 'review': {
+                            **entry['review'], 'sha256': freeze.digest(review)
+                        }
+                    }
+                }, found.attestations))
+        self._assert_problem(self._problems(),
+                             'does not end with "VERDICT: APPROVE"')
+
     def test_a_seal_on_another_kind_of_review_fails(self):
         fake_repo.write_claim(self.root, claim='second_claim')
         self.base = self._commit('A second claim')

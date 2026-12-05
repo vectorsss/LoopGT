@@ -19,6 +19,27 @@ _LISTED = 'domains/toy/challenges/worst_ratio/calibration.json'
 _LATER = '2027-01-01T00:00:00+00:00'
 
 
+class VerdictTest(fake_repo.TestCase):
+    """One reader of verdicts, for seals, records, the ledger and the gate."""
+
+    def test_the_verdict_of_a_review(self):
+        path = self.root / 'review.md'
+        # Bytes that are no UTF-8 have no verdict: no reader stops on them.
+        for content, found in (
+            (b'Fine.\n\nVERDICT: APPROVE\n\n', 'APPROVE'),
+            (b'Fine.\nVERDICT:  REVISE \n', 'REVISE'),
+            (b'VERDICT: APPROVE\nAnd more.\n', None),
+            (b'ok\n\xff\nVERDICT: APPROVE\n', None),
+            (b'', None),
+        ):
+            with self.subTest(content=content):
+                path.write_bytes(content)
+                self.assertEqual(attestations.verdict(path), found)
+        self.assertIsNone(attestations.verdict(self.root / 'missing.md'))
+        self.assertIsNone(attestations.verdict(self.root))
+        self.assertIs(seal.verdict, attestations.verdict)
+
+
 class KeyTest(unittest.TestCase):
     """Keys and times of records."""
 

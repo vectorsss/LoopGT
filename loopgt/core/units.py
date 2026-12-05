@@ -126,8 +126,8 @@ CLAIM_REVIEW_FILE = 'review.md'
 # Next to the challenge's JSON file: ``<question>_review_agent.md``.
 CHALLENGE_REVIEW_SUFFIX = challenges.REVIEW_SUFFIX
 
-VERDICT_PREFIX = 'VERDICT:'
-APPROVE = 'APPROVE'
+VERDICT_PREFIX = attestations.VERDICT_PREFIX
+APPROVE = attestations.APPROVE
 REVISE = 'REVISE'
 
 
@@ -852,26 +852,8 @@ def review_file(unit: Unit) -> str:
     return f'{paths.RESULTS_DIR}/{unit.claim}/{CLAIM_REVIEW_FILE}'
 
 
-def verdict(path: pathlib.Path) -> str | None:
-    """Reads the verdict of a review file.
-
-    Args:
-        path: The review file.
-
-    Returns:
-        The word after ``VERDICT:`` on the last non-empty line, for example
-        ``APPROVE``, or None if the file is missing or has no verdict line.
-    """
-    if not path.is_file():
-        return None
-    lines = [
-        line.strip()
-        for line in path.read_text(encoding='utf-8').splitlines()
-        if line.strip()
-    ]
-    if not lines or not lines[-1].startswith(VERDICT_PREFIX):
-        return None
-    return lines[-1][len(VERDICT_PREFIX):].strip()
+# Reads the verdict of a review file, as every check of a review reads it.
+verdict = attestations.verdict
 
 
 def _legacy_uncalibrated(root: pathlib.Path, unit: Unit,
