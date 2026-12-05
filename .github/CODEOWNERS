@@ -26,3 +26,6 @@
 /domains/affine_congestion/domain.json                @vectorsss
 /lean/LoopGT/Domains/AffineCongestion/Setup.lean      @vectorsss
 /lean/LoopGT/Domains/AffineCongestion/Statements.lean @vectorsss
+/domains/pollution_shapley/domain.json                @vectorsss
+/lean/LoopGT/Domains/PollutionShapley/Setup.lean      @vectorsss
+/lean/LoopGT/Domains/PollutionShapley/Statements.lean @vectorsss

@@ -23,7 +23,7 @@ One row per domain pack, by name:
 |---|---|---|---|---|
 | affine_congestion | G. Christodoulou and E. Koutsoupias, \*The price of anarchy of finite congestion games\*, Proceedings of the 37th Annual ACM Symposium on Theory of Computing (STOC 2005), pages 67-73, https://doi.org/10.1145/1060590.1060600, cited below as \[CK05\]. Read in full from the proceedings version (six pages) | human | [8 / 8](../domains/affine_congestion/calibration.md) | [findings.md](../domains/affine_congestion/findings.md) |
 | demo_nfg | textbook definitions (no paper) | draft | [2 / 2](../domains/demo_nfg/calibration.md) | - |
-| pollution_shapley | L. Petrosjan and G. Zaccour, \*Time-consistent Shapley value allocation of pollution cost reduction\*, Journal of Economic Dynamics & Control 27 (2003) 381-398, https://doi.org/10.1016/S0165-1889(01)00053-7, cited below as \[PZ03\]. Read in full from the published version (18 pages) | agent | [8 / 8](../domains/pollution_shapley/calibration.md) | [findings.md](../domains/pollution_shapley/findings.md) |
+| pollution_shapley | L. Petrosjan and G. Zaccour, \*Time-consistent Shapley value allocation of pollution cost reduction\*, Journal of Economic Dynamics & Control 27 (2003) 381-398, https://doi.org/10.1016/S0165-1889(01)00053-7, cited below as \[PZ03\]. Read in full from the published version (18 pages) | human | [8 / 8](../domains/pollution_shapley/calibration.md) | [findings.md](../domains/pollution_shapley/findings.md) |
 
 ## Results
 

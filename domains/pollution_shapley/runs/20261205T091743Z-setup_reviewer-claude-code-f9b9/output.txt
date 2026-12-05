@@ -1,0 +1,22 @@
+I've written eight likely misreadings of the question to `runs/20261205T091743Z-setup_reviewer-claude-code-f9b9/misreadings.md`, as `agents/prompts/misreadings.md` asks. No review file was written and nothing was committed. All the numbers were checked with exact fraction arithmetic in a short script.
+
+**Why the examples are simple.** In this model the players outside a coalition affect its cost only through a term that grows with their emissions. So the outsiders who maximise the coalition's cost simply emit their maximum `ē_j` all the time. Most distinguishing facts can therefore be given as exact numbers on two-player games with ρ = δ = γ = π = 1 and S = t = 0:
+- **Game A**, `ē = (2,2)`, where no emission bound binds: the new value of `{0}` is 15/8; the Nash cost is 13/8; letting the outsiders help instead of harm gives 7/8.
+- **Game B**, `ē = (0,2)`, where a bound binds: the Shapley value of player 0 is 13/16 under the new function and 11/16 under [PZ03]'s.
+
+**The misreadings, most likely first:**
+1. The outsiders do something other than maximise the coalition's cost (Nash emissions, best replies, or a counter-coalition).
+2. The minimum is taken over the whole profile, so the outsiders end up helping the coalition.
+3. The outsiders' emissions are not required to be admissible. Lean then quietly returns 0 for an unbounded supremum or a non-integrable cost.
+4. Single players keep their Nash cost, copied from the case split in the Setup's `charFun`.
+5. Convexity is stated in the direction for payoffs rather than the direction for costs in [PZ03], (18).
+6. Convexity is weakened to subadditivity, or the check skips overlapping coalitions.
+7. The Shapley comparison is stated only when no emission bound binds, or as equality for every game. When no bound binds, the two values are trivially equal; on game B they differ.
+8. The IDP reuses the Setup's `shapley` or `idp`, which makes the comparison trivially equal, or follows a stock path other than the cooperative one.
+
+The file ends with a short paragraph on readings left out because they give the same values on every game of the Setup, such as the order of min and max, or whether outsiders choose paths or strategies.
+
+**Things to check:**
+- I couldn't read [PZ03], Section 4.2. The only copy is presumably in `notes/`, which this role may not read. I took the von Neumann-Morgenstern definition from the question's wording and the standard definition.
+- I put my decisions in `decisions.md` in the run directory rather than in `notes/`, because the misreadings prompt says to write nothing else into the repository.
+- The work tree already showed this challenge's three draft files as deleted when I started. I didn't open or restore them.

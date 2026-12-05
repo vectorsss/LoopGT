@@ -1,65 +1,67 @@
-# Challenge review: `pollution_shapley@minimax_characteristic_function`
+# Review of `pollution_shapley@minimax_characteristic_function`
 
-Run: `runs/20261203T021209Z-setup_reviewer-claude-code-386e` (Setup
-Reviewer, unattended). My notes are `notes.md` in the run directory. I read
-the question and the JSON file first, then the source. The JSON file is of
-kind `conjecture` and names no baseline, so there was no baseline to look
-up. I opened the Lean file before I had written my notes down. That breaks
-the order the role sets, so the notes say so. I checked each expectation in
-them against [PZ03] itself, not against the file.
+Reviewer: Setup Reviewer, run `20261205T093719Z-setup_reviewer-claude-code-437f`
+(claude-code, claude-opus-5-5). The question, [PZ03] (read in full from the copy
+in `notes/sources/pz2003.pdf`: Sections 2 to 5 and the appendix) and the JSON
+file were read before the Lean files; the notes written then are in the run
+directory, `notes_question.md`.
 
 Files reviewed:
 
 *   `domains/pollution_shapley/challenges/minimax_characteristic_function.json`
 *   `lean/LoopGT/Domains/PollutionShapley/Challenges/MinimaxCharacteristicFunction.lean`
+    (unchanged since the earlier, approved round; reviewed again in full)
+*   `lean/LoopGT/Domains/PollutionShapley/Challenges/MinimaxCharacteristicFunction/Calibration.lean`
+    (new in this round)
 
-Sources read:
-
-*   [PZ03] L. Petrosjan and G. Zaccour, JEDC 27 (2003) 381-398, from the
-    owner's copy `notes/sources/pz2003.pdf`. I read Section 3 (Steps 2 to
-    5), Section 4.2 in full, Proposition 2 with (18) and the Appendix.
-    Section 4.2 says: "A first option is the one offered by Von Neumann and
-    Morgenstern (1944) where they assumed that the left-out players
-    maximize the cost of the considered coalition. This approach, which
-    gives the minimum guaranteed cost, does not seem to be the best one in
-    our context." The docstring quotes this verbatim. The Appendix proof
-    starts "Using (12)", as the docstring says.
-*   von Neumann and Morgenstern (1944) is not opened. The file cites it only
-    as [PZ03] cites it, and says so.
-
-Checks run:
-
-*   `lake build LoopGT.Domains.PollutionShapley.Challenges.MinimaxCharacteristicFunction`:
-    Build completed successfully.
-*   `loopgt.core.challenges.load(...)` returned kind `conjecture` and no
-    sides.
-*   `ci.gate.lean_lint.findings` on the Lean file reported no findings.
-*   `python -m loopgt selftest pollution_shapley`: the checkers pass their
-    fixtures.
-*   `python -m loopgt status` reported the ledger OK, and
-    `python -m loopgt freeze check` reported the frozen files OK.
-*   The SHA-256 of `Setup.lean` matches its entry in `sealed.lock`.
+Builds: `lake build LoopGT.Domains.PollutionShapley.Challenges.MinimaxCharacteristicFunction`
+and `lake build LoopGT.Domains.PollutionShapley.Challenges.MinimaxCharacteristicFunction.Calibration`
+both complete successfully. `python -m loopgt freeze check`: frozen files OK.
+Both Lean files import only the Setup (which brings the Core) and, for the
+calibration, the challenge itself.
 
 ## Sides and baselines
 
 | Side | Value in the Lean file | Value in the source | Verdict |
 |---|---|---|---|
-| none (conjecture) | `stmt : Prop` | none: no published result answers the question for this model (frontier.md, Q11) | right: a yes-or-no question has no baseline |
+| `stmt` (kind `conjecture`, no `lower` or `upper` side) | none: `Witness family True ∧ Holds family True (∀ S t ≥ 0, IsConvexMinimaxGame G S t)` | none: [PZ03] sets the von Neumann-Morgenstern option aside (Section 4.2) and proves nothing about it; the frontier lists no bound for this model | right: a conjecture needs no baseline, and the JSON file cites none |
 
-## Definitions and statement
+## Definitions and statements
 
-| Definition | Source reference | Verdict | Note |
+| Definition / statement | Source reference | Verdict | Note |
 |---|---|---|---|
-| module docstring, the question | `questions.json` / `frontier.md`, Q11 | right | Restates the question word for word. It says that only the first part is stated and why. |
-| `worstCost G K e S t` | [PZ03] 4.2: "the left-out players maximize the cost of the considered coalition" | right | `sSup` of `Game.coalitionCost K e'` (the cost of [PZ03], Step 3) over admissible `e'` that agree with `e` on `K`. The outsiders' paths are free in `[0, ē_j]` and measurable, the same `Game.Admissible` as the Setup. The set is nonempty (`e' = e`) and bounded above (the integrand is bounded times `e^{-ρ(τ-t)}`), so `sSup` is never the junk value. |
-| `minimaxCharFun G K S t` | [PZ03] 4.2: "the minimum guaranteed cost" | right | `sInf` of `worstCost` over admissible `e`: inf over `e_K`, sup over `e_{I\K}`, the upper value, which is the guaranteed cost. The set is nonempty, since constant profiles are admissible when `ē_i ≥ 0`. It is bounded below by 0 for `S ≥ 0`. `v(∅) = 0` because `coalitionCost ∅ = 0`. For `K = I`, `e' = e` is forced, so `v(I) = coalitionValue univ`, which is [PZ03], Step 1. |
-| singletons | von Neumann-Morgenstern definition, as [PZ03] 4.2 states it | right | The same formula holds for every coalition. The docstring says so and notes that [PZ03]'s `charFun` gives a singleton its Nash cost instead. The question replaces the whole characteristic function, so the uniform formula is the right reading. |
-| `IsConvexMinimaxGame G S t` | [PZ03] Prop. 2, (18) | right | `v(K ∪ M) + v(K ∩ M) ≤ v(K) + v(M)` for all `K, M`. This is the inequality for costs, the same as the sealed `Game.IsConvexGame`. |
-| `stmt` | Q11, first part: "Is the resulting cooperative game convex for costs" | right | `Witness family True ∧ Holds family True (∀ S t, 0 ≤ S → 0 ≤ t → IsConvexMinimaxGame G S t)`. It covers every valid game with no `InteriorEmissions` condition ("for the games of the Setup") and every subgame with `S, t ≥ 0`, as the sealed `Stmt_convexGame` does. The `Witness` conjunct is `Stmt_nonempty`, so it is true, and `¬ stmt` exactly means that some valid game fails (18) in some subgame. It is not trivial. The condition excludes no valid game, and the quantity depends on `K`, `S` and the game. |
-| imports | `docs/domain_packs.md`, "Challenges" | right | `public import LoopGT.Domains.PollutionShapley.Setup` only. The Core comes through it. |
-| docstring, "inf-sup should not matter" | own check (`notes.md`) | right | The cost of `K` depends on the outsiders only through `kπ/(ρ+δ) ∫ e^{-ρ(τ-t)} Σ_{j∉K} e_j`, which increases in each `e_j`. So `ē_j` is dominant, and the docstring rightly calls this unproved in the repository. |
-| docstring, "integrand nonnegative ... stock in `[0, S + Σ ē_j/δ]`" | own check | right for `S ≥ 0` | It holds for the subgames of `stmt`. For `S < 0` the stock can be negative (Suggestion 1). |
-| docstring, sources | [PZ03] title page, 4.2, Appendix | right | The citation, DOI and quotes match the copy I read. |
+| `worstCost G K e S t` | [PZ03], Section 4.2 ("the left-out players maximize the cost of the considered coalition") | right | `sSup` of `Game.coalitionCost K e'` over admissible `e'` equal to `e` on every member of `K`. The outsiders choose admissible paths (`0 ≤ e_j ≤ ē_j`, measurable), as the question says. The set is nonempty when `e` is admissible and bounded above for a valid game (integrand bounded by a constant times `e^{-ρ(τ-t)}`; a non-integrable integrand would give `0`, also bounded), so `sSup` is never its default. |
+| `minimaxCharFun G K S t` | [PZ03], Section 4.2 ("the minimum guaranteed cost") | right | `sInf` over admissible `e` of `worstCost K e`: inf over `K`'s paths outside, sup over the outsiders' paths inside, the guaranteed (upper) value for costs. No case split: singletons get their guaranteed cost, not `F_i`. `v(∅) = 0` (empty sum). `v(I)` equals `Game.coalitionValue Finset.univ`. No `eN` parameter, so it does not depend on the Nash equilibrium. |
+| `IsConvexMinimaxGame G S t` | [PZ03], Proposition 2, (18); the Setup's `Game.IsConvexGame` | right | `v(K ∪ M) + v(K ∩ M) ≤ v(K) + v(M)` for all `K, M`, overlapping pairs included: the direction for costs ("strongly subadditive"). |
+| `stmt` | the question, first part ("Is the resulting cooperative game convex for costs") | right | Every valid game, no `InteriorEmissions`, every subgame with `S ≥ 0`, `t ≥ 0` (the time domain and stock domain of the Setup, as in `Stmt_convexGame` and `IsConstantFNE`). `Witness` conjunct rules out vacuity (`AGENTS.md`, rule 2). The second part of the question is not stated; see Open choices 4. |
+| Module docstring of the challenge | [PZ03], Sections 3, 4.2, 5, Proposition 2 | right | Quotes Section 4.2 accurately; the claims about dominance of `ē_j`, inf-sup = sup-inf, and `v(I)` match my own computation (`notes_question.md`). One imprecision, Suggestion 1. |
+| `gameA`, `gameB`, `eNA` | the misreadings' instances A and B; [PZ03], (11) for `eN` | right | Both valid; `gameB` has `ē_0 = 0 < n π / (γ (ρ + δ)) = 1`. `eNA = 3/2 = ē_i - π / (γ (ρ + δ))`, (11). |
+| `Stmt_witness` (kind `witness`) | `docs/domain_packs.md`, "Calibration of a challenge" | right | `stmt` quantifies over every valid game with condition `True`; both instances are valid, and `gameB` lies outside `InteriorEmissions`, so the class is not only the closed-form games. |
+| `Stmt_outsidersMaximise` (distinguish, misreading 1) | Section 4.2 vs Section 3, Step 3 | right | `charFun eNA {0} 0 0 = nashCost eNA 0 0 0 = 13/8 < 15/8 = v^M({0})` (both values checked by hand). Outsiders at Nash, at their (dominant) best reply `3/2`, or minimising their own cost all give `13/8`, so the strict inequality fails under each variant. |
+| `Stmt_outsidersOppose` (distinguish, misreading 2) | Section 4.2 (min over `K`, max over `I \ K`) | right | The admissible profile `(3/2, 0)` costs `{0}` only `7/8`; under the misreading `v^M({0})` would be an infimum over all admissible profiles, at most every such cost, so no profile could cost strictly less. |
+| `Stmt_worstCaseFinite` (distinguish, misreading 3) | [PZ03], Section 5 (`0 ≤ e_i ≤ ē_i`); the question ("admissible emissions") | right | `worstCost` against the constant `3/2` is `15/8` and `v^M({0}) = 15/8`. Without `e_j ≤ ē_j` for the outsiders the set is unbounded and `sSup` gives `0`; without the bound or measurability for the members a non-integrable member path gives cost `0` and `sInf` gives `≤ 0`. Either way a conjunct fails. Dropping measurability for the outsiders alone cannot raise the supremum (a non-integrable path contributes no stock), so it is not a misreading with an effect. |
+| `Stmt_singletonGuaranteed` (distinguish, misreading 4) | von Neumann-Morgenstern definition vs [PZ03], Step 4 | right | `15/8 - 13/8 = 1/4 = (n - 1) a² / (γ ρ)`. With the case split copied, `v({0})` would be `nashCost` and the difference `0`. |
+| `Stmt_costDirection` (distinguish, misreading 5) | [PZ03], Proposition 2, (18) and the remark after it | right | `IsConvexMinimaxGame gameA 0 0`. In the direction for payoffs, `K = {0}`, `M = {1}` gives `15/4 ≤ 3`, false, so the target would fail under the misreading. |
+| Calibration module docstring | the misreadings | right | Values `15/8`, `13/8`, `7/8`, `3`, the member emissions `3/2` and `1` and the costs `7/8` and `3/2` all agree with my computation. The argument for misreadings 6 to 8 is correct (below). |
+| JSON file | `docs/domain_packs.md`, "Challenges" | right | `kind: conjecture`, no sides, a `witness` target and five `distinguish` targets, each `note` naming its misreading. |
+
+## Misreadings
+
+| Misreading | Ruled out by | Verdict |
+|---|---|---|
+| 1. Outsiders not maximising (Nash, best reply, own-cost coalition) | `Stmt_outsidersMaximise` | ruled out |
+| 2. Infimum over the whole profile | `Stmt_outsidersOppose` | ruled out |
+| 3. Admissibility dropped (bound or measurability) | `Stmt_worstCaseFinite` | ruled out |
+| 4. Singleton keeps its Nash cost | `Stmt_singletonGuaranteed` (also `Stmt_outsidersMaximise`) | ruled out |
+| 5. Convexity in the direction of payoffs | `Stmt_costDirection` | ruled out |
+| 6. Convexity weakened to subadditivity or one pair | no target; checked by reading | not a required change: `IsConvexMinimaxGame` quantifies over all `K, M`. The weakened predicate is implied by the intended one, so a fact true of the intended and false of the weakened one would exhibit a game that is not convex for costs, i.e. refute `stmt`. By my computation (`notes_question.md`) and the calibration's, `stmt` is true, so no true distinguishing target exists and none can be asked for. |
+| 7. Shapley comparison on a narrower family, or equality | cannot be stated from the challenge's definitions | not applicable: the challenge defines no Shapley value on `minimaxCharFun` |
+| 8. IDP reusing `Game.idp`, or the wrong trajectory | cannot be stated from the challenge's definitions | not applicable: the challenge defines no IDP on `minimaxCharFun` |
+
+The challenge cannot be satisfied trivially: the condition is `True` and
+`Stmt_witness` gives valid instances, and `minimaxCharFun` is not constant
+(`v(∅) = 0`, `v({0}) = 15/8`, `v({0,1}) = 3` in `gameA`, from
+`Stmt_worstCaseFinite` and `Stmt_costDirection`).
 
 ## Required changes
 
@@ -67,43 +69,43 @@ none
 
 ## Suggestions
 
-1.  [wording] In "The characteristic function", the sentence on the
-    integrand says that it is nonnegative and that the stock stays in
-    `[0, S + Σ_j ē_j / δ]`. Both need `S ≥ 0`, which `stmt` assumes, so the
-    sentence could say "from `S ≥ 0`". Boundedness, which is what the
-    sentence is there for, holds for every `S`.
-2.  The answer to the stated part looks like yes, by a short argument. With
-    `ē_j` dominant for the outsiders, `c = π/(ρ(ρ+δ))` and `k = |K|`, the
-    value is
-    `v(K) = k (πS/(ρ+δ) + c Σ_j ē_j) + Σ_{i∈K} h_i(k)`, where
-    `h_i(k) = min_{a ∈ [0, ē_i]} (γ/(2ρ) a² - k c a)`. Each `h_i` is concave
-    and nonincreasing in `k`, so `v` is submodular (`notes.md`). The
-    Modeler's random check found no violation either. This does not affect
-    faithfulness: the Lean proof is still real work. But the owner may want
-    the second part of Q11, the comparison of the Shapley value and the
-    IDP, registered as a question of its own, with Lean counterparts of
-    `Game.shapley` and `Game.idp` on `minimaxCharFun`. That is where the
-    open content of Q11 lies. This is outside the unit.
+1.  [wording] In the challenge's docstring, "The characteristic function",
+    the sentence saying that the integrand is nonnegative and that the stock
+    stays in `[0, S + Σ_j ē_j / δ]` needs `S ≥ 0`, which `stmt` assumes; it
+    could say "from `S ≥ 0`". Boundedness, the point of the sentence, holds
+    for every `S`. (The earlier round made the same suggestion; the file is
+    sealed content and was not changed, which is fine.)
+2.  The stated part is very likely true by a short argument: with `ē_j`
+    dominant for the outsiders, `v^M(K) = k a S + (1/ρ)[k a Σ_j ē_j -
+    Σ_{i∈K} g_i(k)]`, `g_i(k) = max_{x∈[0,ē_i]} (k a x - γ x²/2)` convex and
+    nondecreasing in `k`, so `v^M` is submodular. The open content of Q11 is
+    its second part. The owner may want to register the comparison of the
+    Shapley values and of the IDPs as a question of its own, with Lean
+    counterparts of `Game.shapley` and `Game.idp` on `minimaxCharFun`;
+    misreadings 7 and 8 already give a candidate formula,
+    `φ^M_i - φ^PZ_i = a/(2ρ) (Σ_j m_j - n m_i)`, `m_j = min(ē_j, a/γ)`.
+    This is outside the unit.
 
 ## Open choices
 
-1.  The information structure of the outsiders. [PZ03] does not fix it for
-    the von Neumann-Morgenstern option. The challenge uses open-loop
-    admissible paths, with the outsiders knowing the whole path of `K`.
-    Because `ē_j` is dominant, this gives the same value as feedback or
-    non-anticipative outsiders. The docstring says so.
-2.  The order inf-sup, the upper value. [PZ03] names "the minimum guaranteed
-    cost", so this order is right. By the same dominance it equals
-    sup-inf, and so the value of the zero-sum game between `K` and `I \ K`
-    that von Neumann and Morgenstern use.
-3.  Singletons use the same formula, not their Nash cost. This follows the
-    question, which replaces the characteristic function as a whole.
-4.  Every valid game, with no interior condition, and every subgame with
-    `S ≥ 0` and `t ≥ 0`. This matches "for the games of the Setup" and the
+1.  Information structure of the outsiders: [PZ03] does not fix it for the
+    von Neumann-Morgenstern option. The challenge uses open-loop admissible
+    paths, with the outsiders knowing the whole path of `K`. Since `ē_j` is
+    dominant, feedback or nonanticipative outsiders give the same value; the
+    docstring says so.
+2.  Order inf-sup (upper value), matching "the minimum guaranteed cost" of
+    Section 4.2; equal to sup-inf here by the same dominance.
+3.  Singletons use the same formula as every coalition, not their Nash cost,
+    as the question replaces the characteristic function as a whole.
+4.  Scope: only the first part of Q11 (convexity for costs) is stated; the
+    comparison of the Shapley values and IDPs, which asks for a description
+    rather than a proposition, is left out and said to be left out
+    ("What is left out"). A solution therefore answers the first part only.
+5.  Domain of the subgames: every valid game, no `InteriorEmissions`, every
+    `S ≥ 0` and `t ≥ 0`, matching "for the games of the Setup" and the
     sealed `Stmt_convexGame`.
-5.  The second part of Q11 (the Shapley value and the IDP) is not stated.
-    It asks for a description, not a proposition. The docstring says so
-    under "What is left out".
+6.  Misreading 6 is excluded by the definition's `∀ K M`, checked by
+    reading, since no true `distinguish` target can separate it (above).
 
 ## Doubts for a human
 

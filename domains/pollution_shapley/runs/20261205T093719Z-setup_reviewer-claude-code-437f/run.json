@@ -1,0 +1,34 @@
+{
+  "run_id": "20261205T093719Z-setup_reviewer-claude-code-437f",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.334",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "a56e5c363771169acefa2055d65e94138dce4588",
+  "started": "2026-12-05T09:37:19+00:00",
+  "finished": "2026-12-05T09:41:49+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "pollution_shapley@minimax_characteristic_function",
+  "reviewed_files": {
+    "domains/pollution_shapley/challenges/minimax_characteristic_function.json": "3fec0fdc5451bce2a9c92cc85ae4c91e9cec45b14156301478bcc94a1b653a7f",
+    "lean/LoopGT/Domains/PollutionShapley/Challenges/MinimaxCharacteristicFunction.lean": "152cc16503570efb49e3f37793bbcc8f8ba1ddae12b225655af8cdcfd516df23",
+    "lean/LoopGT/Domains/PollutionShapley/Challenges/MinimaxCharacteristicFunction/Calibration.lean": "1bbb21347611f99aa2b6bb6bed27bbca6dceba7b110844a3e9bc5850edcddd58"
+  },
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 46,
+    "output_tokens": 27182,
+    "cache_read_input_tokens": 1529564,
+    "cache_creation_input_tokens": 93787
+  }
+}
