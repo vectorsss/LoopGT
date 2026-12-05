@@ -290,6 +290,15 @@ class AttestRefusalTest(AttestTestCase):
         self._refused('does not end with',
                       record=self._review(verdict='REVISE'))
 
+    def test_a_review_started_inside_another_run(self):
+        run = self._review()
+        path = self.root / 'runs' / run.run_id / 'run.json'
+        path.write_text(
+            json.dumps({
+                **json.loads(path.read_text()), 'parent_run': 'modeler-run'
+            }))
+        self._refused('was started inside the run modeler-run', record=run)
+
     def test_a_review_file_changed_after_the_run(self):
         run = self._review()
         review = self.root / challenges.calibration_review_file(

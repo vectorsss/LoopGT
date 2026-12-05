@@ -78,13 +78,15 @@ no Lean:
     content, by the run its seal names; of origin ``attest``, the review of
     the material. The file is as the record says and approves;
 *   the run that wrote the review is a completed run of the kind's role on
-    the unit, and it saw exactly what the record holds: for ``seal`` a
-    review of the content, for ``attest`` one of the material, each with the
-    content and the material, the imports of both, and the review's digest
-    at its end. A ``migrate`` record needs only the role, the status, the
-    unit, and the files that the run saw: ``migrated_from``. Runs made
-    before these fields existed have none, and published records never
-    change; a run that has them is newer than the migration;
+    the unit, a run of its own, which no other run started
+    (``parent_run``), and it saw exactly what the record holds: for
+    ``seal`` a review of the content, for ``attest`` one of the material,
+    each with the content and the material, the imports of both, and the
+    review's digest at its end. A ``migrate`` record needs only the role,
+    the status, the unit, a run of its own, and the files that the run saw:
+    ``migrated_from``. Runs made before these fields existed have none, and
+    published records never change; a run that has them is newer than the
+    migration;
 *   for a ``migrate`` record of a calibration, ``migrated_from`` is the
     seal of a challenge in the legacy layout, whose review saw this
     calibration: the content with ``Calibration.lean``, at the digest of the
@@ -625,6 +627,10 @@ def _run_problems(lock: freeze.Lock, kind: Kind, record: dict,
         if run.get(field) != wanted:
             found.append(f'its review run has the {field} '
                          f'{run.get(field)!r}, not {wanted!r}')
+    if run.get('parent_run') is not None:
+        found.append(f'its review run was started inside the run '
+                     f'{run.get("parent_run")}: a review that a record rests '
+                     'on is a run of its own')
     if record['origin'] == MIGRATE:
         if run.get('reviewed_files') != record[_MIGRATED_FROM]:
             found.append('its review run saw other files than '

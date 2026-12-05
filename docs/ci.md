@@ -611,7 +611,9 @@ claim's statement file `Claims/<Id>.lean` or a file in its folder
     `imports`, equal to what the unit rests on in the pull request's tree;
     the published `run.json` of its review run, which must exist, with the
     review kind, the reviewed files, the reviewed imports and the review's
-    digest that the seal needs; and for a solution, `relies_on`, exactly
+    digest that the seal needs, and with no `parent_run`: a review that a
+    seal or a record rests on is a run of its own, never one that an
+    agent's run started inside it; and for a solution, `relies_on`, exactly
     the keys of the effective calibrations of its challenge and of the
     conjecture it assumes. Such a seal records no audit of a calibration
     inside its entry and seals no challenge whose JSON file lists its

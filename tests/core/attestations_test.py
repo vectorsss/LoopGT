@@ -256,6 +256,12 @@ class ValidityTest(RecordTestCase):
                     field, ' '.join(
                         self._problems(reader=lambda run_id, run=changed: run)))
 
+    def test_the_run_is_a_run_of_its_own(self):
+        # One that an agent's run started inside it backs no record.
+        nested = dict(self._run(), parent_run='modeler-run')
+        self.assertIn('its review run was started inside the run modeler-run',
+                      ' '.join(self._problems(reader=lambda run_id: nested)))
+
     def test_one_review_backs_one_record(self):
         other = self._changed(recorded_at=_LATER)
         lock = freeze.Lock(2, self.lock.units, {

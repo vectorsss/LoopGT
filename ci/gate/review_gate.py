@@ -41,17 +41,19 @@ touched result:
     (``seal.imports``). Like every seal that ``seal`` makes, it records no
     audit of a calibration and seals no challenge whose JSON file lists its
     calibration (transitional: removed in PR C, with that layout). A seal
-    with a review names the unit's review file,
-    with its sha256 and an approving verdict, and a run of the reviewing
-    role whose record the tree publishes (``run_files``): a completed review
-    of the unit's content (``review_kind`` ``content``) that saw the files
-    and the imports that the seal holds, as ``seal`` asks of it, and left
-    the review that the seal names (``review_sha256``). A seal without a
-    review is derived (``seal.seal_derived``): its claim is a solution whose
-    files are what ``new-solution`` writes, of a challenge that is sealed or
-    frozen, the seal names that challenge, side and value, and it relies on
-    the effective calibrations (``attestations.effective``) of its challenge
-    and of the conjecture that it assumes, and on no other record. The seal
+    with a review names the unit's review file, with its sha256 and an
+    approving verdict, and a run of the reviewing role whose record the
+    tree publishes (``run_files``): a completed review of the unit's content
+    (``review_kind`` ``content``), a run of its own that no other run
+    started (``parent_run``), that saw the files and the imports that the
+    seal holds and left the review that the seal names (``review_sha256``),
+    as ``seal`` asks of it (``seal.content_review_problems``). A seal
+    without a review is derived (``seal.seal_derived``): its claim is a
+    solution whose files are what ``new-solution`` writes, of a challenge
+    that is sealed or frozen, the seal names that challenge, side and value,
+    and it relies on the effective calibrations (``attestations.effective``)
+    of its challenge and of the conjecture that it assumes, and on no other
+    record. The seal
     of a solution that the pull request touches and does not change, while
     the solution's status says that a check passed (``verified``,
     ``approved`` or ``accepted``), still counts while each record it relies

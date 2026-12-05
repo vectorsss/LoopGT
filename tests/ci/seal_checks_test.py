@@ -178,7 +178,8 @@ class SealTest(lock_fixture.AttestCase):
         self._assert_problem(
             problems, 'its imports are not what toy:second_claim rests on now: '
             f'they differ in {_CHALLENGE_LEAN}')
-        self._assert_problem(problems, 'saw other imports than its seal holds')
+        self._assert_problem(problems,
+                             'the files it imports changed since review run')
 
     def test_a_seal_of_part_of_the_content_fails(self):
         fake_repo.write_claim(self.root, claim='second_claim')
@@ -211,8 +212,8 @@ class SealTest(lock_fixture.AttestCase):
                 }
             }, found.attestations))
         self._assert_problem(
-            self._problems(), f'{_UNIT}: its review run '
-            f'{entry["review"]["run_id"]} saw other files than its seal holds')
+            self._problems(), f'{_UNIT}: its files changed since review run '
+            f'{entry["review"]["run_id"]} started')
 
     def test_a_review_that_is_no_utf_8_fails_without_a_traceback(self):
         fake_repo.write_claim(self.root, claim='second_claim')
@@ -235,6 +236,20 @@ class SealTest(lock_fixture.AttestCase):
         self._assert_problem(self._problems(),
                              'does not end with "VERDICT: APPROVE"')
 
+    def test_a_seal_on_a_review_started_inside_another_run_fails(self):
+        fake_repo.write_claim(self.root, claim='second_claim')
+        self.base = self._commit('A second claim')
+        self._seal('toy:second_claim')
+        entry = self._lock().units['toy:second_claim']
+        lock_fixture.publish_runs(self.root)
+        published = self.root / (
+            f'results/second_claim/runs/{entry["review"]["run_id"]}/run.json')
+        run = json.loads(published.read_text())
+        published.write_text(json.dumps({**run, 'parent_run': 'modeler-run'}))
+        self._assert_problem(
+            self._problems(), 'was started inside the run modeler-run: a '
+            'review that a seal or a record rests on is a run of its own')
+
     def test_a_seal_on_another_kind_of_review_fails(self):
         fake_repo.write_claim(self.root, claim='second_claim')
         self.base = self._commit('A second claim')
@@ -246,8 +261,10 @@ class SealTest(lock_fixture.AttestCase):
         lock_fixture.publish_runs(self.root)
         run = json.loads(published.read_text())
         published.write_text(json.dumps({**run, 'role': 'prover'}))
-        self._assert_problem(self._problems(), 'has the role \'prover\', not '
-                             '\'reviewer\'')
+        self._assert_problem(
+            self._problems(),
+            'played "prover", but toy:second_claim needs a review by '
+            '"reviewer"')
 
 
 class DerivedTest(lock_fixture.GateCase):

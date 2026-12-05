@@ -51,7 +51,6 @@ RUNS_NOTE = (
     'a different review run, and that a seal names the same review run.')
 # The index of the results (``loopgt.records.ledger.INDEX_PATH``).
 _INDEX_PATH = f'{paths.RESULTS_DIR}/README.md'
-_COMPLETED = 'completed'
 
 
 @dataclasses.dataclass
@@ -169,12 +168,13 @@ def _differing(recorded: object, now: dict[str, str]) -> str:
 
 def _run_problems(root: pathlib.Path, unit: seal.Unit,
                   entry: dict) -> list[str]:
-    """Checks the published record of a seal's review run (rule 4).
-
-    The run saw what ``seal`` asks a review of the content to have seen
-    when it started (``seal.review_scope``): the content as sealed, perhaps
-    with the material of a challenge's calibration, whose record checks it
-    (``attestations.problems``); and what the content imports.
+    """Checks the published record of a seal's review run (rule 4), with the
+    check that ``seal`` makes of it (``seal.content_review_problems``): a
+    completed review of the unit's content by its reviewing role, a run of
+    its own, that saw the content as sealed, perhaps with the material of a
+    challenge's calibration, whose record checks it
+    (``attestations.problems``), and what the content imports, and left the
+    review that the seal names.
     """
     where = f'{freeze.SEAL_NAME}: {unit.name}'
     review = entry.get('review') if isinstance(entry.get('review'),
@@ -189,36 +189,13 @@ def _run_problems(root: pathlib.Path, unit: seal.Unit,
             'the tree: a seal is delivered with the published record of the '
             'run that reviewed it'
         ]
-    problems = [
-        f'{where}: its review run {run_id} has the {field} '
-        f'{run.get(field)!r}, not {wanted!r}'
-        for field, wanted in (('role', unit.reviewer_role),
-                              ('status', _COMPLETED), ('reviewed_unit',
-                                                       unit.name),
-                              ('review_kind', attestations.CONTENT_REVIEW),
-                              ('review_sha256', review.get('sha256')))
-        if run.get(field) != wanted
-    ]
-    files = entry.get('files') or {}
-    reviewed = run.get('reviewed_files')
-    try:
-        material = set(seal.material_files(root, unit))
-    except domains.DomainError:
-        material = set()
-    if (not isinstance(reviewed, dict) or {
-            name: reviewed.get(name) for name in files
-    } != files or not set(reviewed) - set(files) <= material):
-        problems.append(f'{where}: its review run {run_id} saw other files '
-                        'than its seal holds')
+    files = entry.get('files') if isinstance(entry.get('files'), dict) else {}
     imports = entry.get('imports') if isinstance(entry.get('imports'),
                                                  dict) else {}
-    seen = run.get('reviewed_imports')
-    if (not isinstance(seen, dict) or {
-            name: seen.get(name) for name in imports
-    } != imports or (unit.kind != seal.CHALLENGE and seen != imports)):
-        problems.append(f'{where}: its review run {run_id} saw other imports '
-                        'than its seal holds')
-    return problems
+    return [
+        f'{where}: {problem}' for problem in seal.content_review_problems(
+            root, unit, run_id, run, files, imports, review.get('sha256'))
+    ]
 
 
 def _effective(root: pathlib.Path, lock: freeze.Lock,
