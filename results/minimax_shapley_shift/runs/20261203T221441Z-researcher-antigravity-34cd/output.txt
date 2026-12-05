@@ -1,0 +1,35 @@
+A REVISE round. Let me read the full review and the step-4 "Later rounds" section.
+Now I verify the Marova et al. paper online before writing the record.
+Crossref confirms the bibliographic data. Now I'll read the open MDPI text myself so the `read` field reflects my own reading.
+The MDPI site denies the request; I won't work around it. I'll look for another open copy instead.
+The summary already describes the claim as it stands, and the claim itself doesn't change. I'll re-run the audit while I make the edits.
+The sandbox can't reach the Lean toolchain in `~/.elan`, so I'll run the audit outside it.
+Meanwhile, the edits. First the source record:
+Now `result.json`: research run, reset review fields, and add the paper to `unverified_sources`.
+The audit still reports the theorem as `proved`, using only the standard axioms. Next, `response.md` and the checkpoint.
+I'll also take Suggestions 1 and 2, since both only tighten the wording of `claim.md`. For Suggestion 2 I'll try to read the Gromova–Plekhanova text myself first.
+The cyberleninka page sits behind a browser-verification (proof-of-work) gate, so I stop there and don't read it. In `claim.md` I'll cite the paper only as the review reports it, and say so.
+Now I'll update the suggestions section of `response.md`:
+I'll add one sentence on [GP15] to the summary, so its novelty paragraph isn't silent about that source:
+Status flags one problem: `runs.json` has no entry yet for my run. Agents don't write `runs.json`; the pipeline does. I'll check how round 1's research commit stood on this point.
+Round 1's research commit had no `runs.json` either: the review commit adds the run records. So this flag is expected, and `auto-research` clears it. Committing the research:
+I ran round 2 of the claim `minimax_shapley_shift` (domain pollution_shapley) and stopped at the research commit `14c7fc9`. The working tree is clean, and I started no Reviewer and wrote no review file.
+
+**What round 1's review asked for:** verdict REVISE, grade INCREMENTAL, with one required change: a source record for Marova, Gromova, Barsuk and Shagushina, *Mathematics* 8(6) (2020) 961.
+
+**What I changed:**
+- **Source record:** added at the end of [sources.json](file://./results/minimax_shapley_shift/sources.json), with the details taken from the paper's Crossref record. I read only the abstract, because the MDPI site refused the request. So the record says `read: "abstract"`, and the paper is now in `unverified_sources` in [result.json](file://./results/minimax_shapley_shift/result.json).
+- **[evidence.md](file://./results/minimax_shapley_shift/evidence.md):** the paragraph that cites the paper now gives its DOI and says how far each round read it.
+- **[claim.md](file://./results/minimax_shapley_shift/claim.md):** I took two of the review's suggestions:
+  - The Baseline paragraph now states exactly when the two Shapley values are equal.
+  - It also cites Gromova and Plekhanova (2015), but only as the review reports that paper, and it says so. The only open copy is behind a "verify you are human" page, which I did not try to get past.
+- **Suggestion declined:** the third suggestion, about convexity, would be a solution of the sealed challenge on a branch of its own, not a change to this claim.
+- **Other files:** [response.md](file://./results/minimax_shapley_shift/response.md) answers each point. In `result.json`, `research_run` is set to this run and the review fields are cleared. [summary.md](file://./results/minimax_shapley_shift/summary.md) got one sentence on the 2015 paper, and the checkpoint in `notes/` is updated.
+
+**Unchanged:** the Lean statement, its proof and the title. I re-ran the Lean audit and the theorem is still `proved`, using only the three standard axioms. `freeze check` reports the frozen files OK.
+
+**Levels:** trust level L1; review level `draft`, since the claim is neither sealed nor frozen.
+
+`loopgt status` reports one problem: `runs.json` has no entry for this run yet. That is expected, because only the pipeline writes `runs.json`; round 1's research commit had the same gap, and the review commit filled it.
+
+Three commands needed to run outside the sandbox: the Crossref lookup and page fetches (network), the Lean audit (the toolchain in `~/.elan`), and the git commit.
