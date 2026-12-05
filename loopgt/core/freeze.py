@@ -53,10 +53,18 @@ is sealed or frozen and the bytes it attests are as it records them: its
 material, the files its material imports and its review file
 (``record_in_force``), which is decided from recorded hashes alone. The
 material and the review file of every record in force are protected too
-(``attested_files``). ``check`` has nothing to compare for them, since a
-change to one puts its record out of force: a run that makes the change is
-voided all the same (``changed_since``: the file is no longer protected),
-and the gate sees a change to a file that its base protects.
+(``attested_files``): a run that changes one is voided
+(``changed_since``: the file is no longer protected), and the gate sees a
+change to a file that its base protects.
+
+A change to one of them also puts its record out of force, so ``check``
+compares them with a record of their own: the records made under the
+current seal of their unit (``current_records``). Such a record is not
+revoked, its unit is sealed now with exactly its ``content``, and it was
+recorded at the seal's time or later. ``check`` reports a file of its
+``files`` or its review file that changed or is gone, and names the
+record. A record from before the unit was sealed again, a revoked one and
+one about other content are history, which ``check`` does not read.
 
 Seals are append-only: ``check_against_ref`` accepts new units and new
 records but no change to a unit or a record that exists at the trusted
@@ -66,6 +74,7 @@ revision, and no lower schema.
 from collections.abc import Iterator, Mapping
 import contextlib
 import dataclasses
+import datetime
 import hashlib
 import json
 import pathlib
@@ -501,6 +510,18 @@ def review_files(root: pathlib.Path) -> dict[str, str]:
     return _reviews(read_lock(root))
 
 
+def _review_paths(found: Lock) -> set[str]:
+    """The review file of every entry whose review names one, whether or
+    not the review has a digest: what protection keeps of a review that
+    ``check`` refuses (``protected_files``)."""
+    return {
+        entry['review']['file']
+        for entry in found.units.values()
+        if isinstance(entry.get('review'), dict) and
+        is_path(entry['review'].get('file'))
+    }
+
+
 def revoked(found: Lock) -> set[str]:
     """Returns the keys that a ``revoke`` record withdraws."""
     return {
@@ -605,6 +626,75 @@ def attested_files(root: pathlib.Path,
     return files
 
 
+def _moment(text: object) -> datetime.datetime | None:
+    """Reads a time with its time zone, to the second, as seals and records
+    note it; None if it is not one."""
+    if not isinstance(text, str):
+        return None
+    try:
+        moment = datetime.datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if moment.utcoffset() is None:
+        return None
+    return moment.replace(microsecond=0)
+
+
+def current_records(found: Lock) -> list[tuple[str, dict]]:
+    """Lists the records made under the current seal of their unit.
+
+    Such a record is not a ``revoke`` and is not revoked; its unit is sealed
+    with exactly the ``files`` of its ``content``; and its ``recorded_at`` is
+    not earlier than the seal's ``sealed_at``, both read as times to the
+    second. A time that does not read counts as not earlier. ``check``
+    compares the bytes that these records attest (module docstring).
+
+    Args:
+        found: The lock.
+
+    Returns:
+        ``(key, record)`` pairs, sorted by key; only records that name their
+        files and their review file in the form of a record.
+    """
+    withdrawn = revoked(found)
+    current = []
+    for key, record in sorted(found.attestations.items()):
+        if (not isinstance(record, dict) or record.get('kind') == REVOKE or
+                key in withdrawn or _attested(record) is None):
+            continue
+        unit = record.get('unit')
+        entry = found.units.get(unit) if isinstance(unit, str) else None
+        if entry is None or entry.get('files') != record.get('content'):
+            continue
+        recorded = _moment(record.get('recorded_at'))
+        sealed = _moment(entry.get('sealed_at'))
+        if recorded is None or sealed is None or recorded >= sealed:
+            current.append((key, record))
+    return current
+
+
+def _check_attested(root: pathlib.Path, found: Lock,
+                    checked: Mapping[str, str]) -> list[str]:
+    """Compares the material and the review file of every record made under
+    the current seal of its unit with the digests it records; a file that a
+    seal records with the same digest is compared already (``check``)."""
+    problems = []
+    for key, record in current_records(found):
+        attested = {
+            **record['files'], record['review']['file']:
+                record['review']['sha256']
+        }
+        for name, sha in sorted(attested.items()):
+            if checked.get(name) == sha:
+                continue
+            now = current_digest(root, name)
+            if now is None:
+                problems.append(f'{name}: missing (attested by {key})')
+            elif now != sha:
+                problems.append(f'{name}: MODIFIED (attested by {key})')
+    return problems
+
+
 def _check_frozen(root: pathlib.Path) -> list[str]:
     lock_path = root / LOCK_NAME
     if not lock_path.is_file():
@@ -650,10 +740,12 @@ def check(root: pathlib.Path) -> list[str]:
     Returns:
         One message per problem. An empty list means the frozen files are
         exactly as a human locked them, the sealed files exactly as they
-        were sealed, and the review file of every seal exactly as it was
-        when the unit was sealed. The files that records attest need no
-        comparison: a record is in force only while they are as it records
-        them (module docstring).
+        were sealed, the review file of every seal exactly as it was when
+        the unit was sealed, and the material and the review file of every
+        record made under the current seal of its unit exactly as the
+        record attests them (``current_records``). A message about such a
+        file names the record, ``MODIFIED (attested by <key>)`` or
+        ``missing (attested by <key>)``.
     """
     problems = _check_frozen(root)
     try:
@@ -661,8 +753,13 @@ def check(root: pathlib.Path) -> list[str]:
         reviews = _reviews(found)
     except ValueError as error:
         return problems + [str(error)]
-    return (problems + _check_files(root, _sealed(found), 'sealed') +
-            _check_files(root, reviews, 'review'))
+    sealed = _sealed(found)
+    return (problems + _check_files(root, sealed, 'sealed') +
+            _check_files(root, reviews, 'review') +
+            _check_attested(root, found, {
+                **sealed,
+                **reviews
+            }))
 
 
 def protected_files(root: pathlib.Path) -> list[str]:
@@ -676,17 +773,21 @@ def protected_files(root: pathlib.Path) -> list[str]:
         material and the review file of every record in force
         (``attested_files``), and ``FROZEN``, ``frozen.lock`` and
         ``sealed.lock`` themselves, as sorted POSIX paths relative to
-        ``root``. An unreadable ``sealed.lock`` contributes only itself:
-        ``check`` reports it, so that no run starts on it.
+        ``root``. A ``sealed.lock`` that does not parse contributes only
+        itself, and a seal's review that names no file and digest
+        contributes the file it names, if it names one: ``check`` reports
+        both, so that no run starts on them, and what can be read of the
+        lock stays protected.
     """
     files = set(expand_entries(root, read_entries(root)))
     try:
         found = read_lock(root)
-        files.update(_sealed(found))
-        files.update(_reviews(found))
-        files.update(attested_files(root, found))
     except ValueError:
-        pass
+        found = None
+    if found is not None:
+        files.update(_sealed(found))
+        files.update(_review_paths(found))
+        files.update(attested_files(root, found))
     files.update((LIST_NAME, LOCK_NAME, SEAL_NAME))
     return sorted(files)
 

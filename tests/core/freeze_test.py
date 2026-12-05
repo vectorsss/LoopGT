@@ -401,15 +401,114 @@ class LockTest(_LockTestCase):
         before = freeze.snapshot(self.root)
         (self.root / 'review.md').write_text('VERDICT: REVISE\n')
         (self.root / 'm.json').unlink()
-        # The record no longer attests what is there: it is out of force,
-        # and check has nothing to compare for it. A run that did this is
-        # voided all the same.
-        self.assertEqual(freeze.check(self.root),
-                         ['review.md: MODIFIED (review)'])
+        # The record no longer attests what is there: it is out of force.
+        # It was made under the seal of its unit, so check compares what it
+        # attests, and a run that did this is voided.
+        self.assertEqual(freeze.check(self.root), [
+            'review.md: MODIFIED (review)',
+            'm.json: missing (attested by u/calibration/20270101T000000Z)'
+        ])
         self.assertEqual(freeze.attested_files(self.root), {})
         self.assertEqual(freeze.changed_since(self.root, before), [
             'm.json: no longer protected', 'm_review.md: no longer protected',
             'review.md: MODIFIED'
+        ])
+
+    def test_check_compares_the_records_made_under_the_current_seal(self):
+        key = 'u/calibration/20270101T000000Z'
+        sealed = dict(self.lock.units['u'],
+                      sealed_at='2026-12-01T00:00:00+00:00')
+        freeze.write_lock(self.root,
+                          freeze.Lock(2, {'u': sealed}, self.lock.attestations))
+        self.assertEqual(freeze.current_records(freeze.read_lock(self.root)),
+                         [(key, self.lock.attestations[key])])
+        (self.root / 'm.json').write_text('{"targets": []}\n')
+        (self.root / 'm_review.md').write_text('VERDICT: APPROVE\n')
+        self.assertEqual(freeze.check(self.root), [
+            f'm.json: MODIFIED (attested by {key})',
+            f'm_review.md: MODIFIED (attested by {key})'
+        ])
+        (self.root / 'm_review.md').unlink()
+        self.assertEqual(freeze.check(self.root), [
+            f'm.json: MODIFIED (attested by {key})',
+            f'm_review.md: missing (attested by {key})'
+        ])
+
+    def test_a_record_at_the_time_of_its_seal_is_current(self):
+        # As a record of origin seal or migrate: the seal's own time, in
+        # another notation of the same second.
+        key = 'u/calibration/20270101T000000Z'
+        sealed = dict(self.lock.units['u'],
+                      sealed_at='2027-01-01T00:00:00.500000+00:00')
+        freeze.write_lock(self.root,
+                          freeze.Lock(2, {'u': sealed}, self.lock.attestations))
+        (self.root / 'm.json').write_text('{"targets": []}\n')
+        self.assertEqual(freeze.check(self.root),
+                         [f'm.json: MODIFIED (attested by {key})'])
+
+    def test_check_leaves_the_history_of_records_alone(self):
+        key = 'u/calibration/20270101T000000Z'
+        revoke_key = 'u/revoke/20270102T000000Z'
+        withdrawal = {
+            'kind': 'revoke',
+            'unit': 'u',
+            'revokes': key,
+            'reason': 'A test.',
+            'recorded_at': '2027-01-02T00:00:00+00:00'
+        }
+        other = dict(self.lock.units['u'],
+                     files=self._digests('dep.lean'),
+                     sealed_at='2026-12-01T00:00:00+00:00')
+        resealed = dict(self.lock.units['u'],
+                        sealed_at='2027-02-01T00:00:00+00:00')
+        for name, found in (
+            ('a record from before the unit was sealed again',
+             freeze.Lock(2, {'u': resealed}, self.lock.attestations)),
+            ('a revoked record',
+             freeze.Lock(2, self.lock.units, {
+                 **self.lock.attestations, revoke_key: withdrawal
+             })),
+            ('a record about other content',
+             freeze.Lock(2, {'u': other}, self.lock.attestations)),
+            ('a record of a unit that is not sealed',
+             freeze.Lock(2, {}, self.lock.attestations)),
+        ):
+            with self.subTest(name=name):
+                freeze.write_lock(self.root, found)
+                (self.root / 'm.json').write_text('{"targets": []}\n')
+                self.assertEqual(freeze.current_records(found), [])
+                self.assertEqual(freeze.check(self.root), [])
+
+    def test_a_malformed_review_keeps_what_it_can_protected(self):
+        freeze.write_lock(self.root, self.lock)
+        entry = dict(self.lock.units['u'], review={'file': 'review.md'})
+        self._write({
+            'attestations': self.lock.attestations,
+            'schema': 2,
+            'units': {
+                'u': entry
+            }
+        })
+        # Check refuses the lock, so that no run starts on it, and what can
+        # be read of it stays protected.
+        self.assertEqual(freeze.check(self.root), [
+            'sealed.lock is unreadable: the review of u names no file and '
+            'digest'
+        ])
+        self.assertEqual(freeze.protected_files(self.root), [
+            'FROZEN', 'a.lean', 'frozen.lock', 'm.json', 'm_review.md',
+            'review.md', 'sealed.lock', 'tool.py'
+        ])
+        self._write({
+            'attestations': self.lock.attestations,
+            'schema': 2,
+            'units': {
+                'u': dict(entry, review={'sha256': self._sha('review.md')})
+            }
+        })
+        self.assertEqual(freeze.protected_files(self.root), [
+            'FROZEN', 'a.lean', 'frozen.lock', 'm.json', 'm_review.md',
+            'sealed.lock', 'tool.py'
         ])
 
     def test_a_record_is_in_force_by_recorded_hashes_alone(self):
@@ -490,6 +589,12 @@ class LockTest(_LockTestCase):
                 self.assertFalse(
                     freeze.record_in_force(self.root, self.lock, key,
                                            self._record(**change)))
+        # Given directly, as no parse lets it in: no reader of records
+        # crashes on a unit that is not text.
+        odd = freeze.Lock(2, self.lock.units, {key: self._record(unit=['u'])})
+        self.assertEqual(freeze.in_force(self.root, odd), {})
+        self.assertEqual(freeze.attested_files(self.root, odd), {})
+        self.assertEqual(freeze.current_records(odd), [])
 
 
 @unittest.skipUnless(shutil.which('git'), 'git is not installed')

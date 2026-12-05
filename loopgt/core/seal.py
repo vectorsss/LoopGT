@@ -79,8 +79,9 @@ after conditions 1 and 2 above and these:
 
 *   the claim's files are exactly what ``solutions.files`` writes for it, and
     its challenge, in the same domain, is sealed or frozen, not stale and
-    calibrated by an effective record, and so is the conjecture that a
-    reduction assumes;
+    calibrated by an effective record, read with the runs that the
+    repository publishes as the gate reads it, and so is the conjecture that
+    a reduction assumes;
 *   the audit still proves the calibration of each of these challenges, on
     the same tree as the solution;
 *   the audit proves its theorem from the three standard axioms alone, on a
@@ -749,7 +750,7 @@ def _relied_on(root: pathlib.Path, unit: Unit, found: freeze.Lock,
                         f'calibrated: {reason}')
     counted = attestations.effective(
         root, found, challenge, attestations.CALIBRATION,
-        attestations.repository_reader(root, challenge))
+        attestations.published_reader(root, challenge))
     if counted is None:
         raise SealError(f'{unit.name}: the challenge {challenge} is not '
                         'calibrated')

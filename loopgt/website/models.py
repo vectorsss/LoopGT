@@ -442,7 +442,7 @@ def _calibration(root: pathlib.Path,
         entry = lock.units.get(unit) or {}
         return tuple(targets), str(entry.get('sealed_at', ''))[:10]
     counted = attestations.effective(root, lock, unit, attestations.CALIBRATION,
-                                     attestations.repository_reader(root, unit))
+                                     attestations.published_reader(root, unit))
     if counted is None:
         return (), ''
     proved = counted[1]['audit']['proved']

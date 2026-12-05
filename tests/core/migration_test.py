@@ -301,11 +301,13 @@ class PreflightTest(MigrationTestCase):
         (self.root / _QUESTION_LEAN).write_text('def x := 1\n')
         self._refused('MODIFIED (sealed)')
 
-    def test_a_review_run_that_cannot_be_read(self):
+    def test_a_review_run_that_is_not_published(self):
         self._paper_shaped()
         run_id = freeze.read_seals(self.root)['toy']['review']['run_id']
-        shutil.rmtree(self.root / 'runs' / run_id)
-        self._refused(f'the record of its review run {run_id} cannot be read')
+        # On this machine only: the gate would not read it.
+        shutil.rmtree(self.root / 'domains/toy/runs' / run_id)
+        self._refused(f'the record of its review run {run_id} is not '
+                      'published in domains/toy/runs/')
 
     def test_a_seal_that_imports_a_calibration(self):
         self._paper_shaped()

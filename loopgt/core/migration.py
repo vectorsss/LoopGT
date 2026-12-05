@@ -14,8 +14,9 @@ What ``migrate`` does
 It refuses, and leaves the repository as it was, unless:
 
 *   ``freeze.check`` is clean;
-*   the record of the review run of every seal can be read, on this machine
-    or as the repository publishes it;
+*   the record of the review run of every seal can be read as the
+    repository publishes it (``attestations.published_reader``), as the
+    gate reads it;
 *   no sealed unit imports a calibration's module, and every module that a
     sealed unit or the calibration of a sealed challenge reaches belongs to
     a unit (``units.imports``);
@@ -25,9 +26,10 @@ It refuses, and leaves the repository as it was, unless:
     the caller skips that check explicitly.
 
 It computes the migration on a copy of what it reads, in a temporary
-folder: the lock files, the frozen files, ``domains/``, ``lean/`` and the
-records of this machine's runs. It writes into the repository only once
-every check passed, and never with ``check_only``. Then, in that copy:
+folder: the lock files, the frozen files, ``domains/`` and ``lean/``. It
+reads the records of runs as the repository publishes them, never this
+machine's, and writes into the repository only once every check passed,
+and never with ``check_only``. Then, in that copy:
 
 1.  Every challenge in the legacy layout, sealed or a draft, gets its
     ``<question>/calibration.json`` with the targets verbatim, and its JSON
@@ -85,7 +87,6 @@ SAME = 'same'
 DIFFERENT = 'different'
 UNVERIFIABLE = 'unverifiable'
 _TRUSTED = 'origin/main'
-_RUN_RECORD = 'run.json'
 # A commit as a run records it.
 _COMMIT = re.compile(r'[0-9a-f]{7,64}')
 
@@ -319,10 +320,11 @@ def _preflight(root: pathlib.Path, lock: freeze.Lock,
         if 'imports' in entry:
             continue
         review = entry.get('review')
-        if isinstance(review, dict) and attestations.repository_reader(
+        if isinstance(review, dict) and attestations.published_reader(
                 root, name)(str(review.get('run_id'))) is None:
             problems.append(f'{name}: the record of its review run '
-                            f'{review.get("run_id")} cannot be read')
+                            f'{review.get("run_id")} is not published in '
+                            f'{attestations.unit_home(name)}/{paths.RUNS_DIR}/')
         try:
             unit = units.parse_unit(name)
             units.imports(root, unit)
@@ -390,7 +392,7 @@ def _relied_on(root: pathlib.Path, lock: freeze.Lock, name: str,
     for challenge in filter(None, (solution.challenge, solution.assumed)):
         counted = attestations.effective(
             root, lock, challenge, attestations.CALIBRATION,
-            attestations.repository_reader(root, challenge))
+            attestations.published_reader(root, challenge))
         if counted is None:
             report.problems.append(f'{name}: {challenge} has no effective '
                                    'calibration to rely on')
@@ -447,9 +449,10 @@ def _git(root: pathlib.Path, *args: str) -> tuple[int, bytes]:
     return completed.returncode, completed.stdout
 
 
-def _resolve(root: pathlib.Path, ref: str) -> str | None:
-    """The commit that a revision names in the repository, or None if it
-    names none there or git cannot tell."""
+def resolve(root: pathlib.Path, ref: str) -> str | None:
+    """Returns the commit that a revision names in the repository, or None if
+    it names none there or git cannot tell: the trusted revision of the
+    history check (``migrate``) must name one."""
     code, found = _git(root, 'rev-parse', '--verify', '--quiet',
                        f'{ref}^{{commit}}')
     commit = found.decode('utf-8', 'replace').strip()
@@ -474,7 +477,7 @@ def _commit(root: pathlib.Path, name: str, entry: Mapping, trusted: str,
     run_id = (entry.get('review') or {}).get('run_id')
     if not run_id:
         return '', 'sealed without a review'
-    run = attestations.repository_reader(root, name)(str(run_id)) or {}
+    run = attestations.published_reader(root, name)(str(run_id)) or {}
     commit = run.get('base_commit')
     if not isinstance(commit, str) or not _COMMIT.fullmatch(commit):
         return '', 'its review run names no commit'
@@ -531,9 +534,7 @@ def _copy(root: pathlib.Path, tree: pathlib.Path) -> None:
     docstring)."""
     names = [
         freeze.LIST_NAME, freeze.LOCK_NAME, freeze.SEAL_NAME,
-        *freeze.expand_entries(root, freeze.read_entries(root)),
-        *(path.relative_to(root).as_posix()
-          for path in (root / paths.RUNS_DIR).glob(f'*/{_RUN_RECORD}'))
+        *freeze.expand_entries(root, freeze.read_entries(root))
     ]
     for folder in (paths.DOMAINS_DIR, paths.LEAN_DIR):
         for directory, _, files in os.walk(root / folder):
@@ -552,7 +553,7 @@ def _check(tree: pathlib.Path, before: freeze.Lock, after: freeze.Lock,
         if key not in before.attestations:
             report.problems += attestations.problems(
                 tree, after, key, record,
-                attestations.repository_reader(tree, record['unit']))
+                attestations.published_reader(tree, record['unit']))
     if after != before or (before.schema != freeze.SCHEMA and
                            (tree / freeze.SEAL_NAME).is_file()):
         report.changed.append(f'{freeze.SEAL_NAME}: schema {freeze.SCHEMA}')
@@ -649,7 +650,7 @@ def migrate(root: pathlib.Path,
     lock = freeze.read_lock(root)
     legacy = _legacy_challenges(root)
     report.problems = _preflight(root, lock, legacy)
-    trusted = None if skip_history else _resolve(root, ref)
+    trusted = None if skip_history else resolve(root, ref)
     if not skip_history and trusted is None:
         report.problems.append(
             f'the trusted revision {ref} does not name a commit here, so the '

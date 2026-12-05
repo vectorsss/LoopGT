@@ -110,6 +110,21 @@ class AttestTest(AttestTestCase):
         self.assertIn('domains/toy/challenges/worst_ratio_review_agent.md',
                       freeze.protected_files(self.root))
 
+    def test_a_record_counts_once_its_review_run_is_published(self):
+        fake_repo.calibrate(self.root, kind='bound')
+        run = self._review(publish=False)
+        # attest reads the run of this machine to write its record.
+        key, _ = self._attest(run)
+        # No judgment reads that run: the challenge is not calibrated until
+        # the run is published with the record, as the pipelines and the
+        # command attest do.
+        self.assertIn(
+            f'the record of its review run {run.run_id} cannot be '
+            'read', seal.uncalibrated(self.root, _UNIT))
+        fake_repo.publish_run(self.root, run.run_id)
+        self.assertIsNone(seal.uncalibrated(self.root, _UNIT))
+        self.assertIn(key, freeze.read_lock(self.root).attestations)
+
     def test_a_revoke_withdraws_it_and_a_new_review_attests_again(self):
         fake_repo.calibrate(self.root, kind='bound')
         first = self._review()
@@ -168,7 +183,9 @@ class AttestTest(AttestTestCase):
             freeze.record_in_force(self.root, lock, key,
                                    lock.attestations[key]))
         self.assertIn('no calibration', seal.uncalibrated(self.root, _UNIT))
-        self.assertEqual(freeze.check(self.root), [])
+        # It was made under the challenge's seal: check names it.
+        self.assertEqual(freeze.check(self.root),
+                         [f'{review}: MODIFIED (attested by {key})'])
 
     def test_a_reseal_after_its_material_changed_records_anew(self):
         fake_repo.calibrate(self.root, kind='bound')

@@ -94,9 +94,24 @@ no Lean:
     record of origin ``seal`` shares its run with its seal, by design.
 
 A ``revoke`` record is checked for its form and for withdrawing a record of
-its own unit, nothing else. The record of a run is read from this machine's
-``runs/`` (``local_reader``), or from the copy that the unit publishes, and
-this machine's if there is none yet (``repository_reader``).
+its own unit, nothing else.
+
+The record of a run is read in one of three ways, which the caller chooses:
+
+*   ``published_reader`` reads only the copy that the unit publishes,
+    ``<unit home>/runs/<run id>/run.json`` (``unit_home``). Every judgment
+    that ends up in a committed file or in CI reads runs this way: whether a
+    challenge is calibrated, whether a seal is stale, levels, the ledger,
+    the index, the site, the migration and the gate. A record whose run is
+    only on this machine does not count there.
+*   ``local_reader`` reads this machine's ``runs/``: ``seal`` and
+    ``attest`` check the record they write against the run they just made.
+    Its files are then published in the same change, by the pipeline or by
+    the command.
+*   ``repository_reader`` reads the published copy, and this machine's if
+    there is none yet: ``seal`` uses it to see whether a record counts for
+    the content already, so that a cleaned ``runs/`` makes no second
+    record.
 
 A record of origin ``seal`` or ``migrate`` rests on the review that the
 unit's seal names, so it is valid only while that seal exists. A frozen
@@ -774,7 +789,7 @@ def local_reader(root: pathlib.Path) -> RunReader:
     """
 
     def read(run_id: str) -> dict | None:
-        if not _RUN_ID.fullmatch(run_id):
+        if not isinstance(run_id, str) or not _RUN_ID.fullmatch(run_id):
             return None
         return _read_run(root / paths.RUNS_DIR / run_id / _RUN_RECORD, run_id)
 
@@ -790,20 +805,37 @@ def unit_home(unit: str) -> str:
     return f'{paths.DOMAINS_DIR}/{unit.partition("@")[0]}'
 
 
-def repository_reader(root: pathlib.Path, unit: str) -> RunReader:
-    """Returns a reader of the runs of a unit, as the repository holds them.
+def published_reader(root: pathlib.Path, unit: str) -> RunReader:
+    """Returns a reader of the runs that a unit publishes, and of nothing
+    else (module docstring).
 
-    It reads the published record, ``<unit home>/runs/<id>/run.json``
-    (``unit_home``), and, if there is none yet, the record of this machine.
+    It reads ``<unit home>/runs/<id>/run.json`` (``unit_home``), which must
+    name its run, never the runs of this machine.
     """
+
+    def read(run_id: str) -> dict | None:
+        if not isinstance(run_id, str) or not _RUN_ID.fullmatch(run_id):
+            return None
+        return _read_run(
+            root / unit_home(unit) / paths.RUNS_DIR / run_id / _RUN_RECORD,
+            run_id)
+
+    return read
+
+
+def repository_reader(root: pathlib.Path, unit: str) -> RunReader:
+    """Returns a reader of the runs of a unit, as the repository holds them
+    or will once its runs are published.
+
+    It reads the published record (``published_reader``), and, if there is
+    none yet, the record of this machine. Only a writer uses it (module
+    docstring); a judgment reads the published record alone.
+    """
+    published = published_reader(root, unit)
     local = local_reader(root)
 
     def read(run_id: str) -> dict | None:
-        if not _RUN_ID.fullmatch(run_id):
-            return None
-        published = _read_run(
-            root / unit_home(unit) / paths.RUNS_DIR / run_id / _RUN_RECORD,
-            run_id)
-        return published if published is not None else local(run_id)
+        found = published(run_id)
+        return found if found is not None else local(run_id)
 
     return read

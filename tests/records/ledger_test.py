@@ -6,8 +6,10 @@ import tempfile
 import unittest
 from unittest import mock
 
+from loopgt.core import freeze
 from loopgt.core import seal
 from loopgt.records import ledger
+from loopgt.records import run_files
 from loopgt.records import scaffold
 from tests import fake_repo
 
@@ -716,6 +718,34 @@ class DerivedSealTest(fake_repo.TestCase):
         self.assertIn(
             f'{self._ID}: status "approved" needs review_verdict '
             'APPROVE', self._problems(status='approved', trust_level='L1'))
+
+    def test_a_calibration_whose_run_is_only_on_this_machine_counts_not(self):
+        entry = seal.seal_derived(self.root,
+                                  f'toy:{self._ID}',
+                                  runner=fake_repo.lean_from_proved_file)
+        [key] = entry['relies_on']
+        run_id = freeze.read_lock(
+            self.root).attestations[key]['review']['run_id']
+        self.assertEqual(self._problems(status='verified'), [])
+        # The record of its review run is in runs/ alone, as on the machine
+        # that made it before the run was published: the ledger and the
+        # index read published runs only.
+        for file in (self.root / 'domains/toy/runs' / run_id).iterdir():
+            file.unlink()
+        self.assertTrue((self.root / 'runs' / run_id / 'run.json').is_file())
+        stale = (f'toy:{self._ID}: {key}, which it relies on, is no longer '
+                 'effective')
+        self.assertIn(stale, seal.result_stale(self.root, 'toy', self._ID))
+        self.assertTrue(
+            any(stale in problem
+                for problem in self._problems(status='verified')))
+        results, _ = ledger.load_all(self.root)
+        self.assertIn(f'stale: {stale}'.replace('_', '\\_'),
+                      ledger.render_index(self.root, results))
+        # Published, it counts again.
+        run_files.publish(self.root, 'domains/toy', run_id, environ={})
+        self.assertEqual(self._problems(status='verified'), [])
+        self.assertNotIn('stale:', ledger.render_index(self.root, results))
 
 
 class CertifiedSolutionTest(fake_repo.TestCase):

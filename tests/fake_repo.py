@@ -20,6 +20,7 @@ from loopgt.launcher import run_record
 from loopgt.launcher import runner
 from loopgt.pipelines import delivery
 from loopgt.records import sources
+from loopgt.records import unit_runs
 from tests import git_fixture
 
 # Every row passes an effort; the fake one through its environment, so that
@@ -463,13 +464,28 @@ def write_solvable(root: pathlib.Path,
         seal.seal(root, 'toy@worst_ratio', run_id, runner=lean_from_proved_file)
 
 
-def write_run(root: pathlib.Path, unit_name: str, **fields) -> str:
+def publish_run(root: pathlib.Path, run_id: str) -> None:
+    """Records and publishes a review run in the directory of the unit it
+    reviewed (``attestations.unit_home``), as the pipelines do with the runs
+    of their rounds (``unit_runs.record_runs``): the ledger, the index and
+    the gate read a run there, never in ``runs/``."""
+    record = json.loads((root / 'runs' / run_id / 'run.json').read_text())
+    unit_dir = attestations.unit_home(record['reviewed_unit'])
+    (root / unit_dir).mkdir(parents=True, exist_ok=True)
+    unit_runs.record_runs(root, unit_dir, [(run_id, None)])
+
+
+def write_run(root: pathlib.Path,
+              unit_name: str,
+              publish: bool = True,
+              **fields) -> str:
     """Writes the record of a completed review run of a unit by hand.
 
     The launcher writes the records of the runs that ``review`` makes. This
     writes one as a run made before runs recorded what a review saw, with
     ``reviewed_files`` the unit's files as they are, unless ``fields`` say
-    otherwise.
+    otherwise, and publishes it (``publish_run``) unless ``publish`` is
+    False.
 
     Returns:
         The run's id.
@@ -491,6 +507,8 @@ def write_run(root: pathlib.Path, unit_name: str, **fields) -> str:
     folder = root / 'runs' / run_id
     folder.mkdir(parents=True, exist_ok=True)
     (folder / 'run.json').write_text(json.dumps(record, indent=2) + '\n')
+    if publish:
+        publish_run(root, run_id)
     return run_id
 
 
@@ -607,19 +625,21 @@ def result_record(verdict: str | None,
     })
 
 
-def review(
-        root: pathlib.Path,
-        unit_name: str,
-        verdict: str = 'APPROVE',
-        during: Callable[[pathlib.Path], None] | None = None,
-        role: str | None = None,
-        significance: str | None = None,
-        body: str = 'Looks right.',
-        review_kind: str = attestations.CONTENT_REVIEW) -> run_record.RunRecord:
+def review(root: pathlib.Path,
+           unit_name: str,
+           verdict: str = 'APPROVE',
+           during: Callable[[pathlib.Path], None] | None = None,
+           role: str | None = None,
+           significance: str | None = None,
+           body: str = 'Looks right.',
+           review_kind: str = attestations.CONTENT_REVIEW,
+           publish: bool | None = None) -> run_record.RunRecord:
     """Runs a stand-in reviewer on a unit and returns the run record.
 
     The launcher records what the run saw and the digest of its review file,
-    as for any review run.
+    as for any review run, and the run of a Setup or a challenge is
+    published (``publish_run``), as ``auto-setup`` and ``auto-challenge``
+    record theirs.
 
     Args:
         root: Repository root.
@@ -634,6 +654,10 @@ def review(
         review_kind: ``content``, or ``calibration`` for a review of a
             challenge's calibration alone, whose file is
             ``<question>/calibration_review_agent.md``.
+        publish: Whether to publish the run; False leaves it in ``runs/``
+            alone, where no judgment reads it. By default, all but a
+            claim's: ``auto-research`` records a claim's review run with its
+            research run, which a test writes as it needs.
     """
     unit = seal.parse_unit(unit_name)
     if significance is None:
@@ -654,14 +678,17 @@ def review(
             path.write_text(f'{body}\n\n{grade}VERDICT: {verdict}\n')
         return 0
 
-    return runner.run(root,
-                      role or unit.reviewer_role,
-                      BACKEND,
-                      backends.Settings(),
-                      run_record.RunOptions(review_unit=unit_name,
-                                            review_kind=review_kind),
-                      executor=executor,
-                      environ={})
+    record = runner.run(root,
+                        role or unit.reviewer_role,
+                        BACKEND,
+                        backends.Settings(),
+                        run_record.RunOptions(review_unit=unit_name,
+                                              review_kind=review_kind),
+                        executor=executor,
+                        environ={})
+    if publish or (publish is None and unit.kind != seal.CLAIM):
+        publish_run(root, record.run_id)
+    return record
 
 
 def at(moment: str):

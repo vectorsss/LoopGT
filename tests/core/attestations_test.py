@@ -386,13 +386,28 @@ class EffectiveTest(RecordTestCase):
 
     def test_the_readers_of_runs(self):
         run_id = self.record['review']['run_id']
-        self.assertIsNone(self.reader('../../etc/passwd'))
-        self.assertEqual(self.reader(run_id)['run_id'], run_id)
+        for read in (self.reader,
+                     attestations.published_reader(self.root, _UNIT),
+                     attestations.repository_reader(self.root, _UNIT)):
+            self.assertIsNone(read('../../etc/passwd'))
+            self.assertIsNone(read(None))
+            self.assertEqual(read(run_id)['run_id'], run_id)
         published = self.root / 'domains/toy/runs' / run_id / 'run.json'
-        published.parent.mkdir(parents=True)
         published.write_text(json.dumps({'run_id': run_id, 'role': 'x'}))
-        read = attestations.repository_reader(self.root, _UNIT)
-        self.assertEqual(read(run_id)['role'], 'x')
+        self.assertEqual(
+            attestations.published_reader(self.root, _UNIT)(run_id)['role'],
+            'x')
+        self.assertEqual(
+            attestations.repository_reader(self.root, _UNIT)(run_id)['role'],
+            'x')
+        # Only on this machine: a writer reads it, a judgment does not.
+        published.unlink()
+        self.assertEqual(self.reader(run_id)['run_id'], run_id)
+        self.assertEqual(
+            attestations.repository_reader(self.root, _UNIT)(run_id)['run_id'],
+            run_id)
+        self.assertIsNone(
+            attestations.published_reader(self.root, _UNIT)(run_id))
         self.assertEqual(attestations.unit_home('toy:better_bound'),
                          'results/better_bound')
 

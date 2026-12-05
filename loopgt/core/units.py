@@ -71,8 +71,9 @@ sealed on (``stale``): a file it imports changed or is gone, its Lean files
 reach a file that its seal does not record, a unit it imports is no longer
 sealed or frozen, or, for a solution, a calibration it relies on is no
 longer effective and no effective record of the same bytes replaced it
-(``attestations.effective_for``). A seal made before imports were recorded
-is never stale.
+(``attestations.effective_for``), read with the runs that the repository
+publishes (``attestations.published_reader``). A seal made before imports
+were recorded is never stale.
 
 A result takes the lowest level among its domain's Setup, its claim and
 every unit that the claim's statement file imports, at any depth: Setups,
@@ -622,8 +623,7 @@ def _reliance_problems(root: pathlib.Path, found: freeze.Lock,
         return ['the calibrations that it relies on are not a list of keys']
     problems = []
     for name in relies_on:
-        reader = attestations.repository_reader(root,
-                                                attestations.unit_of(name))
+        reader = attestations.published_reader(root, attestations.unit_of(name))
         if attestations.effective_for(root, found, name, reader) is None:
             problems.append(f'{name}, which it relies on, is no longer '
                             'effective')
@@ -913,13 +913,14 @@ def uncalibrated(root: pathlib.Path, unit_name: str) -> str | None:
 
     A challenge is calibrated if it is sealed or frozen, not stale, and has
     an effective calibration record (``attestations.effective``), whose run
-    is read from the repository's published runs or this machine's. A
-    frozen challenge has one only while its seal entry exists, as a record
-    of origin ``seal`` or ``migrate`` rests on the review that the seal
-    names: it is calibrated before it is frozen, and frozen without being
-    unsealed. A challenge in the legacy layout is calibrated, until it is
-    migrated, if its JSON file lists a calibration of every kind it needs
-    and, if it is sealed, its seal records the audit of every target.
+    is read from the runs that the repository publishes, never from this
+    machine's (``attestations.published_reader``). A frozen challenge has
+    one only while its seal entry exists, as a record of origin ``seal`` or
+    ``migrate`` rests on the review that the seal names: it is calibrated
+    before it is frozen, and frozen without being unsealed. A challenge in
+    the legacy layout is calibrated, until it is migrated, if its JSON file
+    lists a calibration of every kind it needs and, if it is sealed, its
+    seal records the audit of every target.
 
     Args:
         root: Repository root.
@@ -946,7 +947,7 @@ def uncalibrated(root: pathlib.Path, unit_name: str) -> str | None:
         lock = freeze.read_lock(root)
     except ValueError as error:
         return str(error)
-    reader = attestations.repository_reader(root, unit_name)
+    reader = attestations.published_reader(root, unit_name)
     if attestations.effective(root, lock, unit_name, attestations.CALIBRATION,
                               reader) is not None:
         return None
