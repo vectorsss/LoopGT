@@ -5,7 +5,17 @@ Reads the hook JSON on stdin. Exit code 2 blocks the tool call and shows the
 message on stderr to the agent.
 
 Protected are the files that ``FROZEN`` lists, ``FROZEN`` itself, the files
-that ``sealed.lock`` records, the two locks and the hook's own configuration.
+that ``sealed.lock`` protects, the two locks and the hook's own
+configuration. ``sealed.lock`` protects what ``loopgt/core/freeze.py``
+protects: the content of every sealed unit, the review file that each seal
+names, and the files of every record of evidence in force
+(``freeze.record_in_force``), which is decided from recorded hashes alone.
+This hook copies that rule (``sealed_protection``), and a test compares the
+copy with the core. If ``sealed.lock`` is missing or does not parse, for
+example in the middle of a merge, the hook takes what the committed
+version, ``git show HEAD:sealed.lock``, protects, so that a broken lock
+blocks writes to itself and not the whole session.
+
 The hook blocks:
 
 *   a file tool (Edit, Write, ...) whose file is protected;
@@ -14,7 +24,9 @@ The hook blocks:
     ``rm``, ``mv``, ``cp``, ``truncate``, ``touch``, ``chmod`` and the like,
     or of a git command that restores, removes or moves paths. Removing or
     moving a directory that holds a protected file counts too;
-*   a Bash command that runs ``freeze lock`` or ``unseal``.
+*   a Bash command that runs ``freeze lock``, or one of the owner's commands
+    on seals: ``seal``, ``unseal``, ``attest``, ``revoke`` and
+    ``migrate-seals``.
 
 Only the project's own files count. A path is resolved from the command's
 working directory, following ``cd``, and a path outside the project is never
@@ -22,15 +34,17 @@ protected. A command that only names a protected path passes, such as
 ``cat``, ``grep`` or a commit message, and so does the text of a
 here-document. A command that this hook cannot split into words, such as one
 with an unbalanced quote, is judged by its text: blocked if it names a
-protected path and has a write-like operation anywhere.
+protected path and has a write-like operation anywhere, or if it names one
+of the commands above.
 
 Maintainer sessions: Claude Code that the owner started with
 ``LOOPGT_MAINTAINER=1``, outside an agent run (neither ``LOOPGT_ROLE`` nor
 ``LOOPGT_RUN_DIR`` is set), may change the files that ``FROZEN`` lists and
 ``FROZEN`` itself, and may run ``freeze lock`` (``AGENTS.md``, rule 1).
-Sealed files, the locks, the hook's configuration and ``unseal`` stay
-blocked. The launcher never passes the variable to an agent
-(``loopgt/launcher/agent_env.py``).
+What ``sealed.lock`` protects, the locks, the hook's configuration and the
+owner's commands on seals stay blocked. The pipelines seal and attest from
+their own process, which this hook does not see. The launcher never passes
+the variable to an agent (``loopgt/launcher/agent_env.py``).
 
 The hook is a convenience: a script can write any file. The checks that
 count are ``freeze check`` in every run and audit, and CI
@@ -38,13 +52,15 @@ count are ``freeze check`` in every run and audit, and CI
 it works before the ``loopgt`` package is importable.
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 import fnmatch
+import hashlib
 import json
 import os
 import pathlib
 import re
 import shlex
+import subprocess
 import sys
 from typing import NamedTuple
 
@@ -57,13 +73,32 @@ _RUN_VARIABLES = ('LOOPGT_ROLE', 'LOOPGT_RUN_DIR')
 
 _FILE_TOOLS = frozenset({'Edit', 'Write', 'MultiEdit', 'NotebookEdit'})
 
-# Protected in every session: the locks and the hook's configuration.
-_ALWAYS = ('frozen.lock', 'sealed.lock', '.claude/hooks/',
-           '.claude/settings.json')
 _LIST = 'FROZEN'
+_FROZEN_LOCK = 'frozen.lock'
+_SEAL_LOCK = 'sealed.lock'
+# Protected in every session: the locks and the hook's configuration.
+_ALWAYS = (_FROZEN_LOCK, _SEAL_LOCK, '.claude/hooks/', '.claude/settings.json')
 
-LOCK = 'lock'
+# The commands this hook stops, by the words that run them.
+LOCK = 'freeze lock'
 UNSEAL = 'unseal'
+SEAL = 'seal'
+ATTEST = 'attest'
+REVOKE = 'revoke'
+MIGRATE = 'migrate-seals'
+# The owner's commands on seals: blocked in every session.
+_OWNER_COMMANDS = (UNSEAL, SEAL, ATTEST, REVOKE, MIGRATE)
+
+# How ``sealed.lock`` is read: a copy of ``loopgt/core/freeze.py``'s rule.
+_SECTIONS = frozenset({'schema', 'units', 'attestations'})
+_SCHEMAS = (1, 2)
+_SCHEMA = 2
+_REVOKE_KIND = 'revoke'
+_SHA256 = re.compile(r'[0-9a-f]{64}')
+_IGNORED_NAMES = frozenset({'.DS_Store'})
+_IGNORED_DIRS = frozenset({'__pycache__'})
+# How long the hook waits for git to show the committed lock.
+_GIT_SECONDS = 10
 
 _GLOB_CHARS = frozenset('*?[')
 _OPERATOR_CHARS = frozenset('();<>|&')
@@ -89,7 +124,9 @@ _HEREDOC = re.compile(r"(?<!<)<<-?(?!<)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 _MAX_DEPTH = 3
 
 # The judgement by text, for a command that cannot be split into words.
-_LOCK_TEXT = re.compile(r'freeze(\.py)?\s+lock|\b(unseal)\b')
+_ACTION_TEXT = re.compile(r'(freeze(?:\.py)?\s+lock)|\b(unseal)\b|'
+                          r'\bloopgt\s+(seal|attest|revoke|migrate-seals)'
+                          r'(?![\w-])')
 _WRITE_TEXT = re.compile(
     r'(>|>>|\btee\b|\bsed\s+-i|\bperl\s+-pi|\bmv\b|\bcp\b|\brm\b'
     r'|\btruncate\b|\bchmod\b|git\s+(checkout|restore|reset|apply))')
@@ -101,7 +138,7 @@ class _Analysis(NamedTuple):
     # Paths written, relative to the project root (None: outside it), each
     # with whether every file below it is written too.
     writes: list[tuple[str | None, bool]]
-    # LOCK and UNSEAL, for the commands it runs.
+    # The commands this hook stops that it runs: LOCK, UNSEAL and the like.
     actions: set[str]
     # Simple commands that write a path this hook cannot resolve.
     vague: list[str]
@@ -121,29 +158,229 @@ def _project_root() -> pathlib.Path:
 
 
 def _frozen_list(root: pathlib.Path) -> list[str]:
+    """The entries of ``FROZEN``; none if it cannot be read."""
     path = root / _LIST
-    if not path.is_file():
+    try:
+        lines = path.read_text(encoding='utf-8').splitlines()
+    except (OSError, ValueError):
         return []
     entries = []
-    for line in path.read_text(encoding='utf-8').splitlines():
+    for line in lines:
         entry = line.split('#', 1)[0].strip()
         if entry:
             entries.append(entry)
     return entries
 
 
-def _sealed_files(root: pathlib.Path) -> list[str]:
-    """Returns the files recorded in sealed.lock, or nothing if unreadable."""
+def _is_ignored(path: pathlib.Path) -> bool:
+    return (path.name in _IGNORED_NAMES or
+            any(part in _IGNORED_DIRS for part in path.parts))
+
+
+def _expand(root: pathlib.Path, entries: list[str]) -> set[str]:
+    """The files that entries of ``FROZEN`` name, as ``freeze.expand_entries``
+    finds them."""
+    files = set()
+    for entry in entries:
+        if entry.endswith('/'):
+            matches = (root / entry).rglob('*')
+        elif _GLOB_CHARS & set(entry):
+            matches = root.glob(entry)
+        else:
+            files.add(pathlib.PurePosixPath(entry).as_posix())
+            continue
+        for match in matches:
+            if match.is_file() and not _is_ignored(match):
+                files.add(match.relative_to(root).as_posix())
+    return files
+
+
+def _digest(root: pathlib.Path, name: str) -> str | None:
+    """The sha256 digest of a file below the root, or None if there is no
+    readable file there."""
+    path = root / name
     try:
-        units = json.loads(
-            (root / 'sealed.lock').read_text(encoding='utf-8'))['units']
-        return [name for unit in units.values() for name in unit['files']]
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return []
+        return (hashlib.sha256(path.read_bytes()).hexdigest()
+                if path.is_file() else None)
+    except OSError:
+        return None
 
 
-def _protected(root: pathlib.Path, maintainer: bool) -> list[str]:
-    entries = list(_ALWAYS) + _sealed_files(root)
+def _is_digest(value: object) -> bool:
+    return isinstance(value, str) and _SHA256.fullmatch(value) is not None
+
+
+def _is_digests(value: object) -> bool:
+    return isinstance(value, dict) and all(
+        isinstance(name, str) and _is_digest(sha)
+        for name, sha in value.items())
+
+
+def _frozen_locked(root: pathlib.Path) -> dict[str, str]:
+    """The locked digest of every file that ``FROZEN`` lists, as
+    ``freeze.frozen_locked`` reads it."""
+    try:
+        locked = json.loads((root / _FROZEN_LOCK).read_text(encoding='utf-8'))
+        listed = _expand(root, _frozen_list(root))
+    except (OSError, ValueError):
+        return {}
+    if not _is_digests(locked):
+        return {}
+    return {name: locked[name] for name in listed if name in locked}
+
+
+def _is_objects(value: object) -> bool:
+    return isinstance(value, dict) and all(
+        isinstance(key, str) and isinstance(item, dict)
+        for key, item in value.items())
+
+
+def _parse_lock(text: bytes) -> tuple[dict, dict] | None:
+    """Reads ``sealed.lock`` as ``freeze.parse_lock`` and
+    ``freeze.review_files`` do.
+
+    Returns:
+        Its units and its records, or None if the core would refuse it: it
+        is not JSON, has a section the core does not know, a section of the
+        wrong form, a unit without ``files`` of path -> sha256, a review
+        without a file and a digest, or a schema the core does not read.
+    """
+    try:
+        raw = json.loads(text)
+    except (ValueError, UnicodeDecodeError, RecursionError):
+        return None
+    if not isinstance(raw, dict) or set(raw) - _SECTIONS:
+        return None
+    schema = raw.get('schema', 1)
+    if (not isinstance(schema, int) or isinstance(schema, bool) or
+            schema not in _SCHEMAS):
+        return None
+    if 'units' not in raw or ('attestations' in raw) != (schema == _SCHEMA):
+        return None
+    units, records = raw['units'], raw.get('attestations', {})
+    if not _is_objects(units) or not _is_objects(records):
+        return None
+    for entry in units.values():
+        if not _is_digests(entry.get('files')):
+            return None
+        review = entry.get('review', {'file': '', 'sha256': '0' * 64})
+        if not isinstance(review, dict) or not isinstance(
+                review.get('file'), str) or not _is_digest(
+                    review.get('sha256')):
+            return None
+    return units, records
+
+
+def _in_force(root: pathlib.Path, units: dict, revoked: set, key: str,
+              record: dict, frozen: Callable[[], dict[str, str]]) -> bool:
+    """Whether a record is in force, as ``freeze.record_in_force`` says."""
+    if record.get('kind') == _REVOKE_KIND or key in revoked:
+        return False
+    content = record.get('content')
+    imports = record.get('imports')
+    if not _is_digests(content) or not content or not _is_digests(imports):
+        return False
+    unit = record.get('unit')
+    entry = units.get(unit) if isinstance(unit, str) else None
+    if entry is None or entry.get('files') != content:
+        locked = frozen()
+        if any(locked.get(name) != sha for name, sha in content.items()):
+            return False
+    return all(_digest(root, name) == sha for name, sha in imports.items())
+
+
+def sealed_protection(root: pathlib.Path, text: bytes) -> set[str] | None:
+    """Returns the files that a text of ``sealed.lock`` protects.
+
+    They are what ``freeze.protected_files`` adds for it: the files of every
+    unit, the review file of every seal that has a review, and the files of
+    every record in force.
+
+    Args:
+        root: The project root, whose files decide which records are in
+            force.
+        text: The content of ``sealed.lock``.
+
+    Returns:
+        The paths, from the root; None if the text does not parse.
+    """
+    found = _parse_lock(text)
+    if found is None:
+        return None
+    units, records = found
+    files = set()
+    for entry in units.values():
+        files.update(entry['files'])
+        if 'review' in entry:
+            files.add(entry['review']['file'])
+    revoked = {
+        record.get('revokes')
+        for record in records.values()
+        if record.get('kind') == _REVOKE_KIND and
+        isinstance(record.get('revokes'), str)
+    }
+    cache: list[dict[str, str]] = []
+
+    def frozen() -> dict[str, str]:
+        if not cache:
+            cache.append(_frozen_locked(root))
+        return cache[0]
+
+    for key, record in records.items():
+        if (_in_force(root, units, revoked, key, record, frozen) and
+                _is_digests(record.get('files'))):
+            files.update(record['files'])
+    return files
+
+
+def _committed_lock(root: pathlib.Path) -> bytes | None:
+    """The committed ``sealed.lock``, or None if git does not show one."""
+    try:
+        completed = subprocess.run(['git', 'show', f'HEAD:./{_SEAL_LOCK}'],
+                                   cwd=root,
+                                   capture_output=True,
+                                   check=False,
+                                   timeout=_GIT_SECONDS)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return completed.stdout if completed.returncode == 0 else None
+
+
+def sealed_files(root: pathlib.Path) -> list[str]:
+    """Returns the files that ``sealed.lock`` protects (module docstring).
+
+    Args:
+        root: The project root.
+
+    Returns:
+        What ``sealed_protection`` finds in ``sealed.lock``, or, if it is
+        missing or does not parse, in the committed version; nothing if
+        neither parses.
+    """
+    try:
+        found = sealed_protection(root, (root / _SEAL_LOCK).read_bytes())
+    except OSError:
+        found = None
+    if found is None:
+        committed = _committed_lock(root)
+        found = (sealed_protection(root, committed)
+                 if committed is not None else None)
+    return sorted(found or ())
+
+
+def protected(root: pathlib.Path, maintainer: bool) -> list[str]:
+    """Returns the entries that protect paths in a session.
+
+    Args:
+        root: The project root.
+        maintainer: Whether the session is a maintainer session.
+
+    Returns:
+        The locks, the hook's configuration and the files that
+        ``sealed.lock`` protects; outside a maintainer session also
+        ``FROZEN`` and its entries, which may name directories and globs.
+    """
+    entries = list(_ALWAYS) + sealed_files(root)
     if not maintainer:
         entries += [_LIST] + _frozen_list(root)
     return entries
@@ -281,7 +518,8 @@ def _in_place(words: list[str]) -> bool:
 
 
 def _action(argv: list[str]) -> str | None:
-    """Returns LOCK or UNSEAL if the command runs one, else None."""
+    """Returns the command of this hook's list that a command runs, if any:
+    ``LOCK`` or one of the owner's commands on seals."""
     name = os.path.basename(argv[0])
     rest = argv[1:]
     if name.startswith('python'):
@@ -304,8 +542,8 @@ def _action(argv: list[str]) -> str | None:
     operands = _operands(words)
     if operands[:2] == ['freeze', 'lock']:
         return LOCK
-    if operands[:1] == ['unseal']:
-        return UNSEAL
+    if operands[:1] and operands[0] in _OWNER_COMMANDS:
+        return operands[0]
     return None
 
 
@@ -354,6 +592,14 @@ def _nested(argv: list[str]) -> str | None:
     return None
 
 
+def _text_actions(text: str) -> set[str]:
+    """The commands of this hook's list that a text names."""
+    found = set()
+    for match in _ACTION_TEXT.finditer(text):
+        found.add(LOCK if match.group(1) else match.group(2) or match.group(3))
+    return found
+
+
 def _add_nested(analysis: _Analysis, nested: str | None, cwd: pathlib.Path,
                 root: pathlib.Path, depth: int) -> None:
     """Adds what a command run by ``bash -c`` or ``eval`` does."""
@@ -363,8 +609,7 @@ def _add_nested(analysis: _Analysis, nested: str | None, cwd: pathlib.Path,
                      1) if depth < _MAX_DEPTH else None
     if inner is None:
         analysis.vague.append(nested)
-        analysis.actions.update(LOCK if match.group(2) is None else UNSEAL
-                                for match in _LOCK_TEXT.finditer(nested))
+        analysis.actions.update(_text_actions(nested))
     else:
         analysis.writes.extend(inner.writes)
         analysis.actions.update(inner.actions)
@@ -407,29 +652,44 @@ def _analyse(command: str,
 
 def _write_message(maintainer: bool) -> str:
     if maintainer:
-        return ('BLOCKED: this writes a sealed file, a lock or the hook\'s '
-                'configuration. Only a human may change them, with `unseal` '
-                'or `freeze lock`.')
-    return ('BLOCKED: this writes a frozen or sealed file, or a lock. Only '
-            'a human may change them, or an agent in a maintainer session '
-            '(AGENTS.md, rule 1). If one looks wrong, write the issue to '
+        return ('BLOCKED: this writes a file that sealed.lock protects (a '
+                'sealed file, the review of a seal or the file of a record in '
+                'force), a lock or the hook\'s configuration. Only the owner '
+                'changes them, with the commands on seals or `freeze lock`.')
+    return ('BLOCKED: this writes a frozen file, a file that sealed.lock '
+            'protects (a sealed file, the review of a seal or the file of a '
+            'record in force) or a lock. Only a human may change them, or an '
+            'agent in a maintainer session the frozen files (AGENTS.md, rule '
+            '1). If one looks wrong, write the issue to '
             'notes/frozen_issues.md and stop.')
 
 
 def _action_message(action: str) -> str:
-    if action == UNSEAL:
-        return 'BLOCKED: only a human may run `unseal`.'
-    return ('BLOCKED: only a human, or an agent in a maintainer session '
-            '(AGENTS.md, rule 1), may run `freeze lock`.')
+    if action == LOCK:
+        return ('BLOCKED: only a human, or an agent in a maintainer session '
+                '(AGENTS.md, rule 1), may run `freeze lock`.')
+    return (f'BLOCKED: only the owner may run `{action}`, in every session '
+            '(AGENTS.md, rule 1). The pipelines seal and attest by '
+            'themselves.')
+
+
+def _blocking_action(actions: set[str], maintainer: bool) -> str | None:
+    """Returns the message for the first command that the session may not
+    run, or None."""
+    for action in _OWNER_COMMANDS:
+        if action in actions:
+            return _action_message(action)
+    if LOCK in actions and not maintainer:
+        return _action_message(LOCK)
+    return None
 
 
 def _judge_text(command: str, entries: list[str],
                 maintainer: bool) -> str | None:
     """Judges a command that cannot be split, by its text alone."""
-    for match in _LOCK_TEXT.finditer(command):
-        action = LOCK if match.group(2) is None else UNSEAL
-        if action == UNSEAL or not maintainer:
-            return _action_message(action)
+    message = _blocking_action(_text_actions(command), maintainer)
+    if message:
+        return message
     if _WRITE_TEXT.search(command) and any(
             _mentions(command, entry) for entry in entries):
         return _write_message(maintainer)
@@ -439,21 +699,31 @@ def _judge_text(command: str, entries: list[str],
 def judge_bash(command: str, cwd: pathlib.Path, root: pathlib.Path,
                maintainer: bool) -> str | None:
     """Returns the message that blocks a Bash command, or None."""
-    entries = _protected(root, maintainer)
+    entries = protected(root, maintainer)
     analysis = _analyse(command, cwd, root)
     if analysis is None:
         return _judge_text(command, entries, maintainer)
-    if UNSEAL in analysis.actions:
-        return _action_message(UNSEAL)
-    if LOCK in analysis.actions and not maintainer:
-        return _action_message(LOCK)
+    message = _blocking_action(analysis.actions, maintainer)
+    if message:
+        return message
     for relative, recursive in analysis.writes:
         if relative is not None and any(
                 _touches(relative, entry, recursive) for entry in entries):
             return _write_message(maintainer)
     for text in analysis.vague:
-        if _judge_text(text, entries, maintainer):
-            return _write_message(maintainer)
+        message = _judge_text(text, entries, maintainer)
+        if message:
+            return message
+    return None
+
+
+def judge_file(path: str, cwd: pathlib.Path, root: pathlib.Path,
+               maintainer: bool) -> str | None:
+    """Returns the message that blocks a file tool on a path, or None."""
+    relative = _relative(path, cwd, root)
+    if relative is not None and any(
+            _matches(relative, entry) for entry in protected(root, maintainer)):
+        return _write_message(maintainer)
     return None
 
 
@@ -476,11 +746,8 @@ def main() -> int:
     message = None
     if tool in _FILE_TOOLS:
         path = tool_input.get('file_path') or tool_input.get('notebook_path')
-        relative = _relative(path, cwd, root) if path else None
-        if relative is not None and any(
-                _matches(relative, entry)
-                for entry in _protected(root, maintainer)):
-            message = _write_message(maintainer)
+        if path:
+            message = judge_file(path, cwd, root, maintainer)
     elif tool == 'Bash':
         message = judge_bash(tool_input.get('command', ''), cwd, root,
                              maintainer)

@@ -1,5 +1,7 @@
 """Tests for the Claude Code hook agents/claude-code/hooks/guard_frozen.py."""
 
+import hashlib
+import importlib.util
 import json
 import os
 import pathlib
@@ -8,11 +10,51 @@ import sys
 import tempfile
 import unittest
 
+from loopgt.core import attestations
+from loopgt.core import challenges
+from loopgt.core import domains
+from loopgt.core import freeze
+from loopgt.core import seal
+from tests import fake_repo
+from tests import git_fixture
+
 _HOOK = (pathlib.Path(__file__).resolve().parents[2] / 'agents' /
          'claude-code' / 'hooks' / 'guard_frozen.py')
+_SPEC = importlib.util.spec_from_file_location('guard_frozen', _HOOK)
+guard_frozen = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(guard_frozen)
 
 # Variables that change what the hook allows; the tests set them themselves.
 _SESSION = ('LOOPGT_MAINTAINER', 'LOOPGT_ROLE', 'LOOPGT_RUN_DIR')
+_DIGEST = hashlib.sha256(b'{}').hexdigest()
+_COMMANDS = ('seal toy --review-run r', 'unseal toy', 'attest toy@q --review r',
+             'revoke toy@q/calibration/20261201T000000Z --reason why',
+             'migrate-seals --check')
+
+
+def _environ(root: pathlib.Path) -> dict[str, str]:
+    """This process's environment without the session's variables, for a
+    hook that guards ``root``."""
+    found = {
+        name: value
+        for name, value in os.environ.items()
+        if name not in _SESSION
+    }
+    found['CLAUDE_PROJECT_DIR'] = str(root)
+    return found
+
+
+def _run(environ: dict[str, str], root: pathlib.Path, tool_name: str,
+         tool_input: dict) -> int:
+    """Runs the hook on a tool call, as Claude Code does."""
+    event = {'tool_name': tool_name, 'tool_input': tool_input, 'cwd': str(root)}
+    completed = subprocess.run([sys.executable, str(_HOOK)],
+                               input=json.dumps(event),
+                               env=environ,
+                               capture_output=True,
+                               text=True,
+                               check=False)
+    return completed.returncode
 
 
 class GuardFrozenTest(unittest.TestCase):
@@ -38,31 +80,15 @@ class GuardFrozenTest(unittest.TestCase):
                 'units': {
                     'toy': {
                         'files': {
-                            'domains/toy/domain.json': 'abc'
+                            'domains/toy/domain.json': _DIGEST
                         }
                     }
                 }
             }))
-        self.environ = {
-            name: value
-            for name, value in os.environ.items()
-            if name not in _SESSION
-        }
-        self.environ['CLAUDE_PROJECT_DIR'] = str(self.root)
+        self.environ = _environ(self.root)
 
     def _run(self, tool_name: str, tool_input: dict) -> int:
-        event = {
-            'tool_name': tool_name,
-            'tool_input': tool_input,
-            'cwd': str(self.root)
-        }
-        completed = subprocess.run([sys.executable, str(_HOOK)],
-                                   input=json.dumps(event),
-                                   env=self.environ,
-                                   capture_output=True,
-                                   text=True,
-                                   check=False)
-        return completed.returncode
+        return _run(self.environ, self.root, tool_name, tool_input)
 
     def _edit(self, relative_path: str) -> int:
         return self._run('Edit', {'file_path': str(self.root / relative_path)})
@@ -102,6 +128,25 @@ class GuardFrozenTest(unittest.TestCase):
                           "bash -c 'python -m loopgt freeze lock'",
                           'cd notes && python -m loopgt freeze lock',
                           'python -m loopgt unseal toy')
+
+    def test_the_owner_commands_on_seals_are_blocked_in_every_session(self):
+        for maintainer in ('', '1'):
+            self.environ['LOOPGT_MAINTAINER'] = maintainer
+            for command in _COMMANDS:
+                self._assert_bash(2, f'python -m loopgt {command}',
+                                  f'python3 -m loopgt --x {command}',
+                                  f'loopgt {command}',
+                                  f'env A=1 loopgt {command}',
+                                  f"bash -c 'cd notes && loopgt {command}'",
+                                  f'echo "unbalanced && loopgt {command}')
+
+    def test_commands_that_only_look_like_them_pass(self):
+        self._assert_bash(0, 'python -m loopgt seal-claim better_bound',
+                          'python -m loopgt seal-solutions --deliver pr',
+                          'python -m loopgt levels', 'python -m loopgt status',
+                          'git commit -m "Seal, attest and revoke less often"',
+                          'grep -n "migrate-seals" docs/ci.md',
+                          'echo "unbalanced loopgt seal-claim x')
 
     def test_writes_to_protected_paths_are_blocked(self):
         self._assert_bash(
@@ -166,10 +211,12 @@ class GuardFrozenTest(unittest.TestCase):
         self.environ['LOOPGT_MAINTAINER'] = 'yes'
         self.assertEqual(self._edit('loopgt/core/freeze.py'), 2)
 
-    def test_unreadable_seal_file_does_not_break_the_hook(self):
+    def test_unreadable_seal_file_blocks_only_itself(self):
         (self.root / 'sealed.lock').write_text('not json')
         self.assertEqual(self._edit('notes/x.md'), 0)
         self.assertEqual(self._edit('sealed.lock'), 2)
+        # Neither a git repository nor a lock that parses: nothing else.
+        self.assertEqual(self._edit('domains/toy/domain.json'), 0)
 
     def test_malformed_event_is_allowed(self):
         completed = subprocess.run([sys.executable, str(_HOOK)],
@@ -179,6 +226,224 @@ class GuardFrozenTest(unittest.TestCase):
                                    text=True,
                                    check=False)
         self.assertEqual(completed.returncode, 0)
+
+
+class SealedFilesTest(fake_repo.TestCase):
+    """What sealed.lock protects: units, their reviews and the files of the
+    records in force, as the core says."""
+
+    def setUp(self):
+        super().setUp()
+        self.root = self.root.resolve()
+        fake_repo.write_solvable(self.root)
+        domain = domains.load(self.root, 'toy')
+        self.review = seal.review_file(seal.parse_unit('toy@worst_ratio'))
+        self.materials = [
+            challenges.calibration_json('toy', 'worst_ratio'),
+            challenges.calibration_file(domain, 'worst_ratio')
+        ]
+        self.proof = challenges.calibration_proof_dir(
+            domain, 'worst_ratio') + 'Proof.lean'
+
+    def _blocked(self, name: str, maintainer: bool = False) -> bool:
+        return guard_frozen.judge_file(str(self.root / name), self.root,
+                                       self.root, maintainer) is not None
+
+    def _key(self) -> str:
+        found = attestations.records(freeze.read_lock(self.root),
+                                     'toy@worst_ratio', 'calibration')
+        self.assertEqual(len(found), 1)
+        return found[0][0]
+
+    def _assert_parity(self) -> None:
+        """The hook protects exactly what the core protects for the lock,
+        and blocks every protected file of the core."""
+        core = (set(freeze.sealed_files(self.root)) |
+                set(freeze.review_files(self.root)) |
+                set(freeze.attested_files(self.root)))
+        self.assertEqual(set(guard_frozen.sealed_files(self.root)), core)
+        for name in freeze.protected_files(self.root):
+            with self.subTest(name=name):
+                self.assertTrue(self._blocked(name), name)
+
+    def test_review_and_attested_files_are_protected_in_every_session(self):
+        for maintainer in (False, True):
+            for name in (self.review, *self.materials):
+                with self.subTest(name=name, maintainer=maintainer):
+                    self.assertTrue(self._blocked(name, maintainer))
+            # The proofs of a calibration are audited, never protected.
+            self.assertFalse(self._blocked(self.proof, maintainer))
+        self._assert_parity()
+
+    def test_a_revoked_record_protects_nothing(self):
+        seal.revoke(self.root, self._key(), 'a target misreads the question')
+        for name in self.materials:
+            self.assertFalse(self._blocked(name))
+        self.assertTrue(self._blocked(self.review))
+        self._assert_parity()
+
+    def test_a_record_about_other_content_protects_nothing(self):
+        seal.unseal(self.root, 'toy@worst_ratio')
+        for name in self.materials:
+            self.assertFalse(self._blocked(name))
+        self._assert_parity()
+
+    def test_parity_with_the_core_on_records_of_every_form(self):
+        found = freeze.read_lock(self.root)
+        key = self._key()
+        record = found.attestations[key]
+        frozen_file = 'verifier.py'
+        others = {
+            # Out of force: a file it imports changed.
+            'a': {
+                **record, 'imports': {
+                    'domains/toy/domain.json': '0' * 64
+                },
+                'files': {
+                    'imported.txt': _DIGEST
+                }
+            },
+            # In force through a frozen file, without a seal.
+            'b': {
+                **record, 'unit': 'toy@other',
+                'content': {
+                    frozen_file: freeze.digest(self.root / frozen_file)
+                },
+                'files': {
+                    'frozen.txt': _DIGEST
+                }
+            },
+            # Malformed: its content, its files.
+            'c': {
+                **record, 'content': {
+                    'x': 'y'
+                },
+                'files': {
+                    'malformed.txt': _DIGEST
+                }
+            },
+            'd': {
+                **record, 'files': ['listed.txt']
+            },
+            # A revoke protects nothing, and withdraws what it names.
+            'f': {
+                'kind': 'revoke',
+                'unit': 'toy@worst_ratio',
+                'revokes': 'g',
+                'files': {
+                    'revoke.txt': _DIGEST
+                }
+            },
+            'g': {
+                **record, 'files': {
+                    'revoked.txt': _DIGEST
+                }
+            },
+        }
+        freeze.write_lock(
+            self.root,
+            freeze.Lock(2, found.units, {
+                **found.attestations,
+                **others
+            }))
+        self._assert_parity()
+        protected = set(guard_frozen.sealed_files(self.root))
+        self.assertIn('frozen.txt', protected)
+        self.assertTrue(
+            protected.isdisjoint(
+                {'imported.txt', 'malformed.txt', 'revoke.txt', 'revoked.txt'}))
+        # A unit that is not a name is in force nowhere; the core, which
+        # cannot look it up, never meets one that ``problems`` let in.
+        odd = {
+            **record, 'unit': ['not', 'a', 'name'],
+            'files': {
+                'odd.txt': _DIGEST
+            }
+        }
+        text = json.dumps({
+            'attestations': {
+                'odd': odd
+            },
+            'schema': 2,
+            'units': found.units
+        }).encode()
+        self.assertNotIn('odd.txt',
+                         guard_frozen.sealed_protection(self.root, text))
+
+    def test_parity_with_the_core_on_a_legacy_lock(self):
+        other = self.root / 'legacy'
+        fake_repo.make(other)
+        fake_repo.write_domain(other)
+        fake_repo.legacy_seal(other, 'toy')
+        fake_repo.write_question(other)
+        fake_repo.write_challenge(other, legacy=True)
+        fake_repo.legacy_seal(other, 'toy@worst_ratio')
+        self.assertEqual(freeze.read_lock(other).schema, 1)
+        self.root = other.resolve()
+        self._assert_parity()
+        self.assertTrue(self._blocked(self.materials[1]))
+
+
+class CommittedLockTest(git_fixture.GitTestCase):
+    """A lock that does not parse: the hook takes the committed one."""
+
+    def setUp(self):
+        super().setUp()
+        self.root = self.root.resolve()
+        self.lock = json.dumps({
+            'units': {
+                'toy': {
+                    'files': {
+                        'domains/toy/domain.json': _DIGEST
+                    },
+                    'review': {
+                        'file': 'domains/toy/setup_review_agent.md',
+                        'sha256': _DIGEST
+                    }
+                }
+            }
+        })
+        self.commit({'sealed.lock': self.lock, 'notes/x.md': 'x\n'})
+        self.environ = _environ(self.root)
+
+    def _edit(self, name: str) -> int:
+        return _run(self.environ, self.root, 'Edit',
+                    {'file_path': str(self.root / name)})
+
+    def test_a_conflict_keeps_the_committed_protection(self):
+        self.write({
+            'sealed.lock': f'<<<<<<< HEAD\n{self.lock}\n=======\n{{}}\n'
+                           '>>>>>>> other\n'
+        })
+        for name in ('sealed.lock', 'domains/toy/domain.json',
+                     'domains/toy/setup_review_agent.md'):
+            with self.subTest(name=name):
+                self.assertEqual(self._edit(name), 2)
+        self.assertEqual(self._edit('notes/x.md'), 0)
+        self.assertEqual(
+            _run(self.environ, self.root, 'Bash',
+                 {'command': 'git checkout --theirs -- sealed.lock'}), 2)
+
+    def test_a_missing_lock_keeps_the_committed_protection(self):
+        (self.root / 'sealed.lock').unlink()
+        self.assertEqual(self._edit('domains/toy/domain.json'), 2)
+
+    def test_a_malformed_review_is_a_lock_that_does_not_parse(self):
+        broken = json.loads(self.lock)
+        broken['units']['toy']['review'] = {'file': 'x.md'}
+        self.write({'sealed.lock': json.dumps(broken)})
+        self.assertIsNone(
+            guard_frozen.sealed_protection(self.root,
+                                           json.dumps(broken).encode()))
+        self.assertEqual(self._edit('domains/toy/setup_review_agent.md'), 2)
+        self.assertEqual(self._edit('x.md'), 0)
+
+    def test_without_a_committed_lock_only_the_lock_is_blocked(self):
+        self.git('rm', '-q', 'sealed.lock')
+        self.git('commit', '-q', '-m', 'no lock')
+        self.write({'sealed.lock': 'not json'})
+        self.assertEqual(self._edit('sealed.lock'), 2)
+        self.assertEqual(self._edit('domains/toy/domain.json'), 0)
 
 
 if __name__ == '__main__':
