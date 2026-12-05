@@ -23,8 +23,11 @@ pipeline resumes from the state of the repository:
 *   A challenge whose files and what they import, or a calibration whose
     files and what they import, a completed review run of that kind saw as
     they are (``seal.review_scope``): with ``VERDICT: APPROVE`` it is
-    sealed, or recorded, at once; with another verdict the Modeler answers
-    that review. A run that a record rests on already backs no other.
+    sealed, or recorded, at once, if HEAD publishes that run as its record
+    says (``setup.committed_review``), and otherwise reviewed again; with
+    another verdict the Modeler answers that review. A run that a record
+    rests on already backs no other, and a run that another run started
+    backs none (``setup.review_records``).
 *   Anything else: its calibration is proved, then it is reviewed as it is.
 
 Before the Modeler's first draft, and before the first review, the
@@ -41,7 +44,7 @@ by round:
     no proof. For a sealed challenge it writes the calibration alone.
 2.  The challenge must have its form, with a calibration of every kind it
     needs. A sealed challenge's targets are registered after the first
-    check that passes (``attest.Registration``).
+    check that passes, for this invocation (``attest.Registration``).
 3.  The audit checks the calibration. If a target is not proved, a Prover
     run proves what it can, in ``Calibration/Proof.lean``; the pipeline
     restores the challenge's files and those of its calibration if it
@@ -76,7 +79,8 @@ The domain's Setup must be sealed or frozen, and the question open in the
 domain's register. After each round the pipeline adds the round's runs to
 the domain's record of runs, ``domains/<d>/runs.json`` (``unit_runs``).
 With delivery it makes two commits: the challenge, or the calibration
-alone, with its proofs and the record of runs; then the review,
+alone, with its proofs and the record of runs, which holds the runs of this
+invocation alone besides HEAD's (``pipeline.keep_own_runs``); then the review,
 ``sealed.lock`` and the index of the results, which it regenerates if it
 differs from what the records generate (``ledger``). No human takes part,
 so a sealed challenge is at review level ``agent``; a human raises it to
@@ -451,7 +455,7 @@ def _register_targets(challenge: _Challenge,
     """Registers a sealed challenge's targets once its precheck passed, or
     compares them with their registration (``attest.Registration``).
 
-    The registration is kept in the directory of the Modeler's run after
+    The registration is written in the directory of the Modeler's run after
     which it was made, or, for a calibration that passed its first precheck
     before any run of the Modeler, in that of the misreadings' run.
 
@@ -459,9 +463,6 @@ def _register_targets(challenge: _Challenge,
         NeedsPerson: As ``attest.check_targets``.
     """
     root, unit = challenge.context.root, challenge.unit
-    if state.registration is None:
-        state.registration = attest.find_registration(root, unit,
-                                                      challenge.content)
     if state.registration is not None:
         attest.check_targets(root, unit, state.registration)
         return
@@ -570,9 +571,8 @@ def _start(challenge: _Challenge) -> _State:
     """Decides where an existing challenge, or calibration, starts.
 
     Raises:
-        NeedsPerson: In attest mode, if the registered targets changed as
-            they may not, or the review to answer asks what a calibration
-            alone cannot do.
+        NeedsPerson: In attest mode, if the review to answer asks what a
+            calibration alone cannot do.
     """
     root, unit = challenge.context.root, challenge.unit
     review_file = challenge.subject.review_file
@@ -583,19 +583,18 @@ def _start(challenge: _Challenge) -> _State:
     if objection:
         return _State(_DRAFT, objection=objection)
     state = _State(_PROVE)
-    if challenge.attest:
-        state.registration = attest.find_registration(root, unit,
-                                                      challenge.content)
-        if state.registration is not None:
-            attest.check_targets(root, unit, state.registration)
     record = _last_review(challenge)
     if record is None or not setup.reviewed_as_is(
             root, unit, record, challenge.review_kind) or record.get(
                 'review_sha256') != freeze.current_digest(root, review_file):
         return state
     found = seal.verdict(root / review_file)
-    if found == seal.APPROVE:
+    if found == seal.APPROVE and setup.committed_review(
+            delivery.Repository(root, challenge.git_runner), unit, record):
         state.step, state.review_run = _SEAL, str(record.get('run_id'))
+    elif found == seal.APPROVE:
+        challenge.context.log(f'{unit.name}: HEAD does not publish review run '
+                              f'{record.get("run_id")}: review again')
     elif found is not None:
         state.step, state.reviewed = _DRAFT, True
         state.objection = _answer(challenge)
@@ -787,6 +786,9 @@ def _deliver(challenge: _Challenge,
         branch = (f'{delivery.SEAL_PREFIX}{delivery.slug(unit.question)}-'
                   f'{delivery.stamp()}')
         repository.switch_new(branch)
+    pipeline.keep_own_runs(root, repository,
+                           f'{paths.DOMAINS_DIR}/{unit.domain}',
+                           challenge.context.run_ids, challenge.context.log)
     work = [
         *(seal.material_files(root, unit) if challenge.attest else _files(
             root, unit)), *freeze.expand_entries(root, [
@@ -955,7 +957,8 @@ def auto_challenge(
 
     Raises:
         NeedsPerson: If the calibration of a sealed challenge stops for a
-            person (module docstring). Nothing is committed.
+            person (module docstring). Nothing is committed. It names the
+            runs made, as does a PipelineError raised in a round.
         PipelineError: If an agent run fails or changes protected files, the
             Setup is a draft, the question is not open, the challenge is
             neither a draft nor one to calibrate, a sealed challenge's
@@ -977,8 +980,9 @@ def auto_challenge(
             f'{options.max_rounds}')
         try:
             _round(challenge, state)
-        except NeedsPerson as stop:
-            raise NeedsPerson(str(stop), challenge.context.run_ids) from stop
+        except pipeline.PipelineError as error:
+            error.run_ids = tuple(challenge.context.run_ids)
+            raise
         finally:
             _record_runs(challenge, round_number)
         if state.entry is not None or state.attested is not None:

@@ -10,11 +10,16 @@ which run no agent:
 *   which sealed challenges the mode takes (``problem``);
 *   the registration of the targets (``Registration``): after the first
     precheck that passes, each target's name, kind, side, note and the Lean
-    text of its statement are kept, in the run directory of the run after
-    which they were registered, ``targets.json``. Later, a target may change
-    once, keeping its name, kind and side; a target that is dropped or
-    renamed, that changes its kind or side, or that changes a second time
-    stops the pipeline for a person (``NeedsPerson``);
+    text of its statement are registered. Later, a target may change once,
+    keeping its name, kind and side; a target that is dropped or renamed,
+    that changes its kind or side, or that changes a second time stops the
+    pipeline for a person (``NeedsPerson``). A registration lasts one
+    invocation of the pipeline, which holds it in memory: it is written to
+    ``targets.json`` in the directory of the run after which it was made,
+    for people to read, and never read back from ``runs/``, which an agent
+    can write. The pipeline checks that the file still has the digest it
+    wrote, and stops if a run changed it. Running the pipeline again, after
+    a stop, a usage limit or a ``revoke``, registers the targets anew;
 *   the Prover's verdicts on the targets, one line each in its report,
     ``TARGET <theorem>: proved|refuted|open`` (``verdicts``). A target counts
     as refuted only if the audit's program proves the theorem
@@ -87,15 +92,9 @@ class NeedsPerson(pipeline.PipelineError):
 
     The calibration found something that only a change of the sealed
     challenge, or a person's judgement, could resolve (module docstring).
-    ``auto-paper`` leaves the stage's branch aside and goes on.
-
-    Attributes:
-        run_ids: The runs that the pipeline made before it stopped.
+    ``auto-paper`` leaves the stage's branch aside and goes on. Its
+    ``run_ids`` are the runs that the pipeline made before it stopped.
     """
-
-    def __init__(self, message: str, run_ids: Sequence[str] = ()):
-        super().__init__(message)
-        self.run_ids = tuple(run_ids)
 
 
 def problem(root: pathlib.Path, unit: seal.Unit) -> str | None:
@@ -240,21 +239,36 @@ class Registration:
     """The registered targets of a sealed challenge's calibration.
 
     Attributes:
-        path: Where it is kept: ``targets.json`` in a run's directory.
+        path: Where it is written for people to read: ``targets.json`` in a
+            run's directory (module docstring).
         unit: The challenge.
         content: The digests of the sealed content that it is about.
         targets: Each target as it was registered, by theorem
             (``current_targets``).
         replaced: Each target that changed since, as it is now.
+        digest: The digest of the file as it was last written.
     """
     path: pathlib.Path
     unit: str
     content: dict[str, str]
     targets: dict[str, dict]
     replaced: dict[str, dict] = dataclasses.field(default_factory=dict)
+    digest: str | None = None
 
     def save(self) -> None:
-        """Writes the registration to its file."""
+        """Writes the registration to its file.
+
+        Raises:
+            PipelineError: If a run changed the file since it was last
+                written.
+        """
+        if self.digest is not None and (not self.path.is_file() or
+                                        freeze.digest(
+                                            self.path) != self.digest):
+            raise pipeline.PipelineError(
+                f'{self.unit}: a run changed the registration of its targets, '
+                f'{self.path.name} in {self.path.parent.name}, which only the '
+                'pipeline writes. Nothing is recorded')
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(json.dumps(
             {
@@ -265,28 +279,13 @@ class Registration:
             },
             indent=2) + '\n',
                              encoding='utf-8')
-
-
-def find_registration(root: pathlib.Path, unit: seal.Unit,
-                      content: dict[str, str]) -> Registration | None:
-    """Finds the latest registration of a challenge's targets for its sealed
-    content in ``runs/``, as a run left it; None if there is none."""
-    latest = None
-    for path in sorted((root / paths.RUNS_DIR).glob(f'*/{TARGETS_RECORD}')):
-        record = pipeline.read_json(path)
-        if (record.get('unit') != unit.name or
-                record.get('content') != content or
-                not isinstance(record.get('targets'), dict) or
-                not isinstance(record.get('replaced', {}), dict)):
-            continue
-        latest = Registration(path, unit.name, content, record['targets'],
-                              record.get('replaced', {}))
-    return latest
+        self.digest = freeze.digest(self.path)
 
 
 def register(root: pathlib.Path, unit: seal.Unit, content: dict[str, str],
              run_id: str) -> Registration:
-    """Registers a challenge's targets as they are, in a run's directory.
+    """Registers a challenge's targets as they are, and writes them in a
+    run's directory.
 
     Raises:
         challenges.ChallengeError: As ``current_targets``.
@@ -310,6 +309,7 @@ def check_targets(root: pathlib.Path, unit: seal.Unit,
     Raises:
         NeedsPerson: If a registered target is gone, changed its kind or
             its side, or changed again after its replacement.
+        PipelineError: If a run changed the file of the registration.
         challenges.ChallengeError: As ``current_targets``.
         domains.DomainError: As ``current_targets``.
     """

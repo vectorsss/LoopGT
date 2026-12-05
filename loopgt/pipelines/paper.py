@@ -617,9 +617,10 @@ def _challenge_stage(paper: _Paper) -> None:
             paper.merge(side, line, f'Merge the challenge {question}')
             sealed.append(question)
             continue
-        paper.repository.commit(
+        paper_attest.keep(
+            paper, outcome.run_ids,
             f'Keep the draft of the challenge {question}\n\nIt was not sealed '
-            'in its rounds; auto-paper leaves it on this branch.', ['.'])
+            'in its rounds; auto-paper leaves it on this branch.')
         paper.state.skipped.append(question)
         paper.leave(side,
                     f'the challenge {name}@{question} is not sealed after '

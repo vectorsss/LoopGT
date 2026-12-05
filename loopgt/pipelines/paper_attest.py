@@ -10,16 +10,19 @@ changes it, so whatever rests on the challenge, such as a verified claim
 that imports it, keeps its level in every stage's tree.
 
 A calibration that stops for a person (``attest.NeedsPerson``), fails, or
-is not recorded in its rounds is committed on its branch as it is, and the
+is not recorded in its rounds is committed on its branch as it is, with
+the runs that its pipeline made (``pipeline.keep_own_runs``), and the
 branch stays aside, with why; the paper goes on, and the report lists the
-challenge under "Needs a person" (``paper_record``). Its question is noted
-in the paper's state, ``unattested``, and later runs leave it aside. No
-calibration is recorded with the build skipped.
+challenge under "Needs a person" (``paper_record``). The paper's record
+notes the stage's runs in every case. Its question is noted in the paper's
+state, ``unattested``, and later runs leave it aside. No calibration is
+recorded with the build skipped.
 
 The functions take the invocation of ``auto-paper`` (``paper._Paper``),
 which imports this module.
 """
 
+from collections.abc import Sequence
 from typing import Any
 
 from loopgt.core import challenges
@@ -57,11 +60,26 @@ def _calibrate(paper: Any, question: str) -> tuple[str, tuple[str, ...]]:
     except attest.NeedsPerson as stop:
         return f'it stops for a person: {stop}', stop.run_ids
     except pipeline.PipelineError as error:
-        return f'it failed: {error}', ()
+        return f'it failed: {error}', error.run_ids
     if outcome.attested:
         return '', outcome.run_ids
     return (f'it is not recorded after {outcome.rounds} round(s): '
             f'{outcome.last_objection}', outcome.run_ids)
+
+
+def keep(paper: Any, run_ids: Sequence[str], message: str) -> None:
+    """Commits the work of a stage that stays aside, as it is, with the runs
+    that its pipeline made, and no other run (``pipeline.keep_own_runs``).
+
+    Args:
+        paper: The invocation of ``auto-paper``.
+        run_ids: The runs that the stage's pipeline started.
+        message: The message of the commit.
+    """
+    pipeline.keep_own_runs(paper.root, paper.repository,
+                           f'{paths.DOMAINS_DIR}/{paper.domain}', run_ids,
+                           paper.log)
+    paper.repository.commit(message, ['.'])
 
 
 def attest_stage(paper: Any) -> None:
@@ -85,9 +103,10 @@ def attest_stage(paper: Any) -> None:
         if not why:
             paper.merge(side, line, f'Merge the calibration of {question}')
             continue
-        paper.repository.commit(
+        keep(
+            paper, run_ids,
             f'Keep the calibration of the challenge {question}\n\nIt was not '
-            'recorded; auto-paper leaves it on this branch.', ['.'])
+            'recorded; auto-paper leaves it on this branch.')
         paper.state.unattested.append(question)
         paper.leave(side,
                     f'the calibration of the sealed challenge {unit}: {why}',

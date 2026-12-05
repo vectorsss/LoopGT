@@ -187,6 +187,28 @@ class IncidentTest(fake_repo.TestCase):
         self.assertTrue(again.complete, again.stopped)
         self.assertNotIn('attest toy@worst_ratio', again.merged)
 
+    def test_a_calibration_that_fails_keeps_its_runs_in_the_record(self):
+
+        def modeler(tree, run_dir):
+            del run_dir  # Unused.
+            attest_test.write_calibration(tree, attest_test.targets())
+            # The sealed JSON file is read-only: replacing it voids the run.
+            path = tree / attest_test.JSON
+            text = path.read_text()
+            path.unlink()
+            path.write_text(text.replace('"bound"', '"bound" '))
+
+        agents = Agents(modelers=[modeler])
+        outcome = self.run_paper(agents)
+        self.assertTrue(outcome.complete, outcome.stopped)
+        state = paper_record.load_state(self.root, outcome.branch, 'toy')
+        self.assertIn('it failed', state.left[0]['why'])
+        self.assertIn('voided', state.left[0]['why'])
+        # The misreadings and the voided Modeler ran, and the paper's state
+        # notes both for the stage.
+        self.assertEqual(agents.roles, ['misreadings', 'modeler'])
+        self.assertEqual(len(state.runs['attest toy@worst_ratio']), 2)
+
     def test_without_attest_the_challenge_stays_uncalibrated(self):
         agents = Agents()
         outcome = self.run_paper(agents, attest=False)

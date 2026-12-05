@@ -23,6 +23,11 @@ pushed branch or a pull request (``delivery``).
 This module holds what they share: the context of a run, starting
 roles, the checks before and between rounds, and handing agent work
 over for delivery.
+
+A pipeline commits the runs that it made itself (``keep_own_runs``): no
+agent writes a record of runs (``AGENTS.md``), so an entry or a published
+run that neither HEAD nor the pipeline put there was written by hand or by
+an agent, and the pipeline leaves it out and says so.
 """
 
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -45,6 +50,8 @@ from loopgt.launcher import run_record
 from loopgt.launcher import runner
 from loopgt.pipelines import delivery
 from loopgt.records import questions
+from loopgt.records import run_files
+from loopgt.records import unit_runs
 
 PROVER_ROLE = 'prover'
 DEFAULT_PERMISSION = backends.AUTO
@@ -59,7 +66,16 @@ Log = Callable[[str], None]
 
 
 class PipelineError(RuntimeError):
-    """The pipeline stopped because a run failed or a check refused."""
+    """The pipeline stopped because a run failed or a check refused.
+
+    Attributes:
+        run_ids: The runs that the pipeline made before it stopped, where it
+            says them (``challenge.auto_challenge``); otherwise none.
+    """
+
+    def __init__(self, message: str = '', run_ids: Sequence[str] = ()):
+        super().__init__(message)
+        self.run_ids = tuple(run_ids)
 
 
 def log_to_stderr(message: str) -> None:
@@ -227,6 +243,57 @@ def drop_seal(root: pathlib.Path, unit_name: str) -> bool:
             if name != unit_name
         }, records))
     return True
+
+
+def keep_own_runs(root: pathlib.Path, repository: delivery.Repository,
+                  unit_dir: str, run_ids: Sequence[str], log: Log) -> None:
+    """Leaves in a unit's record of runs, before a pipeline commits it, only
+    what HEAD has and the runs of this invocation with the runs they started
+    (``unit_runs.with_descendants``), and their published files (module
+    docstring).
+
+    Every other entry is taken out of ``runs.json``, and every other
+    published run that HEAD does not hold is removed; its run stays in
+    ``runs/``, from which ``record-runs`` records a run that a person made.
+
+    Args:
+        root: Repository root.
+        repository: The work tree, whose HEAD tells what is committed.
+        unit_dir: The unit's directory, ``domains/<d>`` or
+            ``results/<id>``.
+        run_ids: The runs that this invocation started.
+        log: Receives what was left out.
+    """
+    keep = set(unit_runs.with_descendants(root, run_ids))
+    try:
+        keep |= unit_runs.ids(
+            unit_runs.parse(
+                repository.git('show',
+                               f'HEAD:{unit_dir}/{unit_runs.FILE_NAME}')))
+    except (delivery.DeliveryError, unit_runs.RunsError):
+        pass
+    left = []
+    file = unit_runs.path(root, unit_dir)
+    try:
+        entries = unit_runs.load(file)
+    except unit_runs.RunsError:
+        entries = []
+    kept = [entry for entry in entries if entry.get('run_id') in keep]
+    if len(kept) != len(entries):
+        left += [
+            str(entry.get('run_id')) for entry in entries if entry not in kept
+        ]
+        file.write_text(unit_runs.dump(kept), encoding='utf-8')
+    for run_id in run_files.published(root, unit_dir):
+        folder = f'{run_files.directory(unit_dir)}/{run_id}'
+        if run_id not in keep and not repository.git('ls-files', '--', folder):
+            shutil.rmtree(root / folder)
+            left.append(run_id)
+    if left:
+        log(f'{unit_dir}: left out of the record of runs, as neither HEAD nor '
+            f'this invocation recorded them: {", ".join(sorted(set(left)))}. '
+            'Record a run that a person made with `python -m loopgt '
+            'record-runs <unit> <run>`')
 
 
 def read_json(path: pathlib.Path) -> dict:

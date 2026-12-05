@@ -408,11 +408,24 @@ class AutoChallengeResumeTest(_ChallengeTestCase):
     def test_an_approved_unchanged_draft_is_sealed_without_a_run(self):
         fake_repo.write_challenge(self.root)
         fake_repo.review(self.root, _UNIT)
+        # HEAD publishes the review run, as a pipeline commits it.
+        fake_repo.init_git(self.root)
         agents = ScriptedAgents([])
         outcome = self._auto_challenge(agents)
         self.assertTrue(outcome.sealed)
         self.assertEqual(outcome.resumed_from, 'seal')
         self.assertEqual(agents.roles, [])
+
+    def test_an_approving_review_that_head_does_not_publish_is_redone(self):
+        fake_repo.write_challenge(self.root)
+        fake_repo.write_misreadings(self.root)
+        run_id = fake_repo.review(self.root, _UNIT).run_id
+        agents = ScriptedAgents(['APPROVE'])
+        outcome = self._auto_challenge(agents)
+        self.assertTrue(outcome.sealed)
+        self.assertEqual(outcome.resumed_from, 'prove')
+        self.assertEqual(agents.roles, ['setup_reviewer'])
+        self.assertNotEqual(outcome.entry['review']['run_id'], run_id)
 
     def test_an_unanswered_review_goes_to_the_modeler_first(self):
         fake_repo.write_challenge(self.root)
