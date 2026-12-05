@@ -84,7 +84,11 @@ Lean, such as the challenge's JSON file of a solution. A sealed unit is
     that the seal does not record;
 *   a unit it imports is no longer sealed or frozen;
 *   for a solution, a calibration record that it relied on (`relies_on`)
-    no longer counts.
+    no longer counts, and no record that counts attests the same bytes in
+    its place, as one does after its challenge is sealed again on the same
+    files. Whether a record counts is read with the runs that the
+    repository publishes, `<unit>/runs/<run id>/run.json`, never with a
+    machine's `runs/`, so that every machine and CI judge alike.
 
 A stale unit keeps its level, but counts as `draft` for every result that
 rests on it, and a stale challenge is not calibrated. The ledger refuses
@@ -107,7 +111,8 @@ do one of:
 `unseal` and `revoke` print the seals they leave stale and these two
 choices. A unit sealed again with exactly the files it had leaves nothing
 stale. To change a unit that is on `main`, open your own pull request from
-`main`; `redeliver` refuses a rebase after which a sealed claim is stale.
+`main`; `redeliver` undoes a rebase after which a sealed claim is stale
+that was not stale before it.
 
 ## What the level changes
 
@@ -228,6 +233,13 @@ that was attested, and records again one that its earlier seal recorded.
 Sealed with the build skipped, a challenge has no record and is not
 calibrated.
 
+`seal` reads the review run on the machine that made it, in `runs/`. The
+command then records the run and publishes its files in the unit's
+directory, `<unit>/runs.json` and `<unit>/runs/<run id>/`, as the pipelines
+do; commit them with `sealed.lock`. The gate, the ledger, the index and the
+site read a run there alone: a record whose run is not published does not
+count, and the gate refuses a seal whose run it cannot read.
+
 ### What `attest` requires
 
 `attest` records the calibration of a sealed challenge after its seal,
@@ -251,9 +263,12 @@ refuses unless:
     skipped;
 4.  no other record rests on the same review run.
 
-It appends a record of origin `attest`. `revoke <key> --reason <text>`
-withdraws one, by a record of its own: the challenge is then not
-calibrated, and the solutions that relied on it are stale.
+It appends a record of origin `attest`, and the command records and
+publishes the review run in `domains/<domain>/runs.json` and
+`domains/<domain>/runs/<run id>/`, as `seal` does; commit them with
+`sealed.lock`. `revoke <key> --reason <text>` withdraws a record, by a
+record of its own: the challenge is then not calibrated, and the solutions
+that relied on it are stale.
 
 Sealing fixes the *statements* of the `nonempty` and `calibration` targets.
 Their *proofs* come afterwards, from Provers, and the audit checks them.
@@ -340,12 +355,15 @@ their level throughout.
 2.  The **Modeler** writes the material alone, `<question>/calibration.json`
     and `Calibration.lean`. After every role the pipeline checks the
     content's digests: a run that changed the content is void.
-3.  After the first check of the material, each target is registered: its
-    name, kind, side, note and Lean statement.
+3.  After the first check of the material that passes, each target is
+    registered: its name, kind, side, note and Lean statement, in
+    `targets.json` in the directory of the run after which it was made.
 4.  A **Prover** reports on each target, `TARGET <theorem>: proved`,
     `refuted` or `open`. A target counts as refuted only with a proof of its
-    negation, `<theorem>_refuted` in `Calibration/`, that the audit proves.
-    After the Prover the pipeline puts back the content and the material.
+    negation that the audit proves: the theorem `<theorem>_refuted` of the
+    statement `<statement>_refuted`, which the pipeline writes into
+    `Calibration/Refuted.lean` for the Prover. After the Prover the
+    pipeline puts back the content and the material.
 5.  The **Setup Reviewer** reviews the calibration with the content fixed,
     in `<question>/calibration_review_agent.md`, a run of the review kind
     `calibration`; the review of the content stays as it was sealed. A
@@ -357,14 +375,20 @@ their level throughout.
     `sealed.lock` and the index.
 
 The pipeline stops for a person, and does not go round again, when a target
-is refuted, dropped or renamed, or replaced a second time (a target may be
-replaced once, by a smaller instance of the same name and kind, after the
-Prover found it open), when a misreading cannot be told apart with the
-definitions as they are, when the review says `REJECT`, and when a required
-change is of the kind `statement`, a `wording` change names a sealed file,
-or a change has no kind. Only changes of the kind `calibration` go back to
-the Modeler. What stops it may mean that the challenge itself is wrong:
-then the owner decides whether to unseal it (above, "Stale seals").
+is refuted; when one is dropped or renamed, changes its kind or side, is
+replaced a second time, or is still open after its replacement (a target
+may be replaced once, keeping its name, kind and side, after the Prover
+found it open: any change of its statement or note counts as that one
+replacement); when a misreading cannot be told apart with the definitions
+as they are, which the Modeler writes in `undistinguished.md` in its run's
+directory; when the review says `REJECT`; and when a required change is of
+another kind than `calibration` or `wording`, has no kind, or is a
+`wording` change that names a protected file. Changes of the kind
+`calibration`, and `wording` changes that name no protected file, go back
+to the Modeler. The pipeline does not resume from a review run that a
+record already rests on, and refuses `--skip-build` in this mode. What
+stops it may mean that the challenge itself is wrong: then the owner
+decides whether to unseal it (above, "Stale seals").
 
 A human raises a challenge to `human` by reviewing its files and its
 calibration and freezing its two files. A challenge is calibrated before it
@@ -672,11 +696,16 @@ once, moves them to the current form, schema 2 of `sealed.lock`:
     `relies_on`; `sealed_at`, `review` and `derived` never change, so the
     site keeps every seal's day and commit;
 *   it compares, for every seal, the files it imports with the commit that
-    its review run started from, and refuses if one differs, unless the
-    unit is named with `--accept <unit>`. What cannot be compared is listed.
+    its review run started from, if the trusted revision reaches that
+    commit, and refuses if one differs, unless the unit is named with
+    `--accept <unit>`. What cannot be compared is listed. The trusted
+    revision is `origin/main`, or the one that `--ref` names; the command
+    stops if it names no commit here, so fetch it first.
 
-`--check` computes and reports, and changes nothing; run it first, and put
-its report in the description of the pull request. Run again, the command
+It refuses, and changes nothing, unless `freeze check` passes and the
+record of the review run of every seal is published, as the gate reads
+it. `--check` computes and reports, and changes nothing; run it first, and
+put its report in the description of the pull request. Run again, the command
 changes nothing. Then `python -m loopgt status --write`, and commit
 `sealed.lock`, the challenges' files and the index together. CI accepts the
 change of a seal that records no imports only if it is exactly the

@@ -148,8 +148,8 @@ A path is protected if it is one of `.github/`, `AGENTS.md`,
 `lakefile.toml`, `lean-toolchain`, `lake-manifest.json` and
 `loopgt/__init__.py`, if an entry of `FROZEN` covers it, or if
 `sealed.lock` protects it: a file of a seal, the review that a seal names,
-or a file of a record of evidence in force, such as the calibration of a
-sealed challenge.
+or the material or the review of a record of evidence in force, such as
+the calibration of a sealed challenge.
 
 *   **Under the strict rules** a pull request may not change one at all. If
     such a change seems necessary, an agent writes it to

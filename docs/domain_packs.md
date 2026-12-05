@@ -317,14 +317,17 @@ axioms alone. Records are only appended; nothing is removed.
     `attest` (`docs/review_modes.md`, "Attesting a calibration"). The seal
     does not change, so the units that import the challenge keep their
     level.
-*   **In force.** A record counts while its challenge is sealed or frozen
-    with exactly the content it names, the files it imports are as it
-    recorded them, and no `revoke` record withdraws it. Its files are then
-    protected like sealed ones (`docs/verification.md`). A challenge is
-    *calibrated* when it is sealed or frozen, not stale, and exactly one
-    record of its calibration is in force and passes the checks of
-    `attestations.problems`; with none, or two, it is not. A change of its
-    content takes its record out of force by itself.
+*   **In force.** A record is in force while its challenge is sealed or
+    frozen with exactly the content it names, its material, the files the
+    material imports and its review file are as it recorded them, and no
+    `revoke` record withdraws it. Its material and its review file are
+    then protected like sealed ones (`docs/verification.md`). A challenge
+    is *calibrated* when it is sealed or frozen, not stale, and exactly
+    one record of its calibration is in force and passes the checks of
+    `attestations.problems`, which read the record of its review run as
+    the repository publishes it; with none, or two, it is not. A change of
+    its content, its material or its review takes its record out of force
+    by itself.
 *   **Withdrawn.** `python -m loopgt revoke <key> --reason <text>`, which
     only the owner runs, appends a `revoke` record. The challenge is then
     not calibrated, and every solution that relied on the record is stale

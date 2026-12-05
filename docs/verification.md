@@ -25,8 +25,9 @@ review rubric, the curated examples and every reviewed specification.
     session (`AGENTS.md`, rule 1) it lets the frozen files and
     `freeze lock` through, never what `sealed.lock` protects or those
     commands. It copies the core's rule of what `sealed.lock` protects, and
-    a test keeps the copy equal to it; if `sealed.lock` does not parse, it
-    protects what the committed version protects. Nothing depends on it.
+    its strict reading of the lock, and a test keeps the copy equal to
+    them; if `sealed.lock` does not parse as the core reads it, it protects
+    what the committed version protects. Nothing depends on it.
 
 ## Sealed files
 
@@ -39,7 +40,9 @@ units that it imports, and of its review; and `attestations`, records of
 evidence about one version of a unit's content, such as the calibration of
 a challenge, which are only appended (`loopgt/core/freeze.py`,
 `loopgt/core/attestations.py`). It is read strictly: a section it does not
-know, or a seal without files and digests, makes it unreadable, never
+know, a seal without files and digests, a seal or a record whose fields do
+not have their form, a path that is not relative or climbs out of the
+repository, or JSON nested deeper than any lock, makes it unreadable, never
 empty.
 
 Three kinds of files are protected exactly like frozen ones:
@@ -47,16 +50,29 @@ Three kinds of files are protected exactly like frozen ones:
 *   the files of every seal;
 *   the review file that each seal names, as it was when the unit was
     sealed;
-*   the files of every record in force: one whose unit is sealed or frozen
-    with exactly the content it names, whose imports are as it recorded
-    them, and which no `revoke` record withdraws. That is decided from the
-    recorded digests alone.
+*   the material and the review file of every record in force: one whose
+    unit is sealed or frozen with exactly the content it names, which no
+    `revoke` record withdraws, and whose material, the files its material
+    imports and its review file are as it recorded them. That is decided
+    from the recorded digests alone.
 
-`freeze check` verifies their digests, every run treats them as read-only
-and is voided if they change, and `freeze check --ref` accepts new seals and
-new records, but no change to a seal or a record that exists at the trusted
-revision, and no lower schema. A record about content that then changes
-stops being in force by itself, and its files are free again.
+Every run treats them as read-only and is voided if they change, and
+`freeze check --ref` accepts new seals and new records, but no change to a
+seal or a record that exists at the trusted revision, and no lower schema.
+`freeze check` verifies the digests of the files of every seal and of the
+review that each seal names, and those of the material and the review file
+of every record made under the current seal of its unit: not revoked, about
+exactly the content of that seal, and recorded at its time or later. It
+names the record whose file changed. A record from before its unit was
+sealed again, a revoked one and one about other content are history, which
+it does not read.
+
+A record whose content, material, imports or review file then change
+stops being in force by itself, and its files are free again. A judgment
+about a record reads the record of its review run as the repository
+publishes it, `<unit>/runs/<run id>/run.json`, never the runs of the
+machine (`loopgt/core/attestations.py`): the ledger, the index, the site,
+the levels and the gate decide alike on every machine.
 
 What differs from frozen files is not the protection but the *review
 level*: `human` for frozen specifications, `agent` for sealed ones. The
@@ -228,8 +244,11 @@ is what certifies them.
     environment: the check reads the built modules but does not replay
     their declarations in the kernel, so a module built with the kernel's
     check switched off, or code that runs during the build, could forge
-    them. In pull requests the Lean lint keeps such commands out
-    (`docs/ci.md`). Comparator closes this gap (below).
+    them. In pull requests the Lean lint keeps such commands out, and
+    whatever reads a file while it elaborates, such as `include_str`, or
+    imports a module in a form the seals do not read, which would make a
+    statement rest on bytes that no seal pins (`docs/ci.md`, "Lean lint").
+    Comparator closes this gap (below).
 
 ## CI
 

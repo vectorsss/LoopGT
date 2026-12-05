@@ -241,12 +241,16 @@ These hold for any backend, because the launcher enforces them and not the
 agent:
 
 1.  The run starts only if `freeze check` passes.
-2.  The launcher keeps hashes of the protected files (`FROZEN`,
-    `frozen.lock` and every frozen file) in its own memory.
+2.  The launcher keeps hashes of the protected files in its own memory:
+    `FROZEN`, the two locks, every frozen and every sealed file, the review
+    file of every seal, and the material and the review file of every
+    record of evidence in force (`docs/verification.md`, "Sealed files").
 3.  The protected files are read-only while the agent runs.
 4.  After the agent exits, the files are compared with those hashes. Any
     change voids the run (exit code 3), even if the agent also rewrote
-    `frozen.lock` so that `freeze check` passes.
+    `frozen.lock` so that `freeze check` passes; so does a change that
+    takes a record out of force, since its files are no longer protected
+    at the end.
 
 Read-only files are a guard against accidents, not a security boundary: a
 process running as you can change permissions back. Point 4 is what detects
@@ -447,9 +451,17 @@ The pipelines write it, without an LLM, from the run records:
 |---|---|---|
 | `auto-research` | the Researcher runs of the round, the interrupted runs they resumed, the runs they started, the refuter and the Reviewer | the round's review commit |
 | `auto-setup` | every run, after each round | the revision commit |
-| `auto-challenge` | every run, after each round, in the domain's record | the draft commit |
+| `auto-challenge` | every run, after each round, in the domain's record | the draft commit; when it attests, the commit of the calibration |
 | `calibrate` | each Prover run that committed, and the runs it started | a commit of its own after the Provers' commits |
 | `auto-research --survey` | the survey's run and the runs it started | a commit of its own after the survey's commit |
+
+What the gate, the ledger, the index, `levels` and the site say about a
+seal or a record of evidence reads the published `run.json` of its review
+run, never `runs/`: a seal whose review run is not published fails the
+gate, and a calibration whose review run is not published does not count
+(`docs/verification.md`, "Sealed files"). The commands `seal` and `attest`
+record and publish their review run themselves (below, "The owner's
+commands on seals").
 
 A run started from inside another counts once its record names a model or
 a version: one whose agent never started contributed nothing. `blind-review`
@@ -806,11 +818,11 @@ in any session: the Claude Code hook blocks them, and a run that changes
 
 | Command | Does |
 |---|---|
-| `seal <unit> --review-run <run>` | seals a unit after an approving review; for a challenge it also records the calibration that the review saw (`docs/review_modes.md`, "What `seal` requires") |
+| `seal <unit> --review-run <run>` | seals a unit after an approving review; for a challenge it also records the calibration that the review saw (`docs/review_modes.md`, "What `seal` requires"). It records and publishes the review run in the unit's directory, to commit with `sealed.lock` |
 | `unseal <unit>` | removes a seal and names the seals that are stale until it is sealed again with the same files |
-| `attest <d>@<q> --review <run>` | records the calibration of a sealed challenge from a review of the calibration alone, without changing its seal (`docs/review_modes.md`, "What `attest` requires") |
+| `attest <d>@<q> --review <run>` | records the calibration of a sealed challenge from a review of the calibration alone, without changing its seal (`docs/review_modes.md`, "What `attest` requires"), and records and publishes the review run in `domains/<d>/`, to commit with `sealed.lock` |
 | `revoke <key> --reason <text>` | withdraws a record of evidence by a record of its own, and names the solutions it leaves stale |
-| `migrate-seals [--check] [--accept <unit>]` | once: moves the seals to schema 2 (`docs/review_modes.md`, "Migrating the seals") |
+| `migrate-seals [--check] [--accept <unit>] [--ref <revision>]` | once: moves the seals to schema 2, comparing what they import with the history that `origin/main`, or the revision `--ref` names, reaches; fetch it first (`docs/review_modes.md`, "Migrating the seals") |
 
 A command that leaves seals stale prints them and what to do in the same
 change: lower each result to `candidate`, or review it and seal it again
@@ -892,7 +904,7 @@ paper keeps only its file name and digest.
 | `calibrate <d>` | `calibrate` | no calibration stage is merged yet | every target is proved, or with `--allow-open-calibration` |
 | `survey <d>` | `auto-research --survey` | the domain has no `frontier.md`; with `--survey`, also if the paper has merged no survey since its last `research` or `solve` stage | the survey has no problem |
 | `challenge <d>@<q>` | `auto-challenge` | per open question without a sealed challenge, in the order of `frontier.md`, the most important first, up to `--challenges` | it is sealed |
-| `attest <d>@<q>` | `auto-challenge`, which attests | per sealed challenge of the domain that has no calibration in force and is neither stale nor in the legacy layout, before any `solve` stage | the calibration is recorded; otherwise its branch stays aside, the report lists it under what needs a person, and the paper goes on |
+| `attest <d>@<q>` | `auto-challenge`, which attests | per sealed challenge of the domain that has no calibration in force and is neither stale nor in the legacy layout, before any `solve` stage, unless `--no-attest` | the calibration is recorded; otherwise its branch stays aside, the report lists it under what needs a person, and the paper goes on |
 | `solve <d>:<claim>` | the scheduler of `loopgt/pipelines/solve.py` (below, "Solvers in parallel") | with `--auto-solve`, per sealed, calibrated challenge | the best verified solution of each direction; nothing if the sides cross |
 | `seal <d>:<claim>` | `seal-solutions`, for that solution alone | right after each merged solution | it holds |
 | `research <d>:<claim>` | `auto-research`, one candidate at a time, round by round | up to `--candidates` (default 1) | `APPROVE` graded `SUBSTANTIVE` or `INCREMENTAL` |
@@ -1338,7 +1350,9 @@ frozen files and audits the domains the branch changes, and pushes with
 `--force-with-lease` against the commit it fetched. It stops before the
 push on a rebase conflict (aborted, so the branch is unchanged), on a
 statement mismatch, a forbidden axiom or a failed build, and on a claim of
-the branch that is not proved. After a conflict, rebase by hand
+the branch that is not proved, and it undoes a rebase after which a sealed
+claim is stale that was not before (`docs/review_modes.md`, "Stale
+seals"). After a conflict, rebase by hand
 (`git rebase origin/main`, resolve, `git rebase --continue`) and run it
 again: a branch that contains `main` is taken as it is. With `--bot` the
 rebase, the push and the pull request lookup run as the bot, whose
@@ -1350,9 +1364,11 @@ The branch of a paper (above, "A whole paper") is rebased with its merge
 commits, `git rebase --rebase-merges`, which name its stages, and always
 as you. Its stages change `sealed.lock`, the index and `lean/LoopGT.lean`,
 and so may `main`: a conflict in one of those three is resolved here,
-`sealed.lock` by its units (a unit that both sides change differently stays
-a conflict), the index by regenerating it, and `lean/LoopGT.lean` by
-keeping the imports of both sides. Any other conflict stops as above.
+`sealed.lock` by its units and its records, in the higher schema of the
+two sides (a unit or a record that both sides change differently, or two
+records of one unit and kind in force, stays a conflict), the index by
+regenerating it, and `lean/LoopGT.lean` by keeping the imports of both
+sides. Any other conflict stops as above.
 Redeliver a paper between its stages: one with a stage in progress, whose
 own branch starts at the paper's commit before the rebase, is refused. The
 commit it pushes is recorded in `runs/paper/<branch>.json`, so that
@@ -1395,5 +1411,7 @@ account, container or VM helps (tier 3).
 ## Claude Code extras
 
 `bash agents/claude-code/install.sh` installs subagents (thin wrappers
-around `agents/roles/`) and a hook that blocks edits to frozen files before
-they happen. Both are optional conveniences on top of the guarantees above.
+around `agents/roles/`) and a hook that blocks edits to frozen files and to
+what `sealed.lock` protects before they happen, and the owner's commands
+on seals (`docs/verification.md`). Both are optional conveniences on top of
+the guarantees above.

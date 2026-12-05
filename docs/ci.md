@@ -255,8 +255,11 @@ else:
     owner's own pull request without stages.
 *   Protection. A pipeline's stage changes no file that is protected at
     its base, but `sealed.lock` and the index by the appends above, and
-    the files that are protected at its end and were not at its base are
-    exactly the files of the unit it names or of the record it appends.
+    every file that is protected at its end and was not at its base is a
+    file of the unit it names or of the review of its seal, or the
+    material or the review file of the record it appends, or of a record
+    about that unit that is in force again: a seal of the content that a
+    valid record is about appends no second record.
 
 A `manual` stage has no shape and no stage's rules check it: it is how the
 owner brings in a change of their own, on a branch merged like any stage.
@@ -389,9 +392,9 @@ A path is protected if it is
     that runs when this check is imported;
 *   covered by an entry of `FROZEN`; or
 *   protected by `sealed.lock`: a file of a seal, the review file that a
-    seal names, or a file of a record of evidence in force
-    (`docs/verification.md`, "Sealed files"). A `sealed.lock` that does
-    not parse fails the gate, rather than protecting nothing.
+    seal names, or the material or the review file of a record of evidence
+    in force (`docs/verification.md`, "Sealed files"). A `sealed.lock` that
+    does not parse fails the gate, rather than protecting nothing.
 
 Two layers protect them.
 
@@ -414,8 +417,11 @@ Two layers protect them.
     Until then the gate protects a new fixed path, and `CODEOWNERS` does
     not name it yet (`protected.NOT_YET_OWNED`). What `sealed.lock`
     protects has no line of its own. Such a file cannot change unless
-    `sealed.lock` changes too, otherwise `freeze check` fails, and
-    `sealed.lock` has a line.
+    `sealed.lock` changes too, which has a line, otherwise `freeze check`
+    fails; the one exception is a file of a record made before its unit
+    was sealed again, which `freeze check` leaves to history
+    (`docs/verification.md`, "Sealed files"). The gate lists a change to
+    any of them all the same, since it reads what the base protects.
 
 Under the owner's rules a pull request may change protected paths. The gate
 then lists the paths, and the second ruleset holds the merge until a code
@@ -509,7 +515,29 @@ the strict rules it fails a file that holds:
 It reads the text as it is, comments and strings included, because Lean's
 comments nest and its strings have escapes: removing them could hide code
 from the check. A comment that names a banned word has to be reworded.
-Under the owner's rules the findings are only reported, but for a
+
+A seal pins the bytes that a unit's Lean files rest on, the files of the
+modules that their headers import (`docs/review_modes.md`, "Stale seals").
+So the lint also refuses, under any rules, in every stage and in a pull
+request without stages, what would make a file rest on other bytes:
+
+*   a term or a tactic that reads a file while it elaborates:
+    `include_str`, which puts a file's text into a term, and `bv_check`,
+    `bv_decide` and `bv_decide?`, which read a proof from a file, or run a
+    solver that writes one. Lean has no `include_bytes`; the commands that
+    start with `#` and those that run code are banned already;
+*   an option that switches on a linter of Mathlib that reads files:
+    `linter.minImports`, `linter.directoryDependency`,
+    `linter.style.header` and `linter.docPrime`, with their sub-options;
+*   an import that the seals do not read (`loopgt/core/lean_imports.py`):
+    in the header, a module named otherwise than in the plain form, ASCII
+    components between dots followed by a space, a comment or the end, such
+    as one in `«»` or with a letter beyond ASCII; anywhere else in the
+    text, comments included, an `import` of a module of LoopGT, or of a
+    name that is not plain and may be one. The seals read imports with the
+    same reader, and count the unit of such a file as a draft.
+
+Under the owner's rules the other findings are only reported, but for a
 challenge's calibration, `Challenges/<Question>/Calibration.lean` and the
 files in `Challenges/<Question>/Calibration/`: agents wrote them and a
 record of evidence rests on them, so they fail under any rules, in every
@@ -551,10 +579,16 @@ claim's statement file `Claims/<Id>.lean` or a file in its folder
     `imports`, equal to what the unit rests on in the pull request's tree;
     the published `run.json` of its review run, which must exist, with the
     review kind, the reviewed files, the reviewed imports and the review's
-    digest that the seal needs; and for a solution, the records under
-    `relies_on`, which must count. Every record of evidence that the pull
-    request appends passes `attestations.problems`, with the published run
-    files of the tree.
+    digest that the seal needs; and for a solution, `relies_on`, exactly
+    the keys of the effective calibrations of its challenge and of the
+    conjecture it assumes. The seal of a solution that the pull request
+    touches and does not change still counts while each record of its
+    `relies_on` is effective, or the effective record of the same unit and
+    kind attests the same bytes, as after its challenge is sealed again on
+    the same files (`attestations.effective_for`). Every record of
+    evidence that the pull request appends passes `attestations.problems`.
+    The gate reads every record of a run as the tree publishes it, never a
+    machine's `runs/`.
 
 While seals made before the records of evidence exist, a changed seal
 whose base version records no `imports` passes only if it is exactly what
@@ -658,9 +692,9 @@ and no other result skips the review rules above and follows these
     and the model that its contributor names. Its status is `candidate`.
 3.  Its challenge, in the same domain, is sealed or frozen, not stale,
     and calibrated (`docs/domain_packs.md`, "Calibration of a challenge"):
-    a record of its calibration is in force and valid
-    (`seal.uncalibrated`). The audit gate also requires the theorems of
-    that calibration to be `proved`.
+    a record of its calibration is in force and valid, read with the runs
+    that the tree publishes (`seal.uncalibrated`). The audit gate also
+    requires the theorems of that calibration to be `proved`.
 4.  It beats every solution of the same challenge and side on the base that
     is not rejected: a larger lower bound, a smaller upper bound. A
     conjecture is settled once.

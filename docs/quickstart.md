@@ -55,8 +55,8 @@ python -m loopgt audit demo_nfg
 *   `freeze check` prints `frozen files OK`. The verifier, the review
     rubric and every reviewed specification are hash-locked in
     `frozen.lock` or `sealed.lock`, and so are the reviews of the seals and
-    the calibrations recorded beside them. The audit refuses to run when
-    one of them has changed.
+    the calibrations recorded since each seal was made. The audit refuses
+    to run when one of them has changed.
 *   `levels` prints the review level of every domain, claim and challenge:
     `draft` means that nobody has reviewed it yet, `agent` that it was
     sealed after an agent review, `human` that a human reviewed it. The

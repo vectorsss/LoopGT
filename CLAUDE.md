@@ -14,8 +14,9 @@ What is specific to Claude Code:
     `agents/roles/`.
 *   **Hook.** The same script installs a PreToolUse hook that blocks,
     up front, writes to frozen files and to what `sealed.lock` protects:
-    the sealed files, the review file of each seal and the files of every
-    record in force, such as an attested calibration. It also blocks
+    the sealed files, the review file of each seal, and the material and
+    the review file of every record in force, such as an attested
+    calibration. It also blocks
     `freeze lock` and the owner's commands on seals: `seal`, `unseal`,
     `attest`, `revoke` and `migrate-seals`. It reads a Bash command's
     words, so reading or naming a protected file passes. If `sealed.lock`

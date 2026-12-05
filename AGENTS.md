@@ -40,8 +40,9 @@ See `docs/agents.md` for backends, models and endpoints.
 
 1.  Frozen files (listed in `FROZEN`) and the files that `sealed.lock`
     protects are read-only: the sealed files, the review file that each
-    seal names, and the files of every record of evidence in force, such
-    as the attested calibration of a challenge (`docs/verification.md`).
+    seal names, and the material and the review file of every record of
+    evidence in force, such as the attested calibration of a challenge
+    (`docs/verification.md`).
     Do not edit them, do not change their permissions, and never run
     `freeze lock`, `seal`, `unseal`, `attest`, `revoke` or `migrate-seals`:
     they are the owner's, and the pipelines seal and attest by themselves.
