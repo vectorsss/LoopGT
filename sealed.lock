@@ -223,6 +223,71 @@
       },
       "sealed_at": "2026-12-05T03:41:49+00:00"
     },
+    "pollution_shapley@irrational_behavior_proof": {
+      "calibration": {
+        "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.cooperativeStock": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.costDirection": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.discounting": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.nashNotGuaranteed": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.nashNotShapley": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.theIDP": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.weakInequality": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.wholeFamily": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.witness": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ]
+      },
+      "domain": "pollution_shapley",
+      "files": {
+        "domains/pollution_shapley/challenges/irrational_behavior_proof.json": "aa263336200733640fda14e6a97c8a7278923f841aff1c45445015fa237369d6",
+        "lean/LoopGT/Domains/PollutionShapley/Challenges/IrrationalBehaviorProof.lean": "aff8a73be9a2c4ea4eb88c5bc89b3473e08062b421553d6a380053a036573da8",
+        "lean/LoopGT/Domains/PollutionShapley/Challenges/IrrationalBehaviorProof/Calibration.lean": "d2ede7b2131946c9bf20a1f58b17cde65ad853cc9283a927a677cb5e9e29a9f1"
+      },
+      "kind": "challenge",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/pollution_shapley/challenges/irrational_behavior_proof_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261205T114628Z-setup_reviewer-claude-code-dcc1",
+        "sha256": "321b0661e7a5592f92190f6af74a1c4c984d7881f29db0b74bf9853809cfa4b0"
+      },
+      "sealed_at": "2026-12-05T11:51:20+00:00"
+    },
     "pollution_shapley@minimax_characteristic_function": {
       "calibration": {
         "LoopGT.PollutionShapley.Challenges.MinimaxCharacteristicFunction.Calibration.costDirection": [
