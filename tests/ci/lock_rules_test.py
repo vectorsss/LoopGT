@@ -338,6 +338,34 @@ class KeptTest(_RulesCase):
             [])
 
 
+class ReadingTest(unittest.TestCase):
+    """The gate reads a lock as the core reads it, with its functions."""
+
+    def test_a_review_that_names_no_path_from_the_root_is_unreadable(self):
+        for file in ('/abs/review.md', 'a//b.md',
+                     'domains/toy/../../etc/passwd', 'a\\b.md', 5, None):
+            text = json.dumps({
+                'units': {
+                    'toy': {
+                        'files': {
+                            'x': 'a' * 64
+                        },
+                        'review': {
+                            'file': file,
+                            'sha256': 'b' * 64
+                        }
+                    }
+                }
+            })
+            with self.subTest(file=file):
+                with self.assertRaisesRegex(lock_rules.LockError,
+                                            'names no file and digest'):
+                    lock_rules.parse(text)
+                with self.assertRaisesRegex(ValueError,
+                                            'names no file and digest'):
+                    freeze.reviews(freeze.parse_lock(text))
+
+
 class WithdrawalTest(_RulesCase):
     """A record in force stays in force, unless the owner revokes it."""
 

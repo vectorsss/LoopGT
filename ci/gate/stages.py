@@ -88,6 +88,7 @@ from loopgt.core import freeze
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.core import solutions
+from ci.gate import locks
 from ci.gate import maintainers
 from ci import git
 
@@ -401,11 +402,14 @@ def _sharers(root: pathlib.Path, segment: Segment,
     return sorted(found)
 
 
-def _sealed(root: pathlib.Path, revision: str) -> dict[str, object]:
-    """Returns the entries of ``sealed.lock`` at a revision, by unit."""
-    lock = _json(root, revision, freeze.SEAL_NAME)
-    units = lock.get('units') if isinstance(lock, dict) else None
-    return units if isinstance(units, dict) else {}
+def _sealed(root: pathlib.Path, revision: str) -> dict[str, dict]:
+    """Returns the entries of ``sealed.lock`` at a revision, by unit, read
+    as the core reads them (``locks.lock_at``).
+
+    Raises:
+        locks.LockError: If the lock does not read there.
+    """
+    return locks.lock_at(root, revision).units
 
 
 def _register(root: pathlib.Path, revision: str,
@@ -637,8 +641,11 @@ def _seal_paths(units: tuple[str, ...]) -> Callable[[str], bool]:
 
 def _seal_problems(root: pathlib.Path, segment: Segment) -> list[str]:
     """Checks which seals a pipeline's stage adds, and that it changes none."""
-    before = _sealed(root, segment.base)
-    after = _sealed(root, segment.head)
+    try:
+        before = _sealed(root, segment.base)
+        after = _sealed(root, segment.head)
+    except locks.LockError as error:
+        return [f'{segment.label}: {error}']
     problems = [
         f'{segment.label} changes or removes the seal of {name}: a stage '
         'only adds seals'

@@ -2,9 +2,9 @@
 
 ``sealed.lock`` holds the seals of units and the records of evidence about
 them (``loopgt.core.freeze``, ``loopgt.core.attestations``). The gate reads
-it at a revision with the core's strict parse, and checks the review that
-each seal names as ``freeze`` does: a lock that does not read is a problem,
-never an empty lock (``lock_at``).
+it at a revision with the core's strict parse, and the review that each
+seal names with the core's reader of them: a lock that does not read is a
+problem, never an empty lock (``locks``).
 
 Each segment of a pull request (``stages``) is held to these rules, which
 the check of protected files applies (``protected``):
@@ -62,6 +62,7 @@ import pathlib
 
 from loopgt.core import attestations
 from loopgt.core import freeze
+from ci.gate import locks
 from ci.gate import stages
 from ci import git
 
@@ -69,9 +70,13 @@ from ci import git
 # what the core protects is a function of a tree's files alone.
 _SNAPSHOTS: dict[str, 'Snapshot'] = {}
 
-
-class LockError(ValueError):
-    """``sealed.lock`` cannot be read at a revision."""
+# The lock at a revision, as the core reads it (``locks``), named here for
+# the callers of this module.
+LockError = locks.LockError
+review_files = locks.review_files
+parse = locks.parse
+lock_at = locks.lock_at
+sealed_files = locks.sealed_files
 
 
 @dataclasses.dataclass(frozen=True)
@@ -88,79 +93,6 @@ class Snapshot:
     protected: frozenset[str]
     in_force: frozenset[str]
     attested: frozenset[str]
-
-
-def review_files(lock: freeze.Lock) -> dict[str, str]:
-    """Returns the review file of every seal that names one, with its digest.
-
-    Raises:
-        LockError: If a seal's review names no file and digest, which
-            ``freeze.check`` reports too.
-    """
-    files = {}
-    for name, entry in sorted(lock.units.items()):
-        if 'review' not in entry:
-            continue
-        review = entry['review']
-        if not isinstance(review, dict) or not isinstance(
-                review.get('file'), str) or not freeze.is_digest(
-                    review.get('sha256')):
-            raise LockError(f'{freeze.SEAL_NAME} is unreadable: the review of '
-                            f'{name} names no file and digest')
-        files[review['file']] = review['sha256']
-    return files
-
-
-def parse(text: str | bytes, where: str = '') -> freeze.Lock:
-    """Reads the content of a ``sealed.lock``.
-
-    Args:
-        text: The content.
-        where: Where it was read, for a message, such as ``at abc123``.
-
-    Returns:
-        The lock.
-
-    Raises:
-        LockError: If ``freeze.parse_lock`` refuses it, or a seal's review
-            names no file and digest.
-    """
-    try:
-        found = freeze.parse_lock(text)
-        review_files(found)
-    except ValueError as error:
-        raise LockError(f'{error}{f" ({where})" if where else ""}') from error
-    return found
-
-
-def lock_at(root: pathlib.Path, revision: str) -> freeze.Lock:
-    """Reads ``sealed.lock`` at a revision.
-
-    Args:
-        root: Any directory inside the repository.
-        revision: The revision.
-
-    Returns:
-        The lock; schema 1 with nothing in it if the revision has none.
-
-    Raises:
-        LockError: If it is not a regular file or does not read (``parse``).
-    """
-    mode = git.mode(root, revision, freeze.SEAL_NAME)
-    if mode is None:
-        return freeze.Lock(1, {}, {})
-    where = f'at {revision[:12]}'
-    if mode not in git.REGULAR:
-        raise LockError(f'{freeze.SEAL_NAME} is not a regular file {where} '
-                        f'(git mode {mode})')
-    return parse(git.show(root, revision, freeze.SEAL_NAME) or b'', where)
-
-
-def sealed_files(lock: freeze.Lock) -> set[str]:
-    """Returns the content of every seal and the review file of every seal
-    that names one: what a lock protects by itself, without the records."""
-    return {name for entry in lock.units.values() for name in entry['files']
-           } | set(review_files(lock))
 
 
 def appended(before: freeze.Lock, after: freeze.Lock) -> dict[str, dict]:

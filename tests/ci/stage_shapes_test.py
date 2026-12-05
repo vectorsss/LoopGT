@@ -730,14 +730,17 @@ class SealTest(stage_fixture.BranchTestCase):
                 self.git('reset', '-q', '--hard', 'HEAD^')
 
     def test_a_lock_that_cannot_be_read_seals_nothing(self):
+        # Read as the core reads it: never as an empty lock.
         self.commit({'sealed.lock': stage_fixture.lock(toy='1')},
                     'A sealed Setup.')
-        for lock in ('{"units": []}\n', 'not JSON\n', '[]\n', '5\n'):
+        for lock in ('{"units": []}\n', 'not JSON\n', '[]\n', '5\n',
+                     '{"units": {"toy": {"files": {"x": "1"}}}}\n'):
             with self.subTest(lock=lock):
                 self.stage('seal toy:one', {'sealed.lock': lock})
                 plan = self.plan()
-                self.assert_problem(plan, 'changes or removes the seal of toy')
-                self.assert_problem(plan, 'seals no unit')
+                self.assert_problem(
+                    plan, 'the stage "seal toy:one": sealed.lock is unreadable')
+                self.assertEqual(self.problems(' seals '), [])
                 self.git('reset', '-q', '--hard', 'HEAD^')
 
     def test_the_seals_and_the_register_are_those_before_the_stage(self):
@@ -760,7 +763,7 @@ class SealTest(stage_fixture.BranchTestCase):
 
     def test_a_link_whose_target_reads_as_a_lock_seals_nothing(self):
         # Git stores the target of a link as its text, and here that text
-        # is a lock with one more seal.
+        # is a lock with one more seal: it is no lock, whatever it reads.
         self.commit({'sealed.lock': stage_fixture.lock(toy='1')},
                     'A sealed Setup.')
         self.git('switch', '-q', '-c', 'side')
@@ -773,13 +776,13 @@ class SealTest(stage_fixture.BranchTestCase):
         self.git('merge', '-q', '--no-ff', 'side', '-m',
                  f'Merge.\n\n{stages.TRAILER}: seal toy:one')
         plan = self.plan()
-        self.assert_problem(plan, 'changes or removes the seal of toy')
-        self.assert_problem(plan, 'seals no unit')
+        self.assert_problem(plan, 'sealed.lock is not a regular file')
+        self.assertEqual(self.problems(' seals '), [])
 
     def test_a_link_at_the_lock_hides_no_seal(self):
-        # Git stores the target of a link, which is no lock: the stage then
-        # seals nothing that this check can see, and the check of protected
-        # files refuses the link.
+        # Git stores the target of a link, which is no lock: the stage's
+        # seals cannot be read, and the check of protected files refuses
+        # the link.
         self.commit({'sealed.lock': stage_fixture.lock(toy='1')},
                     'A sealed Setup.')
         self.git('switch', '-q', '-c', 'side')
@@ -790,7 +793,7 @@ class SealTest(stage_fixture.BranchTestCase):
         self.git('merge', '-q', '--no-ff', 'side', '-m',
                  f'Merge.\n\n{stages.TRAILER}: seal toy:one')
         plan = self.plan()
-        self.assert_problem(plan, 'changes or removes the seal of toy')
+        self.assert_problem(plan, 'sealed.lock is not a regular file')
         segment = plan.segments[-1]
         self.assertEqual(protected.lock_problems(self.root, segment.head),
                          ['sealed.lock (git mode 120000)'])

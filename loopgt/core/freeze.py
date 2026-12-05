@@ -488,8 +488,9 @@ def sealed_files(root: pathlib.Path) -> dict[str, str]:
     return _sealed(read_lock(root))
 
 
-def _reviews(found: Lock) -> dict[str, str]:
-    """The review file of every entry that names one, with its digest."""
+def reviews(found: Lock) -> dict[str, str]:
+    """Returns the review file of every entry that names one, with its
+    digest; raises ``ValueError`` if a review names no file and digest."""
     files = {}
     for name, entry in sorted(found.units.items()):
         if 'review' not in entry:
@@ -514,7 +515,7 @@ def review_files(root: pathlib.Path) -> dict[str, str]:
         ValueError: If ``sealed.lock`` is not a valid seal file, or a review
             names no file or no digest.
     """
-    return _reviews(read_lock(root))
+    return reviews(read_lock(root))
 
 
 def _review_paths(found: Lock) -> set[str]:
@@ -797,15 +798,15 @@ def check(root: pathlib.Path) -> list[str]:
     problems = _check_frozen(root)
     try:
         found = read_lock(root)
-        reviews = _reviews(found)
+        reviewed = reviews(found)
     except ValueError as error:
         return problems + [str(error)]
     sealed = _sealed(found)
     return (problems + _check_files(root, sealed, 'sealed') +
-            _check_files(root, reviews, 'review') +
+            _check_files(root, reviewed, 'review') +
             _check_attested(root, found, {
                 **sealed,
-                **reviews
+                **reviewed
             }))
 
 

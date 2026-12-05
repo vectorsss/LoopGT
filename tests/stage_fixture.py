@@ -5,6 +5,7 @@ For the tests of how the gate reads the pull request of a paper
 paper's branch as the owner would merge them.
 """
 
+import hashlib
 import json
 
 from ci.gate import maintainers
@@ -28,19 +29,20 @@ def rules(branch: str = BRANCH, author: str = 'owner') -> maintainers.Rules:
 
 
 def lock(**units: str) -> str:
-    """Returns a ``sealed.lock`` whose units hold one made-up hash each.
+    """Returns a ``sealed.lock`` whose units hold one file each, with the
+    digest of a word, as the core's strict parse reads it.
 
     Args:
-        **units: The hash of each unit, by its name with ``__`` for ``:``
+        **units: The word of each unit, by its name with ``__`` for ``:``
             and ``_at_`` for ``@``.
     """
     return json.dumps({
         'units': {
             name.replace('__', ':').replace('_at_', '@'): {
                 'files': {
-                    'x': digest
+                    'x': hashlib.sha256(word.encode()).hexdigest()
                 }
-            } for name, digest in units.items()
+            } for name, word in units.items()
         }
     }) + '\n'
 

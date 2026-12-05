@@ -13,8 +13,8 @@ A path is protected if it is
   the revision, and only for a path that a record names
   (``lock_rules.snapshot``).
 
-``sealed.lock`` is read with the core's strict parse (``lock_rules``). One
-that does not read protects nothing less: the check fails.
+``sealed.lock`` is read with the core's strict parse (``locks``). One that
+does not read protects nothing less: the check fails.
 
 Two mechanisms use this module (``docs/ci.md``):
 
