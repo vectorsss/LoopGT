@@ -5,7 +5,7 @@
   "result_class": "property",
   "claim": "In every valid game of the Petrosjan-Zaccour (2003) model, the Shapley value built on the von Neumann-Morgenstern characteristic function equals the one built on the constant feedback Nash equilibrium plus the constant pi/(2 rho (rho+delta)) (sum_j m_j - n m_i), m_j = min(ebar_j, pi/(gamma(rho+delta))); the IDPs differ by rho times it, and the two Shapley values agree iff every ebar_i >= pi/(gamma(rho+delta)) or all ebar_i are equal.",
   "trust_level": "L1",
-  "status": "candidate",
+  "status": "verified",
   "lean_theorem": "LoopGT.PollutionShapley.MinimaxShapleyShift.minimaxShapleyShift",
   "certificates": [],
   "review_verdict": "APPROVE",
