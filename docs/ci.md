@@ -611,7 +611,10 @@ claim's statement file `Claims/<Id>.lean` or a file in its folder
     review kind, the reviewed files, the reviewed imports and the review's
     digest that the seal needs; and for a solution, `relies_on`, exactly
     the keys of the effective calibrations of its challenge and of the
-    conjecture it assumes. The seal of a solution that the pull request
+    conjecture it assumes. Such a seal records no audit of a calibration
+    inside its entry and seals no challenge whose JSON file lists its
+    calibration: that layout stays only in a seal made before the records
+    of evidence, until its migration (below). The seal of a solution that the pull request
     touches and does not change still counts while each record of its
     `relies_on` is effective, or the effective record of the same unit and
     kind attests the same bytes, as after its challenge is sealed again on

@@ -869,7 +869,19 @@ verdict = attestations.verdict
 def _legacy_uncalibrated(root: pathlib.Path, unit: Unit,
                          found: str) -> str | None:
     """The rule for a challenge in the legacy layout: its JSON file lists
-    its calibration, and its seal records the audit. Transitional."""
+    its calibration, and its seal records the audit. It holds for a seal
+    made before the records of evidence, which records no imports, and for
+    a frozen challenge that has no seal; a seal made since then never holds
+    the legacy layout (``seal``), so one that does is no calibration.
+    Transitional: removed in PR C."""
+    try:
+        entry = freeze.read_seals(root).get(unit.name) or {}
+    except ValueError as error:
+        return str(error)
+    if 'imports' in entry:
+        return (f'{unit.name}: its JSON file lists its calibration, which no '
+                'seal made since the records of evidence holds: move it to '
+                f'{challenges.calibration_json(unit.domain, unit.question)}')
     try:
         challenge = challenges.load(root, unit.domain, unit.question)
     except challenges.ChallengeError as error:
@@ -879,10 +891,6 @@ def _legacy_uncalibrated(root: pathlib.Path, unit: Unit,
         return problems[0]
     if found == HUMAN:
         return None
-    try:
-        entry = freeze.read_seals(root).get(unit.name) or {}
-    except ValueError as error:
-        return str(error)
     recorded = entry.get('calibration')
     if not isinstance(recorded, dict) or set(recorded) != {
             target.theorem for target in challenge.calibration
@@ -919,7 +927,8 @@ def uncalibrated(root: pathlib.Path, unit_name: str) -> str | None:
     before it is frozen, and frozen without being unsealed. A challenge in
     the legacy layout is calibrated, until it is migrated, if its JSON file
     lists a calibration of every kind it needs and, if it is sealed, its
-    seal records the audit of every target.
+    seal records no imports and the audit of every target (transitional:
+    removed in PR C).
 
     Args:
         root: Repository root.

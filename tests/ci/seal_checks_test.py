@@ -349,6 +349,55 @@ class DerivedTest(lock_fixture.GateCase):
             f'{_UNIT} has no effective calibration to rely on')
 
 
+class LegacyForgeTest(lock_fixture.GateCase):
+    """A new seal in the legacy layout: the audit of a calibration inside
+    the entry, and no record of evidence. Only the migration of a seal made
+    before the records keeps that layout for a while."""
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_domain(self.root)
+        self._seal('toy')
+        fake_repo.write_question(self.root)
+        self._start()
+
+    def _forge(self, legacy: bool, audit: bool) -> list[str]:
+        """Writes a challenge and a seal of it by hand, as seals were made
+        before the records, but with its imports; returns the problems."""
+        fake_repo.write_challenge(self.root, legacy=legacy)
+        unit = seal.parse_unit(_UNIT)
+        entry = fake_repo.legacy_seal(self.root, _UNIT)
+        entry['imports'] = seal.imports(self.root, unit)
+        if audit:
+            targets = fake_repo.calibration_record('worst_ratio', 'bound')
+            entry['calibration'] = {target['theorem']: [] for target in targets}
+        else:
+            entry.pop('calibration', None)
+        found = self._lock()
+        self._write(
+            freeze.Lock(found.schema, {
+                **found.units, _UNIT: entry
+            }, found.attestations))
+        return self._problems()
+
+    def test_a_forged_calibration_in_the_legacy_layout_fails(self):
+        problems = self._forge(legacy=True, audit=True)
+        self._assert_problem(problems, 'it records the audit of a calibration')
+        self._assert_problem(
+            problems, 'its JSON file lists its calibration, which no seal '
+            'holds since the records of evidence')
+        # Nor does the core count it as calibrated.
+        self.assertIn('which no seal made since the records of evidence holds',
+                      seal.uncalibrated(self.root, _UNIT))
+
+    def test_each_part_of_the_legacy_layout_fails_alone(self):
+        self._assert_problem(self._forge(legacy=True, audit=False),
+                             'its JSON file lists its calibration')
+        fake_repo.git(self.root, 'reset', '-q', '--hard', self.base)
+        self._assert_problem(self._forge(legacy=False, audit=True),
+                             'it records the audit of a calibration')
+
+
 class MigrationTest(lock_fixture.GateCase):
     """Rule 5: the migration of the seals, exactly or not at all."""
 

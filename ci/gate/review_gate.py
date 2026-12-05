@@ -38,7 +38,10 @@ touched result:
     Every seal that the pull request adds or changes in ``sealed.lock``
     holds, whatever its unit (``seal``): its files are the unit's content as
     it is, and its ``imports`` what that content rests on now
-    (``seal.imports``). A seal with a review names the unit's review file,
+    (``seal.imports``). Like every seal that ``seal`` makes, it records no
+    audit of a calibration and seals no challenge whose JSON file lists its
+    calibration (transitional: removed in PR C, with that layout). A seal
+    with a review names the unit's review file,
     with its sha256 and an approving verdict, and a run of the reviewing
     role whose record the tree publishes (``run_files``): a completed review
     of the unit's content (``review_kind`` ``content``) that saw the files

@@ -519,6 +519,18 @@ class CalibrationSealTest(SealTestCase):
         self.assertIsNone(seal.uncalibrated(self.root, self._UNIT))
         self.assertEqual(freeze.check(self.root), [])
         lock = freeze.read_lock(self.root)
+        # A seal that records its imports was made since the records of
+        # evidence, and seal refuses the legacy layout: it is a forgery.
+        forged = {
+            **lock.units[self._UNIT], 'imports':
+                seal.imports(self.root, seal.parse_unit(self._UNIT))
+        }
+        freeze.write_lock(
+            self.root, freeze.Lock(2, {
+                **lock.units, self._UNIT: forged
+            }, {}))
+        self.assertIn('which no seal made since the records of evidence holds',
+                      seal.uncalibrated(self.root, self._UNIT))
         del lock.units[self._UNIT]['calibration']
         freeze.write_lock(self.root, lock)
         self.assertIn('records no audit',

@@ -5,12 +5,14 @@ module checks what the segment does to ``sealed.lock`` (``loopgt.core.freeze``)
 against its base, in a tree of the segment's last commit:
 
 *   A seal that the segment adds or changes holds (rule 4 of
-    ``review_gate``). The gate reads the record of a review run from the
-    copy that the tree publishes, ``<unit>/runs/<run id>/run.json``
-    (``run_files``, ``published_reader``), never from a machine's ``runs/``,
-    which is not committed. A new or changed seal of a solution relies on
-    exactly the effective calibrations of its challenge and of the
-    conjecture it assumes.
+    ``review_gate``), and is in the current layout: it records no audit of a
+    calibration, and the JSON file of a challenge it seals lists no
+    calibration (transitional: removed in PR C). The gate reads the record
+    of a review run from the copy that the tree publishes,
+    ``<unit>/runs/<run id>/run.json`` (``run_files``, ``published_reader``),
+    never from a machine's ``runs/``, which is not committed. A new or
+    changed seal of a solution relies on exactly the effective calibrations
+    of its challenge and of the conjecture it assumes.
 *   The seal of a result that the segment touches still records its review,
     and a seal of a solution that it keeps still rests on evidence that
     counts: each record it relies on is effective, or the effective record
@@ -19,8 +21,8 @@ against its base, in a tree of the segment's last commit:
     on the same files.
 *   A record that the segment appends is valid (``attestations.problems``).
 *   A seal that changes and records no ``imports`` at the base is migrated
-    exactly (rule 5 of ``review_gate``, ``loopgt.core.migration``), a
-    transitional rule.
+    exactly (rule 5 of ``review_gate``, ``loopgt.core.migration``).
+    Transitional: removed in PR C.
 
 What a segment may append, and what a pipeline's stage may protect, are
 ``lock_rules``'s, which the check of protected files applies.
@@ -288,6 +290,28 @@ def kept_reliance_problems(root: pathlib.Path, name: str, entry: dict,
     ]
 
 
+def _legacy_problems(root: pathlib.Path, unit: seal.Unit,
+                     entry: dict) -> list[str]:
+    """What no seal made since the records of evidence holds, and
+    ``seal.seal`` refuses: the audit of a calibration inside the seal, and
+    the seal of a challenge whose JSON file lists its calibration (rule 4).
+    Only the migration of a seal made before keeps them for a while (rule
+    5). Transitional: removed in PR C."""
+    where = f'{freeze.SEAL_NAME}: {unit.name}'
+    found = []
+    if challenges.CALIBRATION in entry:
+        found.append(f'{where}: it records the audit of a calibration, as '
+                     'seals did before the records of evidence: a calibration '
+                     'is recorded apart (attestations)')
+    if unit.kind == seal.CHALLENGE and challenges.legacy_calibration(
+            root, unit.domain, unit.question):
+        found.append(
+            f'{where}: its JSON file lists its calibration, which '
+            'no seal holds since the records of evidence: move it to '
+            f'{challenges.calibration_json(unit.domain, unit.question)}')
+    return found
+
+
 def entry_problems(root: pathlib.Path, name: str, entry: dict,
                    lock: freeze.Lock) -> list[str]:
     """Applies rule 4 of ``review_gate`` to a seal that a pull request adds
@@ -307,7 +331,8 @@ def entry_problems(root: pathlib.Path, name: str, entry: dict,
         unit = seal.parse_unit(name)
     except seal.SealError as error:
         return [f'{freeze.SEAL_NAME}: {error}']
-    problems = check_seal(root, name, entry)
+    problems = check_seal(root, name, entry) + _legacy_problems(
+        root, unit, entry)
     try:
         files = seal.hashes(root, unit)
         imports = seal.imports(root, unit)
