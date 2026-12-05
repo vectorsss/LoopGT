@@ -321,6 +321,7 @@ def _precheck(root: pathlib.Path, unit: seal.Unit) -> str:
     if missing:
         return f'Files of the challenge are missing: {", ".join(missing)}'
     if challenges.legacy_calibration(root, unit.domain, unit.question):
+        # Transitional: the legacy layout goes once the seals are migrated.
         return ('The challenge\'s JSON file lists its calibration under '
                 f'"{challenges.CALIBRATION}": move the targets, as they are, '
                 'to '

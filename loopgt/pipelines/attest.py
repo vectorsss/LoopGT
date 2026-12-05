@@ -54,6 +54,7 @@ from loopgt.core import seal
 from loopgt.launcher import run_record
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import stall
+from loopgt.records import ledger
 
 # The record of the registered targets, in a run's directory.
 TARGETS_RECORD = 'targets.json'
@@ -116,6 +117,8 @@ def problem(root: pathlib.Path, unit: seal.Unit) -> str | None:
     if seal.level(root, unit.name) == seal.HUMAN:
         return ('it is frozen, and a challenge is calibrated before it is '
                 'frozen: the owner takes it out of FROZEN first')
+    # Transitional, like the legacy layout and seals without imports: both
+    # go once the seals are migrated.
     if challenges.legacy_calibration(root, unit.domain, unit.question):
         return ('its JSON file lists its calibration: the owner migrates the '
                 'seals first (python -m loopgt migrate-seals)')
@@ -126,7 +129,7 @@ def problem(root: pathlib.Path, unit: seal.Unit) -> str | None:
     if 'imports' not in found.units.get(unit.name, {}):
         return ('its seal records no imports: the owner migrates the seals '
                 'first (python -m loopgt migrate-seals)')
-    reasons = seal.stale(root, unit.name)
+    reasons = ledger.stale(root, unit.name)
     if reasons:
         return (f'it is stale ({"; ".join(reasons)}): the owner seals it '
                 'again on what it imports now, or lowers what rests on it '

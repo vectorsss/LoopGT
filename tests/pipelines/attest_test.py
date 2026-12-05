@@ -5,6 +5,7 @@ import dataclasses
 import json
 import shutil
 import unittest
+from unittest import mock
 
 from loopgt.core import attestations
 from loopgt.core import challenges
@@ -805,6 +806,53 @@ class RulesTest(fake_repo.TestCase):
         self.assertFalse(attest.attestable(self.root, UNIT))
         self.assertTrue(
             challenges.legacy_calibration(self.root, 'toy', 'worst_ratio'))
+
+
+class ProblemParityTest(fake_repo.TestCase):
+    """``attest.problem`` copies what ``seal.attest`` requires of a sealed
+    challenge before its review: the two agree on every state."""
+
+    def _agree(self) -> bool | None:
+        """Whether the pipeline calibrates the challenge: True if both do,
+        False if neither does, None if they disagree."""
+        unit = seal.parse_unit(UNIT)
+        try:
+            # pylint: disable-next=protected-access
+            seal._attestable(self.root, unit, freeze.read_lock(self.root))
+            core = True
+        except seal.SealError:
+            core = False
+        pipeline_takes = attest.problem(self.root, unit) is None
+        return core if core == pipeline_takes else None
+
+    def test_they_agree(self):
+        write_sealed(self.root)
+        self.assertIs(self._agree(), True)
+        # Calibrated by a record in force.
+        fake_repo.calibrate(self.root, kind='bound')
+        run = fake_repo.review(self.root, UNIT, review_kind='calibration')
+        key, _ = seal.attest(self.root,
+                             UNIT,
+                             run.run_id,
+                             runner=fake_repo.lean_from_proved_file)
+        self.assertIs(self._agree(), False)
+        # Revoked: it is calibrated again.
+        with fake_repo.at('2027-01-01T00:00:00+00:00'):
+            seal.revoke(self.root, key, 'Again.')
+        self.assertIs(self._agree(), True)
+        # Stale: a file that it imports changed.
+        with mock.patch.object(seal,
+                               'stale',
+                               return_value=['x, which it imports, changed']):
+            self.assertIs(self._agree(), False)
+        self.assertIs(self._agree(), True)
+        # Frozen as well as sealed.
+        (self.root / 'FROZEN').write_text('verifier.py\n' + ''.join(
+            f'{name}\n'
+            for name in sorted(freeze.read_seals(self.root)[UNIT]['files'])))
+        freeze.lock(self.root)
+        self.assertEqual(seal.level(self.root, UNIT), seal.HUMAN)
+        self.assertIs(self._agree(), False)
 
 
 if __name__ == '__main__':

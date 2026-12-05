@@ -317,6 +317,10 @@ def merge_seals(base: str,
         schema of the two sides; None if a unit or a record changed
         differently on both sides, two records of one unit and one kind
         would be in force, or a text cannot be read (``freeze.parse_lock``).
+        A rebase changes the format of no commit: when both sides are in
+        schema 1, which has no records, the text stays in it, until the
+        seals are migrated (transitional, like schema 1 itself), and a side
+        in schema 2 makes it schema 2, which ``freeze.write_lock`` writes.
     """
     try:
         locks = [

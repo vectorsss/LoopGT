@@ -23,7 +23,8 @@ A challenge's calibration is what its effective record of evidence says
 (``attestations.effective``): the theorems that the audit proved, and the
 day it was recorded, at its seal or after it. A challenge in the legacy
 layout, whose JSON file lists its calibration and whose seal records the
-audit, shows that list until the migration of the seals moves it. A unit
+audit, shows that list until the migration of the seals moves it; that rule
+is transitional, and goes with the legacy layout. A unit
 whose seal rests on files that changed is stale (``seal.stale``): it keeps
 its level, and the site says why it is stale beside it.
 """
@@ -440,6 +441,7 @@ def _calibration(root: pathlib.Path,
     except ValueError:
         return (), ''
     if challenges.legacy_calibration(root, parsed.domain, parsed.question):
+        # Transitional: the legacy layout goes once the seals are migrated.
         entry = lock.units.get(unit) or {}
         return tuple(targets), str(entry.get('sealed_at', ''))[:10]
     counted = attestations.effective(root, lock, unit, attestations.CALIBRATION,
