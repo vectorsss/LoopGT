@@ -388,6 +388,23 @@ class SealCommandsTest(fake_repo.TestCase):
                             '--skip-build')
         self.assertTrue(lines[-1].startswith('it is not calibrated: '))
 
+    def test_attest_publishes_the_run_that_its_record_rests_on(self):
+        self._claims_on_a_challenge()
+        fake_repo.calibrate(self.root, kind='bound')
+        run = fake_repo.review(self.root,
+                               self._UNIT,
+                               review_kind='calibration',
+                               publish=False).run_id
+        lines = self._lines('attest', self._UNIT, '--review', run)
+        self.assertIn(
+            f'published review run {run} in domains/toy/runs/ and '
+            'domains/toy/runs.json: commit them with sealed.lock', lines)
+        self.assertTrue(
+            (self.root / 'domains/toy/runs' / run / 'run.json').is_file())
+        self.assertIsNone(seal.uncalibrated(self.root, self._UNIT))
+        # The record of runs and the published files have their form.
+        self.assertNotIn('domains/toy/runs', self._main('status')[1])
+
     def test_attest_records_a_calibration_beside_the_seal(self):
         self._claims_on_a_challenge()
         units = freeze.read_seals(self.root)
@@ -483,15 +500,24 @@ class SealCommandsTest(fake_repo.TestCase):
             'module\n\npublic import LoopGT.Domains.Toy.Setup\n\n'
             'def lower (c : Rat) : Prop := True\n')
         fake_repo.legacy_seal(self.root, self._UNIT)
+        fake_repo.init_git(self.root)
         before = (self.root / 'sealed.lock').read_text()
-        lines = self._lines('migrate-seals', '--check')
+        # The trusted revision is origin/main, unless the owner names one.
+        code, output = self._main('migrate-seals', '--check')
+        self.assertEqual(code, 2)
+        self.assertEqual(
+            output, 'error: origin/main names no commit here, so the history '
+            'of the seals cannot be compared with it. The owner fetches it '
+            'first (`git fetch origin`), or names another trusted revision '
+            'with --ref.\n')
+        lines = self._lines('migrate-seals', '--check', '--ref', 'HEAD')
         self.assertEqual(lines[:2],
                          ['Checked: nothing changed.', 'It would change:'])
         self.assertIn(
             f'  {self._UNIT}\t{self._LEAN}/Setup.lean\tunverifiable\tits '
             'review run names no commit', lines)
         self.assertEqual((self.root / 'sealed.lock').read_text(), before)
-        lines = self._lines('migrate-seals')
+        lines = self._lines('migrate-seals', '--ref', 'HEAD')
         self.assertEqual(lines[0], 'Changed:')
         self.assertTrue(lines[-1].startswith('Next: `python -m loopgt status '
                                              '--write`'))
@@ -500,14 +526,16 @@ class SealCommandsTest(fake_repo.TestCase):
         [record] = found.attestations.values()
         self.assertEqual(record['origin'], attestations.MIGRATE)
         self.assertEqual(
-            self._lines('migrate-seals'),
+            self._lines('migrate-seals', '--ref', 'HEAD'),
             ['Nothing to migrate: every seal records its imports.'])
 
     def test_migrate_seals_refuses_on_changed_files(self):
         fake_repo.write_domain(self.root)
         fake_repo.legacy_seal(self.root, 'toy')
+        fake_repo.init_git(self.root)
         (self.root / f'{self._LEAN}/Setup.lean').write_text('changed\n')
-        code, output = self._main('migrate-seals', '--accept', 'toy')
+        code, output = self._main('migrate-seals', '--accept', 'toy', '--ref',
+                                  'HEAD')
         self.assertEqual(code, 1)
         self.assertTrue(output.startswith('REFUSED: nothing changed.\n'))
         self.assertIn('MODIFIED (sealed)', output)

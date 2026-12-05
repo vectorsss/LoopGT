@@ -6,7 +6,10 @@ review levels, and the seals and their records.
 ``sealed.lock``. The owner runs them, or a pipeline in its own process,
 never an agent (``AGENTS.md``, rule 1). A command that leaves a seal resting
 on changed content names the seals that are stale and what to do in the
-same change (``docs/review_modes.md``, "Stale seals").
+same change (``docs/review_modes.md``, "Stale seals"). ``seal`` and
+``attest`` read the review run on this machine, then record and publish it
+in the unit's directory, as the pipelines do: the gate, the ledger and the
+site read a run there alone.
 """
 
 import argparse
@@ -236,6 +239,24 @@ def _cmd_levels(args: argparse.Namespace, root: pathlib.Path) -> int:
     return 0
 
 
+def _publish_review(root: pathlib.Path, unit: str, run_id: str) -> None:
+    """Records and publishes the review run that a seal or a record rests
+    on, in the unit's directory (``unit_runs.record_runs``), and says what to
+    commit with ``sealed.lock``."""
+    unit_dir = attestations.unit_home(unit)
+    try:
+        added = unit_runs.record_runs(root, unit_dir, [(run_id, None)])
+    except (unit_runs.RunsError, OSError) as error:
+        print(f'warning: review run {run_id} is not published in {unit_dir}: '
+              f'{error}. Publish it with `python -m loopgt record-runs`, or '
+              'no check reads it')
+        return
+    if added:
+        print(f'published review run {run_id} in {unit_dir}/runs/ and '
+              f'{unit_dir}/{unit_runs.FILE_NAME}: commit them with '
+              f'{freeze.SEAL_NAME}')
+
+
 def _cmd_seal(args: argparse.Namespace, root: pathlib.Path) -> int:
     entry = seal.seal(root,
                       args.unit,
@@ -244,6 +265,7 @@ def _cmd_seal(args: argparse.Namespace, root: pathlib.Path) -> int:
     print(json.dumps(entry, indent=2))
     print(f'sealed {args.unit} at review level "{seal.AGENT}": no human has '
           'compared it with its source')
+    _publish_review(root, args.unit, args.review_run)
     if entry['kind'] == seal.CHALLENGE:
         key = attestations.key(args.unit, attestations.CALIBRATION,
                                entry['sealed_at'])
@@ -304,6 +326,7 @@ def _cmd_unseal(args: argparse.Namespace, root: pathlib.Path) -> int:
 def _cmd_attest(args: argparse.Namespace, root: pathlib.Path) -> int:
     key, record = seal.attest(root, args.unit, args.review_run)
     print(json.dumps({key: record}, indent=2))
+    _publish_review(root, args.unit, args.review_run)
     print(f'recorded the calibration of {args.unit} as {key}. Its seal did '
           'not change, so what imports it keeps its level.')
     return 0
@@ -329,7 +352,16 @@ def _cmd_revoke(args: argparse.Namespace, root: pathlib.Path) -> int:
 
 
 def _cmd_migrate_seals(args: argparse.Namespace, root: pathlib.Path) -> int:
-    report = migration.migrate(root, args.accept, check_only=args.check)
+    if migration.resolve(root, args.ref) is None:
+        print(f'error: {args.ref} names no commit here, so the history of the '
+              'seals cannot be compared with it. The owner fetches it first '
+              '(`git fetch origin`), or names another trusted revision with '
+              '--ref.')
+        return 2
+    report = migration.migrate(root,
+                               args.accept,
+                               check_only=args.check,
+                               ref=args.ref)
     if report.problems:
         print('REFUSED: nothing changed.')
     elif args.check:
@@ -527,4 +559,9 @@ def _add_record_commands(commands) -> None:
         metavar='UNIT',
         help='a unit whose imports may differ from the commit its review '
         'started from; may be repeated')
+    migrate_parser.add_argument(
+        '--ref',
+        default='origin/main',
+        help='the trusted revision whose history the files that seals import '
+        'are compared with (default: origin/main); fetch it first')
     migrate_parser.set_defaults(run=_cmd_migrate_seals)

@@ -69,11 +69,12 @@ KEYS = ('schema', 'domain', 'branch', 'source', 'options', 'recorded', 'stages',
 # nothing of the paper.
 OPTION_KEYS = ('until', 'candidates', 'challenges', 'allow_open_calibration',
                'checkers', 'max_rounds', 'bot', 'auto_solve', 'solvers',
-               'solve_rounds', 'survey')
+               'solve_rounds', 'survey', 'attest')
 # The options that auto-paper took later, group by group in the order it took
 # them: a record from before a group has none of its keys, nor of the later
 # groups'.
-_LATER_OPTION_KEYS = (('auto_solve', 'solvers', 'solve_rounds'), ('survey',))
+_LATER_OPTION_KEYS = (('auto_solve', 'solvers', 'solve_rounds'), ('survey',),
+                      ('attest',))
 _SOURCE_KEYS = ('name', 'sha256', 'description')
 _STAGE_KEYS = ('line', 'merged', 'runs')
 _CANDIDATE_KEYS = ('run_id', 'branch', 'merged', 'no_claim', 'why', 'claims')
