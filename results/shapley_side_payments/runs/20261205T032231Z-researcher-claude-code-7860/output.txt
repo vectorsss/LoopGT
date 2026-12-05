@@ -1,0 +1,23 @@
+I made round 2 of the `shapley_side_payments` claim on `agent/pollution-shapley-research-1205-0235` and committed it as `6e00bcc`. The work tree is clean. Round 1's review gave the claim the grade `SUBSTANTIVE` with the verdict `REVISE`, and asked for three wording changes. All three are done. The theorem, its Lean statement and its proofs are unchanged.
+
+**Required changes:**
+1. **`D_n` only for `n ≥ 2`.** The claim described the shape of `D_n` for every `n`, but that description is false for `n = 1`. It is now limited to `n ≥ 2`, with the note that the side payment is 0 for one player, in four places: `claim.md`, `summary.md`, the `claim` field of `result.json`, and the module docstring of `Claims/ShapleySidePayments.lean`. In the Lean file only the docstring changed, and the file still builds.
+2. **Priority claim.** `summary.md` no longer says these are "the first statements about the Shapley allocation" of this model. It now names the earlier sealed claim `minimax_shapley_shift`, and claims as new only:
+   - the closed form of the side payments, measured against each player's own cooperative cost;
+   - the sign of the per-period payout (the IDP) when an emission bound binds.
+3. **Missing source.** `sources.json` now has a record for Wu, Tur and Ye, arXiv:2504.12059. I read only its abstract, and the record says so. `evidence.md` now describes that paper only as far as the abstract and the round-1 reading go.
+
+**Suggestions taken:**
+- The claim now cites the domain lemma `isConstantFNE_iff` for the uniqueness of the equilibrium.
+- It adds an example where the payout is negative even though every player emits: six players, payout `-215/432`. I recomputed this exactly and it matches the reviewer's value. It is marked as a computation outside the theorem (trust level L5), not a Lean result.
+- One line now says what a negative payout means: a net payment to the player at that moment, not a failure of time consistency.
+- Benchekroun and Taherkhani (2014) is discussed as a second baseline. I read only its abstract; the claim reports the reviewer's reading of the working paper as the reviewer's. The journal version stays in `unverified_sources`.
+
+**Suggestions not taken:** I did not add the six-player example as a Lean witness, and did not remove the unused `0 ≤ x` hypotheses. Either would mean reopening the statement or the proofs in a round that only asked for wording. Each change and decision is in `results/shapley_side_payments/response.md` and `notes/checkpoint_shapley_side_payments.md`.
+
+**Checks:**
+- The audit reports `shapleySidePayments` as `proved`.
+- `freeze check` passes.
+- `python -m loopgt status` reports one problem: `runs.json` has no entry for this run. That is expected, because the pipeline writes that record, not the agent.
+
+**Review level:** `draft`. Trust level: L1. As instructed for an unattended round, I started no Reviewer and wrote no review file. `auto-research` runs the round-2 review from here.

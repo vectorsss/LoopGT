@@ -1,0 +1,59 @@
+{
+  "question": "irrational_behavior_proof",
+  "kind": "conjecture",
+  "calibration": [
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.witness",
+      "statement": "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.Stmt_witness",
+      "kind": "witness"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.costDirection",
+      "statement": "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.Stmt_costDirection",
+      "kind": "distinguish",
+      "note": "misreading 1: the inequality in Yeung's direction for payoffs, F_i(S^0, 0) <= the right side, instead of >= for costs of [IK10], (26)"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.cooperativeStock",
+      "statement": "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.Stmt_cooperativeStock",
+      "kind": "distinguish",
+      "note": "misreading 2: the noncooperative cost-to-go after t evaluated at the stock under the Nash emissions instead of the cooperative stock coopStock eI t"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.discounting",
+      "statement": "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.Stmt_discounting",
+      "kind": "distinguish",
+      "note": "misreading 3: misplaced discounting, F_i(S^I(t), t) without the factor e^{-rho t}, or the integral of beta_i without e^{-rho tau}"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.weakInequality",
+      "statement": "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.Stmt_weakInequality",
+      "kind": "distinguish",
+      "note": "misreading 4: a strict inequality instead of the weak one of the question (the OCR of [IK10], (26), prints >, but at t = 0 both sides are equal, so a strict form fails in every game)"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.wholeFamily",
+      "statement": "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.Stmt_wholeFamily",
+      "kind": "distinguish",
+      "note": "misreading 5: the family narrowed to InteriorEmissions, to n = 3 or n = 2, or to equal bounds e-bar_i"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.nashNotShapley",
+      "statement": "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.Stmt_nashNotShapley",
+      "kind": "distinguish",
+      "note": "misreading 6: the Shapley value phi_i (shapley) in place of the Nash cost-to-go F_i (nashCost) on one side"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.theIDP",
+      "statement": "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.Stmt_theIDP",
+      "kind": "distinguish",
+      "note": "misreading 7: beta_i ranging over every IDP of [PZ03], Definition 1 (IsIDP), instead of the IDP (4) (idp)"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.nashNotGuaranteed",
+      "statement": "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.Stmt_nashNotGuaranteed",
+      "kind": "distinguish",
+      "note": "misreading 8: F_i read as the maximal guaranteed (max-min) cost of player i playing alone instead of its cost at the Nash equilibrium"
+    }
+  ]
+}

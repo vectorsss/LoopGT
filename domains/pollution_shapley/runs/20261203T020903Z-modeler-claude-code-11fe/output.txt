@@ -1,0 +1,28 @@
+I've drafted the challenge `pollution_shapley@minimax_characteristic_function` as a **conjecture**, not a bound, and nothing is committed. Its statement, `stmt`, is the first part of Q11: in every valid game, and in every subgame with S ≥ 0 and t ≥ 0, the cooperative game built on the von Neumann–Morgenstern characteristic function is convex for costs, v(K∪M) + v(K∩M) ≤ v(K) + v(M). The Lean file builds and the lint finds nothing.
+
+**Files written**
+- `domains/pollution_shapley/challenges/minimax_characteristic_function.json`: kind `conjecture`, no sides.
+- `lean/LoopGT/Domains/PollutionShapley/Challenges/MinimaxCharacteristicFunction.lean`, which defines:
+  - `worstCost`: the highest cost of coalition K over the admissible emissions of the players outside it, while K's members keep their own emissions.
+  - `minimaxCharFun`: the lowest such worst cost over K's emissions. This is the "minimum guaranteed cost" of [PZ03], Section 4.2, and I took the quote in the docstring from your copy of the paper.
+  - `IsConvexMinimaxGame`: the convexity inequality (18) of [PZ03] for this function.
+  - `stmt`: some valid game exists, and every valid game is convex in this sense.
+- `notes/minimax_characteristic_function_challenge.md`: the decisions below.
+
+**Checks**
+- `lake build LoopGT.Domains.PollutionShapley.Challenges.MinimaxCharacteristicFunction` succeeded.
+- The challenge loader reads kind `conjecture` with no sides, and `levels` lists it as `draft`.
+- `selftest pollution_shapley`, `status` and `freeze check` all pass.
+
+**Choices I made (open for review)**
+1. **Kind and scope.** The prompt's scaffold command suggested `--kind bound`, but convexity is a yes-or-no question and nobody has published a bound, so there is no baseline. The second part of Q11 asks how the Shapley value and the IDP compare. That calls for a description, not a yes or a no, so it is left out, and the docstring explains why.
+2. **No interior-emission condition.** `stmt` covers every valid game, because Q11 says "for the games of the Setup".
+3. **Order of min and max.** The definition takes K's best choice against the worst the outsiders can do, which is what "minimum guaranteed cost" means. It treats a single player the same way as any coalition. [PZ03] instead gives a single player its Nash cost. The empty coalition gets 0 and the grand coalition gets the same value as in [PZ03].
+4. **Outsiders not fixed at their maximum emissions.** Maximum emission should always be the outsiders' best reply here, because the coalition's cost rises with the stock. I left the definition general so that it doesn't solve part of the question in advance. The docstring says this is not proved.
+5. **Von Neumann and Morgenstern (1944)** is cited only as [PZ03] cites it, with no link, because I did not open the book.
+
+**What a human should know**
+- Assuming maximum emission is the outsiders' best reply, the new characteristic function is the [PZ03] one plus a term that cannot break convexity. So `stmt` follows from convexity of the [PZ03] game, which is open question Q8 when an emission bound binds and the calibration target `Stmt_convexGame` otherwise. A solution to Q8 would probably settle this one too.
+- The same reasoning suggests that the Shapley value is unchanged in the interior case and differs from [PZ03] only when bounds bind unevenly across players.
+- An exact-arithmetic check on 3,000 random games with 2 to 5 players and about one million coalition pairs found no counterexample to convexity. This is evidence only, not a proof.
+- The remaining decisions are whether a conjecture covering only the first part is acceptable, and whether the Shapley and IDP comparison should become a question of its own.

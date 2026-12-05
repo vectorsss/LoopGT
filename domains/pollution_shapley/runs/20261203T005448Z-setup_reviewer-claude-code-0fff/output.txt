@@ -1,0 +1,25 @@
+**Verdict: APPROVE**, with no required changes. I left all three files under review unchanged and did not seal anything.
+
+I read the Petrosjan–Zaccour (2003) paper first and noted what a faithful version must contain before opening the Setup. The PDF's text layer drops the Greek letters, so I read the formulas from page images. I then compared every definition and statement with the paper, one by one.
+
+- **Excluded degenerate cases:** `Game.Valid` rules out every case the paper's model does not have: no players, a player with no allowed emission level (`ē_i < 0`), `ρ, δ, γ, π ≤ 0`, and a negative starting pollution stock. The three-player formulas (14) and (15) carry an explicit `n = 3` condition.
+- **Formulas:** I re-derived the closed forms (6)–(8) and (10)–(15) from the Setup's own definitions, not just from the paper's equations, and they all match.
+- **Proposition 2 (the game is convex):** the statement holds for any number of players. The Lean statement compares all values at the same pollution stock and time, as equation (18) does. The paper's appendix proof instead evaluates four different stocks.
+- **Proposition 1 (the time-consistent allocation):** it holds even without the interior condition below, so stating it for every valid game is correct.
+- **Interior condition:** the paper restricts emissions to `0 ≤ e_i ≤ ē_i` but never says when its formulas stay inside that range. The Setup adds `InteriorEmissions` as a condition on the formula statements only, not as a standing assumption. I agree with that choice.
+- **No empty statements:** every statement also asserts that a valid instance meeting its condition exists, and the nonempty target really says a valid game exists.
+- **Source record:** it is correct. It matches the PDF and Crossref, and the DOI link resolves.
+
+| Check | Result |
+|---|---|
+| `selftest pollution_shapley` | passes (the unit has no checkers) |
+| `status` | ledger OK |
+| `freeze check` | frozen files OK |
+| `lake build …PollutionShapley.Statements` | builds |
+| Scratch check of the nonempty witness | proves it (`n = 1`, all rates 1, `ē = 0`, starting stock 0) |
+
+I made two optional suggestions:
+- State the Nash-equilibrium formula under the weaker condition it actually needs.
+- Add a target proving the constant-in-stock Nash equilibrium is unique.
+
+The review is in `domains/pollution_shapley/setup_review_agent.md` and ends with `VERDICT: APPROVE`. My notes on the source are in the run directory as `source_notes.md`. As the task asked, I recorded the decision in `notes/pollution_shapley_setup_review.md`.

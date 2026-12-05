@@ -1,0 +1,24 @@
+I reviewed the challenge `pollution_shapley@minimax_characteristic_function` and approved it. The review is in `domains/pollution_shapley/challenges/minimax_characteristic_function_review_agent.md` and ends with `VERDICT: APPROVE`.
+
+**The statement.** This Lean file hasn't changed since the earlier round approved it and the challenge was sealed. I checked it again in full against the paper (Petrosjan and Zaccour 2003), which I read before opening any Lean.
+- **Outsiders:** the players outside a coalition choose emissions within their allowed bounds to make the coalition's cost as high as possible, which matches the paper's "minimum guaranteed cost."
+- **Singletons:** a single player gets its guaranteed cost, not its Nash cost.
+- **Convexity:** the inequality runs in the cost direction and covers every pair of coalitions, overlapping ones included.
+- **Instances:** it applies to every valid game, including games where an emission bound binds.
+- **Not vacuous:** a `Witness` part requires that some valid game exists.
+- **No degenerate values:** the max and min it takes are always over nonempty, bounded sets, so they never fall back to Lean's default of 0.
+
+**Not covered.** The challenge states only the first half of the question (is the game convex for costs). The comparison of Shapley values and payment schedules (IDPs) is left out, and the file says so. I listed that as an open choice, not a required change, because "how do they compare" has no single yes-or-no answer to prove.
+
+**The calibration** (new this round). I checked every value it uses by hand: 15/8, 13/8, 7/8 and 3.
+- **Misreadings 1 to 5** are each ruled out by one test statement that would fail under that misreading.
+- **Misreading 6** (convexity weakened to fewer pairs of coalitions) has no test, and I did not require one. Any true fact that told the two apart would disprove the conjecture itself, and the conjecture looks true. I confirmed by reading that the definition covers all pairs.
+- **Misreadings 7 and 8** concern the Shapley/IDP comparison, which the challenge doesn't define, so there is nothing for them to apply to.
+
+**Checks run.** Both `lake build` targets succeed, `freeze check` passes, and the three reviewed files still match the hashes recorded in `run.json`.
+
+**Suggestions only, nothing required:**
+1. A docstring sentence about the stock staying nonnegative needs "from `S ≥ 0`."
+2. The convexity part is very likely true by a short argument: the outsiders always emit their maximum, which makes the function submodular. So the open content of the question is in its second half. You might register the Shapley/IDP comparison as its own question.
+
+Besides the review file, I wrote my notes from before opening the Lean files to `runs/20261205T093719Z-setup_reviewer-claude-code-437f/notes_question.md`. I also added a section with this round's decisions to `notes/pollution_shapley_minimax_characteristic_function_challenge_review_decisions.md`.

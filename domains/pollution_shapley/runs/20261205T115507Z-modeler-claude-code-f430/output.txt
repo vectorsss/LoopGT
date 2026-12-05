@@ -1,0 +1,43 @@
+I added the missing calibration to `pollution_shapley@stock_dependent_feedback_equilibria`. `calibration_problems` no longer reports anything for it, and both Lean modules build. I wrote no proofs and committed nothing; the challenge's own Lean file and `stmt` are unchanged.
+
+## Files written
+- **`domains/pollution_shapley/challenges/stock_dependent_feedback_equilibria.json`**: added a `calibration` list with one `witness` target and seven `distinguish` targets.
+- **`lean/LoopGT/Domains/PollutionShapley/Challenges/StockDependentFeedbackEquilibria/Calibration.lean`** (new): the statements, on four games that all have ρ = δ = γ = π = 1 and S⁰ = 0:
+  - game1: one player, ē = 1
+  - game2: two players, ē = (1, 1)
+  - game3: one player, ē = 0
+  - game4: two players, ē = (0, 1)
+- **`notes/pollution_shapley_stock_dependent_feedback_equilibria_calibration.md`**: the decisions, as the task asked.
+
+## Targets
+| Target | Kind | What it shows |
+|---|---|---|
+| `witness` | witness | The constant equilibrium of [PZ03] (11) passes the challenge's equilibrium definition in game1, game2 and game4. Game4 is outside `InteriorEmissions`. |
+| `feedbackDeviation` | misreading 1 | In game2 the other player reacts to the stock that the deviation changes, so the stock stays at 1. If that player were held to its old path, the stock at τ = 1 would be 1/2 + e^{-1/2} - e^{-1}/2 ≠ 1. |
+| `dependsOnStock` | misreading 2 | A strategy that differs from a constant only at negative stocks does not count as depending on the stock. A strategy that differs at the single stock 0 is excluded because it is not continuous. |
+| `somePlayer` | misreading 2 ("every player") | In game4 player 0 can only emit 0, yet a profile in the class still depends on the stock through player 1. |
+| `allSubgames` | misreading 3 | The strategy max(1/2, min(S, 1)) passes the check from the initial state (0, 0). From stock 1 it costs 1, while emitting 1/2 costs 7/8, so it is not an equilibrium. |
+| `pathExists` | misreading 4 | The discontinuous strategy has no stock path from 1/2, so it fails the existence condition whatever strategy class is used. |
+| `admissibleStrategies` | misreading 5 | With ē = 0 every strategy is ≡ 0; a strategy that emits 2 > ē is excluded. |
+| `notEveryGame` | misreading 7 ("every game") | Game3 is valid and has no equilibrium that depends on the stock. |
+
+I checked the computed values (the stock paths at τ = 1 and the costs 1 and 7/8) numerically, and they match.
+
+## Misreadings with no target
+These can't be stated from the challenge's definitions; the reasons are also in the `Calibration.lean` docstring:
+- **6 and 8** (the characteristic function and convexity built on a stock-dependent equilibrium): the challenge leaves out the second part of the question, so nothing in it defines these for a target to test.
+- **7, restricted family** (only interior emissions, three players, or equal ē): `stmt` uses the Setup's `family` directly. A restricted version would differ from it only through the answer to the open question, which a calibration can't assume.
+
+## Choices to review
+- **Smaller instances than the misreading run's.** For misreading 1 I used a new instance whose stock stays constant, so it is easy to prove. For misreading 3 the run's example is discontinuous, so I used a locally Lipschitz strategy that stays inside the challenge's class. For the "every game" form of 7 I used game3 instead of game1, because game1 would need a proof that the one-player optimal control is unique.
+- **Explicit constants in `witness`.** I wrote the equilibrium values as numbers because `nashEmissions` is defined in `Lemmas/`, which a calibration statement may not import. A prover can still use `isConstantFNE_iff`.
+
+Still for a human to decide: the locally Lipschitz strategy class, already flagged in the earlier round. A "no" answer under it says nothing about discontinuous strategies.
+
+## Checks
+- `lake build` of the challenge and of its calibration: both succeed.
+- Lean lint on the new file: no findings.
+- `loopgt status`, `selftest pollution_shapley` and `freeze check`: all OK.
+- `loopgt levels`: the challenge is `draft`.
+
+A prover still has to write `Calibration/Proof.lean` before the challenge can be sealed.

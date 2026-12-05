@@ -1,0 +1,39 @@
+The challenge `pollution_shapley@irrational_behavior_proof` now has a calibration: one `witness` target and one `distinguish` target for each of the eight misreadings. Both modules build. Nothing is committed and no proofs are written; a Prover still has to prove all nine targets.
+
+**How the objection is resolved:** the JSON file had no `"calibration"`. I added it, with nine targets that each name a statement in a new `Calibration.lean`. The challenge's Lean file and `stmt` are unchanged.
+
+**Files**
+- `domains/pollution_shapley/challenges/irrational_behavior_proof.json`: the new `calibration` list.
+- `lean/LoopGT/Domains/PollutionShapley/Challenges/IrrationalBehaviorProof/Calibration.lean` (new, statements only).
+- `notes/pollution_shapley_irrational_behavior_proof_modeler_decisions.md`: my decisions. `notes/` is not committed.
+
+**Targets.** The challenge defines only `stmt`, so each target writes out the condition of `stmt` on a small game, term for term. Like `stmt`, it covers every Nash equilibrium and every optimal cooperative profile. All four games have ρ = δ = γ = π = 1 and S⁰ = 0:
+- **game1:** one player, ē = 1.
+- **game2:** two players, ē = (1, 1).
+- **game3:** one player, ē = 0, where the emission bound binds.
+- **game4:** two players, ē = (0, 1), unequal bounds that bind.
+
+| Target | Misreading | What it states |
+|---|---|---|
+| `witness` | — | game1 to game3 are valid, game3 is not interior, and game1 and game2 have a Nash equilibrium and a cooperative optimum |
+| `costDirection` | 1, wrong direction | game2, t = 1: the left side exceeds the right side by exactly (1 − e⁻¹)/8 |
+| `cooperativeStock` | 2, Nash stock | game2: the cooperative stock at t = 1 is 0, the Nash stock is 1 − e⁻¹, and with the Nash stock the inequality fails |
+| `discounting` | 3, missing discount factor | game1: dropping either discount factor breaks the inequality |
+| `weakInequality` | 4, strict inequality | the two sides are equal at t = 0 in every game, and equal for all t ≥ 0 in game1 |
+| `wholeFamily` | 5, narrowed family | game3 and game4 are valid and not interior, and game4's bounds differ |
+| `nashNotShapley` | 6, Shapley value for Nash cost | game2: F₀ = 5/8 but φ₀ = 1/2, and with φ on the left the inequality fails |
+| `theIDP` | 7, any IDP | game1: the IDP plus 2e^{-τ} − 1 is still an IDP and raises the right side by exactly e⁻¹ − e⁻² |
+| `nashNotGuaranteed` | 8, max-min cost | game2: the guaranteed cost is at least 7/8 (attained), while the Nash cost is 5/8 |
+
+I worked out every value by hand and checked them numerically; they all agree.
+
+**Checks:** both `lake build` targets succeed, the Lean lint finds nothing, and `calibration_problems` returns no problems. `selftest pollution_shapley`, `freeze check` and `status` all pass.
+
+**Choices I made without asking**
+- **game4 is new.** It is not among the misreading run's games. I added it because games 1 to 3 cannot tell apart the "equal ē_i" part of misreading 5.
+- **Misreading 7 uses a smooth perturbation** (2e^{-τ} − 1) instead of the misreading run's step function, so the integrals are easier to prove.
+- **Misreading 8 is stated as a lower bound.** The Setup does not define a max-min value, so the target states the guaranteed cost's lower bound of 7/8, attained by player 0 emitting 1/2, instead.
+- **No `known` target.** No source gives the condition's value on a small game.
+- **No target for evaluating F_i at time 0 instead of t**, one variant of misreading 3. The model does not depend on time, so both readings give the same statement.
+
+**For a human:** nothing is blocking. The reviewer should check that each target's expression matches `stmt` term for term, since the targets copy it rather than reference it.

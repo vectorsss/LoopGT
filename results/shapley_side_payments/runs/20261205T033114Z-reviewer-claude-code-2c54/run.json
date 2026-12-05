@@ -1,0 +1,33 @@
+{
+  "run_id": "20261205T033114Z-reviewer-claude-code-2c54",
+  "status": "completed",
+  "role": "reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.334",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "6e00bcc61b319490c1318c4a11876a47db5f7683",
+  "started": "2026-12-05T03:31:14+00:00",
+  "finished": "2026-12-05T03:41:11+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "pollution_shapley:shapley_side_payments",
+  "reviewed_files": {
+    "domains/pollution_shapley/claims/shapley_side_payments.json": "df13c61d7bbacaf970587e7bf6401949ee047d5a357ce93c37f21b3925f82011",
+    "lean/LoopGT/Domains/PollutionShapley/Claims/ShapleySidePayments.lean": "31e722d547d0ff84f372b918a48ec8041c2cbd7af85ad7fb2185c6230d64e728"
+  },
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 491169,
+    "output_tokens": 74897,
+    "cache_read_input_tokens": 3574804,
+    "cache_creation_input_tokens": 345343
+  }
+}

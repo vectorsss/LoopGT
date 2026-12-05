@@ -1,0 +1,16 @@
+I reviewed the challenge `pollution_shapley@minimax_characteristic_function` and approved it, with no required changes. The review is in `domains/pollution_shapley/challenges/minimax_characteristic_function_review_agent.md`. I didn't change either file of the challenge and didn't seal anything.
+
+**What I checked:**
+- **The definition matches [PZ03].** Section 4.2 describes the von Neumann-Morgenstern option as one where the players outside a coalition "maximize the cost of the considered coalition", giving "the minimum guaranteed cost". The Lean file defines exactly that: the lowest cost the coalition can guarantee against the worst admissible emissions of everyone outside it. The same formula applies to every coalition, single players included. It gives 0 for the empty coalition and the Setup's existing value for the grand coalition.
+- **The statement is the right question.** `stmt` requires that a valid game exists and that, in every valid game and every subgame with `S, t ≥ 0`, the inequality (18) holds the way round that suits costs. It adds no interior-emissions condition, since the question asks about all games of the Setup. Its negation means some valid game fails (18) in some subgame.
+- **Nothing makes it true by accident.** No valid game is excluded. The infimum and supremum are taken over nonempty, bounded sets, so Lean's default value for an empty or unbounded set never appears.
+- **The file meets the challenge rules.** It imports only the Setup. There are no baselines to check, because it is a conjecture.
+- **Repository checks pass:** `lake build`, the Lean lint, `selftest`, `status` and `freeze check`. The hash of `Setup.lean` matches `sealed.lock`.
+
+**Suggestions (not required):**
+1. One docstring sentence says the cost integrand is nonnegative, which holds only when the starting stock `S ≥ 0`. It should say so.
+2. The conjecture looks true by a short argument. Outsiders always do the most harm by emitting their maximum `ē_j`. With that fixed, the coalition's cost becomes a function that satisfies (18). The Modeler's random numerical check found no counterexample either. So the open content of Q11 is really its second part, the comparison of the Shapley value and the IDP, which the challenge deliberately leaves out. The owner may want to register that comparison as a question of its own.
+
+I opened the Lean file before writing down my expectations from the source, which reverses the order the role asks for. I checked each expectation against [PZ03] itself, and I say this in both the review and the notes.
+
+My notes are in `runs/20261203T021209Z-setup_reviewer-claude-code-386e/notes.md`, and the decisions I took without asking are in `notes/pollution_shapley_minimax_characteristic_function_challenge_review_decisions.md`.

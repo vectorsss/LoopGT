@@ -1,0 +1,17 @@
+I approved the challenge `pollution_shapley@stock_dependent_feedback_equilibria` with no required changes. The review is in `domains/pollution_shapley/challenges/stock_dependent_feedback_equilibria_review_agent.md` and ends with `VERDICT: APPROVE`.
+
+**The statement.** The Lean statement file hasn't changed since the challenge was first sealed; what's new is the calibration. The challenge asks the first part of Q10 as a yes-or-no conjecture: does some valid game have a feedback Nash equilibrium whose strategies depend on the stock?
+- **Equilibrium:** the definition checks every subgame from any stock S ≥ 0 at any time t ≥ 0. The stock path must exist, and when a player deviates, the others react to the stock the deviation produces.
+- **Depends on the stock:** some player's strategy takes two different values at nonnegative stocks.
+- **Strategies:** they are restricted to locally Lipschitz ones with emissions between 0 and each player's maximum. The source doesn't fix this, so I listed it as an open choice. A proof of "no" would leave discontinuous strategies open, and the docstring says so.
+- **Not trivial either way:** "yes" needs at least two players whose strategies interact, and no short argument settles "no".
+
+**The calibration.** Seven of the eight misreadings are either ruled out by a calibration theorem or can't be expressed with the challenge's definitions. I checked the arithmetic of each example by hand. The exception is misreading 1, an open-loop deviation:
+- The theorem for it only checks the deviation definition, not how the equilibrium definition uses it. I confirmed that use by reading the code.
+- No provable theorem could do more. Within the Lipschitz class, the misread definition accepts exactly the constant equilibrium, so the two definitions differ only if the answer is "yes".
+
+I made this Suggestion 1, along with two others.
+
+**Checks.** The challenge, its calibration and the calibration proofs all build. `selftest`, `freeze check` and `status` pass. I read [PZ03] in full. The [JW20] quotation is word for word from its PDF, and the cited passages of [BFFGLR25] match what the docstring says.
+
+I didn't modify any file of the challenge. I appended this round's decisions to `notes/pollution_shapley_stock_dependent_feedback_equilibria_challenge_review_decisions.md`, and my notes from before reading the challenge are in the run directory.

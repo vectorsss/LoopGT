@@ -1,0 +1,34 @@
+{
+  "run_id": "20261203T005448Z-setup_reviewer-claude-code-0fff",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.334",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "d64f75064f3dbef7f69ae73e91e89dbf692cb2e2",
+  "started": "2026-12-03T00:54:48+00:00",
+  "finished": "2026-12-03T00:59:59+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "pollution_shapley",
+  "reviewed_files": {
+    "domains/pollution_shapley/domain.json": "e1af6de9508a1942065317f6c0a7d38fe45f7f587aff20eb039e1fd72b615f19",
+    "lean/LoopGT/Domains/PollutionShapley/Setup.lean": "9ccbe22bc9e05d63e111fe732d38a7eed8ef48488fe932a2db490a27bf8e0973",
+    "lean/LoopGT/Domains/PollutionShapley/Statements.lean": "c1a2236f7373157f1c230218f8e5e3e5868f3540497956b81ed9469a2f542e0d"
+  },
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 38,
+    "output_tokens": 29854,
+    "cache_read_input_tokens": 1219454,
+    "cache_creation_input_tokens": 95611
+  }
+}

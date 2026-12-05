@@ -1,0 +1,20 @@
+I reviewed the challenge `pollution_shapley@irrational_behavior_proof` and approved it, with no required changes. The review is in `domains/pollution_shapley/challenges/irrational_behavior_proof_review_agent.md` and ends with `VERDICT: APPROVE`.
+
+**Why it passes:**
+- **Which games:** the statement covers every valid game, including those where an emission bound binds, as the question asks.
+- **Order of quantifiers:** game, then the Nash equilibrium and the cooperative emission profile, then player, then every `t ≥ 0`. This matches the question.
+- **Discounting:** the Nash cost-to-go (`nashCost`) is valued at time `t`, and the per-period payment (`idp`, `ρφ − dφ/dt`) is a rate at the current time. So the factors `e^{-ρt}` and `e^{-ρτ}` are right and nothing is discounted twice.
+- **Weak inequality:** the text of Iljina and Kozlovskaya (2010) prints `>` in (26), but it is an OCR scan with garbled formulas. At `t = 0` both sides are equal, so only `≥` makes sense, which is what the statement uses.
+- **Existence and witness parts:** the statement also asserts that an equilibrium and an optimal cooperative profile exist, and that a valid game exists. The domain already proves these without any `sorry`, and the equilibrium is unique. So they cannot make the statement hold vacuously or give an easy refutation.
+- **Imports and build:** the file imports only the Setup. It builds, and the lint finds nothing.
+- **Other checks:** the selftest, `status` and `freeze check` all pass, and the hash of `Setup.lean` matches `sealed.lock`.
+
+**Citations:** the Yeung (2006) reference matches its Crossref record; the paper itself was not read. The page metadata confirm Iljina and Kozlovskaya (2010) as volume 3, pages 171–181.
+
+**Is the question too easy?** In this model the condition comes down to the Shapley value being individually rational: no player's share of cost exceeds what they pay under noncooperation. That follows from convexity of the cooperative game, which is the open question Q8 when a bound binds. I checked that inequality exactly on 3,000 random valid games with 1 to 5 players, binding ones included, and found no violation. So the conjecture has content and has no easy counterexample. This is evidence only and not part of the verdict.
+
+I made two suggestions that are not required:
+- The file's documentation could explain why the weak inequality is used despite the `>` in the scan.
+- After a proof, `frontier.md` could note the link between Q9 and Q8.
+
+I didn't change the two files under review and didn't seal anything. The rest of my output is notes in the run directory and a record of the decision in `notes/irrational_behavior_proof_review_decision.md`.

@@ -1,0 +1,47 @@
+I rewrote `domains/pollution_shapley/frontier.md` and committed it as `aa11ebe` on `agent/pollution-shapley-survey-1205-1239`. I retired no question, so `questions.json` is unchanged, and I developed no claim and started no Reviewer. The new file passes `frontier.problems` and matches the register (`questions.mismatches`).
+
+`freeze check` passes. `freeze check --ref origin/main` reports that `FROZEN` and `frozen.lock` differ from `main`. My commit doesn't cause this: it changes only `frontier.md`. The difference comes from the branch I started from, where the owner froze the Setup (`b07ba10`), and that hasn't reached `main` yet. My decisions are in `notes/survey_pollution_shapley.md`.
+
+**What changed:**
+- **New question, `coalitional_irrational_behavior_proof`.** Yeung, Petrosyan, Zhuk and Iljina (CGTM 3, 2010, 431–440, read in full) prove the coalitional form of Yeung's condition for this model, but only under the interior condition (Section 2.1, (21)). The case where an emission bound binds is open.
+- **`minimax_characteristic_function` narrowed.** Our claim `minimax_shapley_shift` (verified, INCREMENTAL, review level agent) answered the part comparing the Shapley values and IDPs. What remains is whether that game is convex; the id stays and the title changed.
+- **Arguments of my own.** They are marked in the file as in no source and not checked in Lean:
+  - Yeung's condition for individual players is equivalent to the Shapley value being individually rational, and the coalitional form to it lying in the core.
+  - The von Neumann–Morgenstern game is the original game plus a cut function, so it is convex wherever the original game is.
+- **Stock-dependent equilibria.** I added Jaakkola and Wagener, Review of Economic Studies 2026 (doi 10.1093/restud/rdag045), and confirmed the LIDAM series number of Boucekkine et al. that a challenge reviewer had doubted.
+- **Proposals.** I suggested a definition of the Nash emissions and the coalitions' optimal emissions that challenge and claim statements can import; today they live only in `Lemmas/`.
+
+**How far the search went:**
+- **The source itself ([PZ03]):** I relied on the earlier reading of Sections 4.2, 5.6 and the Appendix, and on `findings.md`.
+- **Papers that cite [PZ03]:**
+  - Read in full: Yeung, Petrosyan, Zhuk and Iljina (2010), as text extracted from the PDF.
+  - Checked: Iljina and Kozlovskaya (2010), metadata only on mathnet.
+  - Read in part: Jaakkola and Wagener (2026), Sections 2, 3 and the start of 4, through a fetch agent.
+  - Read in part: Boucekkine et al., IDEAS and arXiv pages and Proposition 2.14.
+  - Not relevant: arXiv:2610.35443, a static model with a different allocation rule.
+  - Could not open: Economic Research 2018 (10.1080/1331677X.2018.1515642, refused) and Gromova 2016 (10.1007/978-3-319-43838-2_4, login). I used neither.
+  - Searches: follow-ups of [PZ03] by core, convexity, corner solutions, binding emission bounds and asymmetric players; Yeung's condition; uniqueness of Markov equilibria in linear-state games. None treats the binding case.
+- **Papers [PZ03] cites for its open questions, and surveys:** Yeung (2006) is not read and is marked so. Tsutsui–Mino (1990) and Dockner–Long (1993) I know only as quoted by Jaakkola and Wagener, so they are not cited in the file.
+
+**Axes considered:**
+- **Solution concept or allocation rule:**
+  - Coalitional form of Yeung's condition: listed (new).
+  - Von Neumann–Morgenstern characteristic function: kept, narrowed.
+  - Nucleolus: left out. No paper treats it, and under the interior condition every symmetric solution equals $v(I)/n$.
+- **Quantity studied:**
+  - Price of anarchy: answered by `price_of_anarchy` within the constant equilibria; over all feedback equilibria it falls under the stock-dependent question.
+  - Nonnegativity of the IDP: answered by `shapley_side_payments`.
+- **Class of games:**
+  - Binding bounds: covered by the first, third and fourth questions.
+  - Player-specific costs or damages: left out as a different model (Benchekroun–Taherkhani, abstract only).
+- **What players know or condition on:**
+  - Strategies that depend on the stock: listed.
+  - Open-loop equilibria: left out; a standard argument makes them coincide with the constant feedback equilibrium in linear-state games.
+- **Time:** finite horizon, discrete time and event trees are different models; coalition stability is a known result. All left out.
+
+**Order and why:**
+1. `convex_game_binding_emissions`: the main structural conclusion of [PZ03], and a positive answer settles questions 3 and 4 and the binding half of question 5.
+2. `stock_dependent_feedback_equilibria`: [PZ03] itself raises it, and every claim we have is limited to constant equilibria.
+3. `coalitional_irrational_behavior_proof`: a condition that a paper poses, equivalent to the Shapley value lying in the core; weaker than question 1, stronger than question 4.
+4. `irrational_behavior_proof`: the single-player case of question 3, which is individual rationality.
+5. `minimax_characteristic_function`: the interior half follows from a short argument, and the binding half follows from question 1.

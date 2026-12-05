@@ -1,0 +1,123 @@
+{
+  "sources": [
+    {
+      "authors": [
+        "L. Petrosjan",
+        "G. Zaccour"
+      ],
+      "title": "Time-consistent Shapley value allocation of pollution cost reduction",
+      "venue": "Journal of Economic Dynamics and Control 27(3), pages 381-398",
+      "year": 2003,
+      "doi": "10.1016/S0165-1889(01)00053-7",
+      "arxiv": null,
+      "links": [
+        "https://doi.org/10.1016/S0165-1889(01)00053-7"
+      ],
+      "read": "full",
+      "note": "Published version, from the copy a human left in notes/sources/pz2003.pdf: the introduction (transfer mechanisms), Section 3 (Definitions 1 and 2) and Section 5.6 ((15) to (17), Proposition 2) read in this round; the rest from earlier rounds of this domain. No side payment is computed, and the IDP's sign is not discussed.",
+      "full_names": [
+        "Leon Petrosjan",
+        "Georges Zaccour"
+      ],
+      "uses": [
+        {
+          "role": "model",
+          "place": "Section 5",
+          "value": null
+        },
+        {
+          "role": "contains_result",
+          "place": "Section 5.6, (15)",
+          "value": null
+        }
+      ]
+    },
+    {
+      "authors": [
+        "M. Luqman",
+        "S. Peng",
+        "S. Huang",
+        "A. Bibi",
+        "N. Ahmad"
+      ],
+      "title": "Cost allocation for the problem of pollution reduction: a dynamic cooperative game approach",
+      "venue": "Economic Research-Ekonomska Istraživanja 31(1), pages 1717-1736",
+      "year": 2018,
+      "doi": "10.1080/1331677X.2018.1515642",
+      "arxiv": null,
+      "links": [
+        "https://hrcak.srce.hr/file/316734",
+        "https://doi.org/10.1080/1331677X.2018.1515642"
+      ],
+      "read": "full",
+      "note": "Open copy on Hrcak, read as extracted text: Sections 2 (model of [PZ03]) and 4.1 (IDP, (32) to (37)). The IDP (35) is the interior formula; no binding bound, transfer or IDP sign is treated in what was read. Cited as the one follow-up found that restates the IDP of [PZ03] for n players; it contains the interior case only.",
+      "full_names": [
+        "Muhammad Luqman",
+        "Sui Peng",
+        "Shaoan Huang",
+        "Amina Bibi",
+        "Najid Ahmad"
+      ],
+      "uses": []
+    },
+    {
+      "authors": [
+        "Y. Wu",
+        "A. Tur",
+        "P. Ye"
+      ],
+      "title": "Sustainable cooperation on the hybrid pollution-control game with heterogeneous players",
+      "venue": "arXiv preprint, math.OC",
+      "year": 2025,
+      "doi": null,
+      "arxiv": "2504.12059",
+      "links": [
+        "https://arxiv.org/abs/2504.12059"
+      ],
+      "read": "abstract",
+      "note": "Version v1, 16 April 2025, no journal reference. Abstract read in round 2 (three-player hybrid game, two farsighted and one myopic player, seasonal regime shifts, a coalition-structure optimality principle, a seasonal IDP); the round-1 Researcher read its first sections through a fetch agent and found interior strategies only. Cited in evidence.md as one of the closest search results; it treats another model, with no binding emission bound, no Shapley value of [PZ03] and no sign of an IDP in what was read.",
+      "full_names": [
+        "Yilun Wu",
+        "Anna Tur",
+        "Peichen Ye"
+      ],
+      "uses": []
+    },
+    {
+      "authors": [
+        "H. Benchekroun",
+        "F. Taherkhani"
+      ],
+      "title": "Adaptation and the Allocation of Pollution Reduction Costs",
+      "venue": "Dynamic Games and Applications 4(1), pages 32-57",
+      "year": 2014,
+      "doi": "10.1007/s13235-013-0085-8",
+      "arxiv": null,
+      "links": [
+        "https://econpapers.repec.org/RePEc:spr:dyngam:v:4:y:2014:i:1:p:32-57",
+        "http://www.cireqmontreal.com/wp-content/uploads/cahiers/03-2013-cah.pdf"
+      ],
+      "read": "abstract",
+      "note": "Journal version: abstract only (EconPapers). The working paper, CIREQ Cahier 03-2013 (second link), was read in full by the Reviewer: the model of [PZ03] with damages pi_i S, interior emissions assumed ((11)), sensitivity of the Shapley value and its IDP to pi_i; no binding bound, no comparison with own cooperative cost, no sign of the IDP. The journal version might differ.",
+      "uses": []
+    },
+    {
+      "authors": [
+        "L. A. Petrosyan",
+        "G. Zaccour"
+      ],
+      "title": "Cooperative Differential Games with Transferable Payoffs",
+      "venue": "Handbook of Dynamic Game Theory, Springer, pages 595-632",
+      "year": 2018,
+      "doi": "10.1007/978-3-319-44374-4_12",
+      "arxiv": null,
+      "links": [
+        "https://link.springer.com/10.1007/978-3-319-44374-4_12",
+        "https://econpapers.repec.org/RePEc:spr:sprchp:978-3-319-44374-4_12"
+      ],
+      "read": "none",
+      "note": "Survey chapter by the authors of [PZ03] on time consistency, IDPs and the Shapley value in cooperative differential games; not read. It may restate the pollution example of [PZ03] and may remark on transfers or on the sign of IDPs; unlikely to treat binding emission bounds.",
+      "uses": []
+    }
+  ]
+}

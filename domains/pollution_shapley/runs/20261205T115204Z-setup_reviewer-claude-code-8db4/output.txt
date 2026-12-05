@@ -1,0 +1,12 @@
+I wrote eight misreadings of the question to `runs/20261205T115204Z-setup_reviewer-claude-code-8db4/misreadings.md`, most likely first. Each item comes with a small instance, using exact numbers, on which the misreading and the question disagree. Most instances use the parameters ρ = δ = γ = π = 1. I worked the numbers out by hand; nothing was checked in Lean yet. The Modeler's `distinguish` targets will be where that happens.
+
+1. **Deviations against fixed paths.** The other players' emission paths are held fixed, as the Setup's constant-equilibrium definition does, instead of letting their strategies react to the stock the deviation changes. That turns it into an open-loop equilibrium, and the answer becomes a trivial "no".
+2. **"Depends on the stock" read as "not a constant function".** That counts profiles that differ from the constant equilibrium only at negative stocks, which are never reached, or at stocks crossed in zero time. A related reading demands that every player's strategy depend on the stock, not just one.
+3. **Checked only in the starting subgame.** The equilibrium is checked from the game's initial stock at time 0, not in every subgame Γ(S, t). One instance passes that check but loses 1/16 when started from stock 2.
+4. **No trajectory, so the condition holds vacuously.** A discontinuous strategy can have no solution of the stock equation from any starting stock, so "for every solution, …" is true by default. Lean's junk value 0 for a missing integral has the same effect.
+5. **Strategies not bounded.** Strategies lack the bounds `0 ≤ σ_i(S) ≤ ē_i` or measurability.
+6. **Wrong characteristic function.** It is built with the existing `charFun` on a constant vector, or with the players outside the coalition holding fixed paths, instead of playing their stock-dependent strategies.
+7. **Wrong set of games or quantifier.** "For every valid game such an equilibrium exists" is already false with one player: the game is then an optimal control problem with a unique optimal path. Restricting to `InteriorEmissions` or to three players excludes games the question covers.
+8. **Convexity stated wrongly.** It can be stated in the wrong direction (for payoffs instead of costs), only at the initial stock and time 0, or for every stock-dependent equilibrium rather than "one of them".
+
+As the run's instructions say, I did not open the challenge draft files deleted from the working tree, wrote no review, wrote nothing to `notes/`, and committed nothing.

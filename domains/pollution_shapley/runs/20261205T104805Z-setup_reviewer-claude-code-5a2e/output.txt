@@ -1,0 +1,22 @@
+I've written the misreadings list to `runs/20261205T104805Z-setup_reviewer-claude-code-5a2e/misreadings.md`, with 8 items ordered most likely first. No review file was written and nothing was committed.
+
+**Source.** I read Iljina and Kozlovskaya (2010) in full by converting the PDF to text, since the formulas on the HTML page are garbled. Their condition (26) is a weak `≥` with discounting from the start time. The future cost is evaluated along `x^N(t)`, which is the cooperative trajectory when all players form one coalition. Yeung (2006) was not read, as the question already says, and I did not open any of the challenge's own files.
+
+Each misreading comes with a fact that tells it apart, using three small valid games (all with `ρ = δ = γ = π = 1`, `S^0 = 0`):
+- **G1:** one player, `ē = 1`. Here the Shapley value equals the Nash cost, so the condition holds with equality for every `t`.
+- **G2:** two players, `ē = (1, 1)`. The cooperative stock stays at 0, the Nash cost is `S/2 + 5/8` and the Shapley value is `S/2 + 1/2`. At `t = 1` the condition holds with slack `(1 − e^{-1})/8`.
+- **G3:** one player, `ē = 0`. It is valid, an emission bound binds, and `InteriorEmissions` fails.
+
+**The misreadings:**
+1. Yeung's payoff direction `≤` instead of `≥`.
+2. The Nash cost after `t` taken at the Nash stock instead of the cooperative stock (`coopStock`).
+3. Misplaced discounting: no `e^{-ρt}` on the future cost, or no `e^{-ρτ}` inside the integral.
+4. A strict inequality, which fails at `t = 0` for every valid game.
+5. The family narrowed by `InteriorEmissions`, or fixed to `n = 3` or another single `n`.
+6. The Shapley value written where the Nash cost should be, on either side.
+7. `β` allowed to be any procedure meeting Definition 1 (`IsIDP`), rather than `idp` itself.
+8. The Nash cost read as the player's max-min "maximal guaranteed" cost, from the paper's own wording.
+
+**A finding beyond the list.** In this model each coalition's value rises with the stock at the same rate per member. So the gap between a player's Nash cost and their Shapley value is the same at every stock and time. That makes the condition at any `t > 0` the same as individual rationality: the Shapley cost is at most the Nash cost. It also explains why I did not list using "there exists" instead of "for all" over the Nash equilibrium or the cooperative profile: these choices cannot change the answer.
+
+The task said to record decisions in `notes/`, but the misreadings instructions forbid reading `notes/` or writing anywhere else in the repository. I put them in `notes.md` in the run directory instead. The three deleted challenge files in `git status` were already deleted when the run started.

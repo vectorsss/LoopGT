@@ -1,0 +1,20 @@
+{
+  "id": "minimax_shapley_shift",
+  "title": "Von Neumann-Morgenstern versus Nash-based Shapley values in the Petrosjan-Zaccour game",
+  "domain": "pollution_shapley",
+  "result_class": "property",
+  "claim": "In every valid game of the Petrosjan-Zaccour (2003) model, the Shapley value built on the von Neumann-Morgenstern characteristic function equals the one built on the constant feedback Nash equilibrium plus the constant pi/(2 rho (rho+delta)) (sum_j m_j - n m_i), m_j = min(ebar_j, pi/(gamma(rho+delta))); the IDPs differ by rho times it, and the two Shapley values agree iff every ebar_i >= pi/(gamma(rho+delta)) or all ebar_i are equal.",
+  "trust_level": "L1",
+  "status": "verified",
+  "lean_theorem": "LoopGT.PollutionShapley.MinimaxShapleyShift.minimaxShapleyShift",
+  "certificates": [],
+  "review_verdict": "APPROVE",
+  "review_significance": "INCREMENTAL",
+  "human_signoff": null,
+  "research_run": "20261203T221441Z-researcher-antigravity-34cd",
+  "review_run": "20261203T224945Z-reviewer-claude-code-d9c7",
+  "unverified_sources": [
+    "G. Zaccour, *Computation of characteristic function values for linear-state differential games*, Journal of Optimization Theory and Applications 117(1) (2003) 183-194, https://doi.org/10.1023/A:1023612725533.",
+    "E. Marova, E. Gromova, P. Barsuk and A. Shagushina, *On the effect of the absorption coefficient in a differential game of pollution control*, Mathematics 8(6) (2020) 961, https://doi.org/10.3390/math8060961."
+  ]
+}

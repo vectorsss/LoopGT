@@ -1,0 +1,9 @@
+I found no counterexample to `shapley_side_payments`. Every exact check against an independent model agrees with the claim, and the report ends `HYPOTHESES: satisfied` / `REFUTATION: none`. That means I found nothing wrong, not that the claim is proved.
+
+1. **Parts 1 to 4 held in every instance.** I built the model from the Setup alone and computed the Shapley value by brute force over all coalitions, in exact rationals. Parts 1 to 4 hold in all 5,759 games tested: 2 × 2,210 random games with 1 to 7 players and 1,339 games on a fixed grid. They include zero emission bounds, ties and boundary values, and parameters other than 1. The three stated properties of the shape of `D_n` also hold for `n = 2..8`.
+
+2. **Part 5's cutoff between 4 and 5 players is sharp.** I computed exactly the lowest value the IDP can take at `t = 0`, divided by `γa²`. For `n = 2, 3, 4` it is `0`, and for `n = 4` it is reached at `x = 3`. For `n = 5` it is `-2/15` at `x = 7/3`. Grids of up to 194,481 profiles for `n ≤ 4` found no negative value. All the claim's witnesses check out: `-2/15` for `n = 5`, negative for every `n` from 6 to 40, and `-215/432` for the extra `n = 6` example.
+
+3. **The claim's hypotheses are satisfied, and it reads one way only.** Every valid game satisfies the hypotheses. The smallest one with a nonzero transfer is the claim's own example, `ē = (0, 2)`, where I get `τ = (3/4, -3/4)`. "Every optimal profile" causes no ambiguity: every optimal profile equals the constant optimum almost everywhere. The domain has no certificate checker, so I produced no certificate.
+
+The only file I wrote in the work tree is `results/shapley_side_payments/review_refutation.md`; git lists it as modified because a copy existed at HEAD. The scripts are in `runs/20261205T032719Z-explorer-claude-code-6d3b/scripts/`. I committed nothing.

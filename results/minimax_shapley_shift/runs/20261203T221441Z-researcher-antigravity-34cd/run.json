@@ -1,0 +1,38 @@
+{
+  "run_id": "20261203T221441Z-researcher-antigravity-34cd",
+  "status": "completed",
+  "role": "researcher",
+  "backend": "antigravity",
+  "backend_version": "1.5.23",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "520a2d61726278ffaa0869249adba2e4f17180df",
+  "started": "2026-12-03T22:14:41+00:00",
+  "finished": "2026-12-03T22:21:50+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": null,
+  "reviewed_files": null,
+  "frozen_violations": [],
+  "user_config_loaded": [
+    "settings",
+    "instructions",
+    "plugins",
+    "mcp-servers",
+    "skills",
+    "hooks"
+  ],
+  "token_usage": {
+    "input_tokens": 113065,
+    "output_tokens": 14897,
+    "thinking_tokens": 0,
+    "cache_read_tokens": 1799366,
+    "total_tokens": 127962
+  }
+}

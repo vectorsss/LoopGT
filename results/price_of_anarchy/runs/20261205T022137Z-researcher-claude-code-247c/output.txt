@@ -1,0 +1,22 @@
+I finished round 2 of the `price_of_anarchy` claim (domain `pollution_shapley`) and made one research commit, `bcc3f09`. Nothing is left uncommitted.
+
+The round 1 review said REVISE (graded INCREMENTAL), so this round was that claim's revision, not a new claim. It changes only the text. The Lean statement, the proof and the claim unit are unchanged, so I did not rerun the audit. The result stays at trust level L1 and review level `draft`; the Setup is at level `agent`.
+
+**The two required changes:**
+1. **Title and equilibrium.** The title in `result.json`, `claim.md` and `summary.md` is now "Price of anarchy n²/(2n-1) of the Petrosjan-Zaccour pollution game at constant equilibria". `claim.md` now says:
+   - the equilibrium is unique only among strategies that are constant in the pollution stock;
+   - equilibria that depend on the stock, if any exist, are not covered. Whether they exist is the domain's open challenge `stock_dependent_feedback_equilibria`.
+   
+   The sentence that called the equilibrium unique without that qualification is gone.
+2. **Sketch.** For `x ≤ 1` the sketch now gives `r_n D - N = (r_n - 1) x²/2 ≥ 0` instead of `0`. I rechecked the other pieces of the sketch by hand and they are right.
+
+**The review's suggestions:**
+- **Parilina, Sedakov and Zaccour (EJOR 2017).** `claim.md` and `summary.md` now discuss it as the closest known work. I could read only its abstract on IDEAS and its working paper's GERAD page; neither links a free copy, and the publisher's text is paywalled. So it is still unknown whether it covers the case where emission bounds bind, and it stays in `unverified_sources`.
+- **Other suggestions:**
+  - The sketch now says where the bound is attained, rather than calling one game "the worst case".
+  - The Petrosjan-Zaccour record in `sources.json` now has a `contains_result` use for the interior half, which follows from its closed forms.
+- **Not done:** I did not take up the stronger claim over all feedback equilibria. It depends on the open challenge and would be a new candidate on its own branch.
+
+`response.md` answers each point. `python -m loopgt status` reports one problem: `runs.json` has no entry for this run yet. `auto-research` writes that when it records the runs. `freeze check` passes.
+
+`auto-research` now starts the refuter and the Reviewer.
