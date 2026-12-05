@@ -1,0 +1,17 @@
+I reviewed the challenge `pollution_shapley@irrational_behavior_proof` and wrote the review to `domains/pollution_shapley/challenges/irrational_behavior_proof_review_agent.md`, ending with **`VERDICT: REVISE`**. The only required change is one wrong number in a docstring; the statement itself is right.
+
+**The statement is faithful to Q9.** `stmt` covers every valid game, including those where an emission bound binds. It covers every player and every `t ≥ 0`, and uses `nashCost`, `idp` and the cooperative stock with both discount factors in place. The inequality is weak and in the direction for costs. Quantifying over every Nash equilibrium and every cooperative optimum means the same as the question, because the equilibrium is unique and every optimum gives the same stock. `stmt` now goes through `gameClass`, `deviationCost` and `ConditionAt`, and these unfold to exactly the proposition the earlier round reviewed.
+
+**The calibration covers the misreadings.** The earlier round asked for one fix: the calibration targets must be stated through the challenge's own definitions. That is now done. Misreadings 1 to 7 each have a `distinguish` target that rules them out. Misreading 8 (a max-min value in place of the Nash cost) can't be written with the challenge's definitions, and its target fixes the values anyway. I rechecked every value of `game1` and `game2` by hand.
+
+**Required change (wording):** the docstring of `Stmt_cooperativeStock` says the misread right side at `t = 1` is `1/2 + e^{-1}(5/8 + (1-e^{-1})/2)`, about 0.846. The correct value is `(1-e^{-1})/2 + e^{-1}(5/8 + (1-e^{-1})/2)`, about 0.662, which is the only value that gives the excess the same sentence states. The Lean statement is correct. I required the fix rather than suggesting it because the docstring can't be corrected once the file is sealed.
+
+**Citations check out.** The Crossref record for Yeung (2006) matches the citation. For Iljina and Kozlovskaya (2010), I read the OCR text and [mathnet](https://www.mathnet.ru/eng/cgtm84) confirms volume 3, pages 171–181. The text agrees with how the challenge reads their (26). The OCR prints `>`, and the challenge's docstring already says so.
+
+**Checks:** `lake build` passes for both the challenge module and its calibration module.
+
+I didn't modify the unit's files. My decisions are recorded in `notes/pollution_shapley_irrational_behavior_proof_challenge_review_decisions.md`, and my notes from before reading the unit are in the run directory.
+
+Sources:
+- [mathnet.ru: cgtm84](https://www.mathnet.ru/eng/cgtm84)
+- [CyberLeninka: Iljina & Kozlovskaya (2010)](https://cyberleninka.ru/article/n/d-w-k-yeung-s-condition-for-the-coalitional-solution-of-the-game-of-pollution-cost-reduction)

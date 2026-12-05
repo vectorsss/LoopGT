@@ -1,0 +1,32 @@
+I've proved all nine calibration targets for `pollution_shapley@irrational_behavior_proof`. None of them is false, so no `calibration_report.md` was needed. Nothing is committed, as the task asked.
+
+**File:** `lean/LoopGT/Domains/PollutionShapley/Challenges/IrrationalBehaviorProof/Calibration/Proof.lean`. It is the only Lean file I added, and it builds with no warnings.
+
+**Audit** (`python -m loopgt audit pollution_shapley`, the lines for this challenge):
+
+| theorem | status | axioms |
+|---|---|---|
+| witness | proved | propext, Classical.choice, Quot.sound |
+| costDirection | proved | propext, Classical.choice, Quot.sound |
+| cooperativeStock | proved | propext, Classical.choice, Quot.sound |
+| discounting | proved | propext, Classical.choice, Quot.sound |
+| weakInequality | proved | propext, Classical.choice, Quot.sound |
+| wholeFamily | proved | propext, Classical.choice, Quot.sound |
+| nashNotShapley | proved | propext, Classical.choice, Quot.sound |
+| theIDP | proved | propext, Classical.choice, Quot.sound |
+| nashNotGuaranteed | proved | propext, Classical.choice, Quot.sound |
+
+The Lean lint's check finds nothing in the file, no line is over 100 characters, and `freeze check` reports the frozen files unchanged.
+
+**How the proofs work**
+- The domain's existing lemmas reduce every Nash equilibrium the targets quantify over to the unique one, and every optimal cooperative profile to one fixed stock path.
+- A new helper, `idp_of_affine`, gives the IDP's value, its integrability and its time consistency for any valid game whose Shapley value is linear in the stock. It is a wrapper around the existing `idp_affine` lemma.
+- The values computed in Lean match the ones in the challenge's `Calibration.lean`:
+  - **`game1`:** the Nash cost and the Shapley value are both `3/8 + S/2`, and the IDP is `5/8 − e^{−t}/2`.
+  - **`game2`:** the Nash cost is `5/8 + S/2`, the Shapley value is `1/2 + S/2`, the cooperative stock is always 0, and the IDP is `1/2`.
+- Most integrals come from the time-consistency identity. Two are computed directly from antiderivatives: the undiscounted integral for `discounting` and the perturbed IDP's integral for `theIDP`.
+- The strict inequalities at `t = 1` rest on `1/3 < e^{−1} < 1`, which follows from Mathlib's bound `e < 2.7182818286`.
+
+**Decisions, recorded in `notes/prover_irrational_behavior_proof.md`**
+- I did not update `domains/pollution_shapley/calibration.md`. The role asks for that only for `nonempty` and `calibration` targets, these are `witness` and `distinguish`, and the task forbids changing other files.
+- `idp_of_affine` stays in the calibration's `Proof.lean` because I may not edit other files. A later cleanup could move it to `Lemmas/`, where `timeConsistentIDP` in `Proofs.lean` could use it too.

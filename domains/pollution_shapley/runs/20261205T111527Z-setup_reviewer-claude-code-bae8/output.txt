@@ -1,0 +1,19 @@
+My verdict is **REVISE**. The statement is right, but the calibration doesn't test it.
+
+**The statement is faithful to the question.** It covers every valid game, binding emission bounds included, every player and every `t ≥ 0`. The inequality runs the right way for costs and is weak. The discounting is right, the Nash cost-to-go is taken at the cooperative stock, and `idp` is the paper's IDP (4). The integrability and existence conjuncts keep it from being empty or trivially true. It imports only the Setup.
+
+**The calibration doesn't check `stmt`.** None of the eight targets that are meant to rule out a misreading mentions `stmt` or anything defined in the challenge file. They only state facts about the Setup's functions on four small games. So if `stmt` carried any of the misreadings 1 to 8, every target would still build and be proved. The sibling challenge `minimax_characteristic_function` doesn't have this gap: its targets go through the challenge's own definitions. I checked every number in the targets by hand and they are all correct, so they can be reused once restated.
+
+**Required changes (all of kind `statement`):**
+1. Give the parts of `stmt` names in the challenge file: the right-hand side, the condition at one instant, and the class of games it covers. Then build `stmt` from them without changing its meaning.
+2. Restate the targets for misreadings 1–4 and 6–8 through those names, so that each fails under its misreading.
+3. Restate `Stmt_wholeFamily` so it shows the class of games includes game1 to game4. Then narrowing it to interior games, to `n = 2` or `n = 3`, or to equal bounds would fail the target.
+
+**Checks:** the challenge, the calibration and the calibration proofs all build with `lake build`. The proof file has no `sorry`, and `freeze check` passes.
+
+I could read Iljina and Kozlovskaya (2010) only as a garbled OCR, which shows (26) as `>`. The question fixes it as weak `≥`, so I raised this only as a suggestion: reword the citations that attribute `≥` to the printed text.
+
+I edited none of the unit's files and sealed nothing. Files written:
+- `domains/pollution_shapley/challenges/irrational_behavior_proof_review_agent.md` (the review)
+- `notes/pollution_shapley_irrational_behavior_proof_challenge_review_decisions.md` (the decision note)
+- `runs/20261205T111527Z-setup_reviewer-claude-code-bae8/question_notes.md` and `review_copy.md` (my pre-reading notes and a copy of the review)

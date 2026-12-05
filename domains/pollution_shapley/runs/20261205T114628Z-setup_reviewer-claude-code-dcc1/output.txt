@@ -1,0 +1,19 @@
+I approved the challenge `pollution_shapley@irrational_behavior_proof` with no required changes. The review is at `domains/pollution_shapley/challenges/irrational_behavior_proof_review_agent.md`, and its last line is `VERDICT: APPROVE`.
+
+**The statement.** It is the question as asked, checked against the Iljina–Kozlovskaya (2010) text:
+- It covers every valid game, including those where an emission bound binds, all players and every `t ≥ 0`.
+- The inequality points the way it should for costs and is weak (not strict).
+- The cost after time `t` is the Nash cost-to-go (`nashCost`), taken at the cooperative stock `S^I(t)` and discounted by `e^{-ρt}`.
+- The payment stream is the specific one from the source (`idp`), not any valid payment stream.
+
+**What changed since the last round.** Since the approved round the definitions were only split into three named parts (`gameClass`, `deviationCost`, `ConditionAt`); spelled out in full, `stmt` reads word for word as before. The statement also asserts some facts beyond the inequality: that the equilibrium and cooperative profile exist, and that the payment stream can be integrated. These are already proved for every valid game, so they give no way to refute the conjecture other than the inequality failing.
+
+**The calibration.** It has the `witness` target a conjecture needs. Each of the 8 misreadings from the earlier run has its own `distinguish` target that rules it out. I recomputed the example games' closed forms and the key numbers by hand, and they agree. Both Lean modules build, imports are only the Setup and the challenge, and `freeze check` passes.
+
+**Unverified:** the cited volume and pages for Iljina–Kozlovskaya ("3 (2010) 171-181") are not printed on the page I read, so I recorded them as unchecked rather than wrong.
+
+**Suggestions (not required):**
+- Spell out in one docstring that one misreading (Shapley value on the right-hand side) still makes the condition true on the test game; only the size of the margin rules it out.
+- In this model the condition reduces to the Shapley value never charging a player more than their Nash cost. That looks easy to prove, so the conjecture is probably true.
+
+I logged the decision in `notes/pollution_shapley_irrational_behavior_proof_challenge_review_decisions.md`. I didn't modify any of the three files under review, and I didn't seal anything.
