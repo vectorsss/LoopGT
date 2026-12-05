@@ -95,7 +95,8 @@ class _LockTestCase(unittest.TestCase):
         freeze.lock(self.root)
         for name, text in (('a.lean', 'def a := 1\n'), ('review.md',
                                                         'VERDICT: APPROVE\n'),
-                           ('m.json', '{}\n'), ('dep.lean', 'def d := 1\n')):
+                           ('m.json', '{}\n'), ('dep.lean', 'def d := 1\n'),
+                           ('m_review.md', 'Fine.\n\nVERDICT: APPROVE\n')):
             (self.root / name).write_text(text)
         self.lock = freeze.Lock(
             2, {
@@ -115,12 +116,30 @@ class _LockTestCase(unittest.TestCase):
         return {name: self._sha(name) for name in names}
 
     def _record(self, **fields) -> dict:
+        """A record about ``u``: its material ``m.json`` imports
+        ``dep.lean``, and ``m_review.md`` is its review."""
         return {
             'kind': 'calibration',
             'unit': 'u',
+            'origin': 'attest',
+            'recorded_at': '2027-01-01T00:00:00+00:00',
             'content': self._digests('a.lean'),
             'imports': self._digests('dep.lean'),
             'files': self._digests('m.json'),
+            'review': {
+                'run_id': '20270101T000000Z-setup_reviewer-fake-0',
+                'backend': 'fake',
+                'model': None,
+                'endpoint': None,
+                'file': 'm_review.md',
+                'sha256': self._sha('m_review.md')
+            },
+            'audit': {
+                'proofs': self._digests('dep.lean'),
+                'proved': {
+                    'u.t': ['propext']
+                }
+            },
             **fields
         }
 
@@ -246,22 +265,152 @@ class LockTest(_LockTestCase):
         with self.assertRaises(ValueError):
             freeze.read_lock(self.root)
 
+    def _unreadable(self, raw: object) -> None:
+        """Checks that a lock does not read, and that no reader crashes on
+        it: each reports it, or treats it as no lock."""
+        if isinstance(raw, str):
+            (self.root / 'sealed.lock').write_text(raw)
+        else:
+            self._write(raw)
+        with self.assertRaisesRegex(ValueError, 'unreadable'):
+            freeze.read_lock(self.root)
+        self.assertIn('unreadable', ' '.join(freeze.check(self.root)))
+        self.assertEqual(freeze.protected_files(self.root),
+                         ['FROZEN', 'frozen.lock', 'sealed.lock', 'tool.py'])
+        self.assertIn('sealed.lock', freeze.snapshot(self.root))
+        with self.assertRaisesRegex(ValueError, 'unreadable'):
+            freeze.attested_files(self.root)
+
+    def test_the_parse_of_records_is_strict(self):
+        record = self._record()
+        revoke = {
+            'kind': 'revoke',
+            'unit': 'u',
+            'revokes': 'u/calibration/20270101T000000Z',
+            'reason': 'Wrong.',
+            'recorded_at': '2027-01-02T00:00:00+00:00'
+        }
+        cases = {
+            'a unit that is a list':
+                dict(record, unit=['u']),
+            'a kind that is a list':
+                dict(record, kind=['calibration']),
+            'no origin': {
+                name: value
+                for name, value in record.items()
+                if name != 'origin'
+            },
+            'a time that is a number':
+                dict(record, recorded_at=1),
+            'content that is not digests':
+                dict(record, content={'a': 'b'}),
+            'imports that are a list':
+                dict(record, imports=['dep.lean']),
+            'files outside the root':
+                dict(record, files={'../m.json': self._sha('m.json')}),
+            'an absolute path':
+                dict(record, content={'/a.lean': self._sha('a.lean')}),
+            'a review without a digest':
+                dict(record, review={
+                    'run_id': 'r',
+                    'file': 'm_review.md'
+                }),
+            'a review that is text':
+                dict(record, review='m_review.md'),
+            'an audit without proofs':
+                dict(record, audit={'proved': {
+                    'u.t': []
+                }}),
+            'an audit whose axioms are not text':
+                dict(record, audit={
+                    'proofs': {},
+                    'proved': {
+                        'u.t': [1]
+                    }
+                }),
+            'migrated_from that is a list':
+                dict(record, migrated_from=[]),
+            'a revoke without a reason': {
+                name: value
+                for name, value in revoke.items()
+                if name != 'reason'
+            },
+            'a revoke of a list':
+                dict(revoke, revokes=['x']),
+        }
+        for name, bad in cases.items():
+            with self.subTest(name=name):
+                self._unreadable({
+                    'schema': 2,
+                    'units': self.lock.units,
+                    'attestations': {
+                        'x': bad
+                    }
+                })
+        # A revoke with its own fields reads.
+        self._write({
+            'schema': 2,
+            'units': self.lock.units,
+            'attestations': {
+                'r': revoke,
+                **self.lock.attestations
+            }
+        })
+        self.assertEqual(freeze.read_lock(self.root).attestations['r'], revoke)
+
+    def test_the_parse_of_unit_entries_is_strict(self):
+        entry = self.lock.units['u']
+        cases = {
+            'imports that are not digests':
+                dict(entry, imports={'x': 'y'}),
+            'a review that is a list':
+                dict(entry, review=[]),
+            'a time that is a number':
+                dict(entry, sealed_at=0),
+            'relies_on that is text':
+                dict(entry, relies_on='key'),
+            'derived that is a list':
+                dict(entry, derived=[]),
+            'files outside the root':
+                dict(entry, files={'a/../../a.lean': self._sha('a.lean')}),
+        }
+        for name, bad in cases.items():
+            with self.subTest(name=name):
+                self._unreadable({'units': {'u': bad}})
+
+    def test_json_that_nests_too_deep_is_unreadable(self):
+        # Deeper than json reads: json raises RecursionError.
+        self._unreadable('{"units": {"u": {"files": {}, "x": ' + '[' * 100000 +
+                         ']' * 100000 + '}}}')
+        # Deeper than any lock, which json reads.
+        self._unreadable('{"units": {"u": {"files": {}, "x": ' + '[' * 40 +
+                         ']' * 40 + '}}}')
+
     def test_review_and_attested_files_are_protected(self):
         freeze.write_lock(self.root, self.lock)
         self.assertEqual(freeze.review_files(self.root),
                          self._digests('review.md'))
+        # The material of a record in force, and its review file.
         self.assertEqual(freeze.attested_files(self.root),
-                         self._digests('m.json'))
+                         self._digests('m.json', 'm_review.md'))
         self.assertEqual(freeze.protected_files(self.root), [
-            'FROZEN', 'a.lean', 'frozen.lock', 'm.json', 'review.md',
-            'sealed.lock', 'tool.py'
+            'FROZEN', 'a.lean', 'frozen.lock', 'm.json', 'm_review.md',
+            'review.md', 'sealed.lock', 'tool.py'
         ])
         self.assertEqual(freeze.check(self.root), [])
+        before = freeze.snapshot(self.root)
         (self.root / 'review.md').write_text('VERDICT: REVISE\n')
         (self.root / 'm.json').unlink()
-        self.assertEqual(
-            freeze.check(self.root),
-            ['review.md: MODIFIED (review)', 'm.json: missing (attested)'])
+        # The record no longer attests what is there: it is out of force,
+        # and check has nothing to compare for it. A run that did this is
+        # voided all the same.
+        self.assertEqual(freeze.check(self.root),
+                         ['review.md: MODIFIED (review)'])
+        self.assertEqual(freeze.attested_files(self.root), {})
+        self.assertEqual(freeze.changed_since(self.root, before), [
+            'm.json: no longer protected', 'm_review.md: no longer protected',
+            'review.md: MODIFIED'
+        ])
 
     def test_a_record_is_in_force_by_recorded_hashes_alone(self):
         key = 'u/calibration/20270101T000000Z'
@@ -283,6 +432,30 @@ class LockTest(_LockTestCase):
         self.assertFalse(
             freeze.record_in_force(self.root, self.lock, key, record))
         self.assertEqual(freeze.attested_files(self.root, self.lock), {})
+
+    def test_a_record_is_in_force_only_on_the_bytes_it_attests(self):
+        key = 'u/calibration/20270101T000000Z'
+        record = self.lock.attestations[key]
+        for name in ('m.json', 'm_review.md'):
+            with self.subTest(name=name):
+                original = (self.root / name).read_bytes()
+                (self.root / name).write_text('changed\n')
+                self.assertFalse(
+                    freeze.record_in_force(self.root, self.lock, key, record))
+                # The same bytes again: in force again.
+                (self.root / name).write_bytes(original)
+                self.assertTrue(
+                    freeze.record_in_force(self.root, self.lock, key, record))
+        for review in ({}, {
+                'file': 'm_review.md'
+        }, {
+                'file': '../m_review.md',
+                'sha256': self._sha('m_review.md')
+        }):
+            with self.subTest(review=review):
+                self.assertFalse(
+                    freeze.record_in_force(self.root, self.lock, key,
+                                           self._record(review=review)))
 
     def test_a_revoked_or_malformed_record_is_not_in_force(self):
         key = 'u/calibration/20270101T000000Z'
@@ -308,6 +481,10 @@ class LockTest(_LockTestCase):
                 'content': {
                     'a.lean': 'x'
                 }
+        }, {
+                'files': None
+        }, {
+                'unit': ['u']
         }):
             with self.subTest(change=change):
                 self.assertFalse(

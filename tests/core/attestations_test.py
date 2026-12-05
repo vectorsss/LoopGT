@@ -220,6 +220,80 @@ class ValidityTest(RecordTestCase):
         self.assertIn('one review backs one record',
                       ' '.join(self._problems(lock=lock)))
 
+    def test_a_malformed_record_is_a_problem_not_a_crash(self):
+        # As a caller may pass it, whatever ``freeze.parse_lock`` reads.
+        for changed, words in ((self._changed(kind=['calibration']),
+                                'its kind'), (self._changed(unit=[_UNIT]),
+                                              'is not a unit'),
+                               (self._changed(recorded_at=None), 'its time'),
+                               (['not', 'an', 'object'], 'not an object')):
+            with self.subTest(words=words):
+                self.assertIn(words, ' '.join(self._problems(changed)))
+                attestations.in_force(self.root, self.lock, self.key, changed)
+        for changed in (self._changed(unit=[_UNIT]), ['x']):
+            with self.subTest(changed=changed):
+                self.assertFalse(
+                    attestations.in_force(self.root, self.lock, self.key,
+                                          changed))
+
+
+class EffectiveForTest(RecordTestCase):
+    """The record that counts for a key that a seal relies on."""
+
+    def test_an_effective_record_counts_for_itself(self):
+        self.assertEqual(
+            attestations.effective_for(self.root, self.lock, self.key,
+                                       self.reader), (self.key, self.record))
+        self.assertEqual(attestations.unit_of(self.key), _UNIT)
+
+    def test_a_key_of_no_record_of_evidence_counts_for_none(self):
+        with fake_repo.at(_LATER):
+            revoke = seal.revoke(self.root, self.key, 'Wrong.')
+        lock = freeze.read_lock(self.root)
+        for name in (revoke, f'{_UNIT}/calibration/20200101T000000Z', self.key):
+            with self.subTest(name=name):
+                self.assertIsNone(
+                    attestations.effective_for(self.root, lock, name,
+                                               self.reader))
+
+    def _older(self, **fields) -> tuple[str, freeze.Lock]:
+        """An older record of the same unit and kind, which rested on
+        another review run, beside the effective one."""
+        review = dict(self.record['review'],
+                      run_id='20261101T000000Z-setup_reviewer-fake-0')
+        old = self._changed(recorded_at='2026-11-01T00:00:00+00:00',
+                            review=review,
+                            **fields)
+        name = attestations.key_of(old)
+        return name, freeze.Lock(2, self.lock.units, {
+            **self.lock.attestations, name: old
+        })
+
+    def test_a_record_of_the_same_bytes_counts_for_it(self):
+        name, lock = self._older()
+        self.assertTrue(self._problems(lock.attestations[name], lock, name))
+        self.assertEqual(
+            attestations.effective_for(self.root, lock, name, self.reader),
+            (self.key, self.record))
+
+    def test_a_record_of_other_bytes_does_not_count_for_it(self):
+        for field, value in (('content', {
+                'x': '0' * 64
+        }), ('files', {
+                _LISTED: '0' * 64
+        }), ('imports', {
+                'x': '0' * 64
+        })):
+            with self.subTest(field=field):
+                name, lock = self._older(**{field: value})
+                self.assertEqual(
+                    attestations.effective(self.root, lock, _UNIT,
+                                           'calibration', self.reader)[0],
+                    self.key)
+                self.assertIsNone(
+                    attestations.effective_for(self.root, lock, name,
+                                               self.reader))
+
 
 class EffectiveTest(RecordTestCase):
     """The record that counts: one in force and valid, or none."""
@@ -329,11 +403,102 @@ class MigrateRecordTest(fake_repo.TestCase):
 
     def setUp(self):
         super().setUp()
+        fake_repo.init_git(self.root)
         fake_repo.write_solvable(self.root, legacy=True)
         report = migration.migrate(self.root, ref='HEAD')
         self.assertEqual(report.problems, [])
         self.lock = freeze.read_lock(self.root)
         [(self.key, self.record)] = self.lock.attestations.items()
+
+    def _problems(self,
+                  record: dict,
+                  lock: freeze.Lock | None = None,
+                  reader=None) -> str:
+        return ' '.join(
+            attestations.problems(
+                self.root, lock or self.lock, self.key, record, reader or
+                attestations.local_reader(self.root)))
+
+    def test_it_rests_on_a_seal_that_held_this_calibration(self):
+        before = self.record['migrated_from']
+        json_file = 'domains/toy/challenges/worst_ratio.json'
+        cases = (
+            # The review saw other statements than the record's.
+            (dict(before, **{_STATEMENTS: '0' * 64}), 'did not see this '
+             'calibration'),
+            # Or none, or no JSON file of the challenge.
+            ({
+                name: sha for name, sha in before.items() if name != _STATEMENTS
+            }, 'did not see this calibration'),
+            ({
+                name: sha for name, sha in before.items() if name != json_file
+            }, 'is not the content with'),
+            # Or another Lean file of the challenge than its content.
+            (dict(before, **{f'{_LEAN}/Challenges/WorstRatio.lean': '0' * 64}),
+             'changed after the review'),
+        )
+        for migrated_from, words in cases:
+            with self.subTest(words=words):
+                run = dict(attestations.local_reader(self.root)(
+                    self.record['review']['run_id']),
+                           reviewed_files=migrated_from)
+                self.assertIn(
+                    words,
+                    self._problems(dict(self.record,
+                                        migrated_from=migrated_from),
+                                   reader=lambda run_id, run=run: run))
+
+    def test_it_rests_on_a_run_older_than_the_migration(self):
+        run = dict(attestations.local_reader(self.root)(
+            self.record['review']['run_id']),
+                   review_kind='content')
+        self.assertIn(
+            'as runs newer than the migration do',
+            self._problems(self.record, reader=lambda run_id, run=run: run))
+        # A published copy of an old run names the new fields, as None.
+        run = dict(run, review_kind=None, reviewed_imports=None)
+        self.assertEqual(
+            self._problems(self.record, reader=lambda run_id, run=run: run), '')
+
+    def test_a_hand_written_record_for_an_uncalibrated_challenge_fails(self):
+        # A challenge in the current layout sealed by a run that saw no
+        # calibration, which is added afterwards and never reviewed.
+        root = self.root / 'other'
+        root.mkdir()
+        fake_repo.make(root)
+        fake_repo.write_domain(root)
+        fake_repo.legacy_seal(root, 'toy')
+        fake_repo.write_challenge(
+            root, record=fake_repo.challenge_record(calibrated=False))
+        entry = fake_repo.legacy_seal(root, _UNIT)
+        fake_repo.calibrate(root, kind='bound')
+        unit = seal.parse_unit(_UNIT)
+        run = attestations.local_reader(root)(entry['review']['run_id'])
+        record = {
+            'kind': 'calibration',
+            'unit': _UNIT,
+            'origin': 'migrate',
+            'recorded_at': entry['sealed_at'],
+            'content': entry['files'],
+            'imports': seal.material_imports(root, unit),
+            'files': seal.material_hashes(root, unit),
+            'review': entry['review'],
+            'audit': {
+                'proofs': self.record['audit']['proofs'],
+                'proved': self.record['audit']['proved']
+            },
+            'migrated_from': run['reviewed_files'],
+        }
+        name = attestations.key_of(record)
+        lock = freeze.read_lock(root)
+        lock = freeze.Lock(2, lock.units, {name: record})
+        found = ' '.join(
+            attestations.problems(root, lock, name, record,
+                                  attestations.local_reader(root)))
+        self.assertIn('did not see this calibration', found)
+        self.assertNotIn('saw other files', found)
+        freeze.write_lock(root, lock)
+        self.assertIn('its migrated_from', seal.uncalibrated(root, _UNIT))
 
     def test_it_is_valid_without_the_new_fields_of_runs(self):
         self.assertEqual(self.record['origin'], 'migrate')

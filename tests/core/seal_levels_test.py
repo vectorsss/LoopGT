@@ -56,13 +56,14 @@ class ImportsTest(unittest.TestCase):
                 'meta import A.B -- a comment\n'
                 'private import C\n'
                 'public meta import all D\n'
-                'public\n  import «E».F\n\n'
-                '/-! Docs. import G -/\n'
-                'import H\n')
+                'public\n  import E.F\n'
+                'import/- glued -/G--glued\n\n'
+                '/-! Docs. import H -/\n'
+                'import I\n')
         with _file(text) as path:
             self.assertEqual(seal.module_imports(path), [
                 'LoopGT.Core', 'Mathlib.Data.Real.Basic', 'Mathlib.Order.Basic',
-                'A.B', 'C', 'D', 'E.F'
+                'A.B', 'C', 'D', 'E.F', 'G'
             ])
 
     def test_a_block_comment_before_an_import_on_one_line(self):
@@ -93,6 +94,54 @@ class ImportsTest(unittest.TestCase):
                         seal.module_imports(path)
         with _file('module\n/-! It needs no import Mathlib. -/\n') as path:
             self.assertEqual(seal.module_imports(path), [])
+
+    def test_a_name_that_is_not_plain_is_unreadable(self):
+        # Lean reads each of them, some as another file than their plain
+        # reading: LoopGT/Domains/Toy.Setup.lean, .../Toy/Setup℘.lean.
+        for name in (f'{_MODULE}.Claims.BetterBound.™',
+                     f'{_MODULE}.Claims.«a\nb»', 'LoopGT.Domains.«Toy.Setup»',
+                     f'{_MODULE}.Setup℘', f'{_MODULE}.Setα',
+                     '«LoopGT».Domains.Toy.Setup', f'{_MODULE}.Setup!',
+                     f'{_MODULE}.Setup.', 'Mathlib.Order℘', 'all'):
+            with self.subTest(name=name):
+                with _file(f'module\n\npublic import {name}\n') as path:
+                    with self.assertRaisesRegex(seal.ImportsUnreadable,
+                                                'not a plain module name'):
+                        seal.module_imports(path)
+
+    def test_an_import_glued_to_a_comment_is_read_as_lean_reads_it(self):
+        glued = f'public import/- -/{_MODULE}.Challenges.WorstRatio\n'
+        with _file(f'module\n\n{glued}') as path:
+            self.assertEqual(seal.module_imports(path),
+                             [f'{_MODULE}.Challenges.WorstRatio'])
+        # After a name the reader cannot read, it reads nothing more.
+        with _file(f'module\n\npublic import {_MODULE}.Claims.BetterBound.'
+                   f'™\n{glued}') as path:
+            with self.assertRaisesRegex(seal.ImportsUnreadable,
+                                        'not a plain module name'):
+                seal.module_imports(path)
+        # Outside the header, the scan finds it all the same.
+        for text in (f'module\n\n/-! Docs. -/\n{glued}',
+                     f'module\n\nimport Mathlib\n-- {glued}'):
+            with self.subTest(text=text):
+                with _file(text) as path:
+                    with self.assertRaisesRegex(seal.ImportsUnreadable,
+                                                'outside its header'):
+                        seal.module_imports(path)
+
+    def test_a_name_of_the_library_that_is_not_plain_is_refused_anywhere(self):
+        for name in ('LoopGT.Domains.«Toy.Setup»', '«LoopGT.Domains»',
+                     f'{_MODULE}.Setup℘'):
+            with self.subTest(name=name):
+                with _file(f'module\n\nimport Mathlib\n\n/-! We import {name} '
+                           'nowhere. -/\n') as path:
+                    with self.assertRaisesRegex(seal.ImportsUnreadable,
+                                                'may name a module of LoopGT'):
+                        seal.module_imports(path)
+        # Other names in comments are no concern.
+        with _file('module\n\nimport Mathlib\n\n/-! We import Mathlib.℘, '
+                   'whatever. -/\n') as path:
+            self.assertEqual(seal.module_imports(path), ['Mathlib'])
 
     def test_a_file_that_is_not_utf_8_is_unreadable(self):
         with _file('') as path:
@@ -391,6 +440,109 @@ class StaleTest(fake_repo.TestCase):
                                     'toy:first_claim rest on its files'):
             seal.unseal(self.root, self._CHALLENGE)
         self.assertEqual(seal.level(self.root, self._CHALLENGE), seal.AGENT)
+
+
+class UnreadableImportTest(fake_repo.TestCase):
+    """A statement or a calibration that names a module in a form that the
+    core does not read as Lean does is refused: never sealed on a guess."""
+
+    # Each is a module that Lean reads, some as another file than their
+    # plain reading: Toy.Setup.lean, Toy/Setup℘.lean, BetterBound/™.lean.
+    _FORMS = (f'{_MODULE}.Claims.BetterBound.™', f'{_MODULE}.Claims.«a\nb»',
+              'LoopGT.Domains.«Toy.Setup»', f'{_MODULE}.Setup℘',
+              f'{_MODULE}.Claims.BetterBound.™\npublic import/- -/'
+              f'{_MODULE}.Challenges.WorstRatio')
+    _CHALLENGE = 'toy@worst_ratio'
+    _CLAIM = 'toy:better_bound'
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_domain(self.root)
+        self._seal('toy')
+        fake_repo.write_challenge(
+            self.root, record=fake_repo.challenge_record(calibrated=False))
+        self._seal(self._CHALLENGE, skip_build=True)
+        fake_repo.calibrate(self.root, kind='bound')
+        fake_repo.write_claim(self.root)
+
+    def _seal(self, unit: str, **kwargs) -> dict:
+        return seal.seal(self.root,
+                         unit,
+                         fake_repo.review(self.root, unit).run_id,
+                         runner=fake_repo.lean_ok,
+                         **kwargs)
+
+    def test_in_a_statement(self):
+        statement = self.root / _LEAN / 'Claims/BetterBound.lean'
+        unit = seal.parse_unit(self._CLAIM)
+        for form in self._FORMS:
+            with self.subTest(form=form):
+                statement.write_text(f'module\n\npublic import {form}\n\n'
+                                     'def Stmt_claim : Prop := True\n')
+                with self.assertRaisesRegex(seal.ImportsUnreadable,
+                                            'not a plain module name'):
+                    seal.imports(self.root, unit)
+                with self.assertRaisesRegex(run_record.RunRefusedError,
+                                            'not a plain module name'):
+                    fake_repo.review(self.root, self._CLAIM)
+                # A seal that did not read it does not make it count.
+                fake_repo.legacy_seal(self.root, self._CLAIM)
+                self.assertEqual(
+                    seal.statement_levels(self.root, 'toy',
+                                          'better_bound')[self._CLAIM],
+                    seal.DRAFT)
+                seal.unseal(self.root, self._CLAIM)
+
+    def test_in_a_calibration(self):
+        statements = (self.root / _LEAN /
+                      'Challenges/WorstRatio/Calibration.lean')
+        text = statements.read_text()
+        unit = seal.parse_unit(self._CHALLENGE)
+        for form in self._FORMS:
+            with self.subTest(form=form):
+                statements.write_text(f'module\n\npublic import {form}\n\n'
+                                      f'{text}')
+                with self.assertRaisesRegex(seal.ImportsUnreadable,
+                                            'not a plain module name'):
+                    seal.material_imports(self.root, unit)
+                for kind in ('calibration', 'content'):
+                    with self.assertRaisesRegex(run_record.RunRefusedError,
+                                                'not a plain module name'):
+                        fake_repo.review(self.root,
+                                         self._CHALLENGE,
+                                         review_kind=kind)
+
+    def test_an_import_glued_to_a_comment_is_pinned(self):
+        # A draft challenge, imported as `import/- -/<module>`.
+        seal.unseal(self.root, self._CHALLENGE)
+        challenge_lean = f'{_LEAN}/Challenges/WorstRatio.lean'
+        (self.root / _LEAN / 'Claims/BetterBound.lean').write_text(
+            f'module\n\npublic import/- -/{_MODULE}.Challenges.WorstRatio\n\n'
+            'def Stmt_claim : Prop := True\n')
+        entry = self._seal(self._CLAIM)
+        self.assertEqual(list(entry['imports']), [challenge_lean])
+        self.assertEqual(
+            seal.statement_levels(self.root, 'toy',
+                                  'better_bound')[self._CHALLENGE], seal.DRAFT)
+        self.assertEqual(seal.result_level(self.root, 'toy', 'better_bound'),
+                         seal.DRAFT)
+        (self.root / challenge_lean).write_text('def lower (c : Rat) : '
+                                                'Prop := False\n')
+        self.assertIn(
+            f'{challenge_lean}, which it imports, changed after its '
+            'seal', seal.stale(self.root, self._CLAIM))
+
+    def test_an_import_glued_to_a_comment_in_a_calibration_is_pinned(self):
+        statements = (self.root / _LEAN /
+                      'Challenges/WorstRatio/Calibration.lean')
+        statements.write_text(f'module\n\npublic import/- -/{_MODULE}.'
+                              f'Statements\n\n{statements.read_text()}')
+        self.assertEqual(
+            seal.material_imports(self.root, seal.parse_unit(self._CHALLENGE)),
+            {
+                f'{_LEAN}/Statements.lean':
+                    freeze.digest(self.root / _LEAN / 'Statements.lean')
+            })
 
 
 class SiteTest(website_fixture.SiteTestCase):

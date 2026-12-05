@@ -39,8 +39,9 @@ skipped is not calibrated (``uncalibrated``).
 
 After that, the unit's files are protected like frozen files: every run
 treats them as read-only and is voided if they change, and every audit
-checks their hashes. So are its review file and the files of every record
-in force. Seals are append-only with respect to a trusted git revision
+checks their hashes. So is its review file, and so are the material and the
+review file of every record in force (``freeze.record_in_force``). Seals
+are append-only with respect to a trusted git revision
 (``freeze.check_against_ref``); a sealed unit is sealed again only after
 ``unseal``.
 
@@ -54,7 +55,19 @@ Attested evidence
 ``attest`` records the calibration of a sealed challenge that has none in
 force, from a review of its material alone, and never changes the seal, so
 the units that import the challenge keep their level. ``revoke`` withdraws
-a record. A frozen challenge is calibrated before it is frozen.
+a record.
+
+A frozen challenge is never attested. It is calibrated before it is frozen,
+and it is frozen without being unsealed: a record of origin ``seal`` or
+``migrate`` rests on the review that the seal names, so it counts only
+while the seal entry exists (``attestations``).
+
+A unit unsealed and sealed again keeps its records, and one that attests
+bytes that changed meanwhile is out of force. A record of origin ``seal``
+or ``migrate`` rests on the review of the old seal, so the new seal, which
+names a new review, writes a new record; a solution that relied on the old
+one keeps counting while the new one attests the same bytes
+(``attestations.effective_for``).
 
 Derived seals
 =============
@@ -654,8 +667,9 @@ def revoke(root: pathlib.Path, name: str, reason: str) -> str:
     """Withdraws a record of evidence. Human only.
 
     Appends a ``revoke`` record that names it; nothing is removed. The
-    record stops being in force, and so does every solution that relied on
-    it (``stale``).
+    record stops being in force, and every solution that relied on it is
+    stale (``stale``) until an effective record of the same bytes replaces
+    it (``attestations.effective_for``).
 
     Args:
         root: Repository root.
@@ -862,10 +876,12 @@ def _proved(root: pathlib.Path, unit: Unit, runner: lean_audit.Runner,
 def unseal(root: pathlib.Path, unit_name: str) -> list[str]:
     """Removes a seal. Human only.
 
-    A human does this to correct a sealed unit, typically while reviewing it
-    in order to freeze it. Every proof audited against the old seal must be
-    audited again. The records of evidence about the unit stay; one about
-    content that then changes stops being in force by itself.
+    A human does this to correct a sealed unit. Every proof audited against
+    the old seal must be audited again. The records of evidence about the
+    unit stay; one whose content, material or review then changes is out of
+    force by itself. A challenge that a human freezes keeps its seal entry,
+    which its calibration rests on (module docstring, "Attested
+    evidence").
 
     While a seal that records no imports rests on the unit's files, the
     unit is not unsealed: that seal could not tell when they change. This

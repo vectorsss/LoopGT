@@ -3,10 +3,13 @@
 import json
 import unittest
 
+from loopgt.core import attestations
 from loopgt.core import challenges
 from loopgt.core import freeze
 from loopgt.core import seal
+from loopgt.launcher import backends
 from loopgt.launcher import run_record
+from loopgt.launcher import runner
 from tests import fake_repo
 
 _UNIT = 'toy@worst_ratio'
@@ -112,7 +115,7 @@ class AttestTest(AttestTestCase):
         first = self._review()
         key, _ = self._attest(first)
         with self.assertRaisesRegex(seal.SealError, 'calibration in force'):
-            self._attest()
+            self._attest(first)
         with fake_repo.at(_LATER):
             revoke = seal.revoke(self.root, key, 'Its distinguish is weak.')
         self.assertEqual(revoke, f'{_UNIT}/revoke/20270101T000000Z')
@@ -124,6 +127,70 @@ class AttestTest(AttestTestCase):
                 self._attest(first)
             new, _ = self._attest()
         self.assertNotEqual(new, key)
+        self.assertIsNone(seal.uncalibrated(self.root, _UNIT))
+        self.assertEqual(self._levels(), [seal.AGENT, seal.AGENT])
+
+    def test_a_challenge_that_never_had_a_calibration_says_so(self):
+        self.assertEqual(
+            seal.uncalibrated(self.root, _UNIT),
+            f'{_UNIT} has no calibration: domains/toy/challenges/worst_ratio/'
+            'calibration.json does not exist')
+
+    def test_a_run_that_changes_the_review_of_a_record_is_voided(self):
+        fake_repo.calibrate(self.root, kind='bound')
+        key, _ = self._attest()
+        review = challenges.calibration_review_file('toy', 'worst_ratio')
+        # Protected while its record is in force, so that the gate sees a
+        # change to it as a change to a protected file of its base.
+        self.assertIn(review, freeze.attested_files(self.root))
+        self.assertIn(review, freeze.protected_files(self.root))
+
+        def rewrite(argv, cwd, env, stdin):
+            del argv, env, stdin  # Unused.
+            (cwd / review).chmod(0o644)
+            (cwd / review).write_text('Second thoughts.\n\nVERDICT: APPROVE\n')
+            return 0
+
+        record = runner.run(self.root,
+                            'prover',
+                            fake_repo.BACKEND,
+                            backends.Settings(),
+                            run_record.RunOptions(task='Prove.'),
+                            executor=rewrite,
+                            environ={})
+        self.assertEqual(record.status, run_record.VOIDED)
+        self.assertIn(f'{review}: no longer protected',
+                      record.frozen_violations)
+        # The record no longer attests what is there: out of force, and the
+        # challenge is not calibrated by it.
+        lock = freeze.read_lock(self.root)
+        self.assertFalse(
+            freeze.record_in_force(self.root, lock, key,
+                                   lock.attestations[key]))
+        self.assertIn('no calibration', seal.uncalibrated(self.root, _UNIT))
+        self.assertEqual(freeze.check(self.root), [])
+
+    def test_a_reseal_after_its_material_changed_records_anew(self):
+        fake_repo.calibrate(self.root, kind='bound')
+        old, _ = self._attest()
+        self.assertEqual(seal.unseal(self.root, _UNIT),
+                         [f'toy:{claim}' for claim in _CLAIMS])
+        (self.root /
+         _STATEMENTS).write_text((self.root / _STATEMENTS).read_text() +
+                                 '-- Clearer.\n')
+        with fake_repo.at(_LATER):
+            self._seal(_UNIT)
+        lock = freeze.read_lock(self.root)
+        self.assertFalse(
+            freeze.record_in_force(self.root, lock, old,
+                                   lock.attestations[old]))
+        [new] = set(lock.attestations) - {old}
+        self.assertEqual(lock.attestations[new]['origin'], 'seal')
+        self.assertEqual(
+            attestations.effective(self.root, lock, _UNIT, 'calibration',
+                                   attestations.local_reader(self.root))[0],
+            new)
+        self.assertEqual(freeze.check(self.root), [])
         self.assertIsNone(seal.uncalibrated(self.root, _UNIT))
         self.assertEqual(self._levels(), [seal.AGENT, seal.AGENT])
 

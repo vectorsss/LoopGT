@@ -39,9 +39,16 @@ unit and none may be a calibration's, which is evidence; a unit that is
 still a draft may be imported, and its bytes are recorded like any other.
 
 The imports of a file are read from its header as Lean reads it
-(``module_imports``, ``lean_imports``). If an ``import`` of the library
-stands anywhere else in the text, the file is unreadable
+(``module_imports``, ``lean_imports``), and every module must be named in
+its plain form, ASCII components between dots, which names exactly one
+file. If an import of the header has another form, or an ``import`` of the
+library stands anywhere else in the text, the file is unreadable
 (``ImportsUnreadable``): its unit counts as a draft and is not sealed.
+
+What a unit rests on is what its files import. A Lean file can also read
+other files while it is elaborated, with ``include_str`` or a command that
+runs code; no seal records those, and refusing them is the Lean lint's
+(``ci/gate/lean_lint.py``).
 
 Review levels
 =============
@@ -63,7 +70,9 @@ A sealed unit is *stale* when what it rests on is no longer what it was
 sealed on (``stale``): a file it imports changed or is gone, its Lean files
 reach a file that its seal does not record, a unit it imports is no longer
 sealed or frozen, or, for a solution, a calibration it relies on is no
-longer effective. A seal made before imports were recorded is never stale.
+longer effective and no effective record of the same bytes replaced it
+(``attestations.effective_for``). A seal made before imports were recorded
+is never stale.
 
 A result takes the lowest level among its domain's Setup, its claim and
 every unit that the claim's statement file imports, at any depth: Setups,
@@ -312,16 +321,10 @@ def _read_imports(path: pathlib.Path, name: str) -> list[str]:
         raise ImportsUnreadable(f'{name} is not UTF-8 text') from error
     except OSError:
         return []
-    found = lean_imports.header_imports(text)
-    hidden = sorted({
-        module for module in lean_imports.scanned_imports(text)
-        if _is_library(module)
-    } - set(found))
-    if hidden:
-        raise ImportsUnreadable(
-            f'{name} imports {", ".join(hidden)} outside its header, where '
-            'Lean reads no import')
-    return found
+    try:
+        return lean_imports.library_imports(text, _LIBRARY)
+    except lean_imports.Unreadable as error:
+        raise ImportsUnreadable(f'{name} {error}') from error
 
 
 def module_imports(path: pathlib.Path) -> list[str]:
@@ -331,7 +334,8 @@ def module_imports(path: pathlib.Path) -> list[str]:
     ``module``, ``prelude``, whitespace, comments, and import commands, with
     their modifiers ``public``, ``private`` and ``meta``, up to the first
     other command. A doc comment (``/-!`` or ``/--``) ends the header, as it
-    does for Lean.
+    does for Lean. Every module must be named in the plain form that this
+    reader reads exactly as Lean does (``lean_imports``).
 
     Args:
         path: The Lean file.
@@ -340,8 +344,10 @@ def module_imports(path: pathlib.Path) -> list[str]:
         The imported modules, in order; none if the file cannot be read.
 
     Raises:
-        ImportsUnreadable: If an ``import`` of a module of the library stands
-            outside the header, or the file is not UTF-8 text.
+        ImportsUnreadable: If an import of the header names its module in
+            another form than the plain one; if an ``import`` anywhere else
+            names a module of the library, or may name one in another form;
+            or if the file is not UTF-8 text.
     """
     return _read_imports(path, str(path))
 
@@ -616,12 +622,9 @@ def _reliance_problems(root: pathlib.Path, found: freeze.Lock,
         return ['the calibrations that it relies on are not a list of keys']
     problems = []
     for name in relies_on:
-        record = found.attestations.get(name) or {}
-        unit = str(record.get('unit'))
-        counted = attestations.effective(
-            root, found, unit, str(record.get('kind')),
-            attestations.repository_reader(root, unit)) if record else None
-        if counted is None or counted[0] != name:
+        reader = attestations.repository_reader(root,
+                                                attestations.unit_of(name))
+        if attestations.effective_for(root, found, name, reader) is None:
             problems.append(f'{name}, which it relies on, is no longer '
                             'effective')
     return problems
@@ -684,8 +687,9 @@ def stale(root: pathlib.Path, unit_name: str) -> list[str]:
         One reason per file it imports that changed or is gone, per file
         that its Lean files reach and its seal does not record, per unit it
         imports that is no longer sealed or frozen, and, for a solution, per
-        calibration it relies on that is no longer effective. Nothing if it
-        is fresh, has no seal, or its seal records no imports.
+        calibration it relies on that is no longer effective and that no
+        effective record of the same bytes replaced. Nothing if it is fresh,
+        has no seal, or its seal records no imports.
     """
     try:
         found = freeze.read_lock(root)
@@ -889,15 +893,33 @@ def _legacy_uncalibrated(root: pathlib.Path, unit: Unit,
     return None
 
 
+def _no_record(root: pathlib.Path, unit: Unit) -> str:
+    """Says why a challenge in the current layout has no calibration record
+    in force."""
+    try:
+        challenge = challenges.load(root, unit.domain, unit.question)
+    except challenges.ChallengeError as error:
+        return str(error)
+    missing = challenges.calibration_problems(challenge)
+    if missing:
+        return missing[0]
+    return (f'no calibration of {unit.name} is in force: its seal was made '
+            'with the build skipped, the calibration was revoked, or its '
+            'record attests other bytes')
+
+
 def uncalibrated(root: pathlib.Path, unit_name: str) -> str | None:
     """Says why a challenge is not calibrated, or returns None.
 
     A challenge is calibrated if it is sealed or frozen, not stale, and has
     an effective calibration record (``attestations.effective``), whose run
     is read from the repository's published runs or this machine's. A
-    challenge in the legacy layout is calibrated, until it is migrated, if
-    its JSON file lists a calibration of every kind it needs and, if it is
-    sealed, its seal records the audit of every target.
+    frozen challenge has one only while its seal entry exists, as a record
+    of origin ``seal`` or ``migrate`` rests on the review that the seal
+    names: it is calibrated before it is frozen, and frozen without being
+    unsealed. A challenge in the legacy layout is calibrated, until it is
+    migrated, if its JSON file lists a calibration of every kind it needs
+    and, if it is sealed, its seal records the audit of every target.
 
     Args:
         root: Repository root.
@@ -935,9 +957,7 @@ def uncalibrated(root: pathlib.Path, unit_name: str) -> str | None:
         if freeze.record_in_force(root, lock, name, record)
     ]
     if not problems:
-        return (f'no calibration of {unit_name} is in force: its seal was '
-                'made with the build skipped, the calibration was revoked, or '
-                'it is about other content')
+        return _no_record(root, unit)
     valid = sum(1 for found_problems in problems if not found_problems)
     if valid > 1:
         return (f'{valid} calibrations of {unit_name} are in force; one '

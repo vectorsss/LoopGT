@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import unittest
 
+from loopgt.core import attestations
 from loopgt.core import freeze
 from loopgt.core import lean_audit
 from loopgt.core import seal
@@ -635,6 +636,81 @@ class SealDerivedTest(fake_repo.TestCase):
                 'effective'
             ])
         self.assertEqual(seal.level(self.root, self._UNIT), seal.AGENT)
+
+    def _reseal_challenge(self, body: str) -> tuple[str, str]:
+        """Seals the solution, unseals its challenge and seals it again on
+        the same content after a new review whose file reads ``body``.
+
+        Returns:
+            The key of the record the solution relies on, and the key of the
+            one that the new seal wrote.
+        """
+        self._prove()
+        [old] = self._seal()['relies_on']
+        self.assertEqual(seal.unseal(self.root, 'toy@worst_ratio'),
+                         [self._UNIT])
+        run = fake_repo.review(self.root, 'toy@worst_ratio', body=body)
+        with fake_repo.at('2027-01-01T00:00:00+00:00'):
+            seal.seal(self.root,
+                      'toy@worst_ratio',
+                      run.run_id,
+                      runner=fake_repo.lean_from_proved_file)
+        [new] = set(freeze.read_lock(self.root).attestations) - {old}
+        return old, new
+
+    def _check_replaced(self, old: str, new: str) -> None:
+        """Checks that the solution counts on the record that replaced the
+        one it relies on."""
+        self.assertEqual(seal.stale(self.root, self._UNIT), [])
+        self.assertEqual(
+            seal.result_level(self.root, 'toy', 'worst_ratio_lower_17_over_12'),
+            seal.AGENT)
+        self.assertEqual(freeze.check(self.root), [])
+        lock = freeze.read_lock(self.root)
+        reader = attestations.repository_reader(self.root, 'toy@worst_ratio')
+        self.assertEqual(
+            attestations.effective(self.root, lock, 'toy@worst_ratio',
+                                   'calibration', reader)[0], new)
+        self.assertEqual(
+            attestations.effective_for(self.root, lock, old, reader),
+            (new, lock.attestations[new]))
+
+    def test_an_identical_reseal_of_its_challenge_keeps_it_fresh(self):
+        # The new review has other words: the old record is out of force.
+        self._check_replaced(*self._reseal_challenge('Still right.'))
+
+    def test_an_identical_reseal_with_the_same_review_keeps_it_fresh(self):
+        # The new review file has the digest that the old record names: it
+        # is in force, and invalid, as its run is not the new seal's.
+        self._check_replaced(*self._reseal_challenge('Looks right.'))
+
+    def test_a_reseal_of_its_challenge_on_other_material_makes_it_stale(self):
+        statements = (self.root / 'lean/LoopGT/Domains/Toy/Challenges/'
+                      'WorstRatio/Calibration.lean')
+        self._prove()
+        [old] = self._seal()['relies_on']
+        seal.unseal(self.root, 'toy@worst_ratio')
+        statements.write_text(statements.read_text() + '-- Clearer.\n')
+        run = fake_repo.review(self.root, 'toy@worst_ratio')
+        with fake_repo.at('2027-01-01T00:00:00+00:00'):
+            seal.seal(self.root,
+                      'toy@worst_ratio',
+                      run.run_id,
+                      runner=fake_repo.lean_from_proved_file)
+        lock = freeze.read_lock(self.root)
+        # The old record attests other bytes: out of force, and no check
+        # fails on it. The new one is effective, but about other material.
+        self.assertFalse(
+            freeze.record_in_force(self.root, lock, old,
+                                   lock.attestations[old]))
+        self.assertEqual(freeze.check(self.root), [])
+        self.assertIsNone(seal.uncalibrated(self.root, 'toy@worst_ratio'))
+        self.assertIsNone(
+            attestations.effective_for(
+                self.root, lock, old,
+                attestations.repository_reader(self.root, 'toy@worst_ratio')))
+        self.assertEqual(seal.stale(self.root, self._UNIT),
+                         [f'{old}, which it relies on, is no longer effective'])
 
     def test_a_sealed_solution_is_not_sealed_again(self):
         self._prove()

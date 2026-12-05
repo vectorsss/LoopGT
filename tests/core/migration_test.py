@@ -4,6 +4,7 @@ import json
 import pathlib
 import shutil
 import unittest
+from unittest import mock
 
 from loopgt.core import attestations
 from loopgt.core import freeze
@@ -33,7 +34,13 @@ def _tree(root: pathlib.Path) -> dict[str, bytes]:
 
 
 class MigrationTestCase(fake_repo.TestCase):
-    """Writes locks shaped like the repository's before the migration."""
+    """Writes locks shaped like the repository's before the migration.
+
+    The repository has no history, so ``_migrate`` skips the history check,
+    explicitly; a test case with a history says how to check it.
+    """
+
+    _HISTORY: dict = {'skip_history': True}
 
     def _main_shaped(self) -> None:
         """A frozen and sealed Setup, a sealed claim and two challenges
@@ -68,9 +75,36 @@ class MigrationTestCase(fake_repo.TestCase):
             fake_repo.legacy_seal(self.root, f'toy:{claim}', run_fields)
 
     def _migrate(self, **kwargs) -> migration.Report:
-        report = migration.migrate(self.root, ref='HEAD', **kwargs)
+        report = migration.migrate(self.root, **self._HISTORY, **kwargs)
         self.assertEqual(report.problems, [])
         return report
+
+    def _solution(self) -> str:
+        """Adds a solution of the legacy challenge, sealed as seals were
+        made before the attestations: with no imports and no relies_on.
+
+        Returns:
+            Its unit's name.
+        """
+        scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
+        name = 'toy:worst_ratio_lower_17_over_12'
+        lock = freeze.read_lock(self.root)
+        lock.units[name] = {
+            'kind': 'claim',
+            'domain': 'toy',
+            'sealed_at': '2026-12-02T00:00:00+00:00',
+            'files': seal.hashes(self.root, seal.parse_unit(name)),
+            'derived': {
+                'challenge': _UNIT,
+                'side': 'lower',
+                'value': '17/12',
+                'theorem': 'LoopGT.Toy.WorstRatioLower17Over12.solution',
+                'axioms': []
+            },
+        }
+        (self.root / 'sealed.lock').write_text(json.dumps({'units': lock.units
+                                                          }))
+        return name
 
 
 class MigrateTest(MigrationTestCase):
@@ -232,24 +266,7 @@ class MigrateTest(MigrationTestCase):
 
     def test_a_solution_relies_on_the_migrated_calibration(self):
         self._paper_shaped()
-        scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
-        name = 'toy:worst_ratio_lower_17_over_12'
-        lock = freeze.read_lock(self.root)
-        lock.units[name] = {
-            'kind': 'claim',
-            'domain': 'toy',
-            'sealed_at': '2026-12-02T00:00:00+00:00',
-            'files': seal.hashes(self.root, seal.parse_unit(name)),
-            'derived': {
-                'challenge': _UNIT,
-                'side': 'lower',
-                'value': '17/12',
-                'theorem': 'LoopGT.Toy.WorstRatioLower17Over12.solution',
-                'axioms': []
-            },
-        }
-        (self.root / 'sealed.lock').write_text(json.dumps({'units': lock.units
-                                                          }))
+        name = self._solution()
         self._migrate()
         after = freeze.read_lock(self.root)
         entry = after.units[name]
@@ -258,13 +275,24 @@ class MigrateTest(MigrationTestCase):
                          freeze.digest(self.root / _JSON))
         self.assertEqual(seal.stale(self.root, name), [])
 
+    def test_a_history_that_does_not_resolve_refuses(self):
+        self._paper_shaped()
+        tree = _tree(self.root)
+        report = migration.migrate(self.root)
+        self.assertEqual(report.problems, [
+            'the trusted revision origin/main does not name a commit here, so '
+            'the history cannot be compared: fetch it, name another, or skip '
+            'the history check explicitly'
+        ])
+        self.assertEqual(_tree(self.root), tree)
+
 
 class PreflightTest(MigrationTestCase):
     """What the migration refuses; it leaves the tree as it was."""
 
     def _refused(self, words: str) -> None:
         tree = _tree(self.root)
-        report = migration.migrate(self.root, ref='HEAD')
+        report = migration.migrate(self.root, **self._HISTORY)
         self.assertIn(words, ' '.join(report.problems))
         self.assertEqual(_tree(self.root), tree)
 
@@ -304,20 +332,136 @@ class PreflightTest(MigrationTestCase):
         self._refused(f'{_LISTED} exists')
 
 
-@unittest.skipUnless(shutil.which('git'), 'git is not installed')
-class HistoryTest(MigrationTestCase):
-    """The history compares what the claims import with the commit their
-    review runs started from."""
+class GitTestCase(MigrationTestCase):
+    """A repository with a history, which the migration compares with
+    ``HEAD``, as the owner's run compares it with ``origin/main``."""
+
+    _HISTORY = {'ref': 'HEAD'}
 
     def setUp(self):
         super().setUp()
         fake_repo.init_git(self.root)
         self.base = fake_repo.git(self.root, 'rev-parse', 'HEAD')
 
+
+@unittest.skipUnless(shutil.which('git'), 'git is not installed')
+class WritingTest(GitTestCase):
+    """The migration writes into the repository only once it has passed
+    every check, and a check never writes there."""
+
+    def test_a_check_writes_nothing_where_it_could_not_write(self):
+        self._paper_shaped()
+        # An empty folder where calibration.json goes, and the sealed files
+        # read-only, as a run leaves them.
+        (self.root / _LISTED).parent.mkdir()
+        tree = _tree(self.root)
+        with freeze.read_only(self.root):
+            report = self._migrate(check_only=True)
+        self.assertIn(f'wrote {_LISTED}', report.changed)
+        self.assertEqual(_tree(self.root), tree)
+        self.assertTrue((self.root / _LISTED).parent.is_dir())
+
+    def test_a_migration_that_cannot_write_writes_nothing(self):
+        self._paper_shaped()
+        tree = _tree(self.root)
+        with freeze.read_only(self.root):
+            report = migration.migrate(self.root, **self._HISTORY)
+        self.assertEqual(
+            report.problems,
+            [f'{_JSON}, sealed.lock cannot be written: nothing was written'])
+        self.assertEqual(_tree(self.root), tree)
+        self.assertFalse((self.root / _LISTED).parent.exists())
+
+    def test_a_migration_that_fails_while_it_writes_is_undone(self):
+        self._paper_shaped()
+        tree = _tree(self.root)
+        with mock.patch.object(freeze,
+                               'write_lock',
+                               side_effect=OSError('No space left')):
+            report = migration.migrate(self.root, **self._HISTORY)
+        self.assertEqual(
+            report.problems,
+            ['the migration stopped and was undone: No space left'])
+        self.assertEqual(_tree(self.root), tree)
+        self.assertFalse((self.root / _LISTED).parent.exists())
+
+    def test_an_identical_reseal_of_a_migrated_challenge_keeps_its_solution(
+            self):
+        self._paper_shaped()
+        name = self._solution()
+        self._migrate()
+        [old] = freeze.read_lock(self.root).attestations
+        self.assertEqual(seal.unseal(self.root, _UNIT),
+                         [*(f'toy:{claim}' for claim in _CLAIMS), name])
+        # Its founding run predates what runs record now: a new review.
+        run = fake_repo.review(self.root, _UNIT)
+        with fake_repo.at('2027-01-01T00:00:00+00:00'):
+            seal.seal(self.root,
+                      _UNIT,
+                      run.run_id,
+                      runner=fake_repo.lean_from_proved_file)
+        for unit in (name, *(f'toy:{claim}' for claim in _CLAIMS)):
+            with self.subTest(unit=unit):
+                self.assertEqual(seal.stale(self.root, unit), [])
+        self.assertEqual(
+            seal.result_level(self.root, 'toy', 'worst_ratio_lower_17_over_12'),
+            seal.AGENT)
+        self.assertEqual(freeze.check(self.root), [])
+        lock = freeze.read_lock(self.root)
+        [new] = set(lock.attestations) - {old}
+        self.assertEqual(lock.attestations[new]['origin'], 'seal')
+        self.assertEqual(
+            attestations.effective_for(
+                self.root, lock, old,
+                attestations.repository_reader(self.root, _UNIT))[0], new)
+
+
+@unittest.skipUnless(shutil.which('git'), 'git is not installed')
+class HistoryTest(GitTestCase):
+    """The history compares what the claims import with the commit their
+    review runs started from."""
+
     def _sealed_on(self, commit: str) -> None:
         self._paper_shaped({'base_commit': commit})
         fake_repo.git(self.root, 'add', '-A')
         fake_repo.git(self.root, 'commit', '-q', '-m', 'Seal.')
+
+    def test_a_trusted_revision_that_does_not_resolve_refuses(self):
+        self._sealed_on(self.base)
+        tree = _tree(self.root)
+        report = migration.migrate(self.root, ref='origin/mian')
+        self.assertIn('the trusted revision origin/mian does not name a commit',
+                      ' '.join(report.problems))
+        self.assertEqual((report.history, _tree(self.root)), ([], tree))
+        # Skipped explicitly, it is not compared at all.
+        report = migration.migrate(self.root,
+                                   ref='origin/mian',
+                                   skip_history=True)
+        self.assertEqual((report.problems, report.history), ([], []))
+
+    def test_a_commit_unknown_here_cannot_be_compared(self):
+        self._sealed_on('0' * 40)
+        report = migration.migrate(self.root, ref='HEAD')
+        self.assertEqual(report.problems, [])
+        self.assertEqual({verdict.detail for verdict in report.history},
+                         {f'{"0" * 40} is not a commit known here'})
+
+    def test_a_file_that_the_migration_rewrites_is_compared_as_it_was(self):
+        self._paper_shaped()
+        scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
+        fake_repo.git(self.root, 'add', '-A')
+        fake_repo.git(self.root, 'commit', '-q', '-m', 'Write.')
+        commit = fake_repo.git(self.root, 'rev-parse', 'HEAD')
+        # A solution sealed with a review that started from that commit: it
+        # rests on the challenge's JSON file, which the migration rewrites.
+        name = 'toy:worst_ratio_lower_17_over_12'
+        fake_repo.legacy_seal(self.root, name, {'base_commit': commit})
+        report = self._migrate()
+        self.assertEqual(
+            sorted((verdict.file, verdict.status)
+                   for verdict in report.history
+                   if verdict.unit == name), [(_JSON, migration.SAME),
+                                              (_QUESTION_LEAN, migration.SAME)])
 
     def test_files_as_they_were_reviewed(self):
         self._paper_shaped()

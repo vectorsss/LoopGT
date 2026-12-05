@@ -20,9 +20,14 @@ It refuses, and leaves the repository as it was, unless:
     sealed unit or the calibration of a sealed challenge reaches belongs to
     a unit (``units.imports``);
 *   no challenge in the legacy layout is frozen, or has a
-    ``calibration.json`` already.
+    ``calibration.json`` already;
+*   the trusted revision of the history check resolves to a commit, unless
+    the caller skips that check explicitly.
 
-Then:
+It computes the migration on a copy of what it reads, in a temporary
+folder: the lock files, the frozen files, ``domains/``, ``lean/`` and the
+records of this machine's runs. It writes into the repository only once
+every check passed, and never with ``check_only``. Then, in that copy:
 
 1.  Every challenge in the legacy layout, sealed or a draft, gets its
     ``<question>/calibration.json`` with the targets verbatim, and its JSON
@@ -38,24 +43,30 @@ Then:
     every derived entry ``relies_on``, the keys of the effective
     calibrations of its challenge and of the conjecture it assumes.
 4.  The history is compared and reported: for every entry and every file it
-    imports, if the review run's ``base_commit`` is reachable from
-    ``origin/main``, the file there with the file now. A file that differs
-    refuses the migration, unless its unit is accepted; one that cannot be
-    compared is listed.
+    imports, if the review run's ``base_commit`` is reachable from the
+    trusted revision, ``origin/main`` by default, the file there with the
+    file as the review could have seen it: as it is now, or for a file that
+    the migration rewrites, as it was before. A file that differs refuses
+    the migration, unless its unit is accepted; one that cannot be compared
+    is listed, with why: a commit unknown here or one that the trusted
+    revision does not reach.
 
 ``sealed_at``, ``review``, ``derived``, ``kind`` and ``domain`` never change,
 and an entry that has ``imports`` is left alone, so a second run changes
-nothing. The migration is computed on the files it rewrites, with the
-functions that check them later; with ``check_only``, or when it refuses,
-every file it changed is restored.
+nothing. The migration is computed with the functions that check its result
+later.
 """
 
 from collections.abc import Callable, Collection, Mapping, Sequence
 import dataclasses
 import hashlib
 import json
+import os
 import pathlib
+import re
+import shutil
 import subprocess
+import tempfile
 
 from loopgt.core import attestations
 from loopgt.core import challenges
@@ -67,11 +78,16 @@ from loopgt.core import units
 
 # Reads a file of a revision by its path from the root: bytes, or None.
 Reader = Callable[[str], bytes | None]
+# Files by their paths from the root: their bytes, or None for none.
+_Contents = Mapping[str, bytes | None]
 
 SAME = 'same'
 DIFFERENT = 'different'
 UNVERIFIABLE = 'unverifiable'
 _TRUSTED = 'origin/main'
+_RUN_RECORD = 'run.json'
+# A commit as a run records it.
+_COMMIT = re.compile(r'[0-9a-f]{7,64}')
 
 
 class MigrationError(ValueError):
@@ -431,10 +447,26 @@ def _git(root: pathlib.Path, *args: str) -> tuple[int, bytes]:
     return completed.returncode, completed.stdout
 
 
-def _commit(root: pathlib.Path, name: str, entry: Mapping,
+def _resolve(root: pathlib.Path, ref: str) -> str | None:
+    """The commit that a revision names in the repository, or None if it
+    names none there or git cannot tell."""
+    code, found = _git(root, 'rev-parse', '--verify', '--quiet',
+                       f'{ref}^{{commit}}')
+    commit = found.decode('utf-8', 'replace').strip()
+    return commit if code == 0 and _COMMIT.fullmatch(commit) else None
+
+
+def _commit(root: pathlib.Path, name: str, entry: Mapping, trusted: str,
             ref: str) -> tuple[str, str]:
-    """The commit that a seal's review run started from, if ``ref``
-    reaches it.
+    """The commit that a seal's review run started from, if the trusted
+    revision reaches it.
+
+    Args:
+        root: Repository root.
+        name: The sealed unit.
+        entry: Its seal.
+        trusted: The commit that ``ref`` names.
+        ref: The trusted revision, as the caller named it.
 
     Returns:
         The commit, and '' or why it cannot be compared with.
@@ -444,79 +476,167 @@ def _commit(root: pathlib.Path, name: str, entry: Mapping,
         return '', 'sealed without a review'
     run = attestations.repository_reader(root, name)(str(run_id)) or {}
     commit = run.get('base_commit')
-    if not isinstance(commit, str) or not commit:
+    if not isinstance(commit, str) or not _COMMIT.fullmatch(commit):
         return '', 'its review run names no commit'
-    if _git(root, 'merge-base', '--is-ancestor', commit, ref)[0] != 0:
+    if _git(root, 'cat-file', '-e', f'{commit}^{{commit}}')[0] != 0:
+        return commit, f'{commit} is not a commit known here'
+    code = _git(root, 'merge-base', '--is-ancestor', commit, trusted)[0]
+    if code == 1:
         return commit, f'{commit} is not reachable from {ref}'
+    if code != 0:
+        return commit, f'git cannot tell whether {ref} reaches {commit}'
     return commit, ''
 
 
 def _history(root: pathlib.Path, before: freeze.Lock, after: freeze.Lock,
-             ref: str) -> list[Verdict]:
+             trusted: str, ref: str, base: _Contents) -> list[Verdict]:
     """Compares the files every migrated seal imports with the commit its
-    review run started from (step 4)."""
+    review run started from (step 4).
+
+    A file that the migration rewrites is compared as it was before, in
+    ``base``: as the review could have seen it.
+    """
     verdicts = []
     for name, entry in sorted(after.units.items()):
         if 'imports' in before.units.get(name, {}) or 'imports' not in entry:
             continue
-        commit, why = _commit(root, name, entry, ref)
+        commit, why = _commit(root, name, entry, trusted, ref)
         for file, sha in sorted(entry['imports'].items()):
             if why:
                 verdicts.append(Verdict(name, file, UNVERIFIABLE, why))
                 continue
-            code, data = _git(root, 'show', f'{commit}:{file}')
-            same = code == 0 and _sha(data) == sha
+            seen = _sha(base[file]) if base.get(file) is not None else sha
             verdicts.append(
-                Verdict(name, file, SAME if same else DIFFERENT, commit))
+                Verdict(name, file, _status(root, commit, file, seen), commit))
     return verdicts
 
 
-def _restore(root: pathlib.Path, base: Mapping[str, bytes | None]) -> None:
-    """Writes back the files as they were before the migration."""
-    for name, data in base.items():
-        path = root / name
-        if data is None:
-            path.unlink(missing_ok=True)
-            try:
-                path.parent.rmdir()
-            except OSError:
-                pass  # Not empty, or gone: either way nothing to undo.
-        else:
-            path.write_bytes(data)
+def _status(root: pathlib.Path, commit: str, file: str, sha: str) -> str:
+    """Whether a file has a digest at a commit: ``same`` or
+    ``different``."""
+    code, data = _git(root, 'show', f'{commit}:{file}')
+    return SAME if code == 0 and _sha(data) == sha else DIFFERENT
 
 
-def _check(root: pathlib.Path, before: freeze.Lock, after: freeze.Lock,
-           accept: Collection[str], ref: str, report: Report) -> None:
-    """Checks the new records and the history, and notes the new schema."""
+def _copy_file(root: pathlib.Path, tree: pathlib.Path, name: str) -> None:
+    """Copies the bytes of a file, not its permissions: the copy is
+    written to, even where the repository's files are read-only."""
+    if (root / name).is_file():
+        (tree / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / name, tree / name)
+
+
+def _copy(root: pathlib.Path, tree: pathlib.Path) -> None:
+    """Copies what the migration reads into a tree of its own (module
+    docstring)."""
+    names = [
+        freeze.LIST_NAME, freeze.LOCK_NAME, freeze.SEAL_NAME,
+        *freeze.expand_entries(root, freeze.read_entries(root)),
+        *(path.relative_to(root).as_posix()
+          for path in (root / paths.RUNS_DIR).glob(f'*/{_RUN_RECORD}'))
+    ]
+    for folder in (paths.DOMAINS_DIR, paths.LEAN_DIR):
+        for directory, _, files in os.walk(root / folder):
+            names += [
+                pathlib.Path(directory, name).relative_to(root).as_posix()
+                for name in files
+            ]
+    for name in sorted(set(names)):
+        _copy_file(root, tree, name)
+
+
+def _check(tree: pathlib.Path, before: freeze.Lock, after: freeze.Lock,
+           report: Report) -> None:
+    """Checks the new records, and notes the new schema."""
     for key, record in after.attestations.items():
         if key not in before.attestations:
             report.problems += attestations.problems(
-                root, after, key, record,
-                attestations.repository_reader(root, record['unit']))
-    report.history = _history(root, before, after, ref)
-    report.problems += [
-        f'{verdict.unit}: {verdict.file} differs from {verdict.detail}, '
-        'where its review run started: review it again, or accept it'
-        for verdict in report.history
-        if verdict.status == DIFFERENT and verdict.unit not in accept
-    ]
+                tree, after, key, record,
+                attestations.repository_reader(tree, record['unit']))
     if after != before or (before.schema != freeze.SCHEMA and
-                           (root / freeze.SEAL_NAME).is_file()):
+                           (tree / freeze.SEAL_NAME).is_file()):
         report.changed.append(f'{freeze.SEAL_NAME}: schema {freeze.SCHEMA}')
+
+
+def _writable(root: pathlib.Path, name: str) -> bool:
+    """Whether a file can be written below the root: the file, or the
+    nearest folder that exists on its way."""
+    path = root / name
+    while not path.exists() and path != root:
+        path = path.parent
+    return os.access(path, os.W_OK)
+
+
+def _undo(root: pathlib.Path, base: _Contents, written: Sequence[str],
+          folders: Sequence[pathlib.Path], report: Report) -> None:
+    """Puts back the files that a migration wrote before it failed, and
+    removes the folders it made; reports what it cannot put back."""
+    for name in reversed(written):
+        try:
+            if base[name] is None:
+                (root / name).unlink(missing_ok=True)
+            else:
+                (root / name).write_bytes(base[name])
+        except OSError as error:
+            report.problems.append(f'{name} could not be put back: {error}')
+    for folder in reversed(folders):
+        try:
+            folder.rmdir()
+        except OSError:
+            pass  # Not empty: it holds what could not be put back.
+
+
+def _apply(root: pathlib.Path, base: _Contents, files: _Contents,
+           after: freeze.Lock, report: Report) -> None:
+    """Writes a migration into the repository: the files it rewrote and
+    made, ``files``, then the lock; on a failure, puts back what it wrote
+    as it was, ``base``."""
+    if not report.changed:
+        return
+    blocked = [
+        name for name in [*sorted(files), freeze.SEAL_NAME]
+        if not _writable(root, name)
+    ]
+    if blocked:
+        report.problems.append(f'{", ".join(blocked)} cannot be written: '
+                               'nothing was written')
+        return
+    before = {**base, freeze.SEAL_NAME: _reader(root)(freeze.SEAL_NAME)}
+    written, folders = [], []
+    try:
+        for name, data in sorted(files.items()):
+            folders += [
+                folder for folder in reversed((root / name).parents)
+                if folder.is_relative_to(root) and not folder.exists()
+            ]
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            written.append(name)
+            (root / name).write_bytes(data)
+        written.append(freeze.SEAL_NAME)
+        freeze.write_lock(root, after)
+    except OSError as error:
+        report.problems.append(f'the migration stopped and was undone: '
+                               f'{error}')
+        _undo(root, before, written, folders, report)
 
 
 def migrate(root: pathlib.Path,
             accept: Collection[str] = (),
             check_only: bool = False,
-            ref: str = _TRUSTED) -> Report:
+            ref: str = _TRUSTED,
+            skip_history: bool = False) -> Report:
     """Migrates the seals to schema 2 (module docstring). Human only.
 
     Args:
         root: Repository root.
         accept: The units whose imports may differ from the commit their
             review started from.
-        check_only: Compute and report, and leave the repository as it was.
-        ref: The trusted revision of the history check.
+        check_only: Compute and report on a copy, and write nothing in the
+            repository.
+        ref: The trusted revision of the history check. If it does not name
+            a commit, the migration is refused.
+        skip_history: Do not compare with the history at all, as for a
+            repository that has none. The caller says so explicitly.
 
     Returns:
         What changed, or would change, what the history says, and the
@@ -529,25 +649,36 @@ def migrate(root: pathlib.Path,
     lock = freeze.read_lock(root)
     legacy = _legacy_challenges(root)
     report.problems = _preflight(root, lock, legacy)
+    trusted = None if skip_history else _resolve(root, ref)
+    if not skip_history and trusted is None:
+        report.problems.append(
+            f'the trusted revision {ref} does not name a commit here, so the '
+            'history cannot be compared: fetch it, name another, or skip the '
+            'history check explicitly')
     if report.problems:
         return report
-    base: dict[str, bytes | None] = {}
-    for unit in legacy:
+    base = {
+        name: _reader(root)(name) for unit in legacy
         for name in (challenges.json_file(unit.domain, unit.question),
-                     challenges.calibration_json(unit.domain, unit.question)):
-            base[name] = _reader(root)(name)
-    done = False
-    try:
+                     challenges.calibration_json(unit.domain, unit.question))
+    }
+    with tempfile.TemporaryDirectory(prefix='loopgt-migration-') as folder:
+        tree = pathlib.Path(folder)
+        _copy(root, tree)
         for unit in legacy:
-            _rewrite(root, unit, report)
-        after = _migrated(root, lock, base, report)
-        _check(root, lock, after, accept, ref, report)
+            _rewrite(tree, unit, report)
+        after = _migrated(tree, lock, base, report)
+        _check(tree, lock, after, report)
+        if trusted is not None:
+            report.history = _history(root, lock, after, trusted, ref, base)
+        report.problems += [
+            f'{verdict.unit}: {verdict.file} differs from {verdict.detail}, '
+            'where its review run started: review it again, or accept it'
+            for verdict in report.history
+            if verdict.status == DIFFERENT and verdict.unit not in accept
+        ]
         if report.problems or check_only:
             return report
-        if report.changed:
-            freeze.write_lock(root, after)
-        done = True
-    finally:
-        if not done:
-            _restore(root, base)
+        files = {name: (tree / name).read_bytes() for name in base}
+    _apply(root, base, files, after, report)
     return report

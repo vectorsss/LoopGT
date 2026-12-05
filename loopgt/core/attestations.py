@@ -38,7 +38,8 @@ A record has a key ``<unit>/<kind>/<stamp>``, where ``<stamp>`` is its
     alone; or by the one migration of the seals (``migration``), from a
     seal that recorded the evidence inside its entry.
 *   ``migrated_from`` holds the unit's files before that migration, which
-    its review run saw. Only a record of origin ``migrate`` has it.
+    its review run saw: the content, with the JSON file as it was, and
+    ``Calibration.lean``. Only a record of origin ``migrate`` has it.
 
 Records are only appended. A ``revoke`` record withdraws one; nothing is
 ever removed.
@@ -55,10 +56,13 @@ In force, valid, effective
 ==========================
 
 A record is *in force* while no ``revoke`` names it, its unit is sealed or
-frozen with exactly its ``content``, and every file of its ``imports`` has
-the digest it records (``freeze.record_in_force``). That needs nothing but
-hashes, so the files of every record in force are protected like sealed
-files.
+frozen with exactly its ``content``, and the bytes it attests are as it
+records them: every file of its ``imports`` and of its ``files``, and its
+review file (``freeze.record_in_force``). That needs nothing but hashes, so
+the material and the review file of every record in force are protected
+like sealed files. A record whose material or review changes, while its
+unit is unsealed or at any time, is out of force until those bytes are
+back.
 
 A record is *valid* if ``problems``, the one check of a record, finds
 nothing. It reads hashes, files and the record of the review run, and runs
@@ -80,7 +84,12 @@ no Lean:
     at its end. A ``migrate`` record needs only the role, the status, the
     unit, and the files that the run saw: ``migrated_from``. Runs made
     before these fields existed have none, and published records never
-    change;
+    change; a run that has them is newer than the migration;
+*   for a ``migrate`` record of a calibration, ``migrated_from`` is the
+    seal of a challenge in the legacy layout, whose review saw this
+    calibration: the content with ``Calibration.lean``, at the digest of the
+    record's ``files``, and every content file as it is now but the JSON
+    file, which the migration rewrote;
 *   no other record rests on the same run: one review backs one record. A
     record of origin ``seal`` shares its run with its seal, by design.
 
@@ -89,9 +98,24 @@ its own unit, nothing else. The record of a run is read from this machine's
 ``runs/`` (``local_reader``), or from the copy that the unit publishes, and
 this machine's if there is none yet (``repository_reader``).
 
+A record of origin ``seal`` or ``migrate`` rests on the review that the
+unit's seal names, so it is valid only while that seal exists. A frozen
+challenge is calibrated by such a record while its seal entry exists: a
+human calibrates a challenge before freezing it, and freezes it without
+unsealing it. A frozen challenge is never attested.
+
 The *effective* record of a unit and a kind is its one record that is in
 force and valid (``effective``). With none, or with two or more, there is
 none: a unit is never calibrated by two records at once.
+
+A seal that relies on evidence, such as the seal of a solution on the
+calibration of its challenge, names the record it relied on. That key
+counts while its record is effective, or, once a new record has replaced
+it, while the effective record of the same unit and kind attests the same
+bytes: the same ``content``, ``files`` and ``imports`` (``effective_for``).
+A challenge unsealed and sealed again on the same bytes, after a new review
+of its content, gets a new record, and the solutions that relied on the old
+one keep counting.
 """
 
 from collections.abc import Callable, Mapping
@@ -140,6 +164,12 @@ _REVOKE_KEYS = frozenset({'kind', 'unit', 'revokes', 'reason', 'recorded_at'})
 _REVIEW_KEYS = frozenset(
     {'run_id', 'backend', 'model', 'endpoint', 'file', 'sha256'})
 _MIGRATED_FROM = 'migrated_from'
+# What a review run records since records exist, and no run that a record of
+# origin ``migrate`` rests on recorded.
+_NEW_RUN_FIELDS = ('review_kind', 'reviewed_imports', 'review_sha256')
+# What a record attests, which a record that replaces it attests too
+# (``effective_for``).
+_SAME_BYTES = ('content', 'files', 'imports')
 _AUDIT_KEYS = frozenset({'proofs', 'proved'})
 _STAMP = '%Y%m%dT%H%M%SZ'
 # A run's id, as the launcher makes it: a copy of ``run_files``'s, since
@@ -255,21 +285,49 @@ def _audit_problems(audit: object, proofs_dir: str,
     return found
 
 
+def _migrated_problems(unit: str, statements: str, record: dict) -> list[str]:
+    """Checks that a calibration record of origin ``migrate`` rests on the
+    seal of a challenge in the legacy layout whose review saw this
+    calibration (module docstring)."""
+    before = record[_MIGRATED_FROM]
+    json_file = challenges.json_file(*challenge_of(unit))
+    held = {*record['content'], statements}
+    found = []
+    if json_file not in before or set(before) != held:
+        found.append(f'its {_MIGRATED_FROM} is not the content with '
+                     f'{statements}, as the seal of a challenge in the legacy '
+                     'layout held them')
+    seen = before.get(statements)
+    if seen is None or seen != record['files'].get(statements):
+        found.append(f'its {_MIGRATED_FROM} does not hold {statements} as its '
+                     'files do: the review it rests on did not see this '
+                     'calibration')
+    changed = sorted(name for name, sha in record['content'].items()
+                     if name != json_file and before.get(name) != sha)
+    if changed:
+        found.append(f'{", ".join(changed)} changed after the review that it '
+                     'rests on')
+    return found
+
+
 def _validate_calibration(root: pathlib.Path, unit: str,
                           record: dict) -> list[str]:
     """The checks of a calibration record (module docstring)."""
     domain_name, question = challenge_of(unit)
     try:
         challenge = challenges.load(root, domain_name, question)
-        proofs_dir = challenges.calibration_proof_dir(
-            domains.load(root, domain_name), question)
+        domain = domains.load(root, domain_name)
     except (challenges.ChallengeError, domains.DomainError) as error:
         return [str(error)]
+    found = []
+    if record['origin'] == MIGRATE:
+        found += _migrated_problems(
+            unit, challenges.calibration_file(domain, question), record)
     if challenge.calibration is None:
-        return [f'{unit} has no calibration']
-    found = challenges.calibration_problems(challenge)
+        return found + [f'{unit} has no calibration']
+    found += challenges.calibration_problems(challenge)
     return found + _audit_problems(
-        record.get('audit'), proofs_dir,
+        record.get('audit'), challenges.calibration_proof_dir(domain, question),
         {target.theorem for target in challenge.calibration})
 
 
@@ -417,7 +475,7 @@ def _form_problems(name: str, record: object) -> list[str]:
     if not isinstance(record, dict):
         return ['not an object']
     kind = record.get('kind')
-    if kind != REVOKE and kind not in KINDS:
+    if not isinstance(kind, str) or (kind != REVOKE and kind not in KINDS):
         return [
             f'its kind is {kind!r}, not one of '
             f'{", ".join([*KINDS, REVOKE])}'
@@ -546,6 +604,12 @@ def _run_problems(lock: freeze.Lock, kind: Kind, record: dict,
         if run.get('reviewed_files') != record[_MIGRATED_FROM]:
             found.append('its review run saw other files than '
                          f'{_MIGRATED_FROM}')
+        newer = [
+            field for field in _NEW_RUN_FIELDS if run.get(field) is not None
+        ]
+        if newer:
+            found.append(f'its review run records {", ".join(newer)}, as runs '
+                         'newer than the migration do')
         return found
     review_kind = CONTENT_REVIEW if record['origin'] == SEAL else (
         kind.review_kind)
@@ -648,6 +712,50 @@ def effective(root: pathlib.Path, lock: freeze.Lock, unit: str, kind: str,
                if freeze.record_in_force(root, lock, name, record, frozen) and
                not problems(root, lock, name, record, run_reader)]
     return counted[0] if len(counted) == 1 else None
+
+
+def unit_of(name: str) -> str:
+    """Returns the unit that a record's key names: ``<unit>`` of
+    ``<unit>/<kind>/<stamp>``."""
+    return name.partition('/')[0]
+
+
+def effective_for(root: pathlib.Path, lock: freeze.Lock, name: str,
+                  run_reader: RunReader) -> tuple[str, dict] | None:
+    """Returns the effective record that counts for a record relied on.
+
+    A seal that relies on evidence names the record it relied on, as the
+    seal of a solution names the calibration of its challenge under
+    ``relies_on``. That key counts while its record is effective, or else
+    while the effective record of the same unit and kind attests the same
+    bytes as it: the same ``content``, ``files`` and ``imports`` (module
+    docstring). Every check of such a key calls this function.
+
+    Args:
+        root: Repository root.
+        lock: The lock.
+        name: The key relied on.
+        run_reader: Reads the runs of the key's unit (``unit_of``), as
+            ``problems`` takes it.
+
+    Returns:
+        ``(key, record)`` of the effective record that counts for it: the
+        record itself, or the one that replaced it; None if the key names no
+        record of a kind of ``KINDS``, or the unit has no effective record
+        of that kind, or that record attests other bytes.
+    """
+    record = lock.attestations.get(name)
+    if not isinstance(record, dict) or not isinstance(
+            record.get('kind'), str) or record['kind'] not in KINDS or (
+                record.get('unit') != unit_of(name)):
+        return None
+    counted = effective(root, lock, unit_of(name), record['kind'], run_reader)
+    if counted is None:
+        return None
+    if counted[0] == name or all(counted[1].get(field) == record.get(field)
+                                 for field in _SAME_BYTES):
+        return counted
+    return None
 
 
 def _read_run(path: pathlib.Path, run_id: str) -> dict | None:
