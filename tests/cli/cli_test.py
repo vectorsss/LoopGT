@@ -440,8 +440,15 @@ class SealCommandsTest(fake_repo.TestCase):
             'Stale now: these seals import its files, until it is sealed '
             'again with the same files:', lines)
         self.assertIn('  toy:better_bound (its result: verified)', lines)
-        self.assertTrue(
-            any('its result the status candidate' in line for line in lines))
+        # The order of the stages that pass the gate: the results first.
+        self.assertEqual(lines[-2:], [
+            '  1. set the status of the other results to "candidate" '
+            '(toy:better_bound), then `python -m loopgt status --write`;',
+            '  2. this change. Keep it out of the trees of the steps before: '
+            'undo it (`git checkout -- sealed.lock`), and run this command '
+            'again after them.'
+        ])
+        self.assertFalse(any('seal-solutions' in line for line in lines))
         levels = self._lines('levels')
         self.assertIn(f'{self._UNIT}\tdraft', levels)
         self.assertIn(
@@ -478,7 +485,17 @@ class SealCommandsTest(fake_repo.TestCase):
         self.assertTrue(lines[1].startswith(
             f'{self._UNIT} is not calibrated now (no calibration of '))
         self.assertIn(f'Stale now: these seals relied on {key}:', lines)
-        self.assertIn(f'  {solution} (its result: verified)', lines)
+        self.assertIn(f'  {solution} (a solution; its result: verified)', lines)
+        self.assertEqual(lines[-2:], [
+            '  1. set the status of the solutions to "candidate" '
+            f'({solution}), then `python -m loopgt status --write`;',
+            '  2. this change. Keep it out of the trees of the steps before: '
+            'undo it (`git checkout -- sealed.lock`), and run this command '
+            'again after them.'
+        ])
+        # No new seal of a solution follows a revoke: its challenge is not
+        # calibrated.
+        self.assertFalse(any('seal-solutions' in line for line in lines))
         self.assertEqual(
             freeze.read_lock(self.root).attestations[revoke]['reason'],
             'Its distinguishing target is wrong.')
@@ -490,6 +507,128 @@ class SealCommandsTest(fake_repo.TestCase):
         self.assertIn(f'error: {key} is revoked already', output)
         with self.assertRaises(SystemExit):
             self._main('revoke', key)
+
+    def test_unseal_names_no_seal_that_stays_fresh(self):
+        # The Setup is frozen as well as sealed: what imports it keeps the
+        # level human, and nothing is stale.
+        fake_repo.write_domain(self.root)
+        seal.seal(self.root,
+                  'toy',
+                  fake_repo.review(self.root, 'toy').run_id,
+                  runner=fake_repo.lean_ok)
+        (self.root / 'FROZEN').write_text(
+            'domains/toy/domain.json\n'
+            f'{self._LEAN}/Setup.lean\n{self._LEAN}/Statements.lean\n')
+        freeze.lock(self.root)
+        fake_repo.write_claim(self.root)
+        (self.root / f'{self._LEAN}/Claims/BetterBound.lean').write_text(
+            'module\n\npublic import LoopGT.Domains.Toy.Setup\n\n'
+            'def Stmt_claim : Prop := True\n')
+        seal.seal(self.root,
+                  'toy:better_bound',
+                  fake_repo.review(self.root, 'toy:better_bound').run_id,
+                  runner=fake_repo.lean_ok)
+        (self.root / 'results' / 'better_bound' / 'result.json').write_text(
+            fake_repo.result_record('APPROVE',
+                                    grade='INCREMENTAL',
+                                    status='verified'))
+        lines = self._lines('unseal', 'toy')
+        self.assertIn(
+            'These rest on it but stay fresh, as what they import is frozen: '
+            'toy:better_bound.', lines)
+        self.assertFalse(any(line.startswith('Stale') for line in lines))
+        self.assertFalse(any('candidate' in line for line in lines))
+        self.assertIn('toy:better_bound\tagent', self._lines('levels'))
+
+    def test_unseal_of_results_that_the_ledger_does_not_check(self):
+        self._claims_on_a_challenge()
+        self._status('better_bound', 'candidate')
+        lines = self._lines('unseal', self._UNIT)
+        self.assertIn('  toy:better_bound (its result: candidate)', lines)
+        self.assertEqual(
+            lines[-1], 'No result of theirs has a status that the ledger '
+            'checks on a stale specification, so this change can be committed '
+            'as it is.')
+
+    def test_revoke_names_no_solution_that_an_equal_record_keeps_fresh(self):
+        key = self._sealed_solution()
+        solution = f'toy:{self._SOLUTION}'
+        # Sealed again on the same files, the challenge has a new record of
+        # the same bytes, which counts for the solution in the old one's place.
+        seal.unseal(self.root, self._UNIT)
+        with fake_repo.at('2027-01-01T00:00:00+00:00'):
+            seal.seal(self.root,
+                      self._UNIT,
+                      fake_repo.review(self.root, self._UNIT).run_id,
+                      runner=fake_repo.lean_from_proved_file)
+        with fake_repo.at('2027-01-02T00:00:00+00:00'):
+            lines = self._lines('revoke', key, '--reason', 'The old one.')
+        self.assertIn(
+            'These rest on it but stay fresh, as a record of the same bytes '
+            f'counts in its place: {solution}.', lines)
+        self.assertFalse(any(line.startswith('Stale') for line in lines))
+        self.assertEqual(seal.stale(self.root, solution), [])
+
+    def test_stale_reasons_are_shown_once_per_unit(self):
+        # The solution imports two files of its challenge: the core gives
+        # the same reason for each.
+        self._sealed_solution()
+        solution = f'toy:{self._SOLUTION}'
+        seal.unseal(self.root, self._UNIT)
+        reason = f'{self._UNIT}, which it imports, is not sealed or frozen'
+        self.assertEqual(seal.stale(self.root, solution).count(reason), 2)
+        code, output = self._main('levels')
+        self.assertEqual(code, 0)
+        self.assertEqual(output.count(reason), 1)
+        code, output = self._main('status')
+        self.assertEqual(code, 1)
+        # Once in the list of stale results, once in the ledger's problem.
+        self.assertEqual(
+            output.count(f'  {self._SOLUTION} (verified): {solution}: '
+                         f'{reason}\n'), 1)
+        self.assertEqual(output.count(reason), 2)
+
+    def test_levels_refuses_a_lock_that_does_not_parse(self):
+        fake_repo.write_solvable(self.root)
+        (self.root / 'sealed.lock').write_text('<<<<<<< HEAD\n{}\n')
+        code, output = self._main('levels')
+        self.assertEqual(code, 2)
+        self.assertEqual(output.splitlines(), [
+            'error: sealed.lock is unreadable: Expecting value: line 1 column '
+            '1 (char 0). Repair it: `python -m loopgt freeze check` reports '
+            'it too'
+        ])
+
+    def test_attest_fails_when_its_run_is_not_published(self):
+        self._claims_on_a_challenge()
+        fake_repo.calibrate(self.root, kind='bound')
+        run = fake_repo.review(self.root,
+                               self._UNIT,
+                               review_kind='calibration',
+                               publish=False).run_id
+        (self.root / 'domains/toy/runs.json').write_text('not json\n')
+        code, output = self._main('attest', self._UNIT, '--review', run)
+        self.assertEqual(code, 1)
+        self.assertIn(
+            f'error: review run {run} is not published in domains/toy: ',
+            output)
+        self.assertIn(f'python -m loopgt record-runs {self._UNIT} {run}\n',
+                      output)
+        [key] = freeze.read_lock(self.root).attestations
+        self.assertIn(
+            f'recorded the calibration of {self._UNIT} as {key}, which does '
+            'not count: ', output)
+        self.assertNotIn('keeps its level', output)
+        self.assertIsNotNone(seal.uncalibrated(self.root, self._UNIT))
+
+    def test_seal_fails_when_its_run_is_not_published(self):
+        fake_repo.write_domain(self.root)
+        run = fake_repo.review(self.root, 'toy', publish=False).run_id
+        (self.root / 'domains/toy/runs.json').write_text('not json\n')
+        code, output = self._main('seal', 'toy', '--review-run', run)
+        self.assertEqual(code, 1)
+        self.assertIn('sealed toy at review level "agent"', output)
+        self.assertIn(f'python -m loopgt record-runs toy {run}\n', output)
 
     def test_migrate_seals_checks_then_migrates_once(self):
         fake_repo.write_domain(self.root)

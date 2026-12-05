@@ -344,6 +344,24 @@ class StaleStatusTest(_LedgerTestCase):
             self.assertEqual(ledger.validate(self.root, self._result()), [])
             stale.assert_not_called()
 
+    def test_each_reason_is_given_once(self):
+        # The core gives a reason per file that a seal imports, so a unit
+        # with two files gives the same reason twice.
+        same = 'toy:r1: toy@q, which it imports, is not sealed or frozen'
+        with mock.patch.object(seal,
+                               'result_stale',
+                               return_value=[same, 'toy:r1: other', same]):
+            self.assertEqual(ledger.result_stale(self.root, 'toy', 'r1'),
+                             [same, 'toy:r1: other'])
+            [problem] = ledger.validate(
+                self.root,
+                self._result(status='verified',
+                             lean_theorem='T.main',
+                             **_APPROVED))
+            self.assertEqual(problem.count(same), 1)
+        with mock.patch.object(seal, 'stale', return_value=['x', 'x', 'y']):
+            self.assertEqual(ledger.stale(self.root, 'toy'), ['x', 'y'])
+
 
 class TitleTest(unittest.TestCase):
     """The heading of a result."""
@@ -506,6 +524,16 @@ class IndexTest(unittest.TestCase):
             self.assertEqual(self._rows(), [
                 '| [r](r/) | toy | bound | candidate | KNOWN | stale: toy:r: '
                 'lean/X\\_y.lean, which it imports, changed (and 1 more) '
+                '| L1 | Claim r. |'
+            ])
+
+    def test_a_reason_given_twice_counts_once(self):
+        self._record('r', 'KNOWN', status='candidate')
+        with mock.patch.object(seal,
+                               'result_stale',
+                               return_value=['toy:r: a', 'toy:r: a']):
+            self.assertEqual(self._rows(), [
+                '| [r](r/) | toy | bound | candidate | KNOWN | stale: toy:r: a '
                 '| L1 | Claim r. |'
             ])
 

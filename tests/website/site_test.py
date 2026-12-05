@@ -16,6 +16,7 @@ from unittest import mock
 import xml.etree.ElementTree
 
 from loopgt import cli
+from loopgt.core import seal
 from loopgt.website import build
 from loopgt.website import corpus
 from loopgt.website import gitlog
@@ -554,6 +555,16 @@ class SealsTest(_SiteTestCase):
         self.assertIn(wording.stale([why]), shown)
         self.assertNotIn(f'>{wording.STALE}</span>',
                          files['results/known_bound.html'])
+
+    def test_a_reason_given_twice_is_shown_once(self):
+        # The core gives a reason per file that a seal imports, so a unit
+        # with two such files gives the same reason twice.
+        why = 'toy:better_bound: toy@q, which it imports, is not sealed'
+        with mock.patch.object(seal, 'result_stale', return_value=[why, why]):
+            result = self.corpus().result('better_bound')
+        self.assertEqual(result.stale, (why,))
+        with mock.patch.object(seal, 'stale', return_value=[why, 'x', why]):
+            self.assertEqual(self.corpus().model('toy').stale, (why, 'x'))
 
     def test_a_migration_of_the_seals_keeps_their_dates(self):
         before = self.corpus().result('better_bound')

@@ -83,8 +83,9 @@ class Result:
         published: The published files of each run (``run_files``), by
             run.
         stale: Why what its specification rests on is no longer what the
-            seals recorded (``seal.result_stale``); empty if it is not
-            stale. A stale result counts as a draft in ``level``.
+            seals recorded, each reason once (``ledger.result_stale``);
+            empty if it is not stale. A stale result counts as a draft in
+            ``level``.
     """
     record: ledger.Result
     title: str
@@ -280,23 +281,22 @@ def load(root: pathlib.Path, repository: gitlog.Repository, head: str,
             sources.parse(records.read_text(
                 encoding='utf-8')) if records.is_file() else ())
     ]
-    return Result(record=record,
-                  title=_title(root, record),
-                  level=seal.result_level(root, manifest.name, result_id),
-                  sealed=sealed,
-                  events=tuple(
-                      history.of_result(repository, result_id, own, sealed)),
-                  entries=tuple(entries),
-                  summary=(summary.read_text(
-                      encoding='utf-8') if summary.is_file() else ''),
-                  statement=_statement(manifest, record, at.content(own[2])),
-                  files=tuple(file for file in files if file is not None),
-                  review=at.file(wording.FULL_REVIEW,
-                                 f'{directory}/{seal.CLAIM_REVIEW_FILE}'),
-                  literature=at.file(wording.LITERATURE_SEARCH,
-                                     f'{directory}/{_LITERATURE}'),
-                  files_commit=commit,
-                  runs=unit_runs.readable(unit_runs.path(root, directory)),
-                  published=published_files(root, directory),
-                  stale=tuple(seal.result_stale(root, manifest.name,
-                                                result_id)))
+    return Result(
+        record=record,
+        title=_title(root, record),
+        level=seal.result_level(root, manifest.name, result_id),
+        sealed=sealed,
+        events=tuple(history.of_result(repository, result_id, own, sealed)),
+        entries=tuple(entries),
+        summary=(summary.read_text(
+            encoding='utf-8') if summary.is_file() else ''),
+        statement=_statement(manifest, record, at.content(own[2])),
+        files=tuple(file for file in files if file is not None),
+        review=at.file(wording.FULL_REVIEW,
+                       f'{directory}/{seal.CLAIM_REVIEW_FILE}'),
+        literature=at.file(wording.LITERATURE_SEARCH,
+                           f'{directory}/{_LITERATURE}'),
+        files_commit=commit,
+        runs=unit_runs.readable(unit_runs.path(root, directory)),
+        published=published_files(root, directory),
+        stale=tuple(ledger.result_stale(root, manifest.name, result_id)))

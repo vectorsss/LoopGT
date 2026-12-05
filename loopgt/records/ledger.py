@@ -301,19 +301,35 @@ def load_all(root: pathlib.Path) -> tuple[list[Result], list[str]]:
     return results, problems
 
 
+def stale(root: pathlib.Path, unit_name: str) -> list[str]:
+    """Says why a unit is stale (``seal.stale``), each reason once.
+
+    The core gives a reason per file that a seal imports, so a unit that
+    imports two files of a draft unit would name that unit twice. The
+    ledger, ``levels`` and the site show each reason once.
+    """
+    return list(dict.fromkeys(seal.stale(root, unit_name)))
+
+
+def result_stale(root: pathlib.Path, domain: str, result_id: str) -> list[str]:
+    """Says why a result's specification is stale (``seal.result_stale``),
+    each reason once (``stale``)."""
+    return list(dict.fromkeys(seal.result_stale(root, domain, result_id)))
+
+
 def _review_problems(root: pathlib.Path, result: Result) -> list[str]:
     """Checks the status against the review level of the specification."""
     review = seal.result_level(root, result.domain, result.result_id)
     claim = seal.level(root, f'{result.domain}:{result.result_id}')
     checked = result.status in CHECKED_STATUSES
-    stale = (seal.result_stale(root, result.domain, result.result_id)
-             if checked else [])
+    stale_reasons = (result_stale(root, result.domain, result.result_id)
+                     if checked else [])
     problems = []
-    if stale:
+    if stale_reasons:
         problems.append(
             f'status "{result.status}" rests on a specification that is stale: '
-            f'{"; ".join(stale)}. Set the status to "candidate", or review '
-            'and seal again what changed (docs/review_modes.md)')
+            f'{"; ".join(stale_reasons)}. Set the status to "candidate", or '
+            'review and seal again what changed (docs/review_modes.md)')
     elif checked and seal.DRAFT in (review, claim):
         problems.append(
             f'status "{result.status}" needs a sealed or frozen claim '
@@ -641,8 +657,7 @@ def render_table(root: pathlib.Path, results: list[Result]) -> str:
         target = f'{result.result_id}/'
         if summary.is_file():
             target += SUMMARY_NAME
-        level = stale_label(
-            seal.result_stale(root, result.domain, result.result_id))
+        level = stale_label(result_stale(root, result.domain, result.result_id))
         if level is None:
             level = seal.result_level(root, result.domain, result.result_id)
         cells = [
@@ -734,7 +749,7 @@ def render_models(root: pathlib.Path) -> str:
             _cell(name),
             _text_cell(_source(pack)),
             _text_cell(
-                stale_label(seal.stale(root, name)) or seal.level(root, name)),
+                stale_label(stale(root, name)) or seal.level(root, name)),
             _pack_link(pack, CALIBRATION_NAME, proved, proved),
             _pack_link(pack, FINDINGS_NAME, FINDINGS_NAME, _ABSENT),
         ]

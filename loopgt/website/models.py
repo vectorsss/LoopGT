@@ -159,7 +159,8 @@ class Challenge:
         calibrated_on: The day its calibration was recorded,
             ``YYYY-MM-DD``; '' if it is not calibrated or the day is not
             known.
-        stale: Why its seal is stale (``seal.stale``); empty if it is not.
+        stale: Why its seal is stale, each reason once (``ledger.stale``);
+            empty if it is not.
     """
     unit: str
     level: str
@@ -232,8 +233,8 @@ class Model:
             run.
         papers: The records of the papers that ``auto-paper`` built on it
             (``paper_runs``) that have their form, the newest first.
-        stale: Why the seal of its Setup is stale (``seal.stale``); empty
-            if it is not.
+        stale: Why the seal of its Setup is stale, each reason once
+            (``ledger.stale``); empty if it is not.
     """
     name: str
     title: str
@@ -462,7 +463,7 @@ def _challenge(root: pathlib.Path,
                       lean_file=challenges.lean_file(domain, question),
                       namespace=challenges.namespace(domain.name, question),
                       uncalibrated=reason or '',
-                      stale=tuple(seal.stale(root, unit)))
+                      stale=tuple(ledger.stale(root, unit)))
     try:
         parsed = challenges.load(root, domain.name, question)
     except challenges.ChallengeError:
@@ -578,7 +579,7 @@ def load(root: pathlib.Path,
     return Model(name=name,
                  title=domain.title,
                  level=seal.level(root, name),
-                 stale=tuple(seal.stale(root, name)),
+                 stale=tuple(ledger.stale(root, name)),
                  lean_dir=domain.lean_dir,
                  targets=tuple(targets),
                  kinds=parse_findings(_read(root, name, ledger.FINDINGS_NAME)),
