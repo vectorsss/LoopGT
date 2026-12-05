@@ -1,0 +1,21 @@
+I reviewed `price_of_anarchy`: the result is correct and proved, but it needs two small text fixes before approval. The verdict is **REVISE**, with significance **INCREMENTAL**.
+
+**Soundness**
+- **Proof:** I ran `python -m loopgt audit pollution_shapley` myself. `priceOfAnarchy` is proved, using only the standard axioms and with no vacuity warning.
+- **Statement:** it matches the sealed Setup, and the proof's case split and example games are right.
+- **My own check:** an exact-arithmetic check of the per-player identities and of 20,000 random games found no violation of either bound.
+- **Refutation report:** it gives no counterexample, and I recomputed by hand each of its example games and got the same ratios (4/3, 5/4, 1). It did miss one thing: it found the ratio is 1 for x ≤ 1, but did not notice that this contradicts the identity the claim's sketch states there.
+
+**Required changes (wording only; the claim unit is untouched)**
+1. **Title and uniqueness wording.** The title should say the bound holds at equilibria that are constant in the pollution stock. `claim.md` should say the equilibrium is unique only among such strategies. The Setup adds that restriction to the source paper, and whether other equilibria exist is an open challenge in this domain (`stock_dependent_feedback_equilibria`).
+2. **Sketch error.** The sketch in `claim.md` says `r_n·D − N = 0` for x ≤ 1. It is actually `(r_n − 1)x²/2`, which is positive for n ≥ 2. The Lean proof handles this case correctly; only the text is wrong.
+
+**Why INCREMENTAL**
+- **Interior case:** the bound is a direct corollary of formulas (6) and (10) in the source paper (Petrosjan–Zaccour 2003). I read that section.
+- **Case where emission bounds bind:** the n²/(2n−1) bound and its unboundedness are new as far as I could find. They still come from a standard reduction: each player has a best constant strategy whatever the others do, so the game splits into per-player terms and the worst case is a one-variable maximisation.
+
+**Source the Researcher missed**
+- Parilina, Sedakov and Zaccour (EJOR 2017) derive a price of anarchy for a related pollution game, with Zaccour from the source paper as a coauthor. The text is paywalled and the working-paper page has no PDF, so I read only the abstract.
+- I listed it under Unverified sources and supplied its source record. I suggested citing it, but did not make that a required change.
+
+I wrote only `results/price_of_anarchy/review.md` and `review_literature.md`. `review_refutation.md` and the claim unit are unchanged, `freeze check` passes, and nothing is committed. My check script and downloads are in the run directory.

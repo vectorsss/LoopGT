@@ -1,0 +1,19 @@
+{
+  "id": "price_of_anarchy",
+  "title": "Price of anarchy n²/(2n-1) of the Petrosjan-Zaccour pollution game at constant equilibria",
+  "domain": "pollution_shapley",
+  "result_class": "bound",
+  "claim": "In every valid n-player game of the Petrosjan-Zaccour (2003) model and every subgame, the total cost at the feedback Nash equilibrium in strategies constant in the stock (unique in that class; stock-dependent feedback equilibria are not covered) is at most n^2/(2n-1) times the grand coalition's minimal cost, attained for every n (ebar_i = (2-1/n) pi/(gamma(rho+delta)), S = 0), so the price of anarchy is unbounded over the family; under the interior condition the sharp bound is (2n^2-2n+1)/n^2 < 2.",
+  "trust_level": "L1",
+  "status": "candidate",
+  "lean_theorem": "LoopGT.PollutionShapley.PriceOfAnarchy.priceOfAnarchy",
+  "certificates": [],
+  "review_verdict": "APPROVE",
+  "review_significance": "INCREMENTAL",
+  "human_signoff": null,
+  "research_run": "20261205T022137Z-researcher-claude-code-247c",
+  "review_run": "20261205T022742Z-reviewer-claude-code-95ca",
+  "unverified_sources": [
+    "E. Parilina, A. Sedakov, G. Zaccour, *Price of anarchy in a linear-state stochastic dynamic game*, European Journal of Operational Research 258(2) (2017) 790-800, https://doi.org/10.1016/j.ejor.2016.09.025."
+  ]
+}
