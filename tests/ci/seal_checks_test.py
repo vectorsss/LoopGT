@@ -36,7 +36,7 @@ class AttestedTest(lock_fixture.AttestCase):
     def test_the_review_run_is_read_as_the_tree_publishes_it(self):
         # This machine has the run, but the tree does not: the gate never
         # reads runs/.
-        key, record = self._attest()
+        key, record = self._attest(publish=False)
         self._assert_problem(
             self._problems(publish=False), f'{key}: the record of its review '
             f'run {record["review"]["run_id"]} cannot be read')
@@ -150,7 +150,7 @@ class SealTest(lock_fixture.AttestCase):
         fake_repo.write_claim(self.root, claim='second_claim')
         (self.root / f'{_LEAN}/Claims/SecondClaim.lean').write_text(_IMPORT)
         self.base = self._commit('A second claim')
-        self._seal('toy:second_claim')
+        self._seal('toy:second_claim', publish=publish)
         return self._problems(publish)
 
     def test_a_new_seal_passes_with_its_published_run(self):
@@ -269,6 +269,50 @@ class DerivedTest(lock_fixture.GateCase):
                     self._problems(),
                     'not on the effective calibrations of its challenges')
                 self._back()
+
+    def test_a_kept_seal_counts_on_a_record_of_the_same_bytes(self):
+        self._seal_solution()
+        self._keep('Seal the solution')
+        self.base = self.kept
+        [key] = self._lock().units[self._SOLUTION]['relies_on']
+        # The challenge is sealed again on the same files, after a new review
+        # of its content: a new record replaces the one the solution names.
+        targets = [
+            target.theorem for target in challenges.load(
+                self.root, 'toy', 'worst_ratio').calibration
+        ]
+        with (self.root / fake_repo.PROVED_FILE).open('a') as proved:
+            proved.write(''.join(f'{theorem}\n' for theorem in targets))
+        seal.unseal(self.root, _UNIT)
+        with fake_repo.at(_LATER):
+            self._seal(_UNIT)
+        lock_fixture.publish_runs(self.root)
+        head = self._commit('Seal the challenge again')
+        found = self._lock()
+        [new] = [
+            name for name in found.attestations if name != key and
+            found.attestations[name]['kind'] == attestations.CALIBRATION
+        ]
+        self.assertNotEqual(new, key)
+        changed = fake_repo.git(self.root, 'diff', '--name-only', self.base,
+                                head).split()
+        touched = {self._SOLUTION.partition(':')[2]}
+        report = seal_checks.check(self.root, self.base, changed, touched)
+        self.assertEqual(
+            [problem for problem in report.problems if 'relies on' in problem],
+            [])
+        # Withdrawn, with no record of the same bytes in its place: the seal
+        # no longer rests on evidence that counts.
+        with fake_repo.at('2027-01-02T00:00:00+00:00'):
+            seal.revoke(self.root, new, 'A target is too weak.')
+        head = self._commit('Revoke the calibration')
+        changed = fake_repo.git(self.root, 'diff', '--name-only', self.base,
+                                head).split()
+        report = seal_checks.check(self.root, self.base, changed, touched)
+        self._assert_problem(
+            report.problems,
+            f'{self._SOLUTION}: it relies on {key}, which is no longer '
+            'effective, and no effective record of the same bytes replaced it')
 
     def test_a_calibration_whose_run_is_not_published_does_not_count(self):
         self._seal_solution()

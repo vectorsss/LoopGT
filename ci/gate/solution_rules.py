@@ -22,7 +22,8 @@ rules of ``review_gate``, whoever its author is:
 3.  Its challenge, in the same domain, is sealed or frozen, not stale, and
     calibrated (``seal.uncalibrated``): a record of its calibration is in
     force, about the challenge's content as it is, and valid
-    (``attestations.effective``). A solution of a challenge whose
+    (``attestations.effective``), read with the runs that the tree
+    publishes. A solution of a challenge whose
     definitions no theorem tests could solve a misstated question, and so
     could one of a challenge whose definitions changed after its seal.
 4.  It beats every solution of the same challenge and side on the base that

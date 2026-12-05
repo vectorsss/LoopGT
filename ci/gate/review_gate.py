@@ -48,10 +48,14 @@ touched result:
     files are what ``new-solution`` writes, of a challenge that is sealed or
     frozen, the seal names that challenge, side and value, and it relies on
     the effective calibrations (``attestations.effective``) of its challenge
-    and of the conjecture that it assumes, and on no other record. Every
-    record that the pull request appends to ``sealed.lock`` is valid
-    (``attestations.problems``), read with the runs that the tree publishes,
-    never with a machine's ``runs/``.
+    and of the conjecture that it assumes, and on no other record. The seal
+    of a solution that the pull request touches and does not change still
+    counts while each record it relies on, or the effective record of the
+    same unit and kind about the same bytes, is effective
+    (``attestations.effective_for``). Every record that the pull request
+    appends to ``sealed.lock`` is valid (``attestations.problems``), read
+    with the runs that the tree publishes, never with a machine's
+    ``runs/``.
 5.  The migration of the seals (``loopgt.core.migration``), a transitional
     rule: a seal that changes, and records no ``imports`` at the base, is
     the one that ``migration.expected`` makes of it from the files of the

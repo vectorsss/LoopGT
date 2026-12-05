@@ -69,6 +69,12 @@ class AttestStageTest(_RulesCase):
     def test_an_attest_stage_passes(self):
         self._attest()
         self.assertEqual(self._found(stages.ATTEST, _UNIT), [])
+        # It newly protects the material and the review of its record.
+        review = challenges.calibration_review_file('toy', 'worst_ratio')
+        newly = (lock_rules.snapshot(self.root, 'HEAD').protected -
+                 lock_rules.snapshot(self.root, self.base).protected)
+        self.assertIn(review, newly)
+        self.assertIn(_LISTED, newly)
 
     def test_it_appends_exactly_one_attested_record_of_its_unit(self):
         key, record = self._attest()
@@ -132,7 +138,7 @@ class AttestStageTest(_RulesCase):
                 for problem in problems), problems)
 
     def test_weakening_a_calibration_after_it_is_attested_fails(self):
-        self._attest()
+        key, _ = self._attest()
         self.base = self._commit('Attest')
         listed = json.loads((self.root / _LISTED).read_text())
         listed['targets'] = listed['targets'][1:]
@@ -146,7 +152,7 @@ class AttestStageTest(_RulesCase):
         self.assertEqual(
             protected.changed_protected(self.root, self.base, 'HEAD'),
             [_LISTED])
-        self.assertIn(f'freeze check: {_LISTED}: MODIFIED (attested)',
+        self.assertIn(f'freeze check: {_LISTED}: MODIFIED (attested by {key})',
                       review_gate._freeze_problems(self.root))  # pylint: disable=protected-access
 
 
@@ -331,7 +337,8 @@ class ProtectionTest(_RulesCase):
             'the stage "index" protects domains/toy/paper_runs/'
             'toy-1201-0000.json, which is no file of a unit that its line '
             'names, of the review of its seal, or of a record that the stage '
-            'appends or that is about such a unit and in force again'
+            'appends or that is about such a unit and in force again, its '
+            'material or its review'
         ])
 
     def test_the_snapshot_is_what_the_core_protects(self):

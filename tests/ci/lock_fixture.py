@@ -98,10 +98,13 @@ class GateCase(fake_repo.TestCase):
         fake_repo.init_git(self.root)
         self.base = self._head()
 
-    def _seal(self, unit: str, **kwargs) -> dict:
+    def _seal(self, unit: str, publish: bool = True, **kwargs) -> dict:
+        """Seals a unit after a review whose run is published, unless
+        ``publish`` is False."""
         return seal.seal(self.root,
                          unit,
-                         fake_repo.review(self.root, unit).run_id,
+                         fake_repo.review(self.root, unit,
+                                          publish=publish).run_id,
                          runner=fake_repo.lean_from_proved_file,
                          **kwargs)
 
@@ -148,10 +151,14 @@ class AttestCase(GateCase):
         self._seal(CLAIM)
         self._start()
 
-    def _attest(self) -> tuple[str, dict]:
-        """Calibrates the challenge and attests it, as auto-challenge does."""
+    def _attest(self, publish: bool = True) -> tuple[str, dict]:
+        """Calibrates the challenge and attests it, as auto-challenge does;
+        its review run is published unless ``publish`` is False."""
         fake_repo.calibrate(self.root, kind='bound')
-        run = fake_repo.review(self.root, UNIT, review_kind='calibration')
+        run = fake_repo.review(self.root,
+                               UNIT,
+                               review_kind='calibration',
+                               publish=publish)
         return seal.attest(self.root,
                            UNIT,
                            run.run_id,

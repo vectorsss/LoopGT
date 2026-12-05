@@ -8,8 +8,15 @@ against its base, in a tree of the segment's last commit:
     ``review_gate``). The gate reads the record of a review run from the
     copy that the tree publishes, ``<unit>/runs/<run id>/run.json``
     (``run_files``, ``published_reader``), never from a machine's ``runs/``,
-    which is not committed.
-*   The seal of a result that the segment touches still records its review.
+    which is not committed. A new or changed seal of a solution relies on
+    exactly the effective calibrations of its challenge and of the
+    conjecture it assumes.
+*   The seal of a result that the segment touches still records its review,
+    and a seal of a solution that it keeps still rests on evidence that
+    counts: each record it relies on is effective, or the effective record
+    of the same unit and kind attests the same bytes
+    (``attestations.effective_for``), as when the challenge was sealed again
+    on the same files.
 *   A record that the segment appends is valid (``attestations.problems``).
 *   A seal that changes and records no ``imports`` at the base is migrated
     exactly (rule 5 of ``review_gate``, ``loopgt.core.migration``), a
@@ -54,26 +61,14 @@ class Report:
 def published_reader(root: pathlib.Path, unit: str) -> attestations.RunReader:
     """Returns a reader of the runs that a unit publishes in a tree.
 
-    It reads ``<unit home>/runs/<run id>/run.json`` (``attestations.unit_home``,
-    ``run_files``), which must name its run, and nothing else: the gate never
-    reads the runs of the machine it runs on.
+    It reads ``<unit home>/runs/<run id>/run.json`` (``run_files``), which
+    must name its run, and nothing else: the gate never reads the runs of
+    the machine it runs on. It is the core's reader
+    (``attestations.published_reader``), with which the ledger, the index
+    and the site read runs too, so that they judge a record as the gate
+    does.
     """
-    home = attestations.unit_home(unit)
-
-    def read(run_id: str) -> dict | None:
-        name = run_files.path(home, str(run_id), run_files.RECORD_NAME)
-        located = run_files.locate(name)
-        if located is None or located.problem:
-            return None
-        try:
-            record = json.loads((root / name).read_text(encoding='utf-8'))
-        except (OSError, ValueError):
-            return None
-        if not isinstance(record, dict) or record.get('run_id') != run_id:
-            return None
-        return record
-
-    return read
+    return attestations.published_reader(root, unit)
 
 
 def _run_role(run_id: object) -> str | None:
@@ -257,6 +252,40 @@ def _reliance_problems(root: pathlib.Path, unit: seal.Unit, entry: dict,
                         'not on the effective calibrations of its challenges, '
                         f'{sorted(wanted)!r}')
     return problems
+
+
+def kept_reliance_problems(root: pathlib.Path, name: str, entry: dict,
+                           lock: freeze.Lock) -> list[str]:
+    """Checks that a seal that a pull request keeps still rests on evidence
+    that counts (module docstring).
+
+    Args:
+        root: The tree of the segment's last commit.
+        name: The sealed unit.
+        entry: Its entry, as the base has it.
+        lock: The lock at the tree.
+
+    Returns:
+        One message per record relied on that no longer counts; none for a
+        seal that relies on nothing or that records no imports, which was
+        made before records existed.
+    """
+    relies_on = entry.get('relies_on')
+    if 'imports' not in entry or relies_on is None:
+        return []
+    where = f'{freeze.SEAL_NAME}: {name}'
+    if not isinstance(relies_on, list) or not all(
+            isinstance(key, str) for key in relies_on):
+        return [f'{where}: its relies_on is not a list of keys']
+    return [
+        f'{where}: it relies on {key}, which is no longer effective, and no '
+        'effective record of the same bytes replaced it, read with the runs '
+        'that the tree publishes'
+        for key in relies_on
+        if attestations.effective_for(
+            root, lock, key, published_reader(root, attestations.unit_of(key)))
+        is None
+    ]
 
 
 def entry_problems(root: pathlib.Path, name: str, entry: dict,
@@ -528,6 +557,8 @@ def check(root: pathlib.Path, base: str, changed: Sequence[str],
     ]
     for name in kept:
         report.problems += check_seal(root, name, after.units[name])
+        report.problems += kept_reliance_problems(root, name, after.units[name],
+                                                  after)
     migrated = {}
     if legacy:
         found, migrated = _migration_problems(root, base, before, after, legacy)

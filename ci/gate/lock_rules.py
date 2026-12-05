@@ -29,16 +29,17 @@ the check of protected files applies (``protected``):
 4.  Such a stage changes no file that is protected at its base but
     ``sealed.lock`` and the index, and every file that it newly protects is
     one of the units that it names, their content and the review of their
-    seals, or one of the record that it appends, or of a record about such
-    a unit that is in force again: a seal of the very content that a valid
-    record is about appends no second one (``seal.seal``).
+    seals, or one of a record that it appends, its material and its review
+    file, or of a record about such a unit that is in force again: a seal
+    of the very content that a valid record is about appends no second one
+    (``seal.seal``).
 
 *Protected* is what the core protects in a revision's files
 (``freeze.protected_files``): the files of ``FROZEN``, the content of every
-seal, the review file of every seal, the files of every record in force and
-the lock files themselves. Whether a record is in force depends on the
-digests of files, so the gate reads it in a work tree of the revision
-(``snapshot``).
+seal, the review file of every seal, the material and the review file of
+every record in force and the lock files themselves. Whether a record is in
+force depends on the digests of files, so the gate reads it in a work tree
+of the revision (``snapshot``).
 
 That every appended record is valid (``attestations.problems``), that a
 new or changed seal holds, and the migration of the seals are the review
@@ -320,16 +321,21 @@ def _protection_problems(root: pathlib.Path, segment: stages.Segment,
             own.add(entry['review']['file'])
     # The record that the stage appends, and one of a unit that it names
     # which is in force again: a seal of the content that a record is about
-    # writes no second record (``seal.seal``).
+    # writes no second record (``seal.seal``). The core protects the
+    # material and the review file of a record in force.
     for key, record in after.lock.attestations.items():
         if key not in before.lock.attestations or (
                 key in after.in_force and record.get('unit') in segment.units):
             if freeze.is_digests(record.get('files')):
                 own.update(record['files'])
+            review = record.get('review')
+            if isinstance(review, dict) and isinstance(review.get('file'), str):
+                own.add(review['file'])
     found += [
         f'{segment.label} protects {path}, which is no file of a unit that '
         'its line names, of the review of its seal, or of a record that the '
-        'stage appends or that is about such a unit and in force again'
+        'stage appends or that is about such a unit and in force again, its '
+        'material or its review'
         for path in sorted(after.protected - before.protected - own)
     ]
     return found

@@ -138,6 +138,7 @@ class AttestStageTest(lock_fixture.AttestCase):
 
     def test_weakening_the_calibration_in_a_later_stage_fails(self):
         self._stage(f'attest {_UNIT}', self._deliver)
+        (key,) = freeze.read_lock(self.root).attestations
 
         def weaken() -> None:
             listed = json.loads((self.root / _LISTED).read_text())
@@ -149,8 +150,9 @@ class AttestStageTest(lock_fixture.AttestCase):
         code, output = self._gate(review_gate)
         self.assertEqual(code, 1, output)
         manual = output.split('Stage "manual"')[1]
-        self.assertIn(f'FAIL: freeze check: {_LISTED}: MODIFIED (attested)',
-                      manual)
+        self.assertIn(
+            f'FAIL: freeze check: {_LISTED}: MODIFIED (attested by {key})',
+            manual)
         self.assertNotIn('FAIL', output.split('Stage "manual"')[0])
 
 

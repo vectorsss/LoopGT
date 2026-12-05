@@ -17,21 +17,48 @@ pull request adds or changes. It finds:
 *   an option that ``OPTIONS`` or ``OPTION_PREFIXES`` does not allow, in
     ``set_option``;
 *   an attribute that ``ATTRIBUTES`` does not allow, in ``@[...]`` or
-    ``attribute [...]``.
+    ``attribute [...]``;
+*   what no Lean file of the repository holds, whoever writes it
+    (``refusals``).
 
 ``sorry`` passes: the audit reports a target that rests on it, and a claim
 that is rejected may keep an unfinished proof.
+
+What a file rests on
+====================
+
+A seal pins the bytes that a unit's Lean files rest on: the files of the
+modules that they import, read from their headers
+(``loopgt.core.lean_imports``, ``loopgt.core.units``). A file that reads
+other bytes while it is elaborated, or names a module of the library in a
+form that the seals do not read, would rest on what no seal pins. So these
+are refused in every Lean file that a pull request adds or changes, under
+any rules:
+
+*   a word of ``FILE_READERS``: ``include_str``, which puts a file's text
+    into a term, and ``bv_check`` and ``bv_decide``, which read a proof from
+    a file, or run a solver that writes one, while they elaborate. Lean has
+    no ``include_bytes``; the commands that start with ``#`` and those that
+    run code are refused already;
+*   an option of ``FILE_READING_OPTIONS``, in ``set_option``: it switches on
+    a linter of Mathlib that reads files while the file is elaborated;
+*   an import that ``loopgt.core.lean_imports`` does not read: in the
+    header, a module named in another form than the plain one, ASCII
+    components between dots; anywhere else in the text, comments included,
+    a module of the library, or a name that is not plain and may be one.
+    The seals read imports with the same reader, and count such a file's
+    unit as a draft.
 
 The text is read as it is, comments and strings included: Lean's comments
 nest and its strings have escapes, so removing them could hide code from
 this check. A comment that names a banned word has to be reworded.
 
 Under the strict rules (``maintainers``) a finding fails the pull request.
-Under the owner's rules the findings are only reported, but for those in a
-challenge's calibration, ``Calibration.lean`` and the proofs in
-``Calibration/``: agents write them for the owner's pipelines, so they fail
-every part of every pull request, the stages of a paper and a pull request
-that is not staged alike.
+Under the owner's rules the refusals above fail it too, and the other
+findings are only reported, but for those in a challenge's calibration,
+``Calibration.lean`` and the proofs in ``Calibration/``: agents write them
+for the owner's pipelines, so they fail every part of every pull request,
+the stages of a paper and a pull request that is not staged alike.
 
 Usage::
 
@@ -45,6 +72,7 @@ import pathlib
 import re
 import sys
 
+from loopgt.core import lean_imports
 from ci.gate import maintainers
 from ci.gate import stages
 from ci import git
@@ -60,8 +88,16 @@ BANNED = ('axiom', 'unsafe', 'extern', 'implemented_by', 'native',
           'infixr', 'prefix', 'postfix', 'binder_predicate', 'run_cmd',
           'run_tac', 'run_elab', 'run_meta', 'by_elab', 'initialize',
           'builtin_initialize', 'simproc', 'dsimproc', 'meta')
+# Terms and tactics that read a file while they elaborate (module
+# docstring, "What a file rests on").
+FILE_READERS = ('include_str', 'bv_check', 'bv_decide', 'bv_decide?')
+# Options that switch on a linter of Mathlib that reads files.
+FILE_READING_OPTIONS = ('linter.minImports', 'linter.directoryDependency',
+                        'linter.style.header', 'linter.docPrime')
 IMPORT_ROOTS = frozenset(
     {'Mathlib', 'LoopGT', 'GameTheory', 'Batteries', 'Aesop'})
+# The library's own modules, as the seals read their imports.
+_LIBRARY = 'LoopGT'
 OPTIONS = frozenset({
     'maxHeartbeats', 'maxRecDepth', 'synthInstance.maxHeartbeats',
     'synthInstance.maxSize', 'autoImplicit', 'relaxedAutoImplicit'
@@ -82,6 +118,9 @@ _BANNED = re.compile(r"(?<![\w'])(" + '|'.join(
     re.escape(word) for word in sorted(BANNED, key=len, reverse=True)) +
                      rf')(?![{_NAME}])')
 _DECLARING = re.compile(rf"(?<![\w'])((?:register|declare)_\w+)(?![{_NAME}])")
+_FILE_READER = re.compile(r"(?<![\w'])(" + '|'.join(
+    re.escape(word) for word in sorted(FILE_READERS, key=len, reverse=True)) +
+                          rf')(?![{_NAME}])')
 _HASH_COMMAND = re.compile(r"(?<![\w'#])(#[A-Za-z_][\w!?]*)")
 _IMPORT = re.compile(r"(?<![\w'])import\s+(?:all\s+)?([^\s]+)")
 _OPTION = re.compile(r"(?<![\w'])set_option\s+([^\s]+)")
@@ -144,16 +183,57 @@ def _attribute(item: str) -> str:
     return found[0] if found else item
 
 
-def findings(text: str) -> list[str]:
-    """Lists what a Lean file holds that the strict rules forbid.
+def _by_line(found: list[str]) -> list[str]:
+    """Sorts findings by their line; one without a line comes first."""
+    return sorted(found,
+                  key=lambda item: int(item.split(':')[0][5:])
+                  if item.startswith('line ') else 0)
+
+
+def _reads_files(name: str) -> bool:
+    """Whether an option switches on a linter that reads files."""
+    return any(name == option or name.startswith(f'{option}.')
+               for option in FILE_READING_OPTIONS)
+
+
+def refusals(text: str) -> list[str]:
+    """Lists what a Lean file holds that no rules allow (module docstring,
+    "What a file rests on").
 
     Args:
         text: The file's text.
 
     Returns:
-        One message per finding, with its line.
+        One message per finding, with its line where it has one.
     """
-    found = []
+    found = [
+        f'line {_line(text, match.start())}: "{match[1]}", which reads a '
+        'file while it elaborates' for match in _FILE_READER.finditer(text)
+    ]
+    found += [
+        f'line {_line(text, match.start())}: the option "{match[1]}", which '
+        'switches on a linter that reads files'
+        for match in _OPTION.finditer(text)
+        if _reads_files(match[1])
+    ]
+    try:
+        lean_imports.library_imports(text, _LIBRARY)
+    except lean_imports.Unreadable as error:
+        found.append(f'the file {error}')
+    return _by_line(found)
+
+
+def findings(text: str) -> list[str]:
+    """Lists what a Lean file holds that the strict rules forbid, the
+    refusals included (``refusals``).
+
+    Args:
+        text: The file's text.
+
+    Returns:
+        One message per finding, with its line where it has one.
+    """
+    found = refusals(text)
     for match in _BANNED.finditer(text):
         found.append(f'line {_line(text, match.start())}: "{match[1]}"')
     for match in _DECLARING.finditer(text):
@@ -168,7 +248,8 @@ def findings(text: str) -> list[str]:
                          f'"{match[1]}", outside {roots}')
     for match in _OPTION.finditer(text):
         name = match[1]
-        if name not in OPTIONS and not name.startswith(OPTION_PREFIXES):
+        if (name not in OPTIONS and not name.startswith(OPTION_PREFIXES) and
+                not _reads_files(name)):
             found.append(f'line {_line(text, match.start())}: the option '
                          f'"{name}"')
     for match in _ATTRIBUTE_START.finditer(text):
@@ -177,7 +258,38 @@ def findings(text: str) -> list[str]:
             if name not in ATTRIBUTES:
                 found.append(f'line {_line(text, match.start())}: the '
                              f'attribute "{name}"')
-    return sorted(found, key=lambda item: int(item.split(':')[0][5:]))
+    return _by_line(found)
+
+
+def texts(root: pathlib.Path, base: str, head: str) -> dict[str, str]:
+    """Reads every Lean file that a pull request adds or changes.
+
+    Args:
+        root: A clone that holds both commits.
+        base: The commit the pull request started from (the merge base).
+        head: The pull request's head commit.
+
+    Returns:
+        The text of each file at the head, by path.
+    """
+    found = {}
+    for path in git.changed_between(root, base, head):
+        if not path.endswith('.lean'):
+            continue
+        content = git.show(root, head, path)
+        if content is not None:
+            found[path] = content.decode('utf-8', 'replace')
+    return found
+
+
+def _lint(read: dict[str, str], lint) -> dict[str, list[str]]:
+    """Applies a lint to texts; keeps the files that have findings."""
+    found = {}
+    for path, text in read.items():
+        items = lint(text)
+        if items:
+            found[path] = items
+    return found
 
 
 def check(root: pathlib.Path, base: str, head: str) -> dict[str, list[str]]:
@@ -191,17 +303,7 @@ def check(root: pathlib.Path, base: str, head: str) -> dict[str, list[str]]:
     Returns:
         The findings of each file that has any, by path.
     """
-    found = {}
-    for path in git.changed_between(root, base, head):
-        if not path.endswith('.lean'):
-            continue
-        content = git.show(root, head, path)
-        if content is None:
-            continue
-        items = findings(content.decode('utf-8', 'replace'))
-        if items:
-            found[path] = items
-    return found
+    return _lint(texts(root, base, head), findings)
 
 
 def _report(found: dict[str, list[str]], rules: maintainers.Rules) -> str:
@@ -246,6 +348,24 @@ def _calibration_files(found: dict[str, list[str]],
     return '\n'.join(lines) + '\n'
 
 
+def _refused_files(refused: dict[str, list[str]],
+                   segment: stages.Segment) -> str:
+    """Reports what no rules allow in the Lean files that a segment adds or
+    changes under the owner's rules (module docstring, "What a file rests
+    on"). Under the strict rules the report of the segment fails on them
+    already."""
+    if segment.rules.strict or not refused:
+        return ''
+    lines = [
+        'FAIL: these Lean files rest on bytes that no seal pins, which no '
+        'rules allow (docs/ci.md, "Lean lint"):'
+    ]
+    for path, items in refused.items():
+        lines.append(f'    {path}')
+        lines.extend(f'        {item}' for item in items)
+    return '\n'.join(lines) + '\n'
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Runs the command line interface. Returns the exit code."""
     parser = argparse.ArgumentParser(prog='python -m ci.gate.lean_lint')
@@ -261,12 +381,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         rules = maintainers.rules(args.branch, args.author, maintainers.load())
         for segment in stages.split(root, args.base, args.head, rules):
-            found = check(root, segment.base, segment.head)
+            read = texts(root, segment.base, segment.head)
+            found = _lint(read, findings)
             report += segment.heading + _report(found, segment.rules)
             failed = failed or (segment.rules.strict and bool(found))
+            refused = _refused_files(_lint(read, refusals), segment)
             calibration = _calibration_files(found, segment)
-            report += calibration
-            failed = failed or bool(calibration)
+            report += refused + calibration
+            failed = failed or bool(refused or calibration)
     except (git.GitError, maintainers.MaintainersError) as error:
         print(f'error: {error}')
         return 2

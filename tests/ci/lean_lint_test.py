@@ -100,6 +100,71 @@ class FindingsTest(unittest.TestCase):
         self.assertEqual(lean_lint.findings('theorem a : True := sorry\n'), [])
 
 
+class RefusalsTest(unittest.TestCase):
+    """What no Lean file holds, whoever writes it: what reads a file while
+    it elaborates, and an import that the seals do not read."""
+
+    def test_every_file_reader_is_refused(self):
+        for word in lean_lint.FILE_READERS:
+            with self.subTest(word=word):
+                text = f'def x := by\n  {word} "proof.lrat"\n'
+                expected = [
+                    f'line 2: "{word}", which reads a file while it '
+                    'elaborates'
+                ]
+                self.assertEqual(lean_lint.refusals(text), expected)
+                self.assertEqual(lean_lint.findings(text), expected)
+
+    def test_a_string_put_into_a_term_from_a_file_is_refused(self):
+        found = lean_lint.refusals(
+            'def Stmt_x : Prop := include_str "../../../secret.txt" = ""\n')
+        self.assertEqual(
+            found,
+            ['line 1: "include_str", which reads a file while it elaborates'])
+
+    def test_a_name_that_contains_a_file_reader_passes(self):
+        self.assertEqual(
+            lean_lint.refusals('theorem include_str_ok : True := trivial\n'
+                               'def my_bv_check := 1\n'), [])
+
+    def test_a_linter_that_reads_files_is_refused(self):
+        for option in (*lean_lint.FILE_READING_OPTIONS,
+                       'linter.style.header.imports'):
+            with self.subTest(option=option):
+                text = f'set_option {option} true\n'
+                self.assertEqual(lean_lint.findings(text), [
+                    f'line 1: the option "{option}", which switches on a '
+                    'linter that reads files'
+                ])
+        self.assertEqual(
+            lean_lint.findings('set_option linter.minImportsX true\n'
+                               'set_option linter.unusedVariables false\n'), [])
+
+    def test_an_import_that_the_seals_do_not_read_is_refused(self):
+        for name, text in (
+            ('an escaped name', 'module\n\nimport LoopGT.«Toy.Setup»\n'),
+            ('a letter beyond ASCII',
+             'module\n\npublic import LoopGT.Domains.Toy.Setup℘\n'),
+            ('a name glued to a comment',
+             'module\n\nimport LoopGT.Domains.Toy.Setup!\n'),
+            ('a module of the library outside the header',
+             'module\n\nimport Mathlib\n\n/-! We import LoopGT.Hidden. -/\n'),
+            ('another library in another form',
+             'module\n\nimport Mathlib.«Order»\n'),
+        ):
+            with self.subTest(name=name):
+                found = lean_lint.refusals(text)
+                self.assertEqual(len(found), 1, found)
+                self.assertTrue(found[0].startswith('the file imports'), found)
+                self.assertEqual(lean_lint.findings(text)[:1], found)
+
+    def test_plain_imports_pass(self):
+        self.assertEqual(lean_lint.refusals(_GOOD), [])
+        self.assertEqual(
+            lean_lint.refusals('module\n\nimport/- a -/LoopGT.Core\n'
+                               'public import LoopGT.Domains.Toy.Setup\n'), [])
+
+
 class CheckTest(git_fixture.GitTestCase):
     """The lint over the Lean files of a pull request."""
 
@@ -223,6 +288,18 @@ class CalibrationMainTest(git_fixture.GitTestCase):
         code, output = self._main()
         self.assertEqual(code, 0, output)
         self.assertIn('Reported, never a failure', output)
+
+    def test_a_file_reader_fails_the_owners_pull_request_too(self):
+        for text in ('def Stmt_x : Prop := include_str "x" = ""\n',
+                     'module\n\nimport LoopGT.«Toy.Setup»\n'):
+            with self.subTest(text=text):
+                self.commit({_PROOFS: text})
+                code, output = self._main()
+                self.assertEqual(code, 1, output)
+                self.assertIn(
+                    'FAIL: these Lean files rest on bytes that no seal pins',
+                    output)
+                self.assertIn(_PROOFS, output)
 
 
 if __name__ == '__main__':
