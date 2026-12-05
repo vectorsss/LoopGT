@@ -172,6 +172,23 @@
       },
       "sealed_at": "2026-12-03T01:00:04+00:00"
     },
+    "pollution_shapley:minimax_shapley_shift": {
+      "domain": "pollution_shapley",
+      "files": {
+        "domains/pollution_shapley/claims/minimax_shapley_shift.json": "b320a0de7e0ebe74947d44a514d6732433bdc614b8f9b3b7d7d723a6c6bce637",
+        "lean/LoopGT/Domains/PollutionShapley/Claims/MinimaxShapleyShift.lean": "240941d58f1571aa15ede95055e54f5f484a4e0ef797401dec0db3c292f38786"
+      },
+      "kind": "claim",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "results/minimax_shapley_shift/review.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261203T224945Z-reviewer-claude-code-d9c7",
+        "sha256": "ecbe2f6b0c63be52f6bd875598eab1b90fdf82755f3d5b1b8b884d408cf7d939"
+      },
+      "sealed_at": "2026-12-05T02:17:38+00:00"
+    },
     "pollution_shapley@convex_game_binding_emissions": {
       "domain": "pollution_shapley",
       "files": {
