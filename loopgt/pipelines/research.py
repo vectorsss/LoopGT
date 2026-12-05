@@ -28,6 +28,13 @@ backend was not available. Nothing is delivered, and ``next_steps`` says how
 to continue: run on that branch, the pipeline starts no Researcher, but only
 the Reviewer, and then delivers the round.
 
+A branch whose claim has a final verdict already, approved or ``rejected``,
+for example because that review was run by hand, is a round that ended: run
+on that branch, the pipeline starts no agent and delivers the round as it
+is, so that ``auto-paper`` can take it. It starts a Researcher there only to
+revise the claim (``revise``) or to have it reviewed under the current
+rubric (``re_review``).
+
 More than one candidate
 =======================
 
@@ -334,6 +341,31 @@ def _ended_without_commit(
         f'and {paths.RUNS_DIR}/{record.run_id}/')
 
 
+def _decided_claim(this: research_outcome.Round) -> str | None:
+    """Returns a claim that the round's branch reviewed, whose last review is
+    final: it approves the claim, or the claim is ``rejected``."""
+    root = this.context.root
+    for claim in research_outcome.touched_results(this.repository, this.base):
+        if claim_review.last_review_commit(this.repository, this.base,
+                                           claim) is None:
+            continue
+        review = root / paths.RESULTS_DIR / claim / seal.CLAIM_REVIEW_FILE
+        if (seal.verdict(review) == seal.APPROVE or
+                research_outcome.read_record(
+                    root, claim).get('status') == claim_review.REJECTED):
+            return claim
+    return None
+
+
+def _decided_outcome(this: research_outcome.Round,
+                     claim: str) -> research_outcome.ResearchOutcome:
+    """Delivers a round that ended before this run, as it is."""
+    run_id = research_outcome.read_record(this.context.root,
+                                          claim).get('research_run') or ''
+    return _delivered(this, research_outcome.round_outcome(this, run_id),
+                      this.options.re_review)
+
+
 def _waiting_claim(this: research_outcome.Round) -> str | None:
     """Returns the claim on the round's branch that waits for its review."""
     return claim_review.waiting(
@@ -443,14 +475,22 @@ def _finish(this: research_outcome.Round,
                                   problems=outcome.problems + problems,
                                   review_run=review_run,
                                   refutation_run=refutation_run)
+    return _delivered(this, outcome, research.re_review)
+
+
+def _delivered(this: research_outcome.Round,
+               outcome: research_outcome.ResearchOutcome,
+               re_review: str | None) -> research_outcome.ResearchOutcome:
+    """Delivers a round's branch as ``options.deliver`` asks."""
+    repository = this.repository
     return dataclasses.replace(
         outcome,
         delivered=pipeline.publish_agent_work(
-            context, repository, this.options.deliver, this.branch,
+            this.context, repository, this.options.deliver, this.branch,
             repository.commits_since(this.base),
             f'Research on {this.domain}: ' +
             (', '.join(outcome.verdicts) or 'no result'),
-            research_outcome.summary(outcome, this.domain, research.re_review)))
+            research_outcome.summary(outcome, this.domain, re_review)))
 
 
 def _round(
@@ -469,6 +509,12 @@ def _round(
         _round_branch(repository, domain, number, resumed), base,
         frozenset(repository.commits_since(base)))
     claim = None if resumed else _waiting_claim(this)
+    decided = None if (resumed or claim or options.revise or
+                       options.re_review) else _decided_claim(this)
+    if decided:
+        context.log(f'{decided} has a final verdict on {this.branch} already, '
+                    'so no agent runs: the round is delivered as it is')
+        return _decided_outcome(this, decided)
     if claim and options.revise:
         raise pipeline.PipelineError(
             f'{claim} waits for its review on {this.branch}; run that first, '

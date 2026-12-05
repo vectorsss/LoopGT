@@ -300,8 +300,11 @@ class RefusedRevisionTest(_RevisionTestCase):
         self.assert_refused('is at review level "agent"')
 
     def test_claim_without_a_round_left(self):
+        # An approved claim gets a later round only by a revision; after it,
+        # its rounds go on as any other's, up to the fifth.
+        self.revise(_Reviser(reviews=[('REVISE', 'KNOWN')]))
         agent = fake_research.ScriptedResearcher('REVISE')
-        for _ in range(claim_review.MAX_ROUNDS - 1):
+        for _ in range(claim_review.MAX_ROUNDS - 2):
             self.research_one(agent)
         self.assert_refused('has had 5 review rounds on this branch, and a '
                             'claim has at most 5')
@@ -345,8 +348,18 @@ class UnfinishedRevisionTest(_RevisionTestCase):
         self.assertEqual(len(finished.problems), 2, finished.problems)
 
     def test_other_interruptions_are_no_revisions(self):
+        # A run on the approved claim's branch starts no Researcher, so the
+        # interrupted round is a new candidate's.
+        self.git('switch', '-q', 'main')
         outcome = self.research_one(fake_research.InterruptedResearcher())
         self.assertIsNone(outcome.interrupted.revise)
+
+    def test_an_approved_claim_without_a_revision_runs_no_agent(self):
+        agent = _Reviser()
+        outcome = self.research_one(agent)
+        self.assertEqual((agent.tasks, agent.reviews), ([], []))
+        self.assertEqual(outcome.branch, self.first.branch)
+        self.assertEqual(outcome.verdicts, {_CLAIM: 'APPROVE'})
 
 
 if __name__ == '__main__':
