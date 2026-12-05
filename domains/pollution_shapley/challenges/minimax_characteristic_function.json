@@ -1,4 +1,41 @@
 {
   "question": "minimax_characteristic_function",
-  "kind": "conjecture"
+  "kind": "conjecture",
+  "calibration": [
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.MinimaxCharacteristicFunction.Calibration.witness",
+      "statement": "LoopGT.PollutionShapley.Challenges.MinimaxCharacteristicFunction.Calibration.Stmt_witness",
+      "kind": "witness"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.MinimaxCharacteristicFunction.Calibration.outsidersMaximise",
+      "statement": "LoopGT.PollutionShapley.Challenges.MinimaxCharacteristicFunction.Calibration.Stmt_outsidersMaximise",
+      "kind": "distinguish",
+      "note": "misreading 1: the players outside K emit something other than the maximisers of the cost of K (their Nash emissions as in the Setup's charFun, their best replies, or a coalition minimising its own cost)"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.MinimaxCharacteristicFunction.Calibration.outsidersOppose",
+      "statement": "LoopGT.PollutionShapley.Challenges.MinimaxCharacteristicFunction.Calibration.Stmt_outsidersOppose",
+      "kind": "distinguish",
+      "note": "misreading 2: the infimum is taken over the whole admissible profile, so that the outsiders help K instead of harming it"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.MinimaxCharacteristicFunction.Calibration.worstCaseFinite",
+      "statement": "LoopGT.PollutionShapley.Challenges.MinimaxCharacteristicFunction.Calibration.Stmt_worstCaseFinite",
+      "kind": "distinguish",
+      "note": "misreading 3: the maximisation or minimisation drops admissibility (the bound e_j <= ē_j or measurability), so that sSup or the integral returns its default 0"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.MinimaxCharacteristicFunction.Calibration.singletonGuaranteed",
+      "statement": "LoopGT.PollutionShapley.Challenges.MinimaxCharacteristicFunction.Calibration.Stmt_singletonGuaranteed",
+      "kind": "distinguish",
+      "note": "misreading 4: the case split of the Setup's charFun is copied, so that a singleton keeps its Nash cost F_i"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.MinimaxCharacteristicFunction.Calibration.costDirection",
+      "statement": "LoopGT.PollutionShapley.Challenges.MinimaxCharacteristicFunction.Calibration.Stmt_costDirection",
+      "kind": "distinguish",
+      "note": "misreading 5: convexity in the direction of payoffs, v(K) + v(M) <= v(K ∪ M) + v(K ∩ M), instead of the direction for costs of [PZ03], (18)"
+    }
+  ]
 }
