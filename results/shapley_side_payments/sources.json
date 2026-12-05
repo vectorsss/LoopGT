@@ -1,0 +1,64 @@
+{
+  "sources": [
+    {
+      "authors": [
+        "L. Petrosjan",
+        "G. Zaccour"
+      ],
+      "title": "Time-consistent Shapley value allocation of pollution cost reduction",
+      "venue": "Journal of Economic Dynamics and Control 27(3), pages 381-398",
+      "year": 2003,
+      "doi": "10.1016/S0165-1889(01)00053-7",
+      "arxiv": null,
+      "links": [
+        "https://doi.org/10.1016/S0165-1889(01)00053-7"
+      ],
+      "read": "full",
+      "note": "Published version, from the copy a human left in notes/sources/pz2003.pdf: the introduction (transfer mechanisms), Section 3 (Definitions 1 and 2) and Section 5.6 ((15) to (17), Proposition 2) read in this round; the rest from earlier rounds of this domain. No side payment is computed, and the IDP's sign is not discussed.",
+      "full_names": [
+        "Leon Petrosjan",
+        "Georges Zaccour"
+      ],
+      "uses": [
+        {
+          "role": "model",
+          "place": "Section 5",
+          "value": null
+        },
+        {
+          "role": "contains_result",
+          "place": "Section 5.6, (15)",
+          "value": null
+        }
+      ]
+    },
+    {
+      "authors": [
+        "M. Luqman",
+        "S. Peng",
+        "S. Huang",
+        "A. Bibi",
+        "N. Ahmad"
+      ],
+      "title": "Cost allocation for the problem of pollution reduction: a dynamic cooperative game approach",
+      "venue": "Economic Research-Ekonomska Istraživanja 31(1), pages 1717-1736",
+      "year": 2018,
+      "doi": "10.1080/1331677X.2018.1515642",
+      "arxiv": null,
+      "links": [
+        "https://hrcak.srce.hr/file/316734",
+        "https://doi.org/10.1080/1331677X.2018.1515642"
+      ],
+      "read": "full",
+      "note": "Open copy on Hrcak, read as extracted text: Sections 2 (model of [PZ03]) and 4.1 (IDP, (32) to (37)). The IDP (35) is the interior formula; no binding bound, transfer or IDP sign is treated in what was read. Cited as the one follow-up found that restates the IDP of [PZ03] for n players; it contains the interior case only.",
+      "full_names": [
+        "Muhammad Luqman",
+        "Sui Peng",
+        "Shaoan Huang",
+        "Amina Bibi",
+        "Najid Ahmad"
+      ],
+      "uses": []
+    }
+  ]
+}

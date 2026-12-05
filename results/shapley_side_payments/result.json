@@ -1,0 +1,17 @@
+{
+  "id": "shapley_side_payments",
+  "title": "Side payments of the Petrosjan-Zaccour Shapley value when emission bounds bind",
+  "domain": "pollution_shapley",
+  "result_class": "property",
+  "claim": "In every valid game of the Petrosjan-Zaccour (2003) model, at the constant feedback Nash equilibrium, the Shapley value of player i in every subgame is its own cost under the cooperative emissions plus a constant side payment tau_i = gamma a^2/rho (D_n(ebar_i/a) - mean_j D_n(ebar_j/a)), a = pi/(gamma(rho+delta)), with D_n zero on [0,1], strictly decreasing on [1,n] and constant on [n,inf); the IDP is the player's instantaneous cooperative cost plus rho tau_i; players with larger ebar never pay more; no payment is needed iff all ebar_i <= a, or all ebar_i >= n a, or all ebar_i are equal; the IDP is nonnegative for n <= 4 and can be negative at t = 0 for every n >= 5.",
+  "trust_level": "L1",
+  "status": "candidate",
+  "lean_theorem": "LoopGT.PollutionShapley.ShapleySidePayments.shapleySidePayments",
+  "certificates": [],
+  "review_verdict": null,
+  "review_significance": null,
+  "human_signoff": null,
+  "research_run": "20261205T023535Z-researcher-claude-code-351d",
+  "review_run": null,
+  "unverified_sources": []
+}
