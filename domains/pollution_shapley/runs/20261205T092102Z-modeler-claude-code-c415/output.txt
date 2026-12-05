@@ -1,0 +1,30 @@
+The challenge now has a calibration, which was the objection to resolve. Both Lean modules build, and `calibration_problems` reports nothing missing. Nothing is committed, and no proofs are written; a Prover proves the six targets in `Calibration/Proof.lean`.
+
+**What changed**
+- `domains/pollution_shapley/challenges/minimax_characteristic_function.json`: added a `calibration` list with one `witness` target and five `distinguish` targets.
+- `lean/LoopGT/Domains/PollutionShapley/Challenges/MinimaxCharacteristicFunction/Calibration.lean` (new): the statements only. The challenge file and its `stmt` are unchanged.
+- `notes/pollution_shapley_minimax_characteristic_function_modeler_decisions.md`: the decisions below.
+
+**Targets**, on two two-player games with ρ = δ = γ = π = 1 and S⁰ = 0, at S = t = 0: `gameA` with ē = (2, 2) and `gameB` with ē = (0, 2). Here v^M is the von Neumann-Morgenstern function the challenge defines, v^PZ is the Setup's `charFun`, and F₀ is player 0's Nash cost.
+
+| Target | Kind | What it says | Misreading it rules out |
+|---|---|---|---|
+| `witness` | witness | both games are valid, and `gameB` is outside `InteriorEmissions` | none: it shows `stmt` covers games where an emission constraint binds |
+| `outsidersMaximise` | distinguish | `charFun eNA {0} < minimaxCharFun {0}` (13/8 < 15/8) | 1: outsiders play Nash emissions or best replies, not the worst case for K |
+| `outsidersOppose` | distinguish | some admissible profile costs {0} only 7/8, below v^M({0}) | 2: the infimum is taken over the whole profile |
+| `worstCaseFinite` | distinguish | `worstCost` against the constant 3/2 is 15/8, and v^M({0}) = 15/8 | 3: admissibility is dropped, so Lean returns its default value 0 |
+| `singletonGuaranteed` | distinguish | v^M({0}) − F₀ = 1/4 | 4: the Setup's case split is copied, so a single player keeps its Nash cost |
+| `costDirection` | distinguish | `IsConvexMinimaxGame gameA 0 0` | 5: convexity in the payoff direction, which fails here since 3 < 15/4 |
+
+I worked out the values 15/8, 13/8, 7/8 and 3 by hand, from the closed form of a coalition's cost; Lean has not checked them yet.
+
+**Misreadings without a target** (the reasons are also in the calibration file's docstring):
+- **Misreading 6** (convexity weakened to subadditivity, or to a single pair of coalitions) cannot be told apart by a true statement. The intended predicate is the stronger one, so a fact that separates them would be a game that is not convex. That would refute the conjecture itself, and the conjecture looks true.
+- **Misreadings 7 and 8** (Shapley values and IDPs) have nothing to act on. The challenge leaves out the second part of the question and defines neither on `minimaxCharFun`. Adding them would change the challenge beyond what the objection asked for.
+- There is no `known` target, because no source gives values of this function for a small game.
+
+**Checks:** both `lake build` commands succeed, the CI Lean lint finds nothing in the new file, the frozen files are unchanged and the domain's checkers pass their fixtures. `python -m loopgt status` reports two problems, about the claims `minimax_shapley_shift` and `shapley_side_payments`. They appear on the clean branch too, and this change does not touch them.
+
+**For you to decide:**
+- Whether to register the second part of Q11 (comparing the Shapley values and the IDPs) as a question of its own. That is where misreadings 7 and 8 would get targets.
+- Whether you accept that misreading 6 has no target.

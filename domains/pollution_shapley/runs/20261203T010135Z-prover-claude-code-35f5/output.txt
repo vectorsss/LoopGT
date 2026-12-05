@@ -1,0 +1,30 @@
+All nine pollution_shapley targets are proved, in the order you gave. The final `python -m loopgt audit pollution_shapley` reports every one as `proved`, using only the standard axioms `propext`, `Classical.choice` and `Quot.sound`:
+
+```
+familyNonempty       proved
+grandCoalition       proved
+cooperativeStock     proved
+nashEquilibrium      proved
+coalitionValue       proved
+shapleyThreePlayers  proved
+idpThreePlayers      proved
+timeConsistentIDP    proved
+convexGame           proved
+```
+
+There is one commit per target on `agent/calibration-1203-0100` (`d7eb65a` … `4351fd6`), each made after that target's audit came back proved. No `sorry`, `axiom` or `native_decide` is left. `freeze check` passes, including against `origin/main`, and the repository's Lean lint and commit-message checks pass. Nothing was pushed.
+
+**How the proofs work.** The helper lemmas are in eight new files under `lean/LoopGT/Domains/PollutionShapley/Lemmas/`, imported by `Proofs.lean`.
+- **Cost formula.** Swapping the order of integration (Fubini) turns a coalition's cost into a discounted cost per instant, which can be minimised instant by instant. The constant optimum is `max 0 (ē_i − kπ/(γ(ρ+δ)))`. Emission paths are only assumed measurable, so the proof avoids derivatives along the path.
+- **Nash equilibrium.** The constant equilibrium exists and is unique for every valid game (`Game.isConstantFNE_iff`). So the statements that say "for every equilibrium" cover exactly one.
+- **Optimal cooperative profile.** It is unique only up to a set of measure zero. I proved that any optimal profile equals the constant one almost everywhere, so the stock is formula (8) and the derivative in the IDP (4) exists. On that basis, Proposition 1 (time consistency) holds with no interior condition.
+- **Three players.** The Shapley value is computed by grouping coalitions by size. Convexity reduces to the identity `π²·pq(2 − 3a − 3(p+q)/2)/(ργ(ρ+δ)²) ≤ 0`, where `a = |K ∩ M|`, `|K| = a + p` and `|M| = a + q`.
+
+**What the proofs showed about the paper.** No frozen definition looked wrong (nothing added to `notes/frozen_issues.md`), and no statement was false as printed.
+- (10) and (11) need only `ē_i ≥ π/(γ(ρ+δ))`, a weaker condition than the one they are stated under.
+- Several hypotheses go unused: `0 ≤ S` and `0 ≤ t` in most statements, and `initialStock_nonneg` everywhere except idpThreePlayers, where it only keeps the stock nonnegative so that (14) applies.
+
+**Files written:**
+- Committed: `domains/pollution_shapley/calibration.md` has one section per target. `findings.md` was updated, with a new entry on the equilibrium's uniqueness and an extended entry on Proposition 1.
+- Not committed: the report `notes/calibration_pollution_shapley.md` has timings (about 30 minutes in all), the observations above and three candidate entries for `negative_examples.md`. The decision log is `notes/pollution_shapley_prover_decisions.md`, and the full audit output is saved as `audit.json` in the run directory.
+- I did not measure cost during the run; `run.json` should have the backend's figures.

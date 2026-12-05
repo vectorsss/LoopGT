@@ -1,0 +1,16 @@
+{
+  "sources": [
+    {
+      "authors": ["L. Petrosjan", "G. Zaccour"],
+      "title": "Time-consistent Shapley value allocation of pollution cost reduction",
+      "venue": "Journal of Economic Dynamics and Control 27(3), pages 381-398",
+      "year": 2003,
+      "doi": "10.1016/S0165-1889(01)00053-7",
+      "arxiv": null,
+      "links": ["https://doi.org/10.1016/S0165-1889(01)00053-7"],
+      "read": "full",
+      "note": "The published version was read in full from a copy the owner supplied; the DOI resolves to the Elsevier page of the paper. Model: Sections 2 and 5; algorithm and Definitions 1 and 2: Section 3; calibration targets: (6) to (8), (10) to (15), (17), Propositions 1 and 2.",
+      "full_names": ["Leon Petrosjan", "Georges Zaccour"]
+    }
+  ]
+}

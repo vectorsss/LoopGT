@@ -1,0 +1,26 @@
+{
+  "id": "irrational_behavior_proof_proof",
+  "title": "Q9: a proof of the conjecture",
+  "domain": "pollution_shapley",
+  "result_class": "property",
+  "claim": "Solves the challenge pollution_shapley@irrational_behavior_proof of Q9: a proof of the conjecture.",
+  "trust_level": "L1",
+  "status": "verified",
+  "lean_theorem": "LoopGT.PollutionShapley.IrrationalBehaviorProofProof.solution",
+  "certificates": [],
+  "review_verdict": null,
+  "review_significance": null,
+  "human_signoff": null,
+  "research_run": null,
+  "review_run": null,
+  "unverified_sources": [],
+  "solves": {
+    "challenge": "pollution_shapley@irrational_behavior_proof",
+    "side": "proof",
+    "value": null
+  },
+  "declared": {
+    "agent": "Claude Code",
+    "model": "claude-opus-5-5"
+  }
+}

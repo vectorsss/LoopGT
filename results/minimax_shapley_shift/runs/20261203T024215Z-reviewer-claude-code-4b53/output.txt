@@ -1,0 +1,28 @@
+The claim `minimax_shapley_shift` is sound, but the verdict is **REVISE** with grade **INCREMENTAL**: one source record is missing. Adding it is the only thing between this claim and approval.
+
+**What I checked**
+- **Lean audit:** I ran `python -m loopgt audit pollution_shapley`. All 10 targets are `proved`, including `minimaxShapleyShift`, using only the standard axioms (`propext`, `Classical.choice`, `Quot.sound`). There are no certificates, so `loopgt verify` had nothing to check. `freeze check` passes.
+- **Statement:** It is faithful. The Shapley value and the IDP (imputation distribution procedure) on the von Neumann–Morgenstern function repeat the Setup's own formulas exactly. The characteristic function itself is imported from the sealed challenge, not redefined. The iff condition in part 3 is correct.
+- **The Explorer's refutation report:** It found no counterexample. I confirmed both instances it gives, the one-player game (shift 0) and the claim's two-player example (shift (1/8, −1/8)). An exact check of my own on 200 random games also matched the formula.
+- **Sources:** Both records in `sources.json` are correct. I checked the DOIs on Crossref and read Section 4.2 of the source paper in the local PDF.
+
+**Why REVISE:** `evidence.md` cites Marova, Gromova, Barsuk and Shagushina, *Mathematics* 8(6) (2020) 961, but `sources.json` has no record of it. The review procedure makes a missing record a required change. The fix is one record, and it is done when `python -m loopgt status` accepts the file.
+
+**Why INCREMENTAL:**
+- **New:** My search found no earlier computation of this comparison in this model.
+- **Interior case:** The nearest prior result (Gromova, Marova and Gromov 2020, Proposition 4.4) finds the two Shapley values equal in a different model where no bound binds. This claim reaches the same equality whenever no player's bound binds.
+- **Where the values differ:** Only in a corner case, where some player emits nothing at the Nash equilibrium.
+- **Argument:** The derivation is a short, standard calculation.
+
+**Suggestions (not required):**
+- Two sentences in the Baseline paragraph of `claim.md` are loose. One leaves out the case where every player's bound binds with unequal limits, in which the values also differ.
+- Cite Gromova and Plekhanova (2015), which compares these Shapley values numerically in a related two-player model.
+- The same computation might settle the open convexity question of the sealed challenge.
+
+**Unread sources:** I could not fully read Zaccour (2003, abstract only) or Gromova and Plekhanova (2015, garbled text, figures not seen). Both are listed under Unverified sources with records. I expect neither to change the grade.
+
+I wrote only `review_literature.md` and `review.md`; the Explorer's `review_refutation.md` is unchanged. My scratch files are in the run directory, and nothing is committed.
+
+Files are in `results/minimax_shapley_shift/`:
+- review.md
+- review_literature.md

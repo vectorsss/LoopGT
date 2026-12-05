@@ -1,0 +1,20 @@
+I wrote the review to `domains/pollution_shapley/frontier_review_agent.md`. I kept the four questions already in the register and dropped the one new question, `coalitional_irrational_behavior_proof`. No other file in the work tree changed (`frontier.md` was already modified when I started), I committed nothing, and both background readers finished before I stopped.
+
+**Main finding.** A short argument shows that the cooperative cost game is convex in every valid game, including the games where an emission bound binds. It is my own work and has not been checked in Lean.
+- **Closed form.** Each coalition's value is its stock term plus a cost term c(K), with x_i = ē_i/a.
+- **Convexity.** Every second difference of c(K) has an exact form made of terms that are each ≤ 0, so the game is convex. I checked the identity on 3,000 random exact-fraction instances, and an exhaustive or random search for n ≤ 5 found no nonconvex game and no game where the Shapley value leaves the core.
+- **What follows.**
+  - By Shapley (1971/72), the Shapley value lies in the core of a convex game.
+  - The survey's reduction of Yeung's condition to core membership is correct; I checked it.
+  - The von Neumann-Morgenstern version only adds a term that keeps the game convex; a search of 2,550 games found no counterexample.
+
+So `convex_game_binding_emissions`, `irrational_behavior_proof` and `minimax_characteristic_function` all look answerable yes by standard computations, and probably not new in substance. The review asks the next survey to say this rather than list them as open with "none known" on both sides.
+
+**Decisions:**
+- **Dropped:** `coalitional_irrational_behavior_proof`. The survey's own reduction plus the argument above answers it, and the survey itself says it follows from `convex_game_binding_emissions`, which is already registered.
+- **Ranked first:** `stock_dependent_feedback_equilibria`. It is the only question here that is genuinely open and not routine. Its second part (the characteristic function on such an equilibrium) cannot be stated on the Setup yet, and the review says so.
+- **Order:** `stock_dependent_feedback_equilibria`, then `convex_game_binding_emissions`, `irrational_behavior_proof`, `minimax_characteristic_function`.
+
+**Sources I could not read** are listed in the review. None of them changes a keep or drop decision. The most relevant is Gromova's Springer chapter on the Shapley value and Yeung's conditions, which needs a login. If it already proves convexity in this model, a claim on `convex_game_binding_emissions` would get a lower grade. The arXiv paper 2506.06646 turned out to be about a different model, the lake game.
+
+Scratch scripts are in `runs/20261205T124714Z-reviewer-claude-code-b2b4/scratch/`.

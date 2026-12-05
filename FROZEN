@@ -35,3 +35,9 @@ lean/LoopGT/Core.lean
 domains/affine_congestion/domain.json
 lean/LoopGT/Domains/AffineCongestion/Setup.lean
 lean/LoopGT/Domains/AffineCongestion/Statements.lean
+
+# pollution_shapley: reviewed by the owner against its source, every item of
+# domains/pollution_shapley/setup_review.md ticked.
+domains/pollution_shapley/domain.json
+lean/LoopGT/Domains/PollutionShapley/Setup.lean
+lean/LoopGT/Domains/PollutionShapley/Statements.lean

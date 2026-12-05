@@ -1,0 +1,19 @@
+All six calibration targets for `pollution_shapley@minimax_characteristic_function` are now proved. Nothing is committed, as the run asked.
+
+**The proof file** is `lean/LoopGT/Domains/PollutionShapley/Challenges/MinimaxCharacteristicFunction/Calibration/Proof.lean`. It builds cleanly with no warnings, and the repository's Lean lint finds nothing in it.
+
+**How it works:**
+- In any valid game, the worst a coalition `K` can face is every player outside it emitting the maximum `ē_j` (`worstCost_eq`). This holds because the cost of `K` only goes up when outsiders emit more.
+- So the minimax value of `K` equals its cost when the outsiders emit `ē` and the members choose their best emissions: `flowCost K (bestEmissions K ē) / ρ + a_k S` (`minimaxCharFun_eq_cost`).
+- In `gameA` with `S = t = 0`, this gives `v(K) = 2k − k³/8` for a coalition of `k` players. That is `v(∅) = 0`, `v({i}) = 15/8` and `v({0,1}) = 3`, matching the values written in `Calibration.lean`.
+- The other values also check out: the Nash cost is 13/8, the profile where the outsider helps costs 7/8, and the gap is 1/4.
+- `costDirection` holds because `k ↦ 2k − k³/8` is concave on {0, 1, 2}.
+
+**Duplicated lemmas:** the claim `minimax_shapley_shift` already contained the same worst-case argument. A calibration file may not import a claim, and I was not allowed to change other files, so I copied those lemmas into the calibration's namespace. Once the challenge is sealed, they could be moved to `Lemmas/` and shared by both.
+
+**Audit** (`python -m loopgt audit pollution_shapley`): every target in the domain is `proved` with only the three standard axioms (`propext`, `Classical.choice`, `Quot.sound`). That includes the six new ones: `witness`, `outsidersMaximise`, `outsidersOppose`, `worstCaseFinite`, `singletonGuaranteed` and `costDirection`. `freeze check` reports the frozen files unchanged.
+
+**Other files:**
+- `calibration_report.md` in the run directory records that every target is proved and none was found false.
+- I recorded the duplication decision in `notes/prover_minimax_characteristic_function.md`.
+- I left `domains/pollution_shapley/calibration.md` alone: these targets are `witness` and `distinguish`, not `nonempty` or `calibration`, and the task forbade changing other files.

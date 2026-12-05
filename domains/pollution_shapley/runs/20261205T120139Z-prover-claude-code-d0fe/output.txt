@@ -1,0 +1,15 @@
+I proved all eight calibration targets for `pollution_shapley@stock_dependent_feedback_equilibria`. None turned out to be false, and nothing was committed.
+
+**Audit.** `python -m loopgt audit pollution_shapley` reports all 35 theorems in the domain as `proved`. Each of the eight new ones (`witness`, `feedbackDeviation`, `dependsOnStock`, `somePlayer`, `allSubgames`, `pathExists`, `admissibleStrategies`, `notEveryGame`) rests only on `propext`, `Classical.choice` and `Quot.sound`. The file contains no `sorry`, no new axiom and no `native_decide`. The strict Lean lint finds nothing in it, and `freeze check` says the frozen files are unchanged.
+
+**File.** Everything is in `lean/LoopGT/Domains/PollutionShapley/Challenges/StockDependentFeedbackEquilibria/Calibration/Proof.lean`, helper lemmas included. It uses the header of `Calibration.lean` and also imports `Lemmas.Stock`. The helpers are:
+- **`stock_eq_of_hasDerivAt`:** a smooth path with `Ẋ = Σ e_j − δX` on `[t, τ]` equals the Setup's `stock`. This is how the explicit stock paths in `feedbackDeviation` are checked.
+- **`isStationaryFNE_const`:** a strategy profile that ignores the stock, played at a constant equilibrium, is an equilibrium in the challenge's sense. With `isConstantFNE_iff`, this gives `witness`.
+- **`false_of_signed_primitive`:** the core of `pathExists`. Set `Z(τ) = e^τ (X(τ) − 1/2)`. The strategy pushes `Z` down whenever it is ≥ 0 and up whenever it is < 0, so `Z` would have to stay at 0. But at 0 the emission is 0, which makes it fall, so no stock path exists. Two supremum arguments carry the proof.
+- **`admissible_realised`, `admissible_deviation` and `intervalIntegrable_sum`:** the measurability and integrability facts the other proofs need.
+
+**Choices I made.**
+- I left `domains/pollution_shapley/calibration.md` alone. The task says to change no file but the proof, and the other challenges' calibrations have no section there either. I recorded this in `notes/pollution_shapley_stock_dependent_feedback_equilibria_prover_decisions.md`.
+- I wrote a short `calibration_report.md` in the run directory saying that every target is proved.
+
+The changes to `domains/pollution_shapley/challenges/stock_dependent_feedback_equilibria.json` were already there before this run. I didn't touch that file.

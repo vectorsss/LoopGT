@@ -1,0 +1,23 @@
+Round 2 of the review of `price_of_anarchy` ends **APPROVE**, graded **INCREMENTAL**. So the claim can be sealed and will stop at the status `verified`.
+
+**Soundness**
+- **Lean check:** I ran the audit myself and `priceOfAnarchy` is `proved`, using no axioms beyond Lean's standard three. The claim cites no certificates. The frozen files are unchanged.
+- **My own check:** before reading the Researcher's evidence, I worked the result out myself and tested it numerically.
+  - The bound of n²/(2n−1) is reached at ē_i = (2−1/n)·π/(γ(ρ+δ)).
+  - Under the interior condition, the bound of (2n²−2n+1)/n² is reached at ē_i = n·π/(γ(ρ+δ)).
+  - No game in 200,000 random tests went over n²/(2n−1).
+- **Round-1 changes:** both are done.
+  - The title and every statement now say the bound holds only at equilibria constant in the stock, and that it is unique only in that class.
+  - The wrong identity in the sketch is fixed. I re-derived every piece of the new sketch.
+- **Explorer's refutation report:** it contains no counterexample. I confirmed all its instances. It has one typo: it gives a total Nash cost of 4 for the n = 2 example instead of 3, but its ratio of 4/3 is correct, so the claim is unaffected.
+- **Source records:** all three are right. I read Petrosjan–Zaccour 2003, Sections 5.1, 5.2 and the conclusion, from the local copy. I also confirmed Başar–Zhu's feedback price of anarchy, N/√(2N−1) for a flow-control game (Table 1), in their PDF. The claim's own files cited that value only from an agent's summary.
+
+**Why INCREMENTAL**
+- The interior bound follows from the closed forms (6) and (10) in Petrosjan–Zaccour, which the rubric counts as a corollary.
+- The part where an emission bound binds is new; I found no source for it. But it comes from a standard step (in a game where the pollution stock enters linearly, the game reduces to a static one) followed by maximising a function of one variable.
+
+There are no required changes. The suggestions include tightening the sentence in `claim.md` describing "the worst game", which is not exact for n = 1. The Parilina–Sedakov–Zaccour 2017 paper stays listed as unverified, since only its abstract can be read. A human has to settle that one before the result can reach `accepted`.
+
+`python -m loopgt status` reports that `runs.json` has no entry for this round's research run. That is left to the pipeline, which records the run with this review.
+
+I changed only `results/price_of_anarchy/review.md` and `review_literature.md`. The modified `review_refutation.md` was already modified before this run, and I left it alone. Scratch files are in the run directory, and nothing is committed.

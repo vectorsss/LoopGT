@@ -1,0 +1,25 @@
+All nine calibration targets of `pollution_shapley@irrational_behavior_proof` are now proved, using only `propext`, `Classical.choice` and `Quot.sound`. The file builds cleanly with no `sorry`, no new axiom and no `native_decide`. None of the targets turned out to be false.
+
+**Audit** (`python -m loopgt audit pollution_shapley`): every target in the domain is `proved`, including these nine: `witness`, `costDirection`, `cooperativeStock`, `discounting`, `weakInequality`, `wholeFamily`, `nashNotShapley`, `theIDP` and `nashNotGuaranteed`. The `--only nashNotGuaranteed` run, after the last change:
+```
+"theorem": "...IrrationalBehaviorProof.Calibration.nashNotGuaranteed",
+"status": "proved",
+"axioms": ["propext", "Classical.choice", "Quot.sound"]
+```
+
+**What I changed.** I only edited `lean/LoopGT/Domains/PollutionShapley/Challenges/IrrationalBehaviorProof/Calibration/Proof.lean`. An earlier prover run had left that file, written against an older version of the statements. Its helper lemmas still worked, but all nine target proofs failed because the statements had since changed:
+- they now go through `ConditionAt` and `deviationCost`;
+- there is a fourth game, `game4`;
+- `nashNotGuaranteed` now also quantifies over the cooperative profile `eI`.
+
+I kept the helper lemmas and added two:
+- **`game1_condition`:** in `game1`, for every `t ≥ 0`, the condition holds with equality.
+- **`game2_condition`:** in `game2` at `t = 1`, the condition holds, the deviation cost is `1/2 + e^{-1}/8`, and the Nash cost-to-go at the start is `5/8`.
+
+The nine target proofs are rewritten on top of these. I also updated the file's docstring.
+
+**Checks.** The Lean lint (`ci/gate/lean_lint.py` findings) reports nothing for the file, and `freeze check` passes. Nothing is committed, as the task asked. The other modified and untracked files in `git status` were already there when the run started.
+
+**Records.**
+- The report is at `runs/20261205T112531Z-prover-claude-code-3c07/calibration_report.md`.
+- I recorded one decision in `notes/irrational_behavior_proof_calibration.md`: I added nothing to `domains/pollution_shapley/calibration.md`. That file only lists the Setup's own targets, and this task allowed changes only inside the calibration folder.

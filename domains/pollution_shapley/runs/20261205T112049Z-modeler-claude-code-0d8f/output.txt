@@ -1,0 +1,42 @@
+I've resolved all three required changes from the Setup Reviewer. Both challenge modules build, but `Calibration/Proof.lean` from the earlier Prover run no longer does (35 errors), because the targets it proves have changed. A Prover has to rewrite it before the audit can pass; following the Modeler rule, I left it untouched.
+
+**Required change 1: named parts of `stmt`.** In `IrrationalBehaviorProof.lean` I added three definitions and rebuilt `stmt` from them. It means exactly what it did before.
+- `gameClass : LoopGT.Condition family := fun _ => True` is the class of games that `stmt` passes to both `Witness` and `Holds`.
+- `deviationCost G eN eI i t` is the right side of the condition, `∫_0^t e^{-ρτ} idp + e^{-ρt} nashCost eN i (coopStock eI t) t`.
+- `ConditionAt G eN eI i t` is the integrability on `[0, t]` together with `deviationCost ≤ nashCost eN i S^0 0`.
+
+I didn't use the reviewer's suggested names `cond` and `Condition`, because both clash with existing names (Lean's built-in `cond` and the Core's `LoopGT.Condition`).
+
+**Required change 2: targets restated through those definitions.** Each target below now includes `ConditionAt` or `deviationCost`. Each docstring names the misread form that makes it false.
+
+| Target | What it now states |
+|---|---|
+| `Stmt_costDirection` | game2 at t=1: `ConditionAt` holds and the slack `nashCost − deviationCost` is `(1−e⁻¹)/8` |
+| `Stmt_cooperativeStock` | game2 at t=1: `ConditionAt` holds and `deviationCost = 1/2 + e⁻¹/8` |
+| `Stmt_discounting` | game1 at t=1: `ConditionAt` holds and `deviationCost` equals `nashCost` at the start |
+| `Stmt_weakInequality` | at t=0, `ConditionAt` holds in every game with equality; in game1 it holds with equality for every t ≥ 0 |
+| `Stmt_nashNotShapley` | game2 at t=1: `ConditionAt` holds, the slack equation, and the Shapley value at the start is below `deviationCost` |
+| `Stmt_theIDP` | game1 at t=1: `ConditionAt` holds with equality |
+| `Stmt_nashNotGuaranteed` | game2 at t=1: `ConditionAt` holds and the slack equation |
+
+The earlier conjuncts written in the Setup's terms (Nash-stock excess, the misplaced discounting, `perturbedIDP`, the guaranteed cost 7/8) stay alongside as evidence that each misread form fails.
+
+**Required change 3: `Stmt_wholeFamily`.** It now starts with `gameClass game1 ∧ gameClass game2 ∧ gameClass game3 ∧ gameClass game4`. So narrowing the class to `InteriorEmissions`, to n = 3 or n = 2, or to equal bounds makes it false.
+
+**Optional suggestions:**
+- **Taken:** game4 is now in `Stmt_witness`, as a valid game outside `InteriorEmissions`. The docstring and the JSON note for misreading 4 no longer credit the weak `≥` to the OCR of (26), which prints `>`. They now say it comes from the question, and that a strict form fails everywhere because the two sides are equal at t = 0.
+- **Not taken:** the optional `known` target on game2, to keep the Prover's work small, and the remark that the characteristic function is affine in the stock.
+
+**Checks run:**
+- `lake build` of the challenge and of its Calibration: both succeed.
+- `lake build LoopGT.Domains.PollutionShapley`: succeeds.
+- `freeze check`: OK.
+- `selftest pollution_shapley`: the checkers pass their fixtures.
+- `status`: reports no errors.
+
+I recorded these decisions in `notes/irrational_behavior_proof_modeler_round.md`. No human decision is needed.
+
+Files changed:
+- `lean/LoopGT/Domains/PollutionShapley/Challenges/IrrationalBehaviorProof.lean`
+- `lean/LoopGT/Domains/PollutionShapley/Challenges/IrrationalBehaviorProof/Calibration.lean`
+- `domains/pollution_shapley/challenges/irrational_behavior_proof.json`
