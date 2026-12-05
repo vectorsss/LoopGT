@@ -73,11 +73,33 @@ revoked one, one about other content, one that a later record replaced,
 and one that rests on the review of an earlier seal.
 
 A record whose content, material, imports or review file then change
-stops being in force by itself, and its files are free again. A judgment
-about a record reads the record of its review run as the repository
-publishes it, `<unit>/runs/<run id>/run.json`, never the runs of the
-machine (`loopgt/core/attestations.py`): the ledger, the index, the site,
-the levels and the gate decide alike on every machine.
+stops being in force by itself, and its files are free again. Outside the
+owner's own work the gate fails a change that does so without a `revoke`
+(`docs/ci.md`, "Protected files"). A judgment about a record reads the
+record of its review run as the repository publishes it,
+`<unit>/runs/<run id>/run.json`, never the runs of the machine
+(`loopgt/core/attestations.py`): the ledger, the index, the site, the
+levels and the gate decide alike on every machine.
+
+The review run that a seal or a record rests on is a run of its own: one
+that another run started inside it, whose record names a `parent_run`,
+backs nothing, so that an agent cannot review what it wrote. `seal`,
+`attest`, the check of a record and the gate refuse it alike.
+
+Two choices of `seal` differ from what one might expect, on purpose:
+
+*   A unit's content may import a unit that is still a draft. `seal`
+    records the draft's bytes like any others, and the seal is stale from
+    the start, so its results count as drafts until that unit is sealed or
+    frozen. The material of a record may not: a record is in force or not,
+    never stale, and nothing protects a draft's files, so their next edit
+    would withdraw the record with no `revoke`. `seal`, `attest` and the
+    launcher refuse such a calibration.
+*   With the build skipped (`--skip-build`), `seal` compares the content
+    and what it imports with what the review run saw, and not a
+    challenge's material: it records no calibration then, and the
+    challenge stays uncalibrated until `attest` records one, after a review
+    of its material.
 
 What differs from frozen files is not the protection but the *review
 level*: `human` for frozen specifications, `agent` for sealed ones. The
@@ -249,11 +271,14 @@ is what certifies them.
     environment: the check reads the built modules but does not replay
     their declarations in the kernel, so a module built with the kernel's
     check switched off, or code that runs during the build, could forge
-    them. In pull requests the Lean lint keeps such commands out, and
+    them. The Lean lint keeps such commands out of every Lean file that
+    agents write, under the strict rules, in every stage that a pipeline
+    committed and in every calibration; and out of every pull request,
     whatever reads a file while it elaborates, such as `include_str`, or
     imports a module in a form the seals do not read, which would make a
     statement rest on bytes that no seal pins (`docs/ci.md`, "Lean lint").
-    Comparator closes this gap (below).
+    The owner reviews the Lean files of the owner's own work. Comparator
+    closes this gap (below).
 
 ## CI
 
