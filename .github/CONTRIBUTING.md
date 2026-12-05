@@ -28,9 +28,11 @@ Besides a result (below) and a fix of the code, you can contribute:
     nothing else (`agents/prompts/join.md`). The owner checks the citation
     at its source before merging.
 *   **A challenge.** A pull request that drafts the challenge of one open
-    question, its statement in Lean, and adds nothing but its two files
+    question, its statement in Lean, and adds nothing but its files: its
+    JSON file and its Lean file, and, if you have one, its calibration,
+    `<question>/calibration.json`, `Calibration.lean` and their proofs
     (`docs/domain_packs.md`, "Challenges"). The owner's pipeline reviews it
-    against its sources and seals it.
+    against its sources, seals it and records its calibration.
 *   **A solution.** A pull request that proves what a sealed challenge
     asks: a better bound, or its conjecture settled. `new-solution` writes
     it, the gate and the audit check it, and nobody reviews it
@@ -133,6 +135,9 @@ agent, and the file of their role in `agents/roles/`.
     as the owner. `redeliver <branch>`
     rebases an agent branch that fell behind `main`, audits it and pushes
     it again.
+*   The commands that change `sealed.lock` by hand, `seal`, `unseal`,
+    `attest`, `revoke` and `migrate-seals`, are the owner's alone
+    (`AGENTS.md`, rule 1).
 *   An agent pull request leaves `results/README.md`, the generated index
     of the results, alone: `seal-claim` regenerates it after the merge.
 
@@ -142,7 +147,9 @@ A path is protected if it is one of `.github/`, `AGENTS.md`,
 `agents/roles/`, `ci/`, `FROZEN`, `frozen.lock`, `sealed.lock`,
 `lakefile.toml`, `lean-toolchain`, `lake-manifest.json` and
 `loopgt/__init__.py`, if an entry of `FROZEN` covers it, or if
-`sealed.lock` records it.
+`sealed.lock` protects it: a file of a seal, the review that a seal names,
+or a file of a record of evidence in force, such as the calibration of a
+sealed challenge.
 
 *   **Under the strict rules** a pull request may not change one at all. If
     such a change seems necessary, an agent writes it to
@@ -154,8 +161,11 @@ A path is protected if it is one of `.github/`, `AGENTS.md`,
     lock`), which the owner reviews with the change. A new entry of
     `FROZEN` also needs `.github/CODEOWNERS` regenerated
     (`docs/ci.md`).
-*   **Sealed files** do not change: `freeze check` fails on a changed one,
-    and seals are append-only. Open an issue instead.
+*   **What `sealed.lock` protects** does not change: `freeze check` fails
+    on a changed file, and seals and records are append-only. Only the
+    owner unseals or revokes, and a change of a unit that others import
+    leaves their seals stale, which the same change must resolve
+    (`docs/review_modes.md`, "Stale seals"). Open an issue instead.
 
 ## What CI checks
 

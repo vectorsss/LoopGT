@@ -42,7 +42,9 @@ A *unit* is what gets reviewed and protected as a whole.
     `lean/LoopGT/Domains/<Domain>/Challenges/<Question>.lean`
     (`docs/domain_packs.md`, "Challenges"). A question's review level is
     the level of its challenge, and `draft` while it has none; the site and
-    the index of the questions show it.
+    the index of the questions show it. Its calibration is not part of the
+    unit: it is evidence about the unit, recorded beside its seal
+    (`docs/domain_packs.md`, "Calibration of a challenge").
 
 Every unit is at one level:
 
@@ -63,16 +65,59 @@ and the site show as well, and when that is below the claim's own level it
 names what lowers it.
 
 The level is computed from `FROZEN`, `frozen.lock` and `sealed.lock`, never
-from anything an agent writes inside the unit. A unit to which a file is
-added after sealing drops back to `draft`.
+from anything an agent writes inside the unit, and it compares digests: a
+unit is `agent` if its seal records exactly the digests of its files now,
+and `human` if every one of its files is listed in `FROZEN` and locked with
+its digest now, and so is every file that its Lean files import. A unit
+whose file changes, or that gains a file, after sealing drops back to
+`draft`.
+
+### Stale seals
+
+A seal records, under `imports`, the digest of every file of another unit
+that the unit rests on: the files of the library that its Lean files
+import, at any depth, except the Core and Mathlib, and a few files besides
+Lean, such as the challenge's JSON file of a solution. A sealed unit is
+*stale* when what it rests on is no longer what its seal recorded:
+
+*   a file it imports changed or is gone, or its Lean files reach a file
+    that the seal does not record;
+*   a unit it imports is no longer sealed or frozen;
+*   for a solution, a calibration record that it relied on (`relies_on`)
+    no longer counts.
+
+A stale unit keeps its level, but counts as `draft` for every result that
+rests on it, and a stale challenge is not calibrated. The ledger refuses
+`verified`, `approved` and `accepted` for a stale specification and says
+which file changed; the index, `python -m loopgt levels` and the site show
+the word `stale` with the reason beside the level, and `status` lists the
+stale results. Recording evidence never makes anything stale: only a
+change of the content of a unit that others import does, or a `revoke`.
+
+A change of content is therefore the owner's, and is made in one change
+that leaves no checked result stale. The stage or the pull request that
+unseals and reseals a unit, or freezes a new version of it, must pass the
+ledger on its own tree. In that change, for each seal that becomes stale,
+do one of:
+
+*   set the status of its result to `candidate`, and regenerate the index
+    with `python -m loopgt status --write`;
+*   review it again and seal it again on the new content.
+
+`unseal` and `revoke` print the seals they leave stale and these two
+choices. A unit sealed again with exactly the files it had leaves nothing
+stale. To change a unit that is on `main`, open your own pull request from
+`main`; `redeliver` refuses a rebase after which a sealed claim is stale.
 
 ## What the level changes
 
 *   The audit reports each target's level and warns about drafts: a draft
     statement can still be changed to fit a proof.
-*   The ledger shows the level in the `Spec review` column.
+*   The ledger shows the level in the `Spec review` column, and why a
+    specification is stale where it is.
 *   The ledger refuses `verified`, `approved` and `accepted` for a `draft`
-    specification, and for a result without a sealed or frozen claim unit.
+    or stale specification, and for a result without a sealed or frozen
+    claim unit.
 *   The ledger refuses `accepted` below `human`. A result whose Setup no
     human has compared with the source is never presented as final.
 
@@ -152,24 +197,63 @@ python -m loopgt seal <domain> --review-run <run id>
 
 `seal` contains no LLM. It refuses unless:
 
-1.  the unit is a draft and all its files exist;
+1.  the unit has no seal, is a draft and all its files exist: a sealed
+    unit is sealed again only after `unseal`;
 2.  for a Setup, the manifest has a `nonempty` target (the assumptions are
     satisfiable, so theorems are not vacuous) and a `calibration` target (a
     known result is reproduced), and the checkers accept their valid
     fixtures and reject their forged ones; for a claim or a challenge, the
     domain's Setup is sealed or frozen, and a challenge's JSON file has its
-    form, with a calibration of every kind it needs
-    (`docs/domain_packs.md`, "Calibration of a challenge");
-3.  a completed run of the reviewing role recorded the hashes of the unit's
-    files when it started, and the files still have those hashes, so the
-    reviewer saw exactly the bytes being sealed;
+    form, in the current layout (`docs/domain_packs.md`, "Calibration of a
+    challenge");
+3.  a completed run of the reviewing role recorded, when it started, the
+    digests of the unit's files and of every file they import, and, when
+    it ended, the digest of its review file, and all of them still hold,
+    so the reviewer saw exactly the bytes being sealed and what they rest
+    on. A run made before runs recorded these cannot seal: review again;
 4.  the review file ends with `VERDICT: APPROVE`;
 5.  the domain's Lean module builds, and so do a challenge's module and its
     calibration's;
-6.  for a challenge, the audit proves every target of its calibration from
-    the three standard axioms alone. The seal records each theorem with its
-    axioms. Sealed with the build skipped, a challenge has no such record
-    and is not calibrated.
+6.  for a challenge, its calibration lacks no kind, the review run saw its
+    material and what the material imports, and the audit proves every
+    target from the three standard axioms alone.
+
+The seal records the digests of the unit's files, the files they import,
+and its review. For a challenge, the same write appends the record of its
+calibration, of origin `seal`, with each theorem and its axioms, unless a
+record already counts for exactly this content: both are written, or
+nothing is. A record of origin `seal` counts for the seal that made it, with
+its review run; sealed again after `unseal`, a challenge keeps a calibration
+that was attested, and records again one that its earlier seal recorded.
+Sealed with the build skipped, a challenge has no record and is not
+calibrated.
+
+### What `attest` requires
+
+`attest` records the calibration of a sealed challenge after its seal,
+without changing the seal (`docs/domain_packs.md`, "Calibration of a
+challenge"). It contains no LLM, and only the owner runs it by hand,
+`python -m loopgt attest <domain>@<question> --review <run id>`;
+`auto-challenge` runs it from its own process (below, "Challenge"). It
+refuses unless:
+
+1.  the challenge is sealed, at level `agent`, not stale, in the current
+    layout with a seal that records its imports (below, "Migrating the
+    seals"), and has no calibration record in force. A frozen challenge is
+    calibrated before it is frozen;
+2.  a completed Setup Reviewer run with the review kind `calibration`
+    recorded the digests of the challenge's files, of its material and of
+    what both import, and of its review file,
+    `<question>/calibration_review_agent.md`, which ends with
+    `VERDICT: APPROVE`; all of them still hold;
+3.  the calibration lacks no kind, its module builds, and the audit proves
+    every target from the three standard axioms alone, with no build
+    skipped;
+4.  no other record rests on the same review run.
+
+It appends a record of origin `attest`. `revoke <key> --reason <text>`
+withdraws one, by a record of its own: the challenge is then not
+calibrated, and the solutions that relied on it are stale.
 
 Sealing fixes the *statements* of the `nonempty` and `calibration` targets.
 Their *proofs* come afterwards, from Provers, and the audit checks them.
@@ -214,7 +298,9 @@ python -m loopgt auto-challenge <domain> <question> --deliver pr
 
 works like `auto-setup`, on the unit `<domain>@<question>`, and continues a
 draft that exists, for example one that an outside pull request added
-(`agents/prompts/join.md`). First a **Setup Reviewer** run lists the likely
+(`agents/prompts/join.md`). On a sealed challenge that has no calibration in
+force it records one instead (below, "Attesting a calibration"). First a
+**Setup Reviewer** run lists the likely
 misreadings of the question, from the question and its sources, without the
 challenge's files (`agents/prompts/misreadings.md`). Then, round by round:
 
@@ -224,8 +310,8 @@ challenge's files (`agents/prompts/misreadings.md`). Then, round by round:
     check. It takes each baseline from the literature and cites it with a
     link, never from the question's bounds in `frontier.md`: otherwise the
     question and the bound to beat would come from the same hand.
-2.  The challenge's JSON file must have its form, with a calibration of
-    every kind it needs.
+2.  The challenge's JSON file and its `<question>/calibration.json` must
+    have their form, with a calibration of every kind it needs.
 3.  The audit checks the calibration. A **Prover** proves the targets that
     are not proved, without changing a statement; one that stays open goes
     back to the Modeler with the Prover's report.
@@ -239,8 +325,50 @@ challenge's files (`agents/prompts/misreadings.md`). Then, round by round:
 With `--deliver commit` or more, a sealed challenge becomes two commits on
 a `seal/` branch: the draft, with the domain's record of runs, then the
 seal, with the index of the results, `results/README.md`, if the seal
-raises the level of a result whose statement imports the challenge. A human raises a challenge to `human` by reviewing its files,
-its calibration's statements included, and freezing them.
+raises the level of a result whose statement imports the challenge.
+
+#### Attesting a calibration
+
+On a challenge that is sealed, not frozen, not stale and in the current
+layout, but has no calibration in force, `auto-challenge` records one
+without unsealing it. Its content is fixed: the units that import it keep
+their level throughout.
+
+1.  The misreadings are listed in a work tree that holds neither the
+    challenge's files nor its material, and whose own `sealed.lock` drops
+    the challenge and its records.
+2.  The **Modeler** writes the material alone, `<question>/calibration.json`
+    and `Calibration.lean`. After every role the pipeline checks the
+    content's digests: a run that changed the content is void.
+3.  After the first check of the material, each target is registered: its
+    name, kind, side, note and Lean statement.
+4.  A **Prover** reports on each target, `TARGET <theorem>: proved`,
+    `refuted` or `open`. A target counts as refuted only with a proof of its
+    negation, `<theorem>_refuted` in `Calibration/`, that the audit proves.
+    After the Prover the pipeline puts back the content and the material.
+5.  The **Setup Reviewer** reviews the calibration with the content fixed,
+    in `<question>/calibration_review_agent.md`, a run of the review kind
+    `calibration`; the review of the content stays as it was sealed. A
+    target that differs from its registered version is shown with both
+    statements.
+6.  `attest` records it (above, "What `attest` requires"). With
+    `--deliver commit` or more, two commits on a `seal/` branch: the
+    material, the proofs and the record of runs, then the review,
+    `sealed.lock` and the index.
+
+The pipeline stops for a person, and does not go round again, when a target
+is refuted, dropped or renamed, or replaced a second time (a target may be
+replaced once, by a smaller instance of the same name and kind, after the
+Prover found it open), when a misreading cannot be told apart with the
+definitions as they are, when the review says `REJECT`, and when a required
+change is of the kind `statement`, a `wording` change names a sealed file,
+or a change has no kind. Only changes of the kind `calibration` go back to
+the Modeler. What stops it may mean that the challenge itself is wrong:
+then the owner decides whether to unseal it (above, "Stale seals").
+
+A human raises a challenge to `human` by reviewing its files and its
+calibration and freezing its two files. A challenge is calibrated before it
+is frozen; freezing it does not take its record out of force.
 
 ### Solutions
 
@@ -263,11 +391,13 @@ which, for every solution that is still a draft and `candidate`:
 1.  checks HEAD out into a fresh work tree that shares only the built Lean
     packages, and runs Lean there with no credentials in its environment;
 2.  seals the claim without a review run (`seal.seal_derived`): its files
-    are what `new-solution` writes, its challenge is sealed or frozen and
-    calibrated, the audit still proves the challenge's calibration, and the
-    audit proves the solution's theorem from the three standard axioms
-    alone, or, for a solution that gives a certificate, the checker of the
-    side's type accepts it;
+    are what `new-solution` writes, its challenge is sealed or frozen, not
+    stale and calibrated by a record in force, the audit still proves the
+    challenge's calibration, and the audit proves the solution's theorem
+    from the three standard axioms alone, or, for a solution that gives a
+    certificate, the checker of the side's type accepts it. The seal
+    records what the solution imports, and under `relies_on` the
+    calibration records it relied on;
 3.  sets it `verified` and regenerates `results/README.md`.
 
 A solution that fails stays a draft, and the outcome says why.
@@ -299,11 +429,12 @@ stall report shows why, without an LLM: a table with one row per review
 round and one column per kind of required change, and whether any
 required change recurred. Both reviewer roles number their required
 changes and tag each with its kind: `setup`, `statement`, `checker`,
-`fixture`, `wording` or `proof`. An item without a tag counts as
-`untagged`. Two items of the same kind from different rounds count as the
-same change when their titles share most of their words; the report lists
-each recurrence with its titles, for a human to judge
-(`loopgt/pipelines/stall.py`).
+`fixture`, `wording` or `proof`, and, in the review of a calibration,
+`calibration`, a change of the calibration's material alone. An item
+without a tag counts as `untagged`. Two items of the same kind from
+different rounds count as the same change when their titles share most of
+their words; the report lists each recurrence with its titles, for a human
+to judge (`loopgt/pipelines/stall.py`).
 
 A report in which one kind fills every round, while no item recurs, means
 that each review found something new of that kind: the rule for that kind
@@ -416,8 +547,9 @@ python -m loopgt seal-claim <claim> --deliver pr
     a new review round;
 3.  audits the claim's theorem against the now sealed statement and
     verifies its certificates;
-4.  only if they hold, sets the status by the grade: `approved` for
-    `SUBSTANTIVE`, `verified` for `INCREMENTAL` or `KNOWN`;
+4.  only if they hold and the claim is not stale, sets the status by the
+    grade: `approved` for `SUBSTANTIVE`, `verified` for `INCREMENTAL` or
+    `KNOWN`;
 5.  regenerates the index of the results, `results/README.md`, which agent
     pull requests leave alone (`docs/ci.md`);
 6.  with `--deliver commit` or more, commits `sealed.lock`, `result.json`
@@ -516,12 +648,40 @@ continued like any interrupted round, without `--revise`.
 
 ### Who runs `seal`
 
-Not the agent that is being judged. An agent started with `run` that seals
-or unseals anything changes `sealed.lock`, and the launcher voids that run.
-`seal` is run between runs: by `auto-setup` or `seal-claim`, by a script,
-or by a person
-typing one command. That person is not reviewing anything; the conditions
-above do the deciding.
+Not the agent that is being judged. An agent started with `run` that seals,
+unseals, attests or revokes anything changes `sealed.lock`, and the
+launcher voids that run; the Claude Code hook blocks the commands up front.
+`seal` and `attest` are run between runs: by `auto-setup`,
+`auto-challenge` or `seal-claim`, by a script, or by a person typing one
+command. That person is not reviewing anything; the conditions above do
+the deciding. `unseal`, `revoke` and `migrate-seals` are the owner's alone.
+
+### Migrating the seals
+
+Seals made before the records of evidence existed record no imports, and a
+challenge of that time lists its calibration in its JSON file and the audit
+of it in its seal. `python -m loopgt migrate-seals`, which the owner runs
+once, moves them to the current form, schema 2 of `sealed.lock`:
+
+*   every such challenge, sealed or a draft, gets its
+    `<question>/calibration.json` with its targets as they were, and its JSON
+    file is written again without them; the seal of a sealed one keeps its
+    content but `Calibration.lean`, and a record of origin `migrate` takes
+    over the audit, with the review that the seal named;
+*   every seal gets its `imports`, and every seal of a solution its
+    `relies_on`; `sealed_at`, `review` and `derived` never change, so the
+    site keeps every seal's day and commit;
+*   it compares, for every seal, the files it imports with the commit that
+    its review run started from, and refuses if one differs, unless the
+    unit is named with `--accept <unit>`. What cannot be compared is listed.
+
+`--check` computes and reports, and changes nothing; run it first, and put
+its report in the description of the pull request. Run again, the command
+changes nothing. Then `python -m loopgt status --write`, and commit
+`sealed.lock`, the challenges' files and the index together. CI accepts the
+change of a seal that records no imports only if it is exactly the
+migration of its base (`docs/ci.md`, "Result review"). The command, and the
+legacy layout, go once every seal is migrated.
 
 ## From `agent` to `human`
 
@@ -535,6 +695,9 @@ When an `agent`-level result looks worth keeping:
 3.  If something must change: `python -m loopgt unseal <unit>`,
     correct the files, then freeze them. Every proof that relied on the old
     files must be audited again, and some will fail. That is the point.
+    `unseal` names the seals that import the unit's files: in the same
+    change, lower or seal again each one that the correction leaves stale
+    (above, "Stale seals").
 
 ## What autonomous mode does not give you
 

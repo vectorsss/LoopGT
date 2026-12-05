@@ -23,6 +23,10 @@ domains/<name>/
   claims/<claim>.json  one research statement per file: theorem, statement
   challenges/<question>.json
                        one open question stated in Lean, per file
+  challenges/<question>/calibration.json
+                       the targets of its calibration (below)
+  challenges/<question>/calibration_review_agent.md
+                       the review of a calibration recorded after the seal
   checkers.py          only if asked: certificate checkers (CHECKERS dict)
   fixtures/valid/      with checkers: certificates they must accept
   fixtures/forged/     with checkers: certificates they must reject
@@ -35,6 +39,10 @@ lean/LoopGT/Domains/<Name>/Claims/<Claim>.lean  definitions of one claim
 lean/LoopGT/Domains/<Name>/Claims/<Claim>/      its proof and lemmas
 lean/LoopGT/Domains/<Name>/Challenges/<Question>.lean
                                            definitions of one challenge
+lean/LoopGT/Domains/<Name>/Challenges/<Question>/Calibration.lean
+                                           statements of its calibration
+lean/LoopGT/Domains/<Name>/Challenges/<Question>/Calibration/
+                                           their proofs
 ```
 
 `<name>` is `snake_case` and `<Name>` is its `UpperCamelCase` form.
@@ -144,19 +152,21 @@ of its own, `<name>@<question>`, reviewed and sealed after the Setup
 ```
 domains/<name>/challenges/<question>.json
 lean/LoopGT/Domains/<Name>/Challenges/<Question>.lean
+domains/<name>/challenges/<question>/calibration.json
 lean/LoopGT/Domains/<Name>/Challenges/<Question>/Calibration.lean
 lean/LoopGT/Domains/<Name>/Challenges/<Question>/Calibration/Proof.lean
 ```
 
-The last two are its calibration (below, "Calibration of a challenge"): the
-statements belong to the unit and are sealed with it; the proofs are audited
-and not sealed.
+The first two are its content: what a solution proves and what other units
+import, which the seal locks. The others are its calibration (below,
+"Calibration of a challenge"): evidence about that content, recorded beside
+the seal, not part of it; the proofs are audited and never sealed.
 
 `<question>` is the question's id in `questions.json`, and `<Question>` its
 `UpperCamelCase` form. `python -m loopgt new-challenge <name> <question>`
-writes the first three, for an open question, with `--kind conjecture` for a
-conjecture and `--type Int` or `--type Nat` for a bound whose values are not
-rational.
+writes the first four, for an open question, with an empty list of targets,
+with `--kind conjecture` for a conjecture and `--type Int` or `--type Nat`
+for a bound whose values are not rational.
 
 The JSON file says what the challenge asks:
 
@@ -234,22 +244,32 @@ say what its question says would turn a wrong statement into a `verified`
 result: an allocation that may leave goods unallocated, a period that need
 not be the least one, `Set.ncard` of an infinite set, which is `0`. The
 calibration tests the definitions with theorems that Lean proves, before
-the challenge is sealed, as a Setup's calibration tests the Setup.
+anyone solves the challenge, as a Setup's calibration tests the Setup.
 
-The JSON file lists them under `calibration`:
+`<question>/calibration.json` lists them:
 
 ```json
-"calibration": [
-  {"theorem": "LoopGT.<Name>.Challenges.<Question>.Calibration.upperFloor",
-   "statement": "LoopGT.<Name>.Challenges.<Question>.Calibration.Stmt_upperFloor",
-   "kind": "floor", "side": "upper",
-   "source": "<authors>, <title>, <year>, Example <n>, https://doi.org/<doi>"},
-  {"theorem": "...Calibration.notPartial",
-   "statement": "...Calibration.Stmt_notPartial",
-   "kind": "distinguish",
-   "note": "an allocation that leaves a good unallocated"}
-]
+{
+  "challenge": "<name>@<question>",
+  "targets": [
+    {"theorem": "LoopGT.<Name>.Challenges.<Question>.Calibration.upperFloor",
+     "statement": "LoopGT.<Name>.Challenges.<Question>.Calibration.Stmt_upperFloor",
+     "kind": "floor", "side": "upper",
+     "source": "<authors>, <title>, <year>, Example <n>, https://doi.org/<doi>"},
+    {"theorem": "...Calibration.notPartial",
+     "statement": "...Calibration.Stmt_notPartial",
+     "kind": "distinguish",
+     "note": "an allocation that leaves a good unallocated"}
+  ]
+}
 ```
+
+A challenge drafted before this file existed listed its targets in its JSON
+file, under `calibration`. The core still reads that list, and refuses a
+challenge that has both; the one migration of the seals,
+`python -m loopgt migrate-seals`, which only the owner runs, moves every
+such list into `calibration.json` (`docs/review_modes.md`, "Migrating the
+seals").
 
 Each statement is a `Prop` definition in `Calibration.lean`, in the
 namespace `LoopGT.<Name>.Challenges.<Question>.Calibration`, from the
@@ -276,15 +296,47 @@ the fact about its own instance, if need be through a definition that the
 challenge's Lean file names and `stmt` uses. Targets about what `stmt`
 implies, and about its negation, are fine.
 
-`seal` refuses a challenge without the kinds it needs, and audits every
-target of its calibration before it seals: the seal records each theorem
-with its axioms (`docs/review_modes.md`, "What `seal` requires"). A
-challenge sealed before calibrations existed keeps its files and its
-level, but is not calibrated: no Solver of the owner's pipelines starts on
-it, and no solution of it is sealed, until it is sealed again with a
-calibration. The audit checks the calibration's theorems with the other
-targets of the domain, each statement in the module that seals it
-(`docs/verification.md`).
+A calibration is recorded in the section `attestations` of `sealed.lock`,
+beside the seal, as a record of kind `calibration`
+(`loopgt/core/attestations.py`). The record names, by their digests, the
+content it is about, the files of other units that the material imports
+and the two files of the material, and it names the review that approved
+it and the theorems that the audit proved, each from the three standard
+axioms alone. Records are only appended; nothing is removed.
+
+*   **At the seal.** `seal` of a new challenge takes one review of its
+    content and its calibration together, refuses a calibration without
+    the kinds it needs, audits every target, and writes the seal and a
+    record of origin `seal` in one write (`docs/review_modes.md`, "What
+    `seal` requires"). Sealed with the build skipped, it has no record.
+*   **After the seal.** A sealed challenge without a calibration in force
+    gets one without being unsealed: `auto-challenge` drafts its material
+    with the content fixed, a Setup Reviewer reviews the calibration alone
+    in `<question>/calibration_review_agent.md`, and `attest` checks the
+    review, the build and the audit and appends a record of origin
+    `attest` (`docs/review_modes.md`, "Attesting a calibration"). The seal
+    does not change, so the units that import the challenge keep their
+    level.
+*   **In force.** A record counts while its challenge is sealed or frozen
+    with exactly the content it names, the files it imports are as it
+    recorded them, and no `revoke` record withdraws it. Its files are then
+    protected like sealed ones (`docs/verification.md`). A challenge is
+    *calibrated* when it is sealed or frozen, not stale, and exactly one
+    record of its calibration is in force and passes the checks of
+    `attestations.problems`; with none, or two, it is not. A change of its
+    content takes its record out of force by itself.
+*   **Withdrawn.** `python -m loopgt revoke <key> --reason <text>`, which
+    only the owner runs, appends a `revoke` record. The challenge is then
+    not calibrated, and every solution that relied on the record is stale
+    (`docs/review_modes.md`, "Stale seals"). A new calibration needs a new
+    review: one review backs one record.
+
+No Solver of the owner's pipelines starts on a challenge that is not
+calibrated, and no solution of it is sealed. The audit checks the
+calibration's theorems with the other targets of the domain, each against
+its statement in `Calibration.lean` (`docs/verification.md`), and CI
+requires every theorem of a record that a pull request appends to be
+proved (`docs/ci.md`).
 
 ## Solutions
 
@@ -333,7 +385,10 @@ results/<claim>/summary.md
     is part of the claim's unit.
 *   After its merge, `seal-solutions` seals it and sets it `verified`. The
     site and the index of the questions then list it in the challenge's
-    history of bounds, after the baselines.
+    history of bounds, after the baselines. Its seal names the calibration
+    records it relied on, under `relies_on`: if one of them stops counting,
+    or the challenge's content changes, the solution is stale
+    (`docs/review_modes.md`, "Stale seals").
 
 ## Reductions
 
@@ -352,9 +407,10 @@ writes the claim `<question>_lower_17_over_12_assuming_<hypothesis>`, whose
 JSON file names `assuming` and whose statement imports both challenges.
 
 *   If `<hypothesis>` has no challenge yet, `new-solution` first writes a
-    draft conjecture challenge for it, as `new-challenge --kind conjecture`
-    would: the solver states the conjecture there, `stmt` and its
-    docstrings, and submits the two files in the reduction's pull request.
+    draft conjecture challenge for it, its JSON file and its Lean file as
+    `new-challenge --kind conjecture` would, without a calibration: the
+    solver states the conjecture there, `stmt` and its docstrings, and
+    submits the two files in the reduction's pull request.
     Its question is new: one that a register already has gets its
     challenge in a pull request of its own first (above, "Challenges").
     An existing hypothesis is used as it is, sealed or not.
@@ -437,14 +493,21 @@ A Setup that is already sealed cannot gain a checker without a human:
     the Setup drops back to `draft`, and with it every result on it;
     `auto-research` refuses to start. Editing an existing sealed
     `checkers.py` voids every run (`freeze check` reports it as modified).
-*   Sealing the Setup again does not help: `seal` would replace the unit's
-    entry in `sealed.lock`, and seals are append-only, so
-    `freeze check --ref origin/main` and CI refuse it.
-*   What works today is the gated path (`docs/review_modes.md`, "From
-    `agent` to `human`"): a human reviews the Setup with its new checker
-    and fixtures, lists the unit's files in `FROZEN` and locks them. The
-    sealed files do not change, so the proofs stay valid, and the Setup's
-    level becomes `human`.
+*   Sealing the Setup again takes the owner: `seal` refuses a unit that
+    has a seal, and only the owner runs `unseal`. In the owner's own pull
+    request, `unseal`, the new checker and fixtures, a new review of the
+    Setup and `seal` can go together, and the gate checks the changed seal
+    as it checks a new one (`docs/ci.md`, "Result review"). The units that
+    rest on the Setup pin only the files they import: they stay fresh if
+    `Setup.lean` and `Statements.lean` did not change, and one that rests
+    on a changed file, such as `checkers.py` for a side that takes a
+    certificate, is stale until it is lowered or sealed again in the same
+    change (`docs/review_modes.md`, "Stale seals").
+*   Or the gated path (`docs/review_modes.md`, "From `agent` to `human`"):
+    a human reviews the Setup with its new checker and fixtures, lists the
+    unit's files in `FROZEN` and locks them. The sealed files do not
+    change, so the proofs stay valid, and the Setup's level becomes
+    `human`.
 
 An autonomous way to add a checker to a sealed Setup is not built yet. Do
 not add a checker to a sealed pack from an agent run; record the need in

@@ -20,23 +20,49 @@ review rubric, the curated examples and every reviewed specification.
     own memory while an agent runs, makes the files read-only, and voids the run
     if any of them changed (`docs/agents.md`). This works for every agent.
 *   In Claude Code, the optional hook `.claude/hooks/guard_frozen.py`
-    blocks writes up front; in a maintainer session (`AGENTS.md`,
-    rule 1) it lets the frozen files and `freeze lock` through, never the
-    sealed files or `unseal`. Nothing depends on it.
+    blocks writes up front, and the owner's commands on seals: `seal`,
+    `unseal`, `attest`, `revoke` and `migrate-seals`. In a maintainer
+    session (`AGENTS.md`, rule 1) it lets the frozen files and
+    `freeze lock` through, never what `sealed.lock` protects or those
+    commands. It copies the core's rule of what `sealed.lock` protects, and
+    a test keeps the copy equal to it; if `sealed.lock` does not parse, it
+    protects what the committed version protects. Nothing depends on it.
 
 ## Sealed files
 
 `sealed.lock` is the machine-written counterpart of `frozen.lock`. A
 specification can be made immutable without a human, after an agent review
 and a set of non-LLM checks (`python -m loopgt seal`,
-`docs/review_modes.md`). Sealed files are protected exactly like frozen
-ones: `freeze check` verifies their hashes, every run treats them as
-read-only and is voided if they change, and `freeze check --ref` accepts
-new seals but no change to a seal that exists at the trusted revision.
+`docs/review_modes.md`). The file has two sections: `units`, one seal per
+unit, which records the digests of the unit's files, of the files of other
+units that it imports, and of its review; and `attestations`, records of
+evidence about one version of a unit's content, such as the calibration of
+a challenge, which are only appended (`loopgt/core/freeze.py`,
+`loopgt/core/attestations.py`). It is read strictly: a section it does not
+know, or a seal without files and digests, makes it unreadable, never
+empty.
 
-What differs is not the protection but the *review level*: `human` for
-frozen specifications, `agent` for sealed ones. The audit and the ledger
-report it, and the ledger caps the status of `agent`-level results.
+Three kinds of files are protected exactly like frozen ones:
+
+*   the files of every seal;
+*   the review file that each seal names, as it was when the unit was
+    sealed;
+*   the files of every record in force: one whose unit is sealed or frozen
+    with exactly the content it names, whose imports are as it recorded
+    them, and which no `revoke` record withdraws. That is decided from the
+    recorded digests alone.
+
+`freeze check` verifies their digests, every run treats them as read-only
+and is voided if they change, and `freeze check --ref` accepts new seals and
+new records, but no change to a seal or a record that exists at the trusted
+revision, and no lower schema. A record about content that then changes
+stops being in force by itself, and its files are free again.
+
+What differs from frozen files is not the protection but the *review
+level*: `human` for frozen specifications, `agent` for sealed ones. The
+audit and the ledger report it, and the ledger caps the status of
+`agent`-level results. A seal whose imports changed is *stale*
+(`docs/review_modes.md`, "Stale seals"): its results count as drafts.
 
 ## Lean audit (L1, L3)
 
@@ -144,12 +170,12 @@ report it, and the ledger caps the status of `agent`-level results.
     name.
 *   It audits each challenge's calibration (`docs/domain_packs.md`,
     "Calibration of a challenge") like the Setup's targets, under the unit
-    `<domain>@<question>`: each theorem in the challenge's
-    `Calibration/Proof.lean`, which it builds, against its statement in the
-    sealed `Calibration.lean`. `seal` requires them `proved` from the
-    standard axioms alone before it seals a challenge, and records them;
-    `seal-solutions` audits them again before it seals a solution of that
-    challenge.
+    `<domain>@<question>`: each target that `<question>/calibration.json`
+    lists, its theorem in the challenge's `Calibration/`, which it builds,
+    against its statement in `Calibration.lean`. `seal` and `attest`
+    require them `proved` from the standard axioms alone before they record
+    the calibration; `seal-solutions` audits them again before it seals a
+    solution of that challenge.
 
 Statuses: `proved`, `sorry`, `forbidden_axioms`, `statement_mismatch`,
 `vacuous`, `build_failed`.
@@ -180,8 +206,11 @@ which is the theorem that the result's claim names wherever the record
 names one, a certificate for L4, a Reviewer `APPROVE` and a sealed or
 frozen claim before `verified` (or, for a solution of a challenge, a seal
 without a review at L1, `seal.seal_derived`), the grade `SUBSTANTIVE`
-before `approved`, and a human sign-off before `accepted`. `status --write` regenerates the index of the models and
-the results, `results/README.md`, from the domain packs and the records
+before `approved`, a human sign-off before `accepted`, and for each of
+these a specification that is not stale. `status` also lists the stale
+results with the reason. `status --write` regenerates the index of the
+models and the results, `results/README.md`, from the domain packs and the
+records
 (`docs/ci.md`, "Results index"). It runs no Lean: the index counts the
 calibration targets that `calibration.md` records as proved, and the audit
 is what certifies them.

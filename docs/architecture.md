@@ -9,7 +9,7 @@ kinds of things:
 | Kind | Owner | Examples |
 |---|---|---|
 | Specification and judgement | human, frozen | Setup, statements, checkers, rubric, examples |
-| Verification | machine, no LLM | freeze check, Lean audit, certificate check, ledger rules |
+| Verification | machine, no LLM | freeze check, seals and their records of evidence, Lean audit, certificate check, ledger rules |
 | Search | agents | model drafts, conjectures, proofs, certificates, reviews |
 
 Agents work only in the third row. Their output counts only after it passes
@@ -64,6 +64,16 @@ oracle model and is added when a domain needs it.
     a human or sealed automatically, and the audit is re-run against it.
     Only a human sets the ledger status to `accepted`, and only for a
     human-reviewed specification.
+
+A seal locks a unit's content and pins the files of other units that it
+imports, so a statement cannot come to mean something else under its
+review: if a Setup or a challenge that it rests on changes, the seal is
+stale and its results count as drafts until a person lowers them or has
+them reviewed and sealed again. Evidence about a content, such as the
+calibration of a challenge, is recorded beside its seal and never changes
+it, so adding evidence leaves every level as it was
+(`docs/review_modes.md`, "Stale seals"; `docs/domain_packs.md`,
+"Calibration of a challenge").
 
 ## Why domain packs
 

@@ -38,19 +38,24 @@ See `docs/agents.md` for backends, models and endpoints.
 
 ## Hard rules
 
-1.  Frozen files (listed in `FROZEN`) and sealed files (recorded in
-    `sealed.lock`) are read-only. Do not edit them, do not change their
-    permissions, and never run `freeze lock`, `seal` or `unseal`. If one of
-    them looks wrong, write the issue to `notes/frozen_issues.md` and stop.
-    Every run and every audit checks these files, and a change voids the
-    run.
+1.  Frozen files (listed in `FROZEN`) and the files that `sealed.lock`
+    protects are read-only: the sealed files, the review file that each
+    seal names, and the files of every record of evidence in force, such
+    as the attested calibration of a challenge (`docs/verification.md`).
+    Do not edit them, do not change their permissions, and never run
+    `freeze lock`, `seal`, `unseal`, `attest`, `revoke` or `migrate-seals`:
+    they are the owner's, and the pipelines seal and attest by themselves.
+    If one of these files looks wrong, write the issue to
+    `notes/frozen_issues.md` and stop. Every run and every audit checks
+    them, and a change voids the run.
     One exception, the maintainer session: when the owner asks for a
     change to frozen files in a session the owner started with
     `LOOPGT_MAINTAINER=1`, never in an agent run, the agent may edit the
     files `FROZEN` lists and `FROZEN` itself, and run `freeze lock`, on a
-    branch for a pull request that the owner reviews. Sealed files,
-    `sealed.lock`, `seal` and `unseal` stay out of bounds, and a Setup or
-    claim goes into `FROZEN` only when the owner says its review is done.
+    branch for a pull request that the owner reviews. What `sealed.lock`
+    protects, `sealed.lock` itself and the commands on seals stay out of
+    bounds, and a Setup or claim goes into `FROZEN` only when the owner
+    says its review is done.
 2.  State every claim through a predicate in `lean/LoopGT/Core.lean`
     (`Holds`, `Bounded`, `Witness`, `Weaker`, `StrictlyWeaker`, `Tighter`)
     where one fits. A claimed generalisation needs `StrictlyWeaker` proved
@@ -87,7 +92,10 @@ See `docs/agents.md` for backends, models and endpoints.
     `auto-challenge`. A challenge carries a calibration: theorems that
     Lean proves about its definitions, so that a misstated challenge is
     caught before anyone solves it (`docs/domain_packs.md`, "Calibration of
-    a challenge"). A solution of a sealed or frozen, calibrated challenge
+    a challenge"). The calibration is evidence, not content: a challenge
+    is calibrated when a record in force in `sealed.lock` attests it, for
+    the challenge's sealed content, so a sealed challenge gets one without
+    being unsealed. A solution of a sealed or frozen, calibrated challenge
     (`python -m loopgt new-solution`) is a claim generated from it, so it
     needs no review: after its merge, `seal-solutions` seals it once the
     audit proves it, or the domain's checker accepts its certificate, and
@@ -140,6 +148,10 @@ python -m loopgt record-runs <unit> <run>...               # record runs made by
 
 The last ten start agents, seal, force-push or record runs, so the
 operator runs them, never an agent from inside its run (`docs/agents.md`).
+The commands that change `sealed.lock` by hand are the owner's alone:
+`seal`, `unseal`, `attest <d>@<q> --review <run>`, which records the
+calibration of a sealed challenge, `revoke <key> --reason <text>`, which
+withdraws a record, and, once, `migrate-seals` (`docs/review_modes.md`).
 
 Lean: run every `lake` command at the repository root, for example
 `lake build`. `lakefile.toml` and `lean-toolchain` live there and the
@@ -160,8 +172,9 @@ it is acceptable (`docs/ci.md`).
 *   Agents work on a branch named `agent/<task>`. A pull request from an
     agent fails if it changes a protected path: anything under `.github/`
     or `ci/`, `AGENTS.md`, `agents/roles/`, `FROZEN`, the lock files, the
-    Lean configuration, `loopgt/__init__.py`, or any frozen or sealed file. If such a change seems
-    necessary, write it to `notes/frozen_issues.md` and stop.
+    Lean configuration, `loopgt/__init__.py`, any frozen file, or any file
+    that `sealed.lock` protects. If such a change seems necessary, write it
+    to `notes/frozen_issues.md` and stop.
 *   An agent pull request also fails if a Lean file it adds or changes
     holds a command that defines syntax or notation or runs code, an
     `axiom`, `native_decide`, a `#` command, or an import, option or
