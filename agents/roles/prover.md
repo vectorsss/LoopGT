@@ -22,11 +22,28 @@ Rules:
     `LoopGT.Domains.<D>.Challenges.<Question>.Calibration.Proof`, and helper
     lemmas there or in other files of that folder, in the calibration's
     namespace. Change no other file: not the challenge, not its JSON file,
-    not `Calibration.lean`. If a target is false, do not prove anything
+    not `<question>/calibration.json`, not `Calibration.lean`; the pipeline
+    puts back what you change. If a target is false, do not prove anything
     else in its place: write why, with the counterexample, to
     `calibration_report.md` in your run directory, and say there too what
     you tried on a target you could not prove. The Lean lint's strict
     rules apply to these files (`docs/ci.md`, "Lean lint").
+*   End `calibration_report.md` with one line per target of your task:
+
+    ```
+    TARGET <theorem>: proved
+    TARGET <theorem>: refuted
+    TARGET <theorem>: open
+    ```
+
+    The audit decides what is proved, not the line. For a challenge that is
+    sealed already, `refuted` counts only with a proof of the target's
+    negation: the pipeline writes `Calibration/Refuted.lean`, which states
+    `<statement>_refuted`, the negation of each target's statement; prove
+    the theorem `<theorem>_refuted` of it in `Calibration/Proof.lean`, and
+    change nothing in `Refuted.lean`. A refuted target of a sealed
+    challenge stops the pipeline for a person, since the sealed definitions
+    or the target are wrong.
 *   Work in small steps: state helper lemmas with `sorry`, check that the
     main proof compiles against them, then close the helpers one by one.
 *   Run every `lake` command at the repository root, for example

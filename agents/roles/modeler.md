@@ -76,8 +76,10 @@ only its files, scaffolded with
     and cited in its docstring. Compare a real-valued quantity with
     `(c : ℝ)` inside the definition.
 *   Its calibration (`docs/domain_packs.md`, "Calibration of a
-    challenge"): the targets under `calibration` in the JSON file, and
-    their statements, `Stmt_<name> : Prop`, in
+    challenge"), which is not part of the challenge but evidence about it:
+    the targets in `domains/<d>/challenges/<question>/calibration.json`,
+    never in the challenge's JSON file, and their statements,
+    `Stmt_<name> : Prop`, in
     `lean/LoopGT/Domains/<D>/Challenges/<Question>/Calibration.lean`. Give
     every kind the challenge needs: `monotone` on each side, `floor` on an
     `upper` side, from a cited instance that attains a value, `witness`
@@ -112,6 +114,22 @@ are wrong: find which, and fix it. When it is true but too hard to prove,
 replace it with one of the same kind on a smaller instance. The
 hypothesis of a reduction keeps its statement as it was submitted: give it
 a calibration and change nothing else.
+
+A challenge that is sealed already gets its calibration without a change to
+its seal: its task says so, and other units rest on its two files. Write the
+calibration alone, `calibration.json` and `Calibration.lean`, and change no
+other file; a run that changes a sealed file is voided. Its definitions are
+fixed, so:
+
+*   a misreading that they cannot tell apart from the question is not
+    stated as anything else: write it, and why, to `undistinguished.md` in
+    your run directory (`LOOPGT_RUN_DIR`). A person then decides whether the
+    challenge is unsealed and stated again;
+*   the targets are registered once they first pass the pipeline's checks.
+    Keep each one, with its name, kind and side. A target that a Prover
+    reported open may be replaced once, by one of the same name and kind on
+    a smaller instance. Dropping or renaming a target, or replacing it a
+    second time, stops the calibration for a person.
 
 Rules:
 

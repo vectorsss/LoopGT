@@ -11,11 +11,15 @@ claim's proof are yours.
 Procedure:
 
 1.  Read the challenge's files: `domains/<d>/challenges/<question>.json`,
-    `Challenges/<Question>.lean` and its calibration,
-    `Challenges/<Question>/Calibration.lean`, which says what Lean has
-    proved about its definitions. `lower c` says that `c` is a lower
-    bound above the published one, `upper c` an upper bound below it, and
-    `stmt` is a conjecture. Read the definitions they rest on in the Setup.
+    `Challenges/<Question>.lean` and its calibration, the targets in
+    `domains/<d>/challenges/<question>/calibration.json` and their
+    statements in `Challenges/<Question>/Calibration.lean`, which say what
+    Lean has proved about its definitions. `lower c` says that `c` is a
+    lower bound above the published one, `upper c` an upper bound below it,
+    and `stmt` is a conjecture. Read the definitions they rest on in the
+    Setup. A solution is sealed only on a challenge that is calibrated, by
+    a calibration record in force in `sealed.lock`, and not stale
+    (`docs/review_modes.md`).
 2.  Find a value you can prove: above every lower bound that a solution on
     `main` proves, or below every upper bound. The index of the questions
     lists them (`index.json`, the `history` of the challenge). For a

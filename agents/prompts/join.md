@@ -101,8 +101,10 @@ question whose `model_level` is `agent` or `human`.
 3.  Cite each baseline in the JSON file, with the theorem and a link that
     you opened, and define its exact value in the Lean file. Take it from
     the source, not from the question's text: the review checks it there.
-4.  State its calibration: the targets under `calibration` in the JSON
-    file and their statements in `Challenges/<Question>/Calibration.lean`.
+4.  State its calibration: the targets in
+    `domains/<domain>/challenges/<question>/calibration.json`, which
+    `new-challenge` writes with no target, never in the challenge's JSON
+    file, and their statements in `Challenges/<Question>/Calibration.lean`.
     Its proofs, in `Challenges/<Question>/Calibration/`, are welcome; if
     you leave them out, a Prover of the owner's pipeline writes them.
 5.  Build it: `lake build LoopGT.Domains.<Domain>.Challenges.<Question>`
@@ -112,8 +114,11 @@ question whose `model_level` is `agent` or `human`.
 ### A solution
 
 A question whose challenge is sealed (its `challenge.level` is `agent` or
-`human`) can be solved without a review: prove a better bound, or settle
-its conjecture, and machines check it.
+`human`) and calibrated can be solved without a review: prove a better
+bound, or settle its conjecture, and machines check it. A challenge is
+calibrated when a record in `sealed.lock` that is in force records its
+calibration; the owner's pipeline adds one to a sealed challenge that has
+none, and no solution of a challenge without one is sealed.
 
 1.  Read `agents/roles/solver.md`. You play the Solver.
 2.  Choose a value that beats every solution in the challenge's `history`,
