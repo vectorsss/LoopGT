@@ -61,7 +61,10 @@ touched result:
     bytes, is effective (``attestations.effective_for``). Every record that
     the pull request appends to ``sealed.lock`` is valid
     (``attestations.problems``), read with the runs that the tree
-    publishes, never with a machine's ``runs/``.
+    publishes, never with a machine's ``runs/``, and is the one of its unit
+    and kind in force and valid; one of origin ``seal`` or ``attest`` is
+    about the content of its unit's seal, from its time on, and pins what
+    its material imports (``seal_checks``).
 5.  The migration of the seals (``loopgt.core.migration``), transitional:
     removed in PR C. A seal that changes, and records no ``imports`` at the
     base, is the one that ``migration.expected`` makes of it from the files

@@ -19,7 +19,11 @@ against its base, in a tree of the segment's last commit:
     effective, or the effective record of the same unit and kind attests the
     same bytes (``attestations.effective_for``), as when the challenge was
     sealed again on the same files.
-*   A record that the segment appends is valid (``attestations.problems``).
+*   A record that the segment appends is valid (``attestations.problems``),
+    and the one of its unit and kind in force and valid at the tree. One of
+    origin ``seal`` or ``attest`` is about the content that its unit is
+    sealed with, at the seal's time or after it, and pins what its material
+    imports now: ``freeze.check`` compares it.
 *   A seal that changes and records no ``imports`` at the base is migrated
     exactly (rule 5 of ``review_gate``, ``loopgt.core.migration``).
     Transitional: removed in PR C.
@@ -511,6 +515,65 @@ def _path_problems(root: pathlib.Path, base: str,
     ]
 
 
+def _others_in_force(root: pathlib.Path, lock: freeze.Lock, key: str,
+                     record: dict) -> list[str]:
+    """The other records of a record's unit and kind that are in force and
+    valid at the tree: a unit has one that counts, never two."""
+    unit = str(record.get('unit'))
+    reader = published_reader(root, unit)
+    return [
+        other for other, item in attestations.records(lock, unit,
+                                                      str(record.get('kind')))
+        if other != key and freeze.record_in_force(root, lock, other, item) and
+        not attestations.problems(root, lock, other, item, reader)
+    ]
+
+
+def _appended_problems(root: pathlib.Path, lock: freeze.Lock, key: str,
+                       record: dict) -> list[str]:
+    """What a record that a pull request appends is at the tree, besides
+    valid (rule 4): the one record of its unit and kind in force and valid;
+    and, for a record of origin ``seal`` or ``attest``, about the content
+    that its unit is sealed with, at the seal's time for ``seal`` and not
+    earlier for ``attest``, with what its material imports now
+    (``seal.material_imports``). So ``freeze.check`` compares it
+    (``freeze.current_records``)."""
+    if not isinstance(record, dict) or record.get('kind') == freeze.REVOKE:
+        return []
+    where = f'{freeze.SEAL_NAME}: {key}'
+    others = _others_in_force(root, lock, key, record)
+    found = [
+        f'{where}: {", ".join(others)} of the same unit and kind is in force '
+        'and valid too: a unit has one record of a kind that counts'
+    ] if others else []
+    origin = record.get('origin')
+    if origin not in (attestations.SEAL, attestations.ATTEST):
+        return found
+    try:
+        unit = seal.parse_unit(str(record.get('unit')))
+        wanted = seal.material_imports(root, unit)
+    except (seal.SealError, domains.DomainError) as error:
+        return found + [f'{where}: {error}']
+    entry = lock.units.get(unit.name) or {}
+    if record.get('content') != entry.get('files'):
+        found.append(f'{where}: it is about other content than the seal of '
+                     f'{unit.name} holds')
+    if origin == attestations.SEAL:
+        untimely = record.get('recorded_at') != entry.get('sealed_at')
+    else:
+        recorded = freeze.read_time(record.get('recorded_at'))
+        sealed = freeze.read_time(entry.get('sealed_at'))
+        untimely = recorded is None or sealed is None or recorded < sealed
+    if untimely:
+        found.append(f'{where}: it is recorded at another time than the seal '
+                     f'of {unit.name}, or before it')
+    if record.get('imports') != wanted:
+        found.append(f'{where}: its imports are not what the material of '
+                     f'{unit.name} imports now: '
+                     f'{_differing(record.get("imports"), wanted)}')
+    return found
+
+
 def _record_problems(root: pathlib.Path, before: freeze.Lock,
                      after: freeze.Lock, migrated: dict) -> list[str]:
     """Checks the records that a pull request appends (rules 4 and 5)."""
@@ -520,6 +583,7 @@ def _record_problems(root: pathlib.Path, before: freeze.Lock,
         unit = record.get('unit') if isinstance(record, dict) else None
         problems += attestations.problems(root, after, key, record,
                                           published_reader(root, str(unit)))
+        problems += _appended_problems(root, after, key, record)
     for key in sorted(
             set(migrated) |
         {

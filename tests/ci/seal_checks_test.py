@@ -81,9 +81,82 @@ class AttestedTest(lock_fixture.AttestCase):
         forged = json.loads(json.dumps(record))
         forged['content'][_CHALLENGE_LEAN] = lock_fixture.digest('older')
         self._replace(key, forged)
+        problems = self._problems()
         self._assert_problem(
-            self._problems(), 'its review run has another reviewed_files than '
+            problems, 'its review run has another reviewed_files than '
             'the record and the seal')
+        self._assert_problem(
+            problems, f'{key}: it is about other content than the seal of '
+            f'{_UNIT} holds')
+
+    def test_a_record_that_leaves_out_what_its_material_imports_fails(self):
+        # The record and the published record of its run both leave out
+        # what the material imports: nothing but the gate's own reading of
+        # the material tells.
+        fake_repo.calibrate(self.root, kind='bound')
+        statements = (self.root / _LEAN /
+                      'Challenges/WorstRatio/Calibration.lean')
+        statements.write_text('module\n\npublic import '
+                              'LoopGT.Domains.Toy.Statements\n\n'
+                              f'{statements.read_text()}')
+        run = fake_repo.review(self.root, _UNIT, review_kind='calibration')
+        key, record = seal.attest(self.root,
+                                  _UNIT,
+                                  run.run_id,
+                                  runner=fake_repo.lean_from_proved_file)
+        imported = f'{_LEAN}/Statements.lean'
+        self.assertIn(imported, record['imports'])
+        self._replace(key, {**record, 'imports': {}})
+        for path in (self.root / 'runs' / run.run_id / 'run.json',
+                     self.root / 'domains/toy/runs' / run.run_id / 'run.json'):
+            published = json.loads(path.read_text())
+            del published['reviewed_imports'][imported]
+            path.write_text(json.dumps(published))
+        self._assert_problem(
+            self._problems(), f'{key}: its imports are not what the material '
+            f'of {_UNIT} imports now: they differ in {imported}')
+
+    def test_an_attested_record_from_before_the_seal_fails(self):
+        key, record = self._attest()
+        earlier = {**record, 'recorded_at': '2026-11-01T00:00:00+00:00'}
+        found = self._lock()
+        self._write(
+            freeze.Lock(
+                found.schema, found.units, {
+                    name: item
+                    for name, item in found.attestations.items()
+                    if name != key
+                } | {attestations.key_of(earlier): earlier}))
+        self._assert_problem(
+            self._problems(), 'it is recorded at another time than the seal '
+            f'of {_UNIT}, or before it')
+
+    def test_a_second_record_in_force_fails(self):
+        # Attested, unsealed and sealed again on the same bytes: the seal
+        # adopts the record. A record of origin seal written beside it would
+        # be valid too, and two calibrations count as none.
+        key, record = self._attest()
+        seal.unseal(self.root, _UNIT)
+        with fake_repo.at(_LATER):
+            self._seal(_UNIT)
+        self.base = self._commit('Attest, unseal and seal again')
+        entry = self._lock().units[_UNIT]
+        second = {
+            **record, 'origin': attestations.SEAL,
+            'recorded_at': entry['sealed_at'],
+            'review': entry['review'],
+            'content': entry['files']
+        }
+        found = self._lock()
+        self._write(
+            freeze.Lock(found.schema, found.units, {
+                **found.attestations,
+                attestations.key_of(second): second
+            }))
+        self.assertIn('2 calibrations of', seal.uncalibrated(self.root, _UNIT))
+        self._assert_problem(
+            self._problems(), f'{key} of the same unit and kind is in force '
+            'and valid too: a unit has one record of a kind that counts')
 
     def test_material_that_changed_after_its_review_fails(self):
         key, record = self._attest()

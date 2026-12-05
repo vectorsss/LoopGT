@@ -627,9 +627,13 @@ claim's statement file `Claims/<Id>.lean` or a file in its folder
     solution lowered to `candidate` is left alone: the owner lowers the
     solutions that rest on a challenge before revoking its calibration or
     changing it (`docs/review_modes.md`, "Stale seals"). Every record of
-    evidence that the pull request appends passes `attestations.problems`.
-    The gate reads every record of a run as the tree publishes it, never a
-    machine's `runs/`.
+    evidence that the pull request appends passes `attestations.problems`,
+    and is the one record of its unit and kind in force and valid. One of
+    origin `seal` or `attest` is about the content that its unit is sealed
+    with, recorded at the seal's time for `seal` and not before it for
+    `attest`, and pins what its material imports now, so that `freeze
+    check` compares it. The gate reads every record of a run as the tree
+    publishes it, never a machine's `runs/`.
 
 While seals made before the records of evidence exist, a changed seal
 whose base version records no `imports` passes only if it is exactly what
