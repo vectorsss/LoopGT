@@ -466,6 +466,15 @@ class LockTest(_LockTestCase):
             **self.lock.attestations, later_key: later
         })
         self.assertEqual(freeze.current_records(found), [(later_key, later)])
+        # A record that no parse let in, whose review names no run, is read
+        # without a crash.
+        odd = dict(later,
+                   review={
+                       'file': 'review.md',
+                       'sha256': self._sha('review.md')
+                   })
+        found = freeze.Lock(2, {'u': resealed}, {later_key: odd})
+        self.assertEqual(freeze.current_records(found), [(later_key, odd)])
 
     def test_check_leaves_the_history_of_records_alone(self):
         key = 'u/calibration/20270101T000000Z'

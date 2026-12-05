@@ -682,8 +682,9 @@ def _adoptable(record: dict, entry: dict) -> bool:
     """Whether a seal can rest on a record made before it: one whose review
     is its own, not that of an earlier seal of its unit."""
     sealed = entry['review'] if isinstance(entry.get('review'), dict) else {}
-    return record['review']['file'] != sealed.get(
-        'file') or record['review']['run_id'] == sealed.get('run_id')
+    review = record['review']
+    return review['file'] != sealed.get('file') or review.get(
+        'run_id') == sealed.get('run_id')
 
 
 def current_records(found: Lock) -> list[tuple[str, dict]]:
