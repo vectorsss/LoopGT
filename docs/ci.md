@@ -631,9 +631,9 @@ claim's statement file `Claims/<Id>.lean` or a file in its folder
     and is the one record of its unit and kind in force and valid. One of
     origin `seal` or `attest` is about the content that its unit is sealed
     with, recorded at the seal's time for `seal` and not before it for
-    `attest`, and pins what its material imports now, so that `freeze
-    check` compares it. The gate reads every record of a run as the tree
-    publishes it, never a machine's `runs/`.
+    `attest`, and pins what its material imports now, so that
+    `freeze check` compares it. The gate reads every record of a run as the
+    tree publishes it, never a machine's `runs/`.
 
 While seals made before the records of evidence exist, a changed seal
 whose base version records no `imports` passes only if it is exactly what
@@ -641,8 +641,8 @@ the migration of the seals makes of its base (`docs/review_modes.md`,
 "Migrating the seals"), recomputed by the gate from the base's files, and
 the same change appends exactly the records of origin `migrate` that the
 migration makes and changes nothing but `sealed.lock`, the rewritten JSON
-files of challenges, their `calibration.json` and the index. This rule goes
-with the migration.
+files of challenges, their `calibration.json` and the index. This rule is
+transitional: removed in PR C, with the migration.
 
 A pull request that touches results needs a linear history, so that the
 order of its commits is defined. It must not change a
