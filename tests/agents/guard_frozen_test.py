@@ -255,16 +255,45 @@ class SealedFilesTest(fake_repo.TestCase):
         self.assertEqual(len(found), 1)
         return found[0][0]
 
+    def _core(self) -> set[str] | None:
+        """What the core adds to the protected files for the lock: its seals,
+        their reviews and the files of its records in force; None if the
+        core does not read it."""
+        try:
+            reviews = freeze.review_files(self.root)
+        except ValueError:
+            return None
+        return (set(freeze.sealed_files(self.root)) | set(reviews) |
+                set(freeze.attested_files(self.root)))
+
     def _assert_parity(self) -> None:
         """The hook protects exactly what the core protects for the lock,
-        and blocks every protected file of the core."""
-        core = (set(freeze.sealed_files(self.root)) |
-                set(freeze.review_files(self.root)) |
-                set(freeze.attested_files(self.root)))
+        and blocks every protected file of the core; or neither reads it."""
+        text = (self.root / freeze.SEAL_NAME).read_bytes()
+        core = self._core()
+        self.assertEqual(guard_frozen.sealed_protection(self.root, text), core)
+        if core is None:
+            return
         self.assertEqual(set(guard_frozen.sealed_files(self.root)), core)
         for name in freeze.protected_files(self.root):
             with self.subTest(name=name):
                 self.assertTrue(self._blocked(name), name)
+
+    def _write_lock(self, found: freeze.Lock) -> None:
+        freeze.write_lock(self.root, found)
+
+    def _attest(self) -> str:
+        """Withdraws the calibration that the seal recorded and attests a new
+        one, from a review of the calibration alone; returns its key."""
+        seal.revoke(self.root, self._key(), 'Attested again.')
+        run = fake_repo.review(self.root,
+                               'toy@worst_ratio',
+                               review_kind='calibration')
+        key, _ = seal.attest(self.root,
+                             'toy@worst_ratio',
+                             run.run_id,
+                             runner=fake_repo.lean_from_proved_file)
+        return key
 
     def test_review_and_attested_files_are_protected_in_every_session(self):
         for maintainer in (False, True):
@@ -273,6 +302,15 @@ class SealedFilesTest(fake_repo.TestCase):
                     self.assertTrue(self._blocked(name, maintainer))
             # The proofs of a calibration are audited, never protected.
             self.assertFalse(self._blocked(self.proof, maintainer))
+        self._assert_parity()
+
+    def test_the_review_of_an_attested_record_is_protected(self):
+        self._attest()
+        review = challenges.calibration_review_file('toy', 'worst_ratio')
+        for maintainer in (False, True):
+            for name in (review, *self.materials):
+                with self.subTest(name=name, maintainer=maintainer):
+                    self.assertTrue(self._blocked(name, maintainer))
         self._assert_parity()
 
     def test_a_revoked_record_protects_nothing(self):
@@ -288,7 +326,21 @@ class SealedFilesTest(fake_repo.TestCase):
             self.assertFalse(self._blocked(name))
         self._assert_parity()
 
-    def test_parity_with_the_core_on_records_of_every_form(self):
+    def test_a_record_whose_material_was_edited_protects_nothing(self):
+        (self.root / self.materials[0]).write_text('{"edited": true}\n')
+        for name in self.materials:
+            self.assertFalse(self._blocked(name))
+        self._assert_parity()
+
+    def test_a_record_whose_review_was_edited_protects_nothing(self):
+        self._attest()
+        review = challenges.calibration_review_file('toy', 'worst_ratio')
+        (self.root / review).write_text('Edited.\n\nVERDICT: APPROVE\n')
+        for name in (review, *self.materials):
+            self.assertFalse(self._blocked(name))
+        self._assert_parity()
+
+    def test_parity_with_the_core_on_records_that_read(self):
         found = freeze.read_lock(self.root)
         key = self._key()
         record = found.attestations[key]
@@ -303,7 +355,8 @@ class SealedFilesTest(fake_repo.TestCase):
                     'imported.txt': _DIGEST
                 }
             },
-            # In force through a frozen file, without a seal.
+            # In force through a frozen file, without a seal: its files and
+            # its review are as it records them.
             'b': {
                 **record, 'unit': 'toy@other',
                 'content': {
@@ -311,28 +364,25 @@ class SealedFilesTest(fake_repo.TestCase):
                 },
                 'files': {
                     'frozen.txt': _DIGEST
-                }
-            },
-            # Malformed: its content, its files.
-            'c': {
-                **record, 'content': {
-                    'x': 'y'
                 },
-                'files': {
-                    'malformed.txt': _DIGEST
+                'review': {
+                    **record['review'], 'file': 'frozen_review.md',
+                    'sha256': _DIGEST
                 }
             },
-            'd': {
-                **record, 'files': ['listed.txt']
+            # Out of force: a file of its material is not as it records it.
+            'c': {
+                **record, 'files': {
+                    'edited.txt': '1' * 64
+                }
             },
             # A revoke protects nothing, and withdraws what it names.
             'f': {
                 'kind': 'revoke',
                 'unit': 'toy@worst_ratio',
                 'revokes': 'g',
-                'files': {
-                    'revoke.txt': _DIGEST
-                }
+                'reason': 'A test.',
+                'recorded_at': record['recorded_at']
             },
             'g': {
                 **record, 'files': {
@@ -340,35 +390,123 @@ class SealedFilesTest(fake_repo.TestCase):
                 }
             },
         }
-        freeze.write_lock(
-            self.root,
+        for name in ('frozen.txt', 'frozen_review.md', 'imported.txt',
+                     'edited.txt', 'revoked.txt'):
+            (self.root / name).write_text('{}')
+        self._write_lock(
             freeze.Lock(2, found.units, {
                 **found.attestations,
                 **others
             }))
         self._assert_parity()
         protected = set(guard_frozen.sealed_files(self.root))
-        self.assertIn('frozen.txt', protected)
+        self.assertLessEqual({'frozen.txt', 'frozen_review.md'}, protected)
         self.assertTrue(
-            protected.isdisjoint(
-                {'imported.txt', 'malformed.txt', 'revoke.txt', 'revoked.txt'}))
-        # A unit that is not a name is in force nowhere; the core, which
-        # cannot look it up, never meets one that ``problems`` let in.
-        odd = {
-            **record, 'unit': ['not', 'a', 'name'],
-            'files': {
-                'odd.txt': _DIGEST
-            }
-        }
-        text = json.dumps({
-            'attestations': {
-                'odd': odd
-            },
-            'schema': 2,
-            'units': found.units
-        }).encode()
-        self.assertNotIn('odd.txt',
-                         guard_frozen.sealed_protection(self.root, text))
+            protected.isdisjoint({'imported.txt', 'edited.txt', 'revoked.txt'}))
+
+    def test_parity_with_the_core_on_records_that_do_not_read(self):
+        found = freeze.read_lock(self.root)
+        record = found.attestations[self._key()]
+        entry = found.units['toy@worst_ratio']
+        deep: object = {}
+        for _ in range(40):
+            deep = {'x': deep}
+        for name, units, records in (
+            ('content not of digests', found.units, {
+                'x': {
+                    **record, 'content': {
+                        'x': 'y'
+                    }
+                }
+            }),
+            ('files as a list', found.units, {
+                'x': {
+                    **record, 'files': ['listed.txt']
+                }
+            }),
+            ('a unit that is not text', found.units, {
+                'x': {
+                    **record, 'unit': ['not', 'a', 'name']
+                }
+            }),
+            ('a review without a digest', found.units, {
+                'x': {
+                    **record, 'review': {
+                        **record['review'], 'sha256': None
+                    }
+                }
+            }),
+            ('a path that climbs', found.units, {
+                'x': {
+                    **record, 'files': {
+                        '../outside.txt': _DIGEST
+                    }
+                }
+            }),
+            ('an audit of another form', found.units, {
+                'x': {
+                    **record, 'audit': {
+                        'proofs': {},
+                        'proved': {
+                            'x': 'propext'
+                        }
+                    }
+                }
+            }),
+            ('a revoke without a reason', found.units, {
+                'x': {
+                    'kind': 'revoke',
+                    'unit': 'toy@worst_ratio',
+                    'revokes': 'y',
+                    'recorded_at': record['recorded_at']
+                }
+            }),
+            ('relies_on that is no list', {
+                **found.units, 'toy@worst_ratio': {
+                    **entry, 'relies_on': 'x'
+                }
+            }, found.attestations),
+            ('a seal whose review names no digest', {
+                **found.units, 'toy@worst_ratio': {
+                    **entry, 'review': {
+                        'file': self.review
+                    }
+                }
+            }, found.attestations),
+            ('a seal whose imports climb', {
+                **found.units, 'toy@worst_ratio': {
+                    **entry, 'imports': {
+                        'lean/../x.lean': _DIGEST
+                    }
+                }
+            }, found.attestations),
+            ('nesting deeper than any lock', found.units, {
+                'x': {
+                    **record, 'deep': deep
+                }
+            }),
+        ):
+            with self.subTest(name=name):
+                text = json.dumps({
+                    'attestations': records,
+                    'schema': 2,
+                    'units': units
+                }).encode()
+                (self.root / freeze.SEAL_NAME).write_bytes(text)
+                self.assertIsNone(self._core())
+                self.assertIsNone(
+                    guard_frozen.sealed_protection(self.root, text))
+
+    def test_a_unit_that_is_not_text_is_in_force_nowhere(self):
+        found = freeze.read_lock(self.root)
+        key = self._key()
+        odd = {**found.attestations[key], 'unit': ['not', 'a', 'name']}
+        lock = freeze.Lock(2, found.units, {'odd': odd})
+        # The core's readers of records, given one that no parse let in.
+        self.assertFalse(freeze.record_in_force(self.root, lock, 'odd', odd))
+        self.assertEqual(freeze.in_force(self.root, lock), {})
+        self.assertEqual(freeze.attested_files(self.root, lock), {})
+        self.assertEqual(freeze.current_records(lock), [])
 
     def test_parity_with_the_core_on_a_legacy_lock(self):
         other = self.root / 'legacy'

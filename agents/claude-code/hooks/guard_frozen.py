@@ -8,13 +8,17 @@ Protected are the files that ``FROZEN`` lists, ``FROZEN`` itself, the files
 that ``sealed.lock`` protects, the two locks and the hook's own
 configuration. ``sealed.lock`` protects what ``loopgt/core/freeze.py``
 protects: the content of every sealed unit, the review file that each seal
-names, and the files of every record of evidence in force
-(``freeze.record_in_force``), which is decided from recorded hashes alone.
-This hook copies that rule (``sealed_protection``), and a test compares the
-copy with the core. If ``sealed.lock`` is missing or does not parse, for
-example in the middle of a merge, the hook takes what the committed
-version, ``git show HEAD:sealed.lock``, protects, so that a broken lock
-blocks writes to itself and not the whole session.
+names, and the material and the review file of every record of evidence in
+force (``freeze.record_in_force``), which is decided from recorded hashes
+alone: a record is in force while its unit is sealed or frozen with its
+content and every file it attests, its material, what the material imports
+and its review file, has the digest it records. This hook copies that rule
+and the core's strict reading of the lock (``sealed_protection``), and a
+test compares the copy with the core. If ``sealed.lock`` is missing or does
+not parse as the core parses it, for example in the middle of a merge, the
+hook takes what the committed version, ``git show HEAD:sealed.lock``,
+protects, so that a broken lock blocks writes to itself and not the whole
+session.
 
 The hook blocks:
 
@@ -95,6 +99,17 @@ _SCHEMAS = (1, 2)
 _SCHEMA = 2
 _REVOKE_KIND = 'revoke'
 _SHA256 = re.compile(r'[0-9a-f]{64}')
+# How deep ``sealed.lock`` may nest.
+_LOCK_DEPTH = 32
+# The type of each field of a unit entry, besides its files and imports.
+_ENTRY_FIELDS = {
+    'kind': str,
+    'domain': str,
+    'sealed_at': str,
+    'review': dict,
+    'derived': dict,
+    'calibration': dict,
+}
 _IGNORED_NAMES = frozenset({'.DS_Store'})
 _IGNORED_DIRS = frozenset({'__pycache__'})
 # How long the hook waits for git to show the committed lock.
@@ -216,6 +231,23 @@ def _is_digests(value: object) -> bool:
         for name, sha in value.items())
 
 
+def _is_path(value: object) -> bool:
+    """Whether a value is a path from the root as the locks record one, as
+    ``freeze.is_path`` says."""
+    return (isinstance(value, str) and '\\' not in value and
+            '\0' not in value and
+            all(part not in ('', '.', '..') for part in value.split('/')))
+
+
+def _is_paths(value: object) -> bool:
+    return _is_digests(value) and all(_is_path(name) for name in value)
+
+
+def _is_text_list(value: object) -> bool:
+    return isinstance(value, list) and all(
+        isinstance(item, str) for item in value)
+
+
 def _frozen_locked(root: pathlib.Path) -> dict[str, str]:
     """The locked digest of every file that ``FROZEN`` lists, as
     ``freeze.frozen_locked`` reads it."""
@@ -235,19 +267,85 @@ def _is_objects(value: object) -> bool:
         for key, item in value.items())
 
 
+def _nests_within(value: object, limit: int) -> bool:
+    """Whether a value read from JSON nests no deeper than a limit."""
+    todo = [(value, 1)]
+    while todo:
+        item, depth = todo.pop()
+        if depth > limit:
+            return False
+        if isinstance(item, dict):
+            todo += [(child, depth + 1) for child in item.values()]
+        elif isinstance(item, list):
+            todo += [(child, depth + 1) for child in item]
+    return True
+
+
+def _names_review(review: object) -> bool:
+    """Whether a review names a file and its digest."""
+    return isinstance(review, dict) and _is_path(
+        review.get('file')) and _is_digest(review.get('sha256'))
+
+
+def _entry_reads(entry: dict) -> bool:
+    """Whether a unit entry has its form, as ``freeze.parse_lock`` and
+    ``freeze.review_files`` read it."""
+    for field in ('files', *(('imports',) if 'imports' in entry else ())):
+        if not _is_paths(entry.get(field)):
+            return False
+    for field, form in _ENTRY_FIELDS.items():
+        if field in entry and not isinstance(entry[field], form):
+            return False
+    if 'relies_on' in entry and not _is_text_list(entry['relies_on']):
+        return False
+    return 'review' not in entry or _names_review(entry['review'])
+
+
+def _audit_reads(audit: object) -> bool:
+    if not isinstance(audit, dict) or not _is_paths(audit.get('proofs')):
+        return False
+    proved = audit.get('proved')
+    return isinstance(proved, dict) and all(
+        _is_text_list(axioms) for axioms in proved.values())
+
+
+def _record_reads(record: dict) -> bool:
+    """Whether a record has the form of one, as ``freeze.parse_lock`` reads
+    it."""
+    revoke = record.get('kind') == _REVOKE_KIND
+    for field in ('kind', 'unit', 'recorded_at',
+                  *(('revokes', 'reason') if revoke else ('origin',))):
+        if not isinstance(record.get(field), str):
+            return False
+    if revoke:
+        return True
+    for field in ('content', 'imports', 'files',
+                  *(('migrated_from',) if 'migrated_from' in record else ())):
+        if not _is_paths(record.get(field)):
+            return False
+    review = record.get('review')
+    if not _names_review(review) or not isinstance(review.get('run_id'), str):
+        return False
+    return 'audit' not in record or _audit_reads(record['audit'])
+
+
 def _parse_lock(text: bytes) -> tuple[dict, dict] | None:
     """Reads ``sealed.lock`` as ``freeze.parse_lock`` and
     ``freeze.review_files`` do.
 
     Returns:
         Its units and its records, or None if the core would refuse it: it
-        is not JSON, has a section the core does not know, a section of the
-        wrong form, a unit without ``files`` of path -> sha256, a review
-        without a file and a digest, or a schema the core does not read.
+        is not JSON, nests deeper than any lock, has a section the core does
+        not know, a section of the wrong form or a schema the core does not
+        read; a unit entry without ``files`` of path -> sha256, with another
+        field of the wrong type, or with a review that names no file and
+        digest; or a record without the form of one.
     """
     try:
         raw = json.loads(text)
     except (ValueError, UnicodeDecodeError, RecursionError):
+        return None
+    if not _nests_within(raw, _LOCK_DEPTH):
         return None
     if not isinstance(raw, dict) or set(raw) - _SECTIONS:
         return None
@@ -260,25 +358,33 @@ def _parse_lock(text: bytes) -> tuple[dict, dict] | None:
     units, records = raw['units'], raw.get('attestations', {})
     if not _is_objects(units) or not _is_objects(records):
         return None
-    for entry in units.values():
-        if not _is_digests(entry.get('files')):
-            return None
-        review = entry.get('review', {'file': '', 'sha256': '0' * 64})
-        if not isinstance(review, dict) or not isinstance(
-                review.get('file'), str) or not _is_digest(
-                    review.get('sha256')):
-            return None
+    if not all(_entry_reads(entry) for entry in units.values()):
+        return None
+    if not all(_record_reads(record) for record in records.values()):
+        return None
     return units, records
+
+
+def _attested(record: dict) -> list[dict[str, str]] | None:
+    """The bytes that a record attests, as ``freeze`` reads them: what its
+    material imports, its material and its review file."""
+    review = record.get('review')
+    if not _is_paths(record.get('imports')) or not _is_paths(
+            record.get('files')) or not _names_review(review):
+        return None
+    reviewed = {review['file']: review['sha256']}
+    return [record['imports'], record['files'], reviewed]
 
 
 def _in_force(root: pathlib.Path, units: dict, revoked: set, key: str,
               record: dict, frozen: Callable[[], dict[str, str]]) -> bool:
     """Whether a record is in force, as ``freeze.record_in_force`` says."""
-    if record.get('kind') == _REVOKE_KIND or key in revoked:
+    if not isinstance(record, dict) or record.get(
+            'kind') == _REVOKE_KIND or key in revoked:
         return False
     content = record.get('content')
-    imports = record.get('imports')
-    if not _is_digests(content) or not content or not _is_digests(imports):
+    attested = _attested(record)
+    if not _is_digests(content) or not content or attested is None:
         return False
     unit = record.get('unit')
     entry = units.get(unit) if isinstance(unit, str) else None
@@ -286,15 +392,18 @@ def _in_force(root: pathlib.Path, units: dict, revoked: set, key: str,
         locked = frozen()
         if any(locked.get(name) != sha for name, sha in content.items()):
             return False
-    return all(_digest(root, name) == sha for name, sha in imports.items())
+    return all(
+        _digest(root, name) == sha
+        for files in attested
+        for name, sha in files.items())
 
 
 def sealed_protection(root: pathlib.Path, text: bytes) -> set[str] | None:
     """Returns the files that a text of ``sealed.lock`` protects.
 
     They are what ``freeze.protected_files`` adds for it: the files of every
-    unit, the review file of every seal that has a review, and the files of
-    every record in force.
+    unit, the review file of every seal that has a review, and the material
+    and the review file of every record in force.
 
     Args:
         root: The project root, whose files decide which records are in
@@ -327,9 +436,9 @@ def sealed_protection(root: pathlib.Path, text: bytes) -> set[str] | None:
         return cache[0]
 
     for key, record in records.items():
-        if (_in_force(root, units, revoked, key, record, frozen) and
-                _is_digests(record.get('files'))):
+        if _in_force(root, units, revoked, key, record, frozen):
             files.update(record['files'])
+            files.add(record['review']['file'])
     return files
 
 
