@@ -4,6 +4,7 @@ import json
 import shutil
 import unittest
 
+from loopgt.core import attestations
 from loopgt.core import freeze
 from loopgt.core import seal
 from loopgt.pipelines import challenge
@@ -21,9 +22,10 @@ _JSON = 'domains/toy/challenges/worst_ratio.json'
 _LEAN = 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.lean'
 _REVIEW = 'domains/toy/challenges/worst_ratio_review_agent.md'
 _CALIBRATION = 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Calibration.lean'
+_TARGETS = 'domains/toy/challenges/worst_ratio/calibration.json'
 _PROOF = 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Calibration/Proof.lean'
 _MISREADING = '1.  A bound that every instance attains.'
-_FRONTIER = '''Written by agents, not reviewed.
+FRONTIER = '''Written by agents, not reviewed.
 
 # Toy
 
@@ -145,6 +147,16 @@ def _no_link():
     return record
 
 
+def calibration_record(root, unit=_UNIT) -> dict:
+    """The calibration record of a challenge that counts, which must be
+    one."""
+    found = attestations.effective(root, freeze.read_lock(root), unit,
+                                   attestations.CALIBRATION,
+                                   attestations.repository_reader(root, unit))
+    assert found is not None, seal.uncalibrated(root, unit)
+    return found[1]
+
+
 class _ChallengeTestCase(fake_repo.TestCase):
     """A sealed Setup with one open question."""
 
@@ -156,7 +168,7 @@ class _ChallengeTestCase(fake_repo.TestCase):
                   fake_repo.review(self.root, 'toy').run_id,
                   runner=fake_repo.lean_ok)
         fake_repo.write_question(self.root)
-        (self.root / 'domains/toy/frontier.md').write_text(_FRONTIER)
+        (self.root / 'domains/toy/frontier.md').write_text(FRONTIER)
 
     def _auto_challenge(self, agents, **options):
         return challenge.auto_challenge(
@@ -183,13 +195,19 @@ class AutoChallengeTest(_ChallengeTestCase):
         self.assertEqual(agents.roles,
                          ['misreadings', 'modeler', 'setup_reviewer'])
         self.assertEqual(seal.level(self.root, _UNIT), seal.AGENT)
-        self.assertEqual(sorted(outcome.entry['files']),
-                         [_JSON, _LEAN, _CALIBRATION])
-        self.assertEqual(sorted(outcome.entry['calibration']), [
+        # The seal locks the content; the calibration is recorded beside it,
+        # on the same review.
+        self.assertEqual(sorted(outcome.entry['files']), [_JSON, _LEAN])
+        record = calibration_record(self.root)
+        self.assertEqual(record['origin'], attestations.SEAL)
+        self.assertEqual(sorted(record['files']),
+                         sorted([_CALIBRATION, _TARGETS]))
+        self.assertEqual(sorted(record['audit']['proved']), [
             f'{fake_repo.calibration_namespace()}.lowerMonotone',
             f'{fake_repo.calibration_namespace()}.notTheMisreading'
         ])
         self.assertEqual(outcome.entry['review']['run_id'], outcome.run_ids[2])
+        self.assertEqual(record['review']['run_id'], outcome.run_ids[2])
         self.assertEqual(freeze.check(self.root), [])
         self.assertIsNone(seal.uncalibrated(self.root, _UNIT))
         misreading, drafter, reviewer = (agents.tasks[0], agents.tasks[1],
@@ -290,7 +308,7 @@ class AutoChallengeTest(_ChallengeTestCase):
         self.assertIn(f'`{theorem}` proves', agents.tasks[2])
         self.assertIn('Calibration/Proof.lean', agents.tasks[2])
         self.assertIn('-- draft 1', (self.root / _LEAN).read_text())
-        self.assertIn(theorem, outcome.entry['calibration'])
+        self.assertIn(theorem, calibration_record(self.root)['audit']['proved'])
 
     def test_a_target_the_prover_cannot_prove_goes_to_the_modeler(self):
 
@@ -322,7 +340,9 @@ class AutoChallengeTest(_ChallengeTestCase):
         self.assertIn('The audit has not proved the calibration',
                       agents.tasks[2])
         self.assertNotIn('calibration', outcome.entry)
-        self.assertIn('records no audit', seal.uncalibrated(self.root, _UNIT))
+        self.assertEqual(freeze.read_lock(self.root).attestations, {})
+        self.assertIn(f'no calibration of {_UNIT} is in force',
+                      seal.uncalibrated(self.root, _UNIT))
 
     def test_round_limit_leaves_a_draft_with_its_reviews(self):
         agents = ScriptedAgents(['REVISE', 'REVISE'])
@@ -405,14 +425,15 @@ class AutoChallengeResumeTest(_ChallengeTestCase):
         with self.assertRaisesRegex(pipeline.PipelineError, 'already at'):
             self._auto_challenge(ScriptedAgents(['APPROVE']))
 
-    def test_a_challenge_sealed_without_a_calibration_says_so(self):
+    def test_a_sealed_challenge_whose_files_changed_is_refused(self):
         self._auto_challenge(ScriptedAgents(['APPROVE']))
-        units = freeze.read_seals(self.root)
-        del units[_UNIT]['calibration']
-        (self.root / freeze.SEAL_NAME).write_text(json.dumps({'units': units}))
+        lean = self.root / _LEAN
+        lean.write_text(lean.read_text() + '-- changed\n')
+        agents = ScriptedAgents([])
         with self.assertRaisesRegex(pipeline.PipelineError,
-                                    'not calibrated .* the owner unseals it'):
-            self._auto_challenge(ScriptedAgents(['APPROVE']))
+                                    'has a seal, but its files are not'):
+            self._auto_challenge(agents)
+        self.assertEqual(agents.roles, [])
 
 
 class AutoChallengeDeliveryTest(_ChallengeTestCase):
@@ -435,8 +456,11 @@ class AutoChallengeDeliveryTest(_ChallengeTestCase):
         files = sorted(self._files(draft))
         self.assertEqual([
             name for name in files if not name.startswith('domains/toy/runs/')
-        ], sorted([_JSON, 'domains/toy/runs.json', _LEAN, _CALIBRATION,
-                   _PROOF]))
+        ],
+                         sorted([
+                             _JSON, _TARGETS, 'domains/toy/runs.json', _LEAN,
+                             _CALIBRATION, _PROOF
+                         ]))
         # The published files of the runs go with their record.
         self.assertEqual(
             {
@@ -451,6 +475,11 @@ class AutoChallengeDeliveryTest(_ChallengeTestCase):
         self.assertEqual(fake_repo.git(self.root, 'status', '--porcelain'), '')
 
     def test_a_seal_that_raises_a_result_commits_the_index(self):
+        # A claim may rest on a draft challenge: its seal records the
+        # challenge's bytes, and its result stays a draft until the
+        # challenge is sealed as it is.
+        fake_repo.write_challenge(self.root)
+        fake_repo.write_misreadings(self.root)
         fake_repo.write_claim(self.root)
         statement = (self.root /
                      'lean/LoopGT/Domains/Toy/Claims/BetterBound.lean')
@@ -539,7 +568,9 @@ class HypothesisTest(_ChallengeTestCase):
         self.assertTrue(outcome.sealed)
         # The Modeler gives it a calibration, and changes nothing else.
         self.assertEqual(agents.roles, ['modeler', 'setup_reviewer'])
-        self.assertIn('change nothing else', agents.tasks[0])
+        self.assertIn(
+            'Its statement stays as it was submitted: change '
+            'nothing in', agents.tasks[0])
         for task in agents.tasks:
             self.assertIn(
                 'worst_ratio_lower_17_over_12_assuming_big_conjecture', task)

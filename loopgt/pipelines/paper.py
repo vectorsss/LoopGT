@@ -34,16 +34,19 @@ makes:
     seals it, one ``seal/`` branch and one stage per question. A challenge
     that is not sealed in its rounds stays on its branch, and the paper
     goes on.
-5.  ``solve``, with ``auto_solve`` only: Solvers on each sealed challenge,
-    whose best solutions are merged and sealed (``paper_solve``).
-6.  ``research``: ``auto-research`` takes one candidate at a time to a final
+5.  ``attest``, unless ``attest`` is off: ``auto-challenge`` calibrates each
+    sealed challenge that is not calibrated, one stage per challenge, with
+    no change to its seal (``paper_attest``).
+6.  ``solve``, with ``auto_solve`` only: Solvers on each sealed, calibrated
+    challenge, whose best solutions are merged and sealed (``paper_solve``).
+7.  ``research``: ``auto-research`` takes one candidate at a time to a final
     verdict, round by round on its ``agent/`` branch. An approved claim
     graded ``SUBSTANTIVE`` or ``INCREMENTAL`` is merged, and ``seal-claim``
     seals it at once in a ``seal`` stage, so that the next candidate can
     build on it. A claim graded ``KNOWN`` or ``rejected`` stays on its
     branch, as does a round with no claim (the owner's policy,
     ``docs/review_modes.md``); the next Researcher is told about them.
-7.  ``index``: the record of the paper, ``domains/<d>/paper_runs/``
+8.  ``index``: the record of the paper, ``domains/<d>/paper_runs/``
     (``loopgt.records.paper_runs``), is written, and the index of the
     results regenerated, if either differs, on a ``seal/`` branch. The
     record keeps what the pull request's description says and the
@@ -111,6 +114,7 @@ from loopgt.pipelines import calibration
 from loopgt.pipelines import challenge
 from loopgt.pipelines import claim_review
 from loopgt.pipelines import delivery
+from loopgt.pipelines import paper_attest
 from loopgt.pipelines import paper_record
 from loopgt.pipelines import paper_solve
 from loopgt.pipelines import pipeline
@@ -130,10 +134,11 @@ SETUP = 'setup'
 CALIBRATE = 'calibrate'
 SURVEY = 'survey'
 CHALLENGES = 'challenges'
+ATTEST = paper_attest.ATTEST
 SOLVE = paper_solve.SOLVE
 RESEARCH = 'research'
 # What ``until`` may name, in the order the stages run.
-UNTIL = (SETUP, CALIBRATE, SURVEY, CHALLENGES, SOLVE, RESEARCH)
+UNTIL = (SETUP, CALIBRATE, SURVEY, CHALLENGES, ATTEST, SOLVE, RESEARCH)
 _FAILING = frozenset({
     lean_audit.FORBIDDEN_AXIOMS,
     lean_audit.STATEMENT_MISMATCH,
@@ -160,7 +165,9 @@ class PaperOptions:
         max_rounds: The round limit of the Setup and of each challenge.
         survey: Survey the open questions again, although the domain has
             them (``_survey_due``).
-        auto_solve: Run Solvers on the sealed challenges (stage 5).
+        attest: Calibrate the sealed challenges that are not calibrated
+            (stage 5).
+        auto_solve: Run Solvers on the sealed challenges (stage 6).
         solvers: How many Solvers run at once, at most.
         solve_rounds: How many rounds of Solvers each challenge gets.
         skip_build: Seal without requiring the Lean modules to build.
@@ -178,6 +185,7 @@ class PaperOptions:
     checkers: bool = False
     max_rounds: int = setup.DEFAULT_MAX_ROUNDS
     survey: bool = False
+    attest: bool = True
     auto_solve: bool = False
     solvers: int = paper_solve.DEFAULT_SOLVERS
     solve_rounds: int = paper_solve.DEFAULT_ROUNDS
@@ -723,7 +731,7 @@ def _seal_merged(paper: _Paper, claim: str) -> None:
 
 
 def _research_stage(paper: _Paper) -> None:
-    """Stage 5 (module docstring)."""
+    """Stage 7 (module docstring)."""
     name = paper.domain
     line = f'{RESEARCH} {name}'
     found = paper.state.in_progress or {}
@@ -787,7 +795,7 @@ def _research_stage(paper: _Paper) -> None:
 
 
 def _index_stage(paper: _Paper) -> None:
-    """Stage 6 (module docstring)."""
+    """Stage 8 (module docstring)."""
     name = paper_runs.path(paper.domain, paper.branch)
     record = paper_record.build_record(
         paper.root, paper.repository, paper.state,
@@ -973,7 +981,8 @@ def _run(paper: _Paper) -> str:
     """Runs the stages asked for, then the end. Returns why it stopped, or
     ''."""
     stages = (_setup_stage, _calibrate_stage, _survey_stage, _challenge_stage,
-              paper_solve.solve_stage, _research_stage)
+              paper_attest.attest_stage, paper_solve.solve_stage,
+              _research_stage)
     try:
         for stage, name in zip(stages, UNTIL):
             stage(paper)

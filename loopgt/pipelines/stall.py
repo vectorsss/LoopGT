@@ -19,7 +19,10 @@ one with its kind in brackets, then a title that ends with a full stop::
         Done when: ...
 
 The kinds are ``KINDS``. An item without a tag, or with another word in
-the brackets, counts as ``untagged``.
+the brackets, counts as ``untagged``. The kind ``calibration`` is a change
+of a challenge's calibration alone, its ``calibration.json`` and the
+statements of ``Calibration.lean``: the only kind that the calibration of a
+sealed challenge sends back to the Modeler (``challenge``).
 
 Recurrence
 ==========
@@ -36,7 +39,9 @@ from collections.abc import Sequence
 import dataclasses
 import re
 
-KINDS = ('setup', 'statement', 'checker', 'fixture', 'wording', 'proof')
+CALIBRATION = 'calibration'
+KINDS = ('setup', 'statement', 'checker', 'fixture', 'wording', 'proof',
+         CALIBRATION)
 UNTAGGED = 'untagged'
 SIMILARITY = 0.6
 
@@ -61,9 +66,12 @@ class Change:
     Attributes:
         kind: One of ``KINDS``, or ``untagged``.
         title: The first sentence of the item, or its bold title.
+        text: The whole item, without its tag, on one line. Two changes
+            are equal if their kinds and titles are.
     """
     kind: str
     title: str
+    text: str = dataclasses.field(default='', compare=False)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -153,7 +161,7 @@ def required_changes(text: str) -> tuple[Change, ...]:
         if tag and tag.group(1).lower() in KINDS:
             kind = tag.group(1).lower()
             body = tag.group(2)
-        changes.append(Change(kind=kind, title=_title(body)))
+        changes.append(Change(kind=kind, title=_title(body), text=body))
     return tuple(changes)
 
 
@@ -225,7 +233,8 @@ def render(unit: str, rounds: Sequence[Round]) -> str:
     """Renders the stall report: a table of changes per round, by kind.
 
     Args:
-        unit: The unit that stalled, ``<domain>`` or ``<domain>:<claim>``.
+        unit: The unit that stalled, ``<domain>``, ``<domain>:<claim>`` or
+            ``<domain>@<question>``.
         rounds: Its review rounds, oldest first.
 
     Returns:

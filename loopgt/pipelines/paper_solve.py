@@ -1,4 +1,4 @@
-"""Stage 5 of ``auto-paper``: Solvers on the sealed challenges of a paper.
+"""Stage 6 of ``auto-paper``: Solvers on the sealed challenges of a paper.
 
 With ``auto_solve``, the scheduler (``loopgt.pipelines.solve``) runs on each
 sealed challenge of the paper's domain, in turn, from the paper's tip. The
@@ -70,7 +70,7 @@ def _sealed_challenges(paper: Any) -> list[str]:
 
 
 def solve_stage(paper: Any) -> None:
-    """Stage 5 of ``paper`` (module docstring)."""
+    """Stage 6 of ``paper`` (module docstring)."""
     if not paper.options.auto_solve:
         return
     name = paper.domain

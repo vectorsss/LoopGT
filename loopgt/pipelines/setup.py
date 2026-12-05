@@ -51,6 +51,7 @@ import dataclasses
 import pathlib
 import shutil
 
+from loopgt.core import attestations
 from loopgt.core import certificates
 from loopgt.core import domains
 from loopgt.core import freeze
@@ -173,45 +174,93 @@ def _precheck(root: pathlib.Path, domain: str) -> str:
     return ''
 
 
-def _review_records(root: pathlib.Path, unit: seal.Unit) -> list[dict]:
-    """Returns the records of a unit's completed review runs, oldest first."""
+def review_records(
+        root: pathlib.Path,
+        unit: seal.Unit,
+        review_kind: str = attestations.CONTENT_REVIEW) -> list[dict]:
+    """Returns the records of a unit's completed review runs, oldest first.
+
+    Args:
+        root: Repository root.
+        unit: The unit.
+        review_kind: What the runs reviewed: ``content``, the unit itself,
+            or ``calibration``, a challenge's calibration alone. A run made
+            before runs recorded it reviewed the content.
+    """
     records = []
     for path in sorted(
         (root / paths.RUNS_DIR).glob(f'*/{run_record.RECORD_NAME}')):
         record = pipeline.read_json(path)
         if (record.get('role') == unit.reviewer_role and
                 record.get('status') == run_record.COMPLETED and
-                record.get('reviewed_unit') == unit.name):
+                record.get('reviewed_unit') == unit.name and
+            (record.get('review_kind') or
+             attestations.CONTENT_REVIEW) == review_kind):
             records.append(record)
     return records
 
 
 def last_review_run(root: pathlib.Path, unit: seal.Unit) -> dict | None:
-    """Returns the record of the latest completed review run of a unit."""
+    """Returns the record of the latest completed review run of a unit's
+    content."""
     latest = None
-    for record in _review_records(root, unit):
+    for record in review_records(root, unit):
         latest = record
     return latest
 
 
-def review_rounds(root: pathlib.Path, unit: seal.Unit) -> stall.Rounds:
+def reviewed_as_is(root: pathlib.Path,
+                   unit: seal.Unit,
+                   record: dict,
+                   review_kind: str = attestations.CONTENT_REVIEW) -> bool:
+    """Whether a review run saw the files that it reviews as they are now.
+
+    The run recorded, when it started, the files and what they import
+    (``seal.review_scope``); ``seal`` compares the same. A run made before
+    runs recorded what they import saw nothing that a seal can use.
+
+    Args:
+        root: Repository root.
+        unit: The unit under review.
+        record: The run's record.
+        review_kind: What the run reviewed.
+    """
+    try:
+        files, found = seal.review_scope(root, unit, review_kind)
+    except (seal.SealError, domains.DomainError):
+        return False
+    return (record.get('reviewed_files') == files and
+            record.get('reviewed_imports') == found)
+
+
+def review_rounds(
+        root: pathlib.Path,
+        unit: seal.Unit,
+        review_file: str | None = None,
+        review_kind: str = attestations.CONTENT_REVIEW) -> stall.Rounds:
     """Returns every review of a unit that ``runs/`` holds, oldest first.
 
     Runs are ordered by their ids, which start with the start time to the
     second. The pipeline keeps a copy of each review in the review run's
-    directory. A completed review run without that copy, for example one
-    started by hand, gives a round with no verdict and no changes.
+    directory, under the name of the review file. A completed review run
+    without that copy, for example one started by hand, gives a round with
+    no verdict and no changes.
 
     Args:
         root: Repository root.
         unit: The unit.
+        review_file: The review file that the runs wrote, from the root; by
+            default the unit's own (``seal.review_file``). The review of a
+            challenge's calibration is another file
+            (``challenges.calibration_review_file``).
+        review_kind: What the runs reviewed (``review_records``).
 
     Returns:
-        One round per completed review run of the unit.
+        One round per completed review run of the unit of that kind.
     """
-    name = pathlib.PurePosixPath(seal.review_file(unit)).name
+    name = pathlib.PurePosixPath(review_file or seal.review_file(unit)).name
     rounds = []
-    for record in _review_records(root, unit):
+    for record in review_records(root, unit, review_kind):
         run_id = str(record.get('run_id'))
         copy = root / paths.RUNS_DIR / run_id / name
         text = copy.read_text(encoding='utf-8') if copy.is_file() else None
@@ -382,8 +431,7 @@ def _start(setup: _Setup) -> _State:
     if objection:
         return _State(_MODEL, objection=objection)
     record = last_review_run(root, unit)
-    if record is None or record.get('reviewed_files') != seal.hashes(
-            root, unit):
+    if record is None or not reviewed_as_is(root, unit, record):
         return _State(_REVIEW)
     found = seal.verdict(root / seal.review_file(unit))
     if found == seal.APPROVE:

@@ -35,6 +35,7 @@ import shutil
 import sys
 import tempfile
 
+from loopgt.core import attestations
 from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import lean_audit
@@ -190,6 +191,44 @@ def keep_run(tree: pathlib.Path, root: pathlib.Path, run_id: str) -> None:
         shutil.copytree(source, target)
 
 
+def drop_seal(root: pathlib.Path, unit_name: str) -> bool:
+    """Drops a unit's seal, and the records about the unit, from
+    ``sealed.lock``.
+
+    Only for a work tree in which a run works without the unit's files, such
+    as a throwaway one: the runner then finds the protected files as they
+    are (``freeze.check``), and the unit's files, its review file and its
+    material are not protected there. A ``sealed.lock`` that cannot be read
+    is left as it is, and the runner refuses to start on it.
+
+    Args:
+        root: The work tree.
+        unit_name: The unit.
+
+    Returns:
+        Whether the file changed.
+    """
+    try:
+        found = freeze.read_lock(root)
+    except ValueError:
+        return False
+    records = {
+        key: record
+        for key, record in found.attestations.items()
+        if record.get('unit') != unit_name
+    }
+    if unit_name not in found.units and len(records) == len(found.attestations):
+        return False
+    freeze.write_lock(
+        root,
+        freeze.Lock(found.schema, {
+            name: entry
+            for name, entry in found.units.items()
+            if name != unit_name
+        }, records))
+    return True
+
+
 def read_json(path: pathlib.Path) -> dict:
     """Returns a JSON object from a file, or {} if it is missing or not one."""
     try:
@@ -203,7 +242,8 @@ def _resolve(
     context: Context,
     role: str,
     task: str = '',
-    review_unit: str | None = None
+    review_unit: str | None = None,
+    review_kind: str = attestations.CONTENT_REVIEW
 ) -> tuple[backends.Backend, backends.Settings, run_record.RunOptions]:
     """Returns how the pipeline runs a role: backend, settings, options."""
     settings = backends.settings_from_environ(context.environ, role)
@@ -213,6 +253,7 @@ def _resolve(
                                   permission=permission_for(context, settings),
                                   allow_unlocked=context.allow_unlocked,
                                   review_unit=review_unit,
+                                  review_kind=review_kind,
                                   bot=context.bot))
 
 
@@ -242,10 +283,12 @@ def check_start(context: Context, *roles: str) -> None:
         runner.check_bot_token(context.root, context.environ)
 
 
-def run_role(context: Context,
-             role: str,
-             task: str,
-             review_unit: str | None = None) -> run_record.RunRecord:
+def run_role(
+        context: Context,
+        role: str,
+        task: str,
+        review_unit: str | None = None,
+        review_kind: str = attestations.CONTENT_REVIEW) -> run_record.RunRecord:
     """Runs one role headless and returns its record, whatever the outcome.
 
     Args:
@@ -253,11 +296,15 @@ def run_role(context: Context,
         role: The role to play.
         task: The task text.
         review_unit: For a review run, the unit under review.
+        review_kind: For a review run, what it reviews: ``content``, the
+            unit, or ``calibration``, a challenge's calibration alone
+            (``run_record.RunOptions``).
 
     Returns:
         The final run record.
     """
-    backend, settings, options = _resolve(context, role, task, review_unit)
+    backend, settings, options = _resolve(context, role, task, review_unit,
+                                          review_kind)
     record = runner.run(context.root,
                         role,
                         backend,
