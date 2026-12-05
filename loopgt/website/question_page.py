@@ -69,11 +69,19 @@ def _challenge(page: layout.Page,
               href=wording.file_url(page.corpus.head.hash, challenge.lean_file))
     if challenge.level == seal.DRAFT:
         return join(link, ' (', wording.LEVELS[challenge.level], ')')
-    calibrated = (wording.CHALLENGE_CALIBRATED.format(
-        count=len(challenge.calibration))
-                  if challenge.calibration else wording.CHALLENGE_UNCALIBRATED)
-    return join(link, ' (', wording.LEVELS[challenge.level], '; ', calibrated,
-                ')')
+    if challenge.calibration:
+        calibrated = wording.CHALLENGE_CALIBRATED.format(
+            count=len(challenge.calibration))
+        if challenge.calibrated_on:
+            calibrated += wording.CHALLENGE_RECORDED.format(
+                day=challenge.calibrated_on)
+    else:
+        calibrated = wording.CHALLENGE_UNCALIBRATED
+    stale = ([
+        wording.CHALLENGE_STALE.format(reasons='; '.join(challenge.stale)), '; '
+    ] if challenge.stale else [])
+    return join(link, ' (', wording.LEVELS[challenge.level], '; ', *stale,
+                calibrated, ')')
 
 
 def _facts(page: layout.Page, model: models.Model,

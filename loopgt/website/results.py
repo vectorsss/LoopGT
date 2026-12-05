@@ -82,6 +82,9 @@ class Result:
             commit that the site is built from has them.
         published: The published files of each run (``run_files``), by
             run.
+        stale: Why what its specification rests on is no longer what the
+            seals recorded (``seal.result_stale``); empty if it is not
+            stale. A stale result counts as a draft in ``level``.
     """
     record: ledger.Result
     title: str
@@ -97,6 +100,7 @@ class Result:
     files_commit: str
     runs: tuple[dict, ...] = ()
     published: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    stale: tuple[str, ...] = ()
 
     @property
     def result_id(self) -> str:
@@ -293,4 +297,6 @@ def load(root: pathlib.Path, repository: gitlog.Repository, head: str,
                                      f'{directory}/{_LITERATURE}'),
                   files_commit=commit,
                   runs=unit_runs.readable(unit_runs.path(root, directory)),
-                  published=published_files(root, directory))
+                  published=published_files(root, directory),
+                  stale=tuple(seal.result_stale(root, manifest.name,
+                                                result_id)))

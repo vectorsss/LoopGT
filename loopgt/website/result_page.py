@@ -24,6 +24,8 @@ def _head(page: layout.Page, result: results.Result) -> markup.Html:
         layout.badge(wording.graded(result.grade),
                      layout.grade_colour(result.grade)),
     ]
+    if result.stale:
+        tags.append(layout.badge(wording.STALE, 'amber'))
     if result.is_rejected:
         tags.append(layout.badge(wording.REJECTED, 'amber'))
     elif not result.is_proved:
@@ -192,6 +194,7 @@ def _verification(page: layout.Page, result: results.Result) -> markup.Html:
          wording.TRUST.get(record.trust_level, record.trust_level)),
         (wording.STATUS, record.status),
         (wording.STATEMENT_REVIEW, wording.LEVELS[result.level]),
+        (wording.STALE, wording.stale(result.stale) if result.stale else None),
         (wording.MODEL_REVIEW,
          join(wording.LEVELS[model.level], ', ', page.model(model.name))
          if model else None),
