@@ -1,0 +1,38 @@
+{
+  "name": "bimatrix_equilibria",
+  "title": "Stable-set bounds and maximal numbers of Nash equilibria in non-degenerate bimatrix games (Ickstadt, Theobald, and von Stengel, 2025)",
+  "lean_module": "LoopGT.Domains.BimatrixEquilibria",
+  "result_classes": ["bound", "construction", "property"],
+  "targets": [
+    {
+      "theorem": "LoopGT.BimatrixEquilibria.familyNonempty",
+      "statement": "LoopGT.BimatrixEquilibria.Stmt_nonempty",
+      "kind": "nonempty"
+    },
+    {
+      "theorem": "LoopGT.BimatrixEquilibria.labeledPolytopeEven",
+      "statement": "LoopGT.BimatrixEquilibria.Stmt_labeledPolytopeEven",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.BimatrixEquilibria.labeledPolytopeIndex",
+      "statement": "LoopGT.BimatrixEquilibria.Stmt_labeledPolytopeIndex",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.BimatrixEquilibria.stableSetBound",
+      "statement": "LoopGT.BimatrixEquilibria.Stmt_stableSetBound",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.BimatrixEquilibria.disjointCliqueBound",
+      "statement": "LoopGT.BimatrixEquilibria.Stmt_disjointCliqueBound",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.BimatrixEquilibria.facetStableSetBound",
+      "statement": "LoopGT.BimatrixEquilibria.Stmt_facetStableSetBound",
+      "kind": "calibration"
+    }
+  ]
+}

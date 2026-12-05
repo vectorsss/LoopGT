@@ -1,0 +1,38 @@
+{
+  "run_id": "20261204T001042Z-modeler-antigravity-747f",
+  "status": "completed",
+  "role": "modeler",
+  "backend": "antigravity",
+  "backend_version": "1.5.23",
+  "model": "gemini-4-carbon",
+  "reported_model": "gemini-4-carbon",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "0bf5fb53670a497a146d864cf0477785dde30bda",
+  "started": "2026-12-04T00:10:42+00:00",
+  "finished": "2026-12-04T00:47:22+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": null,
+  "reviewed_files": null,
+  "frozen_violations": [],
+  "user_config_loaded": [
+    "settings",
+    "instructions",
+    "plugins",
+    "mcp-servers",
+    "skills",
+    "hooks"
+  ],
+  "token_usage": {
+    "input_tokens": 484421,
+    "output_tokens": 137050,
+    "thinking_tokens": 107479,
+    "cache_read_tokens": 19109227,
+    "total_tokens": 621471
+  }
+}
