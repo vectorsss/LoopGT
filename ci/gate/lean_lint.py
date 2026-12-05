@@ -27,7 +27,11 @@ nest and its strings have escapes, so removing them could hide code from
 this check. A comment that names a banned word has to be reworded.
 
 Under the strict rules (``maintainers``) a finding fails the pull request.
-Under the owner's rules the findings are only reported.
+Under the owner's rules the findings are only reported, but for those in a
+challenge's calibration, ``Calibration.lean`` and the proofs in
+``Calibration/``: agents write them for the owner's pipelines, so they fail
+every part of every pull request, the stages of a paper and a pull request
+that is not staged alike.
 
 Usage::
 
@@ -45,8 +49,9 @@ from ci.gate import maintainers
 from ci.gate import stages
 from ci import git
 
-# The folder of a challenge's calibration proofs (``loopgt.core.challenges``).
-_CALIBRATION_PROOF = re.compile(r'/Challenges/[^/]+/Calibration/')
+# A challenge's calibration: its statements and the folder of their proofs
+# (``loopgt.core.challenges``).
+_CALIBRATION = re.compile(r'/Challenges/[^/]+/Calibration(?:\.lean$|/)')
 
 BANNED = ('axiom', 'unsafe', 'extern', 'implemented_by', 'native',
           'native_decide', 'ofReduceBool', 'ofReduceNat', 'reduceBool',
@@ -215,25 +220,27 @@ def _report(found: dict[str, list[str]], rules: maintainers.Rules) -> str:
     return '\n'.join(lines) + '\n'
 
 
-def _calibration_proofs(found: dict[str, list[str]],
-                        segment: stages.Segment) -> str:
-    """Reports what the strict rules forbid in a challenge's calibration
-    proofs that a stage of a challenge adds: a Prover wrote them, so they
-    fail the stage whatever its rules (``docs/ci.md``, "Lean lint")."""
-    if segment.kind != stages.CHALLENGE:
+def _calibration_files(found: dict[str, list[str]],
+                       segment: stages.Segment) -> str:
+    """Reports what the strict rules forbid in the files of a challenge's
+    calibration that a segment adds or changes under the owner's rules: a
+    Modeler and a Prover wrote them, so they fail the segment whatever its
+    rules (``docs/ci.md``, "Lean lint"). Under the strict rules the report
+    of the segment fails on them already."""
+    if segment.rules.strict:
         return ''
-    proofs = {
+    files = {
         path: items
         for path, items in found.items()
-        if _CALIBRATION_PROOF.search(path)
+        if _CALIBRATION.search(path)
     }
-    if not proofs:
+    if not files:
         return ''
     lines = [
-        'FAIL: a Prover wrote these calibration proofs, which are linted '
-        'under the strict rules in every stage:'
+        'FAIL: agents wrote these files of a calibration, which are linted '
+        'under the strict rules in every part of every pull request:'
     ]
-    for path, items in proofs.items():
+    for path, items in files.items():
         lines.append(f'    {path}')
         lines.extend(f'        {item}' for item in items)
     return '\n'.join(lines) + '\n'
@@ -257,9 +264,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             found = check(root, segment.base, segment.head)
             report += segment.heading + _report(found, segment.rules)
             failed = failed or (segment.rules.strict and bool(found))
-            proofs = _calibration_proofs(found, segment)
-            report += proofs
-            failed = failed or bool(proofs)
+            calibration = _calibration_files(found, segment)
+            report += calibration
+            failed = failed or bool(calibration)
     except (git.GitError, maintainers.MaintainersError) as error:
         print(f'error: {error}')
         return 2

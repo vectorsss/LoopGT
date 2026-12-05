@@ -39,16 +39,21 @@ Which rules a stage gets:
 
 *   ``calibrate``, ``survey``, ``research`` and ``solve`` hold what agents
     committed, so they get the strict rules, as the bot's pull request would.
-*   ``setup``, ``challenge``, ``seal`` and ``index`` hold what a pipeline
-    committed as the owner. They get the owner's rules, and a shape
-    (``shape_problems``): they change only the paths that their pipeline
-    writes, add no seal but that of the units they name, and leave every
-    other seal as it is. Their Lean files are those of the layout, the
+*   ``setup``, ``challenge``, ``attest``, ``seal`` and ``index`` hold what
+    a pipeline committed as the owner. They get the owner's rules, and a
+    shape (``shape_problems``): they change only the paths that their
+    pipeline writes, add no seal but that of the units they name, and leave
+    every other seal as it is. Their Lean files are those of the layout, the
     unit they name shares them with no other pack or question, and a
     challenge that registers its question adds that question to the list
-    and to the register, and nothing else. A stage of seals names claims
-    that ``seal-claim`` sealed or solutions that ``seal-solutions`` sealed,
-    not both.
+    and to the register, and nothing else. A stage of kind ``attest``
+    records the calibration of a sealed challenge (``seal.attest``): it
+    changes the calibration's material, its review and its proofs, the
+    domain's records of runs, ``sealed.lock`` and the index, and no seal. A
+    stage of seals names claims that ``seal-claim`` sealed or solutions that
+    ``seal-solutions`` sealed, not both. What such a stage appends to
+    ``sealed.lock``, and which files it may protect, are rules of their own
+    (``lock_rules``).
 *   ``manual`` holds the owner's own work, merged like any stage. It gets
     the owner's rules and has no shape; the report lists it.
 
@@ -93,14 +98,16 @@ SETUP = 'setup'
 CALIBRATE = 'calibrate'
 SURVEY = 'survey'
 CHALLENGE = 'challenge'
+ATTEST = 'attest'
 SOLVE = 'solve'
 RESEARCH = 'research'
 SEAL = 'seal'
 INDEX = 'index'
 # Stages whose commits agents made, and stages that a pipeline committed.
 AGENT_KINDS = (CALIBRATE, SURVEY, RESEARCH, SOLVE)
-PIPELINE_KINDS = (SETUP, CHALLENGE, SEAL, INDEX)
-KINDS = (SETUP, CALIBRATE, SURVEY, CHALLENGE, SOLVE, RESEARCH, SEAL, INDEX)
+PIPELINE_KINDS = (SETUP, CHALLENGE, ATTEST, SEAL, INDEX)
+KINDS = (SETUP, CALIBRATE, SURVEY, CHALLENGE, ATTEST, SOLVE, RESEARCH, SEAL,
+         INDEX)
 # The owner's own work, merged like a stage, and commits that nothing names.
 MANUAL = 'manual'
 UNMARKED = 'unmarked'
@@ -130,6 +137,7 @@ _UNITS = {
     CALIBRATE: (seal.SETUP, _ONE),
     SURVEY: (seal.SETUP, _ONE),
     CHALLENGE: (seal.CHALLENGE, _ONE),
+    ATTEST: (seal.CHALLENGE, _ONE),
     SOLVE: (seal.CLAIM, _ONE),
     RESEARCH: (seal.CLAIM, _ONE),
     SEAL: (seal.CLAIM, _SOME),
@@ -565,6 +573,10 @@ def _challenge_paths(root: pathlib.Path, segment: Segment, unit: seal.Unit,
                      registers: bool) -> tuple[Callable[[str], bool], str]:
     """What the stage of a challenge may change (``challenge._deliver``).
 
+    A stage of kind ``challenge`` writes the challenge, its review and its
+    calibration; one of kind ``attest`` the calibration alone, and the
+    review of it (``challenges.calibration_review_file``).
+
     Args:
         root: Any directory inside the repository.
         segment: The stage.
@@ -577,12 +589,18 @@ def _challenge_paths(root: pathlib.Path, segment: Segment, unit: seal.Unit,
     pack = f'{paths.DOMAINS_DIR}/{unit.domain}/'
     lean_dir, why = _lean_dir(root, segment, unit.domain)
     files = {
-        challenges.json_file(unit.domain, unit.question),
-        seal.review_file(unit),
+        challenges.calibration_json(unit.domain, unit.question),
         f'{pack}{RUNS_NAME}',
         freeze.SEAL_NAME,
         INDEX_PATH,
     }
+    if segment.kind == ATTEST:
+        files.add(challenges.calibration_review_file(unit.domain,
+                                                     unit.question))
+    else:
+        files.update(
+            (challenges.json_file(unit.domain,
+                                  unit.question), seal.review_file(unit)))
     if registers:
         files.update((f'{pack}{FRONTIER_NAME}', f'{pack}{REGISTER_NAME}'))
     folders = [f'{pack}{RUN_FILES_NAME}/']
@@ -590,8 +608,9 @@ def _challenge_paths(root: pathlib.Path, segment: Segment, unit: seal.Unit,
         own = (f'{lean_dir}/{challenges.LEAN_DIR}/'
                f'{seal.camel_case(unit.question)}')
         # The challenge, its calibration's statements and their proofs.
-        files.update(
-            (f'{own}.lean', f'{own}/{challenges.CALIBRATION_LEAN}.lean'))
+        files.add(f'{own}/{challenges.CALIBRATION_LEAN}.lean')
+        if segment.kind != ATTEST:
+            files.add(f'{own}.lean')
         folders.append(f'{own}/{challenges.CALIBRATION_LEAN}/')
 
     def allowed(path: str) -> bool:
@@ -627,11 +646,13 @@ def _seal_problems(root: pathlib.Path, segment: Segment) -> list[str]:
         if after.get(name) != entry
     ]
     added = set(after) - set(before)
-    named = set(segment.units)
+    named = set() if segment.kind == ATTEST else set(segment.units)
     wrong = added ^ named if segment.kind == SEAL else added - named
     if wrong:
         may = ('exactly the units that its line names' if segment.kind == SEAL
-               else 'no unit but the one that its line names'
+               else 'no unit: it records the calibration of a challenge that '
+               'is sealed' if segment.kind == ATTEST else
+               'no unit but the one that its line names'
                if segment.units else 'no unit, since its line names none')
         problems.append(
             f'{segment.label} seals '
@@ -679,12 +700,13 @@ def shape_problems(root: pathlib.Path, segment: Segment) -> list[str]:
         of the units it names, one per other unit that has the Lean files of
         the unit it names, and for a challenge that registers its question
         one per file in which it does more; nothing for a stage of another
-        kind.
+        kind. What the stage appends to ``sealed.lock`` and what it protects
+        are ``lock_rules``'s.
     """
     if segment.kind not in PIPELINE_KINDS:
         return []
     why, more = '', []
-    if segment.kind in (SETUP, CHALLENGE):
+    if segment.kind in (SETUP, CHALLENGE, ATTEST):
         unit = seal.parse_unit(segment.units[0])
         more = [
             f'{segment.label} names a unit whose Lean files are also those '
@@ -700,6 +722,8 @@ def shape_problems(root: pathlib.Path, segment: Segment) -> list[str]:
         allowed, why = _challenge_paths(root, segment, unit, registers)
         if registers:
             more += _registration_problems(root, segment, unit)
+    elif segment.kind == ATTEST:
+        allowed, why = _challenge_paths(root, segment, unit, False)
     elif segment.kind == SEAL:
         allowed = _seal_paths(segment.units)
         more = _mixed_seals(root, segment)
@@ -778,23 +802,10 @@ def _merge_segment(root: pathlib.Path, commit: str, parents: list[str],
                    stage.units, commit)
 
 
-def plan(root: pathlib.Path, base: str, head: str,
-         rules: maintainers.Rules) -> Plan:
-    """Says how a pull request is checked (module docstring).
-
-    Args:
-        root: Any directory inside the repository.
-        base: The commit the pull request started from (the merge base).
-        head: The pull request's head commit.
-        rules: The rules that the pull request gets as a whole.
-
-    Returns:
-        The plan. A pull request that is not staged has one segment, from
-        ``base`` to ``head``, with ``rules``.
-
-    Raises:
-        git.GitError: If a git command fails.
-    """
+def _read(root: pathlib.Path, base: str, head: str,
+          rules: maintainers.Rules) -> Plan:
+    """Cuts a pull request into its segments (``plan``), without the shapes
+    of its stages."""
     if not is_staged(rules):
         return Plan(False, (Segment(base, head, rules),))
     segments: list[Segment] = []
@@ -821,15 +832,40 @@ def plan(root: pathlib.Path, base: str, head: str,
             segments.append(
                 Segment(previous, commit, _rules(rules, UNMARKED), UNMARKED))
         previous = commit
-    for segment in segments:
-        problems.extend(shape_problems(root, segment))
     return Plan(True, tuple(segments), tuple(problems))
+
+
+def plan(root: pathlib.Path, base: str, head: str,
+         rules: maintainers.Rules) -> Plan:
+    """Says how a pull request is checked (module docstring).
+
+    Args:
+        root: Any directory inside the repository.
+        base: The commit the pull request started from (the merge base).
+        head: The pull request's head commit.
+        rules: The rules that the pull request gets as a whole.
+
+    Returns:
+        The plan. A pull request that is not staged has one segment, from
+        ``base`` to ``head``, with ``rules``.
+
+    Raises:
+        git.GitError: If a git command fails.
+    """
+    found = _read(root, base, head, rules)
+    shapes = [
+        problem for segment in found.segments
+        for problem in shape_problems(root, segment)
+    ]
+    return dataclasses.replace(found, problems=(*found.problems, *shapes))
 
 
 def split(root: pathlib.Path, base: str, head: str,
           rules: maintainers.Rules) -> tuple[Segment, ...]:
-    """Returns the segments of a pull request (``plan``)."""
-    return plan(root, base, head, rules).segments
+    """Returns the segments of a pull request (``plan``), without reading
+    the shapes of its stages, which only the check of protected files
+    reports."""
+    return _read(root, base, head, rules).segments
 
 
 def _who(root: pathlib.Path, commit: str) -> str:

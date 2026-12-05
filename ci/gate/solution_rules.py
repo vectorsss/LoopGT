@@ -19,9 +19,12 @@ rules of ``review_gate``, whoever its author is:
     the claim unit and the Markdown files byte for byte, and ``result.json``
     key for key, but for what its contributor declares
     (``solution_records``). Its status is ``candidate``.
-3.  Its challenge, in the same domain, is sealed or frozen, and
-    calibrated (``seal.uncalibrated``): a solution of a challenge whose
-    definitions no theorem tests could solve a misstated question.
+3.  Its challenge, in the same domain, is sealed or frozen, not stale, and
+    calibrated (``seal.uncalibrated``): a record of its calibration is in
+    force, about the challenge's content as it is, and valid
+    (``attestations.effective``). A solution of a challenge whose
+    definitions no theorem tests could solve a misstated question, and so
+    could one of a challenge whose definitions changed after its seal.
 4.  It beats every solution of the same challenge and side on the base that
     is not rejected: a larger lower bound, a smaller upper bound. A
     conjecture is solved once, by a proof or by a refutation.

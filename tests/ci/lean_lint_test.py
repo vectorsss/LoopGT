@@ -153,29 +153,76 @@ class CheckTest(git_fixture.GitTestCase):
         self.assertIn('No Lean file holds', output)
 
 
-class CalibrationProofTest(unittest.TestCase):
-    """A Prover's calibration proofs fail a challenge's stage whatever its
-    rules."""
+_CALIBRATION_PROOF = ('lean/LoopGT/Domains/Toy/Challenges/WorstRatio/'
+                      'Calibration/Proof.lean')
+_CALIBRATION = 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Calibration.lean'
 
-    _PROOF = ('lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Calibration/'
-              'Proof.lean')
 
-    def _report(self, kind: str, path: str) -> str:
+class CalibrationTest(unittest.TestCase):
+    """The files of a challenge's calibration fail every part of every pull
+    request whatever its rules."""
+
+    def _report(self, kind: str, path: str, strict: bool = False) -> str:
         segment = stages.Segment(
             'base', 'head',
-            maintainers.Rules(False, 'the owner', 'paper/x', 'owner'), kind)
+            maintainers.Rules(strict, 'the owner', 'paper/x', 'owner'), kind)
         # pylint: disable-next=protected-access
-        return lean_lint._calibration_proofs({path: ['line 1: "sorryAx"']},
-                                             segment)
+        return lean_lint._calibration_files({path: ['line 1: "sorryAx"']},
+                                            segment)
 
-    def test_a_proof_in_a_challenges_stage_fails(self):
-        report = self._report(stages.CHALLENGE, self._PROOF)
-        self.assertIn('FAIL', report)
-        self.assertIn(self._PROOF, report)
+    def test_a_calibration_under_the_owners_rules_fails_everywhere(self):
+        # Every stage of a paper, and a pull request that is not staged.
+        for kind in (*stages.KINDS, stages.MANUAL, stages.UNMARKED, ''):
+            for path in (_CALIBRATION_PROOF, _CALIBRATION):
+                with self.subTest(kind=kind, path=path):
+                    report = self._report(kind, path)
+                    self.assertIn('FAIL', report)
+                    self.assertIn(path, report)
 
-    def test_other_files_and_stages_keep_their_rules(self):
-        self.assertEqual(self._report(stages.RESEARCH, self._PROOF), '')
-        self.assertEqual(self._report(stages.CHALLENGE, _CLAIM), '')
+    def test_other_files_keep_their_rules(self):
+        for path in (_CLAIM, 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.'
+                     'lean', 'lean/LoopGT/Domains/Toy/Calibration.lean'):
+            with self.subTest(path=path):
+                self.assertEqual(self._report(stages.CHALLENGE, path), '')
+
+    def test_the_strict_rules_fail_on_it_already(self):
+        self.assertEqual(
+            self._report(stages.RESEARCH, _CALIBRATION_PROOF, True), '')
+
+
+class CalibrationMainTest(git_fixture.GitTestCase):
+    """The command line on a pull request that is not staged."""
+
+    def setUp(self):
+        super().setUp()
+        self.base = self.commit({'a.txt': 'a\n'})
+        patcher = mock.patch.object(maintainers,
+                                    'load',
+                                    return_value=frozenset({'owner'}))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _main(self) -> tuple[int, str]:
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = lean_lint.main([
+                '--root',
+                str(self.root), '--base', self.base, '--head', 'HEAD',
+                '--branch', 'fix', '--author', 'owner'
+            ])
+        return code, output.getvalue()
+
+    def test_the_owners_own_calibration_is_linted_strictly(self):
+        self.commit({_CALIBRATION: '#eval 1\n'})
+        code, output = self._main()
+        self.assertEqual(code, 1, output)
+        self.assertIn('FAIL: agents wrote these files of a calibration', output)
+
+    def test_the_owners_other_files_are_only_reported(self):
+        self.commit({_PROOFS: '#eval 1\n'})
+        code, output = self._main()
+        self.assertEqual(code, 0, output)
+        self.assertIn('Reported, never a failure', output)
 
 
 if __name__ == '__main__':

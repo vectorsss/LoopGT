@@ -14,7 +14,11 @@ and optionally for its base. The gate fails on:
     ``loopgt.core.lean_audit``) or ``build_failed``, or with an unknown
     status;
 *   a target that is ``proved`` at the base and is not ``proved``, or is no
-    longer audited at all, in the revision under test;
+    longer audited at all, in the revision under test; but a theorem that
+    is no longer audited is no failure when every record of
+    ``sealed.lock`` that says the audit proved it is out of force or
+    revoked at the revision under test (``loopgt.core.freeze``): a
+    calibration withdrawn and made again may drop a target;
 *   a solution (``loopgt.core.solutions``) that the revision touches, as
     the diff from ``--base`` to ``--head`` in the repository at ``--root``
     says, whose theorem is not ``proved``: a solution is checked by the
@@ -22,7 +26,13 @@ and optionally for its base. The gate fails on:
 *   a theorem of the calibration of such a solution's challenge, or of the
     conjecture that it assumes, that is not ``proved``: the calibration
     tests the definitions that a solution proves something of
-    (``loopgt.core.challenges``);
+    (``loopgt.core.challenges``). The targets are those that the audit
+    reads (``challenges.calibration_targets``): the challenge's
+    ``calibration.json``, or the list in its JSON file of the layout before
+    it;
+*   a theorem that a record appended to ``sealed.lock`` between ``--base``
+    and ``--head`` says the audit proved (``loopgt.core.attestations``),
+    which is not ``proved``: the record holds what this build shows;
 *   a result that the revision touches and whose record says that a check
     passed, with the status ``verified``, ``approved`` or ``accepted``,
     whose theorem is not ``proved``: a status says what this build shows.
@@ -54,6 +64,9 @@ Usage::
 
     python -m ci.lean.audit_gate --head-dir H [--base-dir B] [--summary FILE]
       [--root R --base B --head H]
+
+``R`` is a work tree of ``H``: the targets of a calibration and the records
+in force are read from its files.
 """
 
 import argparse
@@ -64,11 +77,13 @@ import sys
 
 from loopgt.core import challenges
 from loopgt.core import domains
+from loopgt.core import freeze
 from loopgt.core import lean_audit
 from loopgt.core import paths
 from loopgt.core import solutions
 from loopgt.records import ledger
 from ci import git
+from ci.gate import lock_rules
 from ci.gate import review_gate
 from ci.gate import solution_rules
 
@@ -225,14 +240,36 @@ def results_checked(root: pathlib.Path, base: str,
     return found, problems
 
 
+def _calibration(root: pathlib.Path, domain_name: str,
+                 question: str) -> list[str]:
+    """Returns the theorems of a challenge's calibration, as the audit reads
+    them (``challenges.calibration_targets``) in the tree ``root``; none if
+    the domain does not load or the challenge cannot be read."""
+    try:
+        domain = domains.load(root, domain_name)
+    except domains.DomainError:
+        return []
+    targets, _ = challenges.calibration_targets(root, domain)
+    return [
+        target.theorem
+        for target in targets
+        if target.unit == f'{domain_name}@{question}'
+    ]
+
+
 def calibrations_touched(root: pathlib.Path, base: str,
                          head: str) -> dict[str, dict[str, str]]:
     """Returns the calibration theorems of the challenges that the touched
     solutions answer or assume, by domain, each with words for a message.
 
-    A solution is touched as for ``solutions_touched``. A challenge whose
-    JSON file cannot be read, or declares no calibration, adds nothing:
-    the rules of solutions refuse it (``solution_rules``).
+    A solution is touched as for ``solutions_touched``. A challenge that
+    cannot be read, or has no calibration, adds nothing: the rules of
+    solutions refuse it (``solution_rules``).
+
+    Args:
+        root: A work tree of ``head``, whose files give the targets.
+        base: The revision the diff starts from.
+        head: The revision under test.
     """
     found: dict[str, dict[str, str]] = {}
     for result_id in _touched(root, base, head):
@@ -241,18 +278,75 @@ def calibrations_touched(root: pathlib.Path, base: str,
             continue
         domain, claim = solution
         for question in (claim.get('challenge'), claim.get('assuming')):
-            if not isinstance(question, str):
-                continue
-            raw, _ = _object_at(root, head,
-                                challenges.json_file(domain, question))
-            try:
-                challenge = challenges.parse(raw, domain, question)
-            except challenges.ChallengeError:
+            if not isinstance(question, str) or not (
+                    challenges.is_valid_question(question)):
                 continue
             words = (f'the solution {result_id} counts only if '
-                     f'{challenge.unit} is calibrated')
-            for target in challenge.calibration or ():
-                found.setdefault(domain, {})[target.theorem] = words
+                     f'{domain}@{question} is calibrated')
+            for theorem in _calibration(root, domain, question):
+                found.setdefault(domain, {})[theorem] = words
+    return found
+
+
+def _proved(record: object) -> list[str]:
+    """The theorems that a record says the audit proved."""
+    audit = record.get('audit') if isinstance(record, dict) else None
+    proved = audit.get('proved') if isinstance(audit, dict) else None
+    return sorted(proved) if isinstance(proved, dict) else []
+
+
+def _domain_of(record: dict) -> str:
+    """The domain of the unit that a record is about."""
+    return str(record.get('unit')).partition('@')[0].partition(':')[0]
+
+
+def records_appended(root: pathlib.Path, base: str,
+                     head: str) -> dict[str, dict[str, str]]:
+    """Returns the theorems that the records appended to ``sealed.lock``
+    between two revisions say the audit proved, by domain, each with words
+    for a message.
+
+    Raises:
+        lock_rules.LockError: If ``sealed.lock`` does not read at either
+            revision.
+    """
+    found: dict[str, dict[str, str]] = {}
+    added = lock_rules.appended(lock_rules.lock_at(root, base),
+                                lock_rules.lock_at(root, head))
+    for key, record in added.items():
+        words = f'the record {key} says the audit proved it'
+        for theorem in _proved(record):
+            found.setdefault(_domain_of(record), {})[theorem] = words
+    return found
+
+
+def retired(root: pathlib.Path, head: str) -> dict[str, set[str]]:
+    """Returns the theorems that may stop being audited at a revision.
+
+    They are the theorems that a record of ``sealed.lock`` says the audit
+    proved, when every such record is out of force or revoked
+    (``freeze.in_force``), by domain.
+
+    Args:
+        root: A work tree of ``head``.
+        head: The revision under test.
+
+    Raises:
+        lock_rules.LockError: If ``sealed.lock`` does not read there.
+    """
+    lock = lock_rules.lock_at(root, head)
+    in_force = freeze.in_force(root, lock)
+    named: dict[tuple[str, str], bool] = {}
+    for key, record in lock.attestations.items():
+        if record.get('kind') == freeze.REVOKE:
+            continue
+        for theorem in _proved(record):
+            place = (_domain_of(record), theorem)
+            named[place] = named.get(place, False) or key in in_force
+    found: dict[str, set[str]] = {}
+    for (domain, theorem), counts in named.items():
+        if not counts:
+            found.setdefault(domain, set()).add(theorem)
     return found
 
 
@@ -295,7 +389,8 @@ def _unproved(head: Statuses, required: dict[str, set[str]],
 def compare(head: Statuses,
             base: Statuses,
             required: dict[str, set[str]] | None = None,
-            checked: dict[str, dict[str, str]] | None = None) -> list[str]:
+            checked: dict[str, dict[str, str]] | None = None,
+            dropped: dict[str, set[str]] | None = None) -> list[str]:
     """Applies the rules of the module docstring.
 
     Args:
@@ -305,11 +400,14 @@ def compare(head: Statuses,
             must be ``proved``.
         checked: The theorems of the touched results that say they are
             checked, by domain (the first value of ``results_checked``),
-            which must be ``proved`` too.
+            and of the appended records, which must be ``proved`` too.
+        dropped: The theorems, by domain, that may be proved at the base
+            and no longer audited (``retired``).
 
     Returns:
         One message per violation.
     """
+    dropped = dropped or {}
     problems = _unproved(head, required or {}, checked or {})
     for domain, targets in sorted(head.items()):
         for theorem, status in sorted(targets.items()):
@@ -321,6 +419,9 @@ def compare(head: Statuses,
     for domain, targets in sorted(base.items()):
         for theorem, status in sorted(targets.items()):
             if status != lean_audit.PROVED:
+                continue
+            if (theorem not in head.get(domain, {}) and
+                    theorem in dropped.get(domain, ())):
                 continue
             now = head.get(domain, {}).get(theorem, 'not audited')
             if now != lean_audit.PROVED:
@@ -347,15 +448,20 @@ def _touched_targets(
     root: pathlib.Path, base: str, head: str
 ) -> tuple[dict[str, set[str]], dict[str, dict[str, str]], list[str]]:
     """What the touched results ask the audit to prove: the theorems of the
-    solutions, those of the results that say they are checked and of the
-    calibrations of the solutions' challenges, and problems."""
+    solutions, those of the results that say they are checked, of the
+    calibrations of the solutions' challenges and of the appended records,
+    and problems."""
     try:
         required = solutions_touched(root, base, head)
         checked, problems = results_checked(root, base, head)
-        for domain, theorems in calibrations_touched(root, base, head).items():
-            checked.setdefault(domain, {}).update(theorems)
+        for found in (calibrations_touched(root, base, head),
+                      records_appended(root, base, head)):
+            for domain, theorems in found.items():
+                checked.setdefault(domain, {}).update(theorems)
     except git.GitError as error:
         return {}, {}, [f'the touched results cannot be found: {error}']
+    except lock_rules.LockError as error:
+        return {}, {}, [f'the records cannot be read: {error}']
     return required, checked, problems
 
 
@@ -382,12 +488,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                    if _NO_REPORT in problem else ''))
     if not head and not problems:
         problems.append('no audit output found')
-    required, checked = {}, {}
+    required, checked, dropped = {}, {}, {}
     if args.root:
         required, checked, found = _touched_targets(pathlib.Path(args.root),
                                                     args.base, args.head)
         problems += found
-    problems += compare(head, base, required, checked)
+        try:
+            dropped = retired(pathlib.Path(args.root), args.head)
+        except (git.GitError, lock_rules.LockError) as error:
+            problems.append(f'the records cannot be read: {error}')
+    problems += compare(head, base, required, checked, dropped)
     table = render(head, base)
     print(table)
     if args.summary:

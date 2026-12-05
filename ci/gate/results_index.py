@@ -11,11 +11,14 @@ and ``status --write``. Two rules keep it that way:
 2.  The index must equal what the ledger generates from the pull request's
     own files. Its inputs are the records and the summaries under
     ``results/``; ``sealed.lock``, ``FROZEN`` and ``frozen.lock``, with the
-    files of the units they cover, which decide the review levels; and of
-    each domain pack the manifest, the claims, ``setup_review.md``,
-    ``calibration.md`` and whether it has a ``findings.md``. A pull request
-    under the owner's rules fails if the index differs and the pull request
-    changes something under ``results/`` or ``sealed.lock``. Otherwise the
+    files of the units they cover and the files that those import, which
+    decide the review levels and whether a specification is stale, and the
+    published records of the runs that back a calibration a solution relies
+    on; and of each domain pack the manifest, the claims,
+    ``setup_review.md``, ``calibration.md`` and whether it has a
+    ``findings.md``. A pull request under the owner's rules fails if the
+    index differs and the pull request changes something under
+    ``results/`` or ``sealed.lock``. Otherwise the
     difference is only reported: under the strict rules, because a claim
     reaches ``main`` without its row, which ``seal-claim`` adds after the
     merge; under the owner's rules, because ``main``'s index may be waiting

@@ -11,6 +11,7 @@ import unittest
 
 from loopgt.core import challenges
 from loopgt.core import solutions
+from loopgt.pipelines import paper_record
 from loopgt.records import frontier
 from loopgt.records import ledger
 from loopgt.records import paper_runs
@@ -150,6 +151,7 @@ class ShapeTest(_ShapeTestCase):
     def test_the_stage_of_a_challenge(self):
         allowed = ('domains/toy/challenges/worst_ratio.json',
                    'domains/toy/challenges/worst_ratio_review_agent.md',
+                   'domains/toy/challenges/worst_ratio/calibration.json',
                    'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.lean',
                    'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/'
                    'Calibration.lean',
@@ -159,6 +161,10 @@ class ShapeTest(_ShapeTestCase):
                    'domains/toy/runs/20261202T100000Z-modeler-fake-0001/'
                    'prompt.md')
         refused = ('domains/toy/challenges/other.json',
+                   'domains/toy/challenges/worst_ratio/'
+                   'calibration_review_agent.md',
+                   'domains/toy/challenges/worst_ratio/notes.md',
+                   'domains/toy/challenges/other/calibration.json',
                    'lean/LoopGT/Domains/Toy/Challenges/Other.lean',
                    'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Other.lean',
                    'lean/LoopGT/Domains/Toy/Setup.lean',
@@ -168,6 +174,38 @@ class ShapeTest(_ShapeTestCase):
         self.assertEqual(
             sorted(self._refused('challenge toy@worst_ratio', *refused)),
             sorted(refused))
+
+    def test_the_stage_of_a_calibration_attested_after_the_seal(self):
+        # The material, its review, the proofs, the records of runs, the
+        # lock and the index; never the challenge or its founding review.
+        allowed = ('domains/toy/challenges/worst_ratio/calibration.json',
+                   'domains/toy/challenges/worst_ratio/'
+                   'calibration_review_agent.md',
+                   'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/'
+                   'Calibration.lean',
+                   'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/'
+                   'Calibration/Proof.lean', 'domains/toy/runs.json',
+                   'domains/toy/runs/20261202T100000Z-prover-fake-0001/'
+                   'run.json', 'sealed.lock', 'results/README.md')
+        refused = ('domains/toy/challenges/worst_ratio.json',
+                   'domains/toy/challenges/worst_ratio_review_agent.md',
+                   'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.lean',
+                   'domains/toy/challenges/worst_ratio/notes.md',
+                   'domains/toy/challenges/other/calibration.json',
+                   'lean/LoopGT/Domains/Toy/Challenges/Other/Calibration.lean',
+                   'domains/toy/frontier.md', 'domains/toy/questions.json',
+                   'lean/LoopGT/Domains/Toy/Setup.lean',
+                   'results/c/result.json')
+        self.assertEqual(self._refused('attest toy@worst_ratio', *allowed), [])
+        self.assertEqual(
+            sorted(self._refused('attest toy@worst_ratio', *refused)),
+            sorted(refused))
+        # It shares its Lean files with no other challenge.
+        self.commit({'domains/toy/challenges/worst_ratio1.json': '{}\n'},
+                    'Another challenge.')
+        lean = 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio1/Calibration.lean'
+        self.stage('attest toy@worst_ratio_1', {lean: 'x\n'})
+        self.assertEqual(self._shared(), ['the challenge toy@worst_ratio1'])
 
     def test_the_stages_of_a_seal_and_of_the_index(self):
         self.assertEqual(
@@ -340,6 +378,7 @@ class ShapeTest(_ShapeTestCase):
     def test_the_paths_are_those_of_the_records_modules(self):
         # Repeated in ci/gate/stages.py so that it imports only ci and the
         # frozen core.
+        self.assertEqual(stages.TRAILER, paper_record.TRAILER)
         self.assertEqual(stages.INDEX_PATH, ledger.INDEX_PATH)
         self.assertEqual(stages.RECORD_NAME, ledger.RECORD_NAME)
         self.assertEqual(stages.RUNS_NAME, unit_runs.FILE_NAME)
@@ -350,6 +389,27 @@ class ShapeTest(_ShapeTestCase):
         self.assertEqual(f'domains/toy/{stages.REGISTER_NAME}',
                          questions.path('toy'))
         self.assertEqual(stages.PROPOSALS, frontier.PROPOSALS)
+
+    def test_the_kinds_of_stage_that_the_pipelines_write(self):
+        # auto-paper writes these lines (loopgt.pipelines.paper), which the
+        # gate reads.
+        for line, kind in (('setup toy', stages.SETUP),
+                           ('calibrate toy', stages.CALIBRATE), ('survey toy',
+                                                                 stages.SURVEY),
+                           ('challenge toy@worst_ratio', stages.CHALLENGE),
+                           ('attest toy@worst_ratio',
+                            stages.ATTEST), ('solve toy:a_claim', stages.SOLVE),
+                           ('research toy:a_claim',
+                            stages.RESEARCH), ('seal toy:a_claim', stages.SEAL),
+                           (paper_record.INDEX_LINE, stages.INDEX)):
+            with self.subTest(line=line):
+                stage, problem = stages.read_stage(
+                    f'Merge.\n\n{paper_record.TRAILER}: {line}\n')
+                self.assertEqual((stage.kind, problem), (kind, ''))
+        self.assertEqual(stages.ATTEST, 'attest')
+        self.assertIn(stages.ATTEST, stages.PIPELINE_KINDS)
+        self.assertEqual(set(stages.KINDS),
+                         {*stages.AGENT_KINDS, *stages.PIPELINE_KINDS})
 
     def test_the_checks_of_protected_files_import_only_the_frozen_core(self):
         done = subprocess.run([

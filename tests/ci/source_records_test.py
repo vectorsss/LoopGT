@@ -16,6 +16,7 @@ from ci.gate import review_gate
 from ci.gate import source_records
 from tests import fake_repo
 from tests import git_fixture
+from tests.ci import lock_fixture
 
 _CLAIM = 'better_bound'
 _RESULT = f'results/{_CLAIM}'
@@ -71,14 +72,14 @@ def _seal(*names):
         'toy': {
             'kind': 'setup',
             'files': {
-                'domains/toy/domain.json': 'aa'
+                'domains/toy/domain.json': lock_fixture.digest(_MANIFEST)
             }
         },
         f'toy:{_CLAIM}': {
             'kind': 'claim',
             'files': {
-                _CLAIM_JSON: 'aa',
-                _CLAIM_LEAN: 'bb'
+                _CLAIM_JSON: lock_fixture.digest('{}'),
+                _CLAIM_LEAN: lock_fixture.digest('def Stmt : Prop := True\n')
             },
             'review': {
                 'file': f'{_RESULT}/review.md',

@@ -1,0 +1,427 @@
+"""Tests for ci.gate.seal_checks, through ci.gate.review_gate.
+
+Each test plays one threat to the seals and the records of evidence: a forged
+calibration, a record about the wrong content, a replayed review run, a
+hidden change of what a seal imports, a rewritten seal, and the migration of
+the seals, exact or not.
+"""
+
+import json
+import unittest
+
+from loopgt.core import attestations
+from loopgt.core import challenges
+from loopgt.core import freeze
+from loopgt.core import migration
+from loopgt.core import seal
+from loopgt.records import scaffold
+from ci.gate import seal_checks
+from tests import fake_repo
+from tests.ci import lock_fixture
+
+_UNIT = lock_fixture.UNIT
+_LEAN = lock_fixture.LEAN
+_CHALLENGE_LEAN = f'{_LEAN}/Challenges/WorstRatio.lean'
+_IMPORT = lock_fixture.IMPORT
+_LATER = '2027-01-01T00:00:00+00:00'
+
+
+class AttestedTest(lock_fixture.AttestCase):
+    """A calibration attested after the seal, and forged ones."""
+
+    def test_an_attested_calibration_passes(self):
+        self._attest()
+        self.assertEqual(self._problems(), [])
+
+    def test_the_review_run_is_read_as_the_tree_publishes_it(self):
+        # This machine has the run, but the tree does not: the gate never
+        # reads runs/.
+        key, record = self._attest()
+        self._assert_problem(
+            self._problems(publish=False), f'{key}: the record of its review '
+            f'run {record["review"]["run_id"]} cannot be read')
+
+    def test_a_forged_calibration_fails(self):
+        key, record = self._attest()
+        self._keep('Attest')
+        targets = sorted(record['audit']['proved'])
+        for name, change, words in (
+            ('a theorem that is no target',
+             lambda audit: audit['proved'].update({'LoopGT.Toy.other': []}),
+             'the audit proved other theorems than the targets'),
+            ('a target left out', lambda audit: audit['proved'].pop(targets[0]),
+             'the audit proved other theorems than the targets'),
+            ('an axiom beyond the standard ones',
+             lambda audit: audit['proved'].update({targets[0]: ['sorryAx']}),
+             'from axioms beyond the three standard ones'),
+            ('no proofs', lambda audit: audit.update({'proofs': {}}),
+             'its audit\'s proofs are not files of'),
+        ):
+            with self.subTest(name=name):
+                forged = json.loads(json.dumps(record))
+                change(forged['audit'])
+                self._replace(key, forged)
+                self._assert_problem(self._problems(), words)
+                self._back()
+
+    def test_a_review_that_does_not_approve_fails(self):
+        key, record = self._attest()
+        review = self.root / record['review']['file']
+        review.write_text('It misreads the question.\n\nVERDICT: REVISE\n')
+        forged = json.loads(json.dumps(record))
+        forged['review']['sha256'] = freeze.digest(review)
+        self._replace(key, forged)
+        problems = self._problems()
+        self._assert_problem(problems, 'does not end with "VERDICT: APPROVE"')
+        self._assert_problem(problems, 'its review run has another '
+                             'review_sha256')
+
+    def test_a_record_about_other_content_fails(self):
+        key, record = self._attest()
+        forged = json.loads(json.dumps(record))
+        forged['content'][_CHALLENGE_LEAN] = lock_fixture.digest('older')
+        self._replace(key, forged)
+        self._assert_problem(
+            self._problems(), 'its review run has another reviewed_files than '
+            'the record and the seal')
+
+    def test_material_that_changed_after_its_review_fails(self):
+        key, record = self._attest()
+        listed = challenges.calibration_json('toy', 'worst_ratio')
+        targets = json.loads((self.root / listed).read_text())
+        targets['targets'] = targets['targets'][1:]
+        (self.root / listed).write_text(json.dumps(targets))
+        forged = json.loads(json.dumps(record))
+        forged['files'][listed] = freeze.digest(self.root / listed)
+        self._replace(key, forged)
+        problems = self._problems()
+        self._assert_problem(
+            problems, f'{key}: its review run has another reviewed_files than '
+            'the record and the seal')
+        self._assert_problem(problems, 'its calibration has no "monotone"')
+
+    def test_a_replayed_review_run_fails(self):
+        key, record = self._attest()
+        self.base = self._commit('Attest')
+        # The same review backs a second record, a second later.
+        replayed = {**record, 'recorded_at': '2027-02-01T00:00:00+00:00'}
+        found = self._lock()
+        self._write(
+            freeze.Lock(found.schema, found.units, {
+                **found.attestations,
+                attestations.key_of(replayed): replayed
+            }))
+        self._assert_problem(self._problems(),
+                             f'backs {key} too: one review backs one record')
+
+    def test_the_founding_review_backs_no_attested_record(self):
+        _, record = self._attest()
+        founding = self._lock().units[_UNIT]['review']
+        replayed = {
+            **record, 'review': founding,
+            'recorded_at': '2027-02-01T00:00:00+00:00'
+        }
+        found = self._lock()
+        self._write(
+            freeze.Lock(found.schema, found.units,
+                        {attestations.key_of(replayed): replayed}))
+        problems = self._problems()
+        self._assert_problem(
+            problems, f'its review is {founding["file"]}, not '
+            f'{challenges.calibration_review_file("toy", "worst_ratio")}')
+
+    def test_a_revoke_is_checked_for_its_form(self):
+        key, _ = self._attest()
+        self.base = self._commit('Attest')
+        with fake_repo.at(_LATER):
+            seal.revoke(self.root, key, 'A target tests the wrong side.')
+        self.assertEqual(self._problems(), [])
+        found = self._lock()
+        revoke = f'{_UNIT}/revoke/20270101T000000Z'
+        broken = {**found.attestations[revoke], 'revokes': 'toy/nothing'}
+        self._replace(revoke, broken)
+        self._assert_problem(self._problems(), 'which is not a record of')
+
+
+class SealTest(lock_fixture.AttestCase):
+    """Rule 4: every seal that a pull request adds or changes holds."""
+
+    def _new_claim(self, publish: bool = True) -> list[str]:
+        fake_repo.write_claim(self.root, claim='second_claim')
+        (self.root / f'{_LEAN}/Claims/SecondClaim.lean').write_text(_IMPORT)
+        self.base = self._commit('A second claim')
+        self._seal('toy:second_claim')
+        return self._problems(publish)
+
+    def test_a_new_seal_passes_with_its_published_run(self):
+        self.assertEqual(self._new_claim(), [])
+
+    def test_a_new_seal_needs_the_published_record_of_its_run(self):
+        self._assert_problem(
+            self._new_claim(publish=False),
+            'is not in the tree: a seal is delivered with the published '
+            'record of the run that reviewed it')
+
+    def test_a_hidden_import_fails(self):
+        # The seal does not record what its claim imports.
+        fake_repo.write_claim(self.root, claim='second_claim')
+        (self.root / f'{_LEAN}/Claims/SecondClaim.lean').write_text(_IMPORT)
+        self.base = self._commit('A second claim')
+        self._seal('toy:second_claim')
+        found = self._lock()
+        entry = {**found.units['toy:second_claim'], 'imports': {}}
+        self._write(
+            freeze.Lock(found.schema, {
+                **found.units, 'toy:second_claim': entry
+            }, found.attestations))
+        problems = self._problems()
+        self._assert_problem(
+            problems, 'its imports are not what toy:second_claim rests on now: '
+            f'they differ in {_CHALLENGE_LEAN}')
+        self._assert_problem(problems, 'saw other imports than its seal holds')
+
+    def test_a_seal_of_part_of_the_content_fails(self):
+        fake_repo.write_claim(self.root, claim='second_claim')
+        self.base = self._commit('A second claim')
+        self._seal('toy:second_claim')
+        found = self._lock()
+        entry = found.units['toy:second_claim']
+        files = dict(list(entry['files'].items())[:1])
+        self._write(
+            freeze.Lock(found.schema, {
+                **found.units, 'toy:second_claim': {
+                    **entry, 'files': files
+                }
+            }, found.attestations))
+        self._assert_problem(self._problems(),
+                             'its files are not the content of')
+
+    def test_a_rewritten_seal_fails(self):
+        # The owner changes a sealed challenge and rewrites its seal, with no
+        # review of the new content.
+        lean = self.root / _CHALLENGE_LEAN
+        lean.write_text(lean.read_text().replace('True', 'False'))
+        found = self._lock()
+        entry = found.units[_UNIT]
+        files = {**entry['files'], _CHALLENGE_LEAN: freeze.digest(lean)}
+        self._write(
+            freeze.Lock(found.schema, {
+                **found.units, _UNIT: {
+                    **entry, 'files': files
+                }
+            }, found.attestations))
+        self._assert_problem(
+            self._problems(), f'{_UNIT}: its review run '
+            f'{entry["review"]["run_id"]} saw other files than its seal holds')
+
+    def test_a_seal_on_another_kind_of_review_fails(self):
+        fake_repo.write_claim(self.root, claim='second_claim')
+        self.base = self._commit('A second claim')
+        self._seal('toy:second_claim')
+        found = self._lock()
+        entry = found.units['toy:second_claim']
+        published = self.root / (
+            f'results/second_claim/runs/{entry["review"]["run_id"]}/run.json')
+        lock_fixture.publish_runs(self.root)
+        run = json.loads(published.read_text())
+        published.write_text(json.dumps({**run, 'role': 'prover'}))
+        self._assert_problem(self._problems(), 'has the role \'prover\', not '
+                             '\'reviewer\'')
+
+
+class DerivedTest(lock_fixture.GateCase):
+    """Rule 4 for a solution: it relies on the calibration that counts."""
+
+    _SOLUTION = 'toy:worst_ratio_lower_17_over_12'
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_solvable(self.root)
+        scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
+        (self.root / fake_repo.PROVED_FILE
+        ).write_text('LoopGT.Toy.WorstRatioLower17Over12.solution\n')
+        self._start()
+
+    def _seal_solution(self) -> None:
+        seal.seal_derived(self.root,
+                          self._SOLUTION,
+                          runner=fake_repo.lean_from_proved_file)
+
+    def test_a_derived_seal_passes(self):
+        self._seal_solution()
+        self.assertEqual(self._problems(), [])
+
+    def test_it_relies_on_the_effective_calibration_alone(self):
+        self._seal_solution()
+        self._keep('Seal the solution')
+        found = self._lock()
+        entry = found.units[self._SOLUTION]
+        for relies_on in ([], [*entry['relies_on'], 'toy@other/calibration/x']):
+            with self.subTest(relies_on=relies_on):
+                self._write(
+                    freeze.Lock(
+                        found.schema, {
+                            **found.units, self._SOLUTION: {
+                                **entry, 'relies_on': relies_on
+                            }
+                        }, found.attestations))
+                self._assert_problem(
+                    self._problems(),
+                    'not on the effective calibrations of its challenges')
+                self._back()
+
+    def test_a_calibration_whose_run_is_not_published_does_not_count(self):
+        self._seal_solution()
+        for path in (self.root / 'domains/toy/runs').glob('*setup_reviewer*'):
+            for file in path.iterdir():
+                file.unlink()
+            path.rmdir()
+        fake_repo.git(self.root, 'add', '-A')
+        fake_repo.git(self.root, 'commit', '-q', '-m', 'Unpublish')
+        self.base = fake_repo.git(self.root, 'rev-parse', 'HEAD^')
+        self._assert_problem(
+            self._problems(publish=False),
+            f'{_UNIT} has no effective calibration to rely on')
+
+
+class MigrationTest(lock_fixture.GateCase):
+    """Rule 5: the migration of the seals, exactly or not at all."""
+
+    def setUp(self):
+        super().setUp()
+        # A lock shaped like the branch of the paper of 2026-12-05: a legacy
+        # challenge with its audit, which two claims import, in schema 1.
+        fake_repo.write_domain(self.root)
+        fake_repo.legacy_seal(self.root, 'toy')
+        fake_repo.write_question(self.root)
+        fake_repo.write_challenge(self.root, legacy=True)
+        fake_repo.legacy_seal(self.root, _UNIT)
+        for claim in ('first_claim', 'second_claim'):
+            fake_repo.write_claim(self.root, claim=claim)
+            camel = ''.join(part.capitalize() for part in claim.split('_'))
+            (self.root / f'{_LEAN}/Claims/{camel}.lean').write_text(_IMPORT)
+            fake_repo.legacy_seal(self.root, f'toy:{claim}')
+        self._start()
+
+    def _migrate(self) -> migration.Report:
+        report = migration.migrate(self.root, ref='HEAD')
+        self.assertEqual(report.problems, [])
+        return report
+
+    def test_the_migration_passes(self):
+        self._migrate()
+        self.assertEqual(self._problems(), [])
+
+    def test_a_migrated_seal_is_exactly_what_the_migration_makes(self):
+        self._migrate()
+        self._keep('Migrate')
+        found = self._lock()
+        for name, change in (
+            ('another time', {
+                'sealed_at': _LATER
+            }),
+            ('other imports', {
+                'imports': {
+                    f'{_LEAN}/Setup.lean': lock_fixture.digest('x')
+                }
+            }),
+            ('another review', {
+                'review': {
+                    **found.units[_UNIT]['review'], 'model': 'other'
+                }
+            }),
+        ):
+            with self.subTest(name=name):
+                self._write(
+                    freeze.Lock(found.schema, {
+                        **found.units, _UNIT: {
+                            **found.units[_UNIT],
+                            **change
+                        }
+                    }, found.attestations))
+                problems = self._problems()
+                self._assert_problem(
+                    problems, f'{_UNIT}: its seal changes and records no '
+                    'imports at the base, so the pull request may only migrate '
+                    'it, and it is not what the migration of the seals makes')
+                self.assertEqual(len(problems), 1, problems)
+                self._back()
+
+    def test_its_records_are_exactly_those_of_the_migration(self):
+        self._migrate()
+        self._keep('Migrate')
+        found = self._lock()
+        (key, record), = found.attestations.items()
+        later = {**record, 'recorded_at': _LATER}
+        for name, records, words in (
+            ('a record left out', {}, 'which is missing'),
+            ('another record', {
+                key: {
+                    **record, 'audit': {
+                        **record['audit'], 'proved': {}
+                    }
+                }
+            }, 'it is not the record that the migration'),
+            ('one more', {
+                key: record,
+                attestations.key_of(later): later
+            }, 'is appended only by the migration'),
+        ):
+            with self.subTest(name=name):
+                self._write(freeze.Lock(found.schema, found.units, records))
+                self._assert_problem(self._problems(), words)
+                self._back()
+
+    def test_it_changes_nothing_else(self):
+        self._migrate()
+        path = self.root / 'domains/toy/challenges/worst_ratio.json'
+        raw = json.loads(path.read_text())
+        raw['lower']['baseline'] += ' (changed)'
+        path.write_text(json.dumps(raw))
+        problems = self._problems()
+        self._assert_problem(
+            problems, 'domains/toy/challenges/worst_ratio.json: a pull '
+            'request that migrates the seals changes nothing but')
+        (self.root / 'notes.txt').write_text('More.\n')
+        self._assert_problem(
+            self._problems(), 'notes.txt: a pull request that '
+            'migrates the seals')
+
+    def test_a_migrate_record_without_a_migration_fails(self):
+        self._migrate()
+        self.base = self._commit('Migrate')
+        found = self._lock()
+        (key, record), = found.attestations.items()
+        later = {**record, 'recorded_at': _LATER}
+        self._write(
+            freeze.Lock(found.schema, found.units, {
+                key: record,
+                attestations.key_of(later): later
+            }))
+        self._assert_problem(self._problems(),
+                             'is appended only by the migration of a seal')
+
+
+class PublishedReaderTest(fake_repo.TestCase):
+    """The gate reads the runs that a tree publishes, and nothing else."""
+
+    def test_it_reads_the_published_record_alone(self):
+        run_id = '20261201T000000Z-setup_reviewer-fake-ab12'
+        read = seal_checks.published_reader(self.root, _UNIT)
+        local = self.root / 'runs' / run_id
+        local.mkdir(parents=True)
+        (local / 'run.json').write_text(json.dumps({'run_id': run_id}))
+        self.assertIsNone(read(run_id))
+        published = self.root / 'domains/toy/runs' / run_id
+        published.mkdir(parents=True)
+        (published / 'run.json').write_text(json.dumps({'run_id': 'other'}))
+        self.assertIsNone(read(run_id))
+        (published / 'run.json').write_text(json.dumps({'run_id': run_id}))
+        self.assertEqual(read(run_id), {'run_id': run_id})
+        for name in ('../x', 'not a run', run_id + '/..'):
+            with self.subTest(name=name):
+                self.assertIsNone(read(name))
+
+
+if __name__ == '__main__':
+    unittest.main()

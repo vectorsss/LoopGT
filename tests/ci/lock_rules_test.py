@@ -1,0 +1,394 @@
+"""Tests for ci.gate.lock_rules: what each part of a pull request does to
+sealed.lock.
+
+Each test plays one threat: weakening a calibration after it is attested, an
+old writer that drops the records, a revoke in a pipeline's stage, a stage
+that appends what its pipeline does not write, and a stage that protects
+what it does not name.
+"""
+
+import contextlib
+import io
+import json
+import unittest
+from unittest import mock
+
+from loopgt.core import attestations
+from loopgt.core import challenges
+from loopgt.core import freeze
+from loopgt.core import seal
+from ci.gate import lock_rules
+from ci.gate import maintainers
+from ci.gate import protected
+from ci.gate import review_gate
+from ci.gate import stages
+from tests import fake_repo
+from tests.ci import lock_fixture
+
+_UNIT = lock_fixture.UNIT
+_LISTED = challenges.calibration_json('toy', 'worst_ratio')
+_LATER = '2027-01-01T00:00:00+00:00'
+
+
+def _rules(strict: bool = False) -> maintainers.Rules:
+    return maintainers.Rules(strict, 'a test', 'paper/toy-1201-0000', 'owner')
+
+
+class _RulesCase(lock_fixture.AttestCase):
+    """The rules on segments of a pull request, made by hand."""
+
+    def _segment(self,
+                 kind: str,
+                 *units: str,
+                 strict: bool = False) -> stages.Segment:
+        """Commits what changed and returns the segment from the base."""
+        lock_fixture.publish_runs(self.root)
+        return stages.Segment(self.base, self._commit(), _rules(strict), kind,
+                              units)
+
+    def _found(self, kind: str, *units: str, strict: bool = False) -> list[str]:
+        """The problems of the lock rules and of the shape of a segment."""
+        segment = self._segment(kind, *units, strict=strict)
+        return (lock_rules.problems(self.root, segment) +
+                stages.shape_problems(self.root, segment))
+
+    def _append(self, record: dict) -> str:
+        """Appends a record to the lock as it is; returns its key."""
+        found = self._lock()
+        key = attestations.key_of(record)
+        self._write(
+            freeze.Lock(found.schema, found.units, {
+                **found.attestations, key: record
+            }))
+        return key
+
+
+class AttestStageTest(_RulesCase):
+    """A stage of kind attest appends one attested record of its unit."""
+
+    def test_an_attest_stage_passes(self):
+        self._attest()
+        self.assertEqual(self._found(stages.ATTEST, _UNIT), [])
+
+    def test_it_appends_exactly_one_attested_record_of_its_unit(self):
+        key, record = self._attest()
+        self._keep('Attest')
+        later = {**record, 'recorded_at': _LATER}
+        for name, records in (
+            ('a second record', {
+                key: record,
+                attestations.key_of(later): later
+            }),
+            ('another origin', {
+                key: {
+                    **record, 'origin': attestations.SEAL
+                }
+            }),
+            ('a record of another unit', {
+                key: {
+                    **record, 'unit': 'toy@other'
+                }
+            }),
+        ):
+            with self.subTest(name=name):
+                found = self._lock()
+                self._write(freeze.Lock(found.schema, found.units, records))
+                problems = self._found(stages.ATTEST, _UNIT)
+                self.assertTrue(
+                    any('it appends exactly one record, of kind calibration '
+                        f'and origin attest, about {_UNIT}' in problem
+                        for problem in problems), problems)
+                self._back()
+
+    def test_an_attest_stage_that_appends_nothing_fails(self):
+        fake_repo.calibrate(self.root, kind='bound')
+        found = self._found(stages.ATTEST, _UNIT)
+        self.assertTrue(
+            any('appends no record: it appends exactly one record' in problem
+                for problem in found), found)
+
+    def test_it_attests_a_challenge_without_a_calibration_in_force(self):
+        key, record = self._attest()
+        self.base = self._commit('Attest')
+        self._append({**record, 'recorded_at': _LATER})
+        found = self._found(stages.ATTEST, _UNIT)
+        self.assertTrue(
+            any(f'{_UNIT} has a calibration in force at the stage\'s base, '
+                f'{key}' in problem for problem in found), found)
+
+    def test_it_changes_no_seal(self):
+        self._attest()
+        found = self._lock()
+        self._write(
+            freeze.Lock(
+                found.schema, {
+                    name: entry
+                    for name, entry in found.units.items()
+                    if name != lock_fixture.CLAIM
+                }, found.attestations))
+        problems = self._found(stages.ATTEST, _UNIT)
+        self.assertTrue(
+            any('changes or removes the seal of toy:better_bound' in problem
+                for problem in problems), problems)
+
+    def test_weakening_a_calibration_after_it_is_attested_fails(self):
+        self._attest()
+        self.base = self._commit('Attest')
+        listed = json.loads((self.root / _LISTED).read_text())
+        listed['targets'] = listed['targets'][1:]
+        (self.root / _LISTED).write_text(json.dumps(listed))
+        # In a pipeline's stage, under the strict rules, and in any stage's
+        # tree, which freeze check reads.
+        found = self._found(stages.ATTEST, _UNIT)
+        self.assertTrue(
+            any(f'changes {_LISTED}, which is protected at its base' in problem
+                for problem in found), found)
+        self.assertEqual(
+            protected.changed_protected(self.root, self.base, 'HEAD'),
+            [_LISTED])
+        self.assertIn(f'freeze check: {_LISTED}: MODIFIED (attested)',
+                      review_gate._freeze_problems(self.root))  # pylint: disable=protected-access
+
+
+class ChallengeStageTest(lock_fixture.GateCase):
+    """A stage of kind challenge appends at most the record of its seal."""
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_domain(self.root)
+        self._seal('toy')
+        fake_repo.write_question(self.root)
+        self._start()
+        fake_repo.write_challenge(self.root)
+        self._seal(_UNIT)
+        self._keep('Seal the challenge')
+
+    def _found(self) -> list[str]:
+        lock_fixture.publish_runs(self.root)
+        segment = stages.Segment(self.base, self._commit(), _rules(),
+                                 stages.CHALLENGE, (_UNIT,))
+        return (lock_rules.problems(self.root, segment) +
+                stages.shape_problems(self.root, segment))
+
+    def test_the_seal_and_its_record_pass(self):
+        self.assertEqual(len(self._lock().attestations), 1)
+        self.assertEqual(self._found(), [])
+
+    def test_no_other_record(self):
+        found = self._lock()
+        (key, record), = found.attestations.items()
+        later = {**record, 'recorded_at': _LATER}
+        for name, units, records, words in (
+            ('two records', found.units, {
+                key: record,
+                attestations.key_of(later): later
+            }, 'appends 2 records'),
+            ('another run', found.units, {
+                key: {
+                    **record, 'review': {
+                        **record['review'], 'run_id': 'other'
+                    }
+                }
+            }, f'appends the record {key}'),
+            ('another origin', found.units, {
+                key: {
+                    **record, 'origin': attestations.ATTEST
+                }
+            }, f'appends the record {key}'),
+            ('no seal', {
+                name: entry
+                for name, entry in found.units.items()
+                if name != _UNIT
+            }, found.attestations, f'appends the record {key}'),
+        ):
+            with self.subTest(name=name):
+                self._write(freeze.Lock(found.schema, units, records))
+                problems = self._found()
+                self.assertTrue(any(words in problem for problem in problems),
+                                problems)
+                self._back()
+
+
+class ResealTest(_RulesCase):
+    """A challenge sealed again on the content of its attested calibration."""
+
+    def test_its_calibration_is_in_force_again_and_no_record_is_new(self):
+        self._attest()
+        seal.unseal(self.root, _UNIT)
+        self.base = self._commit('Attest, then unseal')
+        with fake_repo.at(_LATER):
+            self._seal(_UNIT)
+        self.assertEqual(len(self._lock().attestations), 1)
+        self.assertIsNone(seal.uncalibrated(self.root, _UNIT))
+        self.assertEqual(self._found(stages.CHALLENGE, _UNIT), [])
+
+
+class OtherStagesTest(_RulesCase):
+    """Other pipelines' stages append no record, and a revoke is the
+    owner's."""
+
+    def test_no_other_pipeline_appends_a_record(self):
+        self._attest()
+        for kind, units in ((stages.SEAL, (lock_fixture.CLAIM,)),
+                            (stages.INDEX, ()), (stages.SETUP, ('toy',))):
+            with self.subTest(kind=kind):
+                segment = self._segment(kind, *units)
+                found = lock_rules.problems(self.root, segment)
+                self.assertTrue(
+                    any(f'a stage of kind "{kind}" appends no record' in problem
+                        for problem in found), found)
+                fake_repo.git(self.root, 'reset', '-q', '--soft', 'HEAD~1')
+
+    def test_a_revoke_is_the_owners_own(self):
+        key, _ = self._attest()
+        self.base = self._commit('Attest')
+        with fake_repo.at(_LATER):
+            revoke = seal.revoke(self.root, key, 'A target is too weak.')
+        for kind, strict, refused in (
+            (stages.MANUAL, False, False),
+            ('', False, False),
+            ('', True, True),
+            (stages.UNMARKED, True, True),
+            (stages.ATTEST, False, True),
+            (stages.CHALLENGE, False, True),
+            (stages.SEAL, False, True),
+            (stages.INDEX, False, True),
+        ):
+            with self.subTest(kind=kind, strict=strict):
+                units = (_UNIT,) if kind in (stages.ATTEST,
+                                             stages.CHALLENGE) else ()
+                segment = self._segment(kind, *units, strict=strict)
+                found = lock_rules.problems(self.root, segment)
+                self.assertEqual(
+                    any(f'appends the revoke record {revoke}' in problem
+                        for problem in found), refused, found)
+                fake_repo.git(self.root, 'reset', '-q', '--soft', 'HEAD~1')
+
+
+class KeptTest(_RulesCase):
+    """Records at the base stay, and the schema does not decrease."""
+
+    def test_an_old_writer_that_drops_the_records_fails(self):
+        key, _ = self._attest()
+        self.base = self._commit('Attest')
+        units = self._lock().units
+        # As a tool written before the records would write the lock.
+        (self.root / freeze.SEAL_NAME).write_text(
+            json.dumps({'units': units}, indent=2, sort_keys=True) + '\n')
+        for kind in (stages.MANUAL, '', stages.SEAL):
+            with self.subTest(kind=kind):
+                found = lock_rules.problems(self.root, self._segment(kind))
+                self.assertTrue(
+                    any(f'changes or removes the record {key}' in problem
+                        for problem in found), found)
+                self.assertTrue(
+                    any('lowers the schema of sealed.lock from 2 to 1' in
+                        problem for problem in found), found)
+                fake_repo.git(self.root, 'reset', '-q', '--soft', 'HEAD~1')
+
+    def test_a_changed_record_fails(self):
+        key, record = self._attest()
+        self.base = self._commit('Attest')
+        self._replace(key, {
+            **record, 'audit': {
+                **record['audit'], 'proved': {}
+            }
+        })
+        found = lock_rules.problems(self.root, self._segment(stages.MANUAL))
+        self.assertEqual(found, [
+            f'the stage "manual" changes or removes the record {key} of '
+            'sealed.lock: records are only appended, and a revoke record '
+            'withdraws one'
+        ])
+
+    def test_a_lock_that_does_not_read_fails(self):
+        (self.root / freeze.SEAL_NAME).write_text('{"units": {"toy": {}}}\n')
+        found = lock_rules.problems(self.root, self._segment(stages.MANUAL))
+        self.assertEqual(len(found), 1, found)
+        self.assertIn('sealed.lock is unreadable: the "files" of toy', found[0])
+
+    def test_a_segment_that_leaves_the_lock_has_nothing_to_check(self):
+        (self.root / 'notes.txt').write_text('A note.\n')
+        self.assertEqual(
+            lock_rules.problems(self.root,
+                                self._segment(stages.RESEARCH, strict=True)),
+            [])
+
+
+class ProtectionTest(_RulesCase):
+    """A pipeline's stage protects only the files of what it names."""
+
+    def test_a_stage_that_protects_another_file_fails(self):
+        with (self.root / freeze.LIST_NAME).open('a') as frozen:
+            frozen.write('domains/toy/paper_runs/\n')
+        freeze.lock(self.root)
+        self.base = self._commit('Freeze the records of papers')
+        (self.root / 'domains/toy/paper_runs').mkdir()
+        (self.root /
+         'domains/toy/paper_runs/toy-1201-0000.json').write_text('{}\n')
+        found = self._found(stages.INDEX)
+        self.assertEqual(found, [
+            'the stage "index" protects domains/toy/paper_runs/'
+            'toy-1201-0000.json, which is no file of a unit that its line '
+            'names, of the review of its seal, or of a record that the stage '
+            'appends or that is about such a unit and in force again'
+        ])
+
+    def test_the_snapshot_is_what_the_core_protects(self):
+        self._attest()
+        self._commit('Attest')
+        snapshot = lock_rules.snapshot(self.root, 'HEAD')
+        self.assertEqual(snapshot.protected,
+                         frozenset(freeze.protected_files(self.root)))
+        self.assertEqual(snapshot.attested,
+                         frozenset(freeze.attested_files(self.root)))
+        self.assertIn(_LISTED, snapshot.protected)
+        self.assertIn('domains/toy/challenges/worst_ratio_review_agent.md',
+                      snapshot.protected)
+
+
+class ProtectedPathsTest(_RulesCase):
+    """The files that sealed.lock protects, for every author."""
+
+    def test_review_and_attested_files_are_protected(self):
+        self._attest()
+        self.base = self._commit('Attest')
+        review = 'domains/toy/challenges/worst_ratio_review_agent.md'
+        statements = (f'{lock_fixture.LEAN}/Challenges/WorstRatio/'
+                      'Calibration.lean')
+        for path in (review, _LISTED, statements):
+            (self.root / path).write_text('Changed.\n')
+        (self.root / 'notes.txt').write_text('A note.\n')
+        self._commit()
+        self.assertEqual(
+            protected.changed_protected(self.root, self.base, 'HEAD'),
+            sorted((review, _LISTED, statements)))
+
+    def test_a_record_out_of_force_protects_nothing(self):
+        key, _ = self._attest()
+        with fake_repo.at(_LATER):
+            seal.revoke(self.root, key, 'A target is too weak.')
+        self.base = self._commit('Attest and revoke')
+        (self.root / _LISTED).write_text('{}\n')
+        self._commit()
+        self.assertEqual(
+            protected.changed_protected(self.root, self.base, 'HEAD'), [])
+
+    def test_the_command_fails_on_a_lock_that_does_not_read(self):
+        (self.root / freeze.SEAL_NAME).write_text('{"units": []}\n')
+        self._commit()
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), mock.patch.object(
+                maintainers, 'load', return_value=frozenset({'owner'})):
+            code = protected.main([
+                '--root',
+                str(self.root), 'changed', '--base', self.base, '--head',
+                'HEAD', '--branch', 'fix', '--author', 'owner'
+            ])
+        self.assertEqual(code, 1, output.getvalue())
+        self.assertIn('FAIL: the protected paths cannot be read',
+                      output.getvalue())
+
+
+if __name__ == '__main__':
+    unittest.main()
