@@ -23,13 +23,13 @@ partition).
 
 | Excluded instance | Source passage | Field of `Valid` | Status |
 |---|---|---|---|
-| no players (`numPlayers = 0`) | Section 2: "Emission of player `i` (`i = 1, ..., n`)", `I` the set of countries; Section 3, Definition 1: `i = 1, ..., n` | `Game.Valid.numPlayers_pos` | [ ] |
-| a player without strategies (`ē_i < 0`, so `[0, ē_i] = ∅`) | Section 5: "`0 ≤ e_i ≤ ē_i`"; `ē_i` is "the maximum emission" (Section 5.1, after (7)) | `Game.Valid.maxEmission_nonneg` | [ ] |
-| a nonpositive discount rate `ρ ≤ 0` | Section 2: "`ρ` is the common social discount rate" of an infinite-horizon discounted cost; (6), (10), (12), (14) divide by `ρ` | `Game.Valid.discountRate_pos` | [ ] |
-| a nonpositive absorption rate `δ ≤ 0` | Section 2, after (1): "`δ` denotes the natural rate of pollution absorption"; (8) divides by `δ` | `Game.Valid.absorptionRate_pos` | [ ] |
-| a nonpositive cost coefficient `γ ≤ 0` | Section 5: "`γ_i > 0`" (read as `γ > 0`, see "Formulas") | `Game.Valid.costCoeff_pos` | [ ] |
-| a nonpositive marginal damage `π ≤ 0` | Section 5: "`D_i(S) = πS`, `π > 0`" | `Game.Valid.damageCoeff_pos` | [ ] |
-| a negative initial stock `S^0 < 0` | Section 2: "`S(t)` the stock of accumulated pollution by time `t`", `S(0) = S^0` | `Game.Valid.initialStock_nonneg` | [ ] |
+| no players (`numPlayers = 0`) | Section 2: "Emission of player `i` (`i = 1, ..., n`)", `I` the set of countries; Section 3, Definition 1: `i = 1, ..., n` | `Game.Valid.numPlayers_pos` | [x] |
+| a player without strategies (`ē_i < 0`, so `[0, ē_i] = ∅`) | Section 5: "`0 ≤ e_i ≤ ē_i`"; `ē_i` is "the maximum emission" (Section 5.1, after (7)) | `Game.Valid.maxEmission_nonneg` | [x] |
+| a nonpositive discount rate `ρ ≤ 0` | Section 2: "`ρ` is the common social discount rate" of an infinite-horizon discounted cost; (6), (10), (12), (14) divide by `ρ` | `Game.Valid.discountRate_pos` | [x] |
+| a nonpositive absorption rate `δ ≤ 0` | Section 2, after (1): "`δ` denotes the natural rate of pollution absorption"; (8) divides by `δ` | `Game.Valid.absorptionRate_pos` | [x] |
+| a nonpositive cost coefficient `γ ≤ 0` | Section 5: "`γ_i > 0`" (read as `γ > 0`, see "Formulas") | `Game.Valid.costCoeff_pos` | [x] |
+| a nonpositive marginal damage `π ≤ 0` | Section 5: "`D_i(S) = πS`, `π > 0`" | `Game.Valid.damageCoeff_pos` | [x] |
+| a negative initial stock `S^0 < 0` | Section 2: "`S(t)` the stock of accumulated pollution by time `t`", `S(0) = S^0` | `Game.Valid.initialStock_nonneg` | [x] |
 
 Not excluded, because the source's model has them or does not rule them out
 (see "Open choices"): `n = 1`, `ē_i = 0`, players with different `ē_i`.
@@ -41,30 +41,30 @@ Notation: `ρ = discountRate`, `δ = absorptionRate`, `γ = costCoeff`,
 
 | Item | Source (equation or passage) | Status | Notes |
 |---|---|---|---|
-| `Game` | Sections 2 and 5 | [ ] | players `Fin n` (`0, ..., n-1` for `1, ..., n`); one `γ`, one `π`, a vector `ē`, and `S^0` |
-| `Game.Valid` | see the table above | [ ] | seven fields, nothing else |
-| `Game.Emissions`, `constEmissions` | Section 2: `e_i(t)`, `t ∈ [0, ∞)` | [ ] | paths `ℝ → ℝ`; only values at `τ ≥ t` matter in `Γ(S, t)` |
-| `Game.Admissible` | Section 5: `0 ≤ e_i ≤ ē_i` | [ ] | measurable, and the bound at every time (see "Open choices") |
-| `Game.emissionCost` | Section 5: `C_i(e_i) = γ/2 [e_i - ē_i]^2` | [ ] | |
-| `Game.damageCost` | Section 5: `D_i(S) = π S` | [ ] | |
-| `Game.stock` | (1): `Ṡ = Σ_{i ∈ I} e_i - δ S`, `S(t)` given | [ ] | variation of constants, `e^{-δ(τ-t)} S + ∫_t^τ e^{-δ(τ-s)} Σ_j e_j(s) ds`; agrees with (8) and the `S^N`, `S^K` of Sections 5.2, 5.3 for constant emissions |
-| `Game.coalitionCost` | Section 3, Steps 1 and 3: `Σ_{i ∈ K} ∫_t^∞ e^{-ρ(τ-t)} {C_i(e_i) + D_i(S)} dτ` | [ ] | valued at `t`, as in Step 1; Lebesgue integral over `(t, ∞)`, integrable for admissible profiles |
-| `Game.playerCost` | Section 2: `W_i`; Step 2 | [ ] | `coalitionCost {i}` |
-| `Game.FixesOutside` | Step 3: "`e_j = e_j^N` for `j ∈ I \ K`" | [ ] | also requires admissibility of the whole profile |
-| `Game.IsConstantFNE` | Step 2 and Section 5.2 | [ ] | feedback Nash, stationary strategies constant in the stock; every subgame `Γ(S, t)`, `S, t ≥ 0`; deviations by admissible paths (see "Open choices") |
-| `Game.coalitionValue` | Step 1 (`F(I, S, t)`) and Step 3 (`F(K, S, t)`) | [ ] | infimum over the members' admissible paths, outsiders at `eN`; `0` for `K = ∅` |
-| `Game.IsCoalitionOptimal` | Steps 1 and 3: `e^K` | [ ] | attains the infimum among profiles that fix the outsiders |
-| `Game.IsCooperativeOptimal` | Step 1: `e^I` | [ ] | the same for `K = I`, where nothing is fixed |
-| `Game.nashCost` | Step 2: `F_i(S, t)` | [ ] | player `i`'s cost at `eN` |
-| `Game.charFun` | Step 4: `v({i}, S, t) = F_i(S, t)`, `v(K, S, t) = F(K, S, t)` | [ ] | singletons take `F_i`, every other `K` takes `F(K)`; `v(∅) = 0` (see "Open choices") |
-| `Game.shapley` | Step 5: `φ_i = Σ_{K ∋ i} (n-k)!(k-1)!/n! [v(K) - v(K \ {i})]` | [ ] | |
-| `Game.coopStock` | Section 3: `S^I(t)`; (8) | [ ] | stock under `eI` from `(S^0, 0)`; the cooperative trajectory when `eI` is `IsCooperativeOptimal` at `(S^0, 0)` |
-| `Game.idp` | (4): `β_i(t) = ρ φ_i(v, S^I, t) - d/dt φ_i(v, S^I, t)` | [ ] | `derivWithin` on `[0, ∞)`: the right derivative at `t = 0`, the derivative elsewhere |
-| `Game.IsIDP` | Definition 1, (2) | [ ] | integrability of `e^{-ρt} β_i` is required (see "Open choices") |
-| `Game.IsTimeConsistentIDP` | Definition 2, (3) | [ ] | an IDP that also satisfies (3) for every `t ≥ 0` (see "Open choices") |
-| `Game.IsConvexGame` | Proposition 2, (18) | [ ] | for costs: `v(K ∪ M) + v(K ∩ M) ≤ v(K) + v(M)`, all `K, M ⊆ I`, one subgame `(S, t)` |
-| `Game.InteriorEmissions` | not in the source; see "Open choices" | [ ] | `ē_i ≥ n π / (γ (ρ + δ))` for every `i` |
-| `family` | | [ ] | `Inst := Game`, `valid := Game.Valid` |
+| `Game` | Sections 2 and 5 | [x] | players `Fin n` (`0, ..., n-1` for `1, ..., n`); one `γ`, one `π`, a vector `ē`, and `S^0` |
+| `Game.Valid` | see the table above | [x] | seven fields, nothing else |
+| `Game.Emissions`, `constEmissions` | Section 2: `e_i(t)`, `t ∈ [0, ∞)` | [x] | paths `ℝ → ℝ`; only values at `τ ≥ t` matter in `Γ(S, t)` |
+| `Game.Admissible` | Section 5: `0 ≤ e_i ≤ ē_i` | [x] | measurable, and the bound at every time (see "Open choices") |
+| `Game.emissionCost` | Section 5: `C_i(e_i) = γ/2 [e_i - ē_i]^2` | [x] | |
+| `Game.damageCost` | Section 5: `D_i(S) = π S` | [x] | |
+| `Game.stock` | (1): `Ṡ = Σ_{i ∈ I} e_i - δ S`, `S(t)` given | [x] | variation of constants, `e^{-δ(τ-t)} S + ∫_t^τ e^{-δ(τ-s)} Σ_j e_j(s) ds`; agrees with (8) and the `S^N`, `S^K` of Sections 5.2, 5.3 for constant emissions |
+| `Game.coalitionCost` | Section 3, Steps 1 and 3: `Σ_{i ∈ K} ∫_t^∞ e^{-ρ(τ-t)} {C_i(e_i) + D_i(S)} dτ` | [x] | valued at `t`, as in Step 1; Lebesgue integral over `(t, ∞)`, integrable for admissible profiles |
+| `Game.playerCost` | Section 2: `W_i`; Step 2 | [x] | `coalitionCost {i}` |
+| `Game.FixesOutside` | Step 3: "`e_j = e_j^N` for `j ∈ I \ K`" | [x] | also requires admissibility of the whole profile |
+| `Game.IsConstantFNE` | Step 2 and Section 5.2 | [x] | feedback Nash, stationary strategies constant in the stock; every subgame `Γ(S, t)`, `S, t ≥ 0`; deviations by admissible paths (see "Open choices") |
+| `Game.coalitionValue` | Step 1 (`F(I, S, t)`) and Step 3 (`F(K, S, t)`) | [x] | infimum over the members' admissible paths, outsiders at `eN`; `0` for `K = ∅` |
+| `Game.IsCoalitionOptimal` | Steps 1 and 3: `e^K` | [x] | attains the infimum among profiles that fix the outsiders |
+| `Game.IsCooperativeOptimal` | Step 1: `e^I` | [x] | the same for `K = I`, where nothing is fixed |
+| `Game.nashCost` | Step 2: `F_i(S, t)` | [x] | player `i`'s cost at `eN` |
+| `Game.charFun` | Step 4: `v({i}, S, t) = F_i(S, t)`, `v(K, S, t) = F(K, S, t)` | [x] | singletons take `F_i`, every other `K` takes `F(K)`; `v(∅) = 0` (see "Open choices") |
+| `Game.shapley` | Step 5: `φ_i = Σ_{K ∋ i} (n-k)!(k-1)!/n! [v(K) - v(K \ {i})]` | [x] | |
+| `Game.coopStock` | Section 3: `S^I(t)`; (8) | [x] | stock under `eI` from `(S^0, 0)`; the cooperative trajectory when `eI` is `IsCooperativeOptimal` at `(S^0, 0)` |
+| `Game.idp` | (4): `β_i(t) = ρ φ_i(v, S^I, t) - d/dt φ_i(v, S^I, t)` | [x] | `derivWithin` on `[0, ∞)`: the right derivative at `t = 0`, the derivative elsewhere |
+| `Game.IsIDP` | Definition 1, (2) | [x] | integrability of `e^{-ρt} β_i` is required (see "Open choices") |
+| `Game.IsTimeConsistentIDP` | Definition 2, (3) | [x] | an IDP that also satisfies (3) for every `t ≥ 0` (see "Open choices") |
+| `Game.IsConvexGame` | Proposition 2, (18) | [x] | for costs: `v(K ∪ M) + v(K ∩ M) ≤ v(K) + v(M)`, all `K, M ⊆ I`, one subgame `(S, t)` |
+| `Game.InteriorEmissions` | not in the source; see "Open choices" | [x] | `ē_i ≥ n π / (γ (ρ + δ))` for every `i` |
+| `family` | | [x] | `Inst := Game`, `valid := Game.Valid` |
 
 ## Statements
 
@@ -74,15 +74,15 @@ cooperative profile `eI` also states that one exists.
 
 | Item | Source | Status | Notes |
 |---|---|---|---|
-| `Stmt_nonempty`: `Witness family True` | non-emptiness target | [ ] | e.g. `n = 1`, `ρ = δ = γ = π = 1`, `ē = 0`, `S^0 = 0` |
-| `Stmt_grandCoalition` | (6), (7) | [ ] | under `InteriorEmissions`; optimality of the constants (7) and the value (6) in every `Γ(S, t)`, `S, t ≥ 0` |
-| `Stmt_cooperativeStock` | (8) | [ ] | the stock under (7) from `S^0`, `t ≥ 0` |
-| `Stmt_nashEquilibrium` | (10), (11) | [ ] | (11) is a constant FNE, and (10) is its cost-to-go |
-| `Stmt_coalitionValue` | (12), (13) | [ ] | for every `K ⊆ I` and every constant FNE `eN`; (12) gives `0` at `k = 0` and (6) at `k = n` |
-| `Stmt_shapleyThreePlayers` | (14) | [ ] | `n = 3`, every constant FNE, every player, `S, t ≥ 0` |
-| `Stmt_idpThreePlayers` | (15) | [ ] | `n = 3`, every constant FNE and every optimal cooperative profile from `(S^0, 0)`, `t ≥ 0` |
-| `Stmt_timeConsistentIDP` | Proposition 1 with (4); (17) | [ ] | every valid game, without `InteriorEmissions` (see below) |
-| `Stmt_convexGame` | Proposition 2, (18) | [ ] | every `n ≥ 1`, under `InteriorEmissions`, every constant FNE, `S, t ≥ 0` |
+| `Stmt_nonempty`: `Witness family True` | non-emptiness target | [x] | e.g. `n = 1`, `ρ = δ = γ = π = 1`, `ē = 0`, `S^0 = 0` |
+| `Stmt_grandCoalition` | (6), (7) | [x] | under `InteriorEmissions`; optimality of the constants (7) and the value (6) in every `Γ(S, t)`, `S, t ≥ 0` |
+| `Stmt_cooperativeStock` | (8) | [x] | the stock under (7) from `S^0`, `t ≥ 0` |
+| `Stmt_nashEquilibrium` | (10), (11) | [x] | (11) is a constant FNE, and (10) is its cost-to-go |
+| `Stmt_coalitionValue` | (12), (13) | [x] | for every `K ⊆ I` and every constant FNE `eN`; (12) gives `0` at `k = 0` and (6) at `k = n` |
+| `Stmt_shapleyThreePlayers` | (14) | [x] | `n = 3`, every constant FNE, every player, `S, t ≥ 0` |
+| `Stmt_idpThreePlayers` | (15) | [x] | `n = 3`, every constant FNE and every optimal cooperative profile from `(S^0, 0)`, `t ≥ 0` |
+| `Stmt_timeConsistentIDP` | Proposition 1 with (4); (17) | [x] | every valid game, without `InteriorEmissions` (see below) |
+| `Stmt_convexGame` | Proposition 2, (18) | [x] | every `n ≥ 1`, under `InteriorEmissions`, every constant FNE, `S, t ≥ 0` |
 
 Checked before writing them (sympy, in the Modeler's notes): (12) at `k = 1`
 equals (10); (14) is the Shapley value of (12) for `n = 3`; (15) is (4)
