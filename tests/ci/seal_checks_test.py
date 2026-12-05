@@ -291,8 +291,17 @@ class DerivedTest(lock_fixture.GateCase):
                     'not on the effective calibrations of its challenges')
                 self._back()
 
+    def _status(self, status: str) -> None:
+        """Sets the status of the solution's result, as seal-solutions
+        does."""
+        path = self.root / 'results' / self._SOLUTION.partition(
+            ':')[2] / 'result.json'
+        record = json.loads(path.read_text())
+        path.write_text(json.dumps({**record, 'status': status}, indent=2))
+
     def test_a_kept_seal_counts_on_a_record_of_the_same_bytes(self):
         self._seal_solution()
+        self._status('verified')
         self._keep('Seal the solution')
         self.base = self.kept
         [key] = self._lock().units[self._SOLUTION]['relies_on']
@@ -334,6 +343,16 @@ class DerivedTest(lock_fixture.GateCase):
             report.problems,
             f'{self._SOLUTION}: it relies on {key}, which is no longer '
             'effective, and no effective record of the same bytes replaced it')
+        # Lowered to candidate, the solution claims nothing that rests on
+        # the calibration, and its seal is left alone.
+        self._status('candidate')
+        head = self._commit('Lower the solution')
+        changed = fake_repo.git(self.root, 'diff', '--name-only', self.base,
+                                head).split()
+        report = seal_checks.check(self.root, self.base, changed, touched)
+        self.assertEqual(
+            [problem for problem in report.problems if 'relies on' in problem],
+            [])
 
     def test_a_calibration_whose_run_is_not_published_does_not_count(self):
         self._seal_solution()

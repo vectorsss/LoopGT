@@ -14,11 +14,11 @@ against its base, in a tree of the segment's last commit:
     changed seal of a solution relies on exactly the effective calibrations
     of its challenge and of the conjecture it assumes.
 *   The seal of a result that the segment touches still records its review,
-    and a seal of a solution that it keeps still rests on evidence that
-    counts: each record it relies on is effective, or the effective record
-    of the same unit and kind attests the same bytes
-    (``attestations.effective_for``), as when the challenge was sealed again
-    on the same files.
+    and a seal of a solution that it keeps, while its result has a checked
+    status, still rests on evidence that counts: each record it relies on is
+    effective, or the effective record of the same unit and kind attests the
+    same bytes (``attestations.effective_for``), as when the challenge was
+    sealed again on the same files.
 *   A record that the segment appends is valid (``attestations.problems``).
 *   A seal that changes and records no ``imports`` at the base is migrated
     exactly (rule 5 of ``review_gate``, ``loopgt.core.migration``).
@@ -41,6 +41,7 @@ from loopgt.core import migration
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.core import solutions
+from loopgt.records import ledger
 from loopgt.records import run_files
 from ci.gate import lock_rules
 from ci import git
@@ -256,10 +257,29 @@ def _reliance_problems(root: pathlib.Path, unit: seal.Unit, entry: dict,
     return problems
 
 
+def _checked(root: pathlib.Path, name: str) -> bool:
+    """Whether the result of a claim has a status that says a check passed
+    (``ledger.CHECKED_STATUSES``), or a record that cannot be read."""
+    path = (root / paths.RESULTS_DIR / name.partition(':')[2] /
+            ledger.RECORD_NAME)
+    try:
+        record = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return True
+    return not isinstance(
+        record, dict) or record.get('status') in ledger.CHECKED_STATUSES
+
+
 def kept_reliance_problems(root: pathlib.Path, name: str, entry: dict,
                            lock: freeze.Lock) -> list[str]:
     """Checks that a seal that a pull request keeps still rests on evidence
-    that counts (module docstring).
+    that counts (module docstring), while its result says that a check
+    passed.
+
+    A result that the owner lowered to ``candidate``, so that its challenge
+    may be revoked or changed (``docs/review_modes.md``, "Stale seals"),
+    claims nothing that rests on the evidence, and its seal is left alone;
+    the ledger fails it again if its status rises while the seal is stale.
 
     Args:
         root: The tree of the segment's last commit.
@@ -269,11 +289,12 @@ def kept_reliance_problems(root: pathlib.Path, name: str, entry: dict,
 
     Returns:
         One message per record relied on that no longer counts; none for a
-        seal that relies on nothing or that records no imports, which was
-        made before records existed.
+        seal that relies on nothing, whose result has no checked status, or
+        that records no imports, which was made before records existed
+        (transitional: removed in PR C).
     """
     relies_on = entry.get('relies_on')
-    if 'imports' not in entry or relies_on is None:
+    if 'imports' not in entry or relies_on is None or not _checked(root, name):
         return []
     where = f'{freeze.SEAL_NAME}: {name}'
     if not isinstance(relies_on, list) or not all(

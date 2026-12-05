@@ -616,11 +616,15 @@ claim's statement file `Claims/<Id>.lean` or a file in its folder
     conjecture it assumes. Such a seal records no audit of a calibration
     inside its entry and seals no challenge whose JSON file lists its
     calibration: that layout stays only in a seal made before the records
-    of evidence, until its migration (below). The seal of a solution that the pull request
-    touches and does not change still counts while each record of its
-    `relies_on` is effective, or the effective record of the same unit and
-    kind attests the same bytes, as after its challenge is sealed again on
-    the same files (`attestations.effective_for`). Every record of
+    of evidence, until its migration (below). The seal of a solution that
+    the pull request touches and does not change, while the solution's
+    status is `verified`, `approved` or `accepted`, still counts while each
+    record of its `relies_on` is effective, or the effective record of the
+    same unit and kind attests the same bytes, as after its challenge is
+    sealed again on the same files (`attestations.effective_for`). A
+    solution lowered to `candidate` is left alone: the owner lowers the
+    solutions that rest on a challenge before revoking its calibration or
+    changing it (`docs/review_modes.md`, "Stale seals"). Every record of
     evidence that the pull request appends passes `attestations.problems`.
     The gate reads every record of a run as the tree publishes it, never a
     machine's `runs/`.

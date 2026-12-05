@@ -52,20 +52,21 @@ touched result:
     frozen, the seal names that challenge, side and value, and it relies on
     the effective calibrations (``attestations.effective``) of its challenge
     and of the conjecture that it assumes, and on no other record. The seal
-    of a solution that the pull request touches and does not change still
-    counts while each record it relies on, or the effective record of the
-    same unit and kind about the same bytes, is effective
-    (``attestations.effective_for``). Every record that the pull request
-    appends to ``sealed.lock`` is valid (``attestations.problems``), read
-    with the runs that the tree publishes, never with a machine's
-    ``runs/``.
-5.  The migration of the seals (``loopgt.core.migration``), a transitional
-    rule: a seal that changes, and records no ``imports`` at the base, is
-    the one that ``migration.expected`` makes of it from the files of the
-    base and of the pull request, the pull request appends exactly the
-    records of origin ``migrate`` that it makes, and it changes nothing but
-    ``sealed.lock``, the JSON files of the challenges whose calibration it
-    moves, their ``calibration.json`` and the index. No other record of
+    of a solution that the pull request touches and does not change, while
+    the solution's status says that a check passed (``verified``,
+    ``approved`` or ``accepted``), still counts while each record it relies
+    on, or the effective record of the same unit and kind about the same
+    bytes, is effective (``attestations.effective_for``). Every record that
+    the pull request appends to ``sealed.lock`` is valid
+    (``attestations.problems``), read with the runs that the tree
+    publishes, never with a machine's ``runs/``.
+5.  The migration of the seals (``loopgt.core.migration``), transitional:
+    removed in PR C. A seal that changes, and records no ``imports`` at the
+    base, is the one that ``migration.expected`` makes of it from the files
+    of the base and of the pull request, the pull request appends exactly
+    the records of origin ``migrate`` that it makes, and it changes nothing
+    but ``sealed.lock``, the JSON files of the challenges whose calibration
+    it moves, their ``calibration.json`` and the index. No other record of
     origin ``migrate`` is appended.
 
 A pull request that touches solutions (``loopgt.core.solutions``) and no
