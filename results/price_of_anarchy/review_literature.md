@@ -1,97 +1,91 @@
-# Literature search of the Reviewer: `price_of_anarchy`
+# Independent literature search (Reviewer, round 2)
 
-Written after reading only `claim.md`, the claim unit
-(`domains/pollution_shapley/claims/price_of_anarchy.json`,
-`Claims/PriceOfAnarchy.lean`) and the sealed Setup, before `evidence.md`,
-`summary.md`, `sources.json`, the proof and `domains/pollution_shapley/frontier.md`.
+Written before reading anything in `results/price_of_anarchy/` other than `claim.md`, and
+before reading `domains/pollution_shapley/frontier.md`. It replaces the file of the earlier
+round, which I did not read before writing this one.
 
-## The question
+## Question searched
 
-The ratio of the total Nash cost to the minimal total cost of the grand coalition in the
-pollution game of Petrosjan and Zaccour (2003), Section 5, over all valid parameters, with and
-without the condition that no emission bound binds. Under other names: price of anarchy,
-efficiency loss of the noncooperative equilibrium, "gains from cooperation" as a ratio, cost of
-noncooperation in a transboundary pollution / international environmental agreement game.
+The price of anarchy (total cost at a Nash equilibrium over the minimal total cost) of the
+pollution game of Petrosjan and Zaccour (2003), Section 5: `n` players, linear stock dynamics,
+quadratic emission cost `γ/2 (e_i - ē_i)²`, linear damage `π S`, box `0 ≤ e_i ≤ ē_i`; and, by
+the mathematical statement rather than the application's words, the price of anarchy of an
+`n`-player public-bad game with quadratic private cost, linear damage and box constraints.
 
-## What I did
+## Searches (web, December 2026)
 
-Web searches (standard and extended) for:
+1.  "price of anarchy transboundary pollution differential game emission bound linear state".
+2.  "Petrosjan Zaccour 2003 pollution cost reduction Shapley value price of anarchy ratio
+    noncooperative cooperative cost".
+3.  "\"price of anarchy\" \"pollution\" differential game n players \"2n-1\" OR
+    \"n^2/(2n-1)\"".
+4.  "price of anarchy public goods game quadratic cost linear benefit tight bound n players
+    nonnegativity constraint".
+5.  "Parilina Sedakov Zaccour \"Price of anarchy in a linear-state stochastic dynamic game\"
+    pollution emission bounds".
+6.  "efficiency loss noncooperative pollution game ratio Nash cost to cooperative cost bound
+    \"price of anarchy\" emissions abatement climate".
+7.  "price of anarchy linear-quadratic games box constraints tight bound \"n^2/(2n-1)\"".
+8.  "Başar Zhu prices of anarchy information cooperation differential games N/sqrt(2N-1)
+    feedback".
 
-1.  price of anarchy with Petrosjan / Petrosyan and Zaccour, pollution differential game,
-    noncooperative to cooperative cost ratio;
-2.  price of anarchy in emission games with linear damage and quadratic abatement cost, and the
-    value `n²/(2n-1)` itself;
-3.  price of anarchy in international environmental agreement / public goods games with
-    quadratic cost and linear benefit;
-4.  price of anarchy in transboundary pollution games;
-5.  price of anarchy in public goods games with convex cost and capacity constraints;
-6.  follow-ups of [PZ03] that compare Nash and cooperative outcomes ("gains from cooperation");
-7.  Parilina, Sedakov and Zaccour on the price of anarchy in linear-state dynamic games (extended
-    search), and their GERAD working paper;
-8.  price of anarchy in linear-state differential games with binding nonnegativity constraints on
-    emissions.
+## What I found and read
 
-## What I found
+*   **[PZ03]** L. Petrosjan, G. Zaccour, *Time-consistent Shapley value allocation of pollution
+    cost reduction*, J. Econ. Dyn. Control 27(3) (2003) 381-398,
+    doi:10.1016/S0165-1889(01)00053-7. Bibliographic record read on EconPapers (authors, title,
+    journal, volume, issue, pages, year; the download link is ScienceDirect pii
+    S0165-1889(01)00053-7, matching the DOI). The full text is paywalled; I did not read it. I
+    rely on the sealed Setup for its model. No follow-up surfaced by searches 1, 2 and 6
+    computes a ratio of its noncooperative to its cooperative cost.
+*   **[PSZ17]** E. Parilina, A. Sedakov, G. Zaccour, *Price of anarchy in a linear-state
+    stochastic dynamic game*, EJOR 258(2) (2017) 790-800, doi:10.1016/j.ejor.2016.09.025.
+    Read: the IDEAS record and abstract, and the GERAD page of the working paper G-2016-15
+    (March 2016, title *Price of anarchy in a dynamic game of environmental management*, same
+    authors), whose abstract says the PoA of a linear-state game on an event tree is derived
+    analytically with lower and upper bounds, and studied in an environmental model with and
+    without economic interaction. The IDEAS abstract defines the PoA as the ratio of a
+    player's cooperative to noncooperative outcome. Full text paywalled, no PDF on the GERAD
+    page. This is the closest work: a co-author of [PZ03], a linear-state pollution game, the
+    price of anarchy. Whether it has emission bounds that bind, or a closed form in `n`, I
+    cannot tell.
+*   **[BZ11]** T. Başar, Q. Zhu, *Prices of anarchy, information, and cooperation in
+    differential games*, Dyn. Games Appl. 1(1) (2011) 50-73, doi:10.1007/s13235-010-0002-3,
+    arXiv:1103.2579. I read the arXiv abstract page and, in text extracted from the arXiv PDF
+    (v1, scratch copy in the run directory), the abstract, the opening of Section 1 and
+    Section 6.2 with Table 1; Sections 1 to 3.1 through a fetch agent.
+    Definition 2 is the worst-case ratio over Nash equilibria of the total game cost to the
+    optimal social cost. Its models are scalar LQ games, `ẋ = a x + Σ b_i u_i` with cost
+    `∫ (q_i x² + r_i u_i²) dt` (Section 3.1), quadratic in the state, no control bounds; its
+    Section 6 example is flow control, and Table 1 (Section 6.2) gives the feedback PoA
+    `N/√(2N-1)` for the normalised flow-control game. The text has no pollution or emission
+    model and no game whose cost is linear in the state. The arXiv abs page shows no journal
+    reference; the journal data come from search results (IDEAS, dblp, Springer link). Not a
+    baseline for this model: a different game, and its ratio is not `n²/(2n-1)`.
+*   Neighbouring work surfaced but not about this ratio: Calle-Martín's thesis on transboundary
+    pollution games; arXiv:1912.00481 (spatial transboundary pollution, linear-state); the
+    mean-field carbon regulation paper arXiv:2102.09434 (a PoA for producers under a tax, a
+    different model); Benchekroun and Taherkhani (2014, DGA 4(1)) on adaptation in the [PZ03]
+    framework (abstract only: about the Shapley allocation, not efficiency loss); Zhu and
+    Başar's ACC 2010 paper on PoA in `N`-person LQ differential games (not read). None of these
+    gives a price of anarchy of [PZ03]'s model.
+*   No search returned `n²/(2n-1)` or `(2n²-2n+1)/n²` as a price of anarchy in any model.
 
-*   **E. Parilina, A. Sedakov, G. Zaccour, *Price of anarchy in a linear-state stochastic dynamic
-    game*, European Journal of Operational Research 258(2) (2017) 790-800,
-    https://doi.org/10.1016/j.ejor.2016.09.025.** Working paper: GERAD Cahier G-2016-15 (March
-    2016), *Price of anarchy in a dynamic game of environmental management*,
-    https://www.gerad.ca/en/papers/G-2016-15. By the abstract (read on IDEAS, EconPapers and the
-    GERAD page): a linear-state dynamic game over an event tree, the price of anarchy determined
-    analytically, with lower and upper bounds, illustrated by a pollution control problem in two
-    variants. This is the closest neighbour: a linear-state pollution game in the same research
-    line (Zaccour is a coauthor of [PZ03]), with an analytic price of anarchy. I could not read the
-    text: the publisher's copy is paywalled, the GERAD page links no PDF, and the obvious PDF paths
-    return 404. What it might contain that matters: a closed form of the price of anarchy of a
-    linear-damage, quadratic-cost emission game in terms of `n` (in the interior case, likely, as
-    is usual in that line), from which the interior value `q_n` of the claim would be a
-    specialisation; less likely, a treatment of binding emission bounds. Confidence that it does
-    not contain the binding-bound worst case `n²/(2n-1)`: moderate. The abstract speaks of bounds
-    "for this price", which suggests bounds in terms of parameters of an interior closed form.
-*   **T. Başar, Q. Zhu, *Prices of anarchy, information, and cooperation in differential games*,
-    Dynamic Games and Applications 1(1) (2011) 50-73, https://doi.org/10.1007/s13235-010-0002-3,
-    arXiv:1103.2579.** Defines the price of anarchy for differential games and computes it for
-    scalar linear-quadratic games, state cost quadratic and controls unconstrained. A different
-    model; no baseline for a game with linear damage and bounded emissions.
-*   **Petrosjan and Zaccour (2003)**, the source: closed forms of the Nash and cooperative costs
-    under the interior condition (equations (6)-(11) by the claim's account; I have not reread
-    the paper for this review, the claim's account agrees with my own derivation from the Setup).
-    From these the interior ratio is an elementary computation.
-*   Follow-ups of [PZ03] found in the search (adaptation investments, Yeung's condition for the
-    coalitional solution, strongly time-consistent solutions; Gromova and Petrosyan) use its
-    Shapley-value allocation; none that I saw computes a ratio of the Nash to the cooperative
-    cost.
-*   Public goods / IEA literature (Barrett 1994 type models with quadratic costs and linear
-    benefits; Karp and Simon on coalition size; coarse correlated equilibria of the Barrett
-    abatement game) compares equilibrium and optimal abatement or welfare in the interior case,
-    but I found no price-of-anarchy bound over parameters, and nothing with capacity bounds on
-    emissions that gives `n²/(2n-1)`.
-*   General price-of-anarchy theory (smoothness, LP methods, capacitated games) did not show this
-    game or this value.
+## My own view of the baseline
 
-## The strongest baseline I can name
-
-*   For the interior case: the closed forms of [PZ03] (the ratio `q_n` is a corollary of them),
-    and possibly Parilina, Sedakov and Zaccour (2017), unread.
-*   For the binding case and the worst case over the whole family: nothing found. No source
-    found states `n²/(2n-1)` or the unboundedness of the price of anarchy of this model.
-
-## My own reduction (independent of the Researcher's evidence)
-
-With constant (or, by pointwise optimisation, any) emissions, player `i`'s cost is
-`γ/(2ρ)(e_i - ē_i)² + π S/(ρ+δ) + π Σ_j e_j/(ρ(ρ+δ))`, so the dynamic game is a static game in
-which each player has a dominant strategy `e_i = max(0, ē_i - a)`, `a = π/(γ(ρ+δ))`, and the
-grand coalition emits `max(0, ē_i - n a)`. In units of `γ a²/ρ`, with `x = ē_i/a`, the per-player
-terms are `N(x) = m²/2 + n(x - m)`, `m = min(1, x)`, and `D(x) = M²/2 + n(x - M)`,
-`M = min(n, x)`, plus a common stock term. I checked by hand:
-
-*   `x ≤ 1`: `r_n D - N = (r_n - 1) x²/2 ≥ 0` (not `0`, as the sketch of `claim.md` says; this
-    does not affect the statement);
-*   `1 ≤ x ≤ n`: `2(2n-1)(r_n D - N) = (n x - (2n-1))²`;
-*   `x ≥ n`: `r_n D - N` increases in `x`, from `(n-1)⁴/(2(2n-1))`;
-*   interior: `q_n D - N = (n-1)²(x - n)/n`.
-
-So `sup N/D = r_n`, attained at `x = 2 - 1/n`, and `q_n` under `x ≥ n`, attained at `x = n`.
-The claimed values are right. The argument is a one-variable computation once the game is seen
-to be static with dominant strategies; that bears on criterion 6 of the rubric.
+*   No published value of this price of anarchy found. The strongest baseline is the closed
+    forms of [PZ03] under the interior condition, from which the interior ratio `q_n` follows by
+    arithmetic (rubric item 6: a quantity computed from closed forms that the source prints,
+    over a region the Setup assumes, is a corollary).
+*   Standard arguments that bear on the novelty grade: in a linear-state game with damage linear
+    in the stock, the feedback equilibrium and the cooperative optimum are constant in the
+    state (Dockner, Jørgensen, Long and Sorger, *Differential Games in Economics and Management
+    Science*, 2000, linear-state games; a textbook fact, not read here), and both totals
+    separate into a stock term common to both plus one static term per player. The price of
+    anarchy is then that of a static `n`-player public-bad game with quadratic private cost
+    and box constraints: a one-variable maximisation. I independently redid this computation
+    (scratch `poa_check.py` in the run directory) and get exactly `r_n = n²/(2n-1)` at
+    `ē_i/a = 2 - 1/n` and `q_n = (2n²-2n+1)/n²` at `ē_i/a = n`, and a random search over
+    heterogeneous games with positive stock never exceeds `r_n`.
+*   That the inefficiency of an `n`-player commons with linear damage grows linearly in `n` is
+    textbook knowledge; the exact constant with binding bounds is not something I found.

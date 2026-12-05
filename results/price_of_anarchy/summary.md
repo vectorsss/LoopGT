@@ -39,8 +39,8 @@ in linear-quadratic games with a quadratic state cost and unbounded controls, a 
 
 Written by `auto-research` from the review and the record of its run. The reasons are in [review.md](review.md).
 
-*   Round 1: `SIGNIFICANCE: INCREMENTAL`, `VERDICT: REVISE`.
-*   Review run: `20261203T233343Z-reviewer-claude-code-b589` (backend `claude-code`, model `claude-opus-5-5`).
-*   Refutation run: `20261203T233031Z-explorer-claude-code-8352` (backend `claude-code`, model `claude-opus-5-5`): `HYPOTHESES: satisfied`, `REFUTATION: none`, in [review_refutation.md](review_refutation.md).
+*   Round 2: `SIGNIFICANCE: INCREMENTAL`, `VERDICT: APPROVE`.
+*   Review run: `20261205T022742Z-reviewer-claude-code-95ca` (backend `claude-code`, model `claude-opus-5-5`).
+*   Refutation run: `20261205T022332Z-explorer-claude-code-4e61` (backend `claude-code`, model `claude-opus-5-5`): `HYPOTHESES: satisfied`, `REFUTATION: none`, in [review_refutation.md](review_refutation.md).
 *   Unverified sources:
     *   E. Parilina, A. Sedakov, G. Zaccour, *Price of anarchy in a linear-state stochastic dynamic game*, European Journal of Operational Research 258(2) (2017) 790-800, https://doi.org/10.1016/j.ejor.2016.09.025.
