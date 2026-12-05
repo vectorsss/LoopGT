@@ -1,0 +1,19 @@
+{
+  "sources": [
+    {
+      "authors": ["C. Ickstadt", "T. Theobald", "B. von Stengel"],
+      "title": "A Stable-Set Bound and Maximal Numbers of Nash Equilibria in Bimatrix Games",
+      "venue": "arXiv preprint",
+      "year": 2025,
+      "doi": null,
+      "arxiv": "2411.12385v3",
+      "links": [
+        "https://arxiv.org/abs/2411.12385v3",
+        "https://arxiv.org/pdf/2411.12385v3"
+      ],
+      "read": "full",
+      "note": "Version 3 (22 September 2025), read in full from notes/sources/2411.12385v3.pdf. Model: Sections 2 to 5; calibration targets: Theorems 1 to 4 and Corollary 1.",
+      "full_names": ["Constantin Ickstadt", "Thorsten Theobald", "Bernhard von Stengel"]
+    }
+  ]
+}

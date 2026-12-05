@@ -1,0 +1,29 @@
+Drafted the `bimatrix_equilibria` domain pack from Ickstadt, Theobald, and von Stengel, *A Stable-Set Bound and Maximal Numbers of Nash Equilibria in Bimatrix Games* (`arXiv:2411.12385v3`, [2411.12385v3.pdf](file://./notes/sources/2411.12385v3.pdf)), without committing.
+
+### Files written and updated
+
+* [Setup.lean](file://./lean/LoopGT/Domains/BimatrixEquilibria/Setup.lean): definitions only (`HPolyhedron`, faces, facets, ridges, edges, vertices, simple and dual-neighborly polytopes, polytope graphs, stable sets, cliques, `stableSetBound`; `LabeledPolytope`, `LabeledPolytope.Valid`, completely and `h`-almost completely labeled points/edges/paths, Shapley's `index`, `labeledPolytopeFamily`; `Game`, mixed strategies, pure/mixed best responses, `IsNash`, `IsNondegenerate`, `Game.Valid`, best-response polyhedra/polytopes `P` and `Q`, labels in `[m + n]`, game `equilibria` and `equilibriumIndex`, `family`, and `nashCountExceeds`).
+* [Statements.lean](file://./lean/LoopGT/Domains/BimatrixEquilibria/Statements.lean): `Stmt_nonempty` (`nonempty`) and five `calibration` targets from Sections 4–5 of the source, each paired with `LoopGT.Witness` (`Stmt_labeledPolytopeEven` for Theorem 1, `Stmt_labeledPolytopeIndex` for Theorem 2, `Stmt_stableSetBound` for Theorem 3, `Stmt_disjointCliqueBound` for Corollary 1, and `Stmt_facetStableSetBound` for Theorem 4).
+* [Proofs.lean](file://./lean/LoopGT/Domains/BimatrixEquilibria/Proofs.lean), [BimatrixEquilibria.lean](file://./lean/LoopGT/Domains/BimatrixEquilibria.lean), and [LoopGT.lean](file://./lean/LoopGT.lean): module wiring and `sorry` theorem stubs (no proofs written).
+* [domain.json](file://./domains/bimatrix_equilibria/domain.json): manifest with `result_classes` and the six Setup targets (no `checkers.py` or `fixtures/`).
+* [setup_review.md](file://./domains/bimatrix_equilibria/setup_review.md): degenerate-instance table, definition-by-definition and statement-by-statement mapping to the source, open choices, and minor prose typos noted in the paper.
+* [sources.json](file://./domains/bimatrix_equilibria/sources.json): complete source record for `arXiv:2411.12385v3`.
+* [modeler_bimatrix_equilibria.md](file://./notes/modeler_bimatrix_equilibria.md): modeling decision log.
+
+### Verification
+
+* `python -m loopgt selftest bimatrix_equilibria`: passed.
+* `lake build LoopGT.Domains.BimatrixEquilibria` and `lake build LoopGT`: built cleanly.
+* `python -m loopgt audit bimatrix_equilibria`: all 6 targets match their `Stmt_*` declarations with status `sorry`.
+* `python -m loopgt status`, `python -m loopgt freeze check`, `python -m loopgt freeze check --ref origin/main`, and `ci.gate.lean_lint`: passed with zero findings.
+
+### Open choices recorded
+
+* **Calibration scope**: Calibration targets cover the self-contained mathematical results of Sections 4 and 5 (Theorems 1–4 and Corollary 1). Section 6's `5 × 5` bound (Theorems 5–7 and Lemmas 7–9) depends on external SageMath enumerations over Firsching's (2017) databases of `159,375` dual-neighborly `5`-polytopes and `1,142` simple `4`-polytopes (`10.5281/zenodo.17064079`) and is left outside calibration targets, while `Setup.lean` includes `IsSquare`, `IsDualNeighborlyOfDim`, `nashEncard`, and `nashCountExceeds` to express `m × n` and `n × n` equilibrium-count statements.
+* **Standing assumptions vs auxiliary hypotheses**: `Game.Valid` requires `0 < numRows`, `0 < numCols`, and `IsNondegenerate` (matching Section 2's arbitrary real payoff matrices and paper-wide non-degeneracy assumption), while boundedness of `P` and `Q` (Section 3) and strict positivity of payoffs (Theorem 4) are explicit conditions (`HasBestResponsePolytopes`, `HasPositivePayoffs`).
+* **Explicit linear inequality representation (`HPolyhedron`) and `Set.encard`**: Polyhedra keep `(numIneqs, lhs, rhs)` explicit as required by Lemma 3(c) and Definition 2, `LabeledPolytope.Valid` requires `0 < dim` (`[d]` for positive integers `d`), and cardinalities of subsets of `ℝ^d` use `Set.encard : ℕ∞` so infinite sets evaluate to `⊤` rather than `0`.
+
+### What a human must decide (to raise from `agent` to `human`)
+
+* Confirm the scope boundary leaving Section 6's external-dataset computer verifications outside calibration targets (or decide whether any external polytope-classification statement should later enter `registry/`).
+* Complete the human review checklist in [setup_review.md](file://./domains/bimatrix_equilibria/setup_review.md) and, if raising the Setup to review level `human`, list its files in [FROZEN](file://./FROZEN) and run `freeze lock`.
