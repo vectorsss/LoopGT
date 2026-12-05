@@ -153,6 +153,24 @@
         "sha256": "2c58bef6e5a4d1fa0abd925964e0a4006bdde5f25a7d01f22605837751b54f1c"
       },
       "sealed_at": "2026-12-02T15:09:28+00:00"
+    },
+    "bimatrix_equilibria": {
+      "domain": "bimatrix_equilibria",
+      "files": {
+        "domains/bimatrix_equilibria/domain.json": "e1d45bcaa79959112d5ae5fb5e0dc58bc9956295f8d81de9d2804a3f56fc3e9e",
+        "lean/LoopGT/Domains/BimatrixEquilibria/Setup.lean": "7f646560f9ee5f05eca5c5c30fdd2bfb09d5879ebb207a6d4a994ca668c64dec",
+        "lean/LoopGT/Domains/BimatrixEquilibria/Statements.lean": "7fedb50c2c976a8fb618d50eac88e1b03bbd87d18ff7fb1304f436c8fba64f40"
+      },
+      "kind": "setup",
+      "review": {
+        "backend": "antigravity",
+        "endpoint": null,
+        "file": "domains/bimatrix_equilibria/setup_review_agent.md",
+        "model": "gemini-4-carbon",
+        "run_id": "20261205T020730Z-setup_reviewer-antigravity-df91",
+        "sha256": "9a74fda189db96411abfb2f59f880ee2420f8d3d2f4c963f3550782c811cd893"
+      },
+      "sealed_at": "2026-12-05T02:26:48+00:00"
     }
   }
 }
