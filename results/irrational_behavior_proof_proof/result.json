@@ -5,7 +5,7 @@
   "result_class": "property",
   "claim": "Solves the challenge pollution_shapley@irrational_behavior_proof of Q9: a proof of the conjecture.",
   "trust_level": "L1",
-  "status": "candidate",
+  "status": "verified",
   "lean_theorem": "LoopGT.PollutionShapley.IrrationalBehaviorProofProof.solution",
   "certificates": [],
   "review_verdict": null,

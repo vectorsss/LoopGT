@@ -172,6 +172,26 @@
       },
       "sealed_at": "2026-12-03T01:00:04+00:00"
     },
+    "pollution_shapley:irrational_behavior_proof_proof": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "pollution_shapley@irrational_behavior_proof",
+        "side": "proof",
+        "theorem": "LoopGT.PollutionShapley.IrrationalBehaviorProofProof.solution",
+        "value": null
+      },
+      "domain": "pollution_shapley",
+      "files": {
+        "domains/pollution_shapley/claims/irrational_behavior_proof_proof.json": "695f6de53f1647f81dc6a579991c690da552d71d944bb4c514db45dda976efd1",
+        "lean/LoopGT/Domains/PollutionShapley/Claims/IrrationalBehaviorProofProof.lean": "310b308de11619be8301a6841ee1c0d236bc10d66d9c11469b2d29588e0a15d5"
+      },
+      "kind": "claim",
+      "sealed_at": "2026-12-05T13:02:32+00:00"
+    },
     "pollution_shapley:minimax_shapley_shift": {
       "domain": "pollution_shapley",
       "files": {
