@@ -150,6 +150,11 @@ class IncidentTest(fake_repo.TestCase):
             if entry['line'] == 'attest toy@worst_ratio'
         ]
         self.assertEqual(len(stage[0]['runs']), 3)
+        # The record keeps that the paper attests, as an option of its run.
+        self.assertIs(record['options']['attest'], True)
+        self.assertEqual(
+            paper_runs.problems(record, paper_runs.path('toy', outcome.branch)),
+            [])
 
     def test_a_calibration_that_stops_stays_aside_and_the_paper_goes_on(self):
         agents = Agents(reviews=['REJECT'])
@@ -229,8 +234,9 @@ class NeedsTest(fake_repo.TestCase):
             'lean/LoopGT/Domains/Toy/Setup.lean, which it imports, changed '
             'after its seal.', needs)
         self.assertIn(
-            '*   The challenge `worst_ratio` is not calibrated: no '
-            'calibration of toy@worst_ratio is in force', needs)
+            '*   The challenge `worst_ratio` is not calibrated: '
+            'toy@worst_ratio has no calibration: domains/toy/challenges/'
+            'worst_ratio/calibration.json does not exist', needs)
         self.assertIn('its calibration stays aside, below.', needs)
 
 

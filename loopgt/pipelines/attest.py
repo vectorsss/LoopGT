@@ -139,9 +139,12 @@ def problem(root: pathlib.Path, unit: seal.Unit) -> str | None:
     ]
     if counted:
         return (f'its calibration {", ".join(counted)} is in force but does '
-                f'not count ({seal.uncalibrated(root, unit.name)}): the owner '
-                'revokes it (python -m loopgt revoke <key> --reason <text>), '
-                'and the pipeline calibrates it again')
+                f'not count ({seal.uncalibrated(root, unit.name)}): if only '
+                'the published record of its review run is missing, the owner '
+                'publishes it (python -m loopgt record-runs '
+                f'{unit.domain} <run>); otherwise the owner revokes it '
+                '(python -m loopgt revoke <key> --reason <text>), and the '
+                'pipeline calibrates it again')
     return None
 
 

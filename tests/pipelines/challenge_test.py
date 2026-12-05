@@ -353,12 +353,16 @@ class AutoChallengeTest(_ChallengeTestCase):
         self.assertIn(_REVIEW, outcome.last_objection)
 
     def test_runs_are_recorded_in_the_domains_record(self):
+        path = self.root / 'domains/toy/runs.json'
+        # The review of the Setup, which its own pipeline recorded.
+        before = json.loads(path.read_text())['runs']
         outcome = self._auto_challenge(ScriptedAgents(['APPROVE']))
-        record = json.loads(
-            (self.root / 'domains/toy/runs.json').read_text())['runs']
-        self.assertEqual([entry['run_id'] for entry in record],
+        record = json.loads(path.read_text())['runs']
+        self.assertEqual(record[:len(before)], before)
+        added = record[len(before):]
+        self.assertEqual([entry['run_id'] for entry in added],
                          list(outcome.run_ids))
-        self.assertEqual({entry['round'] for entry in record}, {1})
+        self.assertEqual({entry['round'] for entry in added}, {1})
 
     def test_a_draft_setup_is_refused_before_any_run(self):
         seal.unseal(self.root, 'toy')
@@ -476,8 +480,8 @@ class AutoChallengeDeliveryTest(_ChallengeTestCase):
 
     def test_a_seal_that_raises_a_result_commits_the_index(self):
         # A claim may rest on a draft challenge: its seal records the
-        # challenge's bytes, and its result stays a draft until the
-        # challenge is sealed as it is.
+        # challenge's bytes, and is stale, so that its result counts as a
+        # draft, until the challenge is sealed as it is.
         fake_repo.write_challenge(self.root)
         fake_repo.write_misreadings(self.root)
         fake_repo.write_claim(self.root)
@@ -500,8 +504,10 @@ class AutoChallengeDeliveryTest(_ChallengeTestCase):
                 'status': 'evidence'
             }))
         self.assertTrue(ledger.update_index(self.root))
-        self.assertIn('| evidence | - | draft |',
-                      (self.root / ledger.INDEX_PATH).read_text())
+        self.assertIn(
+            '| evidence | - | stale: toy:better\\_bound: toy@worst\\_ratio, '
+            'which it imports, is not sealed or frozen |',
+            (self.root / ledger.INDEX_PATH).read_text())
         fake_repo.git(self.root, 'add', '-A')
         fake_repo.git(self.root, 'commit', '-q', '-m', 'Add a result.')
         outcome = self._auto_challenge(ScriptedAgents(['APPROVE']),

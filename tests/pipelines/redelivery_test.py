@@ -383,12 +383,25 @@ def _lock(**units: str) -> str:
 
 def _record(unit: str, digit: str, second: int = 0) -> tuple[str, dict]:
     """A calibration record about a unit's ``_entry`` of a digit, by its
-    key."""
+    key, with every field that the strict parse of the lock asks for."""
     record = {
         'kind': 'calibration',
         'unit': unit,
+        'origin': 'attest',
         'recorded_at': f'2026-12-01T00:00:{second:02d}+00:00',
         'content': _entry(digit)['files'],
+        'imports': {},
+        'files': {
+            'm': 'a' * 64
+        },
+        'review': {
+            'run_id': f'20261201T0000{second:02d}Z-setup_reviewer-fake-0',
+            'backend': 'fake',
+            'model': None,
+            'endpoint': None,
+            'file': 'review.md',
+            'sha256': 'b' * 64
+        },
     }
     return attestations.key_of(record), record
 

@@ -391,13 +391,33 @@ class AttestTest(AttestTestCase):
 
     def test_a_calibration_that_does_not_count_is_revoked_first(self):
         self.run_pipeline(Agents())
-        # Its review is not the one it records, so the record is in force
-        # but not valid.
+        # The published record of its review run is gone, so the record is
+        # in force but not valid: no check reads a run of runs/.
+        [record] = freeze.read_lock(self.root).attestations.values()
+        published = (self.root / 'domains/toy/runs' /
+                     record['review']['run_id'])
+        for file in published.iterdir():
+            file.unlink()
+        published.rmdir()
+        words = ('in force but does not count.*cannot be read.*publishes '
+                 'it.*record-runs toy.*revokes it')
+        with self.assertRaisesRegex(pipeline.PipelineError, words):
+            self.run_pipeline(Agents())
+
+    def test_a_calibration_whose_review_changed_stops_every_run(self):
+        self.run_pipeline(Agents())
+        [key] = freeze.read_lock(self.root).attestations
+        # Its review is not the one it records: the record is out of force,
+        # and freeze check, which every run passes first, names it.
         path = self.root / CALIBRATION_REVIEW
         path.write_text(path.read_text() + '\nMore.\n')
+        changed = f'{CALIBRATION_REVIEW}: MODIFIED (attested by {key})'
+        self.assertEqual(freeze.check(self.root), [changed])
+        agents = Agents()
         with self.assertRaisesRegex(pipeline.PipelineError,
-                                    'in force but does not count.*revokes it'):
-            self.run_pipeline(Agents())
+                                    f'MODIFIED \\(attested by {key}\\)'):
+            self.run_pipeline(agents)
+        self.assertEqual(agents.roles, [])
 
 
 class StopTest(AttestTestCase):
