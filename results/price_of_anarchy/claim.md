@@ -1,4 +1,4 @@
-# Claim: the price of anarchy of the Petrosjan-Zaccour pollution game is n²/(2n-1)
+# Claim: price of anarchy n²/(2n-1) of the Petrosjan-Zaccour game at constant equilibria
 
 ## Model
 
@@ -12,15 +12,21 @@ not assume `InteriorEmissions`, so it covers the games in which an emission boun
 The two quantities compared, both defined in the Setup:
 
 *   `Σ_i F_i(S, t)` (`nashTotalCost`): the sum over the players of the cost-to-go `F_i(S, t)` at
-    a constant feedback Nash equilibrium `eN` (`Game.nashCost`, `Game.IsConstantFNE`; it exists
-    and is unique in every valid game);
+    a constant feedback Nash equilibrium `eN` (`Game.nashCost`, `Game.IsConstantFNE`): a
+    stationary feedback Nash equilibrium whose strategies are constant in the stock, the class in
+    which [PZ03], Section 5.2, finds its equilibrium. In every valid game such an equilibrium
+    exists and is unique among the strategies constant in the stock. The Setup restricts [PZ03],
+    Section 3, Step 2, to this class. Stationary feedback equilibria that depend on the stock, if
+    any exist, are not covered by this claim: whether they exist is the open challenge
+    `stock_dependent_feedback_equilibria` of this domain;
 *   `F(I, S, t)` (`Game.coalitionValue Finset.univ`): the minimal total cost of the grand
     coalition, the infimum over all admissible emission profiles. No player is outside `I`, so it
     does not depend on `eN`.
 
 Their ratio is the price of anarchy of the game in the subgame `Γ(S, t)`: the ratio of the total
-cost at equilibrium to the optimal total cost (the definition of [BZ11], Definition 2, with the
-equilibrium unique). `AnarchyAbove G b` says that it exceeds `b` in the game's initial state,
+cost at equilibrium to the optimal total cost. [BZ11], Definition 2, takes the worst case of this
+ratio over all equilibria; here the equilibria are those constant in the stock, and there is only
+one, so the claim is the price of anarchy of [BZ11] restricted to that class. `AnarchyAbove G b` says that it exceeds `b` in the game's initial state,
 `b · F(I, S^0, 0) < Σ_i F_i(S^0, 0)`; since `F(I, S^0, 0) ≥ 0` this gets weaker as `b`
 decreases. `AttainsAnarchy G r` says that `F(I, S^0, 0) > 0` and the ratio is exactly `r`.
 
@@ -67,11 +73,13 @@ initial state); parts 2, 5 and 6 state the lower side with `Witness` and `Exceed
 With constant emissions the costs separate by player. With `x_i = ē_i / a` and costs in units
 of `γ a² / ρ`, both totals are sums of per-player terms plus the same stock term
 `n π S / (ρ + δ) ≥ 0`: the Nash term `N(x) = n x + m²/2 - n m`, `m = min(1, x)`, and the
-cooperative term `D(x) = n x + M²/2 - n M`, `M = min(n, x)`. Then `r_n D - N` is `0` for
-`x ≤ 1`, `(n x - (2n-1))² / (2(2n-1))` for `1 ≤ x ≤ n`, and at least `(n-1)⁴ / (2(2n-1))` for
-`x ≥ n`; under the interior condition `q_n D - N = (n-1)² (x - n) / n ≥ 0`. Since
-`r_n, q_n ≥ 1`, the stock term only lowers the ratio, so the worst case has `S = 0` and every
-`x_i = 2 - 1/n` (or `x_i = n` under the interior condition).
+cooperative term `D(x) = n x + M²/2 - n M`, `M = min(n, x)`. Then `r_n D - N` is
+`(r_n - 1) x² / 2 ≥ 0` for `x ≤ 1` (there `N = D = x²/2`), `(n x - (2n-1))² / (2(2n-1))` for
+`1 ≤ x ≤ n`, and at least `(n-1)⁴ / (2(2n-1))` for `x ≥ n`; under the interior condition
+`q_n D - N = (n-1)² (x - n) / n ≥ 0`. Since `r_n, q_n ≥ 1`, the stock term only lowers the
+ratio. So the bound `r_n` is attained at `S = 0` with every `x_i ∈ {0, 2 - 1/n}` and at least
+one `x_i` positive (players with `ē_i = 0` add nothing to either total), for example every
+`x_i = 2 - 1/n`; and `q_n` is attained at `S = 0` with every `x_i = n`.
 
 ## Baseline
 
@@ -85,8 +93,21 @@ cooperative term `D(x) = n x + M²/2 - n M`, `M = min(n, x)`. Then `r_n D - N` i
     of the price of anarchy, Definition 2. The values that its later sections give, by the
     agent's summary, `N / sqrt(2N - 1)` for feedback strategies in a symmetric case, I did not
     read myself. They are for that model, not this one, and are no baseline for this claim.
+*   [PSZ17] (Parilina, Sedakov and Zaccour, EJOR 2017), the closest work known, coauthored by an
+    author of [PZ03]. By its abstract (IDEAS) and the GERAD page of its working paper
+    (Cahier G-2016-15, 2016), which I read and which are all I could read: a linear-state dynamic
+    game played over an event tree, in discrete time and with uncertainty; the price of anarchy,
+    defined there through the ratio of a player's cooperative to noncooperative outcome, is
+    derived analytically, with lower and upper bounds, and studied numerically on a pollution
+    control model, with and without economic interaction between the players. It is a different
+    model (discrete time, an event tree, and its own payoffs). Its full text is paywalled and the
+    working paper page links no PDF, so it is unknown whether it treats emission bounds that bind,
+    or gives a ratio such as `q_n` or `r_n` as a function of `n`. If it gives `q_n` for its model,
+    part 3 is a special case of it as well as a corollary of [PZ03]; if it gave `n²/(2n-1)` or the
+    unboundedness, parts 1, 2 and 6 would be known.
 *   No source found computes the price of anarchy of [PZ03]'s model, or any ratio of its
-    noncooperative to cooperative cost (searches in `evidence.md`).
+    noncooperative to cooperative cost (searches in `evidence.md`), apart from what [PSZ17] may
+    contain.
 
 ## Sources
 
@@ -97,3 +118,6 @@ cooperative term `D(x) = n x + M²/2 - n M`, `M = min(n, x)`. Then `r_n D - N` i
     games*, Dynamic Games and Applications 1(1) (2011) 50-73,
     https://doi.org/10.1007/s13235-010-0002-3, arXiv:1103.2579 (Sections 1 to 3.1 read in the
     arXiv version).
+*   [PSZ17] E. Parilina, A. Sedakov and G. Zaccour, *Price of anarchy in a linear-state stochastic
+    dynamic game*, European Journal of Operational Research 258(2) (2017) 790-800,
+    https://doi.org/10.1016/j.ejor.2016.09.025 (abstract only, on IDEAS; unverified).

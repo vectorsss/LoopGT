@@ -24,6 +24,11 @@
           "role": "model",
           "place": "Section 5",
           "value": null
+        },
+        {
+          "role": "contains_result",
+          "place": "Section 5, (6) and (10)",
+          "value": null
         }
       ]
     },
