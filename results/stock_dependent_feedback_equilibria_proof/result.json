@@ -5,7 +5,7 @@
   "result_class": "property",
   "claim": "Solves the challenge pollution_shapley@stock_dependent_feedback_equilibria of Q10: a proof of the conjecture.",
   "trust_level": "L1",
-  "status": "candidate",
+  "status": "verified",
   "lean_theorem": "LoopGT.PollutionShapley.StockDependentFeedbackEquilibriaProof.solution",
   "certificates": [],
   "review_verdict": null,

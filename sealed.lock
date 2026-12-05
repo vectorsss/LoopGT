@@ -263,6 +263,26 @@
       },
       "sealed_at": "2026-12-05T03:41:49+00:00"
     },
+    "pollution_shapley:stock_dependent_feedback_equilibria_proof": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "pollution_shapley@stock_dependent_feedback_equilibria",
+        "side": "proof",
+        "theorem": "LoopGT.PollutionShapley.StockDependentFeedbackEquilibriaProof.solution",
+        "value": null
+      },
+      "domain": "pollution_shapley",
+      "files": {
+        "domains/pollution_shapley/claims/stock_dependent_feedback_equilibria_proof.json": "015dcb133b0d45ed4a2aa683e0e3e6a27e2f2ab8ab7f9bba38961c4d502b92e0",
+        "lean/LoopGT/Domains/PollutionShapley/Claims/StockDependentFeedbackEquilibriaProof.lean": "85931b0d3058903075f3a5dad854609f212029ced7cbe1bae7fbf3ef40069505"
+      },
+      "kind": "claim",
+      "sealed_at": "2026-12-05T13:30:20+00:00"
+    },
     "pollution_shapley@irrational_behavior_proof": {
       "calibration": {
         "LoopGT.PollutionShapley.Challenges.IrrationalBehaviorProof.Calibration.cooperativeStock": [
