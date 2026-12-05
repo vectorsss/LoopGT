@@ -1,0 +1,606 @@
+{
+  "schema": 1,
+  "domain": "pollution_shapley",
+  "branch": "paper/pollution-shapley-1203-0023",
+  "source": {
+    "name": "pz2003.pdf",
+    "sha256": "be70ebc2554e1233903e46829dbd82a46b3937004bfcaf7e38a749da37a65d1c",
+    "description": null
+  },
+  "options": {
+    "until": "research",
+    "candidates": 1,
+    "challenges": null,
+    "allow_open_calibration": false,
+    "checkers": false,
+    "max_rounds": 3,
+    "bot": false,
+    "auto_solve": false,
+    "solvers": 2,
+    "solve_rounds": 2,
+    "survey": false
+  },
+  "recorded": "2026-12-05T02:18:30+00:00",
+  "stages": [
+    {
+      "line": "setup pollution_shapley",
+      "merged": true,
+      "runs": [
+        "20261203T002344Z-modeler-claude-code-8c09",
+        "20261203T005448Z-setup_reviewer-claude-code-0fff"
+      ]
+    },
+    {
+      "line": "calibrate pollution_shapley",
+      "merged": true,
+      "runs": [
+        "20261203T010135Z-prover-claude-code-35f5"
+      ]
+    },
+    {
+      "line": "survey pollution_shapley",
+      "merged": true,
+      "runs": [
+        "20261203T013525Z-researcher-claude-code-beab"
+      ]
+    },
+    {
+      "line": "challenge pollution_shapley@convex_game_binding_emissions",
+      "merged": true,
+      "runs": [
+        "20261203T014401Z-modeler-claude-code-91ce",
+        "20261203T014645Z-setup_reviewer-claude-code-4335"
+      ]
+    },
+    {
+      "line": "challenge pollution_shapley@irrational_behavior_proof",
+      "merged": true,
+      "runs": [
+        "20261203T015044Z-modeler-claude-code-a4cd",
+        "20261203T015344Z-setup_reviewer-claude-code-afa1"
+      ]
+    },
+    {
+      "line": "challenge pollution_shapley@stock_dependent_feedback_equilibria",
+      "merged": true,
+      "runs": [
+        "20261203T015725Z-modeler-claude-code-8f14",
+        "20261203T020242Z-setup_reviewer-claude-code-dc39"
+      ]
+    },
+    {
+      "line": "challenge pollution_shapley@minimax_characteristic_function",
+      "merged": true,
+      "runs": [
+        "20261203T020903Z-modeler-claude-code-11fe",
+        "20261203T021209Z-setup_reviewer-claude-code-386e"
+      ]
+    },
+    {
+      "line": "research pollution_shapley:minimax_shapley_shift",
+      "merged": true,
+      "runs": [
+        "20261203T021544Z-researcher-claude-code-e073",
+        "20261203T023714Z-explorer-claude-code-6220",
+        "20261203T024215Z-reviewer-claude-code-4b53",
+        "20261203T221441Z-researcher-antigravity-34cd",
+        "20261203T221441Z-researcher-antigravity-34cd"
+      ]
+    },
+    {
+      "line": "seal pollution_shapley:minimax_shapley_shift",
+      "merged": true,
+      "runs": []
+    },
+    {
+      "line": "research pollution_shapley",
+      "merged": false,
+      "runs": [
+        "20261203T231031Z-researcher-claude-code-6cbc",
+        "20261203T233031Z-explorer-claude-code-8352",
+        "20261203T233343Z-reviewer-claude-code-b589"
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "stage": "setup pollution_shapley",
+      "entry": {
+        "run_id": "20261203T002344Z-modeler-claude-code-8c09",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.334",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "d64f75064f3dbef7f69ae73e91e89dbf692cb2e2",
+        "started": "2026-12-03T00:23:44+00:00",
+        "finished": "2026-12-03T00:54:47+00:00",
+        "tokens": {
+          "input_tokens": 78,
+          "output_tokens": 67059,
+          "cache_read_input_tokens": 4229414,
+          "cache_creation_input_tokens": 159496
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "setup pollution_shapley",
+      "entry": {
+        "run_id": "20261203T005448Z-setup_reviewer-claude-code-0fff",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.334",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "d64f75064f3dbef7f69ae73e91e89dbf692cb2e2",
+        "started": "2026-12-03T00:54:48+00:00",
+        "finished": "2026-12-03T00:59:59+00:00",
+        "tokens": {
+          "input_tokens": 38,
+          "output_tokens": 29854,
+          "cache_read_input_tokens": 1219454,
+          "cache_creation_input_tokens": 95611
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "calibrate pollution_shapley",
+      "entry": {
+        "run_id": "20261203T010135Z-prover-claude-code-35f5",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.334",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "2b6ad97413b67ceb5cc6b3e1e352dd92bf9b1b31",
+        "started": "2026-12-03T01:01:35+00:00",
+        "finished": "2026-12-03T01:32:52+00:00",
+        "tokens": {
+          "input_tokens": 176,
+          "output_tokens": 134210,
+          "cache_read_input_tokens": 12700074,
+          "cache_creation_input_tokens": 206969
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "survey pollution_shapley",
+      "entry": {
+        "run_id": "20261203T013525Z-researcher-claude-code-beab",
+        "role": "researcher",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.334",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "2672b3f5e5bff39bb852787be32d20898a45b6d6",
+        "started": "2026-12-03T01:35:25+00:00",
+        "finished": "2026-12-03T01:43:48+00:00",
+        "tokens": {
+          "input_tokens": 394971,
+          "output_tokens": 88173,
+          "cache_read_input_tokens": 3464002,
+          "cache_creation_input_tokens": 340544
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge pollution_shapley@convex_game_binding_emissions",
+      "entry": {
+        "run_id": "20261203T014401Z-modeler-claude-code-91ce",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.334",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "899161a74f6bd75985d40b1969299f855b34022a",
+        "started": "2026-12-03T01:44:01+00:00",
+        "finished": "2026-12-03T01:46:45+00:00",
+        "tokens": {
+          "input_tokens": 46,
+          "output_tokens": 13979,
+          "cache_read_input_tokens": 1350904,
+          "cache_creation_input_tokens": 67059
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge pollution_shapley@convex_game_binding_emissions",
+      "entry": {
+        "run_id": "20261203T014645Z-setup_reviewer-claude-code-4335",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.334",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "899161a74f6bd75985d40b1969299f855b34022a",
+        "started": "2026-12-03T01:46:45+00:00",
+        "finished": "2026-12-03T01:50:20+00:00",
+        "tokens": {
+          "input_tokens": 40,
+          "output_tokens": 14912,
+          "cache_read_input_tokens": 983237,
+          "cache_creation_input_tokens": 57059
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge pollution_shapley@irrational_behavior_proof",
+      "entry": {
+        "run_id": "20261203T015044Z-modeler-claude-code-a4cd",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.334",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "76adabf53e3fd922d4faa67fc4ac8f9303b60def",
+        "started": "2026-12-03T01:50:44+00:00",
+        "finished": "2026-12-03T01:53:44+00:00",
+        "tokens": {
+          "input_tokens": 12856,
+          "output_tokens": 23543,
+          "cache_read_input_tokens": 772423,
+          "cache_creation_input_tokens": 79523
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge pollution_shapley@irrational_behavior_proof",
+      "entry": {
+        "run_id": "20261203T015344Z-setup_reviewer-claude-code-afa1",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.334",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "76adabf53e3fd922d4faa67fc4ac8f9303b60def",
+        "started": "2026-12-03T01:53:44+00:00",
+        "finished": "2026-12-03T01:56:59+00:00",
+        "tokens": {
+          "input_tokens": 42,
+          "output_tokens": 25977,
+          "cache_read_input_tokens": 957964,
+          "cache_creation_input_tokens": 76733
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge pollution_shapley@stock_dependent_feedback_equilibria",
+      "entry": {
+        "run_id": "20261203T015725Z-modeler-claude-code-8f14",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.334",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "c2c4551f654c1dc77415d195fea3496a1344d104",
+        "started": "2026-12-03T01:57:25+00:00",
+        "finished": "2026-12-03T02:02:42+00:00",
+        "tokens": {
+          "input_tokens": 203040,
+          "output_tokens": 34108,
+          "cache_read_input_tokens": 1868818,
+          "cache_creation_input_tokens": 170245
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge pollution_shapley@stock_dependent_feedback_equilibria",
+      "entry": {
+        "run_id": "20261203T020242Z-setup_reviewer-claude-code-dc39",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.334",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "c2c4551f654c1dc77415d195fea3496a1344d104",
+        "started": "2026-12-03T02:02:42+00:00",
+        "finished": "2026-12-03T02:08:34+00:00",
+        "tokens": {
+          "input_tokens": 256652,
+          "output_tokens": 42625,
+          "cache_read_input_tokens": 1638669,
+          "cache_creation_input_tokens": 205307
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge pollution_shapley@minimax_characteristic_function",
+      "entry": {
+        "run_id": "20261203T020903Z-modeler-claude-code-11fe",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.334",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "bf8dc10793e46f8e9eedb5710f61d30f5c485598",
+        "started": "2026-12-03T02:09:03+00:00",
+        "finished": "2026-12-03T02:12:09+00:00",
+        "tokens": {
+          "input_tokens": 38,
+          "output_tokens": 17994,
+          "cache_read_input_tokens": 987489,
+          "cache_creation_input_tokens": 58663
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge pollution_shapley@minimax_characteristic_function",
+      "entry": {
+        "run_id": "20261203T021209Z-setup_reviewer-claude-code-386e",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.334",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "bf8dc10793e46f8e9eedb5710f61d30f5c485598",
+        "started": "2026-12-03T02:12:09+00:00",
+        "finished": "2026-12-03T02:15:13+00:00",
+        "tokens": {
+          "input_tokens": 42,
+          "output_tokens": 18241,
+          "cache_read_input_tokens": 1047267,
+          "cache_creation_input_tokens": 62062
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "research pollution_shapley:minimax_shapley_shift",
+      "entry": {
+        "run_id": "20261203T021544Z-researcher-claude-code-e073",
+        "role": "researcher",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.334",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "66bce69f010d08d196973c644894f8c1e380a62e",
+        "started": "2026-12-03T02:15:44+00:00",
+        "finished": "2026-12-03T02:37:14+00:00",
+        "tokens": {
+          "input_tokens": 106679,
+          "output_tokens": 127406,
+          "cache_read_input_tokens": 7857587,
+          "cache_creation_input_tokens": 359327
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "research pollution_shapley:minimax_shapley_shift",
+      "entry": {
+        "run_id": "20261203T023714Z-explorer-claude-code-6220",
+        "role": "explorer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.334",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "7588feee2c85787085b6e54b571af25fb6adccbf",
+        "started": "2026-12-03T02:37:14+00:00",
+        "finished": "2026-12-03T02:42:15+00:00",
+        "tokens": {
+          "input_tokens": 24,
+          "output_tokens": 19399,
+          "cache_read_input_tokens": 518984,
+          "cache_creation_input_tokens": 51555
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "research pollution_shapley:minimax_shapley_shift",
+      "entry": {
+        "run_id": "20261203T024215Z-reviewer-claude-code-4b53",
+        "role": "reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.334",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "7588feee2c85787085b6e54b571af25fb6adccbf",
+        "started": "2026-12-03T02:42:15+00:00",
+        "finished": "2026-12-03T02:58:21+00:00",
+        "tokens": {
+          "input_tokens": 275829,
+          "output_tokens": 76616,
+          "cache_read_input_tokens": 2181908,
+          "cache_creation_input_tokens": 317904
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "research pollution_shapley:minimax_shapley_shift",
+      "entry": {
+        "run_id": "20261203T221441Z-researcher-antigravity-34cd",
+        "role": "researcher",
+        "round": null,
+        "backend": "antigravity",
+        "backend_version": "1.5.23",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [
+          "settings",
+          "instructions",
+          "plugins",
+          "mcp-servers",
+          "skills",
+          "hooks"
+        ],
+        "base_commit": "520a2d61726278ffaa0869249adba2e4f17180df",
+        "started": "2026-12-03T22:14:41+00:00",
+        "finished": "2026-12-03T22:21:50+00:00",
+        "tokens": {
+          "input_tokens": 113065,
+          "output_tokens": 14897,
+          "thinking_tokens": 0,
+          "cache_read_tokens": 1799366,
+          "total_tokens": 127962
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "research pollution_shapley",
+      "entry": {
+        "run_id": "20261203T231031Z-researcher-claude-code-6cbc",
+        "role": "researcher",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.334",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "bf5667c6e791a078a8d9b371e438b2eef20fbe45",
+        "started": "2026-12-03T23:10:31+00:00",
+        "finished": "2026-12-03T23:30:31+00:00",
+        "tokens": {
+          "input_tokens": 216481,
+          "output_tokens": 85834,
+          "cache_read_input_tokens": 5590893,
+          "cache_creation_input_tokens": 274999
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "research pollution_shapley",
+      "entry": {
+        "run_id": "20261203T233031Z-explorer-claude-code-8352",
+        "role": "explorer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.334",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "9c27ea1a82a7ed826d1f75da4c6bf287557a7259",
+        "started": "2026-12-03T23:30:31+00:00",
+        "finished": "2026-12-03T23:33:43+00:00",
+        "tokens": {
+          "input_tokens": 24,
+          "output_tokens": 16327,
+          "cache_read_input_tokens": 531572,
+          "cache_creation_input_tokens": 53133
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "research pollution_shapley",
+      "entry": {
+        "run_id": "20261203T233343Z-reviewer-claude-code-b589",
+        "role": "reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.334",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "9c27ea1a82a7ed826d1f75da4c6bf287557a7259",
+        "started": "2026-12-03T23:33:43+00:00",
+        "finished": "2026-12-03T23:43:43+00:00",
+        "tokens": {
+          "input_tokens": 125170,
+          "output_tokens": 45293,
+          "cache_read_input_tokens": 2296703,
+          "cache_creation_input_tokens": 143577
+        },
+        "outcome": "completed"
+      }
+    }
+  ],
+  "calibration": {
+    "proved": [
+      "LoopGT.PollutionShapley.coalitionValue",
+      "LoopGT.PollutionShapley.convexGame",
+      "LoopGT.PollutionShapley.cooperativeStock",
+      "LoopGT.PollutionShapley.familyNonempty",
+      "LoopGT.PollutionShapley.grandCoalition",
+      "LoopGT.PollutionShapley.idpThreePlayers",
+      "LoopGT.PollutionShapley.nashEquilibrium",
+      "LoopGT.PollutionShapley.shapleyThreePlayers",
+      "LoopGT.PollutionShapley.timeConsistentIDP"
+    ]
+  },
+  "candidates": [
+    {
+      "run_id": "20261203T221441Z-researcher-antigravity-34cd",
+      "branch": "agent/pollution-shapley-research-1203-0215",
+      "merged": true,
+      "no_claim": null,
+      "why": null,
+      "claims": [
+        {
+          "claim": "minimax_shapley_shift",
+          "verdict": "APPROVE",
+          "grade": "INCREMENTAL",
+          "status": "verified",
+          "claim_text": null,
+          "review": null,
+          "negative_example": null
+        }
+      ]
+    }
+  ],
+  "aside": [],
+  "questions_not_sealed": []
+}
