@@ -36,34 +36,6 @@ constant equilibrium, our claims give the Shapley value and its side payments
 Neumann-Morgenstern characteristic function (`minimax_shapley_shift`) and the
 price of anarchy $n^{2}/(2n - 1)$ (`price_of_anarchy`).
 
-## Convexity of the cooperative game when an emission bound binds
-
-*   **Id.** `convex_game_binding_emissions`
-*   **Question.** For the valid games of the Setup in which
-    `InteriorEmissions` fails, so that the bound $e_{i} \ge 0$ binds in the
-    optimum of some coalition and $v(K, S, t)$ no longer depends on $K$ only
-    through $|K|$: is $\Gamma(S, t)$, built on the unique constant feedback
-    Nash equilibrium, convex for costs, that is
-    $v(K \cup M) + v(K \cap M) \le v(K) + v(M)$ for all coalitions $K$ and $M$
-    (`IsConvexGame`), for every $S, t \ge 0$? If it is, the Shapley value lies
-    in the core of every $\Gamma(S, t)$, as [PZ03], Section 5.6, concludes
-    from Proposition 2 by citing Shapley (1972).
-*   **Lower bound.** Convex under the interior condition: [PZ03],
-    Proposition 2, (18), stated after Section 5.5 restricts to three players;
-    the proof in the Appendix argues for any $n$ (`findings.md`; calibration
-    target `convexGame`, stated for every $n$). For games in which a bound
-    binds, none known.
-*   **Upper bound.** None known: no game of the model in which convexity
-    fails has been found. Searches for the papers that cite [PZ03], by
-    convexity, core, corner solutions, binding emission constraints and
-    asymmetric players, found no treatment of the binding case. The
-    follow-ups read in full, Iljina and Kozlovskaya (2010) and Yeung,
-    Petrosyan, Zhuk and Iljina (2010), both cited below, use the first-order
-    formulas of [PZ03], which hold only under the interior condition.
-*   **Our claims.** none
-*   **Beyond the Setup.** nothing: `charFun`, `IsConvexGame` and the
-    calibration lemma `isConstantFNE_iff` cover it.
-
 ## Feedback Nash equilibria that depend on the stock
 
 *   **Id.** `stock_dependent_feedback_equilibria`

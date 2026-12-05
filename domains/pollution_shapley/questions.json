@@ -3,7 +3,8 @@
     "number": 8,
     "title": "Convexity of the cooperative game when an emission bound binds",
     "listed": "2026-12-03",
-    "status": "open"
+    "status": "known",
+    "source": "Donald M. Topkis, Supermodularity and Complementarity, Princeton University Press (1998), Section 5.5.5, pp. 256-258, and Theorem 5.4.1, https://doi.org/10.1515/9781400822539. After the model's charFun_eq reduction, let p = pi/(rho + delta) and q_i be Nash emissions. A coalition member's clipped optimum is at most q_i. In the waste disposal game take w_i = q_i, treatment x_i = q_i - e_i in [0,q_i], zero outsider treatment, treatment cost b_i(x) = C_i(q_i - x) - C_i(q_i), and purification cost c_i(z) = p z. The return with r_i = 0 equals minus rho times the coalition value up to a modular term. Topkis's supermodularity of returns gives the required submodularity of costs."
   },
   "irrational_behavior_proof": {
     "number": 9,
