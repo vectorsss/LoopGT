@@ -1,0 +1,7 @@
+n,models,equal_caps,strict_grand_clipping,unequal_true_shares,incomparable_pairs,zero_pairs,positive_pairs,all_pairs_strict_models,squares,zero_squares,positive_squares,proper_shapley_constraints,zero_shapley_slacks,all_proper_shapley_strict_models,interior_efficiency_failures,interior_proper_ceiling_failures,equal_split_core_failures,smallest_blocker_1,smallest_blocker_2,smallest_blocker_3,smallest_blocker_4,smallest_blocker_5
+2,45,9,24,8,45,3,42,42,45,3,42,90,6,42,24,0,1,1,0,0,0,0
+3,165,9,130,106,1485,57,1428,140,990,45,945,990,24,161,130,0,2,2,0,0,0,0
+4,495,9,460,421,27225,644,26581,378,11880,405,11475,6930,70,490,460,0,4,3,0,1,0,0
+5,1287,9,1266,1226,366795,5672,361123,882,102960,2865,100095,38610,180,1281,1266,0,6,4,0,1,1,0
+6,3003,9,2996,2969,4057053,43086,4013967,1848,720720,17622,703098,186186,434,2996,2996,0,8,5,0,1,1,1
+all,4995,45,4876,4730,4452603,49462,4403141,3290,836595,20940,815655,232806,714,4970,4876,0,21,15,0,3,2,1
