@@ -1115,6 +1115,42 @@ claim's branch, or name the commit.
 To have the claim revised by its required changes, name its `review.md` to
 `auto-research --revise` (`docs/review_modes.md`).
 
+### Usage limits
+
+A subscription allows so much use in a window of hours or days. A run that
+reaches the limit of its account fails, and the command stops; run again
+once the limit has reset, the command goes on from the state of the
+repository. With `--wait-on-limit`, `auto-paper`, `auto-setup`,
+`auto-challenge`, `auto-research` and `calibrate` do that themselves
+(`loopgt/pipelines/limit_wait.py`):
+
+*   After each run of the command, they look at the agent runs that it
+    started, the runs that `runs/` did not hold before. If those that ended
+    last stopped on a usage limit, they print when the limit resets, wait
+    until then and two minutes more, and run the command again. What the
+    stopped run printed or raised is set aside.
+*   A limit whose reset no evidence gives is retried every 30 minutes and
+    two.
+*   They wait at most `HOURS` in all, 12 by default
+    (`--wait-on-limit HOURS`), so that a limit of days does not hold a
+    terminal for days; past that, the command ends as the stopped run
+    ended. A stop for any other reason ends it at once, as without the
+    flag.
+
+Whether a failed run stopped on a limit, and when the limit resets, is read
+from its run directory (`loopgt/launcher/usage_limits.py`); no record
+changes:
+
+| Backend | Evidence | Reset | Seen |
+|---|---|---|---|
+| `claude-code` | `rate_limit_event` in `events.jsonl` whose `status` is neither `allowed` nor `allowed_warning`, or a `result` marked `is_error` that speaks of a usage limit | its `resetsAt`, or the Unix time after `\|` in the result | only `allowed`, so far |
+| `antigravity` | `quota reached` or `RESOURCE_EXHAUSTED` (HTTP 429) in `agent.log` | `Resets in 4h9m25s`, from the end of the run | yes, `agy` 1.5.23, Claude and Gemini models |
+| any other | a usage or rate limit or a quota reached, hit or exceeded, at the end of `output.txt` or `events.jsonl` | `Resets in ...` or `try again in ...`, else unknown | no |
+
+A run whose evidence is not recognised stops the command as before.
+Keep the machine awake while it waits, for example with `caffeinate -i` on
+macOS.
+
 ### Interrupted rounds
 
 A Researcher run can end before its round is committed, for example when

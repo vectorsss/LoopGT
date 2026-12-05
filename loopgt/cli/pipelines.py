@@ -5,7 +5,9 @@ operator runs them, never an agent from inside its run (``docs/agents.md``).
 """
 
 import argparse
+from collections.abc import Callable
 import dataclasses
+import functools
 import json
 import pathlib
 import sys
@@ -16,6 +18,7 @@ from loopgt.pipelines import blind_review
 from loopgt.pipelines import calibration
 from loopgt.pipelines import challenge
 from loopgt.pipelines import delivery
+from loopgt.pipelines import limit_wait
 from loopgt.pipelines import paper
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import redelivery
@@ -29,6 +32,33 @@ from loopgt.pipelines import solve
 from loopgt.pipelines import stall
 from loopgt.pipelines import survey
 from loopgt.records import unit_runs
+
+Handler = Callable[[argparse.Namespace, pathlib.Path], int]
+
+
+def _add_wait_flag(parser: argparse.ArgumentParser) -> None:
+    """Adds ``--wait-on-limit`` (``limit_wait``)."""
+    parser.add_argument(
+        '--wait-on-limit',
+        nargs='?',
+        type=float,
+        const=limit_wait.DEFAULT_HOURS,
+        default=None,
+        metavar='HOURS',
+        help='when an agent run stops on its backend\'s usage limit, wait '
+        'until the limit resets and run the command again, waiting at most '
+        f'HOURS in all (default {limit_wait.DEFAULT_HOURS:g})')
+
+
+def _waiting(handler: Handler) -> Handler:
+    """Runs a command with ``--wait-on-limit`` (``limit_wait``)."""
+
+    @functools.wraps(handler)
+    def run(args: argparse.Namespace, root: pathlib.Path) -> int:
+        return limit_wait.run(lambda: handler(args, root), root,
+                              getattr(args, 'wait_on_limit', None))
+
+    return run
 
 
 def _cmd_auto_setup(args: argparse.Namespace, root: pathlib.Path) -> int:
@@ -198,7 +228,8 @@ def _add_paper_command(commands) -> None:
         help='commit: build the paper\'s branch here; push: also push it '
         'after every stage; pr: also open a draft pull request, renewed at '
         'every stage and ready at the end (default: commit)')
-    paper_parser.set_defaults(run=_cmd_auto_paper)
+    _add_wait_flag(paper_parser)
+    paper_parser.set_defaults(run=_waiting(_cmd_auto_paper))
 
 
 def _add_challenge_command(commands) -> None:
@@ -222,7 +253,8 @@ def _add_challenge_command(commands) -> None:
         challenge_parser, 'commit: commit the draft and then the seal, on a '
         'seal/ branch when on main', 'the agents act on GitHub as the bot; '
         'the draft and the seal are still committed and delivered as you')
-    challenge_parser.set_defaults(run=_cmd_auto_challenge)
+    _add_wait_flag(challenge_parser)
+    challenge_parser.set_defaults(run=_waiting(_cmd_auto_challenge))
 
 
 def _survey(args: argparse.Namespace, root: pathlib.Path) -> int:
@@ -414,7 +446,8 @@ def _add_research_command(commands) -> None:
         'the bot, which also commits the review, pushes and opens the pull '
         'request; deliver every later round of that pull request with --bot '
         'too')
-    research_parser.set_defaults(run=_cmd_auto_research)
+    _add_wait_flag(research_parser)
+    research_parser.set_defaults(run=_waiting(_cmd_auto_research))
 
 
 def _add_blind_review_command(commands) -> None:
@@ -495,7 +528,8 @@ def add_commands(commands) -> None:
         auto_parser, 'commit: commit the revision and then the seal, on a '
         'seal/ branch when on main', 'the agents act on GitHub as the bot; '
         'the revision and the seal are still committed and delivered as you')
-    auto_parser.set_defaults(run=_cmd_auto_setup)
+    _add_wait_flag(auto_parser)
+    auto_parser.set_defaults(run=_waiting(_cmd_auto_setup))
 
     _add_challenge_command(commands)
     _add_research_command(commands)
@@ -511,7 +545,8 @@ def add_commands(commands) -> None:
         'case, so none and commit are the same',
         'the Provers act on GitHub as the bot, which also pushes and opens the '
         'pull request')
-    calibrate_parser.set_defaults(run=_cmd_calibrate)
+    _add_wait_flag(calibrate_parser)
+    calibrate_parser.set_defaults(run=_waiting(_cmd_calibrate))
 
     seal_claim_parser = commands.add_parser(
         'seal-claim',
