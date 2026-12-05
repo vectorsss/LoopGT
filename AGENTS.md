@@ -94,9 +94,11 @@ See `docs/agents.md` for backends, models and endpoints.
     Lean proves about its definitions, so that a misstated challenge is
     caught before anyone solves it (`docs/domain_packs.md`, "Calibration of
     a challenge"). The calibration is evidence, not content: a challenge
-    is calibrated when a record in force in `sealed.lock` attests it, for
-    the challenge's sealed content, so a sealed challenge gets one without
-    being unsealed. A solution of a sealed or frozen, calibrated challenge
+    is calibrated when it is sealed or frozen, not stale, and exactly one
+    record in force in `sealed.lock` attests it, for its sealed content,
+    and passes the checks of that record with its published review run.
+    So a sealed challenge gets one without being unsealed. A solution of a
+    sealed or frozen, calibrated challenge
     (`python -m loopgt new-solution`) is a claim generated from it, so it
     needs no review: after its merge, `seal-solutions` seals it once the
     audit proves it, or the domain's checker accepts its certificate, and

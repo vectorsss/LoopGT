@@ -164,8 +164,9 @@ the calibration of a sealed challenge.
 *   **What `sealed.lock` protects** does not change: `freeze check` fails
     on a changed file, and seals and records are append-only. Only the
     owner unseals or revokes, and a change of a unit that others import
-    leaves their seals stale, which the same change must resolve
-    (`docs/review_modes.md`, "Stale seals"). Open an issue instead.
+    leaves their seals stale, whose results the owner lowers in stages of
+    their own before the change (`docs/review_modes.md`, "Stale seals").
+    Open an issue instead.
 
 ## What CI checks
 

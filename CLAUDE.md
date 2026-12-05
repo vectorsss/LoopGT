@@ -18,14 +18,18 @@ What is specific to Claude Code:
     the review file of every record in force, such as an attested
     calibration. It also blocks
     `freeze lock` and the owner's commands on seals: `seal`, `unseal`,
-    `attest`, `revoke` and `migrate-seals`. It reads a Bash command's
-    words, so reading or naming a protected file passes. If `sealed.lock`
-    does not parse, for example during a merge, it protects what the
-    committed `sealed.lock` protects and blocks writes to the lock. It is
-    a convenience, a copy of the core's rule that a test keeps equal to
-    it. The checks that count are the ones in `docs/verification.md`. Run
-    the script again after `agents/claude-code/` changes: the hook in
-    `.claude/` is a copy.
+    `attest`, `revoke` and `migrate-seals`, behind wrappers such as
+    `timeout` or `uv run` and however Python runs the package. It reads a
+    Bash command's words, so reading or naming a protected file passes. If
+    `sealed.lock` is missing or does not parse, for example during a
+    merge, it protects what the committed `sealed.lock` protects and
+    blocks writes to the lock; if neither parses, it protects every path
+    they still name and what the last committed version that parses
+    protects. It is a convenience, a copy of the core's rule that a test
+    keeps equal to it. The checks that count are the ones in
+    `docs/verification.md`. Run the script again after
+    `agents/claude-code/` changes, from a checkout of `main`: the hook in
+    `.claude/` is a copy of the checkout's.
 *   **Maintainer session.** Start Claude Code with
     `LOOPGT_MAINTAINER=1` when you want it to make a change to frozen
     files for you (`AGENTS.md`, rule 1). The hook then lets the files

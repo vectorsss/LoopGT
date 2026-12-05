@@ -60,7 +60,9 @@ python -m loopgt audit demo_nfg
 *   `levels` prints the review level of every domain, claim and challenge:
     `draft` means that nobody has reviewed it yet, `agent` that it was
     sealed after an agent review, `human` that a human reviewed it. The
-    demo is `draft`; the two worked examples and their claims are `agent`.
+    demo is `draft`; the Setups of the two worked examples are `human`, and
+    their claims, challenges and solutions `agent` or, for a challenge not
+    sealed yet, `draft`.
     A seal whose imported files changed after it is *stale*: `levels`
     says so and why, and its results count as drafts
     (`docs/review_modes.md`, "Stale seals").

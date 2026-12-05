@@ -450,10 +450,22 @@ The pipelines write it, without an LLM, from the run records:
 | Pipeline | Records | In |
 |---|---|---|
 | `auto-research` | the Researcher runs of the round, the interrupted runs they resumed, the runs they started, the refuter and the Reviewer | the round's review commit |
-| `auto-setup` | every run, after each round | the revision commit |
-| `auto-challenge` | every run, after each round, in the domain's record | the draft commit; when it attests, the commit of the calibration |
+| `auto-setup` | every run, after each round, and the runs they started | the revision commit |
+| `auto-challenge` | every run, after each round, and the runs they started, in the domain's record | the draft commit; when it attests, the commit of the calibration |
 | `calibrate` | each Prover run that committed, and the runs it started | a commit of its own after the Provers' commits |
 | `auto-research --survey` | the survey's run and the runs it started | a commit of its own after the survey's commit |
+
+A pipeline commits the runs that it made itself. Before `auto-setup` and
+`auto-challenge` commit a domain's record, and before `auto-paper` keeps a
+stage that stays aside, they leave in it what HEAD has and the runs of this
+invocation, with the runs they started, and take out any other entry and
+published run, which they name: no agent writes a record of runs, so
+nothing else is the pipeline's. The runs stay in `runs/`, and `record-runs`
+records one that a person made (below, "Runs started by hand"). For the
+same reason a pipeline that resumes seals or records only on a review run
+that it started, or that HEAD publishes as the run's record in `runs/`
+says, never on one that an agent started from inside its own run
+(`docs/review_modes.md`, "Setup").
 
 What the gate, the ledger, the index, `levels` and the site say about a
 seal or a record of evidence reads the published `run.json` of its review
@@ -818,17 +830,18 @@ in any session: the Claude Code hook blocks them, and a run that changes
 
 | Command | Does |
 |---|---|
-| `seal <unit> --review-run <run>` | seals a unit after an approving review; for a challenge it also records the calibration that the review saw (`docs/review_modes.md`, "What `seal` requires"). It records and publishes the review run in the unit's directory, to commit with `sealed.lock` |
-| `unseal <unit>` | removes a seal and names the seals that are stale until it is sealed again with the same files |
-| `attest <d>@<q> --review <run>` | records the calibration of a sealed challenge from a review of the calibration alone, without changing its seal (`docs/review_modes.md`, "What `attest` requires"), and records and publishes the review run in `domains/<d>/`, to commit with `sealed.lock` |
-| `revoke <key> --reason <text>` | withdraws a record of evidence by a record of its own, and names the solutions it leaves stale |
+| `seal <unit> --review-run <run>` | seals a unit after an approving review; for a challenge it also records the calibration that the review saw, unless the build is skipped or a record already counts for exactly this content (`docs/review_modes.md`, "What `seal` requires"). It records and publishes the review run in the unit's directory, to commit with `sealed.lock`, and exits 1 if it cannot |
+| `unseal <unit>` | removes a seal and names the seals that are stale until it is sealed again with the same files, and apart those that rest on it and stay fresh |
+| `attest <d>@<q> --review <run>` | records the calibration of a sealed challenge from a review of the calibration alone, without changing its seal (`docs/review_modes.md`, "What `attest` requires"), and records and publishes the review run in `domains/<d>/`, to commit with `sealed.lock`; exits 1 if the record does not count |
+| `revoke <key> --reason <text>` | withdraws a record of evidence by a record of its own, and names the solutions it leaves stale, and apart those that a record of the same bytes keeps fresh |
 | `migrate-seals [--check] [--accept <unit>] [--ref <revision>]` | once: moves the seals to schema 2, comparing what they import with the history that `origin/main`, or the revision `--ref` names, reaches; fetch it first (`docs/review_modes.md`, "Migrating the seals") |
 
-A command that leaves seals stale prints them and what to do in the same
-change: lower each result to `candidate`, or review it and seal it again
-(`docs/review_modes.md`, "Stale seals"). `revoke` belongs in a `manual`
-stage of a paper or in your own pull request without stages
-(`docs/ci.md`, "Stages of a paper").
+A command that leaves seals stale prints them, and for the results that
+the ledger checks the order that passes the gate: a stage or pull request
+that sets the solutions among them to `candidate`, then one for the other
+results, then the change itself (`docs/review_modes.md`, "Stale seals").
+`revoke` belongs in a `manual` stage of a paper or in your own pull request
+without stages (`docs/ci.md`, "Stages of a paper").
 
 ### Survey
 
@@ -1375,7 +1388,11 @@ commit it pushes is recorded in `runs/paper/<branch>.json`, so that
 `auto-paper`, run again, goes on from it rather than taking it for someone
 else's push. Redelivering is also how a paper's next stages run with what
 was merged into `main` meanwhile, since the command runs the code of the
-branch it is on.
+branch it is on. So the rebase itself runs the branch's code: a paper's
+branch made before the records of evidence is not redelivered but started
+again from `main`, since its code would merge `sealed.lock` by its units
+alone and drop the records (`docs/review_modes.md`, "Migrating the
+seals").
 
 Run it outside any agent run: the rebase changes protected files, which
 would void the run, so `redeliver` refuses when `LOOPGT_RUN_DIR` is set.

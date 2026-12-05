@@ -68,10 +68,11 @@ oracle model and is added when a domain needs it.
 A seal locks a unit's content and pins the files of other units that it
 imports, so a statement cannot come to mean something else under its
 review: if a Setup or a challenge that it rests on changes, the seal is
-stale and its results count as drafts until a person lowers them or has
-them reviewed and sealed again. Evidence about a content, such as the
-calibration of a challenge, is recorded beside its seal and never changes
-it, so adding evidence leaves every level as it was
+stale and its specification counts as a draft until it is reviewed and
+sealed again on what it rests on now; the ledger then refuses a checked
+status, so a person lowers its results first. Evidence about a content,
+such as the calibration of a challenge, is recorded beside its seal and
+never changes it, so adding evidence leaves every level as it was
 (`docs/review_modes.md`, "Stale seals"; `docs/domain_packs.md`,
 "Calibration of a challenge").
 

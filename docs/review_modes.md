@@ -87,39 +87,78 @@ Lean, such as the challenge's JSON file of a solution. A sealed unit is
     no longer counts, and no record that counts attests the same bytes in
     its place, as one does after its challenge is sealed again on the same
     files. Whether a record counts is read with the runs that the
-    repository publishes, `<unit>/runs/<run id>/run.json`, never with a
-    machine's `runs/`, so that every machine and CI judge alike.
+    repository publishes in the unit's directory,
+    `domains/<domain>/runs/<run id>/run.json` or
+    `results/<claim>/runs/<run id>/run.json`, never with a machine's
+    `runs/`, so that every machine and CI judge alike.
 
 A stale unit keeps its level, but counts as `draft` for every result that
 rests on it, and a stale challenge is not calibrated. The ledger refuses
 `verified`, `approved` and `accepted` for a stale specification and says
-which file changed; the index, `python -m loopgt levels` and the site show
-the word `stale` with the reason beside the level, and `status` lists the
-stale results. Recording evidence never makes anything stale: only a
-change of the content of a unit that others import does, or a `revoke`.
+which file changed. The index shows `stale` and the first reason in place
+of the level; `python -m loopgt levels` shows the level and every reason,
+each once; the site shows the level with the word `stale` and the
+reasons; and `status` lists the stale results. Recording evidence never
+makes anything stale: only a change of the content of a unit that others
+import does, or a `revoke`.
 
-A change of content is therefore the owner's, and is made in one change
-that leaves no checked result stale. The stage or the pull request that
-unseals and reseals a unit, or freezes a new version of it, must pass the
-ledger on its own tree. In that change, for each seal that becomes stale,
-do one of:
+A change of content, or a `revoke`, is therefore the owner's, and every
+stage or pull request of it passes the ledger and the gate on its own tree.
+The gate also checks each stage on its own (`docs/ci.md`): a change that
+touches a result changes no challenge, and one that touches solutions
+touches no other result. So the results that would be stale with a
+`verified`, `approved` or `accepted` status are lowered first, in this
+order, each step in a stage of a paper or a pull request of its own:
 
-*   set the status of its result to `candidate`, and regenerate the index
-    with `python -m loopgt status --write`;
-*   review it again and seal it again on the new content.
+1.  the solutions that rest on the unit or on the record: set their status
+    to `candidate`, and regenerate the index with
+    `python -m loopgt status --write`;
+2.  the other results that rest on it, the same way;
+3.  the change itself: `unseal`, the new content, its review and `seal`,
+    or the `revoke`, with the index regenerated.
 
-`unseal` and `revoke` print the seals they leave stale and these two
-choices. A unit sealed again with exactly the files it had leaves nothing
-stale. To change a unit that is on `main`, open your own pull request from
-`main`; `redeliver` undoes a rebase after which a sealed claim is stale
-that was not stale before it.
+A result goes back up afterwards, on what it rests on then: a claim by
+`unseal`, a new review and `seal-claim`, a solution by `unseal` and
+`seal-solutions` once its challenge is sealed and calibrated again. After
+a `revoke` its challenge is not calibrated until a new calibration of it
+is attested, so no solution of it is sealed before that.
+
+`unseal` and `revoke` print the seals that the change leaves stale, as
+`seal.stale` says, each with the status of its result, and the steps
+above for those whose results the ledger checks. A seal that rests on the
+unit and stays fresh is named apart: one whose import is still frozen, or
+one whose record a record of the same bytes replaced. Run them after the
+steps before them: undo the change (`git checkout -- sealed.lock`) and run
+the command again once the results are lowered.
+
+A unit sealed again with exactly the files it had leaves nothing stale,
+with one exception. A challenge sealed again with `--skip-build` records no
+calibration, and a record of origin `seal` or `migrate` counts only for the
+seal that names its review: unless its calibration was attested, which a
+new seal on the same files keeps, the challenge is then not calibrated, and
+every solution that relied on its record is stale. Sealed again with its
+build, it records its calibration again, a record of the same bytes in the
+old one's place. To change a unit that is on `main`, open your own pull
+request from `main`; `redeliver` undoes a rebase after which a sealed claim
+is stale that was not stale before it.
+
+Two rules of `seal` are worth knowing. A unit may rest on a unit that is
+still a draft: its seal records the draft's bytes like any others, and it
+is stale, its results drafts, until that unit is sealed or frozen with
+exactly those bytes. So a claim and the challenge it imports can be
+reviewed and sealed in either order, and neither is sealed again for the
+other. A record of evidence, by contrast, rests on no draft. And a
+challenge sealed with `--skip-build` has no calibration record, so `seal`
+does not compare its calibration's material with the review run: nothing
+rests on that material until a calibration is attested, which compares it
+then.
 
 ## What the level changes
 
 *   The audit reports each target's level and warns about drafts: a draft
     statement can still be changed to fit a proof.
-*   The ledger shows the level in the `Spec review` column, and why a
-    specification is stale where it is.
+*   The index shows the level in the `Review level` column, and in its
+    place, for a stale specification, `stale` and the first reason.
 *   The ledger refuses `verified`, `approved` and `accepted` for a `draft`
     or stale specification, and for a result without a sealed or frozen
     claim unit.
@@ -153,8 +192,11 @@ The pipeline starts from what the repository holds:
 *   a pack that does not load, or whose checkers fail their fixtures: the
     Modeler answers that failure;
 *   a pack whose files the last completed Setup Reviewer run saw
-    unchanged: if that review approved, the Setup is sealed at once; if
-    not, the Modeler answers that review;
+    unchanged: if that review approved, the Setup is sealed at once,
+    provided that HEAD publishes the run as its record in `runs/` says,
+    which a pipeline or a person committed; otherwise it is reviewed again.
+    If the review did not approve, the Modeler answers it. A run that an
+    agent started from inside its own run is never such a review;
 *   any other pack: it goes to the Setup Reviewer as it is.
 
 So the Modeler is called on an existing pack only to answer a review or a
@@ -182,8 +224,12 @@ With `--deliver commit` (or `push`, `pr`) a sealed Setup becomes two
 commits on a `seal/` branch: the revision (everything the agents changed
 in the pack and its Lean directory) and then the seal (the review and
 `sealed.lock`, and the index of the results, `results/README.md`, if the
-seal changes a row). A seal cannot be delivered from an `agent/` branch,
-because those may not change `sealed.lock`.
+seal changes a row). The record of runs in the revision holds what HEAD
+has and the runs of this invocation, with the runs they started: no agent
+writes a record of runs, so the pipeline takes any other entry and
+published run out, and says so (`docs/agents.md`, "Records of runs"). A
+seal cannot be delivered from an `agent/` branch, because those may not
+change `sealed.lock`.
 
 The Modeler writes certificate checkers only with `--checkers`. If the
 round limit is reached first, `auto-setup` prints a stall report (below)
@@ -235,10 +281,12 @@ calibrated.
 
 `seal` reads the review run on the machine that made it, in `runs/`. The
 command then records the run and publishes its files in the unit's
-directory, `<unit>/runs.json` and `<unit>/runs/<run id>/`, as the pipelines
-do; commit them with `sealed.lock`. The gate, the ledger, the index and the
-site read a run there alone: a record whose run is not published does not
-count, and the gate refuses a seal whose run it cannot read.
+directory, `domains/<domain>/` or `results/<claim>/`, in `runs.json` and
+`runs/<run id>/`, as the pipelines do; commit them with `sealed.lock`. The
+gate, the ledger, the index and the site read a run there alone: a record
+whose run is not published does not count, and the gate refuses a seal
+whose run it cannot read. So `seal` exits 1 when it cannot publish the run,
+and names the command that does it later, `record-runs`.
 
 ### What `attest` requires
 
@@ -266,9 +314,11 @@ refuses unless:
 It appends a record of origin `attest`, and the command records and
 publishes the review run in `domains/<domain>/runs.json` and
 `domains/<domain>/runs/<run id>/`, as `seal` does; commit them with
-`sealed.lock`. `revoke <key> --reason <text>` withdraws a record, by a
-record of its own: the challenge is then not calibrated, and the solutions
-that relied on it are stale.
+`sealed.lock`. It exits 1 when the record does not count, for example
+because the run could not be published, and says why.
+`revoke <key> --reason <text>` withdraws a record, by a record of its own:
+the challenge is then not calibrated, and the solutions that relied on it
+are stale.
 
 Sealing fixes the *statements* of the `nonempty` and `calibration` targets.
 Their *proofs* come afterwards, from Provers, and the audit checks them.
@@ -356,8 +406,14 @@ their level throughout.
     and `Calibration.lean`. After every role the pipeline checks the
     content's digests: a run that changed the content is void.
 3.  After the first check of the material that passes, each target is
-    registered: its name, kind, side, note and Lean statement, in
-    `targets.json` in the directory of the run after which it was made.
+    registered: its name, kind, side, note and Lean statement. The
+    registration lasts one invocation of `auto-challenge`, which holds it
+    in memory; it is written for people to read in `targets.json`, in the
+    directory of the run after which it was made, and never read back from
+    `runs/`, which agents can write. A run that changes that file stops
+    the pipeline. Running `auto-challenge` again, after a stop, after a
+    usage limit or after a `revoke`, registers the targets anew as they
+    are: that is how a person clears a registration.
 4.  A **Prover** reports on each target, `TARGET <theorem>: proved`,
     `refuted` or `open`. A target counts as refuted only with a proof of its
     negation that the audit proves: the theorem `<theorem>_refuted` of the
@@ -386,9 +442,12 @@ another kind than `calibration` or `wording`, has no kind, or is a
 `wording` change that names a protected file. Changes of the kind
 `calibration`, and `wording` changes that name no protected file, go back
 to the Modeler. The pipeline does not resume from a review run that a
-record already rests on, and refuses `--skip-build` in this mode. What
-stops it may mean that the challenge itself is wrong: then the owner
-decides whether to unseal it (above, "Stale seals").
+record already rests on, nor from one that another run started, and it
+records a calibration at once on an approving review that it did not run
+only if HEAD publishes that run as its record in `runs/` says; otherwise
+it reviews again. It refuses `--skip-build` in this mode. What stops it
+may mean that the challenge itself is wrong: then the owner decides
+whether to unseal it (above, "Stale seals").
 
 A human raises a challenge to `human` by reviewing its files and its
 calibration and freezing its two files. A challenge is calibrated before it
@@ -675,10 +734,11 @@ continued like any interrupted round, without `--revise`.
 Not the agent that is being judged. An agent started with `run` that seals,
 unseals, attests or revokes anything changes `sealed.lock`, and the
 launcher voids that run; the Claude Code hook blocks the commands up front.
-`seal` and `attest` are run between runs: by `auto-setup`,
-`auto-challenge` or `seal-claim`, by a script, or by a person typing one
-command. That person is not reviewing anything; the conditions above do
-the deciding. `unseal`, `revoke` and `migrate-seals` are the owner's alone.
+By hand, all five commands on seals, `seal`, `unseal`, `attest`, `revoke`
+and `migrate-seals`, are the owner's alone (`AGENTS.md`). `seal` and
+`attest` also run between runs, from the process of `auto-setup`,
+`auto-challenge`, `seal-claim` or `seal-solutions`. Whoever runs them is
+not reviewing anything; the conditions above do the deciding.
 
 ### Migrating the seals
 
@@ -712,6 +772,33 @@ change of a seal that records no imports only if it is exactly the
 migration of its base (`docs/ci.md`, "Result review"). The command, and the
 legacy layout, go once every seal is migrated.
 
+Before the migration, on every machine:
+
+1.  Check out `main` with the code that reads records of evidence, and
+    install the Claude Code hook again from it,
+    `bash agents/claude-code/install.sh`, then restart what runs long. The
+    hook is a copy that the script takes from the checkout it runs in, so
+    run on an older branch it installs the older hook, which does not
+    guard the records of evidence.
+2.  Run `redeliver` and `auto-paper` only from such a checkout: an older
+    one merges `sealed.lock` by its units alone, and drops the records and
+    the schema in its first rebase.
+
+The hook blocks `migrate-seals`, `--check` included, in every session, so
+the owner runs both, not Claude.
+
+A branch that holds a seal made before the records of evidence, such as an
+unmerged paper's branch whose Setup was sealed then, is not resumed on its
+branch. The gate checks each stage on its own tree (`docs/ci.md`, "Stages
+of a paper"), and judges that old seal as a new one, which needs its
+imports and a review run that recorded what it reviewed; a later stage
+that unseals and seals it again does not change that stage. So close its
+pull request, keep its domain pack, delete the local `paper/<domain>-*`
+branch, since `auto-paper` opens no new paper of a domain while one exists,
+and after the migration start the paper again from `main`: the pack goes
+in without its seal, in a `manual` stage, or the Modeler models it again,
+and the `setup` stage reviews and seals it.
+
 ## From `agent` to `human`
 
 When an `agent`-level result looks worth keeping:
@@ -724,9 +811,8 @@ When an `agent`-level result looks worth keeping:
 3.  If something must change: `python -m loopgt unseal <unit>`,
     correct the files, then freeze them. Every proof that relied on the old
     files must be audited again, and some will fail. That is the point.
-    `unseal` names the seals that import the unit's files: in the same
-    change, lower or seal again each one that the correction leaves stale
-    (above, "Stale seals").
+    `unseal` names the seals that the correction leaves stale: lower
+    their results first, in stages of their own (above, "Stale seals").
 
 ## What autonomous mode does not give you
 
