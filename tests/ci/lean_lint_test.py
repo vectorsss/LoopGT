@@ -9,6 +9,7 @@ from ci.gate import lean_lint
 from ci.gate import maintainers
 from ci.gate import stages
 from tests import git_fixture
+from tests import stage_fixture
 
 _CLAIM = 'lean/LoopGT/Domains/Toy/Claims/BetterBound/Proof.lean'
 _PROOFS = 'lean/LoopGT/Domains/Toy/Proofs.lean'
@@ -250,8 +251,9 @@ class CalibrationTest(unittest.TestCase):
                                             segment)
 
     def test_a_calibration_under_the_owners_rules_fails_everywhere(self):
-        # Every stage of a paper, and a pull request that is not staged.
-        for kind in (*stages.KINDS, stages.MANUAL, stages.UNMARKED, ''):
+        # Every part that its report does not fail already: the owner's own
+        # stage and a pull request that is not staged.
+        for kind in (*stages.AGENT_KINDS, stages.MANUAL, stages.UNMARKED, ''):
             for path in (_CALIBRATION_PROOF, _CALIBRATION):
                 with self.subTest(kind=kind, path=path):
                     report = self._report(kind, path)
@@ -261,12 +263,37 @@ class CalibrationTest(unittest.TestCase):
     def test_other_files_keep_their_rules(self):
         for path in (_CLAIM, 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.'
                      'lean', 'lean/LoopGT/Domains/Toy/Calibration.lean'):
-            with self.subTest(path=path):
-                self.assertEqual(self._report(stages.CHALLENGE, path), '')
+            for kind in (stages.MANUAL, ''):
+                with self.subTest(path=path, kind=kind):
+                    self.assertEqual(self._report(kind, path), '')
 
-    def test_the_strict_rules_fail_on_it_already(self):
+    def test_where_every_finding_fails_the_report_fails_on_it_already(self):
         self.assertEqual(
             self._report(stages.RESEARCH, _CALIBRATION_PROOF, True), '')
+        for kind in stages.PIPELINE_KINDS:
+            with self.subTest(kind=kind):
+                self.assertEqual(self._report(kind, _CALIBRATION), '')
+
+
+class StrictnessTest(unittest.TestCase):
+    """Which parts of a pull request fail on every finding."""
+
+    def _strict(self, kind: str, strict: bool) -> bool:
+        return lean_lint.lints_strictly(
+            stages.Segment(
+                'base', 'head',
+                maintainers.Rules(strict, 'reason', 'paper/x', 'owner'), kind))
+
+    def test_agents_wrote_the_lean_files_of_a_pipeline_s_stage(self):
+        for kind in stages.PIPELINE_KINDS:
+            with self.subTest(kind=kind):
+                self.assertTrue(self._strict(kind, False))
+
+    def test_the_owner_s_own_work_keeps_the_owner_s_rules(self):
+        for kind in (stages.MANUAL, ''):
+            with self.subTest(kind=kind):
+                self.assertFalse(self._strict(kind, False))
+                self.assertTrue(self._strict(kind, True))
 
 
 class CalibrationMainTest(git_fixture.GitTestCase):
@@ -314,6 +341,69 @@ class CalibrationMainTest(git_fixture.GitTestCase):
                     'FAIL: these Lean files rest on bytes that no seal pins',
                     output)
                 self.assertIn(_PROOFS, output)
+
+
+class PipelineStageTest(stage_fixture.BranchTestCase):
+    """In the pull request of a paper, the Lean files of a stage that a
+    pipeline committed are linted under the strict rules: agents wrote
+    them, and code that runs there could read a file that no seal pins."""
+
+    _CHALLENGE = 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.lean'
+    _SETUP = 'lean/LoopGT/Domains/Toy/Setup.lean'
+    # A command that runs code, which reads a file while it elaborates.
+    _READER = ('module\n\nrun_cmd do\n  let text ← IO.FS.readFile "README.md"'
+               '\n  pure ()\n')
+
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.object(maintainers,
+                                    'load',
+                                    return_value=stage_fixture.OWNERS)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _main(self) -> tuple[int, str]:
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = lean_lint.main([
+                '--root',
+                str(self.root), '--base', self.base, '--head', 'HEAD',
+                '--branch', stage_fixture.BRANCH, '--author', 'owner'
+            ])
+        return code, output.getvalue()
+
+    def test_code_that_runs_in_a_pipeline_s_stage_fails(self):
+        for line, path, text in (
+            ('challenge toy@worst_ratio', self._CHALLENGE, self._READER),
+            ('setup toy', self._SETUP, '#eval IO.FS.readFile "README.md"\n'),
+            ('attest toy@worst_ratio', _CALIBRATION, self._READER),
+        ):
+            with self.subTest(line=line):
+                self.git('reset', '-q', '--hard', self.base)
+                self.stage(line, {path: text})
+                code, output = self._main()
+                self.assertEqual(code, 1, output)
+                self.assertIn(
+                    'A pipeline committed this stage and agents wrote its '
+                    'Lean files, so they are linted under the strict rules.',
+                    output)
+                self.assertIn(
+                    'FAIL: these Lean files hold what the strict '
+                    'rules forbid', output)
+                self.assertIn(path, output)
+
+    def test_the_owner_s_own_stage_is_only_reported(self):
+        self.stage(stages.MANUAL, {self._SETUP: self._READER})
+        code, output = self._main()
+        self.assertEqual(code, 0, output)
+        self.assertIn('Reported, never a failure', output)
+
+    def test_a_clean_stage_passes(self):
+        self.stage('challenge toy@worst_ratio',
+                   {self._CHALLENGE: 'module\n\npublic import Mathlib\n'})
+        code, output = self._main()
+        self.assertEqual(code, 0, output)
+        self.assertIn('No Lean file holds', output)
 
 
 if __name__ == '__main__':

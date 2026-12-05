@@ -40,8 +40,9 @@ any rules:
 *   a word of ``FILE_READERS``: ``include_str``, which puts a file's text
     into a term, and ``bv_check`` and ``bv_decide``, which read a proof from
     a file, or run a solver that writes one, while they elaborate. Lean has
-    no ``include_bytes``; the commands that start with ``#`` and those that
-    run code are refused already;
+    no ``include_bytes``. The commands that start with ``#`` and those that
+    run code, which could read any file, are findings: they fail wherever
+    agents wrote the file (below);
 *   an option of ``FILE_READING_OPTIONS``, in ``set_option``: it switches on
     a linter of Mathlib that reads files while the file is elaborated;
 *   an import that ``loopgt.core.lean_imports`` does not read: in the
@@ -57,11 +58,21 @@ nest and its strings have escapes, so removing them could hide code from
 this check. A comment that names a banned word has to be reworded.
 
 Under the strict rules (``maintainers``) a finding fails the pull request.
-Under the owner's rules the refusals above fail it too, and the other
-findings are only reported, but for those in a challenge's calibration,
-``Calibration.lean`` and the proofs in ``Calibration/``: agents write them
-for the owner's pipelines, so they fail every part of every pull request,
-the stages of a paper and a pull request that is not staged alike.
+So it does in every Lean file that agents write for the owner's pipelines:
+
+*   in a stage of a paper that a pipeline committed
+    (``stages.PIPELINE_KINDS``): a Setup and its lemmas that a Modeler
+    wrote, a challenge, its calibration and their proofs;
+*   in a challenge's calibration, ``Calibration.lean`` and the proofs in
+    ``Calibration/``, in every part of every pull request, a pull request
+    that is not staged included.
+
+A seal pins what a file imports, not what its code reads while it is
+elaborated, so code that runs there is refused wherever agents wrote it.
+Elsewhere under the owner's rules, in the owner's own stage, ``manual``,
+and in the owner's pull request that is not staged, the refusals above
+fail it too, and the other findings are only reported: the owner reviews
+that work, and what it runs.
 
 Usage::
 
@@ -310,18 +321,29 @@ def check(root: pathlib.Path, base: str, head: str) -> dict[str, list[str]]:
     return _lint(texts(root, base, head), findings)
 
 
-def _report(found: dict[str, list[str]], rules: maintainers.Rules) -> str:
-    lines = [f'Lean files of a pull request under {rules}.']
+def lints_strictly(segment: stages.Segment) -> bool:
+    """Whether every finding fails a segment: one under the strict rules,
+    or a stage that a pipeline committed, whose Lean files agents wrote
+    (module docstring)."""
+    return segment.rules.strict or segment.kind in stages.PIPELINE_KINDS
+
+
+def _report(found: dict[str, list[str]], segment: stages.Segment) -> str:
+    strict = lints_strictly(segment)
+    lines = [f'Lean files of a pull request under {segment.rules}.']
+    if strict and not segment.rules.strict:
+        lines.append('A pipeline committed this stage and agents wrote its '
+                     'Lean files, so they are linted under the strict rules.')
     if not found:
         lines.append('No Lean file holds a word that the strict rules forbid.')
         return '\n'.join(lines) + '\n'
-    lines.append(('FAIL: t' if rules.strict else 'Reported, never a failure: '
-                  't') + 'hese Lean files hold what the strict rules forbid '
+    lines.append(('FAIL: t' if strict else 'Reported, never a failure: t') +
+                 'hese Lean files hold what the strict rules forbid '
                  '(docs/ci.md, "Lean lint"):')
     for path, items in found.items():
         lines.append(f'    {path}')
         lines.extend(f'        {item}' for item in items)
-    if rules.strict:
+    if strict:
         lines.append('Remove them, and reword a comment that names one.')
     return '\n'.join(lines) + '\n'
 
@@ -331,9 +353,9 @@ def _calibration_files(found: dict[str, list[str]],
     """Reports what the strict rules forbid in the files of a challenge's
     calibration that a segment adds or changes under the owner's rules: a
     Modeler and a Prover wrote them, so they fail the segment whatever its
-    rules (``docs/ci.md``, "Lean lint"). Under the strict rules the report
-    of the segment fails on them already."""
-    if segment.rules.strict:
+    rules (``docs/ci.md``, "Lean lint"). Where every finding fails the
+    segment (``lints_strictly``), its report fails on them already."""
+    if lints_strictly(segment):
         return ''
     files = {
         path: items
@@ -356,9 +378,9 @@ def _refused_files(refused: dict[str, list[str]],
                    segment: stages.Segment) -> str:
     """Reports what no rules allow in the Lean files that a segment adds or
     changes under the owner's rules (module docstring, "What a file rests
-    on"). Under the strict rules the report of the segment fails on them
-    already."""
-    if segment.rules.strict or not refused:
+    on"). Where every finding fails the segment (``lints_strictly``), its
+    report fails on them already."""
+    if lints_strictly(segment) or not refused:
         return ''
     lines = [
         'FAIL: these Lean files rest on bytes that no seal pins, which no '
@@ -387,8 +409,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         for segment in stages.split(root, args.base, args.head, rules):
             read = texts(root, segment.base, segment.head)
             found = _lint(read, findings)
-            report += segment.heading + _report(found, segment.rules)
-            failed = failed or (segment.rules.strict and bool(found))
+            report += segment.heading + _report(found, segment)
+            failed = failed or (lints_strictly(segment) and bool(found))
             refused = _refused_files(_lint(read, refusals), segment)
             calibration = _calibration_files(found, segment)
             report += refused + calibration

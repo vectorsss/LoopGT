@@ -231,7 +231,8 @@ else:
     the unit's name in CamelCase, which `toy_1` and `toy1` share, and a
     manifest may name the directory of another pack. Such a stage is a
     problem whatever it changes. So a stage does not choose which Lean
-    files are its own.
+    files are its own. Agents wrote them, so the Lean lint holds them to
+    the strict rules (below, "Lean lint").
 *   Open questions. The stage of a challenge changes them only where
     `auto-challenge` registers the hypothesis of a reduction: no register
     has its question and a reduction of the domain assumes it, both before
@@ -543,11 +544,20 @@ request without stages, what would make a file rest on other bytes:
     comment. The seals read imports with the same reader, and count the
     unit of such a file as a draft.
 
-Under the owner's rules the other findings are only reported, but for a
-challenge's calibration, `Challenges/<Question>/Calibration.lean` and the
-files in `Challenges/<Question>/Calibration/`: agents wrote them and a
-record of evidence rests on them, so they fail under any rules, in every
-stage and in a pull request without stages.
+Under the owner's rules the other findings fail where agents wrote the
+Lean files, since a seal pins what a file imports and not what its code
+reads while it is elaborated:
+
+*   in every stage of a paper that a pipeline committed, `setup`,
+    `challenge`, `attest`, `seal` and `index`: a Modeler wrote the Setup,
+    its lemmas and a challenge, and a Prover their proofs;
+*   in a challenge's calibration, `Challenges/<Question>/Calibration.lean`
+    and the files in `Challenges/<Question>/Calibration/`, on which a
+    record of evidence rests: in every stage, and in a pull request without
+    stages.
+
+In the owner's own work, a `manual` stage and the owner's pull request
+without stages, the other findings are only reported.
 
 ## Result review
 
