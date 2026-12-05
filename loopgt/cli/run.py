@@ -11,6 +11,7 @@ import sys
 
 from loopgt.bot import github_app
 from loopgt.cli import common
+from loopgt.core import attestations
 from loopgt.core import paths
 from loopgt.launcher import agent_env
 from loopgt.launcher import backends
@@ -159,6 +160,7 @@ def _cmd_run(args: argparse.Namespace, root: pathlib.Path) -> int:
                             extra_args=tuple(args.agent_args),
                             allow_unlocked=args.allow_unlocked,
                             review_unit=args.unit,
+                            review_kind=args.review_kind,
                             bot=args.bot),
                         on_start=_announce)
     print(json.dumps(dataclasses.asdict(record), indent=2), file=sys.stderr)
@@ -210,8 +212,15 @@ def add_commands(commands) -> None:
                             help='print the command and environment, then exit')
     run_parser.add_argument(
         '--unit',
-        help='for a review run: the unit under review, <domain> or '
-        '<domain>:<claim>; needed before the unit can be sealed')
+        help='for a review run: the unit under review, <domain>, '
+        '<domain>:<claim> or <domain>@<question>; needed before the unit can '
+        'be sealed')
+    run_parser.add_argument(
+        '--review-kind',
+        choices=attestations.REVIEW_KINDS,
+        default=attestations.CONTENT_REVIEW,
+        help='for a review run: what it reviews, the unit\'s content or a '
+        'challenge\'s calibration alone (default: %(default)s)')
     run_parser.add_argument(
         '--bot',
         action='store_true',

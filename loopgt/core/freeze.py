@@ -27,17 +27,40 @@ Sealed files
 
 ``sealed.lock`` is the machine-written counterpart of ``frozen.lock``. It
 records specifications that were made immutable *without* a human review
-(see ``seal.py``). This module treats sealed files exactly like frozen ones:
-``check`` verifies them and a run must not touch them. Seals are
-append-only: ``check_against_ref`` accepts new units but no change to a unit
-that exists at the trusted revision.
+(see ``seal.py``), and the evidence recorded about them
+(``attestations.py``). It is one JSON object with two sections::
+
+    {"attestations": {"<key>": {...}}, "schema": 2, "units": {"<unit>": {...}}}
+
+*   ``units``: one entry per sealed unit. Its ``files`` are the unit's
+    content with their sha256 digests; a reviewed entry names its review
+    file and that file's digest under ``review``.
+*   ``attestations``: records of evidence, such as the calibration of a
+    challenge, each about one version of a unit's content. They are only
+    ever appended; a ``revoke`` record withdraws one.
+
+A file without ``schema`` is the format of schema 1, which has no
+attestations. ``read_lock`` reads both and never fails open: a section it
+does not know, a section of the wrong form, or a unit entry without
+``files`` of path -> sha256 is an error, never an empty lock.
+``write_lock``, the only writer of the file, always writes schema 2.
+
+This module treats sealed files exactly like frozen ones: ``check``
+verifies them and a run must not touch them. So it treats the review file
+that a seal names, and the files of every record in force
+(``record_in_force``), which is decided from recorded hashes alone. Seals
+are append-only: ``check_against_ref`` accepts new units and new records
+but no change to a unit or a record that exists at the trusted revision,
+and no lower schema.
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 import contextlib
+import dataclasses
 import hashlib
 import json
 import pathlib
+import re
 import stat
 import subprocess
 
@@ -45,9 +68,32 @@ LIST_NAME = 'FROZEN'
 LOCK_NAME = 'frozen.lock'
 SEAL_NAME = 'sealed.lock'
 
+# The schema that ``write_lock`` writes, and every schema ``read_lock``
+# reads.
+SCHEMA = 2
+SCHEMAS = (1, 2)
+# The kind of a record that withdraws another (``attestations``).
+REVOKE = 'revoke'
+
 _GLOB_CHARS = frozenset('*?[')
 _IGNORED_NAMES = frozenset({'.DS_Store'})
 _IGNORED_DIRS = frozenset({'__pycache__'})
+_SECTIONS = frozenset({'schema', 'units', 'attestations'})
+_SHA256 = re.compile(r'[0-9a-f]{64}')
+
+
+@dataclasses.dataclass(frozen=True)
+class Lock:
+    """The content of ``sealed.lock``.
+
+    Attributes:
+        schema: 1 for the legacy format, which has no attestations, or 2.
+        units: The seal entries, by unit name.
+        attestations: The records of evidence, by key.
+    """
+    schema: int
+    units: dict[str, dict]
+    attestations: dict[str, dict]
 
 
 def read_entries(root: pathlib.Path) -> list[str]:
@@ -105,6 +151,28 @@ def digest(path: pathlib.Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def current_digest(root: pathlib.Path, name: str) -> str | None:
+    """Returns the digest of a file below the root, or None if there is no
+    readable file at that path."""
+    path = root / name
+    try:
+        return digest(path) if path.is_file() else None
+    except OSError:
+        return None
+
+
+def is_digest(value: object) -> bool:
+    """Whether a value is a sha256 hex digest, as the lock files record
+    one."""
+    return isinstance(value, str) and _SHA256.fullmatch(value) is not None
+
+
+def is_digests(value: object) -> bool:
+    """Whether a value is an object of path -> sha256 hex digest."""
+    return isinstance(value, dict) and all(
+        isinstance(name, str) and is_digest(sha) for name, sha in value.items())
+
+
 def lock(root: pathlib.Path) -> int:
     """Records the hashes of all frozen files. Human only.
 
@@ -129,6 +197,127 @@ def lock(root: pathlib.Path) -> int:
     return len(hashes)
 
 
+def frozen_locked(root: pathlib.Path) -> dict[str, str]:
+    """Returns the locked digest of every file listed in ``FROZEN``.
+
+    Args:
+        root: Repository root.
+
+    Returns:
+        The files that are both listed in ``FROZEN`` and keys of
+        ``frozen.lock``, with the digest that ``frozen.lock`` records. Empty
+        if either file is missing or ``frozen.lock`` is not an object of
+        digests.
+    """
+    try:
+        locked = json.loads((root / LOCK_NAME).read_text(encoding='utf-8'))
+        listed = expand_entries(root, read_entries(root))
+    except (OSError, ValueError):
+        return {}
+    if not is_digests(locked):
+        return {}
+    return {name: locked[name] for name in listed if name in locked}
+
+
+def _object_of_objects(value: object, name: str) -> dict[str, dict]:
+    """Checks a section of ``sealed.lock``: an object of objects."""
+    if not isinstance(value, dict) or not all(
+            isinstance(key, str) and isinstance(item, dict)
+            for key, item in value.items()):
+        raise ValueError(f'{SEAL_NAME} is unreadable: "{name}" is not an '
+                         'object of objects')
+    return value
+
+
+def parse_lock(text: str | bytes) -> Lock:
+    """Reads the content of ``sealed.lock`` (module docstring).
+
+    Args:
+        text: The file's content.
+
+    Returns:
+        The lock.
+
+    Raises:
+        ValueError: If the content is not JSON, not an object, has a section
+            this module does not know, has no ``units``, has ``attestations``
+            without schema 2 or schema 2 without them, a section that is not
+            an object of objects, a unit entry without ``files`` of
+            path -> sha256, or a schema that is not 1 or 2.
+    """
+    try:
+        raw = json.loads(text)
+    except (ValueError, UnicodeDecodeError) as error:
+        raise ValueError(f'{SEAL_NAME} is unreadable: {error}') from error
+    if not isinstance(raw, dict):
+        raise ValueError(f'{SEAL_NAME} is unreadable: not a JSON object')
+    unknown = sorted(set(raw) - _SECTIONS)
+    if unknown:
+        raise ValueError(f'{SEAL_NAME} is unreadable: unknown sections '
+                         f'{unknown}')
+    schema = raw.get('schema', 1)
+    if (not isinstance(schema, int) or isinstance(schema, bool) or
+            schema not in SCHEMAS):
+        raise ValueError(f'{SEAL_NAME} is unreadable: the schema is '
+                         f'{schema!r}, not one of {SCHEMAS}')
+    if 'units' not in raw:
+        raise ValueError(f'{SEAL_NAME} is unreadable: it has no "units"')
+    if ('attestations' in raw) != (schema == SCHEMA):
+        raise ValueError(f'{SEAL_NAME} is unreadable: "attestations" belong to '
+                         f'schema {SCHEMA}, and schema {SCHEMA} has them')
+    units = _object_of_objects(raw['units'], 'units')
+    attestations = _object_of_objects(raw.get('attestations', {}),
+                                      'attestations')
+    for name, entry in units.items():
+        if not is_digests(entry.get('files')):
+            raise ValueError(f'{SEAL_NAME} is unreadable: the "files" of '
+                             f'{name} are not an object of path -> sha256')
+    return Lock(schema, units, attestations)
+
+
+def read_lock(root: pathlib.Path) -> Lock:
+    """Reads ``sealed.lock``.
+
+    Args:
+        root: Repository root.
+
+    Returns:
+        The lock; schema 1 with nothing in it if the file does not exist.
+
+    Raises:
+        ValueError: If the file exists but is not a valid seal file
+            (``parse_lock``).
+    """
+    path = root / SEAL_NAME
+    if not path.is_file():
+        return Lock(1, {}, {})
+    try:
+        text = path.read_bytes()
+    except OSError as error:
+        raise ValueError(f'{SEAL_NAME} is unreadable: {error}') from error
+    return parse_lock(text)
+
+
+def write_lock(root: pathlib.Path, found: Lock) -> None:
+    """Writes ``sealed.lock``, always in schema 2 with both sections.
+
+    This is the only writer of the file in the core.
+
+    Args:
+        root: Repository root.
+        found: The lock to write; its schema is ignored.
+    """
+    (root / SEAL_NAME).write_text(json.dumps(
+        {
+            'attestations': found.attestations,
+            'schema': SCHEMA,
+            'units': found.units
+        },
+        indent=2,
+        sort_keys=True) + '\n',
+                                  encoding='utf-8')
+
+
 def read_seals(root: pathlib.Path) -> dict[str, dict]:
     """Reads the sealed units from ``sealed.lock``.
 
@@ -141,23 +330,132 @@ def read_seals(root: pathlib.Path) -> dict[str, dict]:
     Raises:
         ValueError: If ``sealed.lock`` exists but is not a valid seal file.
     """
-    path = root / SEAL_NAME
-    if not path.is_file():
-        return {}
-    try:
-        units = json.loads(path.read_text(encoding='utf-8'))['units']
-    except (json.JSONDecodeError, KeyError, TypeError) as error:
-        raise ValueError(f'{SEAL_NAME} is unreadable: {error}') from error
-    if not isinstance(units, dict):
-        raise ValueError(f'{SEAL_NAME} is unreadable: "units" is not an object')
-    return units
+    return read_lock(root).units
+
+
+def _sealed(found: Lock) -> dict[str, str]:
+    files: dict[str, str] = {}
+    for entry in found.units.values():
+        files.update(entry['files'])
+    return files
 
 
 def sealed_files(root: pathlib.Path) -> dict[str, str]:
     """Returns the sha256 digest recorded for every sealed file."""
+    return _sealed(read_lock(root))
+
+
+def _reviews(found: Lock) -> dict[str, str]:
+    """The review file of every entry that names one, with its digest."""
+    files = {}
+    for name, entry in sorted(found.units.items()):
+        if 'review' not in entry:
+            continue
+        review = entry['review']
+        if not isinstance(review, dict) or not isinstance(
+                review.get('file'), str) or not is_digest(review.get('sha256')):
+            raise ValueError(f'{SEAL_NAME} is unreadable: the review of {name} '
+                             'names no file and digest')
+        files[review['file']] = review['sha256']
+    return files
+
+
+def review_files(root: pathlib.Path) -> dict[str, str]:
+    """Returns the review file of every seal entry that has a review.
+
+    Returns:
+        Each file's path, from the root, with the sha256 digest that the
+        entry records.
+
+    Raises:
+        ValueError: If ``sealed.lock`` is not a valid seal file, or a review
+            names no file or no digest.
+    """
+    return _reviews(read_lock(root))
+
+
+def revoked(found: Lock) -> set[str]:
+    """Returns the keys that a ``revoke`` record withdraws."""
+    return {
+        record.get('revokes') for record in found.attestations.values() if
+        record.get('kind') == REVOKE and isinstance(record.get('revokes'), str)
+    }
+
+
+def record_in_force(root: pathlib.Path,
+                    found: Lock,
+                    key: str,
+                    record: dict,
+                    frozen: Mapping[str, str] | None = None) -> bool:
+    """Whether a record of evidence is in force, by recorded hashes alone.
+
+    A record that is not a ``revoke`` is in force if all of these hold:
+
+    *   no ``revoke`` record names it;
+    *   its unit is sealed with exactly the ``files`` of its ``content``, or
+        every file of its ``content`` is listed in ``FROZEN`` and locked
+        with that digest;
+    *   every file of its ``imports`` exists with the digest it records.
+
+    Being in force says nothing of whether the record is valid; that is
+    ``attestations.problems``'s to say. It is what protection needs.
+
+    Args:
+        root: Repository root.
+        found: The lock that holds the record.
+        key: The record's key.
+        record: The record.
+        frozen: ``frozen_locked(root)``, if the caller has it.
+
+    Returns:
+        Whether the record is in force. A malformed record is not.
+    """
+    if record.get('kind') == REVOKE or key in revoked(found):
+        return False
+    content = record.get('content')
+    imports = record.get('imports')
+    if not is_digests(content) or not content or not is_digests(imports):
+        return False
+    entry = found.units.get(record.get('unit'))
+    if entry is None or entry.get('files') != content:
+        frozen = frozen_locked(root) if frozen is None else frozen
+        if any(frozen.get(name) != sha for name, sha in content.items()):
+            return False
+    return all(
+        current_digest(root, name) == sha for name, sha in imports.items())
+
+
+def in_force(root: pathlib.Path, found: Lock) -> dict[str, dict]:
+    """Returns the records of a lock that are in force, by key."""
+    frozen = frozen_locked(root)
+    return {
+        key: record
+        for key, record in sorted(found.attestations.items())
+        if record_in_force(root, found, key, record, frozen)
+    }
+
+
+def attested_files(root: pathlib.Path,
+                   found: Lock | None = None) -> dict[str, str]:
+    """Returns the files of every record in force, with their digests.
+
+    Args:
+        root: Repository root.
+        found: The lock, if the caller has read it.
+
+    Returns:
+        Each file's path, from the root, with the digest a record in force
+        records. A record whose ``files`` are malformed protects nothing.
+
+    Raises:
+        ValueError: If ``found`` is None and ``sealed.lock`` is not a valid
+            seal file.
+    """
+    found = read_lock(root) if found is None else found
     files: dict[str, str] = {}
-    for unit in read_seals(root).values():
-        files.update(unit.get('files', {}))
+    for record in in_force(root, found).values():
+        if is_digests(record.get('files')):
+            files.update(record['files'])
     return files
 
 
@@ -184,33 +482,54 @@ def _check_frozen(root: pathlib.Path) -> list[str]:
     return problems
 
 
-def _check_sealed(root: pathlib.Path) -> list[str]:
-    try:
-        expected = sealed_files(root)
-    except ValueError as error:
-        return [str(error)]
+def _check_files(root: pathlib.Path, expected: Mapping[str, str],
+                 label: str) -> list[str]:
+    """Compares files with the digests recorded for them."""
     problems = []
     for name in sorted(expected):
-        path = root / name
-        if not path.is_file():
-            problems.append(f'{name}: missing (sealed)')
-        elif digest(path) != expected[name]:
-            problems.append(f'{name}: MODIFIED (sealed)')
+        found = current_digest(root, name)
+        if found is None:
+            problems.append(f'{name}: missing ({label})')
+        elif found != expected[name]:
+            problems.append(f'{name}: MODIFIED ({label})')
     return problems
 
 
+def _check_attested(root: pathlib.Path, found: Lock) -> list[str]:
+    """Compares the files of every record in force with its digests.
+
+    Each record is compared on its own, so that two records in force that
+    disagree about a file both show.
+    """
+    problems = []
+    for record in in_force(root, found).values():
+        if is_digests(record.get('files')):
+            problems += _check_files(root, record['files'], 'attested')
+    return sorted(set(problems))
+
+
 def check(root: pathlib.Path) -> list[str]:
-    """Compares the frozen and sealed files with their recorded hashes.
+    """Compares the protected files with their recorded hashes.
 
     Args:
         root: Repository root.
 
     Returns:
         One message per problem. An empty list means the frozen files are
-        exactly as a human locked them and the sealed files are exactly as
-        they were sealed.
+        exactly as a human locked them, the sealed files exactly as they
+        were sealed, the review file of every seal exactly as it was when
+        the unit was sealed, and the files of every record in force exactly
+        as they were recorded.
     """
-    return _check_frozen(root) + _check_sealed(root)
+    problems = _check_frozen(root)
+    try:
+        found = read_lock(root)
+        reviews = _reviews(found)
+    except ValueError as error:
+        return problems + [str(error)]
+    return (problems + _check_files(root, _sealed(found), 'sealed') +
+            _check_files(root, reviews, 'review') +
+            _check_attested(root, found))
 
 
 def protected_files(root: pathlib.Path) -> list[str]:
@@ -220,13 +539,18 @@ def protected_files(root: pathlib.Path) -> list[str]:
         root: Repository root.
 
     Returns:
-        The frozen and sealed files plus ``FROZEN``, ``frozen.lock`` and
+        The frozen and sealed files, the review file of every seal, the
+        files of every record in force, and ``FROZEN``, ``frozen.lock`` and
         ``sealed.lock`` themselves, as sorted POSIX paths relative to
-        ``root``. An unreadable ``sealed.lock`` contributes only itself.
+        ``root``. An unreadable ``sealed.lock`` contributes only itself:
+        ``check`` reports it, so that no run starts on it.
     """
     files = set(expand_entries(root, read_entries(root)))
     try:
-        files.update(sealed_files(root))
+        found = read_lock(root)
+        files.update(_sealed(found))
+        files.update(_reviews(found))
+        files.update(attested_files(root, found))
     except ValueError:
         pass
     files.update((LIST_NAME, LOCK_NAME, SEAL_NAME))
@@ -324,30 +648,41 @@ def _git_show(root: pathlib.Path, ref: str, name: str) -> bytes | None:
 
 
 def _check_seals_against_ref(root: pathlib.Path, ref: str) -> list[str]:
-    """Checks that no unit sealed at ``ref`` was changed or removed."""
+    """Checks that no unit or record of ``ref`` was changed or removed, and
+    that the schema did not decrease."""
     at_ref = _git_show(root, ref, SEAL_NAME)
     if at_ref is None:
         return []
     try:
-        trusted = json.loads(at_ref)['units']
-        current = read_seals(root)
-    except (ValueError, KeyError, TypeError) as error:
+        trusted = parse_lock(at_ref)
+        current = read_lock(root)
+    except ValueError as error:
         return [f'{SEAL_NAME}: unreadable ({error})']
-    return [
+    problems = [
         f'{SEAL_NAME}: unit "{name}" differs from revision {ref}'
-        for name in sorted(trusted)
-        if current.get(name) != trusted[name]
+        for name in sorted(trusted.units)
+        if current.units.get(name) != trusted.units[name]
     ]
+    problems += [
+        f'{SEAL_NAME}: attestation "{key}" differs from revision {ref}'
+        for key in sorted(trusted.attestations)
+        if current.attestations.get(key) != trusted.attestations[key]
+    ]
+    if current.schema < trusted.schema:
+        problems.append(f'{SEAL_NAME}: schema {current.schema} is lower than '
+                        f'{trusted.schema} at revision {ref}')
+    return problems
 
 
 def check_against_ref(root: pathlib.Path, ref: str) -> list[str]:
     """Checks the lock files against a trusted git revision.
 
     ``FROZEN`` and ``frozen.lock`` must be identical to their versions at
-    ``ref``. ``sealed.lock`` may have gained units, but every unit sealed at
-    ``ref`` must be unchanged. Together with ``check`` this proves that the
-    protected files are exactly those recorded at ``ref``, even if an agent
-    rewrote a lock.
+    ``ref``. ``sealed.lock`` may have gained units and records, but every
+    unit and every record of ``ref`` must be unchanged, and its schema must
+    not be lower. Together with ``check`` this proves that the protected
+    files are exactly those recorded at ``ref``, even if an agent rewrote a
+    lock.
 
     Args:
         root: Repository root, inside a git work tree.

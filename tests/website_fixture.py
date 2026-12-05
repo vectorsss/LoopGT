@@ -1,5 +1,6 @@
 """A small repository with a model, results and their history, for the site."""
 
+import hashlib
 import json
 import pathlib
 import shutil
@@ -118,24 +119,30 @@ def claim_files(result_id: str) -> tuple[str, str]:
             f'{_LEAN}/Claims/{camel}.lean')
 
 
+def _digests(files: dict[str, str], names: tuple[str, ...]) -> dict[str, str]:
+    """The sha256 digests of some of the files, as ``sealed.lock`` records
+    them."""
+    return {
+        name: hashlib.sha256(files[name].encode('utf-8')).hexdigest()
+        for name in names
+    }
+
+
 def lock(*result_ids: str) -> str:
-    """Returns a sealed.lock with the model and some claims."""
+    """Returns a sealed.lock with the model and some claims, in the format
+    of schema 1, with the digests of their files."""
     units: dict[str, Any] = {
         'toy': {
             'kind': 'setup',
             'sealed_at': SEALED_AT,
-            'files': {
-                name: 'aa' for name in SETUP_FILES
-            },
+            'files': _digests(_setup_files(), SETUP_FILES),
         }
     }
     for number, result_id in enumerate(result_ids):
         units[f'toy:{result_id}'] = {
             'kind': 'claim',
             'sealed_at': f'2026-11-2{number + 3}T10:00:00+00:00',
-            'files': {
-                name: 'aa' for name in claim_files(result_id)
-            },
+            'files': _digests(claim(result_id), claim_files(result_id)),
             'review': {
                 'file': f'results/{result_id}/review.md',
                 'run_id': REVIEW_RUN,
@@ -219,15 +226,11 @@ def sources_json(*records: dict) -> str:
     return sources.render(records)
 
 
-def model_files() -> dict[str, str]:
-    """Returns the files of the model."""
-    model = fake_repo.source(title='The toy game', **MODEL_SOURCE)
-    del model['uses']
+def _setup_files() -> dict[str, str]:
+    """Returns the files of the model's Setup."""
     targets = [('familyNonempty', 'nonempty'), ('firstBound', 'calibration'),
                ('secondBound', 'calibration')]
     return {
-        'FROZEN':
-            '',
         'domains/toy/domain.json':
             json.dumps({
                 'name':
@@ -243,28 +246,29 @@ def model_files() -> dict[str, str]:
                     'kind': kind,
                 } for name, kind in targets],
             }),
-        'domains/toy/calibration.md':
-            CALIBRATION,
-        'domains/toy/findings.md':
-            FINDINGS,
-        'domains/toy/frontier.md':
-            FRONTIER,
-        'domains/toy/questions.json':
-            json.dumps(REGISTER),
-        'domains/toy/sources.json':
-            sources_json(model),
-        'docs/method.md':
-            METHOD,
-        'agents/prompts/join.md':
-            JOIN,
         f'{_LEAN}/Setup.lean':
             'def setup := 1\n',
         f'{_LEAN}/Statements.lean':
             'def Stmt_x : Prop := True\n',
-        f'{_LEAN}/Proofs.lean':
-            'theorem known_bound : True := trivial\n',
-        'sealed.lock':
-            lock(),
+    }
+
+
+def model_files() -> dict[str, str]:
+    """Returns the files of the model."""
+    model = fake_repo.source(title='The toy game', **MODEL_SOURCE)
+    del model['uses']
+    return {
+        'FROZEN': '',
+        **_setup_files(),
+        'domains/toy/calibration.md': CALIBRATION,
+        'domains/toy/findings.md': FINDINGS,
+        'domains/toy/frontier.md': FRONTIER,
+        'domains/toy/questions.json': json.dumps(REGISTER),
+        'domains/toy/sources.json': sources_json(model),
+        'docs/method.md': METHOD,
+        'agents/prompts/join.md': JOIN,
+        f'{_LEAN}/Proofs.lean': 'theorem known_bound : True := trivial\n',
+        'sealed.lock': lock(),
     }
 
 

@@ -148,8 +148,9 @@ class CalibrationTest(unittest.TestCase):
         self.assertEqual(
             challenges.calibration_problems(
                 self._parse(fake_repo.challenge_record(calibrated=False))), [
-                    'toy@worst_ratio has no calibration: its JSON file has no '
-                    '"calibration"'
+                    'toy@worst_ratio has no calibration: '
+                    'domains/toy/challenges/worst_ratio/calibration.json does '
+                    'not exist'
                 ])
         empty = self._parse(self._with())
         self.assertEqual(len(challenges.calibration_problems(empty)), 2)
@@ -232,6 +233,77 @@ class FilesTest(fake_repo.TestCase):
                          ['another_one', 'worst_ratio'])
         found = challenges.load(self.root, 'toy', 'worst_ratio')
         self.assertEqual(found.question, 'worst_ratio')
+
+    def test_the_paths_of_a_calibration_and_the_reviews(self):
+        self.assertEqual(challenges.calibration_json('toy', 'worst_ratio'),
+                         'domains/toy/challenges/worst_ratio/calibration.json')
+        self.assertEqual(
+            challenges.calibration_review_file('toy', 'worst_ratio'),
+            'domains/toy/challenges/worst_ratio/calibration_review_agent.md')
+        self.assertEqual(challenges.review_file('toy', 'worst_ratio'),
+                         'domains/toy/challenges/worst_ratio_review_agent.md')
+
+    def test_the_calibration_is_read_from_its_own_file(self):
+        fake_repo.write_challenge(self.root)
+        raw = json.loads(
+            (self.root /
+             challenges.json_file('toy', 'worst_ratio')).read_text())
+        self.assertNotIn('calibration', raw)
+        self.assertFalse(
+            challenges.legacy_calibration(self.root, 'toy', 'worst_ratio'))
+        found = challenges.load(self.root, 'toy', 'worst_ratio')
+        self.assertEqual([target.kind for target in found.calibration],
+                         ['monotone', 'distinguish'])
+        self.assertIsNone(
+            challenges.load_statement(self.root, 'toy',
+                                      'worst_ratio').calibration)
+        # Nothing in the question's folder is a challenge.
+        self.assertEqual(challenges.ids(self.domain.path), ['worst_ratio'])
+
+    def test_a_legacy_json_file_still_gives_its_calibration(self):
+        fake_repo.write_challenge(self.root, legacy=True)
+        self.assertTrue(
+            challenges.legacy_calibration(self.root, 'toy', 'worst_ratio'))
+        found = challenges.load(self.root, 'toy', 'worst_ratio')
+        self.assertEqual(len(found.calibration), 2)
+        targets, broken = challenges.calibration_targets(self.root, self.domain)
+        self.assertEqual((len(targets), broken), (2, []))
+
+    def test_a_calibration_in_both_places_is_refused(self):
+        fake_repo.write_challenge(self.root, legacy=True)
+        fake_repo.write_targets(self.root, fake_repo.calibration_record())
+        with self.assertRaisesRegex(challenges.ChallengeError,
+                                    'lists a calibration and .* exists'):
+            challenges.load(self.root, 'toy', 'worst_ratio')
+        targets, broken = challenges.calibration_targets(self.root, self.domain)
+        self.assertEqual(
+            (targets, broken),
+            ([], ['domains/toy/challenges/worst_ratio/calibration.json']))
+
+    def test_a_malformed_calibration_file_is_refused(self):
+        fake_repo.write_challenge(self.root)
+        name = challenges.calibration_json('toy', 'worst_ratio')
+        good = json.loads((self.root / name).read_text())
+        for raw, words in (([], 'an object with the keys challenge, targets'),
+                           ({
+                               **good, 'note': 'x'
+                           }, 'with the keys'), ({
+                               **good, 'challenge': 'toy@other'
+                           }, 'not toy@worst_ratio'), ({
+                               **good, 'targets': {}
+                           }, 'not a list'), ({
+                               **good, 'targets': [{
+                                   'theorem': 'x'
+                               }]
+                           }, 'not a full name')):
+            with self.subTest(words=words):
+                (self.root / name).write_text(json.dumps(raw))
+                with self.assertRaisesRegex(challenges.ChallengeError,
+                                            f'{name}: .*{words}'):
+                    challenges.load(self.root, 'toy', 'worst_ratio')
+        (self.root / name).write_text('{')
+        with self.assertRaisesRegex(challenges.ChallengeError, 'not JSON'):
+            challenges.load(self.root, 'toy', 'worst_ratio')
 
     def test_load_reports_a_missing_or_broken_file(self):
         with self.assertRaisesRegex(challenges.ChallengeError,

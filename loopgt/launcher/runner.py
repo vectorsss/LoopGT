@@ -68,6 +68,23 @@ The record says what the run used, so that a result can say who made it
   interactive run, the launcher asks the agent for it after the run with
   the row's ``version`` arguments (``probe_version``).
 
+Review runs
+===========
+
+A review run names the unit it reviews (``run_record.RunOptions``), and
+what it reviews: ``content``, the unit itself, or ``calibration``, the
+calibration of a challenge alone. Its record holds what ``seal`` compares
+with the files when it seals the unit or records its calibration:
+
+* ``reviewed_files``, when the run starts: the hashes of the unit's files,
+  and for a challenge of the material of its calibration that exists, all
+  of which a review of the calibration needs (``seal.review_scope``);
+* ``reviewed_imports``, when the run starts: the hashes of the files of
+  other units that those files import, with the same functions as
+  ``seal``. A unit whose imports ``seal`` would refuse is not reviewed;
+* ``review_sha256``, when the run ends: the hash of the review file that
+  the run was to write, or None if there is none.
+
 Frozen files
 ============
 
@@ -115,6 +132,8 @@ import urllib.parse
 
 from loopgt.bot import github_app
 from loopgt.bot import identity
+from loopgt.core import attestations
+from loopgt.core import challenges
 from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import paths
@@ -435,14 +454,31 @@ def _save(root: pathlib.Path, record: run_record.RunRecord) -> None:
         encoding='utf-8')
 
 
-def _reviewed_files(root: pathlib.Path, role: str,
-                    unit_name: str | None) -> dict[str, str | None] | None:
-    """Hashes the unit a review run is about to look at."""
-    if unit_name is None:
-        return None
+def _review_scope(
+    root: pathlib.Path, role: str, options: run_record.RunOptions
+) -> tuple[dict[str, str | None] | None, dict[str, str] | None]:
+    """Hashes what a review run is about to look at (module docstring,
+    "Review runs").
+
+    Returns:
+        The files under review and the files they import, each with its
+        hash; None and None for a run that reviews no unit.
+
+    Raises:
+        RunRefusedError: If the unit or the kind of review is unknown, the
+            role does not review the unit, or ``seal`` would refuse what the
+            unit rests on.
+    """
+    if options.review_unit is None:
+        if options.review_kind != attestations.CONTENT_REVIEW:
+            raise run_record.RunRefusedError(
+                f'a review of the {options.review_kind} of a unit names the '
+                'unit: pass --unit')
+        return None, None
+    unit_name = options.review_unit
     try:
         unit = seal.parse_unit(unit_name)
-        files = seal.hashes(root, unit)
+        files, found = seal.review_scope(root, unit, options.review_kind)
     except (seal.SealError, domains.DomainError) as error:
         raise run_record.RunRefusedError(
             f'cannot review "{unit_name}": {error}') from error
@@ -450,7 +486,21 @@ def _reviewed_files(root: pathlib.Path, role: str,
         raise run_record.RunRefusedError(
             f'{unit_name} is reviewed by the role "{unit.reviewer_role}", '
             f'not "{role}"')
-    return files
+    return files, found
+
+
+def _review_digest(root: pathlib.Path,
+                   record: run_record.RunRecord) -> str | None:
+    """Hashes the review file that a review run was to write, if it exists.
+    """
+    if record.reviewed_unit is None:
+        return None
+    unit = seal.parse_unit(record.reviewed_unit)
+    if record.review_kind == attestations.CALIBRATION_REVIEW:
+        name = challenges.calibration_review_file(unit.domain, unit.question)
+    else:
+        name = seal.review_file(unit)
+    return freeze.current_digest(root, name)
 
 
 def _new_record(root: pathlib.Path, role: str, backend: backends.Backend,
@@ -459,6 +509,7 @@ def _new_record(root: pathlib.Path, role: str, backend: backends.Backend,
     """Creates the ``running`` record for a run that is about to start."""
     stamp = datetime.datetime.now(
         datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+    files, found = _review_scope(root, role, options)
     return run_record.RunRecord(
         run_id=f'{stamp}-{role}-{backend.name}-{secrets.token_hex(2)}',
         status=run_record.RUNNING,
@@ -472,7 +523,9 @@ def _new_record(root: pathlib.Path, role: str, backend: backends.Backend,
         base_commit=_base_commit(root),
         started=_now(),
         reviewed_unit=options.review_unit,
-        reviewed_files=_reviewed_files(root, role, options.review_unit))
+        reviewed_files=files,
+        review_kind=options.review_kind if options.review_unit else None,
+        reviewed_imports=found)
 
 
 def _close_run(
@@ -729,8 +782,23 @@ def check_start(root: pathlib.Path, role: str, backend: backends.Backend,
         backends.BackendError: If the backend cannot serve the settings.
     """
     _, options, _ = _check(root, role, options, environ)
-    _reviewed_files(root, role, options.review_unit)
+    _review_scope(root, role, options)
     _invocation(backend, settings, options, f'{paths.RUNS_DIR}/<run_id>')
+
+
+def _under_review(record: run_record.RunRecord) -> str:
+    """What the prompt of a review run says of the files under review."""
+    if record.reviewed_files is None:
+        return ''
+    if record.review_kind == attestations.CALIBRATION_REVIEW:
+        heading = (f'The calibration of `{record.reviewed_unit}`: the '
+                   'challenge and its calibration are exactly these files:')
+    else:
+        heading = (f'`{record.reviewed_unit}`, which consists of exactly these '
+                   'files:')
+    return (f'\n# Unit under review\n\n{heading}\n\n' +
+            ''.join(f'*   `{name}`\n' for name in record.reviewed_files) +
+            '\nDo not modify any of them.\n')
 
 
 def _start(
@@ -749,12 +817,7 @@ def _start(
                                  parent_run=_parent_run(environ))
     if bot is not None:
         record = dataclasses.replace(record, identity=bot.login)
-    if record.reviewed_files is not None:
-        prompt += (
-            f'\n# Unit under review\n\n`{record.reviewed_unit}`, which '
-            'consists of exactly these files:\n\n' +
-            ''.join(f'*   `{name}`\n' for name in record.reviewed_files) +
-            '\nDo not modify any of them.\n')
+    prompt += _under_review(record)
     run_dir = f'{paths.RUNS_DIR}/{record.run_id}'
     invocation = _invocation(backend, settings, options, run_dir)
     env, passed = _agent_environment(
@@ -869,6 +932,8 @@ def run(root: pathlib.Path,
         raise
     record = _close_run(record, ended.exit_code, ended.violations,
                         owner_changes())
+    record = dataclasses.replace(record,
+                                 review_sha256=_review_digest(root, record))
     if ended.stopped is not None:
         record = dataclasses.replace(
             record,

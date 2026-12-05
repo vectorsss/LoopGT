@@ -69,6 +69,13 @@ class RunPermissionTest(fake_repo.TestCase):
         self.assertIn('nobody answers', output)
         self.assertFalse((self.root / 'runs').exists())
 
+    def test_a_review_kind_names_a_unit(self):
+        code, output = self._main('run', '--role', 'setup_reviewer',
+                                  '--review-kind', 'calibration', '--task', 'x')
+        self.assertEqual(code, 2)
+        self.assertIn('pass --unit', output)
+        self.assertFalse((self.root / 'runs').exists())
+
     def test_headless_guarded_from_the_environment_is_refused(self):
         code, output = self._main('run',
                                   '--role',

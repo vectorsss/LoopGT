@@ -196,8 +196,65 @@ class SealTest(SealTestCase):
     def test_seal_refuses_unit_that_is_not_a_draft(self):
         record = fake_repo.review(self.root, 'toy')
         self._seal(record=record)
-        with self.assertRaisesRegex(seal.SealError, 'already at level'):
+        with self.assertRaisesRegex(seal.SealError, 'already sealed'):
             self._seal(record=record)
+
+    def test_seal_refuses_a_unit_that_has_a_seal_whatever_its_files(self):
+        record = fake_repo.review(self.root, 'toy')
+        before = self._seal(record=record)
+        (self.root / _SETUP).write_text('def setup := 2\n')
+        self.assertEqual(seal.level(self.root, 'toy'), seal.DRAFT)
+        with self.assertRaisesRegex(seal.SealError, 'unseal it first'):
+            self._seal(record=record)
+        self.assertEqual(freeze.read_seals(self.root), {'toy': before})
+
+    def test_seal_refuses_a_unit_that_is_frozen(self):
+        with (self.root / 'FROZEN').open('a') as frozen:
+            frozen.write('domains/toy/domain.json\n'
+                         'lean/LoopGT/Domains/Toy/Setup.lean\n'
+                         'lean/LoopGT/Domains/Toy/Statements.lean\n')
+        freeze.lock(self.root)
+        with self.assertRaisesRegex(seal.SealError, 'level "human"'):
+            self._seal()
+
+    def test_seal_records_the_review_kind_and_imports_of_the_run(self):
+        record = fake_repo.review(self.root, 'toy')
+        self.assertEqual(record.review_kind, 'content')
+        self.assertEqual(record.reviewed_imports, {})
+        self.assertEqual(
+            record.review_sha256,
+            freeze.digest(self.root / 'domains/toy/setup_review_agent.md'))
+        entry = self._seal(record=record)
+        self.assertEqual(entry['imports'], {})
+        self.assertNotIn('calibration', entry)
+
+    def test_seal_refuses_a_run_made_before_runs_recorded_imports(self):
+        record = fake_repo.review(self.root, 'toy')
+        path = self.root / 'runs' / record.run_id / 'run.json'
+        for field in ('review_kind', 'reviewed_imports', 'review_sha256'):
+            with self.subTest(field=field):
+                data = json.loads(path.read_text())
+                data[field] = None
+                path.write_text(json.dumps(data))
+                with self.assertRaisesRegex(seal.SealError, 'again'):
+                    self._seal(record=record)
+                path.write_text(json.dumps(record.__dict__))
+
+    def test_seal_refuses_a_review_file_changed_after_the_run(self):
+        record = fake_repo.review(self.root, 'toy')
+        review = self.root / 'domains/toy/setup_review_agent.md'
+        review.write_text('Changed.\n\nVERDICT: APPROVE\n')
+        with self.assertRaisesRegex(seal.SealError, 'not the review that'):
+            self._seal(record=record)
+
+    def test_seal_refuses_a_calibration_review_of_the_content(self):
+        fake_repo.write_challenge(self.root)
+        self._seal()
+        record = fake_repo.review(self.root,
+                                  'toy@worst_ratio',
+                                  review_kind='calibration')
+        with self.assertRaisesRegex(seal.SealError, 'not its content'):
+            self._seal('toy@worst_ratio', record=record)
 
     def test_seal_claim_needs_a_sealed_setup(self):
         fake_repo.write_claim(self.root)
@@ -220,7 +277,7 @@ class SealTest(SealTestCase):
 
     def test_unseal_returns_the_unit_to_draft(self):
         self._seal()
-        seal.unseal(self.root, 'toy')
+        self.assertEqual(seal.unseal(self.root, 'toy'), [])
         self.assertEqual(seal.level(self.root, 'toy'), seal.DRAFT)
         with self.assertRaisesRegex(seal.SealError, 'not sealed'):
             seal.unseal(self.root, 'toy')
@@ -258,25 +315,44 @@ class ChallengeSealTest(SealTestCase):
 
         entry = self._seal(self._UNIT, runner=build)
         self.assertEqual(entry['kind'], seal.CHALLENGE)
-        # The calibration's statements belong to the unit.
+        # The calibration is evidence, recorded beside the seal.
         self.assertEqual(sorted(entry['files']), sorted(files))
-        self.assertIn(
-            'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Calibration.lean',
-            entry['files'])
+        self.assertEqual(len(files), 2)
+        self.assertNotIn('calibration', entry)
         self.assertEqual(entry['review']['file'],
                          'domains/toy/challenges/worst_ratio_review_agent.md')
         self.assertEqual(builds[:3], [
             'LoopGT.Domains.Toy', 'LoopGT.Domains.Toy.Challenges.WorstRatio',
             'LoopGT.Domains.Toy.Challenges.WorstRatio.Calibration'
         ])
+        lock = freeze.read_lock(self.root)
+        self.assertEqual(lock.schema, 2)
+        [(key, record)] = lock.attestations.items()
+        self.assertEqual(
+            key, f'{self._UNIT}/calibration/' +
+            entry['sealed_at'][:19].replace('-', '').replace(':', '') + 'Z')
+        self.assertEqual(
+            (record['origin'], record['content'], record['review']),
+            ('seal', entry['files'], entry['review']))
+        self.assertEqual(sorted(record['files']), [
+            'domains/toy/challenges/worst_ratio/calibration.json',
+            'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Calibration.lean'
+        ])
         space = fake_repo.calibration_namespace()
-        self.assertEqual(entry['calibration'], {
+        self.assertEqual(record['audit']['proved'], {
             f'{space}.lowerMonotone': [],
             f'{space}.notTheMisreading': []
         })
+        self.assertEqual(list(record['audit']['proofs']), [
+            'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Calibration/'
+            'Proof.lean'
+        ])
         self.assertIsNone(seal.uncalibrated(self.root, self._UNIT))
         self.assertEqual(seal.level(self.root, self._UNIT), seal.AGENT)
         self.assertEqual(freeze.check(self.root), [])
+        self.assertIn(
+            'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Calibration.lean',
+            freeze.protected_files(self.root))
 
     def test_seal_refuses_a_malformed_challenge(self):
         self._seal()
@@ -337,6 +413,57 @@ class CalibrationSealTest(SealTestCase):
         with self.assertRaisesRegex(seal.SealError, 'has no calibration'):
             self._seal(self._UNIT)
 
+    def test_a_challenge_in_the_legacy_layout_is_refused(self):
+        fake_repo.write_challenge(self.root, legacy=True)
+        with self.assertRaisesRegex(
+                seal.SealError, 'move the calibration to .*/worst_ratio/'
+                'calibration.json'):
+            self._seal(self._UNIT)
+        self.assertEqual(seal.level(self.root, self._UNIT), seal.DRAFT)
+
+    def test_a_statement_file_of_the_calibration_is_needed(self):
+        fake_repo.write_challenge(self.root)
+        (self.root / 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/'
+         'Calibration.lean').unlink()
+        with self.assertRaisesRegex(seal.SealError, 'missing files'):
+            self._seal(self._UNIT)
+
+    def test_the_run_must_have_seen_the_calibration_as_it_is(self):
+        fake_repo.write_challenge(self.root)
+        record = fake_repo.review(self.root, self._UNIT)
+        statements = (self.root / 'lean/LoopGT/Domains/Toy/Challenges/'
+                      'WorstRatio/Calibration.lean')
+        statements.write_text(statements.read_text() + '-- changed\n')
+        with self.assertRaisesRegex(seal.SealError,
+                                    'calibration changed since'):
+            self._seal(self._UNIT, record=record)
+        self.assertEqual(freeze.read_lock(self.root).attestations, {})
+        # With the build skipped, the material is not checked, and nothing
+        # calibrates the challenge.
+        entry = self._seal(self._UNIT, record=record, skip_build=True)
+        self.assertEqual(sorted(entry['files']), [
+            'domains/toy/challenges/worst_ratio.json',
+            'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.lean'
+        ])
+        self.assertIn('no calibration',
+                      seal.uncalibrated(self.root, self._UNIT))
+
+    def test_a_failing_record_writes_nothing(self):
+        fake_repo.write_challenge(self.root)
+        record = fake_repo.review(self.root, self._UNIT)
+        self._seal(self._UNIT, record=record)
+        [key] = freeze.read_lock(self.root).attestations
+        seal.revoke(self.root, key, 'A target is wrong.')
+        seal.unseal(self.root, self._UNIT)
+        before = (self.root / 'sealed.lock').read_bytes()
+        # The run backs the revoked record already: one review backs one
+        # record, so the new seal and its record are refused together.
+        with self.assertRaisesRegex(seal.SealError, 'one review backs one'):
+            with fake_repo.at('2027-01-01T00:00:00+00:00'):
+                self._seal(self._UNIT, record=record)
+        self.assertEqual((self.root / 'sealed.lock').read_bytes(), before)
+        self.assertEqual(seal.level(self.root, self._UNIT), seal.DRAFT)
+
     def test_a_kind_that_a_side_needs_is_required(self):
         record = fake_repo.challenge_record()
         record['upper'] = dict(record['lower'], predicate='LowersUpperBound')
@@ -358,24 +485,42 @@ class CalibrationSealTest(SealTestCase):
         fake_repo.write_challenge(self.root)
         entry = self._seal(self._UNIT, skip_build=True)
         self.assertNotIn('calibration', entry)
+        self.assertEqual(freeze.read_lock(self.root).attestations, {})
         self.assertEqual(seal.level(self.root, self._UNIT), seal.AGENT)
-        self.assertIn('records no audit',
+        self.assertIn('no calibration of toy@worst_ratio is in force',
+                      seal.uncalibrated(self.root, self._UNIT))
+
+    def test_a_challenge_with_no_calibration_is_sealed_with_the_build_skipped(
+            self):
+        fake_repo.write_challenge(
+            self.root, record=fake_repo.challenge_record(calibrated=False))
+        self._seal(self._UNIT, skip_build=True)
+        self.assertEqual(seal.level(self.root, self._UNIT), seal.AGENT)
+        self.assertIn('no calibration',
                       seal.uncalibrated(self.root, self._UNIT))
 
     def test_a_challenge_sealed_before_calibrations_keeps_its_level(self):
         fake_repo.write_challenge(
             self.root, record=fake_repo.challenge_record(calibrated=False))
-        unit = seal.parse_unit(self._UNIT)
-        units = freeze.read_seals(self.root)
-        units[self._UNIT] = {
-            'kind': seal.CHALLENGE,
-            'domain': 'toy',
-            'files': seal.hashes(self.root, unit)
-        }
-        (self.root / freeze.SEAL_NAME).write_text(json.dumps({'units': units}))
-        self.assertEqual(len(units[self._UNIT]['files']), 2)
+        fake_repo.legacy_seal(self.root, self._UNIT)
+        self.assertEqual(len(freeze.read_seals(self.root)[self._UNIT]['files']),
+                         2)
         self.assertEqual(seal.level(self.root, self._UNIT), seal.AGENT)
-        self.assertIn('has no calibration',
+        self.assertEqual(seal.stale(self.root, self._UNIT), [])
+        self.assertIn('no calibration',
+                      seal.uncalibrated(self.root, self._UNIT))
+
+    def test_a_legacy_seal_keeps_the_rule_of_its_layout(self):
+        fake_repo.write_challenge(self.root, legacy=True)
+        entry = fake_repo.legacy_seal(self.root, self._UNIT)
+        self.assertEqual(len(entry['files']), 3)
+        self.assertEqual(seal.level(self.root, self._UNIT), seal.AGENT)
+        self.assertIsNone(seal.uncalibrated(self.root, self._UNIT))
+        self.assertEqual(freeze.check(self.root), [])
+        lock = freeze.read_lock(self.root)
+        del lock.units[self._UNIT]['calibration']
+        freeze.write_lock(self.root, lock)
+        self.assertIn('records no audit',
                       seal.uncalibrated(self.root, self._UNIT))
 
     def test_only_a_sealed_challenge_is_calibrated(self):
@@ -408,11 +553,24 @@ class SealDerivedTest(fake_repo.TestCase):
 
     def test_a_solution_of_an_uncalibrated_challenge_is_refused(self):
         self._prove()
-        units = freeze.read_seals(self.root)
-        del units['toy@worst_ratio']['calibration']
-        (self.root / freeze.SEAL_NAME).write_text(json.dumps({'units': units}))
+        [key] = freeze.read_lock(self.root).attestations
+        seal.revoke(self.root, key, 'Its distinguishing target is wrong.')
         with self.assertRaisesRegex(seal.SealError, 'not calibrated'):
             self._seal()
+
+    def test_a_challenge_in_the_legacy_layout_is_refused(self):
+        root = self.root.parent / f'{self.root.name}-legacy'
+        root.mkdir()
+        self.addCleanup(shutil.rmtree, root)
+        fake_repo.make(root)
+        fake_repo.write_solvable(root, legacy=True)
+        scaffold.new_solution(root, 'worst_ratio', 'lower', '17/12')
+        self._prove(root)
+        self.assertIsNone(seal.uncalibrated(root, 'toy@worst_ratio'))
+        with self.assertRaisesRegex(seal.SealError, 'migrate the seals'):
+            seal.seal_derived(root,
+                              self._UNIT,
+                              runner=fake_repo.lean_from_proved_file)
 
     def test_a_calibration_that_no_longer_holds_is_refused(self):
         self._prove()
@@ -443,8 +601,46 @@ class SealDerivedTest(fake_repo.TestCase):
             'domains/toy/claims/worst_ratio_lower_17_over_12.json',
             'lean/LoopGT/Domains/Toy/Claims/WorstRatioLower17Over12.lean'
         ])
+        # It rests on the challenge's Lean file and its JSON file, and on the
+        # calibration that made the challenge solvable.
+        self.assertEqual(sorted(entry['imports']), [
+            'domains/toy/challenges/worst_ratio.json',
+            'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.lean'
+        ])
+        self.assertEqual(entry['relies_on'],
+                         list(freeze.read_lock(self.root).attestations))
         self.assertEqual(seal.level(self.root, self._UNIT), seal.AGENT)
+        self.assertEqual(seal.stale(self.root, self._UNIT), [])
         self.assertEqual(freeze.check(self.root), [])
+
+    def test_a_solution_whose_calibration_is_revoked_is_stale(self):
+        self._prove()
+        self._seal()
+        self.assertEqual(
+            seal.result_level(self.root, 'toy', 'worst_ratio_lower_17_over_12'),
+            seal.AGENT)
+        [key
+        ] = entry_keys = freeze.read_seals(self.root)[self._UNIT]['relies_on']
+        self.assertEqual(len(entry_keys), 1)
+        seal.revoke(self.root, key, 'A target does not test what it says.')
+        self.assertEqual(seal.stale(self.root, self._UNIT),
+                         [f'{key}, which it relies on, is no longer effective'])
+        self.assertEqual(
+            seal.result_level(self.root, 'toy', 'worst_ratio_lower_17_over_12'),
+            seal.DRAFT)
+        self.assertEqual(
+            seal.result_stale(self.root, 'toy', 'worst_ratio_lower_17_over_12'),
+            [
+                f'{self._UNIT}: {key}, which it relies on, is no longer '
+                'effective'
+            ])
+        self.assertEqual(seal.level(self.root, self._UNIT), seal.AGENT)
+
+    def test_a_sealed_solution_is_not_sealed_again(self):
+        self._prove()
+        self._seal()
+        with self.assertRaisesRegex(seal.SealError, 'already sealed'):
+            self._seal()
 
     def test_an_unproved_solution_is_refused(self):
         with self.assertRaisesRegex(seal.SealError, 'sorry'):
@@ -704,6 +900,11 @@ class SealReductionTest(fake_repo.TestCase):
         self.assertEqual(entry['derived']['assuming'], 'big_conjecture')
         self.assertEqual(seal.result_level(self.root, 'toy', self._CLAIM),
                          seal.AGENT)
+        self.assertEqual(entry['relies_on'],
+                         sorted(freeze.read_lock(self.root).attestations))
+        self.assertEqual(len(entry['relies_on']), 2)
+        self.assertIn('domains/toy/challenges/big_conjecture.json',
+                      entry['imports'])
 
 
 if __name__ == '__main__':

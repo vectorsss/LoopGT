@@ -71,9 +71,14 @@ class RunOptions:
             for example before the first ``freeze lock``. The snapshot
             comparison still runs.
         review_unit: For a review run, the unit under review
-            (``<domain>`` or ``<domain>:<claim>``). The run record then
-            holds the hashes of the unit's files as the reviewer found
-            them, which is what ``seal`` later compares against.
+            (``<domain>``, ``<domain>:<claim>`` or ``<domain>@<question>``).
+            The run record then holds the hashes of the files under review
+            and of what they import as the reviewer found them, and the
+            hash of the review file when the run ends, which is what
+            ``seal`` later compares against.
+        review_kind: For a review run, what it reviews: ``content``, the
+            unit itself, or ``calibration``, a challenge's calibration alone
+            (``seal.review_scope``).
         bot: Act on GitHub as the bot instead of as the owner. Opt-in.
     """
     task: str = ''
@@ -82,6 +87,7 @@ class RunOptions:
     extra_args: tuple[str, ...] = ()
     allow_unlocked: bool = False
     review_unit: str | None = None
+    review_kind: str = 'content'
     bot: bool = False
 
 
@@ -107,7 +113,9 @@ class RunRecord:
         exit_code: Exit code of the agent, or None while running.
         frozen_violations: Protected files the run changed. Empty if clean.
         reviewed_unit: The unit a review run looked at, or None.
-        reviewed_files: Hashes of that unit's files when the run started.
+        reviewed_files: Hashes of the files under review when the run
+            started: the unit's, and for a challenge the material of its
+            calibration that exists.
         identity: The bot's login in a bot run, or None when the agent
             used the owner's own credentials.
         identity_violations: In a bot run, the owner's credentials that
@@ -123,6 +131,14 @@ class RunRecord:
         token_usage: The agent's token counters for the run, or None.
         stopped_because: Why the launcher stopped the agent
             (``agent_guard``), or None.
+        review_kind: What a review run reviewed, ``content`` or
+            ``calibration``; None for another run.
+        reviewed_imports: Hashes of the files that the files under review
+            import, of other units, when the run started; None for another
+            run.
+        review_sha256: The hash of the review file that the review run was
+            to write, when it ended; None if there was none, or for another
+            run.
     """
     run_id: str
     status: str
@@ -149,6 +165,9 @@ class RunRecord:
     backend_version: str | None = None
     token_usage: Mapping[str, int] | None = None
     stopped_because: str | None = None
+    review_kind: str | None = None
+    reviewed_imports: Mapping[str, str] | None = None
+    review_sha256: str | None = None
 
     @property
     def ok(self) -> bool:

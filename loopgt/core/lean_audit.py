@@ -54,15 +54,17 @@ otherwise the target is a ``statement_mismatch``.
 
 A challenge (``challenges``) has no theorem of its own: a solution to it is
 a claim. Its calibration is audited here like a Setup's targets, with the
-unit ``<domain>@<question>``: each statement in the sealed module
+unit ``<domain>@<question>``: the targets that
+``challenges/<question>/calibration.json`` lists (or, until the migration
+of the seals, a legacy JSON file), each statement in the module
 ``Challenges/<Question>/Calibration``, each theorem in
 ``Challenges/<Question>/Calibration/Proof``, which the audit builds, and
 each checked for vacuity as a claim is. They are not the domain's targets
 (``domains``), so the Setup's calibration never sees them. The audit of a
 whole domain also builds the module of each challenge, which nothing else
 imports, and reports one that does not build as ``build_failed`` under the
-module's name, and a challenge whose JSON file cannot be read under the
-file's name.
+module's name, and a challenge whose JSON file or ``calibration.json``
+cannot be read under that file's name.
 
 This is weaker than leanprover/comparator, which also replays the proofs in
 the kernel, in a sandbox. Moving to Comparator is planned
@@ -511,13 +513,15 @@ def _audit_one(root: pathlib.Path, domain: domains.Domain,
 
 def _unreadable(domain: domains.Domain, broken: Sequence[str],
                 unit: str | None) -> list[TargetResult]:
-    """One ``BUILD_FAILED`` result per challenge whose JSON file cannot be
-    read, of the domain or of the unit, named by the file."""
+    """One ``BUILD_FAILED`` result per challenge whose JSON file or
+    ``calibration.json`` cannot be read, of the domain or of the unit, named
+    by the file."""
     if unit is not None:
         question = unit.partition('@')[2]
         broken = [
-            name for name in broken
-            if question and name == challenges.json_file(domain.name, question)
+            name for name in broken if question and name in (
+                challenges.json_file(domain.name, question),
+                challenges.calibration_json(domain.name, question))
         ]
     return [
         TargetResult(name, BUILD_FAILED, log=f'{name} cannot be read')
