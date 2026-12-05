@@ -13,7 +13,9 @@ pull request adds or changes. It finds:
     and what it rests on, ``sorryAx``, and ``axiom`` (``AGENTS.md``, rule
     5); and a command whose name starts with ``register_`` or ``declare_``;
 *   a command that starts with ``#``, such as ``#eval`` or ``#print``;
-*   an import whose first component is not one of ``IMPORT_ROOTS``;
+*   an import whose first component is not one of ``IMPORT_ROOTS``, read
+    with the reader of the seals (``loopgt.core.lean_imports``), which skips
+    comments as Lean does, so that none glued to ``import`` hides it;
 *   an option that ``OPTIONS`` or ``OPTION_PREFIXES`` does not allow, in
     ``set_option``;
 *   an attribute that ``ATTRIBUTES`` does not allow, in ``@[...]`` or
@@ -44,10 +46,11 @@ any rules:
     a linter of Mathlib that reads files while the file is elaborated;
 *   an import that ``loopgt.core.lean_imports`` does not read: in the
     header, a module named in another form than the plain one, ASCII
-    components between dots; anywhere else in the text, comments included,
-    a module of the library, or a name that is not plain and may be one.
-    The seals read imports with the same reader, and count such a file's
-    unit as a draft.
+    components between dots, or a comment that does not end or a tab,
+    where Lean stops; anywhere in the text, comments included, an
+    ``import`` that is not followed by a plain name, or that names a module
+    of the library outside the header. The seals read imports with the same
+    reader, and count such a file's unit as a draft.
 
 The text is read as it is, comments and strings included: Lean's comments
 nest and its strings have escapes, so removing them could hide code from
@@ -122,7 +125,6 @@ _FILE_READER = re.compile(r"(?<![\w'])(" + '|'.join(
     re.escape(word) for word in sorted(FILE_READERS, key=len, reverse=True)) +
                           rf')(?![{_NAME}])')
 _HASH_COMMAND = re.compile(r"(?<![\w'#])(#[A-Za-z_][\w!?]*)")
-_IMPORT = re.compile(r"(?<![\w'])import\s+(?:all\s+)?([^\s]+)")
 _OPTION = re.compile(r"(?<![\w'])set_option\s+([^\s]+)")
 _ATTRIBUTE_START = re.compile(r"@\[|(?<![\w'])attribute\s*\[")
 _ATTRIBUTE_NAME = re.compile(r'[\w.]+')
@@ -242,10 +244,12 @@ def findings(text: str) -> list[str]:
         found.append(f'line {_line(text, match.start())}: the command '
                      f'"{match[1]}"')
     roots = ', '.join(sorted(IMPORT_ROOTS))
-    for match in _IMPORT.finditer(text):
-        if match[1].split('.')[0] not in IMPORT_ROOTS:
-            found.append(f'line {_line(text, match.start())}: an import of '
-                         f'"{match[1]}", outside {roots}')
+    # Every import, read as the seals read it (``lean_imports``); one that
+    # is no plain name is a refusal already.
+    for item in lean_imports.scanned_imports(text):
+        if item.plain and item.name.split('.')[0] not in IMPORT_ROOTS:
+            found.append(f'line {_line(text, item.position)}: an import of '
+                         f'"{item.name}", outside {roots}')
     for match in _OPTION.finditer(text):
         name = match[1]
         if (name not in OPTIONS and not name.startswith(OPTION_PREFIXES) and

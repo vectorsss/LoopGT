@@ -75,11 +75,14 @@ class FindingsTest(unittest.TestCase):
 
     def test_imports_outside_the_libraries_are_found(self):
         for module in ('Lake', 'Lean.Elab.Command', 'Init.Prelude'):
-            with self.subTest(module=module):
-                found = lean_lint.findings(
-                    f'module\n\npublic import\n  {module}\n')
-                self.assertEqual(len(found), 1)
-                self.assertIn(f'an import of "{module}"', found[0])
+            for glue in ('\n  ', '/- -/', '/-/-/', '--\n', ' all '):
+                text = f'module\n\npublic import{glue}{module}\n'
+                with self.subTest(text=text):
+                    found = lean_lint.findings(text)
+                    self.assertEqual(found, [
+                        f'line 3: an import of "{module}", outside Aesop, '
+                        'Batteries, GameTheory, LoopGT, Mathlib'
+                    ])
 
     def test_options_outside_the_list_are_found(self):
         found = lean_lint.findings('set_option debug.skipKernelTC true in\n'
@@ -148,14 +151,20 @@ class RefusalsTest(unittest.TestCase):
             ('a name glued to a comment',
              'module\n\nimport LoopGT.Domains.Toy.Setup!\n'),
             ('a module of the library outside the header',
-             'module\n\nimport Mathlib\n\n/-! We import LoopGT.Hidden. -/\n'),
+             'module\n\nimport Mathlib\n\n/-! We import LoopGT.Hidden -/\n'),
+            ('a name that is not plain outside the header',
+             'module\n\nimport Mathlib\n\n/-! We import Mathlib. -/\n'),
             ('another library in another form',
              'module\n\nimport Mathlib.«Order»\n'),
+            ('a comment that does not end',
+             'module\n\nimport Mathlib\n/-/-\nimport LoopGT.Hidden\n'),
         ):
             with self.subTest(name=name):
                 found = lean_lint.refusals(text)
                 self.assertEqual(len(found), 1, found)
-                self.assertTrue(found[0].startswith('the file imports'), found)
+                self.assertTrue(
+                    found[0].startswith(('the file imports', 'the file has')),
+                    found)
                 self.assertEqual(lean_lint.findings(text)[:1], found)
 
     def test_plain_imports_pass(self):
@@ -163,6 +172,11 @@ class RefusalsTest(unittest.TestCase):
         self.assertEqual(
             lean_lint.refusals('module\n\nimport/- a -/LoopGT.Core\n'
                                'public import LoopGT.Domains.Toy.Setup\n'), [])
+        # Lean reads "/-/-/" as one whole comment, and so do the seals: the
+        # import behind it is read, not hidden.
+        self.assertEqual(
+            lean_lint.findings('module\n\n/-/-/ public import/-/-/ '
+                               'LoopGT.Lemmas.Bound\n'), [])
 
 
 class CheckTest(git_fixture.GitTestCase):

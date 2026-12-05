@@ -41,14 +41,19 @@ still a draft may be imported, and its bytes are recorded like any other.
 The imports of a file are read from its header as Lean reads it
 (``module_imports``, ``lean_imports``), and every module must be named in
 its plain form, ASCII components between dots, which names exactly one
-file. If an import of the header has another form, or an ``import`` of the
-library stands anywhere else in the text, the file is unreadable
+file. If an import of the header has another form, if Lean would stop in
+the header at a comment that does not end or at a tab, or if an ``import``
+anywhere in the text is followed by anything but a plain name, or by a
+module of the library outside the header, the file is unreadable
 (``ImportsUnreadable``): its unit counts as a draft and is not sealed.
 
 What a unit rests on is what its files import. A Lean file can also read
 other files while it is elaborated, with ``include_str`` or a command that
-runs code; no seal records those, and refusing them is the Lean lint's
-(``ci/gate/lean_lint.py``).
+runs code; no seal records those. The Lean lint refuses ``include_str`` and
+its kin in every pull request, and code that runs wherever agents wrote the
+file: under the strict rules, in every stage that a pipeline committed and
+in every calibration (``ci/gate/lean_lint.py``). The owner's own Lean files
+are the owner's to review.
 
 Review levels
 =============
@@ -131,8 +136,8 @@ class SealError(RuntimeError):
 
 
 class ImportsUnreadable(SealError):
-    """A Lean file's imports cannot be read as Lean reads them: it imports a
-    module of the library outside its header, or it is not UTF-8 text."""
+    """A Lean file's imports cannot be read as Lean reads them
+    (``lean_imports``), or it is not UTF-8 text."""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -346,9 +351,11 @@ def module_imports(path: pathlib.Path) -> list[str]:
 
     Raises:
         ImportsUnreadable: If an import of the header names its module in
-            another form than the plain one; if an ``import`` anywhere else
-            names a module of the library, or may name one in another form;
-            or if the file is not UTF-8 text.
+            another form than the plain one, or Lean would stop in the
+            header at a comment that does not end or at a tab; if an
+            ``import`` anywhere in the text is followed by anything but a
+            plain name, or names a module of the library outside the
+            header; or if the file is not UTF-8 text.
     """
     return _read_imports(path, str(path))
 

@@ -504,7 +504,9 @@ the strict rules it fails a file that holds:
     (`unsafe`, `extern`, `implemented_by`), `native_decide` and what it
     rests on, `sorryAx`, or `axiom` (`AGENTS.md`, rule 5);
 *   a command that starts with `#`, such as `#eval` or `#print`;
-*   an import outside Mathlib, LoopGT, GameTheory, Batteries and Aesop;
+*   an import outside Mathlib, LoopGT, GameTheory, Batteries and Aesop,
+    read as the seals read imports (below), so that no comment glued to
+    `import` hides one;
 *   an option of `set_option` other than `maxHeartbeats`, `maxRecDepth`,
     `synthInstance.maxHeartbeats`, `synthInstance.maxSize`, `autoImplicit`,
     `relaxedAutoImplicit`, `linter.*` and `pp.*`;
@@ -532,10 +534,14 @@ request without stages, what would make a file rest on other bytes:
 *   an import that the seals do not read (`loopgt/core/lean_imports.py`):
     in the header, a module named otherwise than in the plain form, ASCII
     components between dots followed by a space, a comment or the end, such
-    as one in `«»` or with a letter beyond ASCII; anywhere else in the
-    text, comments included, an `import` of a module of LoopGT, or of a
-    name that is not plain and may be one. The seals read imports with the
-    same reader, and count the unit of such a file as a draft.
+    as one in `«»` or with a letter beyond ASCII, or a comment that does
+    not end or a tab, where Lean stops; anywhere in the text, comments
+    included, an `import` followed by anything but a plain name, or by a
+    module of LoopGT outside the header. The reader skips whitespace and
+    comments exactly as Lean v4.36 does: the character after the `/-` that
+    opens a block comment is part of no `-/`, so `/-/-/` is one whole
+    comment. The seals read imports with the same reader, and count the
+    unit of such a file as a draft.
 
 Under the owner's rules the other findings are only reported, but for a
 challenge's calibration, `Challenges/<Question>/Calibration.lean` and the

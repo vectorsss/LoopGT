@@ -9,6 +9,27 @@ which nest, may stand between any two of them, a block comment between
 command, as is anything else, and ends the header: Lean reads no import
 after it.
 
+Whitespace and comments
+=======================
+
+This module skips them exactly as Lean v4.36 does, in its parser
+(``Lean.Parser.whitespace``) and in the reader of headers that Lake builds
+with (``Lean.ParseImports.whitespace``):
+
+*   whitespace is a space, a line break or a carriage return. Lean reads a
+    carriage return only before a line break, and Lake anywhere; a tab is
+    an error for both;
+*   a line comment runs from ``--`` to the end of its line;
+*   a block comment starts with ``/-`` and a third character, which is
+    never read as part of a ``-/`` or a ``/-``, and ends at the ``-/`` that
+    closes it, block comments inside it counted. So ``/-/-/`` is one whole
+    comment, and ``/--`` and ``/-!``, whose third character is ``-`` or
+    ``!``, open doc comments.
+
+Where Lean cannot go on, at a block comment that does not end or at a tab,
+this module does not guess what Lean reads: in the header, and after any
+``import``, such a file is ``Unreadable``.
+
 Names
 =====
 
@@ -24,21 +45,25 @@ anything but a plain name is ``Unreadable``, whatever module it names.
 ``header_imports`` reads the header that way. ``library_imports`` also
 finds every ``import`` keyword in the whole text, comments and strings
 included, as the Lean lint of the gate does (``ci/gate/lean_lint.py``),
-skips what follows it as the header does and reads the name there: a module
-of the library that the header does not import, or a name that is not plain
-and may be one of the library's, is a sign that this module and Lean
-disagree about the header, and the file is ``Unreadable`` rather than
-trusted. So is such a name in a comment: write a module of the library in a
-comment as its header imports it, or not after the word ``import``.
+skips what follows it as the header does and reads the name there. Anything
+but a plain name there, and a module of the library that the header does
+not import, is a sign that this module and Lean may disagree about the
+header, and the file is ``Unreadable`` rather than trusted. So in a comment
+too, ``import`` stands only before a plain name, and before a module of the
+library only as the header imports it.
 
 A Lean file can also read other files while it is elaborated, with
 ``include_str`` or a command that runs code. Those reads are no imports and
-this module does not see them: refusing them is the Lean lint's.
+this module does not see them. The Lean lint refuses ``include_str`` and
+its kin in every pull request, and code that runs in the Lean files that
+agents write: under the strict rules, in every stage that a pipeline
+commits and in every calibration (``ci/gate/lean_lint.py``).
 
 This module reads text only. ``units`` turns modules into files and units.
 """
 
 import re
+import typing
 
 # Lean's keywords of the header.
 MODULE = 'module'
@@ -47,18 +72,20 @@ IMPORT = 'import'
 ALL = 'all'
 MODIFIERS = frozenset({'public', 'private', 'meta'})
 _KEYWORDS = frozenset({MODULE, PRELUDE, IMPORT, ALL, *MODIFIERS})
-# Lean's whitespace (``Char.isWhitespace``).
-_WHITESPACE = frozenset(' \t\r\n')
+# What Lean or Lake skips as whitespace (module docstring), and what both
+# refuse there.
+_WHITESPACE = frozenset(' \n\r')
+_TAB = '\t'
 # A plain name (module docstring), as far as it is plain.
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_']*(?:\.[A-Za-z_][A-Za-z0-9_']*)*")
 # The keyword ``import`` anywhere in a text: no character of a plain name
 # before it, and none of a Lean name after it. Lean's names have more
 # characters, so this finds every import that Lean reads, and more.
 _IMPORT = re.compile(r"(?<![A-Za-z0-9_'])import(?![A-Za-z0-9_'!?])")
-# What opens a component in «».
-_ESCAPE = '«'
 # How much of a name that is not plain a message shows.
 _SHOWN = 60
+_PLAIN = ('a plain module name: ASCII letters, digits, "_" and "\'" between '
+          'dots, then a space, a comment or the end')
 
 
 class Unreadable(ValueError):
@@ -66,13 +93,30 @@ class Unreadable(ValueError):
     Lean does (module docstring)."""
 
 
-def _block_end(text: str, start: int) -> int | None:
-    """Returns where a block comment that opened before ``start`` ends.
+class Scanned(typing.NamedTuple):
+    """An ``import`` keyword of a text, and what follows it.
 
-    Block comments nest, as in Lean: every ``/-`` inside opens one more.
+    Attributes:
+        position: Where the keyword starts.
+        name: The plain name after it (module docstring), past whitespace,
+            comments and ``all``; or, if no plain name stands there, what
+            does, for a message.
+        plain: Whether a plain name stands there.
+    """
+    position: int
+    name: str
+    plain: bool
+
+
+def _block_end(text: str, start: int) -> int | None:
+    """Returns where a block comment ends, read from ``start`` on.
+
+    Block comments nest, as in Lean: every ``/-`` from ``start`` on opens
+    one more, and every ``-/`` closes one.
 
     Returns:
-        The position after its ``-/``, or None if it does not end.
+        The position after the ``-/`` that closes it, or None if it does
+        not end.
     """
     depth = 1
     position = start
@@ -91,12 +135,19 @@ def _block_end(text: str, start: int) -> int | None:
     return None
 
 
+def _opens_block(text: str, position: int) -> bool:
+    """Whether a block comment that is no doc comment opens at a position."""
+    return text.startswith('/-', position) and not text.startswith(
+        ('/--', '/-!'), position)
+
+
 def _skip(text: str, position: int) -> int:
-    """Skips the whitespace and comments that Lean skips between tokens.
+    """Skips the whitespace and comments that Lean skips between tokens
+    (module docstring).
 
     Returns:
-        Where the next token starts, or a doc comment, which is a command,
-        or a block comment that does not end; or the end of the text.
+        Where the next token starts, or a doc comment, which is a command;
+        or where Lean cannot go on (``_stuck``); or the end of the text.
     """
     while position < len(text):
         if text[position] in _WHITESPACE:
@@ -104,15 +155,25 @@ def _skip(text: str, position: int) -> int:
         elif text.startswith('--', position):
             end = text.find('\n', position)
             position = len(text) if end < 0 else end + 1
-        elif text.startswith('/-', position) and not text.startswith(
-            ('/--', '/-!'), position):
-            end = _block_end(text, position + 2)
+        elif _opens_block(text, position):
+            # Lean reads the character after "/-" as part of no "-/" or
+            # "/-": its comment starts after it.
+            end = _block_end(text, position + 3)
             if end is None:
                 return position
             position = end
         else:
             return position
     return position
+
+
+def _stuck(text: str, position: int) -> str:
+    """Says why Lean cannot go on where ``_skip`` stopped, or ''."""
+    if _opens_block(text, position):
+        return 'a comment that does not end'
+    if text.startswith(_TAB, position):
+        return 'a tab'
+    return ''
 
 
 def _ends(text: str, position: int) -> bool:
@@ -137,9 +198,13 @@ def _name(text: str, position: int) -> tuple[str, bool]:
 
 
 def _shown(text: str, position: int) -> str:
-    """The text of a name that is not plain, for a message."""
+    """What stands at a position, for a message: why Lean cannot go on
+    there, or the text up to the next whitespace."""
+    stuck = _stuck(text, position)
+    if stuck:
+        return stuck
     found = text[position:].split(maxsplit=1)
-    return found[0][:_SHOWN] if found else 'nothing'
+    return f'"{found[0][:_SHOWN]}"' if found else 'the end of the text'
 
 
 def _imported(text: str, position: int) -> tuple[int, str, bool]:
@@ -151,10 +216,27 @@ def _imported(text: str, position: int) -> tuple[int, str, bool]:
         Where the name starts, and ``_name`` there.
     """
     position = _skip(text, position)
-    name, _ = _name(text, position)
-    if name == ALL:
+    name, plain = _name(text, position)
+    if name == ALL and plain:
         position = _skip(text, position + len(ALL))
     return (position, *_name(text, position))
+
+
+def _next(text: str, position: int) -> tuple[int, str]:
+    """Skips to the next token of the header and reads it.
+
+    Returns:
+        Where it starts, and its plain part ('' if none).
+
+    Raises:
+        Unreadable: If Lean cannot go on there (``_stuck``).
+    """
+    position = _skip(text, position)
+    stuck = _stuck(text, position)
+    if stuck:
+        raise Unreadable(f'has {stuck} in its header, where Lean stops '
+                         'reading it')
+    return position, _name(text, position)[0]
 
 
 def header_imports(text: str) -> list[str]:
@@ -169,35 +251,30 @@ def header_imports(text: str) -> list[str]:
 
     Raises:
         Unreadable: If an import of the header names its module in another
-            form than the plain one, or names none.
+            form than the plain one, or names none; or if a comment that
+            does not end, or a tab, stands in the header.
     """
     found = []
-    position = _skip(text, 0)
-    token, _ = _name(text, position)
+    position, token = _next(text, 0)
     for keyword in (MODULE, PRELUDE):
         if token == keyword:
-            position = _skip(text, position + len(token))
-            token, _ = _name(text, position)
+            position, token = _next(text, position + len(token))
     while True:
         while token in MODIFIERS:
-            position = _skip(text, position + len(token))
-            token, _ = _name(text, position)
+            position, token = _next(text, position + len(token))
         if token != IMPORT:
             return found
         start, name, plain = _imported(text, position + len(IMPORT))
         if not plain or name in _KEYWORDS:
-            raise Unreadable(
-                f'imports {_shown(text, start)} in its header, which is not '
-                'a plain module name: ASCII letters, digits, "_" and "\'" '
-                'between dots, then a space, a comment or the end. Lean may '
-                'read another file than the name seems to say')
+            raise Unreadable(f'imports {_shown(text, start)} in its header, '
+                             f'which is not {_PLAIN}. Lean may read another '
+                             'file than the name seems to say')
         found.append(name)
-        position = _skip(text, start + len(name))
-        token, _ = _name(text, position)
+        position, token = _next(text, start + len(name))
 
 
-def scanned_imports(text: str) -> list[str]:
-    """Returns what every ``import`` keyword of a text is followed by.
+def scanned_imports(text: str) -> list[Scanned]:
+    """Returns every ``import`` keyword of a text, with what follows it.
 
     It finds the keyword anywhere, comments and strings included, and reads
     what follows it as ``header_imports`` does.
@@ -206,19 +283,19 @@ def scanned_imports(text: str) -> list[str]:
         text: The file's text.
 
     Returns:
-        For each keyword, in order, the name after it if that is plain;
-        otherwise the text there up to the next whitespace.
+        One ``Scanned`` per keyword, in order.
     """
     found = []
     for match in _IMPORT.finditer(text):
         start, name, plain = _imported(text, match.end())
-        found.append(name if plain else _shown(text, start))
+        found.append(
+            Scanned(match.start(), name if plain else _shown(text, start),
+                    plain))
     return found
 
 
 def _in_library(name: str, library: str) -> bool:
-    """Whether a plain name, or the plain start of a name, is a module of
-    the library, as far as Lean's reading of it can be told."""
+    """Whether a plain name is a module of the library."""
     return name.split('.')[0] == library
 
 
@@ -235,30 +312,27 @@ def library_imports(text: str, library: str) -> list[str]:
         The imported modules, in order (``header_imports``).
 
     Raises:
-        Unreadable: If an import of the header is not plain; or an
-            ``import`` anywhere else in the text, comments and strings
-            included, names a module of the library that the header does
-            not import, or is followed by a name that is not plain and may
-            be one of the library's: one in ``«»``, or one whose plain start
-            is in the library (module docstring).
+        Unreadable: If ``header_imports`` raises it; if an ``import``
+            anywhere in the text, comments and strings included, is
+            followed by anything but a plain name; or if one names a module
+            of the library that the header does not import (module
+            docstring).
     """
     found = header_imports(text)
-    hidden, unreadable = set(), []
-    for match in _IMPORT.finditer(text):
-        start, name, plain = _imported(text, match.end())
-        if plain:
-            if _in_library(name, library) and name not in found:
-                hidden.add(name)
-        elif (_in_library(name, library) if name else text.startswith(
-                _ESCAPE, start)):
-            unreadable.append(_shown(text, start))
+    scanned = scanned_imports(text)
+    unreadable = [item.name for item in scanned if not item.plain]
     if unreadable:
         raise Unreadable(
-            f'imports {", ".join(unreadable)}, which may name a module of '
-            f'{library} in another form than the plain one: ASCII letters, '
-            'digits, "_" and "\'" between dots, then a space, a comment or '
-            'the end')
+            f'has "{IMPORT}" before {", ".join(unreadable)}, which is not '
+            f'{_PLAIN}. Lean may read an import there that the seals do not '
+            f'see: write "{IMPORT}" only before a plain module name, in '
+            'comments too')
+    hidden = sorted({
+        item.name
+        for item in scanned
+        if _in_library(item.name, library) and item.name not in found
+    })
     if hidden:
-        raise Unreadable(f'imports {", ".join(sorted(hidden))} outside its '
-                         'header, where Lean reads no import')
+        raise Unreadable(f'imports {", ".join(hidden)} outside its header, '
+                         'where Lean reads no import')
     return found

@@ -85,14 +85,18 @@ class ImportsTest(unittest.TestCase):
         for text in (
                 f'module\n\n/-! Docs. -/\n\npublic import {_MODULE}.Setup\n',
                 f'module\ndef x := 1\nimport {_MODULE}.Setup\n',
-                f'module\n/- import {_MODULE}.Setup -/\n',
-                f'/- unclosed\nimport {_MODULE}.Setup\n'):
+                f'module\n/- import {_MODULE}.Setup -/\n'):
             with self.subTest(text=text):
                 with _file(text) as path:
                     with self.assertRaisesRegex(seal.ImportsUnreadable,
                                                 'outside its header'):
                         seal.module_imports(path)
-        with _file('module\n/-! It needs no import Mathlib. -/\n') as path:
+        # Where Lean stops reading the header, the reader stops trusting it.
+        with _file(f'/- unclosed\nimport {_MODULE}.Setup\n') as path:
+            with self.assertRaisesRegex(seal.ImportsUnreadable,
+                                        'comment that does not end'):
+                seal.module_imports(path)
+        with _file('module\n/-! It needs no import of Mathlib. -/\n') as path:
             self.assertEqual(seal.module_imports(path), [])
 
     def test_a_name_that_is_not_plain_is_unreadable(self):
@@ -129,18 +133,20 @@ class ImportsTest(unittest.TestCase):
                                                 'outside its header'):
                         seal.module_imports(path)
 
-    def test_a_name_of_the_library_that_is_not_plain_is_refused_anywhere(self):
+    def test_a_name_that_is_not_plain_is_refused_anywhere(self):
+        # Of the library or not: where the reader cannot read what follows
+        # "import", it cannot tell what Lean would read there.
         for name in ('LoopGT.Domains.«Toy.Setup»', '«LoopGT.Domains»',
-                     f'{_MODULE}.Setup℘'):
+                     f'{_MODULE}.Setup℘', 'Mathlib.℘,', 'Mathlib.'):
             with self.subTest(name=name):
                 with _file(f'module\n\nimport Mathlib\n\n/-! We import {name} '
                            'nowhere. -/\n') as path:
                     with self.assertRaisesRegex(seal.ImportsUnreadable,
-                                                'may name a module of LoopGT'):
+                                                'not a plain module name'):
                         seal.module_imports(path)
-        # Other names in comments are no concern.
-        with _file('module\n\nimport Mathlib\n\n/-! We import Mathlib.℘, '
-                   'whatever. -/\n') as path:
+        # A plain name that is no module of the library is no concern.
+        with _file('module\n\nimport Mathlib\n\n/-! We import Mathlib as '
+                   'it is. -/\n') as path:
             self.assertEqual(seal.module_imports(path), ['Mathlib'])
 
     def test_a_file_that_is_not_utf_8_is_unreadable(self):
@@ -543,6 +549,68 @@ class UnreadableImportTest(fake_repo.TestCase):
                 f'{_LEAN}/Statements.lean':
                     freeze.digest(self.root / _LEAN / 'Statements.lean')
             })
+
+
+class WholeCommentTest(fake_repo.TestCase):
+    """``/-/-/`` is one whole comment for Lean and Lake: the character after
+    ``/-`` is part of no ``-/``. An import behind it is read, and a module of
+    no unit behind it is refused as any other."""
+
+    # Before an import, between import and its module, and both.
+    _HEADERS = ('/-/-/ public import LoopGT.Lemmas.Bound',
+                'public import/-/-/ LoopGT.Lemmas.Bound',
+                '/-/-/ public import/-/-/ LoopGT.Lemmas.Bound')
+    _CHALLENGE = 'toy@worst_ratio'
+    _CLAIM = 'toy:better_bound'
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_domain(self.root)
+        seal.seal(self.root,
+                  'toy',
+                  fake_repo.review(self.root, 'toy').run_id,
+                  runner=fake_repo.lean_ok)
+        fake_repo.write_challenge(self.root)
+        fake_repo.write_claim(self.root)
+        # A module of no unit, such as a shared lemma.
+        lemma = self.root / 'lean/LoopGT/Lemmas/Bound.lean'
+        lemma.parent.mkdir(parents=True)
+        lemma.write_text('def bound : Nat := 2\n')
+
+    def test_in_a_statement(self):
+        statement = self.root / _LEAN / 'Claims/BetterBound.lean'
+        unit = seal.parse_unit(self._CLAIM)
+        for header in self._HEADERS:
+            with self.subTest(header=header):
+                statement.write_text(f'module\n\n{header}\n\n'
+                                     'def Stmt_claim : Prop := True\n')
+                self.assertEqual(seal.module_imports(statement),
+                                 ['LoopGT.Lemmas.Bound'])
+                with self.assertRaisesRegex(seal.SealError,
+                                            'belongs to no unit'):
+                    seal.imports(self.root, unit)
+                with self.assertRaisesRegex(run_record.RunRefusedError,
+                                            'belongs to no unit'):
+                    fake_repo.review(self.root, self._CLAIM)
+                self.assertEqual(
+                    seal.statement_levels(
+                        self.root, 'toy',
+                        'better_bound')['LoopGT.Lemmas.Bound'], seal.DRAFT)
+
+    def test_in_a_calibration(self):
+        statements = (self.root / _LEAN /
+                      'Challenges/WorstRatio/Calibration.lean')
+        text = statements.read_text()
+        unit = seal.parse_unit(self._CHALLENGE)
+        for header in self._HEADERS:
+            with self.subTest(header=header):
+                statements.write_text(f'module\n\n{header}\n\n{text}')
+                with self.assertRaisesRegex(seal.SealError,
+                                            'belongs to no unit'):
+                    seal.material_imports(self.root, unit)
+                with self.assertRaisesRegex(run_record.RunRefusedError,
+                                            'belongs to no unit'):
+                    fake_repo.review(self.root, self._CHALLENGE)
 
 
 class SiteTest(website_fixture.SiteTestCase):
