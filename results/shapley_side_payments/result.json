@@ -8,10 +8,12 @@
   "status": "candidate",
   "lean_theorem": "LoopGT.PollutionShapley.ShapleySidePayments.shapleySidePayments",
   "certificates": [],
-  "review_verdict": null,
-  "review_significance": null,
+  "review_verdict": "REVISE",
+  "review_significance": "SUBSTANTIVE",
   "human_signoff": null,
   "research_run": "20261205T023535Z-researcher-claude-code-351d",
-  "review_run": null,
-  "unverified_sources": []
+  "review_run": "20261205T031506Z-reviewer-claude-code-d97b",
+  "unverified_sources": [
+    "H. Benchekroun and F. Taherkhani, \"Adaptation and the Allocation of Pollution Reduction Costs\", Dynamic Games and Applications 4(1) (2014) 32-57, DOI 10.1007/s13235-013-0085-8."
+  ]
 }

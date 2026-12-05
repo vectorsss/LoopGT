@@ -34,3 +34,13 @@ These are the first statements about the Shapley allocation of this model outsid
 case. They are exact, hold in every subgame, and name the games in which no payment is needed.
 They do not settle whether the Shapley value lies in the core when a bound binds; that is the
 open challenge `convex_game_binding_emissions`.
+
+## Review record
+
+Written by `auto-research` from the review and the record of its run. The reasons are in [review.md](review.md).
+
+*   Round 1: `SIGNIFICANCE: SUBSTANTIVE`, `VERDICT: REVISE`.
+*   Review run: `20261205T031506Z-reviewer-claude-code-d97b` (backend `claude-code`, model `claude-opus-5-5`).
+*   Refutation run: `20261205T030516Z-explorer-claude-code-9c29` (backend `claude-code`, model `claude-opus-5-5`): `HYPOTHESES: satisfied`, `REFUTATION: none`, in [review_refutation.md](review_refutation.md).
+*   Unverified sources:
+    *   H. Benchekroun and F. Taherkhani, "Adaptation and the Allocation of Pollution Reduction Costs", Dynamic Games and Applications 4(1) (2014) 32-57, DOI 10.1007/s13235-013-0085-8.

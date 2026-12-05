@@ -1,0 +1,12 @@
+I found no counterexample to `shapley_side_payments`. A game that satisfies every hypothesis exists, and every exact check agreed with all five parts of the claim. That means none was found, not that the claim is proved.
+
+1. **Parts 1–4 match exactly.** I computed the Shapley value straight from the model's definitions, not from the claim's formulas, and compared it with the claimed side payments. This covered every grid game with up to 4 players (15,424 games, including kinks, zero bounds and ties) and 1,500 random games with up to 7 players and random parameters. There were 0 mismatches in parts 1–4: the side-payment formula and its zero sum, the IDP formula, who pays whom, and when no payment is needed.
+2. **Part 5 (the sign of the IDP) holds at the boundary the claim states.** An exact piecewise minimisation gives a worst-case IDP of exactly 0 for up to 4 players, so it is never negative. For 5 players the minimum is exactly −2/15 at the claim's own example, and it is negative for every size from 6 to 12. The claim's examples for 5 to 11 players all give the stated negative values when computed from the model. The 2-player example gives τ = (3/4, −3/4) as stated.
+3. **What the numbers cannot cover, and what I decided.** Irrational parameters, optimal plans that differ from the constant optimum only on a negligible set of times, and the IDP at times after 0 are covered by an argument, not by tests. The argument rests on the costs not depending on the start time, on optimal plans being unique up to such sets, and on the cooperative pollution stock never going negative. The domain has no certificate checker, so I wrote no certificate. Ending with `HYPOTHESES: satisfied` and `REFUTATION: none` was my call.
+
+The only change in the work tree is the report. The deleted claim files in `git status` were already gone when the run started.
+
+Files are in `runs/20261205T030516Z-explorer-claude-code-9c29/scripts/`:
+- `results/shapley_side_payments/review_refutation.md`
+- `refute.py`
+- `part5.py`

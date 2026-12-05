@@ -59,6 +59,24 @@
         "Najid Ahmad"
       ],
       "uses": []
+    },
+    {
+      "authors": [
+        "H. Benchekroun",
+        "F. Taherkhani"
+      ],
+      "title": "Adaptation and the Allocation of Pollution Reduction Costs",
+      "venue": "Dynamic Games and Applications 4(1), pages 32-57",
+      "year": 2014,
+      "doi": "10.1007/s13235-013-0085-8",
+      "arxiv": null,
+      "links": [
+        "https://econpapers.repec.org/RePEc:spr:dyngam:v:4:y:2014:i:1:p:32-57",
+        "http://www.cireqmontreal.com/wp-content/uploads/cahiers/03-2013-cah.pdf"
+      ],
+      "read": "abstract",
+      "note": "Journal version: abstract only (EconPapers). The working paper, CIREQ Cahier 03-2013 (second link), was read in full by the Reviewer: the model of [PZ03] with damages pi_i S, interior emissions assumed ((11)), sensitivity of the Shapley value and its IDP to pi_i; no binding bound, no comparison with own cooperative cost, no sign of the IDP. The journal version might differ.",
+      "uses": []
     }
   ]
 }

@@ -1,0 +1,21 @@
+Verdict **REVISE**, graded **SUBSTANTIVE**. The math holds up: the theorem is proved and I found no counterexample. The REVISE is only for three wording fixes in the text and source records. I wrote `results/shapley_side_payments/review_literature.md` and `results/shapley_side_payments/review.md` and changed nothing else.
+
+**Soundness**
+- `python -m loopgt audit pollution_shapley` reports `shapleySidePayments` as `proved`, using only the standard axioms. There are no certificates, so there was nothing to run `verify` on.
+- The statement is faithful to the sealed Setup and is built from Core predicates. Each `Holds` has its `Witness` beside it.
+- The Explorer's refutation attempt found nothing. I recomputed all of its instances in my own exact script built from the Setup's definitions, not from the claim's formula. They all match: `τ = (3/4, -3/4)` for `n = 2`, `β_0(0) = -2/15` for `n = 5`, and the whole table for `n = 6..11`.
+- 3000 random games failed none of parts 1–4, and none with `n ≤ 4` had a negative IDP.
+- I read the human-supplied copy of [PZ03] and the open copy of Luqman et al. Both source records are correct, as are the claim's quotes and equation (15).
+
+**Required changes (all wording)**
+1. The text says `D_n` is 0 on `[0,1]` and constant on `[n,∞)` for every `n`. That is false for `n = 1` (`D_1(x) = -x²/2`, then `-x/2`), and every lemma about it in `Index.lean` assumes `n ≥ 2`. This appears in `claim.md`, `summary.md`, `result.json` and the Lean docstring. The theorem itself is unaffected, since `τ = 0` when `n = 1`.
+2. `summary.md` says these are "the first statements about the Shapley allocation outside the interior case". The already-sealed claim `minimax_shapley_shift` covers that case too, so the sentence must be dropped or narrowed.
+3. `evidence.md` cites Wu, Tur and Ye (arXiv:2504.12059), but `sources.json` has no record for it.
+
+**Why SUBSTANTIVE**
+- My search found no paper that treats this model when an emission bound binds. The follow-ups I read either assume interior emissions or use a different model.
+- The claim gives the full closed form of the transfers, exactly which games need none, which way the payments run, and the exact threshold of five players for a negative IDP. Together these answer the question [PZ03]'s introduction raises: how to design transfer mechanisms.
+- The result is not confined to a corner case. For six or more players, I found negative IDPs even when every player emits at the Nash equilibrium. For example, with six players, `β_0(0) = -215/432` at `x = (3, 7/6, …, 7/6)`.
+- I put my confidence in the grade at medium. I could only read the working-paper version of Benchekroun & Taherkhani (2014), so I listed the journal version under Unverified sources, with a source record.
+
+Many of the follow-up papers were unreadable by automated fetch, either blocked by bot protection or returned as raw PDF data. I extracted text locally from those PDFs where I could.

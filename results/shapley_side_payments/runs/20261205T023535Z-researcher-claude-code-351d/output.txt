@@ -1,0 +1,21 @@
+I've developed and committed a new claim, `shapley_side_payments`, on the `pollution_shapley` domain (commit `51313ab`, work tree clean). Per the task, I started no Reviewer and wrote no review file; `auto-research` runs the review next.
+
+**What the claim says.** It covers every valid game of the Petrosjan–Zaccour (2003) model, including those where an emission bound binds, at the constant feedback Nash equilibrium. Let a = π/(γ(ρ+δ)) and ē_i be player i's maximal emission.
+1. In every subgame, a player's Shapley value equals their own cost under cooperation plus a constant side payment τ_i. The payments sum to zero, and τ_i has a closed form through an explicit function D_n. Along the cooperative path, the IDP (the time-consistent payment schedule from the source paper) is the player's own instantaneous cost plus the constant flow ρτ_i.
+2. Payments always flow from players with smaller ē_i to players with larger ē_i, strictly so under a stated condition.
+3. No side payment is needed exactly when every ē_i ≤ a, or every ē_i ≥ n·a (no bound binds), or all ē_i are equal.
+4. With at most 4 players the IDP is never negative. For every n ≥ 5 some valid game has a player whose IDP is negative at t = 0; for n = 5 the example value is −2/15.
+
+**Trust level:** L1. The audit (`python -m loopgt audit pollution_shapley`) reports `shapleySidePayments` as proved, using only the standard axioms `propext`, `Classical.choice` and `Quot.sound`, with no `sorry`. The build has no warnings, the Lean lint is clean, and `freeze check` passes. Three Prover subagents wrote the Lean proof.
+
+**Review level:** draft. The claim is neither sealed nor frozen, and has no review verdict or grade yet. The Setup is at level `agent`.
+
+**Novelty.** Under the interior condition, the source paper's IDP formula (15) already equals each player's own cost, so the "no bound binds" case of part 3 is a short corollary of it; the paper never points this out. I found no source on the binding case. The one follow-up I read, Luqman et al. (2018), only restates the interior formulas. `unverified_sources` is empty.
+
+**Checks before the proof:** the transfer formula matched brute-force Shapley values exactly on 1,500 random games. A separate check from first principles, with random parameters, matched on 600 more games.
+
+**Candidates set aside**, recorded in `notes/candidates_shapley_side_payments.md`:
+- **Convexity of the von Neumann–Morgenstern game:** it would be a partial answer to a sealed challenge, which is a Solver's job.
+- **Stable coalition size:** the known result of Barrett (1994).
+
+I expect the grade to be INCREMENTAL, like the domain's two earlier claims. If it is approved and merged, the operator seals it with `python -m loopgt seal-claim shapley_side_payments`.
