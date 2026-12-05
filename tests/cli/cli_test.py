@@ -1,6 +1,7 @@
 """Tests for loopgt.cli: how flags and environment combine."""
 
 import contextlib
+import functools
 import io
 import json
 import os
@@ -8,6 +9,9 @@ import unittest
 from unittest import mock
 
 from loopgt import cli
+from loopgt.core import attestations
+from loopgt.core import freeze
+from loopgt.core import seal
 from loopgt.pipelines import blind_review
 from loopgt.pipelines import challenge
 from loopgt.pipelines import interruption
@@ -17,6 +21,7 @@ from loopgt.pipelines import research_outcome
 from loopgt.pipelines import seal_solutions
 from loopgt.pipelines import revision
 from loopgt.pipelines import survey
+from loopgt.records import scaffold
 from tests import fake_repo
 
 # Variables of an enclosing run that would change what ``run`` does.
@@ -288,6 +293,224 @@ class ChallengeCommandsTest(fake_repo.TestCase):
                                        kind='conjecture',
                                        permission=None,
                                        deliver='pr'))
+
+
+class SealCommandsTest(fake_repo.TestCase):
+    """The owner's commands on seals and records, and what ``levels`` and
+    ``status`` say of a stale seal."""
+
+    _UNIT = 'toy@worst_ratio'
+    _LEAN = 'lean/LoopGT/Domains/Toy'
+    _SOLUTION = 'worst_ratio_lower_17_over_12'
+    _THEOREM = 'LoopGT.Toy.WorstRatioLower17Over12.solution'
+
+    def _main(self, *argv: str) -> tuple[int, str]:
+        """Runs a command, with a fake Lean for what builds and audits."""
+        output = io.StringIO()
+        lean = {'runner': fake_repo.lean_from_proved_file}
+        with mock.patch.dict(os.environ, {'LOOPGT_ROOT': str(self.root)}), \
+                mock.patch.object(seal, 'seal', functools.partial(
+                    seal.seal, **lean)), \
+                mock.patch.object(seal, 'attest', functools.partial(
+                    seal.attest, **lean)), \
+                contextlib.redirect_stdout(output):
+            code = cli.main(list(argv))
+        return code, output.getvalue()
+
+    def _lines(self, *argv: str) -> list[str]:
+        code, output = self._main(*argv)
+        self.assertEqual(code, 0, output)
+        return output.splitlines()
+
+    def _status(self, result_id: str, status: str) -> None:
+        path = self.root / 'results' / result_id / 'result.json'
+        record = json.loads(path.read_text())
+        record['status'] = status
+        path.write_text(json.dumps(record))
+
+    def _sealed_solution(self) -> str:
+        """Seals a solution of a sealed, calibrated challenge; returns the
+        key of the calibration it relies on."""
+        fake_repo.write_solvable(self.root)
+        scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
+        (self.root / fake_repo.PROVED_FILE).write_text(f'{self._THEOREM}\n')
+        entry = seal.seal_derived(self.root,
+                                  f'toy:{self._SOLUTION}',
+                                  runner=fake_repo.lean_from_proved_file)
+        self._status(self._SOLUTION, 'verified')
+        [key] = entry['relies_on']
+        return key
+
+    def _claims_on_a_challenge(self) -> None:
+        """A sealed Setup, a challenge sealed with the build skipped, and a
+        sealed claim that imports it."""
+        fake_repo.write_domain(self.root)
+        seal.seal(self.root,
+                  'toy',
+                  fake_repo.review(self.root, 'toy').run_id,
+                  runner=fake_repo.lean_ok)
+        fake_repo.write_question(self.root)
+        fake_repo.write_challenge(
+            self.root, record=fake_repo.challenge_record(calibrated=False))
+        seal.seal(self.root,
+                  self._UNIT,
+                  fake_repo.review(self.root, self._UNIT).run_id,
+                  skip_build=True)
+        fake_repo.write_claim(self.root)
+        (self.root / f'{self._LEAN}/Claims/BetterBound.lean').write_text(
+            'module\n\npublic import LoopGT.Domains.Toy.Challenges.WorstRatio'
+            '\n\ndef Stmt_claim : Prop := True\n')
+        seal.seal(self.root,
+                  'toy:better_bound',
+                  fake_repo.review(self.root, 'toy:better_bound').run_id,
+                  runner=fake_repo.lean_ok)
+        (self.root / 'results' / 'better_bound' / 'result.json').write_text(
+            fake_repo.result_record('APPROVE',
+                                    grade='INCREMENTAL',
+                                    status='verified'))
+
+    def test_seal_says_whether_it_recorded_a_calibration(self):
+        fake_repo.write_domain(self.root)
+        seal.seal(self.root,
+                  'toy',
+                  fake_repo.review(self.root, 'toy').run_id,
+                  runner=fake_repo.lean_ok)
+        fake_repo.write_question(self.root)
+        fake_repo.write_challenge(self.root)
+        run = fake_repo.review(self.root, self._UNIT).run_id
+        lines = self._lines('seal', self._UNIT, '--review-run', run)
+        [key] = freeze.read_lock(self.root).attestations
+        self.assertEqual(lines[-1], f'recorded its calibration as {key}')
+        # A record of origin seal counts for the seal that made it alone.
+        seal.unseal(self.root, self._UNIT)
+        run = fake_repo.review(self.root, self._UNIT).run_id
+        lines = self._lines('seal', self._UNIT, '--review-run', run,
+                            '--skip-build')
+        self.assertTrue(lines[-1].startswith('it is not calibrated: '))
+
+    def test_attest_records_a_calibration_beside_the_seal(self):
+        self._claims_on_a_challenge()
+        units = freeze.read_seals(self.root)
+        fake_repo.calibrate(self.root, kind='bound')
+        run = fake_repo.review(self.root, self._UNIT,
+                               review_kind='calibration').run_id
+        with self.assertRaises(SystemExit):
+            self._main('attest', self._UNIT, '--review-run', run)
+        lines = self._lines('attest', self._UNIT, '--review', run)
+        [key] = freeze.read_lock(self.root).attestations
+        self.assertTrue(key.startswith(f'{self._UNIT}/calibration/'))
+        self.assertIn(
+            f'recorded the calibration of {self._UNIT} as {key}. Its seal did '
+            'not change, so what imports it keeps its level.', lines)
+        self.assertEqual(freeze.read_seals(self.root), units)
+        code, output = self._main('attest', self._UNIT, '--review', run)
+        self.assertEqual(code, 2)
+        self.assertIn('error: toy@worst_ratio has a calibration in force',
+                      output)
+        # Sealed again on the same content, it keeps its calibration.
+        seal.unseal(self.root, self._UNIT)
+        run = fake_repo.review(self.root, self._UNIT).run_id
+        lines = self._lines('seal', self._UNIT, '--review-run', run,
+                            '--skip-build')
+        self.assertEqual(lines[-1],
+                         'its calibration recorded before counts for it')
+
+    def test_unseal_names_the_seals_it_leaves_stale(self):
+        self._claims_on_a_challenge()
+        self.assertIn('toy:better_bound\tagent', self._lines('levels'))
+        lines = self._lines('unseal', self._UNIT)
+        self.assertIn(
+            'Stale now: these seals import its files, until it is sealed '
+            'again with the same files:', lines)
+        self.assertIn('  toy:better_bound (its result: verified)', lines)
+        self.assertTrue(
+            any('its result the status candidate' in line for line in lines))
+        levels = self._lines('levels')
+        self.assertIn(f'{self._UNIT}\tdraft', levels)
+        self.assertIn(
+            'toy:better_bound\tdraft\t(stale: toy:better_bound: '
+            f'{self._UNIT}, which it imports, is not sealed or frozen)', levels)
+        _, output = self._main('status')
+        self.assertIn(
+            '  better_bound (verified): toy:better_bound: '
+            f'{self._UNIT}, which it imports, is not sealed or frozen', output)
+        # Sealed again with the same files, the claim is fresh again.
+        seal.seal(self.root,
+                  self._UNIT,
+                  fake_repo.review(self.root, self._UNIT).run_id,
+                  skip_build=True)
+        self.assertIn('toy:better_bound\tagent', self._lines('levels'))
+        _, output = self._main('status')
+        self.assertNotIn('Stale', output)
+
+    def test_unseal_without_dependents_names_none(self):
+        self._claims_on_a_challenge()
+        lines = self._lines('unseal', 'toy:better_bound')
+        self.assertFalse(any(line.startswith('Stale') for line in lines))
+
+    def test_revoke_names_the_solutions_it_leaves_stale(self):
+        key = self._sealed_solution()
+        solution = f'toy:{self._SOLUTION}'
+        self.assertIn(f'{solution}\tagent', self._lines('levels'))
+        with fake_repo.at('2027-01-01T00:00:00+00:00'):
+            lines = self._lines('revoke', key, '--reason',
+                                'Its distinguishing target is wrong.')
+        revoke = f'{self._UNIT}/revoke/20270101T000000Z'
+        self.assertEqual(lines[0],
+                         f'recorded {revoke}: {key} no longer counts.')
+        self.assertTrue(lines[1].startswith(
+            f'{self._UNIT} is not calibrated now (no calibration of '))
+        self.assertIn(f'Stale now: these seals relied on {key}:', lines)
+        self.assertIn(f'  {solution} (its result: verified)', lines)
+        self.assertEqual(
+            freeze.read_lock(self.root).attestations[revoke]['reason'],
+            'Its distinguishing target is wrong.')
+        self.assertIn(
+            f'{solution}\tdraft\t(stale: {solution}: {key}, which it relies '
+            'on, is no longer effective)', self._lines('levels'))
+        code, output = self._main('revoke', key, '--reason', 'Again.')
+        self.assertEqual(code, 2)
+        self.assertIn(f'error: {key} is revoked already', output)
+        with self.assertRaises(SystemExit):
+            self._main('revoke', key)
+
+    def test_migrate_seals_checks_then_migrates_once(self):
+        fake_repo.write_domain(self.root)
+        fake_repo.legacy_seal(self.root, 'toy')
+        fake_repo.write_question(self.root)
+        fake_repo.write_challenge(self.root, legacy=True)
+        (self.root / f'{self._LEAN}/Challenges/WorstRatio.lean').write_text(
+            'module\n\npublic import LoopGT.Domains.Toy.Setup\n\n'
+            'def lower (c : Rat) : Prop := True\n')
+        fake_repo.legacy_seal(self.root, self._UNIT)
+        before = (self.root / 'sealed.lock').read_text()
+        lines = self._lines('migrate-seals', '--check')
+        self.assertEqual(lines[:2],
+                         ['Checked: nothing changed.', 'It would change:'])
+        self.assertIn(
+            f'  {self._UNIT}\t{self._LEAN}/Setup.lean\tunverifiable\tits '
+            'review run names no commit', lines)
+        self.assertEqual((self.root / 'sealed.lock').read_text(), before)
+        lines = self._lines('migrate-seals')
+        self.assertEqual(lines[0], 'Changed:')
+        self.assertTrue(lines[-1].startswith('Next: `python -m loopgt status '
+                                             '--write`'))
+        found = freeze.read_lock(self.root)
+        self.assertEqual(found.schema, 2)
+        [record] = found.attestations.values()
+        self.assertEqual(record['origin'], attestations.MIGRATE)
+        self.assertEqual(
+            self._lines('migrate-seals'),
+            ['Nothing to migrate: every seal records its imports.'])
+
+    def test_migrate_seals_refuses_on_changed_files(self):
+        fake_repo.write_domain(self.root)
+        fake_repo.legacy_seal(self.root, 'toy')
+        (self.root / f'{self._LEAN}/Setup.lean').write_text('changed\n')
+        code, output = self._main('migrate-seals', '--accept', 'toy')
+        self.assertEqual(code, 1)
+        self.assertTrue(output.startswith('REFUSED: nothing changed.\n'))
+        self.assertIn('MODIFIED (sealed)', output)
 
 
 class SolutionCommandsTest(fake_repo.TestCase):

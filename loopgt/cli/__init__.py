@@ -16,11 +16,21 @@ Commands:
                             Add --checkers for certificate checkers.
     new-claim <domain> <claim>  Create a draft claim with its own proof
                             module (docs/domain_packs.md).
+    new-challenge <domain> <question>  Create a draft challenge of an open
+                            question, with an empty calibration.
+    new-solution <question> ...  Create a solution of a sealed challenge.
     backends                List the agent backends and the active settings.
     run --role <role> ...   Start a role with a coding agent (docs/agents.md).
-    levels                  Show the review level of every Setup and claim.
+    levels                  Show the review level of every unit, and why a
+                            seal is stale.
     seal <unit> ...         Seal a unit after an agent review (no human).
-    unseal <unit>           HUMAN ONLY. Remove a seal.
+    unseal <unit>           HUMAN ONLY. Remove a seal; names the seals it
+                            leaves stale.
+    attest <d>@<q> --review <run>  HUMAN ONLY. Record the calibration of a
+                            sealed challenge, beside its seal.
+    revoke <key> --reason <text>   HUMAN ONLY. Withdraw a record of evidence.
+    migrate-seals [--check] [--accept <unit>]  HUMAN ONLY. Move the seals to
+                            schema 2, once. Transitional.
     auto-setup <domain> ... Model, review and seal a Setup unattended.
     auto-research <domain>  Unattended rounds of the research loop, or with
                             --survey, a survey of the open questions.

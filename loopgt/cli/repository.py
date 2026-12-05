@@ -1,6 +1,12 @@
 """The commands on the repository itself: the domain packs, the frozen
-files, the audits and checks, the ledger, the site, the scaffolds and
-the review levels.
+files, the audits and checks, the ledger, the site, the scaffolds, the
+review levels, and the seals and their records.
+
+``seal``, ``unseal``, ``attest``, ``revoke`` and ``migrate-seals`` change
+``sealed.lock``. The owner runs them, or a pipeline in its own process,
+never an agent (``AGENTS.md``, rule 1). A command that leaves a seal resting
+on changed content names the seals that are stale and what to do in the
+same change (``docs/review_modes.md``, "Stale seals").
 """
 
 import argparse
@@ -10,11 +16,13 @@ import pathlib
 import sys
 
 from loopgt.cli import common
+from loopgt.core import attestations
 from loopgt.core import certificates
 from loopgt.core import challenges
 from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import lean_audit
+from loopgt.core import migration
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.records import ledger
@@ -108,6 +116,17 @@ def _cmd_status(args: argparse.Namespace, root: pathlib.Path) -> int:
     problems.extend(unit_runs.record_problems(root))
     problems.extend(paper_runs.tree_problems(root))
     print(ledger.render_table(root, results))
+    stale = [
+        (result, reason)
+        for result in results
+        for reason in seal.result_stale(root, result.domain, result.result_id)
+    ]
+    if stale:
+        print('Stale: what these results rest on is no longer what their '
+              'seals recorded, so their specification counts as a draft '
+              '(docs/review_modes.md, "Stale seals"):')
+        for result, reason in stale:
+            print(f'  {result.result_id} ({result.status}): {reason}')
     if args.write:
         ledger.write_index(root, results)
         print(f'wrote {ledger.INDEX_PATH}')
@@ -154,8 +173,9 @@ def _cmd_new_challenge(args: argparse.Namespace, root: pathlib.Path) -> int:
                                        args.kind, args.type):
         print(f'wrote {path.relative_to(root)}')
     print('Draft created. Next: cite each baseline with a link in the JSON '
-          'file, and state the challenge in the Lean file from the Setup '
-          '(docs/domain_packs.md, "Challenges").')
+          'file, state the challenge in the Lean file from the Setup, list '
+          'the targets of its calibration in calibration.json and state them '
+          'in Calibration.lean (docs/domain_packs.md, "Challenges").')
     return 0
 
 
@@ -173,14 +193,23 @@ def _cmd_new_solution(args: argparse.Namespace, root: pathlib.Path) -> int:
     return 0
 
 
+def _stale_note(reasons: list[str]) -> str:
+    """Returns the note of a line of ``levels`` that says why it is stale."""
+    return f'\t(stale: {"; ".join(reasons)})' if reasons else ''
+
+
 def _claim_level(root: pathlib.Path, domain: str, claim: str) -> str:
     """Returns the line of ``levels`` for a claim: its result's level.
 
     That is the level the ledger and the site show (``seal.result_level``).
-    If it is below the claim's own level, the line names what lowers it.
+    If a unit it counts is stale, the line says why; otherwise, if the level
+    is below the claim's own level, it names what lowers it.
     """
     found = seal.statement_levels(root, domain, claim)
     lowest = min(found.values(), key=seal.LEVELS.index)
+    reasons = seal.result_stale(root, domain, claim)
+    if reasons:
+        return lowest + _stale_note(reasons)
     own = found[f'{domain}:{claim}']
     if lowest == own:
         return lowest
@@ -188,16 +217,22 @@ def _claim_level(root: pathlib.Path, domain: str, claim: str) -> str:
     return f'{lowest}\t(the claim itself: {own}; {lowest}: {", ".join(below)})'
 
 
+def _unit_level(root: pathlib.Path, unit: str) -> str:
+    """Returns the line of ``levels`` for a Setup or a challenge: its level,
+    and why it is stale if it is."""
+    return seal.level(root, unit) + _stale_note(seal.stale(root, unit))
+
+
 def _cmd_levels(args: argparse.Namespace, root: pathlib.Path) -> int:
     del args  # Unused.
     for name in domains.list_names(root):
-        print(f'{name}\t{seal.level(root, name)}')
+        print(f'{name}\t{_unit_level(root, name)}')
         pack_dir = root / paths.DOMAINS_DIR / name
         for claim in domains.claim_ids(pack_dir):
             print(f'{name}:{claim}\t{_claim_level(root, name, claim)}')
         for question in challenges.ids(pack_dir):
             unit = f'{name}@{question}'
-            print(f'{unit}\t{seal.level(root, unit)}')
+            print(f'{unit}\t{_unit_level(root, unit)}')
     return 0
 
 
@@ -209,12 +244,118 @@ def _cmd_seal(args: argparse.Namespace, root: pathlib.Path) -> int:
     print(json.dumps(entry, indent=2))
     print(f'sealed {args.unit} at review level "{seal.AGENT}": no human has '
           'compared it with its source')
+    if entry['kind'] == seal.CHALLENGE:
+        key = attestations.key(args.unit, attestations.CALIBRATION,
+                               entry['sealed_at'])
+        record = freeze.read_lock(root).attestations.get(key) or {}
+        reason = seal.uncalibrated(root, args.unit)
+        if (record.get('origin') == attestations.SEAL and
+                record.get('review') == entry['review']):
+            print(f'recorded its calibration as {key}')
+        elif reason:
+            print(f'it is not calibrated: {reason}')
+        else:
+            print('its calibration recorded before counts for it')
     return 0
 
 
+def _result_status(root: pathlib.Path, unit: str) -> str:
+    """Returns the status of the result of a claim, for a line that names
+    the claim; '' for another unit or a claim without a result."""
+    if attestations.unit_kind(unit) != seal.CLAIM:
+        return ''
+    record = (root / paths.RESULTS_DIR / unit.partition(':')[2] /
+              ledger.RECORD_NAME)
+    try:
+        status = json.loads(record.read_text(encoding='utf-8')).get('status')
+    except (OSError, ValueError, AttributeError):
+        return ''
+    return f' (its result: {status})' if isinstance(status, str) else ''
+
+
+def _print_stale(root: pathlib.Path, names: list[str], why: str) -> None:
+    """Prints the seals that a change left stale, and what to do in the same
+    change (``docs/review_modes.md``, "Stale seals")."""
+    if not names:
+        return
+    print(f'Stale now: {why}:')
+    for name in names:
+        print(f'  {name}{_result_status(root, name)}')
+    print('In the change that leaves them stale, so that its tree passes '
+          '`python -m loopgt status`, give each of them one of:\n'
+          '  its result the status candidate, then `python -m loopgt status '
+          '--write`;\n'
+          '  a new seal on what it rests on now: `python -m loopgt unseal '
+          '<unit>`, then a new review and `seal`, `seal-claim` or, for a '
+          'solution, `seal-solutions`.')
+
+
 def _cmd_unseal(args: argparse.Namespace, root: pathlib.Path) -> int:
-    seal.unseal(root, args.unit)
-    print(f'unsealed {args.unit}. Audit again every proof that relied on it.')
+    dependents = seal.unseal(root, args.unit)
+    print(f'unsealed {args.unit}. Audit again every proof that relied on it. '
+          'Its records of evidence stay; one about content that changes '
+          'stops counting.')
+    _print_stale(
+        root, dependents, 'these seals import its files, until it is sealed '
+        'again with the same files')
+    return 0
+
+
+def _cmd_attest(args: argparse.Namespace, root: pathlib.Path) -> int:
+    key, record = seal.attest(root, args.unit, args.review_run)
+    print(json.dumps({key: record}, indent=2))
+    print(f'recorded the calibration of {args.unit} as {key}. Its seal did '
+          'not change, so what imports it keeps its level.')
+    return 0
+
+
+def _cmd_revoke(args: argparse.Namespace, root: pathlib.Path) -> int:
+    key = seal.revoke(root, args.key, args.reason)
+    found = freeze.read_lock(root)
+    unit = str(found.attestations[key]['unit'])
+    print(f'recorded {key}: {args.key} no longer counts.')
+    reason = (seal.uncalibrated(root, unit)
+              if attestations.unit_kind(unit) == seal.CHALLENGE else None)
+    if reason:
+        print(f'{unit} is not calibrated now ({reason}): no solution of it '
+              'is sealed until a new calibration of it is recorded '
+              '(`python -m loopgt auto-challenge` attests one).')
+    _print_stale(root, [
+        name for name, entry in sorted(found.units.items())
+        if isinstance(entry.get('relies_on'), list) and
+        args.key in entry['relies_on']
+    ], f'these seals relied on {args.key}')
+    return 0
+
+
+def _cmd_migrate_seals(args: argparse.Namespace, root: pathlib.Path) -> int:
+    report = migration.migrate(root, args.accept, check_only=args.check)
+    if report.problems:
+        print('REFUSED: nothing changed.')
+    elif args.check:
+        print('Checked: nothing changed.')
+    if report.changed:
+        print(
+            'It would change:' if report.problems or args.check else 'Changed:')
+        for line in report.changed:
+            print(f'  {line}')
+    elif not report.problems:
+        print('Nothing to migrate: every seal records its imports.')
+    if report.history:
+        print('The files each seal imports, against the commit its review run '
+              'started from:')
+        for verdict in report.history:
+            accepted = (' (accepted)'
+                        if verdict.status == migration.DIFFERENT and
+                        verdict.unit in args.accept else '')
+            print(f'  {verdict.unit}\t{verdict.file}\t{verdict.status}'
+                  f'{accepted}\t{verdict.detail}')
+    if report.problems:
+        return common.print_problems(report.problems, '')
+    if report.changed and not args.check:
+        print('Next: `python -m loopgt status --write`, then commit '
+              'sealed.lock, the challenges\' JSON files, their '
+              'calibration.json and results/README.md together.')
     return 0
 
 
@@ -279,7 +420,8 @@ def add_commands(commands) -> None:
     freeze_parser.add_argument(
         '--ref',
         help='with check: also require FROZEN and frozen.lock to match this '
-        'trusted git revision, for example origin/main')
+        'trusted git revision, for example origin/main, and its seals and '
+        'records to be unchanged')
     freeze_parser.set_defaults(run=_cmd_freeze)
 
     audit_parser = commands.add_parser('audit', help='audit Lean targets')
@@ -341,7 +483,48 @@ def add_commands(commands) -> None:
                              help='do not require the Lean module to build')
     seal_parser.set_defaults(run=_cmd_seal)
 
-    unseal_parser = commands.add_parser('unseal',
-                                        help='HUMAN ONLY: remove a seal')
+    unseal_parser = commands.add_parser(
+        'unseal', help='HUMAN ONLY: remove a seal; names the stale ones')
     unseal_parser.add_argument('unit')
     unseal_parser.set_defaults(run=_cmd_unseal)
+
+    _add_record_commands(commands)
+
+
+def _add_record_commands(commands) -> None:
+    """Adds the owner's commands on the records of ``sealed.lock``."""
+    attest_parser = commands.add_parser(
+        'attest',
+        help='HUMAN ONLY: record the calibration of a sealed challenge')
+    attest_parser.add_argument('unit', help='<domain>@<question>')
+    attest_parser.add_argument(
+        '--review',
+        dest='review_run',
+        metavar='RUN',
+        required=True,
+        help='id of the completed run that reviewed the calibration')
+    attest_parser.set_defaults(run=_cmd_attest)
+
+    revoke_parser = commands.add_parser(
+        'revoke', help='HUMAN ONLY: withdraw a record of evidence')
+    revoke_parser.add_argument('key', help='the key of the record')
+    revoke_parser.add_argument('--reason',
+                               required=True,
+                               help='why, in a sentence')
+    revoke_parser.set_defaults(run=_cmd_revoke)
+
+    migrate_parser = commands.add_parser(
+        'migrate-seals',
+        help='HUMAN ONLY: move the seals to schema 2, once (transitional)')
+    migrate_parser.add_argument(
+        '--check',
+        action='store_true',
+        help='compute and report, and leave the repository as it was')
+    migrate_parser.add_argument(
+        '--accept',
+        action='append',
+        default=[],
+        metavar='UNIT',
+        help='a unit whose imports may differ from the commit its review '
+        'started from; may be repeated')
+    migrate_parser.set_defaults(run=_cmd_migrate_seals)
