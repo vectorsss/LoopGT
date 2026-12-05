@@ -11,6 +11,7 @@ from loopgt import cli
 from loopgt.pipelines import blind_review
 from loopgt.pipelines import challenge
 from loopgt.pipelines import interruption
+from loopgt.pipelines import limit_wait
 from loopgt.pipelines import research
 from loopgt.pipelines import research_outcome
 from loopgt.pipelines import seal_solutions
@@ -77,6 +78,42 @@ class RunPermissionTest(fake_repo.TestCase):
                                   LOOPGT_PERMISSION='guarded')
         self.assertEqual(code, 2)
         self.assertIn('--permission auto', output)
+
+
+class WaitOnLimitTest(fake_repo.TestCase):
+    """``--wait-on-limit`` on the unattended commands that start agents."""
+
+    _COMMANDS = (('auto-paper', 'toy'), ('auto-setup', 'toy', '--source',
+                                         'a paper'), ('auto-challenge', 'toy',
+                                                      'worst_ratio'),
+                 ('auto-research', 'toy'), ('calibrate',))
+
+    def _hours(self, argv):
+        """Returns the hours that the command hands to ``limit_wait``."""
+        seen = []
+
+        def run(attempt, root, hours):
+            del attempt  # Unused: the command itself is not run.
+            seen.append((root, hours))
+            return 0
+
+        with mock.patch.dict(os.environ, {'LOOPGT_ROOT': str(self.root)}), \
+                mock.patch.object(limit_wait, 'run', side_effect=run), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(list(argv)), 0)
+        self.assertEqual(len(seen), 1)
+        root, hours = seen[0]
+        self.assertEqual(root.resolve(), self.root.resolve())
+        return hours
+
+    def test_every_command_takes_the_flag(self):
+        for command in self._COMMANDS:
+            with self.subTest(command=command[0]):
+                self.assertIsNone(self._hours(command))
+                self.assertEqual(self._hours((*command, '--wait-on-limit')),
+                                 limit_wait.DEFAULT_HOURS)
+                self.assertEqual(
+                    self._hours((*command, '--wait-on-limit', '3.5')), 3.5)
 
 
 class AutoResearchReportTest(fake_repo.TestCase):
