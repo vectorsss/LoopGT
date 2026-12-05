@@ -79,19 +79,56 @@ report it, and the ledger caps the status of `agent`-level results.
     whatever they say if none does. So a claim that uses one states beside
     it, as a conjunct, that some valid instance satisfies that condition:
     `Witness F cond ∧ Bounded F cond quantity bound`, the same family and
-    condition as the kernel decides. The program splits the statement into
-    its conjuncts, unfolding the definitions of the Setup, the challenges
-    and the claim at their heads, and reports the target as `vacuous` if
-    such a predicate has no `Witness` beside it, or appears elsewhere in
-    the statement, also inside those definitions, where its holding could
-    make the statement true. Under `¬` or left of an implication it may
-    appear: a refutation, `¬ Bounded F cond quantity bound`, passes. The
-    check is cautious: under any other constant than `¬`, `∧`, `∨`, `∃` and
-    the library's definitions, which it reads, an occurrence counts, and so
-    does a declaration of the library whose value it cannot read
-    (`loopgt/core/AuditCheck.lean`). A solution is not
-    checked: its statement is its challenge's, which the challenge's review
-    judged. The Setup's targets are not either: its `nonempty` target shows
+    condition written alike: the program compares them once the definitions
+    of the Setup, the challenges and the claim are unfolded, and beta, eta
+    and `let` taken away, at their heads and at the heads of the bodies of
+    their `fun`s, in at most 64 steps, and asks the kernel nothing more. So
+    `3 ≥ n` against `n ≤ 3`, `2 + 1` against `3`, a binder's type written in
+    one of the two only, or a constant named inside the body of one only,
+    count as written differently. The program reads the statement place
+    by place, unfolding the definitions of the Setup, the challenges and
+    the claim with their arguments: a conjunction where its holding makes
+    the statement true (at the top, in the body of a `∀` or an `∃`, right
+    of an implication, on either side of `∨`, under `¬ ¬`) guards, by each
+    `Witness` it asserts, the predicates of the same family and condition
+    anywhere inside it, the binders' variables taken as free variables. It
+    reports the target as `vacuous` if such a predicate sits where its
+    holding could make the statement true without that guard. So
+    `∀ n, H n → (Witness (F n) cond ∧ Holds (F n) cond P)` passes. Under
+    `¬` or left of an implication a predicate may appear: a refutation,
+    `¬ Bounded F cond quantity bound`, passes. The program reads each
+    predicate it allows, and each `Witness`, through its definition, so
+    that none can hide another in its arguments. It is cautious elsewhere:
+    in the arguments of any other constant, or of a variable at the head
+    of an application, a predicate counts, and so do a declaration of the
+    library whose value it cannot read, a partial application of a
+    predicate, and a statement too large to read within its budget, which
+    bounds both the steps of the reading and the copies it makes
+    (`loopgt/core/AuditCheck.lean`). It does not judge whether the
+    hypothesis of an implication can hold, or whether a bound variable's
+    type has an element: `False → (Witness F cond ∧ Holds F cond P)`
+    passes, as `False → 1 = 2` does. Nor does it read `StrictlyWeaker`
+    through its definition: `StrictlyWeaker F new old` holds where no valid
+    instance satisfies `old`, so whether the baseline `old` can be met is
+    not checked. The review judges hypotheses and baselines
+    (`agents/roles/reviewer.md`). Consequences for authors, each shape
+    with a form that passes:
+    *   a predicate in a field of a structure of the library counts
+        wherever the structure stands: state the result with `∧`;
+    *   a condition written as a negated `NeverExceeds`, `Bounded` or
+        `Holds` sits where it needs a `Witness` of its own: write it with
+        `Exceeds`;
+    *   a predicate in the arguments of `Exceeds` or another predicate of
+        the Core, of `∀ᶠ`, `∃!` or another constant of Mathlib, or in the
+        type of an `∃`: state it as a conjunct of its own, `∀ᶠ n in
+        atTop, P n` as `∃ N, ∀ n, N ≤ n → P n`, and `∃! n, P n` as
+        `∃ n, P n ∧ ∀ m, P m → m = n`;
+    *   a case split by `match` or `if`: one conjunct per case;
+    *   a definition made by `irreducible_def`, which is an opaque
+        constant: an ordinary `def`, with `@[irreducible]` if needed.
+
+    A solution is not checked: its statement is its challenge's, which the
+    challenge's review judged. The Setup's targets are not either: its `nonempty` target shows
     that its standing assumptions are satisfiable. A challenge's
     calibration is checked, like a claim.
 *   The program prints one line, `loopgt-audit: ` and a JSON report. The

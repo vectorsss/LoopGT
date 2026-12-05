@@ -85,7 +85,10 @@ only its files, scaffolded with
     your task lists, whose `note` names it. Add `known` targets where a
     source gives the value of a small instance. Choose the smallest
     instances you can: a Prover must prove every target, and you write
-    no proof.
+    no proof. Every hypothesis of a target must be able to hold, and no
+    target may assume the answer to the question on other instances than
+    its own: state the fact about its instance, if need be through a
+    definition that the challenge's Lean file names and `stmt` uses.
 
 If the domain's `checkers.py` checks a certificate that an instance has a
 value above `c`, a `lower` side stated with `RaisesLowerBound` may take it:

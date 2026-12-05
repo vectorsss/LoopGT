@@ -111,7 +111,16 @@ Setup is already sealed or frozen; do not review it again. Instead:
         would not satisfy;
     *   that each misreading of your task is ruled out by a
         `distinguish` target, or cannot be stated from the challenge's
-        definitions; one that neither holds for is a required change.
+        definitions; one that neither holds for is a required change;
+    *   that each hypothesis of a calibration statement can hold, and that
+        the type of each variable it binds has an element: the audit does
+        not judge them (`docs/verification.md`), and a target says nothing
+        where they cannot hold. A target that assumes the answer to the
+        question on instances other than its own (for example "the
+        conjecture holds for every other instance") shows nothing about the
+        definitions either: require a target that states the fact about its
+        own instance. Targets about what the statement implies, `stmt → …`,
+        and about its negation are fine.
     The audit has proved every calibration target; you judge what they
     say, not whether they hold.
 4.  Run `lake build LoopGT.Domains.<D>.Challenges.<Question>` and

@@ -40,7 +40,16 @@ Procedure (the order matters):
     *   Faithfulness: is the statement about the frozen or sealed Setup,
         as an instance of a Core predicate or a signed-off direct
         statement? For a generalisation, are `Weaker` and the strict
-        witness both proved?
+        witness both proved, and can a valid instance satisfy the baseline
+        condition? The audit does not check that it can
+        (`docs/verification.md`).
+    *   Hypotheses: can every hypothesis of the Lean statement hold, and
+        does the type of every variable it binds have an element? Name an
+        instance that satisfies them. The audit checks that a `Witness`
+        stands beside each predicate that could hold vacuously, but not
+        whether a hypothesis can hold (`docs/verification.md`): a statement
+        that is true only because a hypothesis cannot hold is a required
+        change of the kind `statement`.
     *   Honest labelling: do the title, statement and summary claim no
         more than the theorem proves? Is every assumption that produces
         the result named where the result is stated, including assumptions

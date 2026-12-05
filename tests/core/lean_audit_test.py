@@ -3,6 +3,7 @@
 import json
 import pathlib
 import tempfile
+import time
 import unittest
 
 from loopgt.core import domains
@@ -583,6 +584,29 @@ class ClaimAuditTest(_ToyDomainTestCase):
         with self.assertRaisesRegex(domains.DomainError,
                                     'is not a Lean declaration name'):
             domains.load(self.root, 'toy')
+
+
+class RunSubprocessTest(unittest.TestCase):
+    """The default runner."""
+
+    def test_it_returns_the_exit_code_and_the_output(self):
+        code, output = lean_audit.run_subprocess(
+            ['sh', '-c', 'echo out; echo err >&2; exit 3'], pathlib.Path('.'))
+        self.assertEqual(code, 3)
+        self.assertIn('out', output)
+        self.assertIn('err', output)
+
+    def test_a_command_that_runs_too_long_is_killed_with_its_children(self):
+        with tempfile.TemporaryDirectory() as folder:
+            marker = pathlib.Path(folder) / 'marker'
+            code, output = lean_audit.run_subprocess(
+                ['sh', '-c', f'(sleep 2; touch {marker}) & wait'],
+                pathlib.Path(folder),
+                timeout=0.5)
+            time.sleep(3)
+            self.assertEqual(code, 1)
+            self.assertIn('did not finish within', output)
+            self.assertFalse(marker.exists())
 
 
 if __name__ == '__main__':
