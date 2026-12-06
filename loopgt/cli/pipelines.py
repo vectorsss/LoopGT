@@ -22,6 +22,7 @@ from loopgt.pipelines import budget
 from loopgt.pipelines import calibration
 from loopgt.pipelines import challenge_sources
 from loopgt.pipelines import challenge
+from loopgt.pipelines import correct
 from loopgt.pipelines import delivery
 from loopgt.pipelines import estimate
 from loopgt.pipelines import limit_wait
@@ -496,7 +497,18 @@ def _cmd_recheck(args: argparse.Namespace, root: pathlib.Path) -> int:
         if not (root / item.file).is_file()
     })
     for item in outcome.checked:
-        print(f'{item.unit}: RECHECK {item.verdict} ({item.file})')
+        print(f'{item.unit}: RECHECK {item.verdict}, FINDING {item.finding} '
+              f'({item.file})' +
+              (', kept from an earlier run' if item.reused else ''))
+        if item.verdict == recheck.INCONSISTENT and (
+                item.finding == recheck.WORDING and
+                item.kind == recheck.RESULT):
+            print(f'  prose alone: python -m loopgt correct {item.unit}')
+    for unit, why in outcome.refused:
+        print(
+            f'REFUSED: {unit}: {why}. Run recheck again in this work tree '
+            'once it is clean: the units that passed are kept',
+            file=sys.stderr)
     for delivered in outcome.delivered:
         if delivered.pull_request:
             print(f'pull request: {delivered.pull_request}')
@@ -507,8 +519,22 @@ def _cmd_recheck(args: argparse.Namespace, root: pathlib.Path) -> int:
     if not outcome.wanted:
         print(f'{args.domain}: every source was read in full; nothing to '
               'recheck')
-    return 1 if any(
+    return 1 if outcome.refused or any(
         item.verdict == recheck.INCONSISTENT for item in outcome.checked) else 0
+
+
+def _cmd_correct(args: argparse.Namespace, root: pathlib.Path) -> int:
+    outcome = correct.correct(root,
+                              args.result_id,
+                              deliver=args.deliver,
+                              permission=common.permission_flag(args),
+                              allow_unlocked=args.allow_unlocked,
+                              bot=args.bot)
+    print(f'{outcome.result_id}: correction {outcome.verdict}: '
+          f'{", ".join(outcome.changed)}')
+    if outcome.delivered.pull_request:
+        print(f'pull request: {outcome.delivered.pull_request}')
+    return 0
 
 
 def _cmd_scout(args: argparse.Namespace, root: pathlib.Path) -> int:
@@ -712,6 +738,18 @@ def _add_scout_command(commands) -> None:
         recheck_parser, 'commit: one commit on a recheck/ branch when on main',
         'the reviewers act on GitHub as the bot')
     recheck_parser.set_defaults(run=_cmd_recheck)
+
+    correct_parser = commands.add_parser(
+        'correct',
+        help='correct the prose of a sealed result whose recheck found it '
+        'wrong on a source, and have the correction reviewed, without '
+        'unsealing it')
+    correct_parser.add_argument('result_id')
+    common.add_pipeline_flags(
+        correct_parser,
+        'commit: two commits, the correction and its review, on a correct/ '
+        'branch when on main', 'the agents act on GitHub as the bot')
+    correct_parser.set_defaults(run=_cmd_correct)
 
     sources_parser = commands.add_parser(
         'challenge-sources',

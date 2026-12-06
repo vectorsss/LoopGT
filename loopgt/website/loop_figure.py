@@ -8,7 +8,8 @@ and the review; the survey's questions are reviewed and ranked by an agent
 too. Below the track a solution goes from the proof to the seal past the
 review, since the audit alone checks it. The people's loop goes from the
 seal back to the model, and lower down the next survey starts from what is
-sealed. Green badges mark what a
+sealed. Beside the seal a person's loop comes later: what is sealed is
+rechecked against the texts that people fetch. Green badges mark what a
 machine checks. The numbers of the records stand
 in a line below the picture, which the page writes (``picture``).
 
@@ -24,7 +25,7 @@ from loopgt.website.markup import el
 from loopgt.website import sketch
 from loopgt.website import wording
 
-_WIDTH, _HEIGHT = 1000, 422
+_WIDTH, _HEIGHT = 1090, 422
 _TOP = 44  # The top of the picture: the people's loop is above it.
 _TRACK = 178
 _FIRST, _STEP = 62, 125  # Where the first station is, and the next ones.
@@ -102,7 +103,7 @@ def _loops(pen: sketch.Pen) -> list[markup.Html]:
         _text(_x(_SURVEY), _TRACK - _RADIUS - 22, wording.LOOP_SURVEY,
               'label label-agent'),
     ]
-    found += _solutions(pen) + _next_survey(pen)
+    found += _solutions(pen) + _next_survey(pen) + _recheck(pen)
     top = 48
     start, end = _x(_SEALED), _x(_MODEL)
     arc = []
@@ -183,6 +184,28 @@ def _solutions(pen: sketch.Pen) -> list[markup.Html]:
         _path(pen.head((end, high), (0, -1)), 'head-agent'),
         _text((start + end) / 2, low + 20, wording.LOOP_SOLUTIONS,
               'label label-agent'),
+    ]
+
+
+def _recheck(pen: sketch.Pen) -> list[markup.Html]:
+    """Returns the person's loop beside the seal: later, what is sealed is
+    rechecked against the texts that people fetch."""
+    x = _x(_SEALED) + _RADIUS + 4
+    start, end = (x, _TRACK - 14), (x, _TRACK + 14)
+    far = x + 44
+    arc = []
+    for i in range(13):
+        t = i / 12
+        u = 1 - t
+        arc.append((u**3 * start[0] + 3 * u * t * far + t**3 * end[0],
+                    u**3 * start[1] + 3 * u * u * t * (_TRACK - 46) +
+                    3 * u * t * t * (_TRACK + 46) + t**3 * end[1]))
+    first, second = wording.LOOP_RECHECK
+    return [
+        _path(pen.through(arc, jitter=0.8, step=20), 'loop loop-people'),
+        _path(pen.head(end, (-1, -0.4)), 'head-people'),
+        _text(x + 82, _TRACK - 4, first, 'label label-people'),
+        _text(x + 82, _TRACK + 16, second, 'label label-people'),
     ]
 
 

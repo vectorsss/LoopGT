@@ -25,6 +25,7 @@ from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
+from loopgt.pipelines import recheck
 from loopgt.pipelines import research_outcome
 from loopgt.records import frontier
 from loopgt.records import ledger
@@ -570,6 +571,30 @@ def _challenge_needs(root: pathlib.Path, state: State) -> list[str]:
     return needs
 
 
+def _texts_needed(root: pathlib.Path, domain: str) -> list[str]:
+    """The texts that no agent could read in full, where a person puts them,
+    and the command that has them read (``recheck``)."""
+    try:
+        wanting = recheck.wanted(root, domain)
+    except (OSError, ValueError, domains.DomainError):
+        return []
+    files: dict[str, list[str]] = {}
+    for item in wanting:
+        files.setdefault(item.file,
+                         [recheck.citation(item)]).append(f'`{item.unit}`')
+    if not files:
+        return []
+    listed = ''.join(f'\n    *   `{file}`: {found[0]} (for '
+                     f'{", ".join(dict.fromkeys(found[1:]))})'
+                     for file, found in sorted(files.items()))
+    return [
+        '*   Texts that no agent could read in full. Put each where it is '
+        'listed, or all of them in one folder, and have them read: '
+        f'`python -m loopgt recheck {domain} --papers <folder> --deliver pr` '
+        f'(`docs/source_records.md`, "Rechecking").{listed}'
+    ]
+
+
 def _needs(root: pathlib.Path, state: State, stopped: str) -> list[str]:
     """The section on what needs a person."""
     needs = (_reviews(root, state) + _challenge_needs(root, state) +
@@ -577,13 +602,7 @@ def _needs(root: pathlib.Path, state: State, stopped: str) -> list[str]:
     needs += [
         f'*   `{entry["branch"]}`: {entry["why"]}' for entry in state.left
     ]
-    for entry in state.candidates:
-        for claim in entry['verdicts']:
-            unread = research_outcome.read_record(
-                root, claim).get('unverified_sources')
-            if entry['merged'] and unread:
-                needs.append(f'*   `{claim}` cites sources that nobody read: '
-                             f'{"; ".join(unread)}')
+    needs += _texts_needed(root, state.domain)
     if stopped:
         needs.append('*   Why it stopped:\n\n    ' +
                      stopped.replace('\n', '\n    '))

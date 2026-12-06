@@ -14,8 +14,9 @@ What this site shows, who made it, and how far it can be trusted.
 
 ## From a paper to a result
 
-The pictures above show the seven stages of a paper and who does the work
-of each: agents propose, machines verify, people judge.
+The pictures above show the seven stages of a paper, the recheck that comes
+later, and who does the work of each: agents propose, machines verify,
+people judge.
 
 1.  **Model.** A paper is yours, or one that an agent, scout, finds from a
     list of open questions, with the texts it cites. An agent, the Modeler,
@@ -55,15 +56,22 @@ of each: agents propose, machines verify, people judge.
     blind, by another model, and sealed only if both approve.
 7.  **Seal.** An approved claim is sealed with its review, and a proved
     solution is sealed. Neither can change any more. Surveys that come later
-    start from the sealed results. What a review could not read in full
-    stays listed with the result or the challenge; once a person has the
-    texts, a reviewer reads them and checks what rests on them (*recheck*),
-    and a person decides on anything it finds wrong.
+    start from the sealed results.
+8.  **Later: recheck.** What a review could not read in full stays listed
+    with the result, the challenge or the model, and the report of the
+    paper lists the texts to fetch. Once a person has them, a reviewer
+    reads them and checks what is sealed against them (*recheck*). If a text
+    contradicts nothing, the list gets shorter. If it contradicts prose
+    alone, which no statement, baseline or grade rests on, the prose is
+    corrected and the correction reviewed on its own, while the seal stays
+    (*correct*). Anything more goes to a person, who may unseal the unit and
+    have it revised and reviewed in full.
 
 Each stage is also a command of its own (`docs/agents.md`): `auto-paper`
-runs them in order for one paper, as one pull request, and `auto-setup`,
-`calibrate`, `auto-challenge`, `auto-solve`, `auto-research` and `recheck`
-run one. `auto-solve` is the one a contributor runs most: it takes one
+runs the first seven in order for one paper, as one pull request, and
+`auto-setup`, `calibrate`, `auto-challenge`, `auto-solve` and
+`auto-research` run one. `recheck` and `correct` come later, when the texts
+are in. `auto-solve` is the one a contributor runs most: it takes one
 question, and its solutions are checked by Lean alone.
 
 ## How much a run does
@@ -146,7 +154,8 @@ on.
     request, and a person decides whether to merge it. Where two Reviewers of
     a substantive claim disagree, a person decides too.
 *   **The texts that agents could not read.** A person fetches them, and a
-    recheck has them read; what it finds wrong, a person decides on.
+    recheck has them read. What it finds wrong beyond prose, a person
+    decides on.
 
 ## Relations between papers and results
 

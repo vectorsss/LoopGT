@@ -832,8 +832,10 @@ LOOP_DESCRIPTION = (
     'review. Agents prove claims and review each adversarially in up to five '
     'rounds, a claim of the top grade by two models. What passes is sealed, '
     'and the next survey starts from it. People check the model and judge '
-    'what matters; they fetch the papers that agents could not read in full, '
-    'and a reviewer rechecks what rests on them.')
+    'what matters. Later, once people fetch the papers that agents could not '
+    'read in full, a reviewer rechecks what is sealed against them: prose '
+    'that a text contradicts is corrected and reviewed, and anything more '
+    'goes to a person, who may unseal and revise it.')
 LOOP_STATIONS = (
     ('Paper', 'yours, or scout'),
     ('Model', 'Setup in Lean'),
@@ -849,6 +851,7 @@ LOOP_SURVEY = 'agents · reviewed, ranked'
 LOOP_NEXT = 'the next survey starts from the sealed results'
 LOOP_SOLUTIONS = 'auto-solve, also by anyone · solutions skip the review'
 LOOP_PEOPLE = 'people · check the model, judge, fetch papers to recheck'
+LOOP_RECHECK = ('recheck', 'later')
 LOOP_LEGEND = (
     ('agent', 'a statement or a claim, while agents work on it'),
     ('sealed', 'checked by Lean: a proof (✓) or a seal (lock)'),
@@ -865,14 +868,15 @@ LOOP_COUNTS = (
 ROLES = 'Who does what'
 ROLES_DESCRIPTION = (
     'The stages of a paper, and who does each: agents propose, machines '
-    'verify, people judge.')
+    'verify, people judge. Later, what is sealed is rechecked against the '
+    'texts that people fetch.')
 ROLES_LANES = (
     ('Agents', 'propose'),
     ('Machines', 'verify'),
     ('People', 'judge'),
 )
 ROLES_STAGES = ('Model', 'Reproduce', 'Survey', 'Challenge', 'Claim · Solution',
-                'Review', 'Seal')
+                'Review', 'Seal', 'Later: recheck')
 # What each box says: a title and up to three short lines.
 ROLES_BOXES = {
     'modeler': ('Modeler', ('writes the Setup', 'in Lean')),
@@ -899,17 +903,21 @@ ROLES_BOXES = {
     'solution_audit':
         ('Lean audit', ('keeps the best', 'of each side;', 'no review')),
     'sealed': ('Sealed', ('the claim and its', 'review, or the', 'solution')),
-    'recheck': ('Recheck', ('a reviewer reads', 'the full texts;',
-                            'a person decides')),
-    'fetch':
-        ('Fetch papers', ('the texts agents', 'could not read', 'in full')),
+    'recheck':
+        ('Recheck', ('a reviewer reads', 'the full texts', 'against it')),
+    'correct':
+        ('Correct', ('prose alone, and', 'its review; the', 'seal stays')),
+    'fetch': ('Fetch, decide', ('the texts; on', 'more than prose:',
+                                'unseal, revise')),
     'judge': ('Judge, merge', ('what matters;', 'one PR a paper')),
 }
 ROLES_ROUNDS = 'revised, up to 5 rounds'
 ROLES_NEXT = 'the next survey starts from the sealed results'
 ROLES_NOTE = (
     'Solid arrows: the work moves on. Dashed arrows: what a person does, a '
-    'check that raises a review level to human, or the papers fetched for a '
-    'recheck. auto-paper runs the stages in order, one pull request a paper; '
-    'each also runs alone: auto-setup, calibrate, auto-challenge, '
-    'auto-solve, auto-research, recheck.')
+    'check that raises a review level to human, or the texts fetched for a '
+    'recheck. auto-paper runs the first seven stages in order, one pull '
+    'request a paper; each also runs alone: auto-setup, calibrate, '
+    'auto-challenge, auto-solve, auto-research. The last comes later, when '
+    'the texts are in: recheck, and correct for prose that a text '
+    'contradicts.')

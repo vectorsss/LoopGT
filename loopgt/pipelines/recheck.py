@@ -25,27 +25,42 @@ python -m loopgt recheck <d> --papers ~/Downloads   # files found by content
     are taken where the list puts them.
 3.  **The recheck** (``recheck``): each unit with a wanted file is read by
     its reviewing role, the Reviewer for a result and the Setup Reviewer
-    for the model, in place, told which sources it now has. It writes one
-    file, ``results/<id>/review_recheck.md`` or
-    ``domains/<d>/setup_recheck_agent.md``: what the unit says of each
-    source and what the text says, a section "Read in full" that lists the
-    sources it read in full, one citation per line, and as its last line
-    ``RECHECK: CONSISTENT`` or ``RECHECK: INCONSISTENT``. A run that
-    changes another file, or leaves no such file, is refused.
+    for the model and a challenge, in place, told which sources it now has,
+    each by a number. It writes one file, ``results/<id>/review_recheck.md``,
+    ``domains/<d>/setup_recheck_agent.md`` or
+    ``domains/<d>/challenges/<q>/recheck_review_agent.md``: what the unit
+    says of each source and what the text says, and three lines at its end
+    (``ending``)::
+
+        READ: 1, 2
+        FINDING: NONE | WORDING | CONTENT
+        RECHECK: CONSISTENT | INCONSISTENT
+
+    ``READ`` gives the numbers of the sources read in full; ``FINDING`` says
+    what a text contradicts: nothing, prose alone that no statement,
+    baseline or grade rests on, or more. A run that changes another file,
+    or leaves no such file, is refused. A run whose file ends otherwise gets
+    one short run of the same role that mends the end of the file alone.
 4.  **What changes** (``_record``): a result's ``unverified_sources`` loses
     the entries of the sources read in full, whatever the verdict, since
-    they were read; the run joins the unit's record of runs. Nothing else:
+    they were read; the runs join the unit's record of runs. Nothing else:
     no seal, no unit file, and not ``read``, which is what the record's
-    writer read. ``INCONSISTENT`` is for a person, who decides whether the
-    unit is unsealed and corrected.
-5.  **Delivery**: one commit on a ``recheck/<d>-<stamp>`` branch, when HEAD
-    is on ``main``, pushed and opened as a pull request as asked.
-
-The sources of challenges and surveys have no records yet, so they are not
-rechecked.
+    writer read. ``INCONSISTENT`` is for a person: a result whose finding
+    is ``WORDING`` can be corrected without unsealing it (``correct``); else
+    the person decides whether the unit is unsealed and revised.
+5.  **One unit at a time**: a unit whose recheck is refused is reported and
+    left out, and the others go on. Each recheck that passes is kept with
+    its run (``runs/<run id>/recheck.json``), under a digest of its task,
+    of the texts and of the unit's files (``_key``). Run again in the same
+    work tree, ``recheck`` takes the kept recheck of a unit whose digest
+    has not changed, and starts no agent for it.
+6.  **Delivery**: one commit on a ``recheck/<d>-<stamp>`` branch, when HEAD
+    is on ``main``, pushed and opened as a pull request as asked: the
+    results in one, the model and the challenges in another.
 """
 
 import dataclasses
+import hashlib
 import json
 import pathlib
 import re
@@ -64,6 +79,7 @@ from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.records import citations
 from loopgt.records import ledger
+from loopgt.records import run_files
 from loopgt.records import sources
 from loopgt.records import unit_runs
 
@@ -76,11 +92,17 @@ RESULT, MODEL, CHALLENGE = 'result', 'model', 'challenge'
 RESULT_FILE = 'review_recheck.md'
 MODEL_FILE = 'setup_recheck_agent.md'
 CHALLENGE_FILE = 'recheck_review_agent.md'
-# The last line of a recheck, and the section of the sources read in full.
+# The three last lines of a recheck (``ending``): the sources read in full,
+# what a text contradicts, and the verdict.
+READ = 'READ:'
+FINDING = 'FINDING:'
 PREFIX = 'RECHECK:'
 CONSISTENT = 'CONSISTENT'
 INCONSISTENT = 'INCONSISTENT'
-READ_HEADING = 'Read in full'
+NONE, WORDING, CONTENT = 'NONE', 'WORDING', 'CONTENT'
+FINDINGS = (NONE, WORDING, CONTENT)
+# What a run keeps of a recheck that passed, in its directory (``_keep``).
+KEPT_NAME = 'recheck.json'
 # The tool that reads a PDF, and how many of its first pages.
 PDF_TOOL = 'pdftotext'
 PDF_PAGES = 2
@@ -90,6 +112,7 @@ _DOI_ANYWHERE = re.compile(r'10\.\d{4,9}(?:\.\d+)*/[^\s"<>\[\]]+')
 _ARXIV_ANYWHERE = re.compile(r'(\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?/\d{7})',
                              re.IGNORECASE)
 _LINE = re.compile(r'^RECHECK:\s*(\S+)\s*$')
+_FINDING_LINE = re.compile(r'^FINDING:\s*(\S+)\s*$')
 
 # Reads the text of a PDF's first pages; tests replace it.
 Reader = Callable[[pathlib.Path], str]
@@ -134,6 +157,20 @@ class Placement:
 
 
 @dataclasses.dataclass(frozen=True)
+class Ending:
+    """The three last lines of a recheck.
+
+    Attributes:
+        read: The numbers, from 1, of the sources read in full.
+        finding: ``NONE``, ``WORDING`` or ``CONTENT``.
+        verdict: ``CONSISTENT`` or ``INCONSISTENT``.
+    """
+    read: tuple[int, ...]
+    finding: str
+    verdict: str
+
+
+@dataclasses.dataclass(frozen=True)
 class Checked:
     """One unit rechecked.
 
@@ -141,17 +178,22 @@ class Checked:
         unit: The result's id, the domain for its model, or
             ``<domain>@<question>`` for a challenge.
         kind: ``RESULT``, ``MODEL`` or ``CHALLENGE``.
-        run_id: The reviewing run.
+        run_ids: The reviewing run, and the run that mended the end of its
+            file, if one did.
         verdict: ``CONSISTENT`` or ``INCONSISTENT``.
         file: The recheck, from the repository root.
         read: The entries of ``unverified_sources`` that it read in full.
+        finding: ``NONE``, ``WORDING`` or ``CONTENT``.
+        reused: Whether the recheck was kept from an earlier run (``_key``).
     """
     unit: str
     kind: str
-    run_id: str
+    run_ids: tuple[str, ...]
     verdict: str
     file: str
     read: tuple[str, ...] = ()
+    finding: str = NONE
+    reused: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
@@ -164,11 +206,13 @@ class RecheckOutcome:
         checked: The units rechecked.
         delivered: What delivery did: the results, then the model and the
             challenges, each with a pull request of its own.
+        refused: The units whose recheck was refused, with why.
     """
     wanted: tuple[Wanted, ...]
     placement: Placement | None
     checked: tuple[Checked, ...]
     delivered: tuple[delivery.Delivered, ...] = ()
+    refused: tuple[tuple[str, str], ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -404,23 +448,55 @@ def verdict(path: pathlib.Path) -> str | None:
     return word if word in (CONSISTENT, INCONSISTENT) else None
 
 
-def read_in_full(path: pathlib.Path) -> list[str]:
-    """The items of a recheck's section "Read in full": one per list item,
-    with the lines that continue it, or one per line outside a list."""
-    found: list[str] = []
-    inside = False
-    for line in path.read_text(encoding='utf-8').splitlines():
-        if line.startswith('#'):
-            inside = line.lstrip('#').strip() == READ_HEADING
-            continue
-        text = line.strip()
-        if not inside or not text:
-            continue
-        if text.startswith(('*', '-')) or not line[:1].isspace() or not found:
-            found.append(text.lstrip('*-').strip())
-        else:
-            found[-1] += ' ' + text
-    return found
+def finding(path: pathlib.Path) -> str | None:
+    """The finding of a recheck (``ending``), or None if it has none, as a
+    recheck made before findings were asked for."""
+    if not path.is_file():
+        return None
+    for line in reversed(path.read_text(encoding='utf-8').splitlines()):
+        found = _FINDING_LINE.match(line.strip())
+        if found and found.group(1) in FINDINGS:
+            return found.group(1)
+    return None
+
+
+def ending(text: str, count: int) -> Ending:
+    """Reads the three last lines of a recheck (module docstring, step 3).
+
+    Args:
+        text: The recheck.
+        count: How many sources its task numbered.
+
+    Returns:
+        What they say.
+
+    Raises:
+        ValueError: If they do not have that form, a number is not one of
+            the task's, or the verdict and the finding disagree.
+    """
+    lines = [line.strip() for line in text.strip().splitlines()][-3:]
+    if (len(lines) < 3 or not lines[0].startswith(READ) or
+            not lines[1].startswith(FINDING) or
+            not lines[2].startswith(PREFIX)):
+        raise ValueError(f'its last three lines are not "{READ} ...", '
+                         f'"{FINDING} ..." and "{PREFIX} ..."')
+    listed = lines[0][len(READ):].strip()
+    words = [word for word in re.split(r'[,\s]+', listed) if word]
+    if [word.upper() for word in words] == [NONE]:
+        words = []
+    if not all(word.isdigit() and 1 <= int(word) <= count for word in words):
+        raise ValueError(f'"{lines[0]}" must list numbers from 1 to {count}, '
+                         'or say "none"')
+    found = lines[1][len(FINDING):].strip()
+    said = lines[2][len(PREFIX):].strip()
+    if found not in FINDINGS or said not in (CONSISTENT, INCONSISTENT):
+        raise ValueError(f'"{lines[1]}" and "{lines[2]}" must be one of '
+                         f'{", ".join(FINDINGS)}, and {CONSISTENT} or '
+                         f'{INCONSISTENT}')
+    if (said == CONSISTENT) != (found == NONE):
+        raise ValueError(f'{CONSISTENT} goes with "{FINDING} {NONE}", and '
+                         f'{INCONSISTENT} with {WORDING} or {CONTENT}')
+    return Ending(tuple(sorted({int(word) for word in words})), found, said)
 
 
 def citation(item: Wanted) -> str:
@@ -473,8 +549,8 @@ def task(unit: str, kind: str, items: Sequence[Wanted]) -> str:
     else:
         where = f'{paths.RESULTS_DIR}/{unit}'
     out = _out(kind, unit)
-    listed = '\n'.join(
-        f'*   {citation(item)}\n    Its text: {item.file}' for item in items)
+    listed = '\n'.join(f'[{number}] {citation(item)}\n    Its text: {item.file}'
+                       for number, item in enumerate(items, 1))
     return '\n\n'.join([
         f'This run rechecks {where} against full texts that its '
         'review could not read. They are now here:', listed,
@@ -483,15 +559,46 @@ def task(unit: str, kind: str, items: Sequence[Wanted]) -> str:
         'its bounds and its citations. Search for nothing else and judge '
         'nothing else: the rest of the unit was reviewed.',
         f'Write {out} and no other file. For each source, what the unit says '
-        f'of it and what the text says, and, if the unit says anything that '
-        'a text contradicts, what is wrong. Then a section '
-        f'"## {READ_HEADING}" with one line per source you read in full, its '
-        'citation as above, on one line. The last line of the file, with '
-        f'nothing after it, is "{PREFIX} {CONSISTENT}" if the unit says '
-        'nothing that the '
-        f'texts contradict, else "{PREFIX} {INCONSISTENT}".',
+        'of it and what the text says, and, if the unit says anything that a '
+        'text contradicts, what is wrong, where, and what it should say.',
+        'The file ends with these three lines, in this order, with nothing '
+        'after them:', _FORM,
+        f'{READ} gives the numbers above of the sources that you read in '
+        f'full. {FINDING} {NONE} if the texts contradict nothing that the '
+        f'unit says; {WORDING} if what they contradict is prose alone, which '
+        'no Lean statement or definition, no baseline or bound and not the '
+        'grade rests on, so that correcting the prose sets the unit right; '
+        f'{CONTENT} otherwise. {PREFIX} {CONSISTENT} goes with {NONE}, '
+        f'{INCONSISTENT} with {WORDING} or {CONTENT}.',
         'Nobody is watching this run, so do not ask questions. Commit '
         f'nothing and switch to no other branch. {pipeline.FOREGROUND}'
+    ])
+
+
+# The form of the three last lines of a recheck, as a task gives it.
+_FORM = '\n'.join([
+    f'{READ} <the numbers of the sources read in full, as "1, 2", or "none">',
+    f'{FINDING} <{" | ".join(FINDINGS)}>',
+    f'{PREFIX} <{CONSISTENT} | {INCONSISTENT}>'
+])
+
+
+def mend_task(out: str, problem: str) -> str:
+    """The task of the short run that mends the end of a recheck."""
+    return '\n\n'.join([
+        f'A recheck in {out} does not end as it must: {problem}. It must end '
+        'with these three lines, in this order, with nothing after them:',
+        _FORM, f'{READ} gives the numbers of the sources, as the file numbers '
+        f'them, that it says were read in full. {FINDING} {NONE} if the file '
+        f'finds nothing that a text contradicts; {WORDING} if what it finds '
+        'is prose alone, which no Lean statement or definition, no baseline '
+        f'or bound and not the grade rests on; {CONTENT} otherwise. {PREFIX} '
+        f'{CONSISTENT} goes with {NONE}, {INCONSISTENT} with {WORDING} or '
+        f'{CONTENT}.',
+        f'Take each from what the file says, and change nothing else: only '
+        f'the end of {out}, and no other file. Read no source and judge '
+        'nothing again. Nobody is watching this run, so do not ask questions. '
+        f'Commit nothing and switch to no other branch. {pipeline.FOREGROUND}'
     ])
 
 
@@ -530,35 +637,179 @@ def _record(root: pathlib.Path, item: Checked) -> list[str]:
                                       == CHALLENGE):
         changed.append(listed)
     home = _home(item.kind, item.unit)
-    if unit_runs.record_runs(root, home, [(item.run_id, None)]):
+    if unit_runs.record_runs(root, home,
+                             [(run_id, None) for run_id in item.run_ids]):
         changed += unit_runs.committed_paths(home)
     return changed
 
 
+def _check_units(
+    context: pipeline.Context, repository: delivery.Repository,
+    by_unit: Mapping[str, Sequence[Wanted]]
+) -> tuple[list[Checked], list[tuple[str, str]]]:
+    """Rechecks each unit; one that is refused is listed with why, and the
+    others go on (module docstring, step 5)."""
+    checked, refused = [], []
+    for unit, items in sorted(by_unit.items()):
+        try:
+            checked.append(_check_unit(context, repository, unit, items))
+        except RecheckError as error:
+            context.log(f'REFUSED: {error}')
+            refused.append((unit, str(error)))
+    return checked, refused
+
+
+def _left(repository: delivery.Repository, before: set[str], out: str,
+          record) -> str | None:
+    """What is wrong with what a run left, or None."""
+    extra = sorted(set(repository.changed_paths()) - before - {out})
+    if extra:
+        return f'it changed {", ".join(extra)}'
+    if record.status != 'completed':
+        return f'it ended {record.status}'
+    if not (repository.root / out).is_file():
+        return f'it left no {out}'
+    return None
+
+
 def _check_unit(context: pipeline.Context, repository: delivery.Repository,
                 unit: str, items: Sequence[Wanted]) -> Checked:
-    """Has one unit rechecked, in place, and checks what the run left."""
+    """Has one unit rechecked, in place, and checks what the runs left
+    (module docstring, steps 3 and 5)."""
     root, kind = context.root, items[0].kind
     out = _out(kind, unit)
-    role = (claim_review.REVIEWER_ROLE
-            if kind == RESULT else seal.SETUP_REVIEWER_ROLE)
+    text = task(unit, kind, items)
+    key = _key(root, kind, unit, text, items)
+    kept = _kept(root, key, out)
+    if kept is not None:
+        (root / out).write_text(kept[1], encoding='utf-8')
+        run_ids = kept[0]
+    else:
+        run_ids = _run(context, repository, unit, out, text, len(items))
+        _keep(root, run_ids, key, out)
+    found = ending((root / out).read_text(encoding='utf-8'), len(items))
+    read = tuple(items[number - 1].entry
+                 for number in found.read
+                 if items[number - 1].entry)
+    context.log(f'{unit}: {found.verdict} ({found.finding}), by '
+                f'{", ".join(run_ids)}' + (' (kept)' if kept else ''))
+    return Checked(unit, kind, run_ids, found.verdict, out, read, found.finding,
+                   kept is not None)
+
+
+def _run(context: pipeline.Context, repository: delivery.Repository, unit: str,
+         out: str, text: str, count: int) -> tuple[str, ...]:
+    """Runs the recheck of one unit, and the run that mends its end if it
+    needs one; returns their ids."""
+    role = (claim_review.REVIEWER_ROLE if not out.startswith(paths.DOMAINS_DIR)
+            else seal.SETUP_REVIEWER_ROLE)
+    run_ids: list[str] = []
+    # A recheck that the run does not write must not be read from before.
+    (repository.root / out).unlink(missing_ok=True)
     before = set(repository.changed_paths())
-    record = pipeline.run_in_place(context, repository, role,
-                                   task(unit, kind, items))
-    extra = sorted(set(repository.changed_paths()) - before - {out})
-    found = verdict(root / out)
-    if extra or found is None or record.status != 'completed':
-        raise RecheckError(
-            f'{unit}: the {role} run {record.run_id} did not leave a recheck '
-            f'that ends with "{PREFIX} {CONSISTENT}" or "{INCONSISTENT}" in '
-            f'{out} alone' +
-            (f'; it changed {", ".join(extra)}' if extra else '') +
-            f'. Its files are in {paths.RUNS_DIR}/{record.run_id}/')
-    lines = read_in_full(root / out)
-    read = tuple(item.entry for item in items if item.entry and any(
-        sources.matches(line, dict(item.record)) for line in lines))
-    context.log(f'{unit}: {found}, by {record.run_id}')
-    return Checked(unit, kind, record.run_id, found, out, read)
+    for current in (text, None):
+        if current is None:
+            current = mend_task(out, problem)
+            context.log(f'{unit}: {problem}; a run mends the end of {out}')
+        record = pipeline.run_in_place(context, repository, role, current)
+        run_ids.append(record.run_id)
+        left = _left(repository, before, out, record)
+        if left:
+            raise RecheckError(
+                f'{unit}: the {role} run {record.run_id} left no recheck in '
+                f'{out} alone: {left}. Its files are in '
+                f'{paths.RUNS_DIR}/{record.run_id}/')
+        try:
+            ending((repository.root / out).read_text(encoding='utf-8'), count)
+            return tuple(run_ids)
+        except ValueError as error:
+            problem = str(error)
+    raise RecheckError(f'{unit}: {out} does not end as it must, after the run '
+                       f'that mended it: {problem}. Its files are in '
+                       f'{paths.RUNS_DIR}/{run_ids[-1]}/')
+
+
+def _inputs(root: pathlib.Path, kind: str, unit: str) -> list[str]:
+    """The files of a unit that a recheck reads, but its own and the records
+    of runs, from the repository root."""
+    if kind == RESULT:
+        folder = root / paths.RESULTS_DIR / unit
+        found = [
+            path for path in folder.rglob('*')
+            if path.is_file() and path.relative_to(folder).parts[0] not in (
+                run_files.DIR_NAME, unit_runs.FILE_NAME, RESULT_FILE)
+        ]
+    elif kind == MODEL:
+        folder = root / paths.DOMAINS_DIR / unit
+        found = [
+            path for path in folder.iterdir()
+            if path.is_file() and path.name not in (MODEL_FILE,
+                                                    unit_runs.FILE_NAME)
+        ]
+    else:
+        domain, question = unit.split('@', 1)
+        found = [root / challenges.json_file(domain, question)]
+        folder = root / paths.DOMAINS_DIR / domain / challenges.DIR / question
+        if folder.is_dir():
+            found += [
+                path for path in folder.rglob('*')
+                if path.is_file() and path.name != CHALLENGE_FILE
+            ]
+    return sorted(str(path.relative_to(root)) for path in found)
+
+
+def _key(root: pathlib.Path, kind: str, unit: str, text: str,
+         items: Sequence[Wanted]) -> str:
+    """The digest under which a recheck is kept (module docstring, step 5):
+    of its task, of the texts and of the unit's files."""
+    digest = hashlib.sha256()
+    for part in (kind, unit, text):
+        digest.update(part.encode('utf-8') + b'\0')
+    for name in sorted({item.file for item in items} |
+                       set(_inputs(root, kind, unit))):
+        path = root / name
+        digest.update(
+            name.encode('utf-8') + b'\0' + (hashlib.sha256(path.read_bytes(
+            )).hexdigest() if path.is_file() else '').encode('ascii') + b'\0')
+    return digest.hexdigest()
+
+
+def _keep(root: pathlib.Path, run_ids: Sequence[str], key: str,
+          out: str) -> None:
+    """Keeps a recheck that passed with its first run."""
+    path = root / paths.RUNS_DIR / run_ids[0] / KEPT_NAME
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(
+        {
+            'key': key,
+            'file': out,
+            'run_ids': list(run_ids),
+            'text': (root / out).read_text(encoding='utf-8')
+        },
+        indent=2,
+        ensure_ascii=False) + '\n',
+                    encoding='utf-8')
+
+
+def _kept(root: pathlib.Path, key: str,
+          out: str) -> tuple[tuple[str, ...], str] | None:
+    """A kept recheck under ``key``, whose runs completed: their ids and its
+    text; None if there is none."""
+    for path in sorted((root / paths.RUNS_DIR).glob(f'*/{KEPT_NAME}'),
+                       reverse=True):
+        try:
+            kept = json.loads(path.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(kept, dict) or kept.get('key') != key or kept.get(
+                'file') != out or not isinstance(kept.get('text'), str):
+            continue
+        run_ids = tuple(str(run_id) for run_id in kept.get('run_ids') or ())
+        if run_ids and all(
+                pipeline.read_record(root, run_id).get('status') == 'completed'
+                for run_id in run_ids):
+            return run_ids, kept['text']
+    return None
 
 
 def _available(root: pathlib.Path, wanting: Sequence[Wanted],
@@ -587,11 +838,12 @@ def recheck(root: pathlib.Path,
     (module docstring).
 
     Returns:
-        The outcome. Units whose texts are missing are listed, not checked.
+        The outcome. Units whose texts are missing are listed, not checked;
+        units whose recheck is refused are listed with why, and the others
+        go on (module docstring, step 5).
 
     Raises:
-        RecheckError: If a run leaves no recheck or changes another file,
-            ``--papers`` cannot be read, or the ledger has problems.
+        RecheckError: If ``--papers`` cannot be read.
         domains.DomainError: If the domain does not load.
         delivery.DeliveryError: If the work tree is not clean, or a git or
             gh command fails.
@@ -613,23 +865,22 @@ def recheck(root: pathlib.Path,
     by_unit = _available(root, wanting, log)
     if not by_unit:
         return RecheckOutcome(tuple(wanting), placement, ())
-    context = pipeline.make_context(root,
-                                    options.permission,
-                                    options.allow_unlocked,
-                                    environ,
-                                    executor,
-                                    log,
-                                    bot=options.bot,
-                                    roles=(claim_review.REVIEWER_ROLE,
-                                           seal.SETUP_REVIEWER_ROLE))
-    checked = [
-        _check_unit(context, repository, unit, items)
-        for unit, items in sorted(by_unit.items())
-    ]
+    checked, refused = _check_units(
+        pipeline.make_context(root,
+                              options.permission,
+                              options.allow_unlocked,
+                              environ,
+                              executor,
+                              log,
+                              bot=options.bot,
+                              roles=(claim_review.REVIEWER_ROLE,
+                                     seal.SETUP_REVIEWER_ROLE)), repository,
+        by_unit)
     files = [path for item in checked for path in _record(root, item)]
     return RecheckOutcome(
         tuple(wanting), placement, tuple(checked),
-        _deliver(root, domain, checked, files, options.deliver, git_runner))
+        _deliver(root, domain, checked, files, options.deliver, git_runner),
+        tuple(refused))
 
 
 def _deliver(root: pathlib.Path, domain: str, checked: Sequence[Checked],
@@ -681,15 +932,21 @@ def _branch(domain: str, part: str) -> str:
 
 def _body(checked: Sequence[Checked]) -> str:
     """The description of a pull request of rechecks."""
-    return '\n'.join([
+    lines = [
         'Rechecks against texts that their reviews could not read '
         '(`docs/source_records.md`, "Rechecking"):', ''
-    ] + [
-        f'*   `{item.unit}`: **{item.verdict}**, by run `{item.run_id}`, in '
-        f'`{item.file}`' +
-        (f'; read in full: {len(item.read)}' if item.read else '')
-        for item in checked
-    ] + ([
-        '', 'An `INCONSISTENT` recheck is for the owner: the unit stays as '
-        'it is until it is unsealed and corrected.'
-    ] if any(item.verdict == INCONSISTENT for item in checked) else [])) + '\n'
+    ]
+    for item in checked:
+        lines.append(f'*   `{item.unit}`: **{item.verdict}** '
+                     f'({item.finding}), by '
+                     f'{", ".join(f"`{run_id}`" for run_id in item.run_ids)}, '
+                     f'in `{item.file}`' +
+                     (f'; read in full: {len(item.read)}' if item.read else ''))
+    if any(item.verdict == INCONSISTENT for item in checked):
+        lines += [
+            '', 'An `INCONSISTENT` recheck is for the owner. A result whose '
+            'finding is `WORDING` can be corrected without unsealing it: '
+            '`python -m loopgt correct <id> --deliver pr`. Otherwise the unit '
+            'stays as it is until it is unsealed and revised.'
+        ]
+    return '\n'.join(lines) + '\n'
