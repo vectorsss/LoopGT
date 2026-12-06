@@ -580,6 +580,18 @@ class StaleSealsTest(_SealsTestCase):
             'it too'
         ])
 
+    def test_unseal_and_revoke_refuse_a_lock_that_does_not_parse(self):
+        fake_repo.write_solvable(self.root)
+        (self.root / 'sealed.lock').write_text('<<<<<<< HEAD\n{}\n')
+        for argv in (('unseal', 'toy'), ('revoke', f'{self._UNIT}/x',
+                                         '--reason', 'Why.')):
+            with self.subTest(argv=argv):
+                code, output = self._main(*argv)
+                self.assertEqual(code, 2)
+                self.assertTrue(
+                    output.startswith('error: sealed.lock is unreadable: '),
+                    output)
+
     def test_status_refuses_a_lock_that_does_not_parse(self):
         fake_repo.write_solvable(self.root)
         (self.root / 'sealed.lock').write_text('<<<<<<< HEAD\n{}\n')

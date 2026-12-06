@@ -359,14 +359,19 @@ def _is_solution(root: pathlib.Path, unit: str) -> bool:
         return True
 
 
+def _seals(root: pathlib.Path) -> dict[str, dict]:
+    """Returns the seals of ``sealed.lock``; none if it does not parse, which
+    the command that changes it then reports."""
+    try:
+        return freeze.read_seals(root)
+    except ValueError:
+        return {}
+
+
 def _fresh_seals(root: pathlib.Path) -> set[str]:
     """Returns the seals that are not stale now (``seal.stale``): before a
     change, those of which the change may leave some stale."""
-    try:
-        units = freeze.read_seals(root)
-    except ValueError:
-        return set()
-    return {name for name in units if not seal.stale(root, name)}
+    return {name for name in _seals(root) if not seal.stale(root, name)}
 
 
 def _describe(root: pathlib.Path, name: str) -> str:
@@ -416,7 +421,7 @@ def _lowering(root: pathlib.Path, names: list[str], which: str) -> str:
 
 def _cmd_unseal(args: argparse.Namespace, root: pathlib.Path) -> int:
     fresh = _fresh_seals(root)
-    files = set((freeze.read_seals(root).get(args.unit) or {}).get('files', {}))
+    files = set(_seals(root).get(args.unit, {}).get('files', {}))
     dependents = seal.unseal(root, args.unit)
     print(f'unsealed {args.unit}. Audit again every proof that relied on it. '
           'Its records of evidence stay; one about content that changes '
@@ -428,7 +433,7 @@ def _cmd_unseal(args: argparse.Namespace, root: pathlib.Path) -> int:
               f'{", ".join(kept)}.')
     if not stale:
         return 0
-    units = freeze.read_seals(root)
+    units = _seals(root)
     print(f'Stale now, until {args.unit} is sealed or frozen again with the '
           'bytes they import:')
     for name in stale:
