@@ -1,0 +1,18 @@
+I read both texts in full, and nothing the unit says about them is contradicted. The recheck is in `results/shapley_side_payments/review_recheck.md` and ends with `RECHECK: CONSISTENT`.
+
+**Benchekroun & Taherkhani (2014), journal version:**
+- **Interior emissions:** it assumes them in its condition (11), using the same sentence the round-1 Reviewer quoted from the working paper.
+- **The IDP:** it discusses only the IDP's derivatives with respect to the damage parameters (Propositions 7a, 7b and 10). It never discusses the sign of the IDP itself.
+- **Transfers:** they appear only in its literature review. It never compares the Shapley value with a player's own cost under cooperation.
+- **The worry in `claim.md`:** the unit allowed that the journal version might treat binding bounds or make that comparison. It does neither.
+- **One loose phrase:** the round-1 Reviewer said this paper uses the IDP "in closed form". The paper actually calls the IDP "cumbersome" and never writes it out; only the Shapley value and the IDP's derivatives are explicit. I noted this as loose wording, not a contradiction.
+- **Bibliographic details:** authors, title and DOI match. This copy is the 2013 online version and prints no volume or pages, so "4(1) 32–57, 2014" can't be confirmed from it, but nothing contradicts it.
+
+**Petrosyan & Zaccour (2018), Handbook chapter:**
+- **Bibliographic details:** the record is right on authors, title, the Handbook, pages 595–632, year and DOI.
+- **The pollution example (Section 5.3):** it is a variant of the 2003 model, not a restatement. It has identical benefit parameters, damages that differ across players and no emission bounds at all.
+- **What it doesn't contain:** nothing on binding bounds, no comparison with each player's own cooperative cost, and no remark that an IDP can be negative. In its random-duration section it assumes the IDP is nonnegative.
+- **The record's guesses:** they were all hedged ("may", "unlikely"), so nothing in the chapter refutes them.
+- **IDP formula:** it matches the one the unit uses.
+
+The file notes that both `unverified_sources` entries can now be dropped. I wrote no other file and committed nothing.

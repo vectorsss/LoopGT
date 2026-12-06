@@ -1,0 +1,14 @@
+I read both papers in full, and neither text contradicts anything the unit says about it. The recheck ends with `RECHECK: CONSISTENT`; it's in `results/minimax_shapley_shift/review_recheck.md`, the only file I wrote, and nothing is committed.
+
+**Zaccour (JOTA 2003)**
+- The citation details are right.
+- The "two definitions" the paper proves equal are its equilibrium approach (the coalition against each left-out player separately) and the Petrosjan–Zaccour approach, where left-out players are fixed at their Nash controls. That confirms the earlier review's guess.
+- The paper names the von Neumann–Morgenstern option only to set it aside, and computes no Shapley values. So it doesn't touch the claim.
+- Its result also assumes interior solutions and no interaction between players' controls. The review didn't mention these conditions, but the claim doesn't depend on them.
+
+**Marova, Gromova, Barsuk, Shagushina (Mathematics 2020)**
+- The citation details and the description of the model are right: n players, absorption, fixed end time, no discounting, and the same four characteristic functions as Gromova–Marova–Gromov. Its constraints keep the players' optimal controls from hitting zero.
+- It computes and compares no Shapley values anywhere, not only in the half read earlier. The earlier reviews left open whether the unread part does; it doesn't, and they had only called it unknown.
+- There is no version of Gromova–Marova–Gromov's Proposition 4.4 with absorption in it, and no closed form for the gap between Shapley values.
+
+The unit says this paper's controls are "interior". That holds for the optimising controls. But in two of its four characteristic functions the outsiders' worst-case controls sit at their upper bound `b_j`, the same corner as the claim's outsiders emitting `ē_j`. I noted this as loose wording, not a contradiction.

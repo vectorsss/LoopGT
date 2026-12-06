@@ -1,0 +1,17 @@
+The recheck's verdict is **RECHECK: INCONSISTENT**: one sentence in the unit says something about Parilina, Sedakov and Zaccour (2017) that the full text contradicts. I wrote the result to `results/price_of_anarchy/review_recheck.md` and changed no other file.
+
+The PDF is the publisher's accepted manuscript, not the final typeset version. The DOI matches (10.1016/j.ejor.2016.09.025), and I read all 31 pages. The manuscript doesn't print the volume, issue or page numbers, so I couldn't check `258(2) 790-800`; nothing in it disagrees with them.
+
+**What is wrong:** `claim.md` lines 101–102 say the paper "studied numerically on a pollution control model, with and without economic interaction between the players". The text contradicts both halves:
+- **Not numerical.** The study is analytic only: Theorem 3, Proposition 1 and their proofs. Section 5 says everything is characterised "without specifying the parameter numerical values", and the paper has no tables, figures or computations.
+- **Only one case.** The pollution model always has interaction between the players' revenues (a shared market price). Remark 5 contrasts this with the usual model where revenue depends only on a player's own emissions, and the paper never treats that case.
+
+The sentence probably comes from the 2016 working paper's abstract, which I couldn't read. But `claim.md` says it of the published article. The review file names a corrected wording.
+
+**What the text settles:** the unit and review had left these questions open, and the answers don't hurt the claim.
+- The paper assumes interior solutions throughout, so it never treats emission bounds that bind.
+- It gives neither n²/(2n−1) nor (2n²−2n+1)/n², and it doesn't show the price of anarchy is unbounded for the Petrosjan–Zaccour model.
+- Its explicit price of anarchy is a ratio of profits in its own discrete-time model, so the claim's interior value is not a special case of it.
+- It does not cite Petrosjan and Zaccour (2003).
+
+So the earlier review's "moderate" confidence that the paper doesn't anticipate the claim holds up. Everything else the unit says about this paper, including its `sources.json` record, agrees with the text.

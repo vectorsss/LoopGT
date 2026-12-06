@@ -13,8 +13,5 @@
   "human_signoff": null,
   "research_run": "20261205T032231Z-researcher-claude-code-7860",
   "review_run": "20261205T033114Z-reviewer-claude-code-2c54",
-  "unverified_sources": [
-    "H. Benchekroun and F. Taherkhani, \"Adaptation and the Allocation of Pollution Reduction Costs\", Dynamic Games and Applications 4(1) (2014) 32-57, DOI 10.1007/s13235-013-0085-8.",
-    "L. A. Petrosyan and G. Zaccour, \"Cooperative Differential Games with Transferable Payoffs\", in Handbook of Dynamic Game Theory (2018), DOI 10.1007/978-3-319-44374-4_12."
-  ]
+  "unverified_sources": []
 }
