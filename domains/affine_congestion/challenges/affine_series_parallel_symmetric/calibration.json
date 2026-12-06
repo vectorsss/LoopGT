@@ -1,0 +1,78 @@
+{
+  "challenge": "affine_congestion@affine_series_parallel_symmetric",
+  "targets": [
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.lowerMonotone",
+      "statement": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.Stmt_lowerMonotone",
+      "kind": "monotone",
+      "side": "lower"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.upperMonotone",
+      "statement": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.Stmt_upperMonotone",
+      "kind": "monotone",
+      "side": "upper"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.upperFloor",
+      "statement": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.Stmt_upperFloor",
+      "kind": "floor",
+      "side": "upper",
+      "source": "B. Hao and C. Michini, The price of anarchy in series-parallel network congestion games, Mathematical Programming 203, pp. 499-529, 2024, Example 1 and Fig. 1 (the 3-player series-parallel game of Fotakis, with a PNE of cost 15 and a social optimum of cost 11, PoA 15/11; the floor excludes every c < 15/11, since sumExceeds is strict and the game attains 15/11 without exceeding it), https://doi.org/10.1007/s10107-022-01803-w (read in the preprint of 30 September 2021, https://optimization-online.org/wp-content/uploads/2020/11/8108.pdf, whose numbering this cites)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.knownFotakis",
+      "statement": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.Stmt_knownFotakis",
+      "kind": "known",
+      "source": "B. Hao and C. Michini, The price of anarchy in series-parallel network congestion games, Mathematical Programming 203, pp. 499-529, 2024, Example 1 and Fig. 1 (the PNE p1 = (e1, e2, e6), p2 = (e1, e5, e3), p3 = (e4, e2, e3) of cost 15 and the optimum reached by moving one unit of flow from (e1, e2, e3) to (e7), of cost 11; the edges e1, ..., e7 are the facilities 0, ..., 6), https://doi.org/10.1007/s10107-022-01803-w (read in the preprint of 30 September 2021, https://optimization-online.org/wp-content/uploads/2020/11/8108.pdf, whose numbering this cites)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.notWheatstone",
+      "statement": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.Stmt_notWheatstone",
+      "kind": "distinguish",
+      "note": "misreading 1: the paths of an arbitrary directed acyclic network, such as the Wheatstone network, instead of a series-parallel one"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.notTooNarrow",
+      "statement": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.Stmt_notTooNarrow",
+      "kind": "distinguish",
+      "note": "misreading 2: a class too narrow, parallel links only, extension-parallel networks only, or linear latencies only (b_e = 0)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.allPaths",
+      "statement": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.Stmt_allPaths",
+      "kind": "distinguish",
+      "note": "misreading 3: a strategy set that is not exactly the set of all (s, t)-paths of one network: a subfamily of the paths, a condition on player 0 alone without symmetry, or another network for each player"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.disjointParts",
+      "statement": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.Stmt_disjointParts",
+      "kind": "distinguish",
+      "note": "misreading 4: a series or parallel composition on facility indices without disjoint edge sets, which builds path families of no network"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.sumNotMax",
+      "statement": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.Stmt_sumNotMax",
+      "kind": "distinguish",
+      "note": "misreading 5: the maximum social cost (maxExceeds) instead of the sum (sumExceeds)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.worstEquilibrium",
+      "statement": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.Stmt_worstEquilibrium",
+      "kind": "distinguish",
+      "note": "misreading 6: the ratio at the best equilibrium (price of stability), or an equilibrium with strict inequalities"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.playersFree",
+      "statement": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.Stmt_playersFree",
+      "kind": "distinguish",
+      "note": "misreading 7: the number of players fixed, or the lower bound read as attained by one instance instead of approached in the limit"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.simplePaths",
+      "statement": "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.Stmt_simplePaths",
+      "kind": "distinguish",
+      "note": "misreading 8: latencies or graphs too general: delays other than the Setup affine ones, walks, or edge sets that merely contain an (s, t)-path"
+    }
+  ]
+}

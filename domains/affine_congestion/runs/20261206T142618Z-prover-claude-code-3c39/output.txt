@@ -1,0 +1,20 @@
+I proved all 12 calibration theorems in `lean/LoopGT/Domains/AffineCongestion/Challenges/AffineSeriesParallelSymmetric/Calibration/Proof.lean`, but the audit passes only 11 of them. It marks the twelfth, `simplePaths`, as `vacuous` because of how its frozen statement is written, not because of the proof. The file builds cleanly, passes the Lean lint, has no `sorry`, new axiom or `native_decide`, and `freeze check` is OK. Nothing is committed.
+
+**Audit result** (`python -m loopgt audit affine_congestion`):
+
+| Target | Status | Axioms |
+|---|---|---|
+| `lowerMonotone`, `upperMonotone`, `upperFloor`, `knownFotakis`, `notWheatstone`, `notTooNarrow`, `allPaths`, `disjointParts`, `sumNotMax`, `worstEquilibrium`, `playersFree` | `proved` | `propext`, `Classical.choice`, `Quot.sound` |
+| `simplePaths` | `vacuous` | — |
+
+**Why `simplePaths` fails.** `Stmt_simplePaths` contains `∀ c, upper c ↔ (...)`. `upper c` is built on `LowersUpperBound`, which is trivially true if no valid game is in the class. The audit's vacuity check therefore requires the statement to also assert, as a separate conjunct, that a valid game in the class exists (`Witness family IsSeriesParallelNetworkGame`), and this statement has none. I'm not allowed to change the statement, so I left it alone. I checked a fix with a temporary file, since deleted: adding `LoopGT.Witness family IsSeriesParallelNetworkGame ∧` to `Stmt_simplePaths`. With `twoLink` as the example game, that version passes the same check with the standard axioms only. Whoever maintains the challenge's statements would need to make that change. `Stmt_playersFree` has the same `↔` shape with `lower c`, but the check doesn't apply to the predicate `lower` uses, so it passes.
+
+**How the proofs work.**
+- **Series-parallel paths:** three general lemmas cover every series-parallel family of paths:
+  - **`sp_basic`:** the family is nonempty and each path is a nonempty subset of the edges.
+  - **`sp_antichain`:** no path contains another, which gives `disjointParts` and rules out `chain`.
+  - **`sp_split`:** the network is a single edge, a series composition or a parallel composition. For the Wheatstone network and `subPaths`, Lean checks by enumeration that neither composition fits.
+- **One- and two-edge networks:** for `simplePaths`, a series or parallel composition needs at least two edges, so only the expected path families remain.
+- **Concrete games:** all latencies have whole-number coefficients, so costs, equilibrium checks and the enumeration over every profile of `twoLink` are computed on natural numbers by `decide` (`decide +kernel` for the two equilibrium checks on `fotakis`).
+
+I wrote the explanation and the suggested fix to `runs/20261206T142618Z-prover-claude-code-3c39/calibration_report.md`, and the decisions to `notes/affine_series_parallel_symmetric_calibration.md`. I didn't change `domains/affine_congestion/calibration.md`, because the instructions only ask for that for `nonempty` and `calibration` targets, and these are of other kinds.

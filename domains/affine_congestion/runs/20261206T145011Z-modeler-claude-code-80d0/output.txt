@@ -1,0 +1,15 @@
+I fixed the vacuous `simplePaths` target by adding the missing guard. The Prover's proof file no longer builds now, so the audit fails until a Prover updates one proof.
+
+**The fault:** the target was true, and the challenge's definitions are fine. What was wrong was the statement. `Stmt_simplePaths` contains `∀ c, upper c ↔ …`, and `upper c` is a `LowersUpperBound`, which is true automatically if no valid game is in the class. Rule 2 of `AGENTS.md` requires a `Witness` of the same family and condition next to it, and there was none.
+
+**The change:** `Stmt_simplePaths` in `lean/LoopGT/Domains/AffineCongestion/Challenges/AffineSeriesParallelSymmetric/Calibration.lean` now starts with `LoopGT.Witness family IsSeriesParallelNetworkGame ∧`. This is the fix the Prover suggested and already checked in a scratch file. Its docstring now says why the conjunct is there. Nothing else changed: not the other targets, not `calibration.json`, and not the sealed challenge files.
+
+**Checks:**
+- Both `lake build` commands succeed, for the challenge and for its Calibration.
+- The Lean lint (`ci/gate/lean_lint.py`) reports nothing on the file.
+- `selftest affine_congestion` and `freeze check` pass.
+- `audit affine_congestion` now fails to build the Prover's `Calibration/Proof.lean`. Its proof of `simplePaths` was written for the old statement. All twelve targets live in that file, so all of them read as `build_failed` until it is fixed.
+
+**For the next Prover round:** I left `Calibration/Proof.lean` alone, because the Modeler writes no proofs. The fix is to wrap the current `simplePaths` proof as `⟨⟨twoLink, twoLink_valid, twoLink_sp⟩, <current proof>⟩`, which is what the Prover's report proposes. After that, the audit should pass this target. I couldn't confirm that myself without writing the proof.
+
+The decision is recorded in `notes/affine_series_parallel_symmetric_modeler_revision.md`, under "Revision 2". Nothing a human needs to decide beyond that; nothing was committed.
