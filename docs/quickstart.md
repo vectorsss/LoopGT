@@ -54,12 +54,19 @@ python -m loopgt audit demo_nfg
 
 *   `freeze check` prints `frozen files OK`. The verifier, the review
     rubric and every reviewed specification are hash-locked in
-    `frozen.lock` or `sealed.lock`. The audit refuses to run when one of
-    them has changed.
-*   `levels` prints the review level of every domain and every claim:
+    `frozen.lock` or `sealed.lock`, and so are the reviews of the seals,
+    the calibrations recorded since each seal was made, and the attested
+    calibration that a seal kept from before it. The audit refuses to run
+    when one of them has changed.
+*   `levels` prints the review level of every domain, claim and challenge:
     `draft` means that nobody has reviewed it yet, `agent` that it was
     sealed after an agent review, `human` that a human reviewed it. The
-    demo is `draft`; the two worked examples and their claims are `agent`.
+    demo is `draft`; the Setups of the two worked examples are `human`, and
+    their claims, challenges and solutions `agent` or, for a challenge not
+    sealed yet, `draft`.
+    A seal whose imported files changed after it is *stale*: `levels`
+    says so and why, and its results count as drafts
+    (`docs/review_modes.md`, "Stale seals").
 *   `audit` builds the domain and checks every target against its
     statement in `Statements.lean`. It first warns that the demo is a draft
     (step 7), then reports, for each target, a status and the axioms the
@@ -201,6 +208,7 @@ two ways to do it (`docs/review_modes.md`):
 |---|---|---|
 | `error: no backend selected` | no agent was named | pass `--backend`, or set `LOOPGT_BACKEND` |
 | `ABORT: frozen files changed or not locked` | a protected file differs from `frozen.lock` or `sealed.lock` | `freeze check` names the file; restore it, or have a human review the change and run `freeze lock` |
+| `levels` or `status` says `stale` | a file that a seal imports changed after the seal | the owner lowers the results to `candidate`, or reviews and seals them again (`docs/review_modes.md`, "Stale seals") |
 | the run record says `running` | the agent session is still open | exit the agent |
 | `lake` reports the wrong Lean version | `lake` was started outside the repository root | run it from the root, where `lean-toolchain` is |
 | the agent asks before every command | its own permission checks | answer the prompts, or see "Run flags" in `docs/agents.md` for unattended runs |

@@ -21,6 +21,8 @@ def _head(page: layout.Page, model: models.Model) -> markup.Html:
         layout.badge(wording.reproduced(model.proved, len(model.calibration)),
                      'green'),
     ]
+    if model.stale:
+        tags.insert(1, layout.badge(wording.STALE, 'amber'))
     return el('section',
               el('p',
                  page.link(wording.MODELS, layout.MODELS),
@@ -30,6 +32,8 @@ def _head(page: layout.Page, model: models.Model) -> markup.Html:
               el('h1', model.title),
               el('p', layout.model_source(page, model), class_='byline'),
               el('p', join(*tags, sep=' ')),
+              el('p', wording.stale(model.stale), class_='note')
+              if model.stale else None,
               class_='head')
 
 

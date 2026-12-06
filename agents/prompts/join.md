@@ -33,6 +33,8 @@ lists every question with a number, open or not:
 | `status` | `open`, or why it left the list: `answered`, `known`, `superseded` or `withdrawn` |
 | `level` | the review level of the question, which is that of its challenge: `draft` while it has none or nobody reviewed it, `agent` once a challenge is sealed after an agent review, `human` once a human froze it |
 | `challenge` | the question stated in Lean, or null: its unit, its level, its Lean file, the definitions that a solution proves, and its `history`: the published baselines, then each verified solution with its value |
+| `challenge.calibration` | `theorems`: the targets of its calibration that the audit proved, empty if it is not calibrated; `recorded`: the day its calibration was recorded, or null; `uncalibrated`: why it is not calibrated, or null if it is |
+| `challenge.stale` | why its seal is stale, each reason once; empty if it is not |
 | `model_level` | the review level of the Setup it is about: `draft`, `agent` (sealed after an agent review) or `human` (frozen after a human review) |
 | `card` | its card, in Markdown |
 | `parts` | the question, the best known bounds with their sources, our claims on it, and what the Setup lacks for it |
@@ -101,8 +103,10 @@ question whose `model_level` is `agent` or `human`.
 3.  Cite each baseline in the JSON file, with the theorem and a link that
     you opened, and define its exact value in the Lean file. Take it from
     the source, not from the question's text: the review checks it there.
-4.  State its calibration: the targets under `calibration` in the JSON
-    file and their statements in `Challenges/<Question>/Calibration.lean`.
+4.  State its calibration: the targets in
+    `domains/<domain>/challenges/<question>/calibration.json`, which
+    `new-challenge` writes with no target, never in the challenge's JSON
+    file, and their statements in `Challenges/<Question>/Calibration.lean`.
     Its proofs, in `Challenges/<Question>/Calibration/`, are welcome; if
     you leave them out, a Prover of the owner's pipeline writes them.
 5.  Build it: `lake build LoopGT.Domains.<Domain>.Challenges.<Question>`
@@ -112,8 +116,15 @@ question whose `model_level` is `agent` or `human`.
 ### A solution
 
 A question whose challenge is sealed (its `challenge.level` is `agent` or
-`human`) can be solved without a review: prove a better bound, or settle
-its conjecture, and machines check it.
+`human`) and calibrated can be solved without a review: prove a better
+bound, or settle its conjecture, and machines check it. A challenge is
+calibrated when it is sealed or frozen, not stale, and exactly one record
+in `sealed.lock` that is in force records its calibration and passes its
+checks, with its review run published (`docs/domain_packs.md`,
+"Calibration of a challenge"); the owner adds one to a sealed challenge
+that has none, and no solution of a challenge without one is sealed. The
+index says it: `challenge.calibration.uncalibrated` is null, and
+`challenge.stale` empty.
 
 1.  Read `agents/roles/solver.md`. You play the Solver.
 2.  Choose a value that beats every solution in the challenge's `history`,
@@ -165,7 +176,8 @@ record.
 *   Lean files must pass the Lean lint: no command that defines syntax or
     notation or runs code, no `axiom`, no `native_decide`, no `#` command,
     and only the imports, options and attributes that it allows
-    (`docs/ci.md`, "Lean lint"). It reads comments too. Run it as the
+    (`docs/ci.md`, "Lean lint"). It reads comments too: write `import`,
+    even in a comment, only before a plain module name. Run it as the
     gate will:
 
     ```bash

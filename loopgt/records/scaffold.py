@@ -13,7 +13,9 @@ it to ``FROZEN``, or an agent reviews it and ``seal`` seals it.
 proof module ``Claims/<Claim>/Proof.lean``, with every name in the claim's
 namespace (``claim_namespace``). ``new_challenge`` writes a challenge of an
 open question from ``templates/challenge``: its ``challenges/<question>.json``
-and its Lean file ``Challenges/<Question>.lean`` (``challenges``).
+and its Lean file ``Challenges/<Question>.lean``, and the material of its
+calibration, an empty ``challenges/<question>/calibration.json`` and
+``Challenges/<Question>/Calibration.lean`` (``challenges``).
 ``new_solution`` writes a solution of a sealed or frozen challenge: a claim
 generated from it, with its records (``solution_records``) and a proof left
 as ``sorry``. ``docs/domain_packs.md`` describes the layout.
@@ -198,12 +200,13 @@ def new_claim(root: pathlib.Path, domain_name: str,
     return list(files)
 
 
-def _challenge_json(question: str,
-                    kind: str,
-                    value_type: str,
-                    calibration: bool = True) -> str:
-    """The JSON file of a new challenge, with its baselines left empty, and
-    its calibration, if it has one."""
+def _json_text(value: object) -> str:
+    """JSON in the repository's format for records and challenges."""
+    return json.dumps(value, indent=2, ensure_ascii=False) + '\n'
+
+
+def _challenge_json(question: str, kind: str, value_type: str) -> str:
+    """The JSON file of a new challenge, with its baselines left empty."""
     record: dict = {'question': question, 'kind': kind}
     if kind == challenges.BOUND:
         for side in challenges.SIDES:
@@ -212,9 +215,12 @@ def _challenge_json(question: str,
                 'type': value_type,
                 'baseline': '',
             }
-    if calibration:
-        record[challenges.CALIBRATION] = []
-    return json.dumps(record, indent=2, ensure_ascii=False) + '\n'
+    return _json_text(record)
+
+
+def _calibration_json(domain_name: str, question: str) -> str:
+    """The list of the targets of a new challenge's calibration: empty."""
+    return _json_text({'challenge': f'{domain_name}@{question}', 'targets': []})
 
 
 def new_challenge(
@@ -233,10 +239,11 @@ def new_challenge(
         value_type: For a bound, the type of a solution's value.
 
     Returns:
-        The files that were written: the JSON file, whose baselines and
-        calibration are empty until the drafter fills them, the Lean file,
-        whose definitions are ``sorry``, and the calibration's file, which
-        has no statement yet.
+        The files that were written: the JSON file, whose baselines are empty
+        until the drafter fills them, the Lean file, whose definitions are
+        ``sorry``, and the material of its calibration: ``calibration.json``,
+        which lists no target yet, and ``Calibration.lean``, which has no
+        statement yet.
 
     Raises:
         domains.DomainError: If the domain does not load, the question is not
@@ -263,6 +270,8 @@ def new_challenge(
             _challenge_json(question, kind, value_type),
         root / challenges.lean_file(domain, question):
             _challenge_lean(domain, question, kind, value_type),
+        root / challenges.calibration_json(domain_name, question):
+            _calibration_json(domain_name, question),
         root / challenges.calibration_file(domain, question):
             _fill(
                 'Calibration.lean', {
@@ -407,10 +416,8 @@ def _solution_files(root: pathlib.Path, solution: solutions.Solution,
             solution.domain, solution.assuming)).exists():
         files[challenges.json_file(solution.domain,
                                    solution.assuming)] = (_challenge_json(
-                                       solution.assuming,
-                                       challenges.CONJECTURE,
-                                       challenges.VALUE_TYPES[0],
-                                       calibration=False))
+                                       solution.assuming, challenges.CONJECTURE,
+                                       challenges.VALUE_TYPES[0]))
         files[challenges.lean_file(domain,
                                    solution.assuming)] = (_challenge_lean(
                                        domain, solution.assuming,

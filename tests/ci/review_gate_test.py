@@ -7,12 +7,14 @@ import unittest
 from unittest import mock
 
 from loopgt.core import freeze
+from loopgt.core import seal
 from loopgt.records import frontier
 from loopgt.records import questions
 from ci.gate import maintainers
 from ci.gate import review_gate
 from tests import fake_repo
 from tests import git_fixture
+from tests.ci import lock_fixture
 from tests.records import frontier_test
 
 _CLAIM_JSON = 'domains/toy/claims/better_bound.json'
@@ -391,33 +393,54 @@ _CHALLENGE_LEAN = 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.lean'
 _CHALLENGE_NAMESPACE = 'LoopGT.Toy.Challenges.WorstRatio'
 _CHALLENGE_CALIBRATION = (
     'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Calibration.lean')
+_CHALLENGE_TARGETS = 'domains/toy/challenges/worst_ratio/calibration.json'
 
 
 def _challenge(question: str = 'worst_ratio',
                record: dict | None = None,
                namespace: str | None = None,
-               calibration: str | None = None) -> dict[str, str]:
-    """The files of a drafted challenge, its calibration's included if its
-    record declares one."""
+               calibration: str | None = None,
+               legacy: bool = False) -> dict[str, str]:
+    """The files of a drafted challenge, both files of its calibration
+    included if its record has one.
+
+    Args:
+        question: The question.
+        record: As ``fake_repo.challenge_record`` returns it, with the
+            calibration under ``calibration``.
+        namespace: The namespace that its Lean file opens.
+        calibration: The namespace that the calibration's file opens.
+        legacy: Keep the calibration in the JSON file, as challenges did
+            before ``<question>/calibration.json``.
+    """
     camel = ''.join(part.capitalize() for part in question.split('_'))
     namespace = namespace or f'LoopGT.Toy.Challenges.{camel}'
-    record = record or fake_repo.challenge_record(question)
+    record = dict(record or fake_repo.challenge_record(question))
+    targets = record.get('calibration')
+    if targets is not None and not legacy:
+        del record['calibration']
     files = {
         f'domains/toy/challenges/{question}.json': json.dumps(record) + '\n',
         f'lean/LoopGT/Domains/Toy/Challenges/{camel}.lean':
             f'namespace {namespace}\n\ndef lower (c : Rat) : Prop := True\n'
             f'\nend {namespace}\n',
     }
-    if 'calibration' in record:
+    if targets is not None:
         calibration = calibration or f'{namespace}.Calibration'
         path = f'lean/LoopGT/Domains/Toy/Challenges/{camel}/Calibration.lean'
         files[path] = (f'namespace {calibration}\n\ndef Stmt_a : Prop := '
                        f'True\n\nend {calibration}\n')
+    if targets is not None and not legacy:
+        files[f'domains/toy/challenges/{question}/calibration.json'] = (
+            json.dumps({
+                'challenge': f'toy@{question}',
+                'targets': targets
+            }) + '\n')
     return files
 
 
-class ChallengeDraftTest(_GateTestCase):
-    """Under the strict rules, a challenge is drafted alone."""
+class _DraftTestCase(_GateTestCase):
+    """A base with a frozen Setup and open questions."""
 
     def setUp(self):
         super().setUp()
@@ -446,6 +469,10 @@ class ChallengeDraftTest(_GateTestCase):
         self.lock()
         self.base = self.commit({})
 
+
+class ChallengeDraftTest(_DraftTestCase):
+    """Under the strict rules, a challenge is drafted alone."""
+
     def test_a_new_challenge_alone_passes(self):
         self.commit(_challenge())
         report = self._check(strict=True)
@@ -464,22 +491,10 @@ class ChallengeDraftTest(_GateTestCase):
         })
         self.assertEqual(self._check(strict=True).problems, [])
 
-    def test_a_declared_calibration_must_be_added(self):
-        files = _challenge()
-        del files[_CHALLENGE_CALIBRATION]
-        self.commit(files)
-        self._assert_problem(self._check(strict=True),
-                             f'{_CHALLENGE_CALIBRATION} is missing')
-
     def test_another_file_of_the_challenges_folder_fails(self):
         other = 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Other.lean'
         self.commit({**_challenge(), other: 'def x := 1\n'})
         self._assert_problem(self._check(strict=True), 'exactly one new')
-
-    def test_the_calibration_opens_its_namespace(self):
-        self.commit(_challenge(calibration='LoopGT.Toy.Elsewhere'))
-        self._assert_problem(self._check(strict=True),
-                             f'namespace {_CHALLENGE_NAMESPACE}.Calibration')
 
     def test_a_maintainer_is_not_bound_by_the_strict_rule(self):
         self.commit({**_challenge(), 'docs/x.md': 'x\n'})
@@ -540,6 +555,15 @@ class ChallengeDraftTest(_GateTestCase):
         self._assert_problem(self._check(strict=True),
                              f'namespace {_CHALLENGE_NAMESPACE}')
 
+    def test_a_namespace_in_a_line_comment_is_no_namespace(self):
+        # Lean runs a line comment to the next line break, past a carriage
+        # return that stands alone: this file opens LoopGT.Toy.Elsewhere.
+        self.commit(
+            _challenge(namespace=f'LoopGT.Toy.Elsewhere -- \rnamespace '
+                       f'{_CHALLENGE_NAMESPACE}'))
+        self._assert_problem(self._check(strict=True),
+                             f'namespace {_CHALLENGE_NAMESPACE}')
+
     def test_a_claim_that_changes_a_challenge_fails(self):
         self.commit({**_research(), **_challenge()})
         self.commit(_reviewed())
@@ -548,6 +572,59 @@ class ChallengeDraftTest(_GateTestCase):
                 self._assert_problem(
                     self._check(strict), f'{_CHALLENGE_JSON}: a pull request '
                     'that touches a result must not change a challenge')
+
+
+class CalibrationDraftTest(_DraftTestCase):
+    """The calibration of a drafted challenge: both of its files, the list of
+    its targets in its own folder."""
+
+    def test_a_declared_calibration_must_be_added(self):
+        for path in (_CHALLENGE_CALIBRATION, _CHALLENGE_TARGETS):
+            with self.subTest(path=path):
+                files = _challenge()
+                del files[path]
+                self.commit(files)
+                self._assert_problem(self._check(strict=True),
+                                     f'{path} is missing')
+                self.git('reset', '-q', '--hard', self.base)
+
+    def test_a_calibration_in_its_json_file_fails(self):
+        # As challenges were written before calibration.json, alone or with
+        # it.
+        for files in (_challenge(legacy=True), {
+                **_challenge(legacy=True), _CHALLENGE_TARGETS:
+                _challenge()[_CHALLENGE_TARGETS]
+        }):
+            with self.subTest(files=sorted(files)):
+                self.commit(files)
+                report = self._check(strict=True)
+                self._assert_problem(
+                    report, f'{_CHALLENGE_JSON}: a new challenge lists its '
+                    f'calibration in {_CHALLENGE_TARGETS}, not under '
+                    '"calibration" in its JSON file')
+                if _CHALLENGE_TARGETS in files:
+                    self._assert_problem(report, 'keep it there alone')
+                self.git('reset', '-q', '--hard', self.base)
+
+    def test_its_folder_holds_its_calibration_json_alone(self):
+        for name in ('calibration_review_agent.md', 'notes.md'):
+            with self.subTest(name=name):
+                path = f'domains/toy/challenges/worst_ratio/{name}'
+                self.commit({**_challenge(), path: 'x\n'})
+                self._assert_problem(
+                    self._check(strict=True), f'{path}: a pull request that '
+                    'drafts the challenge toy@worst_ratio changes nothing but')
+                self.git('reset', '-q', '--hard', self.base)
+
+    def test_the_folder_of_another_question_is_another_challenge(self):
+        other = 'domains/toy/challenges/second_one/calibration.json'
+        self.commit({**_challenge(), other: '{}\n'})
+        self._assert_problem(self._check(strict=True), 'exactly one new')
+
+    def test_the_calibration_opens_its_namespace(self):
+        self.commit(_challenge(calibration='LoopGT.Toy.Elsewhere'))
+        self._assert_problem(self._check(strict=True),
+                             f'namespace {_CHALLENGE_NAMESPACE}.Calibration')
 
 
 class StrictRulesTest(_GateTestCase):
@@ -741,41 +818,54 @@ class StrictRulesTest(_GateTestCase):
                              'the research commit of round 1 must not contain')
 
 
-class SealCheckTest(git_fixture.GitTestCase):
+class SealCheckTest(fake_repo.TestCase):
     """Seals that a pull request adds must record the review it contains."""
 
     def setUp(self):
         super().setUp()
-        self.base = self.commit({'README.md': 'x'})
-        self.commit(_research())
-        self.write(_review())
-        self.digest = freeze.digest(self.root / _REVIEW)
+        fake_repo.write_domain(self.root)
+        seal.seal(self.root,
+                  'toy',
+                  fake_repo.review(self.root, 'toy').run_id,
+                  runner=fake_repo.lean_ok)
+        lock_fixture.publish_runs(self.root)
+        fake_repo.init_git(self.root)
+        self.base = self._commit('Base')
+        fake_repo.write_claim(self.root)
+        self._commit('Research')
+        seal.seal(self.root,
+                  'toy:better_bound',
+                  fake_repo.review(self.root, 'toy:better_bound').run_id,
+                  runner=fake_repo.lean_ok)
+        lock_fixture.publish_runs(self.root)
+
+    def _commit(self, message: str) -> str:
+        fake_repo.git(self.root, 'add', '-A')
+        fake_repo.git(self.root, 'commit', '-q', '--allow-empty', '-m', message)
+        return fake_repo.git(self.root, 'rev-parse', 'HEAD')
 
     def _seal(self, **review) -> None:
-        entry = {
-            'kind': 'claim',
-            'domain': 'toy',
-            'files': {},
-            'review': {
-                'run_id': _REVIEWER_RUN,
-                'file': _REVIEW,
-                'sha256': self.digest,
-                **review,
-            },
-        }
-        self.write(
-            {'sealed.lock': json.dumps({'units': {
-                'toy:better_bound': entry
-            }})})
+        found = freeze.read_lock(self.root)
+        entry = found.units['toy:better_bound']
+        freeze.write_lock(
+            self.root,
+            freeze.Lock(
+                found.schema, {
+                    **found.units, 'toy:better_bound': {
+                        **entry, 'review': {
+                            **entry['review'],
+                            **review
+                        }
+                    }
+                }, found.attestations))
 
     def _problems(self) -> list[str]:
-        self.commit({})
-        return review_gate.check(self.root, self.base, 'HEAD').problems
+        head = self._commit('Seal')
+        return review_gate.check(self.root, self.base, head).problems
 
     def test_matching_seal_passes_with_a_note(self):
-        self._seal()
-        self.commit({})
-        report = review_gate.check(self.root, self.base, 'HEAD')
+        head = self._commit('Seal')
+        report = review_gate.check(self.root, self.base, head)
         self.assertEqual(report.problems, [])
         self.assertIn(review_gate.RUNS_NOTE, report.notes)
 

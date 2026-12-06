@@ -8,11 +8,14 @@ misreading, and to the Setup Reviewer, who checks that every one is ruled
 out (`docs/domain_packs.md`, "Calibration of a challenge").
 
 You read the question as a newcomer would. Do not read the challenge's
-files, `domains/<d>/challenges/` or `Challenges/` below the domain's Lean
-directory, its earlier reviews, `notes/`, or the runs of other agents in
-`runs/`: a draft shows one reading, and you are to find the others. If your
-work tree holds a draft, it is not for you; do not look for one in git's
-history either.
+files, `domains/<d>/challenges/` (its JSON file and the folder
+`<question>/` with its calibration and its reviews) or `Challenges/` below
+the domain's Lean directory, its earlier reviews, `notes/`, or the runs of
+other agents, in `runs/` or published in `domains/<d>/runs/`: a draft shows
+one reading, and you are to find the others. If the challenge exists, you
+work in a copy of the repository without its files, made for this run. If
+your work tree holds a draft, it is not for you; do not look for one in
+git's history either.
 
 ## 1. Read
 

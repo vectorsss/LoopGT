@@ -20,7 +20,7 @@ This page says what each workflow checks, why, and what it cannot check.
 | Unit tests (Python 3.10, 3.x) | `python -m unittest discover -s tests -t . -p '*_test.py'` on the oldest supported and the latest stable Python; then `python -m loopgt site`, so a pull request that breaks the public site is red |
 | Lint | `yapf --diff` and `pylint` with the commands of `docs/style.md`, tool versions pinned with hashes in `ci/lint-requirements.txt` |
 | Verification checks | `freeze check`; that `.github/CODEOWNERS` is up to date; `selftest` and `verify` of the valid fixtures of every domain; `status` |
-| Lean build and audit | `lake exe cache get`, `lake build`, then `audit` of every domain on the revision under test and on its base. `ci/lean/audit_gate.py` fails on `forbidden_axioms`, `statement_mismatch`, `vacuous` (a claim's statement that could hold vacuously: `docs/verification.md`) and `build_failed`, on any target that is `proved` on the base and is not `proved`, or no longer audited, now, on a solution that the diff from the base touches and that is not `proved` (below, "Solutions"), on a theorem of the calibration of such a solution's challenge, or of the conjecture it assumes, that is not `proved`, on a result that the diff touches whose record says a check passed (status `verified`, `approved` or `accepted`) and whose theorem, the one its claim names or the one its record names, is not `proved`, whatever trust level the record gives, on a theorem that two targets name, and on a touched result whose record or claim is not a regular file that holds a JSON object. The ledger (`status`) asks that the two names are one. `sorry` passes otherwise: open targets are expected. A pull request that changes nothing the job reads reuses the run of its base on `main` (below) |
+| Lean build and audit | `lake exe cache get`, `lake build`, then `audit` of every domain on the revision under test and on its base. `ci/lean/audit_gate.py` fails on `forbidden_axioms`, `statement_mismatch`, `vacuous` (a claim's statement that could hold vacuously: `docs/verification.md`) and `build_failed`, on any target that is `proved` on the base and is not `proved`, or no longer audited, now, unless it is a theorem of a calibration whose only record now is out of force or revoked, on a solution that the diff from the base touches and that is not `proved` (below, "Solutions"), on a theorem of the calibration of such a solution's challenge, or of the conjecture it assumes, that is not `proved`, on a theorem of a record of evidence that the diff appends to `sealed.lock` that is not `proved`, on a result that the diff touches whose record says a check passed (status `verified`, `approved` or `accepted`) and whose theorem, the one its claim names or the one its record names, is not `proved`, whatever trust level the record gives, on a theorem that two targets name, and on a touched result whose record or claim is not a regular file that holds a JSON object. The ledger (`status`) asks that the two names are one. `sorry` passes otherwise: open targets are expected. A pull request that changes nothing the job reads reuses the run of its base on `main` (below) |
 
 The base is the target branch for a pull request and the previous commit
 for a push.
@@ -210,7 +210,7 @@ else:
     directory of the layout, `LoopGT/Domains/<D>`, with the module file
     beside it and `lean/LoopGT.lean`, `sealed.lock` and the index, but no
     open question, no challenge and no claim. The stage of a challenge
-    changes the challenge's files, its calibration's statements and
+    changes the challenge's files, its calibration's material and
     proofs, its review, the domain's record of runs and the published
     files of its runs, `sealed.lock` and the index. The
     stage of the index changes the index and records of papers. A stage of
@@ -226,7 +226,8 @@ else:
     the unit's name in CamelCase, which `toy_1` and `toy1` share, and a
     manifest may name the directory of another pack. Such a stage is a
     problem whatever it changes. So a stage does not choose which Lean
-    files are its own.
+    files are its own. Agents wrote them, so the Lean lint holds them to
+    the strict rules (below, "Lean lint").
 *   Open questions. The stage of a challenge changes them only where
     `auto-challenge` registers the hypothesis of a reduction: no register
     has its question and a reduction of the domain assumes it, both before
@@ -239,6 +240,23 @@ else:
 *   Seals. A stage adds no seal but that of a unit it names, a stage of
     seals exactly those of the units it names, and no stage changes or
     removes a seal that is there.
+*   Records of evidence (`docs/verification.md`, "Sealed files"). The
+    stage of a challenge appends at most one record, of origin `seal`,
+    whose review run is that of the new seal. No other stage of a pipeline
+    appends a record, no stage changes or removes one that is there, and
+    the schema never goes down. A `revoke` record appears only in a
+    `manual` stage or in the owner's own pull request without stages, and
+    so does a record that attests the same content, material and imports
+    as a revoked one, which only the owner's `attest --again` writes: a
+    revoke lasts. Only there does a record that is in force at a stage's
+    base go out of force by its end (below, "Protected files").
+*   Protection. A pipeline's stage changes no file that is protected at
+    its base, but `sealed.lock` and the index by the appends above, and
+    every file that is protected at its end and was not at its base is a
+    file of the unit it names or of the review of its seal, or the
+    material or the review file of the record it appends, or of a record
+    about that unit that is in force again: a seal of the content that a
+    valid record is about appends no second record.
 
 A `manual` stage has no shape and no stage's rules check it: it is how the
 owner brings in a change of their own, on a branch merged like any stage.
@@ -265,11 +283,14 @@ commit and who that commit says made it, and reports every breach of this
 form. Three checks read more than one stage at a time:
 
 *   `freeze check` and `status` read the last commit of the pull request,
-    as for any pull request. The ledger's rules for results are also
-    applied to the last commit of every stage, and of the commits that no
-    stage names, by the result review, so that no stage writes a status
-    that only a later stage earns, such as `approved` on a claim that is
-    sealed one stage later.
+    as for any pull request. `freeze check` and the ledger's rules for
+    results are also applied to the last commit of every stage, and of the
+    commits that no stage names, by the result review, so that no stage
+    writes a status that only a later stage earns, such as `approved` on a
+    claim that is sealed one stage later, and no stage leaves a checked
+    result stale, as one that unseals a challenge that verified claims
+    import does, even if a later stage seals it again
+    (`docs/review_modes.md`, "Stale seals").
 *   The index has to match the ledger at the last commit, not after every
     stage (below, "Results index").
 *   `ci.yml` builds and audits the merge commit as for any pull request,
@@ -330,7 +351,7 @@ and which part a machine checks.
 | the review on record is a maintainer's | a maintainer, and `seal`, which needs that review run's record in `runs/` |
 | only a maintainer seals | the gate: `sealed.lock` is a protected path |
 | a challenge is drafted alone, as new files, for an open question on a sealed or frozen Setup | the gate (above, "Result review") |
-| a challenge is sealed with a calibration that the audit proves, and recorded | `seal`, run by a maintainer with `auto-challenge` |
+| a challenge's calibration is recorded, at its seal or after it, only from an approving review and an audit that proves it | `seal`, run by a maintainer with `auto-challenge`, and `attest`, run by the owner |
 | a drafted challenge is reviewed and sealed by the owner's pipeline | a maintainer, with `auto-challenge` |
 | a solution is written by `new-solution`, beats the base and is proved | the gate (above, "Solutions") and the Lean job |
 | a merged solution is sealed without a review, after a fresh audit | a maintainer, with `seal-solutions` |
@@ -367,7 +388,10 @@ A path is protected if it is
     `loopgt/__init__.py`, the one module outside `ci/` and the frozen core
     that runs when this check is imported;
 *   covered by an entry of `FROZEN`; or
-*   recorded in `sealed.lock`.
+*   protected by `sealed.lock`: a file of a seal, the review file that a
+    seal names, or the material or the review file of a record of evidence
+    in force (`docs/verification.md`, "Sealed files"). A `sealed.lock` that
+    does not parse fails the gate, rather than protecting nothing.
 
 Two layers protect them.
 
@@ -388,13 +412,31 @@ Two layers protect them.
     paths takes two pull requests: the first changes the generator, whose
     check accepts the file both ways, and the second regenerates the file.
     Until then the gate protects a new fixed path, and `CODEOWNERS` does
-    not name it yet (`protected.NOT_YET_OWNED`). Sealed files have no line
-    of their own. A sealed file cannot change unless `sealed.lock` changes
-    too, otherwise `freeze check` fails, and `sealed.lock` has a line.
+    not name it yet (`protected.NOT_YET_OWNED`). What `sealed.lock`
+    protects has no line of its own. Such a file cannot change unless
+    `sealed.lock` changes too, which has a line, otherwise `freeze check`
+    fails: it compares the files of every seal and of its review, and the
+    material and the review file of every record that a seal rests on,
+    the one that a seal adopted included (`docs/verification.md`, "Sealed
+    files"). The gate lists a change to any of them all the same, the
+    review file of a record included, since it reads what the base
+    protects.
 
 Under the owner's rules a pull request may change protected paths. The gate
 then lists the paths, and the second ruleset holds the merge until a code
 owner approves.
+
+A record of evidence stays in force while every file it rests on is as it
+recorded it: its material and its review, which are protected, but also
+its unit's content and seal and the files that its material imports. Those
+can change without a protected path changing, for example a Setup that was
+unsealed after the record was made. So *Protected files* also fails every
+pull request, and every stage of a paper, that ends with a record out of
+force that was in force at its start and that it does not revoke, but the
+owner's own work: a `manual` stage and the owner's pull request without
+stages, where a `revoke` withdraws evidence (`ci/gate/lock_rules.py`). And
+the material of a record may import only units that are sealed or frozen
+(`docs/verification.md`, "Sealed files").
 
 The checks read a file as git stores it, and the tools as the file system
 gives it. For a symbolic link these are two things: git stores the link's
@@ -464,30 +506,101 @@ kernel's check. `ci.yml` builds a pull request on a runner whose token can
 only read, but the audit's verdict comes from that runner too.
 `ci/gate/lean_lint.py` therefore reads every `.lean` file that a pull
 request adds or changes, as text, in the gate, which builds nothing. Under
-the strict rules it fails a file that holds:
+the strict rules it fails a file that is no module, whose first token is
+not `module`: in a module, Lean runs a definition of the file while it
+elaborates only if it is marked `meta` or a tactic evaluates it, and both
+are banned below, while in another file a definition can run, such as a
+tactic that the file gives `aesop` as a rule. And it fails a file that
+holds:
 
 *   a command that defines syntax or notation or runs code while a file is
     elaborated (`macro`, `elab`, `syntax`, `notation`, `infix`, `run_cmd`,
-    `initialize`, `simproc` and their relatives, `meta`, and every command
-    named `register_...` or `declare_...`), unsafe or external code
-    (`unsafe`, `extern`, `implemented_by`), `native_decide` and what it
-    rests on, `sorryAx`, or `axiom` (`AGENTS.md`, rule 5);
+    `initialize`, `simproc` and their relatives, `meta`, the commands that
+    make a `meta` definition such as `simproc_decl`, the tactics that
+    evaluate the file's definitions, `plausible` and `slim_check`, and
+    every command named `register_...` or `declare_...`), unsafe or
+    external code (`unsafe`, `extern`, `implemented_by`), `native_decide`
+    and what it rests on, `sorryAx`, or `axiom` (`AGENTS.md`, rule 5);
 *   a command that starts with `#`, such as `#eval` or `#print`;
-*   an import outside Mathlib, LoopGT, GameTheory, Batteries and Aesop;
+*   an import outside Mathlib, LoopGT, GameTheory, Batteries and Aesop,
+    read as the seals read imports (below), so that no comment glued to
+    `import` hides one;
 *   an option of `set_option` other than `maxHeartbeats`, `maxRecDepth`,
     `synthInstance.maxHeartbeats`, `synthInstance.maxSize`, `autoImplicit`,
     `relaxedAutoImplicit`, `linter.*` and `pp.*`;
 *   an attribute outside a short list (`simp`, `ext`, `instance`,
-    `reducible`, `norm_cast`, `gcongr`, `aesop` and a few more, as
-    `ATTRIBUTES` lists), in `@[...]` or `attribute [...]`.
+    `reducible`, `norm_cast`, `gcongr`, `grind` and a few more, as
+    `ATTRIBUTES` lists), in `@[...]` or `attribute [...]`. `aesop` is not
+    among them: its rule builder `tactic` makes a definition of the file a
+    tactic that runs whenever `aesop` is called, and no Lean file of the
+    repository uses the attribute. Nor may a list of attributes hold a
+    comment, a string, a quote or a name in `«»`, which could hide a `]` or
+    a `,` from the lint where Lean ends the list or an item.
 
 It reads the text as it is, comments and strings included, because Lean's
 comments nest and its strings have escapes: removing them could hide code
 from the check. A comment that names a banned word has to be reworded.
-Under the owner's rules the findings are only reported, but for the proofs
-of a challenge's calibration in the stage of a challenge,
-`Challenges/<Question>/Calibration/`: a Prover wrote them, so they fail the
-stage under any rules.
+
+A word counts wherever Lean may start a token, which is everywhere but
+inside a name (a name starts with an ASCII letter, `_` or a letter-like
+character, and goes on with those, digits, `'`, `!`, `?` and subscripts,
+as in Lean v4.36). Lean ends a number at its last digit, a character
+literal at its closing quote and a raw string at its last `#`, and reads
+the next token at once: `0run_cmd`, `0xAmacro`, `'x'#eval` and
+`r#"a"##eval` each run a command. So the lint finds a word right after a
+number, a literal or any character that no name holds, and a command that
+starts with `#` wherever it stands. It takes a word for the end of a name
+only after a letter, `_` or a letter-like character in a run of characters
+of names that starts with one of them, so it also finds a word in a few
+names that Lean reads whole, such as `x1run_cmd` or `f'axiom`: rename
+them. After `set_option` and `attribute` it skips whitespace and comments
+as Lean does, and it reads an option's name with its parts in `«»`.
+
+A seal pins the bytes that a unit's Lean files rest on, the files of the
+modules that their headers import (`docs/review_modes.md`, "Stale seals").
+So the lint also refuses, under any rules, in every stage and in a pull
+request without stages, what would make a file rest on other bytes:
+
+*   a term or a tactic that reads a file while it elaborates:
+    `include_str`, which puts a file's text into a term, and `bv_check`,
+    `bv_decide` and `bv_decide?`, which read a proof from a file, or run a
+    solver that writes one. Lean has no `include_bytes`; the commands that
+    start with `#` and those that run code are banned already;
+*   an option of a linter of Mathlib that reads files, at any value:
+    `linter.minImports`, `linter.directoryDependency`,
+    `linter.style.header` and `linter.docPrime`, with their sub-options,
+    and the options that switch such a linter on with others, `linter.all`
+    and Mathlib's set `linter.mathlibStandardSet`;
+*   an import that the seals do not read (`loopgt/core/lean_imports.py`):
+    in the header, a module named otherwise than in the plain form, ASCII
+    components between dots followed by a space, a comment or the end, such
+    as one in `«»` or with a letter beyond ASCII, or a comment that does
+    not end or a tab, where Lean stops; anywhere in the text, comments
+    included, an `import` followed by anything but a plain name, or by a
+    module of LoopGT outside the header. The reader skips whitespace and
+    comments exactly as Lean v4.36 does: the character after the `/-` that
+    opens a block comment is part of no `-/`, so `/-/-/` is one whole
+    comment. The seals read imports with the same reader, and count the
+    unit of such a file as a draft.
+
+Under the owner's rules the other findings fail where agents wrote the
+Lean files, since a seal pins what a file imports and not what its code
+reads while it is elaborated:
+
+*   in every stage of a paper that a pipeline committed, `setup`,
+    `challenge`, `seal` and `index`: a Modeler wrote the Setup,
+    its lemmas and a challenge, and a Prover their proofs;
+*   in the owner's pull request without stages on a branch that starts
+    with `seal/`, where `auto-setup` and `auto-challenge` deliver the same
+    files without `auto-paper`. `seal-claim` and `seal-solutions` deliver
+    there too, and change no Lean file;
+*   in a challenge's calibration, `Challenges/<Question>/Calibration.lean`
+    and the files in `Challenges/<Question>/Calibration/`, on which a
+    record of evidence rests: in every stage, and in a pull request without
+    stages.
+
+In the owner's own work, a `manual` stage and the owner's pull request
+without stages on another branch, the other findings are only reported.
 
 ## Result review
 
@@ -520,7 +633,43 @@ claim's statement file `Claims/<Id>.lean` or a file in its folder
     `review_significance`, both must equal what `review.md` says.
 4.  A seal records this review: same file, same sha256, an approving
     verdict, and a review run that played the reviewing role. This also
-    holds for every Setup or claim the pull request seals.
+    holds for every seal that the pull request adds or changes, of any
+    unit: its review file, with that digest and an approving verdict; its
+    `imports`, equal to what the unit rests on in the pull request's tree;
+    the published `run.json` of its review run, which must exist, with the
+    review kind, the reviewed files, the reviewed imports and the review's
+    digest that the seal needs, and with no `parent_run`: a review that a
+    seal or a record rests on is a run of its own, never one that an
+    agent's run started inside it; and for a solution, `relies_on`, exactly
+    the keys of the effective calibrations of its challenge and of the
+    conjecture it assumes. Such a seal records no audit of a calibration
+    inside its entry and seals no challenge whose JSON file lists its
+    calibration: that layout stays only in a seal made before the records
+    of evidence, until its migration (below). The seal of a solution that
+    the pull request touches and does not change, while the solution's
+    status is `verified`, `approved` or `accepted`, still counts while each
+    record of its `relies_on` is effective, or the effective record of the
+    same unit and kind attests the same bytes, as after its challenge is
+    sealed again on the same files (`attestations.effective_for`). A
+    solution lowered to `candidate` is left alone: the owner lowers the
+    solutions that rest on a challenge before revoking its calibration or
+    changing it (`docs/review_modes.md`, "Stale seals"). Every record of
+    evidence that the pull request appends passes `attestations.problems`,
+    and is the one record of its unit and kind in force and valid. One of
+    origin `seal` or `attest` is about the content that its unit is sealed
+    with, recorded at the seal's time for `seal` and not before it for
+    `attest`, and pins what its material imports now, so that
+    `freeze check` compares it. The gate reads every record of a run as the
+    tree publishes it, never a machine's `runs/`.
+
+While seals made before the records of evidence exist, a changed seal
+whose base version records no `imports` passes only if it is exactly what
+the migration of the seals makes of its base (`docs/review_modes.md`,
+"Migrating the seals"), recomputed by the gate from the base's files, and
+the same change appends exactly the records of origin `migrate` that the
+migration makes and changes nothing but `sealed.lock`, the rewritten JSON
+files of challenges, their `calibration.json` and the index. This rule is
+transitional: removed in PR C, with the migration.
 
 A pull request that touches results needs a linear history, so that the
 order of its commits is defined. It must not change a
@@ -552,15 +701,16 @@ citation of a literature finding at its source before merging it.
 Under the strict rules, a pull request that changes a challenge drafts one
 new challenge and does nothing else (`docs/domain_packs.md`, "Challenges"):
 it adds its `domains/<d>/challenges/<question>.json` and its Lean file,
-and its calibration's statements, `Challenges/<Question>/Calibration.lean`,
-if the JSON file declares a calibration, all of which the base does not
-have, and may add the proofs of that calibration in
-`Challenges/<Question>/Calibration/`; it adds no review. The JSON file has
-the form of `loopgt/core/challenges.py` and names a question that is open
-in the domain's register, the domain's Setup is sealed or frozen, and each
-Lean file opens its namespace. The draft stays a draft until
-the owner's pipeline, `auto-challenge`, reviews and seals it in a pull
-request of its own.
+and may add its calibration's material, `<question>/calibration.json` and
+`Challenges/<Question>/Calibration.lean`, and the proofs in
+`Challenges/<Question>/Calibration/`, none of which the base has; it adds
+no review. A file in `challenges/<question>/` belongs to that question, and
+a draft adds nothing there but `calibration.json`. The JSON file has the
+form of `loopgt/core/challenges.py`, without the key `calibration` of the
+legacy layout, and names a question that is open in the domain's register,
+the domain's Setup is sealed or frozen, and each Lean file opens its
+namespace. The draft stays a draft until the owner's pipeline,
+`auto-challenge`, reviews and seals it in a pull request of its own.
 
 A pull request under the strict rules that touches results carries one
 claim through all of its review rounds, at most five. Each round is two
@@ -612,10 +762,11 @@ and no other result skips the review rules above and follows these
     claim's JSON file, its statement file, `claim.md` and `summary.md` byte
     for byte, and `result.json` key for key, but for `declared`, the agent
     and the model that its contributor names. Its status is `candidate`.
-3.  Its challenge, in the same domain, is sealed or frozen, and calibrated
-    (`docs/domain_packs.md`, "Calibration of a challenge"): its seal
-    records the audit of its calibration. The audit gate also requires
-    the theorems of that calibration to be `proved`.
+3.  Its challenge, in the same domain, is sealed or frozen, not stale,
+    and calibrated (`docs/domain_packs.md`, "Calibration of a challenge"):
+    a record of its calibration is in force and valid, read with the runs
+    that the tree publishes (`seal.uncalibrated`). The audit gate also
+    requires the theorems of that calibration to be `proved`.
 4.  It beats every solution of the same challenge and side on the base that
     is not rejected: a larger lower bound, a smaller upper bound. A
     conjecture is settled once.
@@ -643,8 +794,10 @@ the diff touches. The gate runs no checker: *Verification checks* in
 `results/<id>/certificate.json`, so a certificate that its checker rejects
 fails there. A seal without a review, `seal.seal_derived`, is accepted
 only for a solution whose files are as written and whose challenge is
-sealed or frozen, as is a reduction's hypothesis, and which records the
-same challenge, side, value and hypothesis; `seal-solutions` delivers it,
+sealed or frozen and calibrated, as is a reduction's hypothesis, and which
+records the same challenge, side, value and hypothesis, and under
+`relies_on` the records of their calibrations that count; `seal-solutions`
+delivers it,
 under the owner's rules, with the status `verified` and nothing else of
 the solution changed.
 
@@ -705,12 +858,13 @@ every author that
 4.  only a pull request under the owner's rules adds a `stated` model;
 5.  every run that the `result.json` of a result the pull request touches
     names has an entry in that result's record;
-6.  the published files of runs, `<unit>/runs/<run id>/`, are only
-    `run.json`, `prompt.md` and `output.txt`, of at most 256 KiB, name no
-    home directory and hold nothing that looks like a credential, and a
-    `run.json` keeps only the published keys and names the run of its
-    directory; they are only added, never changed or removed while their
-    unit stays, and each belongs to a run in its unit's record;
+6.  the published files of runs, `domains/<d>/runs/<run id>/` and
+    `results/<id>/runs/<run id>/`, are only `run.json`, `prompt.md` and
+    `output.txt`, of at most 256 KiB, name no home directory and hold
+    nothing that looks like a credential, and a `run.json` keeps only the
+    published keys and names the run of its directory; they are only
+    added, never changed or removed while their unit stays, and each
+    belongs to a run in its unit's record;
 7.  an entry that the pull request adds has its published `run.json`, with
     the exception of rule 3, which the check lists;
 8.  a record of a paper, `domains/<d>/paper_runs/`, has its form;
@@ -866,11 +1020,13 @@ What each tier means for the mechanism above:
 *   **Environment manipulation in Lean.** The audit trusts the `lake build`
     environment: its check reads the built modules without replaying them
     in the kernel (`docs/verification.md`). The Lean lint (above) keeps the
-    commands that could forge them out of pull requests under the strict
-    rules, but it reads words, not Lean. leanprover/comparator would replace
-    the per-target check in `ci/lean/audit_domains.sh`: build as now, then
-    replay each target's proof in comparator's sandbox, and report the same
-    statuses to `ci/lean/audit_gate.py`.
+    commands that could forge them out of the Lean files that agents write,
+    under the strict rules, in every stage that a pipeline committed and in
+    every calibration, but it reads words, not Lean.
+    leanprover/comparator would replace the per-target check in
+    `ci/lean/audit_domains.sh`: build as now, then replay each target's
+    proof in comparator's sandbox, and report the same statuses to
+    `ci/lean/audit_gate.py`.
 *   **Workflow edits in a maintainer's pull request.** `ci.yml` runs the
     workflow file of the pull request. The owner reviews every change to
     `.github/`; `gate.yml` is immune because it always runs from `main`.

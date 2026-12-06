@@ -19,7 +19,9 @@ one with its kind in brackets, then a title that ends with a full stop::
         Done when: ...
 
 The kinds are ``KINDS``. An item without a tag, or with another word in
-the brackets, counts as ``untagged``.
+the brackets, counts as ``untagged``. The kind ``calibration`` is a change
+of a challenge's calibration alone, its ``calibration.json`` and the
+statements of ``Calibration.lean``.
 
 Recurrence
 ==========
@@ -36,7 +38,9 @@ from collections.abc import Sequence
 import dataclasses
 import re
 
-KINDS = ('setup', 'statement', 'checker', 'fixture', 'wording', 'proof')
+CALIBRATION = 'calibration'
+KINDS = ('setup', 'statement', 'checker', 'fixture', 'wording', 'proof',
+         CALIBRATION)
 UNTAGGED = 'untagged'
 SIMILARITY = 0.6
 
@@ -225,7 +229,8 @@ def render(unit: str, rounds: Sequence[Round]) -> str:
     """Renders the stall report: a table of changes per round, by kind.
 
     Args:
-        unit: The unit that stalled, ``<domain>`` or ``<domain>:<claim>``.
+        unit: The unit that stalled, ``<domain>``, ``<domain>:<claim>`` or
+            ``<domain>@<question>``.
         rounds: Its review rounds, oldest first.
 
     Returns:

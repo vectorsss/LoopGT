@@ -1,76 +1,84 @@
 """Sealing: making a specification immutable without a human review.
 
-Review units
-============
-
-A *unit* is a set of files that is reviewed and made immutable as a whole:
-
-* a **setup** unit, named ``<domain>``: the manifest, ``Setup.lean``,
-  ``Statements.lean``, the certificate checkers and their fixtures;
-* a **claim** unit, named ``<domain>:<claim>``: one research statement, in
-  ``domains/<domain>/claims/<claim>.json`` and
-  ``lean/.../<Domain>/Claims/<Claim>.lean``. The claim name is also the id
-  of its result directory ``results/<claim>/``;
-* a **challenge** unit, named ``<domain>@<question>``: one open question
-  stated in Lean, in ``domains/<domain>/challenges/<question>.json`` and
-  ``lean/.../<Domain>/Challenges/<Question>.lean``, and, when the JSON file
-  declares a calibration, the statements of that calibration in
-  ``lean/.../<Domain>/Challenges/<Question>/Calibration.lean``
-  (``challenges``). A challenge sealed before calibrations existed keeps its
-  two files and its level, but is not calibrated (``uncalibrated``).
-
-Review levels
-=============
-
-Every unit is at exactly one level, and nothing an agent writes inside the
-unit can raise it:
-
-    draft   not protected: its files may still change
-    agent   sealed after an agent review and automatic checks; no human
-            has compared it with the source
-    human   listed in ``FROZEN`` and locked by a human
-
-A result takes the lowest level among its domain's Setup, its claim and
-every unit that the claim's statement file imports, at any depth: Setups,
-challenges and the statement files of other claims (``result_level``). A
-module of the library that belongs to no unit counts as a draft; the Core and
-modules outside the library, such as Mathlib, do not lower it. The ledger,
-``levels`` and the site show that level, and the ledger refuses ``accepted``
-below ``human``, so results of the two kinds are never mixed
-(``docs/review_modes.md``).
+A seal locks the content of a review unit (``units``) after an agent review,
+in ``sealed.lock`` (``freeze``), and evidence about that content is recorded
+beside it (``attestations``). The units, their files, what they rest on and
+their levels are ``units``'s; this module names them as its own.
 
 What a seal guarantees
 ======================
 
 ``seal`` contains no LLM. It refuses unless all of the following hold:
 
-1.  The unit is a draft and all its files exist.
+1.  The unit has no seal, is a draft and all its files exist.
 2.  For a Setup: the manifest has a non-emptiness target and a calibration
     target, and the checkers pass their valid and forged fixtures. For a
     claim or a challenge: its domain's Setup is already sealed or frozen,
-    and a challenge's JSON file has the form of ``challenges``, with a
-    calibration of every kind that it needs.
-3.  A completed run of the reviewing role recorded the hashes of the unit's
-    files when it started, and the files still have exactly those hashes.
-    The reviewer therefore saw the bytes that are being sealed.
+    and a challenge's JSON file has the form of ``challenges``, in the
+    current layout, with checkers for the certificates it takes.
+3.  A completed run of the reviewing role reviewed the unit's content and
+    recorded, when it started, the digests of the unit's files and of what
+    they import (``units.review_scope``), and when it ended, the digest of
+    its review file. The files, what they import and the review file still
+    have exactly those digests: the reviewer saw the bytes being sealed.
+    The run is one of its own, which no other run started (its
+    ``parent_run`` is null): an agent cannot review in its own run what it
+    wrote. The gate asks the same of the published record of the run
+    (``content_review_problems``).
 4.  The review file ends with ``VERDICT: APPROVE``.
 5.  The domain's Lean module builds, and so do a challenge's own module and
     its calibration's (unless skipped explicitly).
-6.  For a challenge, unless the build is skipped: the audit proves every
-    target of its calibration from the three standard axioms alone
-    (``lean_audit``), on a tree that holds the same files of the challenge
-    and of its calibration's proofs. The seal records each theorem with its
-    axioms under ``calibration``; a seal without it, made with the build
-    skipped, leaves the challenge uncalibrated.
+6.  For a challenge, unless the build is skipped: its calibration lacks no
+    kind, the review run saw its material and what the material imports
+    as they are, and the audit proves every target from the three standard
+    axioms alone (``lean_audit``), on a tree that holds the same files of
+    the challenge, its material and its proofs.
+
+The seal's entry in ``sealed.lock`` records the content's digests, its
+imports and its review. For a challenge whose build is not skipped, the
+same write appends a calibration record of origin ``seal``
+(``attestations``), unless one is effective for exactly this content
+already; both are written, or nothing is. A challenge sealed with the build
+skipped is not calibrated (``uncalibrated``).
 
 After that, the unit's files are protected like frozen files: every run
 treats them as read-only and is voided if they change, and every audit
-checks their hashes. Seals are append-only with respect to a trusted git
-revision (``freeze.check_against_ref``).
+checks their hashes. So is its review file, and so are the material and the
+review file of every record in force (``freeze.record_in_force``). Seals
+are append-only with respect to a trusted git revision
+(``freeze.check_against_ref``); a sealed unit is sealed again only after
+``unseal``.
 
 A seal does not say that the Setup matches the source. Only a human review
 says that. It says that an independent agent approved exactly these bytes
 and that they cannot change afterwards.
+
+Attested evidence
+=================
+
+``attest`` records the calibration of a sealed challenge that has none in
+force, from a review of its material alone, and never changes the seal, so
+the units that import the challenge keep their level. ``revoke`` withdraws
+a record.
+
+A revoke lasts (``attestations``). Neither ``seal`` nor ``attest`` records
+again the content, material and imports of a revoked record, unless the
+owner's ``attest`` asks for it explicitly (``again``); ``seal`` with the
+build skipped seals the content without a record. And the seals that
+relied on the revoked record count no more: they are made again, after
+``unseal``.
+
+A frozen challenge is never attested. It is calibrated before it is frozen,
+and it is frozen without being unsealed: a record of origin ``seal`` or
+``migrate`` rests on the review that the seal names, so it counts only
+while the seal entry exists (``attestations``).
+
+A unit unsealed and sealed again keeps its records, and one that attests
+bytes that changed meanwhile is out of force. A record of origin ``seal``
+or ``migrate`` rests on the review of the old seal, so the new seal, which
+names a new review, writes a new record; a solution that relied on the old
+one keeps counting while the new one attests the same bytes
+(``attestations.effective_for``).
 
 Derived seals
 =============
@@ -81,8 +89,10 @@ not seen. ``seal_derived`` seals one without a review run, and with no LLM,
 after conditions 1 and 2 above and these:
 
 *   the claim's files are exactly what ``solutions.files`` writes for it, and
-    its challenge, in the same domain, is sealed or frozen and calibrated
-    (``uncalibrated``), and so is the conjecture that a reduction assumes;
+    its challenge, in the same domain, is sealed or frozen, not stale and
+    calibrated by an effective record, read with the runs that the
+    repository publishes as the gate reads it, and so is the conjecture that
+    a reduction assumes;
 *   the audit still proves the calibration of each of these challenges, on
     the same tree as the solution;
 *   the audit proves its theorem from the three standard axioms alone, on a
@@ -93,418 +103,87 @@ after conditions 1 and 2 above and these:
 
 Its entry in ``sealed.lock`` has no ``review``; it records the challenge,
 the side and the value under ``derived``, and the theorem and its axioms or
-the certificate. A certificate belongs to its solution's claim unit, so the
-seal protects it too. The level of the claim is ``agent``, like that of any
-seal.
+the certificate, its imports, and under ``relies_on`` the keys of the
+calibration records it relied on. A certificate belongs to its solution's
+claim unit, so the seal protects it too. The level of the claim is
+``agent``, like that of any seal.
 """
 
 import dataclasses
-import datetime
-import json
 import pathlib
-import re
 
+from loopgt.core import attestations
 from loopgt.core import certificates
 from loopgt.core import challenges
 from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import lean_audit
-from loopgt.core import paths
+from loopgt.core import review_runs
 from loopgt.core import solutions
+from loopgt.core import units
 
-SETUP = 'setup'
-CLAIM = 'claim'
-CHALLENGE = 'challenge'
+# What ``units`` defines, named here for the callers of this module.
+SETUP = units.SETUP
+CLAIM = units.CLAIM
+CHALLENGE = units.CHALLENGE
+DRAFT = units.DRAFT
+AGENT = units.AGENT
+HUMAN = units.HUMAN
+LEVELS = units.LEVELS
+SETUP_REVIEWER_ROLE = units.SETUP_REVIEWER_ROLE
+CLAIM_REVIEWER_ROLE = units.CLAIM_REVIEWER_ROLE
+SETUP_REVIEW_FILE = units.SETUP_REVIEW_FILE
+CLAIM_REVIEW_FILE = units.CLAIM_REVIEW_FILE
+CHALLENGE_REVIEW_SUFFIX = units.CHALLENGE_REVIEW_SUFFIX
+APPROVE = units.APPROVE
+REVISE = units.REVISE
+SealError = units.SealError
+ImportsUnreadable = units.ImportsUnreadable
+Unit = units.Unit
+parse_unit = units.parse_unit
+camel_case = units.camel_case
+required_files = units.required_files
+unit_files = units.unit_files
+hashes = units.hashes
+material_files = units.material_files
+material_hashes = units.material_hashes
+module_file = units.module_file
+module_imports = units.module_imports
+closure = units.closure
+imports = units.imports
+material_imports = units.material_imports
+review_scope = units.review_scope
+level = units.level
+stale = units.stale
+statement_levels = units.statement_levels
+result_level = units.result_level
+result_stale = units.result_stale
+review_file = units.review_file
+verdict = units.verdict
+uncalibrated = units.uncalibrated
+content_review_problems = review_runs.content_review_problems
 
-DRAFT = 'draft'
-AGENT = 'agent'
-HUMAN = 'human'
-LEVELS = (DRAFT, AGENT, HUMAN)  # In ascending order of trust.
-# The library's own Lean modules; Mathlib and the rest are outside it.
-_LIBRARY = 'LoopGT'
-# The Core, which a human froze: it lowers no level (``statement_levels``).
-_CORE = f'{_LIBRARY}.Core'
-# An import command in the header of a Lean file.
-_IMPORT = re.compile(r'(?:(?:public|private|meta)\s+)*import\s+(.+)')
-
-SETUP_REVIEWER_ROLE = 'setup_reviewer'
-CLAIM_REVIEWER_ROLE = 'reviewer'
-SETUP_REVIEW_FILE = 'setup_review_agent.md'
-CLAIM_REVIEW_FILE = 'review.md'
-# Next to the challenge's JSON file: ``<question>_review_agent.md``.
-CHALLENGE_REVIEW_SUFFIX = '_review_agent.md'
-
-_VERDICT_PREFIX = 'VERDICT:'
-APPROVE = 'APPROVE'
-REVISE = 'REVISE'
-
-_RUN_RECORD = 'run.json'
 _LOG_TAIL = 2000
 
 
-class SealError(RuntimeError):
-    """A unit cannot be sealed. The message says which condition failed."""
-
-
-@dataclasses.dataclass(frozen=True)
-class Unit:
-    """A review unit.
-
-    Attributes:
-        name: ``<domain>``, ``<domain>:<claim>`` or ``<domain>@<question>``.
-        kind: ``setup``, ``claim`` or ``challenge``.
-        domain: The domain pack the unit belongs to.
-        claim: The claim name, or None for a setup or challenge unit.
-        question: The question's id, for a challenge unit; otherwise None.
-    """
-    name: str
-    kind: str
-    domain: str
-    claim: str | None = None
-    question: str | None = None
-
-    @property
-    def reviewer_role(self) -> str:
-        """The role whose approval the unit needs."""
-        return CLAIM_REVIEWER_ROLE if self.kind == CLAIM else (
-            SETUP_REVIEWER_ROLE)
-
-
-def parse_unit(name: str) -> Unit:
-    """Parses a unit name.
-
-    Args:
-        name: ``<domain>``, ``<domain>:<claim>`` or ``<domain>@<question>``,
-            all in snake_case.
-
-    Returns:
-        The unit.
-
-    Raises:
-        SealError: If the name is malformed.
-    """
-    malformed = SealError(f'"{name}" is not a unit name: use <domain>, '
-                          '<domain>:<claim> or <domain>@<question>')
-    if '@' in name:
-        domain, _, question = name.partition('@')
-        if not domains.is_valid_name(domain) or (
-                not challenges.is_valid_question(question)):
-            raise malformed
-        return Unit(name=name, kind=CHALLENGE, domain=domain, question=question)
-    domain, _, claim = name.partition(':')
-    if not domains.is_valid_name(domain) or (':' in name and
-                                             not domains.is_valid_name(claim)):
-        raise malformed
-    if claim:
-        return Unit(name=name, kind=CLAIM, domain=domain, claim=claim)
-    return Unit(name=name, kind=SETUP, domain=domain)
-
-
-def camel_case(name: str) -> str:
-    """Converts a snake_case name to a Lean module name component.
-
-    A copy of ``scaffold.camel_case``: this module is frozen, so it imports no
-    module that is not.
-    """
-    return ''.join(part.capitalize() for part in name.split('_'))
-
-
-def required_files(root: pathlib.Path, unit: Unit) -> list[str]:
-    """Lists the files a unit must have, relative to the root.
-
-    Args:
-        root: Repository root.
-        unit: The unit.
-
-    Returns:
-        The required paths, whether or not they exist.
-
-    Raises:
-        domains.DomainError: If the unit's domain cannot be loaded.
-    """
+def _check_build(root: pathlib.Path, unit: Unit, runner: lean_audit.Runner,
+                 calibration: bool) -> None:
     domain = domains.load(root, unit.domain)
-    pack = f'{paths.DOMAINS_DIR}/{unit.domain}'
-    if unit.kind == SETUP:
-        return [
-            f'{pack}/{domains.MANIFEST_NAME}',
-            f'{domain.lean_dir}/Setup.lean',
-            f'{domain.lean_dir}/Statements.lean',
-        ]
+    modules = [domain.lean_module]
     if unit.kind == CHALLENGE:
-        found = [
-            challenges.json_file(unit.domain, unit.question),
-            challenges.lean_file(domain, unit.question),
-        ]
-        if challenges.declares_calibration(root, unit.domain, unit.question):
-            found.append(challenges.calibration_file(domain, unit.question))
-        return found
-    return [
-        f'{pack}/{domains.CLAIMS_DIR}/{unit.claim}.json',
-        f'{domain.lean_dir}/Claims/{camel_case(unit.claim)}.lean',
-    ]
-
-
-def unit_files(root: pathlib.Path, unit: Unit) -> list[str]:
-    """Lists every file that belongs to a unit.
-
-    For a setup unit this adds the checkers and all fixtures to the required
-    files, when they exist, and for a solution that gives a certificate the
-    certificate (``solutions``).
-
-    Args:
-        root: Repository root.
-        unit: The unit.
-
-    Returns:
-        Sorted paths relative to the root.
-
-    Raises:
-        domains.DomainError: If the unit's domain cannot be loaded.
-    """
-    files = set(required_files(root, unit))
-    if unit.kind == SETUP:
-        pack = f'{paths.DOMAINS_DIR}/{unit.domain}'
-        if (root / pack / domains.CHECKERS_NAME).is_file():
-            files.add(f'{pack}/{domains.CHECKERS_NAME}')
-        files.update(
-            freeze.expand_entries(root, [f'{pack}/{domains.FIXTURES_DIR}/']))
-    if unit.kind == CLAIM:
+        modules.append(challenges.module(domain, unit.question))
+        if calibration:
+            modules.append(challenges.calibration_module(domain, unit.question))
+    for module in modules:
         try:
-            solution = solutions.load(root, unit.domain, unit.claim)
-        except solutions.SolutionError:
-            solution = None
-        if solution is not None and solution.certificate:
-            files.add(solution.certificate)
-    return sorted(files)
-
-
-def hashes(root: pathlib.Path, unit: Unit) -> dict[str, str | None]:
-    """Returns the sha256 digest of each file of a unit (None if absent)."""
-    return {
-        name: freeze.digest(root / name) if (root / name).is_file() else None
-        for name in unit_files(root, unit)
-    }
-
-
-def _human_locked(root: pathlib.Path) -> set[str]:
-    """Returns the files that are both listed in FROZEN and locked."""
-    lock_path = root / freeze.LOCK_NAME
-    if not lock_path.is_file():
-        return set()
-    locked = json.loads(lock_path.read_text(encoding='utf-8'))
-    listed = freeze.expand_entries(root, freeze.read_entries(root))
-    return set(listed) & set(locked)
-
-
-def level(root: pathlib.Path, unit_name: str) -> str:
-    """Returns the review level of a unit.
-
-    Args:
-        root: Repository root.
-        unit_name: ``<domain>``, ``<domain>:<claim>`` or
-            ``<domain>@<question>``.
-
-    Returns:
-        ``human`` if every file of the unit is frozen and locked, ``agent``
-        if the unit is sealed with exactly its current set of files, and
-        ``draft`` otherwise, including when the unit cannot be loaded.
-    """
-    try:
-        unit = parse_unit(unit_name)
-        files = unit_files(root, unit)
-        seals = freeze.read_seals(root)
-    except (SealError, domains.DomainError, ValueError):
-        return DRAFT
-    if not all((root / name).is_file() for name in files):
-        return DRAFT
-    if set(files) <= _human_locked(root):
-        return HUMAN
-    entry = seals.get(unit.name)
-    if entry is not None and set(entry.get('files', {})) == set(files):
-        return AGENT
-    return DRAFT
-
-
-def module_imports(path: pathlib.Path) -> list[str]:
-    """Returns the modules that a Lean file imports.
-
-    Reads the file's header: the ``module`` line, comments and import
-    commands (``import``, with any of ``public``, ``private`` and ``meta``
-    before it), up to the first line that is none of these. A doc comment
-    (``/-!`` or ``/--``) ends the header, as it does for Lean.
-
-    Args:
-        path: The Lean file.
-
-    Returns:
-        The imported modules, in order; none if the file cannot be read.
-    """
-    try:
-        lines = path.read_text(encoding='utf-8').splitlines()
-    except OSError:
-        return []
-    found = []
-    in_comment = False
-    for line in lines:
-        stripped = line.strip()
-        if in_comment:
-            in_comment = '-/' not in stripped
-            continue
-        if stripped.startswith(('/-!', '/--')):
-            break  # A doc comment is a command: the header has ended.
-        if stripped.startswith('/-'):
-            in_comment = '-/' not in stripped[2:]
-            continue
-        stripped = stripped.split('--', 1)[0].strip()
-        if not stripped or stripped == 'module':
-            continue
-        match = _IMPORT.fullmatch(stripped)
-        if match is None:
-            break
-        found += match.group(1).split()
-    return found
-
-
-def _lean_units(root: pathlib.Path) -> dict[str, str]:
-    """Maps the Lean file of every unit to the unit."""
-    units = {}
-    for name in domains.list_names(root):
-        pack = root / paths.DOMAINS_DIR / name
-        unit_names = [
-            name, *(f'{name}:{claim}' for claim in domains.claim_ids(pack)),
-            *(f'{name}@{question}' for question in challenges.ids(pack)
-              if challenges.is_valid_question(question))
-        ]
-        for unit_name in unit_names:
-            try:
-                files = required_files(root, parse_unit(unit_name))
-            except domains.DomainError:
-                continue
-            for file in files:
-                if file.endswith('.lean'):
-                    units[file] = unit_name
-    return units
-
-
-def statement_levels(root: pathlib.Path, domain: str,
-                     result_id: str) -> dict[str, str]:
-    """Returns the levels that a result's specification rests on.
-
-    They are the level of the domain's Setup and, if ``result_id`` names a
-    claim of the domain, of that claim and of everything that its statement
-    file imports, at any depth:
-
-    * a module of a Setup, of a challenge or of another claim's statement
-      file counts with the level of its unit;
-    * any other module of the library (``LoopGT``), such as a proof,
-      a shared lemma or the library's root, belongs to no unit and counts as
-      a draft, and so does a module whose file is missing;
-    * the Core, which a human froze, and every module outside the library,
-      such as Mathlib, do not count.
-
-    Args:
-        root: Repository root.
-        domain: The result's domain.
-        result_id: The result id, which is also its claim name if it has one.
-
-    Returns:
-        The level of each unit, by its name, and of each library module that
-        belongs to no unit, by the module's name.
-    """
-    levels = {domain: level(root, domain)}
-    claim = f'{domain}:{result_id}'
-    claim_file = (root / paths.DOMAINS_DIR / domain / domains.CLAIMS_DIR /
-                  f'{result_id}.json')
-    if not claim_file.is_file():
-        return levels
-    levels[claim] = level(root, claim)
-    units = _lean_units(root)
-    statement = required_files(root, parse_unit(claim))[1]
-    todo = module_imports(root / statement)
-    seen = set()
-    while todo:
-        module = todo.pop(0)
-        if module in seen or module == _CORE or not (
-                module == _LIBRARY or module.startswith(f'{_LIBRARY}.')):
-            continue
-        seen.add(module)
-        file = f'{paths.LEAN_DIR}/{module.replace(".", "/")}.lean'
-        unit = units.get(file)
-        if unit is None:
-            levels[module] = DRAFT
-        else:
-            levels[unit] = level(root, unit)
-        todo += module_imports(root / file)
-    return levels
-
-
-def result_level(root: pathlib.Path, domain: str, result_id: str) -> str:
-    """Returns the review level a result may claim.
-
-    Args:
-        root: Repository root.
-        domain: The result's domain.
-        result_id: The result id, which is also its claim name if it has one.
-
-    Returns:
-        The lowest of the levels that its specification rests on
-        (``statement_levels``).
-    """
-    return min(statement_levels(root, domain, result_id).values(),
-               key=LEVELS.index)
-
-
-def review_file(unit: Unit) -> str:
-    """Returns where the reviewing role writes its review, from the root."""
-    if unit.kind == SETUP:
-        return f'{paths.DOMAINS_DIR}/{unit.domain}/{SETUP_REVIEW_FILE}'
-    if unit.kind == CHALLENGE:
-        return (f'{paths.DOMAINS_DIR}/{unit.domain}/{challenges.DIR}/'
-                f'{unit.question}{CHALLENGE_REVIEW_SUFFIX}')
-    return f'{paths.RESULTS_DIR}/{unit.claim}/{CLAIM_REVIEW_FILE}'
-
-
-def verdict(path: pathlib.Path) -> str | None:
-    """Reads the verdict of a review file.
-
-    Args:
-        path: The review file.
-
-    Returns:
-        The word after ``VERDICT:`` on the last non-empty line, for example
-        ``APPROVE``, or None if the file is missing or has no verdict line.
-    """
-    if not path.is_file():
-        return None
-    lines = [
-        line.strip()
-        for line in path.read_text(encoding='utf-8').splitlines()
-        if line.strip()
-    ]
-    if not lines or not lines[-1].startswith(_VERDICT_PREFIX):
-        return None
-    return lines[-1][len(_VERDICT_PREFIX):].strip()
-
-
-def _review_run(root: pathlib.Path, unit: Unit, run_id: str) -> dict:
-    """Loads and validates the run record of the review."""
-    record_path = root / paths.RUNS_DIR / run_id / _RUN_RECORD
-    try:
-        record = json.loads(record_path.read_text(encoding='utf-8'))
-    except (OSError, json.JSONDecodeError) as error:
-        raise SealError(f'cannot read review run {run_id}: {error}') from error
-    if record.get('role') != unit.reviewer_role:
-        raise SealError(
-            f'run {run_id} played "{record.get("role")}", but {unit.name} '
-            f'needs a review by "{unit.reviewer_role}"')
-    if record.get('status') != 'completed':
-        raise SealError(
-            f'review run {run_id} has status "{record.get("status")}"')
-    if record.get('reviewed_unit') != unit.name:
-        raise SealError(
-            f'run {run_id} reviewed "{record.get("reviewed_unit")}", not '
-            f'{unit.name}: start the review with --unit {unit.name}')
-    return record
+            returncode, output = runner(['lake', 'build', module], root)
+        except lean_audit.LeanNotFoundError as error:
+            raise SealError(
+                f'{error} Pass --skip-build to seal without building; the '
+                'audit will still build before it accepts any proof') from error
+        if returncode != 0:
+            raise SealError(f'{unit.name}: `lake build {module}` failed:\n' +
+                            output[-_LOG_TAIL:])
 
 
 def _check_setup(root: pathlib.Path, unit: Unit) -> None:
@@ -524,28 +203,12 @@ def _check_setup(root: pathlib.Path, unit: Unit) -> None:
                         '\n  '.join(problems))
 
 
-def _check_build(root: pathlib.Path, unit: Unit,
-                 runner: lean_audit.Runner) -> None:
-    domain = domains.load(root, unit.domain)
-    modules = [domain.lean_module]
-    if unit.kind == CHALLENGE:
-        modules.append(challenges.module(domain, unit.question))
-        if challenges.declares_calibration(root, unit.domain, unit.question):
-            modules.append(challenges.calibration_module(domain, unit.question))
-    for module in modules:
-        try:
-            returncode, output = runner(['lake', 'build', module], root)
-        except lean_audit.LeanNotFoundError as error:
-            raise SealError(
-                f'{error} Pass --skip-build to seal without building; the '
-                'audit will still build before it accepts any proof') from error
-        if returncode != 0:
-            raise SealError(f'{unit.name}: `lake build {module}` failed:\n' +
-                            output[-_LOG_TAIL:])
-
-
-def _require_sealable(root: pathlib.Path, unit: Unit) -> None:
+def _require_sealable(root: pathlib.Path, unit: Unit,
+                      found: freeze.Lock) -> None:
     """Checks conditions 1 and 2 of the module docstring."""
+    if unit.name in found.units:
+        raise SealError(f'{unit.name} is already sealed: unseal it first to '
+                        'seal it again')
     current = level(root, unit.name)
     if current != DRAFT:
         raise SealError(f'{unit.name} is already at level "{current}"')
@@ -562,50 +225,59 @@ def _require_sealable(root: pathlib.Path, unit: Unit) -> None:
         raise SealError(
             f'{unit.name}: the Setup of "{unit.domain}" is still a draft. '
             'Seal or freeze the Setup first')
-    if unit.kind == CHALLENGE:
-        try:
-            challenge = challenges.load(root, unit.domain, unit.question)
-        except challenges.ChallengeError as error:
-            raise SealError(f'{unit.name}: {error}') from error
-        named = {
-            side.certificate.certificate_type
-            for side in challenge.sides.values()
-            if side.certificate is not None
-        }
-        missing = named - set(
-            certificates.load_checkers(domains.load(root, unit.domain)))
-        if missing:
-            raise SealError(f'{unit.name}: the domain checks no certificate of '
-                            f'the type {", ".join(sorted(missing))}')
-        problems = challenges.calibration_problems(challenge)
-        if problems:
-            raise SealError('; '.join(problems))
-
-
-def _write_units(root: pathlib.Path, units: dict[str, dict]) -> None:
-    (root / freeze.SEAL_NAME).write_text(
-        json.dumps({'units': units}, indent=2, sort_keys=True) + '\n',
-        encoding='utf-8')
-
-
-def _read_units(root: pathlib.Path) -> dict[str, dict]:
+    if unit.kind != CHALLENGE:
+        return
+    # The legacy layout, transitional: removed in PR C.
+    if challenges.legacy_calibration(root, unit.domain, unit.question):
+        raise SealError(
+            f'{unit.name}: its JSON file lists its calibration: move the '
+            'calibration to '
+            f'{challenges.calibration_json(unit.domain, unit.question)}')
     try:
-        return freeze.read_seals(root)
+        challenge = challenges.load(root, unit.domain, unit.question)
+    except challenges.ChallengeError as error:
+        raise SealError(f'{unit.name}: {error}') from error
+    named = {
+        side.certificate.certificate_type
+        for side in challenge.sides.values()
+        if side.certificate is not None
+    }
+    missing = named - set(
+        certificates.load_checkers(domains.load(root, unit.domain)))
+    if missing:
+        raise SealError(f'{unit.name}: the domain checks no certificate of '
+                        f'the type {", ".join(sorted(missing))}')
+
+
+def _read_lock(root: pathlib.Path) -> freeze.Lock:
+    try:
+        return freeze.read_lock(root)
     except ValueError as error:
         raise SealError(str(error)) from error
 
 
 def _calibration_tree(root: pathlib.Path, unit: Unit) -> dict[str, str | None]:
-    """Hashes a challenge's files and the files of its calibration's
-    proofs."""
+    """Hashes a challenge's files, its material and the files of its
+    calibration's proofs."""
     domain = domains.load(root, unit.domain)
     folder = challenges.calibration_proof_dir(domain, unit.question)
     found = hashes(root, unit)
+    found.update(material_hashes(root, unit))
     found.update({
         name: freeze.digest(root / name)
         for name in freeze.expand_entries(root, [folder])
     })
     return found
+
+
+def _proofs(root: pathlib.Path, unit: Unit) -> dict[str, str]:
+    """The digests of the files of a challenge's calibration's proofs."""
+    folder = challenges.calibration_proof_dir(domains.load(root, unit.domain),
+                                              unit.question)
+    return {
+        name: freeze.digest(root / name)
+        for name in freeze.expand_entries(root, [folder])
+    }
 
 
 def _calibration_holds(root: pathlib.Path, unit: Unit,
@@ -618,11 +290,14 @@ def _calibration_holds(root: pathlib.Path, unit: Unit,
         Each theorem of the calibration with its axioms.
 
     Raises:
-        SealError: If the challenge declares no calibration, ``audit_root``
-            holds other files of it, or a target is not proved from the
-            standard axioms alone.
+        SealError: If the challenge has no calibration, ``audit_root`` holds
+            other files of it, of its material or of its proofs, or a target
+            is not proved from the standard axioms alone.
     """
-    challenge = challenges.load(root, unit.domain, unit.question)
+    try:
+        challenge = challenges.load(root, unit.domain, unit.question)
+    except challenges.ChallengeError as error:
+        raise SealError(f'{unit.name}: {error}') from error
     if challenge.calibration is None:
         raise SealError(f'{unit.name} has no calibration')
     if _calibration_tree(audit_root, unit) != _calibration_tree(root, unit):
@@ -653,51 +328,105 @@ def _calibration_holds(root: pathlib.Path, unit: Unit,
     return dict(sorted(proved.items()))
 
 
-def uncalibrated(root: pathlib.Path, unit_name: str) -> str | None:
-    """Says why a challenge is not calibrated, or returns None.
-
-    A challenge is calibrated if it is sealed or frozen and declares a
-    calibration of every kind it needs, and, if it is sealed, its seal
-    records the audit of every target of that calibration (module
-    docstring, condition 6). A frozen challenge's calibration is audited by
-    CI.
-
-    Args:
-        root: Repository root.
-        unit_name: ``<domain>@<question>``.
+def _calibration_record(root: pathlib.Path, unit: Unit, found: freeze.Lock,
+                        entry: dict, run: dict, run_id: str,
+                        proved: dict[str, list[str]]) -> dict[str, dict]:
+    """Builds the record of origin ``seal`` of a challenge's calibration.
 
     Returns:
-        None if it is calibrated, otherwise why not.
+        The record by its key, or nothing if a record is effective for
+        exactly this content already.
+
+    Raises:
+        SealError: If the review run did not see the material as it is, or
+            the record's key is taken.
     """
-    try:
-        unit = parse_unit(unit_name)
-    except SealError as error:
-        return str(error)
-    if unit.kind != CHALLENGE:
-        return f'{unit_name} is not a challenge'
-    found = level(root, unit_name)
-    if found == DRAFT:
-        return f'{unit_name} is a draft'
+    materials = material_hashes(root, unit)
+    found_imports = material_imports(root, unit)
+    if (run['reviewed_files'] != {
+            **entry['files'],
+            **materials
+    } or run['reviewed_imports'] != {
+            **entry['imports'],
+            **found_imports
+    }):
+        raise SealError(
+            f'{unit.name}: its calibration changed since review run {run_id} '
+            'started, or the run did not see it. Review the current files '
+            'again')
+    after = dataclasses.replace(found, units={**found.units, unit.name: entry})
+    if attestations.effective(root, after, unit.name, attestations.CALIBRATION,
+                              attestations.repository_reader(
+                                  root, unit.name)) is not None:
+        return {}
+    record = {
+        'kind': attestations.CALIBRATION,
+        'unit': unit.name,
+        'origin': attestations.SEAL,
+        'recorded_at': entry['sealed_at'],
+        'content': entry['files'],
+        'imports': found_imports,
+        'files': materials,
+        'review': entry['review'],
+        'audit': {
+            'proofs': _proofs(root, unit),
+            'proved': proved
+        },
+    }
+    name = attestations.key_of(record)
+    if name in found.attestations:
+        raise SealError(f'{name} is taken: seal again')
+    return {name: record}
+
+
+def _check_material(root: pathlib.Path, unit: Unit) -> None:
+    """Checks that a challenge's calibration is complete: listed, of every
+    kind it needs, and stated."""
     try:
         challenge = challenges.load(root, unit.domain, unit.question)
     except challenges.ChallengeError as error:
-        return str(error)
+        raise SealError(f'{unit.name}: {error}') from error
     problems = challenges.calibration_problems(challenge)
     if problems:
-        return problems[0]
-    if found == HUMAN:
+        raise SealError('; '.join(problems))
+    missing = [
+        name for name, sha in material_hashes(root, unit).items() if sha is None
+    ]
+    if missing:
+        raise SealError(f'{unit.name}: missing files: {", ".join(missing)}')
+
+
+def _again_problem(found: freeze.Lock, record: dict) -> str | None:
+    """Says that a record attests the bytes of a revoked one, which only the
+    owner records again (module docstring, "Attested evidence"); None
+    otherwise."""
+    twins = attestations.revoked_twins(found, record)
+    if not twins:
         return None
-    try:
-        entry = freeze.read_seals(root).get(unit_name) or {}
-    except ValueError as error:
-        return str(error)
-    recorded = entry.get('calibration')
-    if not isinstance(recorded, dict) or set(recorded) != {
-            target.theorem for target in challenge.calibration
-    }:
-        return (f'the seal of {unit_name} records no audit of its '
-                'calibration; it was sealed with the build skipped')
-    return None
+    return (f'{record["unit"]}: its {record["kind"]} has the content, the '
+            f'material and the imports of {", ".join(twins)}, which a revoke '
+            'withdrew. A revoke lasts: change the material, or have the owner '
+            'record the same bytes again on purpose, with `attest --again`')
+
+
+def _write(root: pathlib.Path,
+           found: freeze.Lock,
+           added: dict[str, dict],
+           again: bool = False) -> None:
+    """Validates new records against the lock that holds them, then writes
+    that lock. A record of the bytes of a revoked one is refused, unless
+    ``again``."""
+    reader = attestations.local_reader(root)
+    problems = [
+        problem for name, record in added.items()
+        for problem in attestations.problems(root, found, name, record, reader)
+    ]
+    if not again:
+        problems += filter(
+            None, (_again_problem(found, record) for record in added.values()))
+    if problems:
+        raise SealError('; '.join(problems))
+    freeze.write_lock(root, found)
 
 
 def seal(root: pathlib.Path,
@@ -713,7 +442,7 @@ def seal(root: pathlib.Path,
         unit_name: ``<domain>``, ``<domain>:<claim>`` or
             ``<domain>@<question>``.
         review_run: Id of the completed run in which the reviewing role
-            reviewed this unit.
+            reviewed this unit's content.
         skip_build: Do not require the domain's Lean module, or a
             challenge's module, to build, and do not audit a challenge's
             calibration, which leaves it uncalibrated.
@@ -721,8 +450,8 @@ def seal(root: pathlib.Path,
             it with a fake.
         audit_root: Where a challenge's calibration is audited, for example
             a fresh work tree of the same commit; defaults to ``root``. It
-            must hold the same files of the challenge and of its
-            calibration's proofs.
+            must hold the same files of the challenge, of its material and
+            of its calibration's proofs.
 
     Returns:
         The entry written to ``sealed.lock``.
@@ -733,51 +462,250 @@ def seal(root: pathlib.Path,
         domains.DomainError: If the unit's domain cannot be loaded.
     """
     unit = parse_unit(unit_name)
-    _require_sealable(root, unit)
-    record = _review_run(root, unit, review_run)
-    files = hashes(root, unit)
-    if record.get('reviewed_files') != files:
-        raise SealError(
-            f'{unit.name}: its files changed since review run {review_run} '
-            'started. Review the current files again')
-    review_path = root / review_file(unit)
-    found = verdict(review_path)
-    if found != APPROVE:
-        raise SealError(
-            f'{review_file(unit)} does not end with "{_VERDICT_PREFIX} '
-            f'{APPROVE}" (found: {found or "no verdict"})')
-    calibration = None
-    if not skip_build:
-        _check_build(root, unit, runner)
-        if unit.kind == CHALLENGE:
-            calibration = _calibration_holds(
-                root, unit, runner, root if audit_root is None else audit_root)
+    found = _read_lock(root)
+    _require_sealable(root, unit, found)
+    run, files, found_imports = review_runs.check_content_review(
+        root, unit, review_run)
     entry = {
-        'kind':
-            unit.kind,
-        'domain':
-            unit.domain,
-        'sealed_at':
-            datetime.datetime.now(datetime.timezone.utc
-                                 ).isoformat(timespec='seconds'),
-        'files':
-            files,
+        'kind': unit.kind,
+        'domain': unit.domain,
+        'sealed_at': attestations.utc_now(),
+        'files': files,
+        'imports': found_imports,
         'review': {
             'run_id': review_run,
-            'backend': record.get('backend'),
-            'model': record.get('model'),
-            'endpoint': record.get('endpoint'),
+            'backend': run.get('backend'),
+            'model': run.get('model'),
+            'endpoint': run.get('endpoint'),
             'file': review_file(unit),
-            'sha256': freeze.digest(review_path),
+            'sha256': freeze.digest(root / review_file(unit)),
         },
-        **({
-            'calibration': calibration
-        } if calibration is not None else {}),
     }
-    units = _read_units(root)
-    units[unit.name] = entry
-    _write_units(root, units)
+    added = {}
+    if not skip_build:
+        if unit.kind == CHALLENGE:
+            _check_material(root, unit)
+        _check_build(root, unit, runner, calibration=unit.kind == CHALLENGE)
+        if unit.kind == CHALLENGE:
+            proved = _calibration_holds(
+                root, unit, runner, root if audit_root is None else audit_root)
+            added = _calibration_record(root, unit, found, entry, run,
+                                        review_run, proved)
+    _write(
+        root,
+        freeze.Lock(found.schema, {
+            **found.units, unit.name: entry
+        }, {
+            **found.attestations,
+            **added
+        }), added)
     return entry
+
+
+def check_attestable(root: pathlib.Path,
+                     unit: Unit,
+                     found: freeze.Lock,
+                     again: bool = False) -> None:
+    """Checks what ``attest`` asks of a challenge before it reads a review,
+    as ``auto-challenge`` asks it before it calibrates one; raises
+    ``SealError``. Unless ``again``, the material as it is may not be that
+    of a revoked record (module docstring, "Attested evidence")."""
+    if unit.kind != CHALLENGE:
+        raise SealError(f'{unit.name} is not a challenge: only a calibration '
+                        'is attested')
+    current = level(root, unit.name)
+    if current != AGENT:
+        raise SealError(
+            f'{unit.name} is at level "{current}": only a sealed challenge is '
+            'attested, and a frozen one is calibrated before it is frozen')
+    # Legacy seals, transitional: removed in PR C.
+    if challenges.legacy_calibration(root, unit.domain, unit.question):
+        raise SealError(f'{unit.name}: its JSON file lists its calibration: '
+                        'migrate the seals first')
+    if 'imports' not in found.units[unit.name]:
+        raise SealError(f'the seal of {unit.name} records no imports: migrate '
+                        'the seals first')
+    reasons = stale(root, unit.name)
+    if reasons:
+        raise SealError(f'{unit.name} is stale: {"; ".join(reasons)}')
+    counted = [
+        name for name, record in attestations.records(found, unit.name,
+                                                      attestations.CALIBRATION)
+        if freeze.record_in_force(root, found, name, record)
+    ]
+    if counted:
+        raise SealError(f'{unit.name} has a calibration in force: '
+                        f'{", ".join(counted)}. Revoke it first')
+    try:
+        problem = None if again else _again_problem(
+            found, {
+                'kind': attestations.CALIBRATION,
+                'unit': unit.name,
+                'content': found.units[unit.name]['files'],
+                'files': material_hashes(root, unit),
+                'imports': material_imports(root, unit),
+            })
+    except SealError:
+        # attest refuses such material later, and checks the record.
+        problem = None
+    if problem:
+        raise SealError(problem)
+
+
+def _material_review(root: pathlib.Path, unit: Unit, run_id: str) -> dict:
+    """Checks that a run reviewed a challenge's calibration alone, saw the
+    content and the material with what both import as they are, and left
+    the calibration's review file, which approves (``attest``).
+
+    Returns:
+        The record of the run.
+    """
+    run = review_runs.read_review(root, unit, run_id)
+    problem = review_runs.kind_problem(unit, run, run_id,
+                                       attestations.CALIBRATION_REVIEW)
+    if problem:
+        raise SealError(problem)
+    _check_material(root, unit)
+    files, found_imports = review_scope(root, unit,
+                                        attestations.CALIBRATION_REVIEW)
+    if (run['reviewed_files'] != files or
+            run['reviewed_imports'] != found_imports):
+        raise SealError(
+            f'{unit.name}: its files, its calibration or what they import '
+            f'changed since review run {run_id} started. Review again')
+    review = challenges.calibration_review_file(unit.domain, unit.question)
+    review_runs.check_digest(root / review, review, run, run_id)
+    return run
+
+
+def attest(root: pathlib.Path,
+           unit_name: str,
+           review_run: str,
+           runner: lean_audit.Runner = lean_audit.run_subprocess,
+           audit_root: pathlib.Path | None = None,
+           again: bool = False) -> tuple[str, dict]:
+    """Records the calibration of a sealed challenge. Contains no LLM.
+
+    The challenge is sealed and not frozen, not stale, in the current
+    layout, and has no calibration in force. A completed run of the Setup
+    Reviewer reviewed its calibration alone, saw the content and the
+    material with what both import, as they are, and left the calibration's
+    review file, which approves. The calibration lacks no kind, it builds,
+    and the audit proves every target from the standard axioms alone. Its
+    content, material and imports are not those of a revoked record, unless
+    ``again``. The seal is never changed.
+
+    Args:
+        root: Repository root.
+        unit_name: ``<domain>@<question>``.
+        review_run: Id of the completed run that reviewed the calibration.
+        runner: Command runner for the build and the audit; tests replace
+            it with a fake.
+        audit_root: Where the calibration is audited; defaults to ``root``.
+            It must hold the same files of the challenge, of its material
+            and of its calibration's proofs.
+        again: Record the bytes of a revoked record again, on purpose: only
+            the owner's ``attest --again`` passes it (module docstring,
+            "Attested evidence").
+
+    Returns:
+        The key of the record appended to ``sealed.lock``, and the record.
+
+    Raises:
+        SealError: If a condition fails. Nothing is written in that case.
+        domains.DomainError: If the unit's domain cannot be loaded.
+    """
+    unit = parse_unit(unit_name)
+    found = _read_lock(root)
+    check_attestable(root, unit, found, again)
+    run = _material_review(root, unit, review_run)
+    review = challenges.calibration_review_file(unit.domain, unit.question)
+    _check_build(root, unit, runner, calibration=True)
+    proved = _calibration_holds(root, unit, runner,
+                                root if audit_root is None else audit_root)
+    record = {
+        'kind': attestations.CALIBRATION,
+        'unit': unit.name,
+        'origin': attestations.ATTEST,
+        'recorded_at': attestations.utc_now(),
+        'content': found.units[unit.name]['files'],
+        'imports': material_imports(root, unit),
+        'files': material_hashes(root, unit),
+        'review': {
+            'run_id': review_run,
+            'backend': run.get('backend'),
+            'model': run.get('model'),
+            'endpoint': run.get('endpoint'),
+            'file': review,
+            'sha256': freeze.digest(root / review),
+        },
+        'audit': {
+            'proofs': _proofs(root, unit),
+            'proved': proved
+        },
+    }
+    name = attestations.key_of(record)
+    if name in found.attestations:
+        raise SealError(f'{name} is taken: attest again')
+    _write(root,
+           dataclasses.replace(found,
+                               attestations={
+                                   **found.attestations, name: record
+                               }), {name: record},
+           again=again)
+    return name, record
+
+
+def revoke(root: pathlib.Path, name: str, reason: str) -> str:
+    """Withdraws a record of evidence. Human only.
+
+    Appends a ``revoke`` record that names it; nothing is removed. The
+    record stops being in force, and every solution that relied on it is
+    stale (``stale``) until an effective record of the same bytes replaces
+    it (``attestations.effective_for``).
+
+    Args:
+        root: Repository root.
+        name: The key of the record.
+        reason: Why, in a sentence.
+
+    Returns:
+        The key of the ``revoke`` record.
+
+    Raises:
+        SealError: If there is no such record, it is a revoke, it is revoked
+            already, the reason is empty, or the new key is taken.
+    """
+    found = _read_lock(root)
+    record = found.attestations.get(name)
+    if record is None:
+        raise SealError(f'{freeze.SEAL_NAME} has no record {name}')
+    if record.get('kind') == attestations.REVOKE:
+        raise SealError(f'{name} is a revoke: a revoke is never withdrawn')
+    if name in attestations.revoked(found):
+        raise SealError(f'{name} is revoked already')
+    if not reason.strip():
+        raise SealError('give the reason of the revoke')
+    withdrawal = {
+        'kind': attestations.REVOKE,
+        'unit': record.get('unit'),
+        'revokes': name,
+        'reason': reason.strip(),
+        'recorded_at': attestations.utc_now(),
+    }
+    try:
+        key = attestations.key_of(withdrawal)
+    except ValueError as error:
+        raise SealError(f'{name}: {error}') from error
+    if key in found.attestations:
+        raise SealError(f'{key} is taken: revoke again')
+    _write(
+        root,
+        dataclasses.replace(found,
+                            attestations={
+                                **found.attestations, key: withdrawal
+                            }), {key: withdrawal})
+    return key
 
 
 def _claim_tree(root: pathlib.Path, unit: Unit) -> dict[str, str | None]:
@@ -790,6 +718,36 @@ def _claim_tree(root: pathlib.Path, unit: Unit) -> dict[str, str | None]:
         for name in freeze.expand_entries(root, [folder])
     })
     return found
+
+
+def _relied_on(root: pathlib.Path, unit: Unit, found: freeze.Lock,
+               challenge: str) -> str:
+    """Returns the key of the effective calibration of a solution's
+    challenge, which ``seal_derived`` relies on.
+
+    Raises:
+        SealError: If the challenge is a draft, in the legacy layout, stale
+            or not calibrated.
+    """
+    if level(root, challenge) == DRAFT:
+        raise SealError(f'{unit.name}: the challenge {challenge} is still '
+                        'a draft. Seal or freeze it first')
+    domain, _, question = challenge.partition('@')
+    # The legacy layout, transitional: removed in PR C.
+    if challenges.legacy_calibration(root, domain, question):
+        raise SealError(f'{unit.name}: the challenge {challenge} lists its '
+                        'calibration in its JSON file: migrate the seals first')
+    reason = uncalibrated(root, challenge)
+    if reason:
+        raise SealError(f'{unit.name}: the challenge {challenge} is not '
+                        f'calibrated: {reason}')
+    counted = attestations.effective(
+        root, found, challenge, attestations.CALIBRATION,
+        attestations.published_reader(root, challenge))
+    if counted is None:
+        raise SealError(f'{unit.name}: the challenge {challenge} is not '
+                        'calibrated')
+    return counted[0]
 
 
 def seal_derived(root: pathlib.Path,
@@ -818,36 +776,27 @@ def seal_derived(root: pathlib.Path,
     if unit.kind != CLAIM:
         raise SealError(f'{unit.name} is not a claim: only a solution is '
                         'sealed without a review')
-    _require_sealable(root, unit)
+    found = _read_lock(root)
+    _require_sealable(root, unit, found)
     problems = solutions.check(root, unit.domain, unit.claim)
     if problems:
         raise SealError(f'{unit.name}: ' + '; '.join(problems))
     solution = solutions.load(root, unit.domain, unit.claim)
     where = root if audit_root is None else audit_root
+    relies_on = []
     for challenge in filter(None, (solution.challenge, solution.assumed)):
-        if level(root, challenge) == DRAFT:
-            raise SealError(f'{unit.name}: the challenge {challenge} is still '
-                            'a draft. Seal or freeze it first')
-        reason = uncalibrated(root, challenge)
-        if reason:
-            raise SealError(f'{unit.name}: the challenge {challenge} is not '
-                            f'calibrated: {reason}')
+        relies_on.append(_relied_on(root, unit, found, challenge))
         _calibration_holds(root, parse_unit(challenge), runner, where)
     if solution.certificate:
         evidence = _certified(root, unit, solution)
     else:
-        evidence = _proved(root, unit, runner,
-                           root if audit_root is None else audit_root)
+        evidence = _proved(root, unit, runner, where)
     entry = {
-        'kind':
-            unit.kind,
-        'domain':
-            unit.domain,
-        'sealed_at':
-            datetime.datetime.now(datetime.timezone.utc
-                                 ).isoformat(timespec='seconds'),
-        'files':
-            hashes(root, unit),
+        'kind': unit.kind,
+        'domain': unit.domain,
+        'sealed_at': attestations.utc_now(),
+        'files': hashes(root, unit),
+        'imports': imports(root, unit),
         'derived': {
             'challenge': solution.challenge,
             'side': solution.side,
@@ -857,10 +806,12 @@ def seal_derived(root: pathlib.Path,
             } if solution.assuming else {}),
             **evidence,
         },
+        'relies_on': sorted(relies_on),
     }
-    units = _read_units(root)
-    units[unit.name] = entry
-    _write_units(root, units)
+    _write(root,
+           dataclasses.replace(found, units={
+               **found.units, unit.name: entry
+           }), {})
     return entry
 
 
@@ -916,22 +867,53 @@ def _proved(root: pathlib.Path, unit: Unit, runner: lean_audit.Runner,
     return {'theorem': theorem, 'axioms': list(proved[0].axioms)}
 
 
-def unseal(root: pathlib.Path, unit_name: str) -> None:
+def unseal(root: pathlib.Path, unit_name: str) -> list[str]:
     """Removes a seal. Human only.
 
-    A human does this to correct a sealed unit, typically while reviewing it
-    in order to freeze it. Every proof audited against the old seal must be
-    audited again.
+    A human does this to correct a sealed unit. Every proof audited against
+    the old seal must be audited again. The records of evidence about the
+    unit stay; one whose content, material or review then changes is out of
+    force by itself. A challenge that a human freezes keeps its seal entry,
+    which its calibration rests on (module docstring, "Attested
+    evidence").
+
+    While a seal that records no imports rests on the unit's files, the
+    unit is not unsealed: that seal could not tell when they change. This
+    rule is transitional: removed in PR C.
 
     Args:
         root: Repository root.
         unit_name: The sealed unit.
 
+    Returns:
+        The sealed units whose imports name files of the unit: they are
+        stale until they are sealed again on its new seal, or their results
+        are lowered.
+
     Raises:
-        SealError: If the unit is not sealed.
+        SealError: If the unit is not sealed, or a seal that records no
+            imports rests on its files.
     """
-    units = _read_units(root)
-    if unit_name not in units:
+    found = _read_lock(root)
+    if unit_name not in found.units:
         raise SealError(f'{unit_name} is not sealed')
-    del units[unit_name]
-    _write_units(root, units)
+    files = set(found.units[unit_name]['files'])
+    others = {
+        name: entry
+        for name, entry in sorted(found.units.items())
+        if name != unit_name
+    }
+    blocking = [
+        name for name, entry in others.items()
+        if 'imports' not in entry and units.rests_on(root, name, files)
+    ]
+    if blocking:
+        raise SealError(
+            f'{unit_name} is not unsealed: {", ".join(blocking)} rest on its '
+            'files and their seals record no imports. Migrate the seals first')
+    freeze.write_lock(root, dataclasses.replace(found, units=others))
+    return [
+        name for name, entry in others.items()
+        if freeze.is_digests(entry.get('imports')) and files &
+        set(entry['imports'])
+    ]

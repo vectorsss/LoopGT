@@ -167,12 +167,25 @@ class ChallengeScaffoldTest(unittest.TestCase):
             [path.relative_to(self.root).as_posix() for path in written], [
                 'domains/opinion_poa/challenges/worst_ratio.json',
                 'lean/LoopGT/Domains/OpinionPoa/Challenges/WorstRatio.lean',
+                'domains/opinion_poa/challenges/worst_ratio/calibration.json',
                 'lean/LoopGT/Domains/OpinionPoa/Challenges/WorstRatio/'
                 'Calibration.lean'
             ])
         with self.assertRaisesRegex(challenges.ChallengeError, 'baseline'):
             challenges.load(self.root, 'opinion_poa', 'worst_ratio')
-        calibration = written[2].read_text()
+        # The JSON file states the challenge alone; the calibration lists
+        # its targets beside it, none yet.
+        self.assertNotIn('calibration', json.loads(written[0].read_text()))
+        self.assertFalse(
+            challenges.legacy_calibration(self.root, 'opinion_poa',
+                                          'worst_ratio'))
+        self.assertEqual(json.loads(written[2].read_text()), {
+            'challenge': 'opinion_poa@worst_ratio',
+            'targets': []
+        })
+        self.assertEqual(challenges.ids(self.root / 'domains/opinion_poa'),
+                         ['worst_ratio'])
+        calibration = written[3].read_text()
         self.assertIn(
             'public import LoopGT.Domains.OpinionPoa.Challenges.WorstRatio\n',
             calibration)

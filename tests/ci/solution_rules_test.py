@@ -4,6 +4,7 @@ import fractions
 import json
 import unittest
 
+from loopgt.core import attestations
 from loopgt.core import challenges
 from loopgt.core import domains
 from loopgt.core import freeze
@@ -14,6 +15,7 @@ from loopgt.records import solution_records
 from ci.gate import review_gate
 from ci.lean import audit_gate
 from tests import fake_repo
+from tests.ci import lock_fixture
 
 _CLAIM = 'worst_ratio_lower_17_over_12'
 _STATEMENT = 'lean/LoopGT/Domains/Toy/Claims/WorstRatioLower17Over12.lean'
@@ -28,6 +30,7 @@ class _SolutionTestCase(fake_repo.TestCase):
     def setUp(self):
         super().setUp()
         self._setup()
+        lock_fixture.publish_runs(self.root)
         fake_repo.init_git(self.root)
         self.base = self._head()
 
@@ -156,14 +159,45 @@ class SubmitTest(_SolutionTestCase):
                              'a draft')
 
     def test_an_uncalibrated_challenge_fails(self):
-        # A challenge sealed before calibrations existed: no record of its
-        # calibration's audit.
-        units = freeze.read_seals(self.root)
-        del units['toy@worst_ratio']['calibration']
-        (self.root / freeze.SEAL_NAME).write_text(json.dumps({'units': units}))
-        self.base = self._commit('Seal without a calibration')
-        self._assert_problem(self._submit(),
-                             'the challenge toy@worst_ratio is not calibrated')
+        # The calibration of its challenge is revoked: no record of it is in
+        # force.
+        (key, _), = attestations.records(freeze.read_lock(self.root),
+                                         'toy@worst_ratio',
+                                         attestations.CALIBRATION)
+        with fake_repo.at('2026-12-02T00:00:00+00:00'):
+            seal.revoke(self.root, key, 'A target tests the wrong side.')
+        self.base = self._commit('Revoke the calibration')
+        self._assert_problem(
+            self._submit(), 'the challenge toy@worst_ratio is not calibrated, '
+            'so no solution of it counts: no calibration of toy@worst_ratio '
+            'is in force')
+
+    def test_a_stale_challenge_fails(self):
+        # The Setup that the challenge imports changed after its seal.
+        lean = self.root / 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.lean'
+        lean.write_text('module\n\npublic import LoopGT.Domains.Toy.Setup\n\n' +
+                        lean.read_text())
+        self.base = self._commit('The challenge imports the Setup')
+        # Reseal it on the Setup as it is, then change the Setup.
+        seal.unseal(self.root, 'toy@worst_ratio')
+        run_id = fake_repo.review(self.root, 'toy@worst_ratio').run_id
+        seal.seal(self.root,
+                  'toy@worst_ratio',
+                  run_id,
+                  runner=fake_repo.lean_from_proved_file)
+        seal.unseal(self.root, 'toy')
+        setup = self.root / 'lean/LoopGT/Domains/Toy/Setup.lean'
+        setup.write_text('def setup := 2\n')
+        seal.seal(self.root,
+                  'toy',
+                  fake_repo.review(self.root, 'toy').run_id,
+                  runner=fake_repo.lean_ok)
+        self.assertIn('Setup.lean, which it imports, changed after its seal',
+                      ' '.join(seal.stale(self.root, 'toy@worst_ratio')))
+        self.base = self._commit('Change the Setup')
+        self._assert_problem(
+            self._submit(), 'the challenge toy@worst_ratio is not calibrated, '
+            'so no solution of it counts: toy@worst_ratio is stale')
 
     def test_two_solutions_or_a_solution_and_a_claim_fail(self):
         scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
@@ -354,6 +388,30 @@ class AuditGateTest(_SolutionTestCase):
             audit_gate.solutions_touched(self.root, self.base, head), {})
 
 
+class LegacyAuditGateTest(_SolutionTestCase):
+    """The targets of a challenge that lists them in its JSON file, as
+    challenges did before calibration.json, until the migration."""
+
+    def _setup(self) -> None:
+        fake_repo.write_solvable(self.root, legacy=True)
+
+    def test_its_calibration_must_be_proved_all_the_same(self):
+        scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
+        head = self._commit()
+        self.assertTrue(
+            challenges.legacy_calibration(self.root, 'toy', 'worst_ratio'))
+        theorems = [
+            target.theorem for target in challenges.load(
+                self.root, 'toy', 'worst_ratio').calibration
+        ]
+        self.assertEqual(len(theorems), 4)
+        words = ('the solution worst_ratio_lower_17_over_12 counts only if '
+                 'toy@worst_ratio is calibrated')
+        self.assertEqual(
+            audit_gate.calibrations_touched(self.root, self.base, head),
+            {'toy': dict.fromkeys(theorems, words)})
+
+
 class CertificateSolutionTest(_SolutionTestCase):
     """A solution that gives a certificate, checked without its checker."""
 
@@ -461,11 +519,16 @@ class ReductionTest(_SolutionTestCase):
                               '17/12',
                               assuming='big_conjecture')
         lean = self.root / _HYPOTHESIS_LEAN
-        lean.write_text(lean.read_text().replace(
-            'namespace LoopGT.Toy.Challenges.BigConjecture\n', ''))
-        self._assert_problem(
-            self._check(), 'its definitions are in the '
-            'namespace LoopGT.Toy.Challenges.BigConjecture')
+        text = lean.read_text()
+        opening = 'namespace LoopGT.Toy.Challenges.BigConjecture\n'
+        # Gone, or in a line comment, which Lean runs past a carriage return
+        # that stands alone.
+        for changed in ('', f'-- \r{opening}'):
+            with self.subTest(changed=changed):
+                lean.write_text(text.replace(opening, changed))
+                self._assert_problem(
+                    self._check(), 'its definitions are in the '
+                    'namespace LoopGT.Toy.Challenges.BigConjecture')
 
     def test_another_challenge_file_fails(self):
         scaffold.new_solution(self.root,
@@ -549,6 +612,7 @@ class ReductionTest(_SolutionTestCase):
                   'toy@big_conjecture',
                   fake_repo.review(self.root, 'toy@big_conjecture').run_id,
                   runner=fake_repo.lean_from_proved_file)
+        lock_fixture.publish_runs(self.root)
         self.base = self._commit('Merge the reduction and seal its hypothesis')
         seal.seal_derived(self.root,
                           f'toy:{_REDUCTION}',

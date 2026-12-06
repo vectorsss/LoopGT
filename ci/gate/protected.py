@@ -6,7 +6,15 @@ A path is protected if it is
   Lean configuration and the one module outside the frozen core that this
   check runs, ``loopgt/__init__.py``;
 * covered by an entry of ``FROZEN`` (a file, a directory or a glob); or
-* recorded in ``sealed.lock``.
+* protected by ``sealed.lock``: a file of a seal's content, the review file
+  that a seal names, or the material or the review file of a record of
+  evidence that is in force (``loopgt.core.freeze``). Whether a record is in
+  force depends on the digests of files, so it is read in a work tree of
+  the revision, and only for a path that a record names
+  (``lock_rules.snapshot``).
+
+``sealed.lock`` is read with the core's strict parse (``locks``). One that
+does not read protects nothing less: the check fails.
 
 Two mechanisms use this module (``docs/ci.md``):
 
@@ -23,9 +31,16 @@ Two mechanisms use this module (``docs/ci.md``):
 2.  ``.github/CODEOWNERS``. It assigns every fixed path and every ``FROZEN``
     entry to the human owners, so that the branch ruleset requires their
     approval for any other pull request that changes one. The file is
-    generated here and CI fails when it is out of date. Sealed files need no
-    line of their own: a sealed file cannot change unless ``sealed.lock``
-    changes too, or ``freeze check`` fails, and ``sealed.lock`` is fixed.
+    generated here and CI fails when it is out of date. The files that
+    ``sealed.lock`` protects need no line of their own: none can change
+    unless ``sealed.lock`` changes too, or ``freeze check`` fails, which
+    compares the files of every seal, of its review and of every record
+    that a seal rests on (``freeze.current_records``), and ``sealed.lock``
+    is fixed. The gate lists a change to any of them all the same.
+
+The same check holds each part of a pull request to the rules of
+``sealed.lock``: what it may append there, and what a pipeline's stage may
+protect (``lock_rules``).
 
 Usage::
 
@@ -37,12 +52,12 @@ Usage::
 import argparse
 from collections.abc import Iterable, Sequence
 import fnmatch
-import json
 import pathlib
 import re
 import sys
 
 from loopgt.core import freeze
+from ci.gate import lock_rules
 from ci.gate import maintainers
 from ci.gate import stages
 from ci import git
@@ -104,23 +119,24 @@ def parse_frozen(text: str) -> list[str]:
     return [entry for entry in stripped if entry]
 
 
-def sealed_paths(text: str | None) -> set[str]:
-    """Returns the files recorded in a ``sealed.lock`` text.
+def sealed_paths(text: str | bytes | None) -> set[str]:
+    """Returns the files that a ``sealed.lock`` text protects by itself.
 
     Args:
         text: The file content, or None if the file does not exist.
 
     Returns:
-        The sealed paths. Empty if the text is absent or unreadable; an
-        unreadable ``sealed.lock`` is reported by ``freeze check``.
+        The content of every seal and the review file of every seal that
+        names one; the files of the records in force are not among them,
+        since whether a record is in force depends on other files
+        (``protected_paths``).
+
+    Raises:
+        lock_rules.LockError: If the text is not a valid seal file.
     """
     if text is None:
         return set()
-    try:
-        units = json.loads(text)['units']
-        return {name for unit in units.values() for name in unit['files']}
-    except (ValueError, KeyError, TypeError, AttributeError):
-        return set()
+    return lock_rules.sealed_files(lock_rules.parse(text))
 
 
 def is_protected(path: str, frozen_entries: Iterable[str],
@@ -148,19 +164,39 @@ def is_protected(path: str, frozen_entries: Iterable[str],
     return False
 
 
-def _protection(root: pathlib.Path,
-                revisions: Sequence[str]) -> tuple[set[str], set[str]]:
-    """Returns the ``FROZEN`` entries and the sealed paths at revisions."""
-    entries: set[str] = set()
-    sealed: set[str] = set()
-    for revision in revisions:
-        frozen_text = git.show(root, revision, freeze.LIST_NAME)
-        if frozen_text is not None:
-            entries.update(parse_frozen(frozen_text.decode('utf-8')))
-        seal_text = git.show(root, revision, freeze.SEAL_NAME)
-        sealed |= sealed_paths(None if seal_text is
-                               None else seal_text.decode('utf-8', 'replace'))
-    return entries, sealed
+def protected_paths(root: pathlib.Path, revision: str,
+                    paths: Iterable[str]) -> set[str]:
+    """Returns which of some paths are protected at a revision.
+
+    Args:
+        root: Any directory inside the repository.
+        revision: The revision.
+        paths: POSIX paths relative to the repository root.
+
+    Returns:
+        Those that are protected (module docstring).
+
+    Raises:
+        lock_rules.LockError: If ``sealed.lock`` does not read there.
+        git.GitError: If git cannot check the revision out, which it does
+            only for a path that a record of evidence names.
+    """
+    frozen_text = git.show(root, revision, freeze.LIST_NAME)
+    entries = ([] if frozen_text is None else parse_frozen(
+        frozen_text.decode('utf-8')))
+    lock = lock_rules.lock_at(root, revision)
+    sealed = lock_rules.sealed_files(lock)
+    wanted = set(paths)
+    found = {path for path in wanted if is_protected(path, entries, sealed)}
+    # What a record protects while it is in force, its material and its
+    # review file (``freeze.record_files``), which only a tree decides.
+    named = {
+        name for record in lock.attestations.values()
+        for name in freeze.record_files(record)
+    }
+    if (wanted - found) & named:
+        found |= (wanted - found) & lock_rules.snapshot(root, revision).attested
+    return found
 
 
 def protected_at(root: pathlib.Path, revision: str, path: str) -> bool:
@@ -170,8 +206,11 @@ def protected_at(root: pathlib.Path, revision: str, path: str) -> bool:
         root: Any directory inside the repository.
         revision: The revision.
         path: A POSIX path relative to the repository root.
+
+    Raises:
+        lock_rules.LockError: As ``protected_paths``.
     """
-    return is_protected(path, *_protection(root, [revision]))
+    return bool(protected_paths(root, revision, [path]))
 
 
 def changed_protected(root: pathlib.Path, base: str, head: str) -> list[str]:
@@ -187,10 +226,14 @@ def changed_protected(root: pathlib.Path, base: str, head: str) -> list[str]:
 
     Returns:
         Sorted paths.
+
+    Raises:
+        lock_rules.LockError: As ``protected_paths``.
     """
-    entries, sealed = _protection(root, [base, head])
-    return sorted(path for path in git.changed_between(root, base, head)
-                  if is_protected(path, entries, sealed))
+    changed = git.changed_between(root, base, head)
+    return sorted(
+        protected_paths(root, base, changed) |
+        protected_paths(root, head, changed))
 
 
 def lock_problems(root: pathlib.Path, revision: str) -> list[str]:
@@ -229,11 +272,17 @@ def links(root: pathlib.Path, base: str, head: str) -> list[str]:
 
 def _segment_problems(root: pathlib.Path, segment: stages.Segment,
                       staged: bool) -> list[str]:
-    """What a segment does that it may not, beside the form of a stage."""
-    problems = []
+    """What a segment does that it may not, beside the form of a stage: its
+    protected paths, links and lock files, and the rules of
+    ``sealed.lock`` (``lock_rules``)."""
+    problems = lock_rules.problems(root, segment)
     strict = segment.rules.strict
     if staged and strict:
-        inner = changed_protected(root, segment.base, segment.head)
+        try:
+            inner = changed_protected(root, segment.base, segment.head)
+        except lock_rules.LockError as error:
+            inner = []
+            problems.append(f'{segment.label}: {error}')
         if inner:
             problems.append(
                 f'under the strict rules {segment.label} may not change '
@@ -363,10 +412,17 @@ def _cmd_changed(args: argparse.Namespace) -> int:
     root = pathlib.Path(args.root)
     logins = maintainers.load()
     rules = maintainers.rules(args.branch, args.author, logins)
-    paths = changed_protected(root, args.base, args.head)
     problems = maintainers.change_problems(root, args.base, args.head, logins)
     lines = [f'Protected paths of a pull request under {rules}.']
-    if not paths:
+    try:
+        paths = changed_protected(root, args.base, args.head)
+    except lock_rules.LockError as error:
+        paths = None
+        problems.append(f'the protected paths cannot be read: {error}')
+    if paths is None:
+        paths = []
+        lines.append('Its protected paths cannot be read.')
+    elif not paths:
         lines.append('It changes no protected path.')
     elif rules.strict:
         lines.append('FAIL: under the strict rules a pull request may not '

@@ -703,5 +703,136 @@ class CheckAgainstRefTest(unittest.TestCase):
         self.assertIn('not found at revision', problems[0])
 
 
+class ReviewRunTest(fake_repo.TestCase):
+    """What a review run records: what it saw, of which kind, and its
+    review file at its end."""
+
+    _UNIT = 'toy@worst_ratio'
+    _LISTED = 'domains/toy/challenges/worst_ratio/calibration.json'
+    _STATEMENTS = ('lean/LoopGT/Domains/Toy/Challenges/WorstRatio/'
+                   'Calibration.lean')
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_domain(self.root)
+        # The calibration imports the Setup, and the material of a record
+        # rests on no draft: the Setup is frozen, since a seal makes a run.
+        with (self.root / 'FROZEN').open('a') as frozen:
+            frozen.write('domains/toy/domain.json\n'
+                         'lean/LoopGT/Domains/Toy/Setup.lean\n'
+                         'lean/LoopGT/Domains/Toy/Statements.lean\n')
+        freeze.lock(self.root)
+        fake_repo.write_challenge(self.root)
+        (self.root / self._STATEMENTS).write_text(
+            'module\n\npublic import LoopGT.Domains.Toy.Challenges.WorstRatio\n'
+            'public import LoopGT.Domains.Toy.Setup\n')
+
+    def _run(self, unit: str | None = None, **options) -> run_record.RunRecord:
+        return runner.run(self.root,
+                          'setup_reviewer',
+                          fake_repo.BACKEND,
+                          backends.Settings(),
+                          run_record.RunOptions(review_unit=unit, **options),
+                          executor=lambda *args: 0,
+                          environ={})
+
+    def test_a_review_of_the_content_of_a_challenge(self):
+        record = fake_repo.review(self.root, self._UNIT)
+        setup = 'lean/LoopGT/Domains/Toy/Setup.lean'
+        self.assertEqual(record.review_kind, 'content')
+        # The content and the material that exists, and what both import.
+        self.assertEqual(sorted(record.reviewed_files), [
+            'domains/toy/challenges/worst_ratio.json', self._LISTED,
+            'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.lean',
+            self._STATEMENTS
+        ])
+        self.assertEqual(record.reviewed_imports,
+                         {setup: freeze.digest(self.root / setup)})
+        self.assertEqual(
+            record.review_sha256,
+            freeze.digest(self.root / 'domains/toy/challenges/'
+                          'worst_ratio_review_agent.md'))
+        saved = json.loads(
+            (self.root / 'runs' / record.run_id / 'run.json').read_text())
+        self.assertEqual(saved['review_sha256'], record.review_sha256)
+
+    def test_a_review_of_a_calibration(self):
+        record = fake_repo.review(self.root,
+                                  self._UNIT,
+                                  review_kind='calibration')
+        self.assertEqual(record.review_kind, 'calibration')
+        self.assertIn(self._LISTED, record.reviewed_files)
+        self.assertEqual(
+            record.review_sha256,
+            freeze.digest(self.root / 'domains/toy/challenges/worst_ratio/'
+                          'calibration_review_agent.md'))
+        prompt = (self.root / 'runs' / record.run_id / 'prompt.md').read_text()
+        self.assertIn(f'The calibration of `{self._UNIT}`', prompt)
+        (self.root / self._LISTED).unlink()
+        with self.assertRaisesRegex(run_record.RunRefusedError,
+                                    'a review of its calibration needs'):
+            self._run(self._UNIT, review_kind='calibration')
+
+    def test_a_review_that_writes_no_file_records_none(self):
+        record = self._run(self._UNIT)
+        self.assertTrue(record.ok)
+        self.assertIsNone(record.review_sha256)
+        self.assertIsNotNone(record.reviewed_imports)
+
+    def test_a_run_that_reviews_no_unit_records_none_of_it(self):
+        record = runner.run(self.root,
+                            'prover',
+                            fake_repo.BACKEND,
+                            backends.Settings(),
+                            executor=lambda *args: 0,
+                            environ={})
+        self.assertEqual(
+            (record.review_kind, record.reviewed_imports, record.review_sha256),
+            (None, None, None))
+
+    def test_what_a_review_cannot_be(self):
+        cases = (
+            ({
+                'review_kind': 'calibration'
+            }, 'pass --unit'),
+            ({
+                'unit': 'toy',
+                'review_kind': 'calibration'
+            }, 'only a challenge does'),
+            ({
+                'unit': self._UNIT,
+                'review_kind': 'guess'
+            }, 'not a kind of review'),
+        )
+        for options, words in cases:
+            with self.subTest(words=words):
+                with self.assertRaisesRegex(run_record.RunRefusedError, words):
+                    self._run(**options)
+        self.assertFalse((self.root / 'runs').exists())
+
+    def test_a_unit_whose_imports_a_seal_would_refuse_is_not_reviewed(self):
+        (self.root / self._STATEMENTS).write_text(
+            'module\n\npublic import '
+            'LoopGT.Domains.Toy.Challenges.WorstRatio.Calibration.Helper\n')
+        with self.assertRaisesRegex(run_record.RunRefusedError,
+                                    'evidence, not content'):
+            self._run(self._UNIT)
+        self.assertFalse((self.root / 'runs').exists())
+
+    def test_a_calibration_that_imports_a_draft_is_not_reviewed(self):
+        fake_repo.write_domain(self.root, name='other')
+        statements = self.root / self._STATEMENTS
+        statements.write_text('module\n\npublic import '
+                              'LoopGT.Domains.Other.Setup\n')
+        for kind in ('content', 'calibration'):
+            with self.subTest(kind=kind):
+                with self.assertRaisesRegex(
+                        run_record.RunRefusedError,
+                        'its calibration imports other, which is not sealed '
+                        'or frozen'):
+                    self._run(self._UNIT, review_kind=kind)
+        self.assertFalse((self.root / 'runs').exists())
+
+
 if __name__ == '__main__':
     unittest.main()

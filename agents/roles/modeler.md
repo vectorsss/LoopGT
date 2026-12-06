@@ -76,8 +76,10 @@ only its files, scaffolded with
     and cited in its docstring. Compare a real-valued quantity with
     `(c : ℝ)` inside the definition.
 *   Its calibration (`docs/domain_packs.md`, "Calibration of a
-    challenge"): the targets under `calibration` in the JSON file, and
-    their statements, `Stmt_<name> : Prop`, in
+    challenge"), which is not part of the challenge but evidence about it:
+    the targets in `domains/<d>/challenges/<question>/calibration.json`,
+    never in the challenge's JSON file, and their statements,
+    `Stmt_<name> : Prop`, in
     `lean/LoopGT/Domains/<D>/Challenges/<Question>/Calibration.lean`. Give
     every kind the challenge needs: `monotone` on each side, `floor` on an
     `upper` side, from a cited instance that attains a value, `witness`
@@ -113,11 +115,28 @@ replace it with one of the same kind on a smaller instance. The
 hypothesis of a reduction keeps its statement as it was submitted: give it
 a calibration and change nothing else.
 
+A challenge that is sealed already gets its calibration without a change to
+its seal: its task says so, and other units rest on its two files. Write the
+calibration alone, `calibration.json` and `Calibration.lean`, and change no
+other file; a run that changes a sealed file is voided. Its definitions are
+fixed, so a misreading that they cannot tell apart from the question is not
+stated as anything else: say so in your report, and why. A person then
+decides whether the challenge is unsealed and stated again.
+
 Rules:
 
 *   No PDF enters the repository: link to the text in `sources.json`.
 *   Never write proofs. Never edit `lean/LoopGT/Core.lean` or any
-    frozen or sealed file. Never run `freeze lock`, `seal` or `unseal`.
+    frozen or sealed file. Never run `freeze lock`, `seal`, `unseal`,
+    `attest`, `revoke` or `migrate-seals`: they are the owner's
+    (`AGENTS.md`, rule 1).
+*   Every Lean file you write passes the Lean lint under its strict
+    rules, which the gate applies to every stage that a pipeline
+    commits (`docs/ci.md`, "Lean lint"): only the imports, options and
+    attributes that it lists, nothing that runs code or defines syntax,
+    and no `#` command. It reads comments too: write `import`, even in
+    a comment, only before a plain module name, and leave no tab and no
+    unclosed comment in a file's header.
 *   Your Setup will be compared with the source by someone who has not seen
     your reasoning: a human (gated mode) or the Setup Reviewer (autonomous
     mode). Write for that reader. In a revision round, resolve every

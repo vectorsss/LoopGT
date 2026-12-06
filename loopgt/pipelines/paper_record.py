@@ -18,6 +18,7 @@ import re
 import subprocess
 import sys
 
+from loopgt.core import challenges
 from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import paths
@@ -534,9 +535,36 @@ def _survey_needs(state: State) -> list[str]:
     return needs
 
 
+def _challenge_needs(root: pathlib.Path, state: State) -> list[str]:
+    """The sealed or frozen challenges of the domain that are stale, or not
+    calibrated (``seal.uncalibrated``): no solution of them is sealed until
+    a person acts."""
+    name = state.domain
+    needs = []
+    for question in challenges.ids(root / paths.DOMAINS_DIR / name):
+        unit = f'{name}@{question}'
+        if seal.level(root, unit) == seal.DRAFT:
+            continue
+        stale = seal.stale(root, unit)
+        reason = seal.uncalibrated(root, unit)
+        if stale:
+            needs.append(
+                f'*   The challenge `{question}` is stale: '
+                f'{"; ".join(stale)}. The owner seals it again on what it '
+                'imports now, or lowers what rests on it '
+                '(`docs/review_modes.md`).')
+        elif reason:
+            needs.append(
+                f'*   The challenge `{question}` is not calibrated: {reason}. '
+                'The owner records its calibration with `attest` '
+                '(`docs/review_modes.md`, "What `attest` requires").')
+    return needs
+
+
 def _needs(root: pathlib.Path, state: State, stopped: str) -> list[str]:
     """The section on what needs a person."""
-    needs = _reviews(root, state) + _survey_needs(state)
+    needs = (_reviews(root, state) + _challenge_needs(root, state) +
+             _survey_needs(state))
     needs += [
         f'*   `{entry["branch"]}`: {entry["why"]}' for entry in state.left
     ]

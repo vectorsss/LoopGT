@@ -6,6 +6,8 @@ import unittest
 from unittest import mock
 
 from loopgt.core import domains
+from loopgt.core import freeze
+from loopgt.core import seal
 from loopgt.launcher import run_record
 from loopgt.pipelines import blind_review
 from loopgt.pipelines import claim_review
@@ -167,6 +169,25 @@ class BlindReviewTest(_BlindTestCase):
         self.assertIsNone(record['review_verdict'])
         self.assertEqual(outcome.commit, self.commits[2])
         self.assertEqual(outcome.claim, _CLAIM)
+
+    def test_a_sealed_claim_is_reviewed_without_its_seal(self):
+        # The seal protects the claim's review, so the review runs with the
+        # seal out of sealed.lock too, staged, and the seal comes back.
+        run_id = fake_repo.review(self.root,
+                                  f'toy:{_CLAIM}',
+                                  significance='KNOWN').run_id
+        seal.seal(self.root, f'toy:{_CLAIM}', run_id, runner=fake_repo.lean_ok)
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', 'Seal the claim.')
+        sealed = self.git('rev-parse', 'HEAD')
+        self.before = self.state()
+        agent = _Reviewer()
+        outcome = self.review(agent, sealed)
+        self.assertNotIn('review.md', agent.found)
+        self.assertEqual((outcome.commit, outcome.verdict), (sealed, 'REVISE'))
+        self.assert_as_before()
+        self.assertEqual(seal.level(self.root, f'toy:{_CLAIM}'), seal.AGENT)
+        self.assertEqual(freeze.check(self.root), [])
 
     def test_task_forbids_what_could_still_be_read(self):
         agent = _Reviewer()

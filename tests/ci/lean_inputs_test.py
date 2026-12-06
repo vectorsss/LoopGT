@@ -7,9 +7,18 @@ import unittest
 
 from ci.lean import lean_inputs
 from tests import git_fixture
+from tests.ci import lock_fixture
 
 # One sealed unit, whose file lies outside what the job reads anyway.
-_SEALS = json.dumps({'units': {'toy': {'files': {'sealed.txt': 'aa'}}}})
+_SEALS = json.dumps({
+    'units': {
+        'toy': {
+            'files': {
+                'sealed.txt': lock_fixture.digest('sealed\n')
+            }
+        }
+    }
+})
 
 
 class DifferingTest(git_fixture.GitTestCase):

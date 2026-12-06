@@ -98,6 +98,12 @@ and limits the status:
   can still be changed to fit the proof, and nothing is ``verified``
   without a claim unit of its own, because the seal or the freeze of that
   unit is what fixes the statement the Reviewer approved;
+* nothing is ``verified``, ``approved`` or ``accepted`` on a specification
+  that is *stale* (``seal.result_stale``): one of its units was sealed on
+  files that it imports and that changed since, or a solution relies on a
+  calibration that no longer counts. The message gives each reason; the
+  status goes back to ``candidate``, or what changed is reviewed and sealed
+  again;
 * nothing is ``accepted`` below ``human``, so a result whose Setup no human
   has compared with the source is never presented as final.
 
@@ -113,6 +119,9 @@ The index
 * the results (``render_table``): one row per result, graded
   ``SUBSTANTIVE`` first, then ``INCREMENTAL``, ``KNOWN`` and ungraded, by id
   within a grade.
+
+A Setup or a result that is stale shows ``stale`` and the first reason in
+place of its review level, which is then ``draft``.
 
 It is generated without Lean, so that the gate, which runs nothing from a
 pull request, can generate it too. A target therefore counts as proved if
@@ -292,12 +301,36 @@ def load_all(root: pathlib.Path) -> tuple[list[Result], list[str]]:
     return results, problems
 
 
+def stale(root: pathlib.Path, unit_name: str) -> list[str]:
+    """Says why a unit is stale (``seal.stale``), each reason once.
+
+    The core gives a reason per file that a seal imports, so a unit that
+    imports two files of a draft unit would name that unit twice. The
+    ledger, ``levels`` and the site show each reason once.
+    """
+    return list(dict.fromkeys(seal.stale(root, unit_name)))
+
+
+def result_stale(root: pathlib.Path, domain: str, result_id: str) -> list[str]:
+    """Says why a result's specification is stale (``seal.result_stale``),
+    each reason once (``stale``)."""
+    return list(dict.fromkeys(seal.result_stale(root, domain, result_id)))
+
+
 def _review_problems(root: pathlib.Path, result: Result) -> list[str]:
     """Checks the status against the review level of the specification."""
     review = seal.result_level(root, result.domain, result.result_id)
     claim = seal.level(root, f'{result.domain}:{result.result_id}')
+    checked = result.status in CHECKED_STATUSES
+    stale_reasons = (result_stale(root, result.domain, result.result_id)
+                     if checked else [])
     problems = []
-    if result.status in CHECKED_STATUSES and seal.DRAFT in (review, claim):
+    if stale_reasons:
+        problems.append(
+            f'status "{result.status}" rests on a specification that is stale: '
+            f'{"; ".join(stale_reasons)}. Set the status to "candidate", or '
+            'review and seal again what changed (docs/review_modes.md)')
+    elif checked and seal.DRAFT in (review, claim):
         problems.append(
             f'status "{result.status}" needs a sealed or frozen claim '
             f'{result.domain}:{result.result_id} on a sealed or frozen '
@@ -526,7 +559,8 @@ One row per domain pack, by name:
 
 *   **Source**: the source of the model, as `setup_review.md` cites it.
 *   **Review level**: who compared the Setup with its source: `human`,
-    `agent` (sealed after an agent review only) or `draft` (nobody yet).
+    `agent` (sealed after an agent review only) or `draft` (nobody yet);
+    `stale` and a reason if a file that its seal rests on changed since.
 *   **Calibration targets proved**: how many of the manifest's targets of
     kind `calibration`, known results of the source, `calibration.md`
     records as proved, out of how many. The audit, which CI runs on every
@@ -551,7 +585,8 @@ and ungraded, by id within a grade. The id links to the result's summary.
     `INCREMENTAL` or `KNOWN`; `-` before the first review.
 *   **Review level**: who compared the specification, the Setup and the
     claim, with its source: `human`, `agent` (sealed after an agent review
-    only) or `draft` (nobody yet).
+    only) or `draft` (nobody yet); `stale` and a reason if a file that a
+    seal of it rests on changed since, which counts as `draft`.
 *   **Trust**: the trust level, `L1` to `L5`
     ([docs/trust_levels.md](../docs/trust_levels.md)).
 """
@@ -579,6 +614,16 @@ def _text_cell(text: str) -> str:
     return _MARKDOWN_SPECIAL.sub(r'\\\1', ' '.join(text.split()))
 
 
+def stale_label(reasons: list[str]) -> str | None:
+    """Returns what the index shows of a stale unit or result in place of
+    its review level: ``stale`` and the first reason; None if there is no
+    reason."""
+    if not reasons:
+        return None
+    more = f' (and {len(reasons) - 1} more)' if len(reasons) > 1 else ''
+    return f'stale: {reasons[0]}{more}'
+
+
 def _grade_order(result: Result) -> tuple[int, str]:
     """Returns a row's sort key: its grade, ungraded last, then its id."""
     grade = result.review_significance
@@ -598,8 +643,9 @@ def render_table(root: pathlib.Path, results: list[Result]) -> str:
         One row per result, in the order of the module docstring. The id
         links to ``<id>/summary.md``, or to ``<id>/`` if the result has no
         summary, relative to ``results/``. ``Review level`` is the review
-        level of the result's specification (``seal.result_level``), and
-        ``Grade`` the Reviewer's grade, ``-`` before the first review.
+        level of the result's specification (``seal.result_level``), or
+        ``stale`` and a reason (``stale_label``), and ``Grade`` the
+        Reviewer's grade, ``-`` before the first review.
     """
     lines = [
         '| Result | Domain | Class | Status | Grade | Review level | Trust '
@@ -611,14 +657,17 @@ def render_table(root: pathlib.Path, results: list[Result]) -> str:
         target = f'{result.result_id}/'
         if summary.is_file():
             target += SUMMARY_NAME
-        level = seal.result_level(root, result.domain, result.result_id)
+        level = stale_label(result_stale(root, result.domain, result.result_id))
+        if level is None:
+            level = seal.result_level(root, result.domain, result.result_id)
         cells = [
             _cell(cell)
             for cell in (f'[{result.result_id}]({target})', result.domain,
                          result.result_class, result.status,
-                         result.review_significance or _UNGRADED, level,
-                         result.trust_level)
+                         result.review_significance or _UNGRADED)
         ]
+        cells.append(_text_cell(level))
+        cells.append(_cell(result.trust_level))
         cells.append(_text_cell(result.claim))
         lines.append('| ' + ' | '.join(cells) + ' |')
     return '\n'.join(lines) + '\n'
@@ -699,7 +748,8 @@ def render_models(root: pathlib.Path) -> str:
         cells = [
             _cell(name),
             _text_cell(_source(pack)),
-            seal.level(root, name),
+            _text_cell(
+                stale_label(stale(root, name)) or seal.level(root, name)),
             _pack_link(pack, CALIBRATION_NAME, proved, proved),
             _pack_link(pack, FINDINGS_NAME, FINDINGS_NAME, _ABSENT),
         ]

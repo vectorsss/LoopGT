@@ -375,6 +375,33 @@ class CalibrationAuditTest(_ToyDomainTestCase):
                        lean_audit.BUILD_FAILED),
                       [(result.theorem, result.status) for result in results])
 
+    def test_a_calibration_file_that_cannot_be_read_fails(self):
+        name = 'domains/toy/challenges/worst_ratio/calibration.json'
+        (self.root / name).write_text('{')
+        fake = FakeLean(fake_repo.checked_output('propext'))
+        for unit in (None, self._UNIT):
+            with self.subTest(unit=unit):
+                results = lean_audit.audit(self.root,
+                                           self.domain,
+                                           runner=fake,
+                                           unit=unit)
+                self.assertIn(
+                    (name, lean_audit.BUILD_FAILED),
+                    [(result.theorem, result.status) for result in results])
+
+    def test_a_legacy_json_file_is_audited_until_it_is_migrated(self):
+        fake_repo.write_challenge(self.root, legacy=True)
+        (self.root / 'domains/toy/challenges/worst_ratio/'
+         'calibration.json').unlink()
+        fake = FakeLean(fake_repo.checked_output('propext'))
+        results = lean_audit.audit(self.root,
+                                   self.domain,
+                                   runner=fake,
+                                   unit=self._UNIT)
+        self.assertEqual(
+            [result.theorem for result in results],
+            [f'{self._SPACE}.lowerMonotone', f'{self._SPACE}.notTheMisreading'])
+
     def test_a_claim_in_another_module_is_a_mismatch_too(self):
         fake_repo.write_claim(self.root)
         raw = json.loads(

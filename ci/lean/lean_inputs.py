@@ -8,9 +8,12 @@ The Lean build and audit of a revision depend only on:
 *   the records of the results, ``results/<id>/result.json``: the audit gate
     asks that the theorem of a result is proved if its record says that a
     check passed (``audit_gate``), so a changed status changes the answer;
-*   the frozen and sealed files, wherever they are, and ``FROZEN``,
-    ``frozen.lock`` and ``sealed.lock``: the audit stops if one of them
-    changed (``freeze.check``);
+*   the files that the core protects, wherever they are: the frozen and
+    sealed files, the review file of every seal and the files of every
+    record of evidence in force, and ``FROZEN``, ``frozen.lock`` and
+    ``sealed.lock``: the audit stops if one of them changed
+    (``freeze.check``), and the audit gate asks that the theorems of a
+    record appended to ``sealed.lock`` are proved;
 *   the job itself, which a pull request brings with it:
     ``.github/workflows/ci.yml`` and ``.github/actions/``.
 
@@ -24,10 +27,11 @@ differ from the audit of the revision, so the base is not audited; and a
 pull request does not repeat the build and the audit that the run of its
 base on ``main`` made and passed.
 
-The frozen and sealed files are listed from the revision's tree. That is
-enough when the lock files are equal on both sides, the only case in which
-the answer is "nothing differs": a frozen file that was removed is still
-named in ``frozen.lock``, and a sealed one in ``sealed.lock``.
+The protected files are listed from the revision's tree
+(``freeze.protected_files``). That is enough when the lock files are equal
+on both sides, the only case in which the answer is "nothing differs": a
+frozen file that was removed is still named in ``frozen.lock``, and a
+sealed one, a review file or a file of a record in ``sealed.lock``.
 
 Usage::
 
@@ -76,7 +80,8 @@ def inputs(root: pathlib.Path) -> list[str]:
 
     Returns:
         Sorted paths relative to ``root``: the fixed ones, which may be
-        directories, and every frozen, locked and sealed file.
+        directories, every file that the core protects, and every file
+        that ``frozen.lock`` names.
     """
     found = set(FIXED)
     found.update(freeze.protected_files(root))

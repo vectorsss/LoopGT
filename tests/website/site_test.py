@@ -16,6 +16,7 @@ from unittest import mock
 import xml.etree.ElementTree
 
 from loopgt import cli
+from loopgt.core import seal
 from loopgt.website import build
 from loopgt.website import corpus
 from loopgt.website import gitlog
@@ -344,12 +345,9 @@ class OtherPagesTest(_SiteTestCase):
 
     def test_a_unit_at_level_human(self):
         files = '\n'.join(fixture.SETUP_FILES)
-        self.commit({
-            'FROZEN':
-                f'{files}\n',
-            'frozen.lock':
-                json.dumps({name: 'x' for name in fixture.SETUP_FILES})
-        })
+        self.commit({'FROZEN': f'{files}\n'})
+        self.lock()
+        self.commit({})
         self.assertEqual(self.corpus().human_units, ['toy'])
         page = self._files()['index.html']
         self.assertIn('1 reviewed by a human', _text(page))
@@ -533,6 +531,79 @@ class OtherPagesTest(_SiteTestCase):
                  if e.kind == history.REPRODUCED and e.commit in commits]
         # The second commit changes no number, so it is no event.
         self.assertEqual(found, [(3, 2, 2), (2, 1, 2), (0, 2, 2)])
+
+
+class SealsTest(_SiteTestCase):
+    """What the site says of seals: stale ones, and their dates."""
+
+    def test_a_stale_result_keeps_its_level_and_says_why(self):
+        setup = fixture.SETUP_FILES[1]
+        lock = json.loads((self.root / 'sealed.lock').read_text())
+        # Sealed on a Setup that changed after its seal.
+        lock['units']['toy:better_bound']['imports'] = {setup: '0' * 64}
+        self.commit({'sealed.lock': json.dumps(lock)})
+        result = self.corpus().result('better_bound')
+        why = (f'toy:better_bound: {setup}, which it imports, changed after '
+               'its seal')
+        self.assertEqual(result.stale, (why,))
+        self.assertEqual(result.level, 'draft')
+        files = self._files()
+        shown = _text(files[_RESULT])
+        # No new level: the badge of the level says draft, another says why.
+        self.assertIn(wording.STATEMENT_LEVELS['draft'], shown)
+        self.assertIn(f'>{wording.STALE}</span>', files[_RESULT])
+        self.assertIn(wording.stale([why]), shown)
+        self.assertNotIn(f'>{wording.STALE}</span>',
+                         files['results/known_bound.html'])
+
+    def test_a_reason_given_twice_is_shown_once(self):
+        # The core gives a reason per file that a seal imports, so a unit
+        # with two such files gives the same reason twice.
+        why = 'toy:better_bound: toy@q, which it imports, is not sealed'
+        with mock.patch.object(seal, 'result_stale', return_value=[why, why]):
+            result = self.corpus().result('better_bound')
+        self.assertEqual(result.stale, (why,))
+        with mock.patch.object(seal, 'stale', return_value=[why, 'x', why]):
+            self.assertEqual(self.corpus().model('toy').stale, (why, 'x'))
+
+    def test_a_migration_of_the_seals_keeps_their_dates(self):
+        before = self.corpus().result('better_bound')
+        lock = json.loads((self.root / 'sealed.lock').read_text())
+        for entry in lock['units'].values():
+            entry['imports'] = {}
+        self.commit({
+            'sealed.lock':
+                json.dumps({
+                    'attestations': {},
+                    'schema': 2,
+                    'units': lock['units']
+                })
+        })
+        after = self.corpus().result('better_bound')
+        self.assertEqual(after.sealed, before.sealed)
+        self.assertEqual(after.events, before.events)
+        self.assertEqual(after.stale, ())
+        self.assertIn('Sealed 2026-11-23', _text(self._files()[_RESULT]))
+
+    def test_a_stale_model_says_why(self):
+        lock = json.loads((self.root / 'sealed.lock').read_text())
+        lock['units']['toy']['imports'] = {'lean/LoopGT/Other.lean': '0' * 64}
+        self.commit({'sealed.lock': json.dumps(lock)})
+        model = self.corpus().model('toy')
+        self.assertEqual(
+            model.stale,
+            ('lean/LoopGT/Other.lean, which it imports, is gone',
+             'lean/LoopGT/Other.lean, which it imports, belongs to no unit'))
+        self.assertEqual(model.level, 'agent')
+        page = self._files()['models/toy.html']
+        self.assertIn(f'>{wording.STALE}</span>', page)
+        self.assertIn(wording.stale(model.stale), _text(page))
+
+    def test_an_unreadable_seal_file_is_an_error_of_the_corpus(self):
+        self.commit({'sealed.lock': 'not json'})
+        with self.assertRaisesRegex(corpus.CorpusError,
+                                    'sealed.lock is unreadable'):
+            self.corpus()
 
 
 class HistoryTest(unittest.TestCase):

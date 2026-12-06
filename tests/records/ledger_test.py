@@ -6,8 +6,10 @@ import tempfile
 import unittest
 from unittest import mock
 
+from loopgt.core import freeze
 from loopgt.core import seal
 from loopgt.records import ledger
+from loopgt.records import run_files
 from loopgt.records import scaffold
 from tests import fake_repo
 
@@ -16,8 +18,8 @@ _REVIEW_RUN = '20261121T154648Z-reviewer-claude-code-9ff9'
 _APPROVED = {'review_verdict': 'APPROVE', 'review_significance': 'SUBSTANTIVE'}
 
 
-class LedgerTest(unittest.TestCase):
-    """Trust-policy rules of the result ledger."""
+class _LedgerTestCase(unittest.TestCase):
+    """Records of the toy domain, at a review level that a test sets."""
 
     def setUp(self):
         super().setUp()
@@ -56,6 +58,10 @@ class LedgerTest(unittest.TestCase):
         }
         fields.update(overrides)
         return ledger.Result(**fields)
+
+
+class LedgerTest(_LedgerTestCase):
+    """Trust-policy rules of the result ledger."""
 
     def test_validate_candidate_is_clean(self):
         self.assertEqual(ledger.validate(self.root, self._result()), [])
@@ -229,6 +235,9 @@ class LedgerTest(unittest.TestCase):
             json.dumps({
                 'units': {
                     'toy:r1': {
+                        'files': {
+                            'domains/toy/claims/r1.json': '0' * 64
+                        },
                         'review': {
                             'run_id': '20261121T160000Z-reviewer-x-0000'
                         }
@@ -306,6 +315,52 @@ class LedgerTest(unittest.TestCase):
                          self.root / 'results' / 'README.md')
         self.assertEqual((self.root / 'results' / 'README.md').read_text(),
                          index)
+
+
+class StaleStatusTest(_LedgerTestCase):
+    """A checked status on a stale specification."""
+
+    def test_validate_refuses_checked_status_on_a_stale_specification(self):
+        reasons = [
+            'toy:r1: lean/X.lean, which it imports, changed after its seal',
+            'toy:r1: toy@q, which it imports, is not sealed or frozen'
+        ]
+        with mock.patch.object(seal, 'result_stale',
+                               return_value=reasons) as stale:
+            for status in ('verified', 'approved', 'accepted'):
+                with self.subTest(status=status):
+                    result = self._result(status=status,
+                                          lean_theorem='T.main',
+                                          human_signoff='A. Human, 2026-12-05',
+                                          **_APPROVED)
+                    problems = ledger.validate(self.root, result)
+                    self.assertEqual(problems, [
+                        f'r1: status "{status}" rests on a specification '
+                        f'that is stale: {"; ".join(reasons)}. Set the status '
+                        'to "candidate", or review and seal again what '
+                        'changed (docs/review_modes.md)'
+                    ])
+            stale.reset_mock()
+            self.assertEqual(ledger.validate(self.root, self._result()), [])
+            stale.assert_not_called()
+
+    def test_each_reason_is_given_once(self):
+        # The core gives a reason per file that a seal imports, so a unit
+        # with two files gives the same reason twice.
+        same = 'toy:r1: toy@q, which it imports, is not sealed or frozen'
+        with mock.patch.object(seal,
+                               'result_stale',
+                               return_value=[same, 'toy:r1: other', same]):
+            self.assertEqual(ledger.result_stale(self.root, 'toy', 'r1'),
+                             [same, 'toy:r1: other'])
+            [problem] = ledger.validate(
+                self.root,
+                self._result(status='verified',
+                             lean_theorem='T.main',
+                             **_APPROVED))
+            self.assertEqual(problem.count(same), 1)
+        with mock.patch.object(seal, 'stale', return_value=['x', 'x', 'y']):
+            self.assertEqual(ledger.stale(self.root, 'toy'), ['x', 'y'])
 
 
 class TitleTest(unittest.TestCase):
@@ -457,6 +512,31 @@ class IndexTest(unittest.TestCase):
         self.assertTrue(ledger.update_index(self.root))
         self.assertIn('| human |', index.read_text())
 
+    def test_a_stale_result_shows_why(self):
+        self._record('r', 'KNOWN', status='candidate')
+        with mock.patch.object(
+                seal,
+                'result_stale',
+                return_value=[
+                    'toy:r: lean/X_y.lean, which it imports, changed',
+                    'toy:r: more'
+                ]):
+            self.assertEqual(self._rows(), [
+                '| [r](r/) | toy | bound | candidate | KNOWN | stale: toy:r: '
+                'lean/X\\_y.lean, which it imports, changed (and 1 more) '
+                '| L1 | Claim r. |'
+            ])
+
+    def test_a_reason_given_twice_counts_once(self):
+        self._record('r', 'KNOWN', status='candidate')
+        with mock.patch.object(seal,
+                               'result_stale',
+                               return_value=['toy:r: a', 'toy:r: a']):
+            self.assertEqual(self._rows(), [
+                '| [r](r/) | toy | bound | candidate | KNOWN | stale: toy:r: a '
+                '| L1 | Claim r. |'
+            ])
+
     def test_no_result_needs_no_index(self):
         index = self.root / 'results' / 'README.md'
         self.assertEqual(ledger.index_diff(self.root), [])
@@ -569,6 +649,18 @@ class ModelsTest(unittest.TestCase):
             })
         self.assertIn('[2 / 2]', self._rows()[0])
 
+    def test_a_stale_setup_shows_why(self):
+        self._pack('toy')
+        with mock.patch.object(
+                seal,
+                'stale',
+                return_value=['lean/A.lean, which it imports, '
+                              'is gone']):
+            self.assertEqual(self._rows(), [
+                '| toy | - | stale: lean/A.lean, which it imports, is gone '
+                '| 0 / 2 | - |'
+            ])
+
     def test_models_are_part_of_the_index(self):
         self._pack('toy')
         index = ledger.write_index(self.root, [])
@@ -655,6 +747,34 @@ class DerivedSealTest(fake_repo.TestCase):
             f'{self._ID}: status "approved" needs review_verdict '
             'APPROVE', self._problems(status='approved', trust_level='L1'))
 
+    def test_a_calibration_whose_run_is_only_on_this_machine_counts_not(self):
+        entry = seal.seal_derived(self.root,
+                                  f'toy:{self._ID}',
+                                  runner=fake_repo.lean_from_proved_file)
+        [key] = entry['relies_on']
+        run_id = freeze.read_lock(
+            self.root).attestations[key]['review']['run_id']
+        self.assertEqual(self._problems(status='verified'), [])
+        # The record of its review run is in runs/ alone, as on the machine
+        # that made it before the run was published: the ledger and the
+        # index read published runs only.
+        for file in (self.root / 'domains/toy/runs' / run_id).iterdir():
+            file.unlink()
+        self.assertTrue((self.root / 'runs' / run_id / 'run.json').is_file())
+        stale = (f'toy:{self._ID}: {key}, which it relies on, is no longer '
+                 'effective')
+        self.assertIn(stale, seal.result_stale(self.root, 'toy', self._ID))
+        self.assertTrue(
+            any(stale in problem
+                for problem in self._problems(status='verified')))
+        results, _ = ledger.load_all(self.root)
+        self.assertIn(f'stale: {stale}'.replace('_', '\\_'),
+                      ledger.render_index(self.root, results))
+        # Published, it counts again.
+        run_files.publish(self.root, 'domains/toy', run_id, environ={})
+        self.assertEqual(self._problems(status='verified'), [])
+        self.assertNotIn('stale:', ledger.render_index(self.root, results))
+
 
 class CertifiedSolutionTest(fake_repo.TestCase):
     """A solution sealed on its certificate is verified at L4."""
@@ -696,6 +816,71 @@ class CertifiedSolutionTest(fake_repo.TestCase):
             f'{self._ID}: certificate {fixture} is not in results/{self._ID}/, '
             'where a result keeps its certificates',
             self._problems(certificates=[fixture]))
+
+
+class StaleTest(fake_repo.TestCase):
+    """A result whose specification changed after its seal is stale."""
+
+    _CHALLENGE_LEAN = 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.lean'
+
+    def _seal(self, unit: str) -> str:
+        run_id = fake_repo.review(self.root, unit).run_id
+        seal.seal(self.root,
+                  unit,
+                  run_id,
+                  runner=fake_repo.lean_from_proved_file)
+        return run_id
+
+    def setUp(self):
+        super().setUp()
+        # A verified claim that imports a sealed challenge.
+        fake_repo.write_domain(self.root)
+        self._seal('toy')
+        fake_repo.write_question(self.root)
+        fake_repo.write_challenge(self.root)
+        self._seal('toy@worst_ratio')
+        fake_repo.write_claim(self.root)
+        (self.root /
+         'lean/LoopGT/Domains/Toy/Claims/BetterBound.lean').write_text(
+             'module\n\npublic import '
+             'LoopGT.Domains.Toy.Challenges.WorstRatio\n\n'
+             'def Stmt_claim : Prop := True\n')
+        review_run = self._seal('toy:better_bound')
+        result = self.root / 'results' / 'better_bound' / 'result.json'
+        result.write_text(
+            fake_repo.result_record('APPROVE',
+                                    '20261101T000000Z-researcher-fake-0001',
+                                    review_run,
+                                    grade='KNOWN',
+                                    status='verified'))
+
+    def _problems(self) -> list[str]:
+        found, unreadable = ledger.load_all(self.root)
+        self.assertEqual(unreadable, [])
+        return [
+            problem for result in found
+            for problem in ledger.validate(self.root, result)
+        ]
+
+    def test_a_changed_challenge_makes_the_claim_stale(self):
+        self.assertEqual(self._problems(), [])
+        # The owner corrects the challenge and seals it again.
+        seal.unseal(self.root, 'toy@worst_ratio')
+        lean = self.root / self._CHALLENGE_LEAN
+        lean.write_text(lean.read_text().replace('True', 'False'))
+        with fake_repo.at('2027-01-01T00:00:00+00:00'):
+            self._seal('toy@worst_ratio')
+        problems = self._problems()
+        self.assertEqual(len(problems), 1, problems)
+        self.assertTrue(
+            problems[0].startswith(
+                'better_bound: status "verified" rests on a specification '
+                'that is stale: toy:better_bound: '
+                f'{self._CHALLENGE_LEAN}, which it imports, changed after its '
+                'seal'), problems)
+        results, _ = ledger.load_all(self.root)
+        row = ledger.render_table(self.root, results).splitlines()[2]
+        self.assertIn('| stale: toy:better\\_bound: ', row)
 
 
 class TheoremTest(fake_repo.TestCase):

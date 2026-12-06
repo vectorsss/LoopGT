@@ -46,6 +46,7 @@ from loopgt.core import paths
 from loopgt.records import ledger
 from loopgt.records import sources
 from loopgt.records import unit_runs
+from ci.gate import lock_rules
 from ci.gate import maintainers
 from ci.gate import protected
 from ci.gate import solution_rules
@@ -377,7 +378,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                            segment.rules.strict)
             text += segment.heading + render(report, segment.rules)
             failed = failed or bool(report.problems)
-    except (git.GitError, maintainers.MaintainersError) as error:
+    except (git.GitError, lock_rules.LockError,
+            maintainers.MaintainersError) as error:
         print(f'error: {error}')
         return 2
     print(text, end='')

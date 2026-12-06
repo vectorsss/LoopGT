@@ -846,5 +846,62 @@ class DeliveryTest(PaperTestCase):
                          self.git('rev-parse', outcome.branch))
 
 
+@unittest.skipUnless(shutil.which('git'), 'git is not installed')
+class ChallengeNeedsTest(fake_repo.TestCase):
+    """What the report of a paper says of its challenges for a person."""
+
+    def test_stale_and_uncalibrated_challenges_need_a_person(self):
+        fake_repo.write_domain(self.root)
+        seal.seal(self.root,
+                  'toy',
+                  fake_repo.review(self.root, 'toy').run_id,
+                  runner=fake_repo.lean_ok)
+        fake_repo.write_question(self.root)
+        # A challenge sealed with no calibration, as a seal with the build
+        # skipped leaves it.
+        fake_repo.write_challenge(
+            self.root, record=fake_repo.challenge_record(calibrated=False))
+        seal.seal(self.root,
+                  'toy@worst_ratio',
+                  fake_repo.review(self.root, 'toy@worst_ratio').run_id,
+                  skip_build=True)
+        # A second challenge rests on the Setup, which its owner then sealed
+        # again on another text: the challenge is stale.
+        fake_repo.write_question(self.root, question='other_ratio', number=2)
+        fake_repo.write_challenge(self.root, question='other_ratio')
+        lean = self.root / 'lean/LoopGT/Domains/Toy/Challenges/OtherRatio.lean'
+        lean.write_text('module\n\npublic import LoopGT.Domains.Toy.Setup\n\n' +
+                        lean.read_text().removeprefix('module\n\n'))
+        seal.seal(self.root,
+                  'toy@other_ratio',
+                  fake_repo.review(self.root, 'toy@other_ratio').run_id,
+                  runner=fake_repo.lean_from_proved_file)
+        seal.unseal(self.root, 'toy')
+        (self.root /
+         'lean/LoopGT/Domains/Toy/Setup.lean').write_text('def setup := 2\n')
+        with fake_repo.at('2026-12-02T00:00:00+00:00'):
+            seal.seal(self.root,
+                      'toy',
+                      fake_repo.review(self.root, 'toy').run_id,
+                      runner=fake_repo.lean_ok)
+        fake_repo.init_git(self.root)
+        fake_repo.git(self.root, 'switch', '-q', '-c', 'paper/toy-1201-0000')
+        needs = paper_record.report(
+            self.root, delivery.Repository(self.root, fake_repo.git_runner),
+            paper_record.State('paper/toy-1201-0000',
+                               'toy')).split('## Needs a person')[1]
+        self.assertIn(
+            '*   The challenge `other_ratio` is stale: '
+            'lean/LoopGT/Domains/Toy/Setup.lean, which it imports, changed '
+            'after its seal.', needs)
+        # The owner calibrates it: no pipeline calibrates a sealed challenge.
+        self.assertIn(
+            '*   The challenge `worst_ratio` is not calibrated: '
+            'toy@worst_ratio has no calibration: domains/toy/challenges/'
+            'worst_ratio/calibration.json does not exist. The owner records '
+            'its calibration with `attest` (`docs/review_modes.md`, "What '
+            '`attest` requires").', needs)
+
+
 if __name__ == '__main__':
     unittest.main()

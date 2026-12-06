@@ -19,9 +19,13 @@ rules of ``review_gate``, whoever its author is:
     the claim unit and the Markdown files byte for byte, and ``result.json``
     key for key, but for what its contributor declares
     (``solution_records``). Its status is ``candidate``.
-3.  Its challenge, in the same domain, is sealed or frozen, and
-    calibrated (``seal.uncalibrated``): a solution of a challenge whose
-    definitions no theorem tests could solve a misstated question.
+3.  Its challenge, in the same domain, is sealed or frozen, not stale, and
+    calibrated (``seal.uncalibrated``): a record of its calibration is in
+    force, about the challenge's content as it is, and valid
+    (``attestations.effective``), read with the runs that the tree
+    publishes. A solution of a challenge whose
+    definitions no theorem tests could solve a misstated question, and so
+    could one of a challenge whose definitions changed after its seal.
 4.  It beats every solution of the same challenge and side on the base that
     is not rejected: a larger lower bound, a smaller upper bound. A
     conjecture is solved once, by a proof or by a refutation.
@@ -330,7 +334,8 @@ def _check_assumed(root: pathlib.Path, base: str,
             f'{solution.assumed}: "{solution.assuming}" is a question of a '
             'register; draft its challenge in a pull request of its own')
     namespace = challenges.namespace(solution.domain, solution.assuming)
-    text = (root / files[1]).read_text(encoding='utf-8', errors='replace')
+    # As Lean reads it: a carriage return alone ends no line.
+    text = (root / files[1]).read_bytes().decode('utf-8', 'replace')
     if f'\nnamespace {namespace}\n' not in f'\n{text}':
         problems.append(f'{files[1]}: its definitions are in the namespace '
                         f'{namespace}, which it opens with `namespace '

@@ -1,4 +1,5 @@
-"""Tests for loopgt.cli: how flags and environment combine."""
+"""Tests for loopgt.cli: how flags and environment combine. The commands on
+seals are in ``seal_commands_test``."""
 
 import contextlib
 import io
@@ -67,6 +68,13 @@ class RunPermissionTest(fake_repo.TestCase):
                                   '--permission', 'guarded', '--task', 'x')
         self.assertEqual(code, 2)
         self.assertIn('nobody answers', output)
+        self.assertFalse((self.root / 'runs').exists())
+
+    def test_a_review_kind_names_a_unit(self):
+        code, output = self._main('run', '--role', 'setup_reviewer',
+                                  '--review-kind', 'calibration', '--task', 'x')
+        self.assertEqual(code, 2)
+        self.assertIn('pass --unit', output)
         self.assertFalse((self.root / 'runs').exists())
 
     def test_headless_guarded_from_the_environment_is_refused(self):
@@ -275,12 +283,15 @@ class ChallengeCommandsTest(fake_repo.TestCase):
                                       '2', '--deliver', 'pr')
         self.assertEqual(code, 0)
         self.assertTrue(json.loads(output)['sealed'])
-        auto.assert_called_once_with(
-            self.root.resolve(), 'toy', 'worst_ratio',
-            challenge.ChallengeOptions(max_rounds=2,
-                                       kind='conjecture',
-                                       permission=None,
-                                       deliver='pr'))
+        auto.assert_called_once_with(self.root.resolve(),
+                                     'toy',
+                                     'worst_ratio',
+                                     challenge.ChallengeOptions(
+                                         max_rounds=2,
+                                         kind='conjecture',
+                                         permission=None,
+                                         deliver='pr'),
+                                     session=mock.ANY)
 
 
 class SolutionCommandsTest(fake_repo.TestCase):

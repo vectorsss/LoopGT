@@ -1,72 +1,72 @@
 """The challenge pipeline: ``auto-challenge`` drafts, reviews and seals one.
 
 ``auto_challenge`` turns one open question of a domain into a sealed
-challenge (``challenges``), the way ``auto-setup`` seals a Setup, and it
-resumes from the state of the repository in the same way:
+challenge (``challenges``), the way ``auto-setup`` seals a Setup. It works
+on a challenge that is a draft, or that does not exist yet. A challenge that
+is sealed or frozen is refused (``_draft_unit``): one whose calibration does
+not count is calibrated by the owner, with ``attest``
+(``docs/review_modes.md``, "What ``attest`` requires"). The pipeline resumes
+from the state of the repository:
 
-*   No challenge yet: the Modeler drafts one.
+*   No challenge yet: the Modeler drafts it.
 *   A challenge whose JSON file does not have its form, or whose
-    calibration lacks a kind it needs: the Modeler answers that.
-*   A challenge whose files a completed Setup Reviewer run saw unchanged:
-    with ``VERDICT: APPROVE`` it is sealed at once; with any other verdict
-    the Modeler answers that review.
-*   Any other challenge: its calibration is proved, then it goes to the
-    Setup Reviewer as it is.
+    calibration lacks a file or a kind it needs: the Modeler answers that.
+*   A challenge whose files and what they import, with its calibration's,
+    a completed review run saw as they are (``seal.review_scope``): with
+    ``VERDICT: APPROVE`` it is sealed at once if this command started that
+    run, in an earlier attempt (``setup.own_approval``), and otherwise
+    reviewed again, whoever made or committed the run; with another verdict
+    the Modeler answers that review. A run that another run started backs
+    none (``setup.review_records``).
+*   Anything else: its calibration is proved, then it is reviewed as it is.
 
-Before the Modeler's first draft, and before the first review if the
-challenge exists already, a Setup Reviewer run lists the likely misreadings
-of the question (``agents/prompts/misreadings.md``), from the question and
-its sources alone: if the challenge has files, the run works in a fresh work
-tree of HEAD without them (``seal_solutions.fresh_tree``). The list is kept
-in its run's directory, ``misreadings.json``, and goes word for word to the
-Modeler and to every review.
+Every agent runs in place (``pipeline.run_in_place``): a run that commits
+or switches branches stops the pipeline, for good.
 
-Then, round by round:
+Before the Modeler's first draft, and before the first review, the
+misreadings of the question are listed, once (``misreadings``). Then, round
+by round:
 
 1.  The Modeler drafts or revises the challenge, if it has something to
     answer. It takes each baseline from the literature, with a citation
     that links to its source, and never from the question's bounds in
     ``frontier.md``: otherwise the question and the bound to beat would
-    come from the same hand (``frontier``). It writes the calibration's
-    statements (``challenges``), with a ``distinguish`` target per
-    misreading, and no proof.
-2.  The challenge's JSON file must have its form, with a calibration of
-    every kind it needs.
+    come from the same hand (``frontier``). It writes the calibration, its
+    targets in ``<question>/calibration.json`` and their statements in
+    ``Calibration.lean``, with a ``distinguish`` target per misreading, and
+    no proof.
+2.  The challenge must have its form, with a calibration of every kind it
+    needs.
 3.  The audit checks the calibration. If a target is not proved, a Prover
     run proves what it can, in ``Calibration/Proof.lean``; the pipeline
-    restores the challenge's files if it changed them, and audits again.
-    A target still not proved goes back to the Modeler with the Prover's
-    report: a false target means that the definitions or the target are
-    wrong, and one too hard to prove wants a smaller instance.
+    restores the challenge's files and those of its calibration if it
+    changed them, and audits again. A target still not proved goes back to
+    the Modeler with the Prover's report: a false target means that the
+    definitions or the target are wrong, and one too hard to prove wants a
+    smaller instance.
 4.  The Setup Reviewer, in a fresh context, compares the challenge with the
     question and each baseline with its cited source, checks that the
     calibration rules out each misreading, and ends its review with a
     verdict.
 5.  On ``APPROVE``, ``seal.seal`` runs its own checks, among them the build
-    of the challenge's modules and the audit of its calibration, which it
-    records, and seals the challenge. On anything else, the objections go
-    back to the Modeler.
+    of the challenge's modules and the audit of its calibration, and seals
+    the challenge with its calibration record. On anything else, the
+    objections go back to the Modeler.
 
-The pipeline audits and seals in the repository's work tree, with the
-Lean runner it was given, as ``calibrate`` does for a Setup's targets.
-``seal-solutions`` audits the calibration again, in a fresh work tree with
-no credentials, before it seals a solution of the challenge.
-
-The domain's Setup must be sealed or frozen before the first round, and the
-question open in the domain's register. After each round the pipeline adds
-the round's runs to the domain's record of runs, ``domains/<d>/runs.json``
-(``unit_runs``), which the draft commit holds.
-
-A seal can raise the review level of results whose statements import the
-challenge. After the seal the pipeline regenerates the index of the results,
-``results/README.md``, if it differs from what the records generate
-(``ledger``), and commits it with the seal.
-
-No human takes part, so a sealed challenge is at review level ``agent``. A
-human can raise it to ``human`` by reviewing and freezing its files
-(``docs/review_modes.md``). A challenge sealed before calibrations existed
-is not calibrated: the owner unseals it, and the pipeline calibrates it in
-a new draft.
+The pipeline audits and seals in the repository's work tree, with the Lean
+runner it was given; ``seal-solutions`` audits the calibration again, in a
+fresh work tree with no credentials, before it seals a solution. The
+domain's Setup must be sealed or frozen, and the question open in the
+domain's register. After each round the pipeline adds the round's runs to
+the domain's record of runs, ``domains/<d>/runs.json`` (``unit_runs``).
+With delivery it makes two commits: the challenge, its calibration and its
+proofs, with the record of runs, which holds the runs of the command alone,
+in all its attempts, besides HEAD's (``pipeline.keep_own_runs``); then the
+review,
+``sealed.lock`` and the index of the results, which it regenerates if it
+differs from what the records generate (``ledger``). No human takes part,
+so a sealed challenge is at review level ``agent``; a human raises it to
+``human`` by reviewing and freezing its files (``docs/review_modes.md``).
 
 The hypothesis of a reduction (``solutions``) arrives as a draft conjecture
 challenge, in the reduction's pull request, often for a question that no
@@ -82,7 +82,6 @@ number in ``questions.json``, committed with the seal.
 from collections.abc import Mapping
 import dataclasses
 import datetime
-import json
 import pathlib
 import shutil
 
@@ -92,11 +91,12 @@ from loopgt.core import freeze
 from loopgt.core import lean_audit
 from loopgt.core import paths
 from loopgt.core import seal
-from loopgt.core import solutions
+from loopgt.launcher import run_record
 from loopgt.launcher import runner
+from loopgt.pipelines import challenge_tasks
 from loopgt.pipelines import delivery
+from loopgt.pipelines import misreadings
 from loopgt.pipelines import pipeline
-from loopgt.pipelines import seal_solutions
 from loopgt.pipelines import setup
 from loopgt.pipelines import stall
 from loopgt.records import frontier
@@ -107,12 +107,15 @@ from loopgt.records import unit_runs
 DRAFTER_ROLE = setup.MODELER_ROLE
 DEFAULT_MAX_ROUNDS = 3
 # What the misreading run writes in its run's directory, and what the
-# pipeline keeps there: the unit and the list.
-MISREADINGS_NAME = 'misreadings.md'
-MISREADINGS_RECORD = 'misreadings.json'
+# pipeline keeps there (``misreadings``).
+MISREADINGS_NAME = misreadings.NAME
+MISREADINGS_RECORD = misreadings.RECORD
 # What the Prover writes in its run's directory about the targets it did
 # not prove.
-PROVER_REPORT_NAME = 'calibration_report.md'
+PROVER_REPORT_NAME = challenge_tasks.PROVER_REPORT_NAME
+last_misreadings = misreadings.last
+assumed_by = challenge_tasks.assumed_by
+describe_question = challenge_tasks.describe_question
 
 # Where the pipeline goes next.
 _DRAFT = 'draft'
@@ -138,8 +141,9 @@ class ChallengeOptions:
         allow_unlocked: Start runs even if ``freeze.check`` reports
             problems.
         deliver: One of ``delivery.LEVELS``. From ``commit`` on, a sealed
-            challenge is committed as two commits, the draft and the seal,
-            on a ``seal/`` branch if HEAD is on ``main``.
+            challenge is committed as two commits, the draft and the seal
+            (module docstring), on a ``seal/`` branch if HEAD is on
+            ``main``.
         bot: The agents act on GitHub as the bot (``run_record.RunOptions``).
     """
     max_rounds: int = DEFAULT_MAX_ROUNDS
@@ -184,9 +188,7 @@ class _Challenge:
 
     Attributes:
         context: The pipeline context.
-        unit: The challenge's unit.
-        question: The question as the drafter and the reviewer read it: its
-            label, title and the text of its ``Question`` part.
+        subject: The challenge and its question, as the tasks name them.
         options: Round limit, run flags and delivery.
         build_runner: Replaces Lean in tests.
         git_runner: Replaces git and gh in tests.
@@ -194,12 +196,26 @@ class _Challenge:
             reviewed as it was submitted.
     """
     context: pipeline.Context
-    unit: seal.Unit
-    question: str
+    subject: challenge_tasks.Subject
     options: ChallengeOptions
     build_runner: lean_audit.Runner
     git_runner: delivery.Runner
     assumed_by: tuple[str, ...] = ()
+
+    @property
+    def unit(self) -> seal.Unit:
+        """The challenge's unit."""
+        return self.subject.unit
+
+    def run(self,
+            role: str,
+            task: str,
+            review_unit: str | None = None) -> run_record.RunRecord:
+        """Runs a role in place (``pipeline.run_in_place``)."""
+        return pipeline.run_in_place(
+            self.context, delivery.Repository(self.context.root,
+                                              self.git_runner), role, task,
+            review_unit)
 
 
 @dataclasses.dataclass
@@ -226,253 +242,64 @@ class _State:
 
 
 def _files(root: pathlib.Path, unit: seal.Unit) -> list[str]:
-    return seal.required_files(root, unit)
+    """The content of the challenge, and its material."""
+    return [*seal.required_files(root, unit), *seal.material_files(root, unit)]
 
 
 def _exists(root: pathlib.Path, unit: seal.Unit) -> bool:
     return any((root / name).exists() for name in _files(root, unit))
 
 
-def assumed_by(root: pathlib.Path, domain: str, question: str) -> list[str]:
-    """Returns the reductions of a domain that assume a question's challenge.
-
-    Args:
-        root: Repository root.
-        domain: The domain.
-        question: The question's id.
-    """
-    found = []
-    pack = root / paths.DOMAINS_DIR / domain
-    for claim in domains.claim_ids(pack):
-        try:
-            solution = solutions.load(root, domain, claim)
-        except solutions.SolutionError:
-            continue
-        if solution is not None and solution.assuming == question:
-            found.append(claim)
-    return found
-
-
-def _describe_hypothesis(root: pathlib.Path, domain: str, question: str,
-                         claims: list[str]) -> str:
-    """Returns the hypothesis of reductions as the agents read it."""
-    lean_file = challenges.lean_file(domains.load(root, domain), question)
-    return (f'Conjecture `{question}`, which no register has yet. The '
-            f'reductions {", ".join(claims)} assume it; its statement is '
-            f'`stmt` in `{lean_file}`, as it was submitted with them. Check '
-            'that it is a conjecture about the Setup that is worth stating: '
-            'not false by an easy argument, not the conclusion of a reduction '
-            'in other words, and not stronger than it needs to be.')
-
-
-def describe_question(root: pathlib.Path, domain: str, question: str) -> str:
-    """Returns the question as the agents read it.
-
-    Args:
-        root: Repository root.
-        domain: The question's domain.
-        question: Its id.
-
-    Returns:
-        Its label, id and title, then the text of its ``Question`` part, but
-        none of its bounds. For the hypothesis of a reduction that no register
-        has, what the reductions say of it.
-
-    Raises:
-        PipelineError: If the question is not open in the domain's register,
-            nor the hypothesis of a reduction.
-    """
-    try:
-        record = questions.load(root, domain).get(question)
-    except questions.QuestionsError as error:
-        raise pipeline.PipelineError(
-            f'{questions.path(domain)}: {error}') from error
-    claims = assumed_by(root, domain, question)
-    if record is None and claims:
-        return _describe_hypothesis(root, domain, question, claims)
-    if record is None or record.get('status') != questions.OPEN:
-        raise pipeline.PipelineError(f'"{question}" is not an open question in '
-                                     f'{questions.path(domain)}')
-    file = root / frontier.path(domain)
-    text = file.read_text(encoding='utf-8') if file.is_file() else ''
-    part = frontier.question_part(text, question, frontier.QUESTION_PART)
-    label = questions.label(record.get('number', 0))
-    return '\n\n'.join(
-        [f'Question {label} (`{question}`): {record.get("title", "")}'] +
-        ([part] if part else []))
-
-
-def _misreadings_task(challenge: _Challenge) -> str:
-    unit = challenge.unit
-    parts = [
-        f'Misreadings of the challenge {unit.name}',
-        challenge.question,
-        'This run is not a review: write no review file. List the likely '
-        'misreadings of this question, as `agents/prompts/misreadings.md` '
-        f'says, and write them to {MISREADINGS_NAME} in your run directory '
-        '(`LOOPGT_RUN_DIR`).',
-    ]
-    if challenge.assumed_by:
-        lean_file = challenges.lean_file(
-            domains.load(challenge.context.root, unit.domain), unit.question)
-        parts.append(
-            f'This question is the statement `stmt` in {lean_file}, as it was '
-            'submitted: read that file, and list how a reader could misread '
-            'what it says about the Setup.')
-    parts.append(pipeline.UNATTENDED)
-    return '\n\n'.join(parts)
-
-
-def _hidden(tree: pathlib.Path, unit: seal.Unit,
-            keep_statement: bool) -> list[str]:
-    """Lists the files of a challenge that its misreading run does not read,
-    as a work tree holds them: its JSON and Lean files, its calibration and
-    its proofs, and its review. The Lean file of the hypothesis of a
-    reduction stays (``keep_statement``): its statement is the question."""
-    domain = domains.load(tree, unit.domain)
-    statement = challenges.lean_file(domain, unit.question)
-    found = [
-        tree / name
-        for name in (*seal.required_files(tree, unit),
-                     challenges.calibration_file(domain, unit.question),
-                     seal.review_file(unit))
-        if not (keep_statement and name == statement)
-    ]
-    folder = tree / challenges.calibration_proof_dir(domain, unit.question)
-    if folder.is_dir():
-        found += folder.rglob('*')
-    return sorted(
-        {path.relative_to(tree).as_posix() for path in found if path.is_file()})
-
-
-def last_misreadings(root: pathlib.Path, unit: seal.Unit) -> str | None:
-    """Returns the latest list of a challenge's misreadings that ``runs/``
-    holds, or None."""
-    latest = None
-    for path in sorted((root / paths.RUNS_DIR).glob(f'*/{MISREADINGS_RECORD}')):
-        record = pipeline.read_json(path)
-        if record.get('unit') == unit.name and isinstance(
-                record.get('misreadings'), str):
-            latest = record['misreadings']
-    return latest
-
-
-def _list_misreadings(challenge: _Challenge) -> str:
-    """Runs the misreading pass (module docstring) and keeps its list.
-
-    Raises:
-        PipelineError: If the run failed or was voided.
-    """
-    context, unit = challenge.context, challenge.unit
-    task = _misreadings_task(challenge)
-    if not _exists(context.root, unit):
-        record = pipeline.run_role(context, seal.SETUP_REVIEWER_ROLE, task)
-    else:
-        repository = delivery.Repository(context.root, challenge.git_runner)
-        with seal_solutions.fresh_tree(context.root, repository) as tree:
-            for name in _hidden(tree, unit, bool(challenge.assumed_by)):
-                (tree / name).unlink()
-            record = pipeline.run_role(dataclasses.replace(context, root=tree),
-                                       seal.SETUP_REVIEWER_ROLE, task)
-            pipeline.keep_run(tree, context.root, record.run_id)
-    pipeline.require_ok(record)
-    folder = context.root / paths.RUNS_DIR / record.run_id
-    written = folder / MISREADINGS_NAME
-    text = (written.read_text(
-        encoding='utf-8').strip() if written.is_file() else '')
-    if not text:
-        context.log(f'{unit.name}: the misreading run listed none')
-        text = 'The misreading run listed none.'
-    (folder / MISREADINGS_RECORD).write_text(
-        json.dumps({
-            'unit': unit.name,
-            'misreadings': text
-        }, indent=2) + '\n',
-        encoding='utf-8')
-    return text
-
-
 def _misreadings(challenge: _Challenge, state: _State) -> str:
     """The misreadings of the question: the last list, or a new one."""
     if state.misreadings is None:
-        state.misreadings = last_misreadings(
-            challenge.context.root,
-            challenge.unit) or _list_misreadings(challenge)
+        subject = challenge.subject
+        state.misreadings = misreadings.last(
+            subject.root, subject.unit) or misreadings.make(
+                challenge.context, subject.unit, subject.question,
+                subject.assumed, challenge.git_runner)
     return state.misreadings
-
-
-def _drafter_task(challenge: _Challenge, state: _State) -> str:
-    unit = challenge.unit
-    domain = domains.load(challenge.context.root, unit.domain)
-    json_file = challenges.json_file(unit.domain, unit.question)
-    lean_file = challenges.lean_file(domain, unit.question)
-    calibration = challenges.calibration_file(domain, unit.question)
-    if challenge.assumed_by:
-        parts = [
-            f'Challenge: {unit.name}',
-            challenge.question,
-            'Give this hypothesis its calibration, as `docs/domain_packs.md`, '
-            '"Calibration of a challenge", and `agents/roles/modeler.md`, '
-            '"Challenges", describe: the targets under "calibration" in '
-            f'{json_file} and their statements in {calibration}. Its statement '
-            f'stays as it was submitted: change nothing else in {json_file}, '
-            f'and nothing in {lean_file}.',
-        ]
-    else:
-        parts = [
-            f'Challenge: {unit.name}',
-            challenge.question,
-            f'Draft the challenge of this open question: {json_file}, '
-            f'{lean_file} and its calibration, {calibration}, as '
-            '`docs/domain_packs.md`, "Challenges" and "Calibration of a '
-            'challenge", and `agents/roles/modeler.md`, "Challenges", '
-            'describe. If they do not exist, scaffold them with `python -m '
-            f'loopgt new-challenge {unit.domain} {unit.question} --kind '
-            f'{challenge.options.kind}`; choose the kind that the question '
-            'needs.',
-            'Take every baseline from the literature: open the source, cite it '
-            'with a link in the JSON file, and define its exact value in the '
-            f'Lean file. Do not take a bound from {frontier.path(unit.domain)} '
-            'or from the question above: the reviewer checks each baseline '
-            'against the source you cite.',
-        ]
-    parts.append(
-        'Misreadings of the question, listed by an earlier run that did not '
-        'see the challenge. Give each a "distinguish" target whose "note" '
-        'names it, or say in your report why it cannot be stated from the '
-        'challenge\'s definitions:\n\n' + _misreadings(challenge, state))
-    parts.append('Write no proof: a Prover proves the calibration after you.')
-    if state.objection:
-        parts.append(
-            'This is a revision round. Resolve the following, and say in your '
-            'report how. Change only what the objection requires:\n' +
-            state.objection)
-    parts.append(f'Do not commit. {pipeline.UNATTENDED}')
-    return '\n\n'.join(parts)
-
-
-def _review_objection(unit: seal.Unit) -> str:
-    return ('The Setup Reviewer did not approve. Resolve every item under '
-            f'"Required changes" in {seal.review_file(unit)}. Items under '
-            '"Suggestions" are optional.')
 
 
 def _precheck(root: pathlib.Path, unit: seal.Unit) -> str:
     """Runs the non-LLM checks that need no review. Returns an objection."""
     missing = [
-        name for name in _files(root, unit) if not (root / name).is_file()
+        name for name in seal.required_files(root, unit)
+        if not (root / name).is_file()
     ]
     if missing:
         return f'Files of the challenge are missing: {", ".join(missing)}'
+    if challenges.legacy_calibration(root, unit.domain, unit.question):
+        # The legacy layout, transitional: removed in PR C.
+        return ('The challenge\'s JSON file lists its calibration under '
+                f'"{challenges.CALIBRATION}": move the targets, as they are, '
+                'to '
+                f'{challenges.calibration_json(unit.domain, unit.question)}, '
+                'and remove the key from the JSON file (docs/domain_packs.md, '
+                '"Calibration of a challenge")')
     try:
         found = challenges.load(root, unit.domain, unit.question)
     except challenges.ChallengeError as error:
-        return f'The challenge\'s JSON file does not have its form: {error}'
+        return ('The challenge\'s JSON file or its calibration does not have '
+                f'its form: {error}')
     problems = challenges.calibration_problems(found)
     if problems:
         return ('The challenge\'s calibration lacks what `seal` requires '
                 '(docs/domain_packs.md, "Calibration of a challenge"):\n' +
                 '\n'.join(f'*   {problem}' for problem in problems))
+    missing = [
+        name for name in seal.material_files(root, unit)
+        if not (root / name).is_file()
+    ]
+    if missing:
+        return f'Files of the calibration are missing: {", ".join(missing)}'
+    try:
+        seal.review_scope(root, unit)
+    except (seal.SealError, domains.DomainError) as error:
+        return ('What the challenge or its calibration imports cannot be '
+                f'reviewed or sealed: {error}. Import the Setup, the Core, '
+                'libraries and other sealed units only; a calibration keeps '
+                'its statements in Calibration.lean itself')
     return ''
 
 
@@ -508,40 +335,43 @@ def _audit_calibration(
     return proved, open_targets
 
 
-def _prover_task(challenge: _Challenge, open_targets: dict[str, str]) -> str:
-    unit = challenge.unit
+def _restore(challenge: _Challenge, files: Mapping[str, bytes | None]) -> None:
+    """Puts back the files of a snapshot that a run changed."""
     root = challenge.context.root
-    domain = domains.load(root, unit.domain)
-    targets = {
-        target.theorem: target for target in
-        challenges.load(root, unit.domain, unit.question).calibration or ()
+    restored = []
+    for name, data in files.items():
+        path = root / name
+        if (path.read_bytes() if path.is_file() else None) == data:
+            continue
+        restored.append(name)
+        if data is None:
+            path.unlink()
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+    if restored:
+        challenge.context.log(f'{challenge.unit.name}: restored what the '
+                              f'Prover changed: {", ".join(restored)}')
+
+
+def _run_prover(challenge: _Challenge, open_targets: dict[str, str]) -> str:
+    """Runs the Prover, then puts back the challenge's files and its
+    calibration's, which it may not change.
+
+    Returns:
+        The Prover's run.
+    """
+    root, unit = challenge.context.root, challenge.unit
+    files = {
+        name: (root / name).read_bytes() if (root / name).is_file() else None
+        for name in _files(root, unit)
     }
-    lines = '\n'.join(f'*   `{name}` proves `{targets[name].statement}` '
-                      f'({targets[name].kind}; now {status})'
-                      for name, status in open_targets.items()
-                      if name in targets)
-    folder = challenges.calibration_proof_dir(domain, unit.question)
-    return '\n\n'.join([
-        f'Challenge: {unit.name}',
-        f'Prove the calibration of the challenge {unit.name}: each theorem '
-        f'below, in {folder}{challenges.CALIBRATION_PROOF}.lean, the module '
-        f'{challenges.calibration_proof_module(domain, unit.question)}, in '
-        'the namespace '
-        f'{challenges.calibration_namespace(unit.domain, unit.question)}. '
-        'Copy the header of '
-        f'{challenges.calibration_file(domain, unit.question)} and import '
-        f'{challenges.calibration_module(domain, unit.question)}; helper '
-        f'lemmas go in the same folder ({folder}). Change no other file: the '
-        'pipeline restores the challenge\'s files if you do.',
-        f'Targets that are not proved yet:\n{lines}',
-        'Use the three standard axioms alone: no `sorry`, no new axiom, no '
-        f'native_decide. Check with `python -m loopgt audit {unit.domain}`. '
-        'If a target is false, do not prove anything in its place: write why, '
-        f'with the counterexample, to {PROVER_REPORT_NAME} in your run '
-        'directory (`LOOPGT_RUN_DIR`), and write there too what you tried on '
-        'a target you could not prove.',
-        f'Do not commit. {pipeline.UNATTENDED}',
-    ])
+    record = challenge.run(
+        pipeline.PROVER_ROLE,
+        challenge_tasks.prover(challenge.subject, open_targets))
+    _restore(challenge, files)
+    pipeline.require_ok(record)
+    return record.run_id
 
 
 def _prove(challenge: _Challenge, state: _State) -> str:
@@ -560,24 +390,12 @@ def _prove(challenge: _Challenge, state: _State) -> str:
     state.audit, open_targets = _audit_calibration(challenge)
     if not open_targets:
         return ''
-    files = {name: (root / name).read_bytes() for name in _files(root, unit)}
-    record = pipeline.run_role(challenge.context, pipeline.PROVER_ROLE,
-                               _prover_task(challenge, open_targets))
-    pipeline.require_ok(record)
-    restored = [
-        name for name, data in files.items()
-        if not (root / name).is_file() or (root / name).read_bytes() != data
-    ]
-    for name in restored:
-        (root / name).write_bytes(files[name])
-    if restored:
-        challenge.context.log(f'{unit.name}: restored what the Prover changed: '
-                              f'{", ".join(restored)}')
+    run_id = _run_prover(challenge, open_targets)
     state.audit, open_targets = _audit_calibration(challenge)
     if not open_targets:
         return ''
     state.audit = None
-    report = root / paths.RUNS_DIR / record.run_id / PROVER_REPORT_NAME
+    report = root / paths.RUNS_DIR / run_id / PROVER_REPORT_NAME
     told = (report.read_text(
         encoding='utf-8').strip() if report.is_file() else '')
     return ('A Prover could not prove these calibration targets: ' + ', '.join(
@@ -588,37 +406,16 @@ def _prove(challenge: _Challenge, state: _State) -> str:
             'The Prover\'s report' + (f':\n\n{told}' if told else ' is empty.'))
 
 
-def _audit_table(audit: dict[str, list[str]] | None) -> str:
-    """The audit of the calibration, as the reviewer reads it."""
-    if not audit:
-        return 'The audit has not proved the calibration.'
-    return '\n'.join(['| Theorem | Status | Axioms |', '|---|---|---|'] + [
-        f'| `{name}` | proved | {", ".join(axioms) or "none"} |'
-        for name, axioms in audit.items()
-    ])
-
-
 def _review(challenge: _Challenge, state: _State) -> str:
     """Runs the Setup Reviewer and keeps a copy of its review."""
     root, unit = challenge.context.root, challenge.unit
-    review_path = root / seal.review_file(unit)
+    review_path = root / challenge.subject.review_file
     # A stale verdict must not survive a review that writes nothing.
     review_path.unlink(missing_ok=True)
-    task = '\n\n'.join([
-        challenge.question,
-        f'Review the challenge {unit.name} of this question: its statement '
-        'against the question, each baseline against the source it cites, '
-        'and its calibration against the misreadings below '
-        '(agents/roles/setup_reviewer.md, "Challenges").',
-        'Misreadings of the question, listed by an earlier run that did not '
-        'see the challenge:\n\n' + _misreadings(challenge, state),
-        'The audit of the calibration, in the work tree you review:\n\n' +
-        _audit_table(state.audit),
-        pipeline.UNATTENDED,
-    ])
+    task = challenge_tasks.reviewer(challenge.subject,
+                                    _misreadings(challenge, state), state.audit)
     run_id = pipeline.require_ok(
-        pipeline.run_role(challenge.context, seal.SETUP_REVIEWER_ROLE, task,
-                          unit.name))
+        challenge.run(seal.SETUP_REVIEWER_ROLE, task, unit.name))
     if review_path.is_file():
         shutil.copyfile(review_path,
                         root / paths.RUNS_DIR / run_id / review_path.name)
@@ -628,32 +425,44 @@ def _review(challenge: _Challenge, state: _State) -> str:
 def _start(challenge: _Challenge) -> _State:
     """Decides where an existing challenge starts."""
     root, unit = challenge.context.root, challenge.unit
+    review_file = challenge.subject.review_file
     if not _exists(root, unit):
         return _State(_DRAFT)
     objection = _precheck(root, unit)
     if objection:
         return _State(_DRAFT, objection=objection)
+    state = _State(_PROVE)
+    approved = setup.own_approval(challenge.context,
+                                  unit,
+                                  review_file=review_file)
+    if approved is not None:
+        state.step, state.review_run = _SEAL, approved
+        return state
     record = setup.last_review_run(root, unit)
-    if record is None or record.get('reviewed_files') != seal.hashes(
-            root, unit):
-        return _State(_PROVE)
-    found = seal.verdict(root / seal.review_file(unit))
+    if (record is None or not setup.reviewed_as_is(root, unit, record) or
+            record.get('review_sha256') != freeze.current_digest(
+                root, review_file)):
+        return state
+    found = seal.verdict(root / review_file)
     if found == seal.APPROVE:
-        return _State(_SEAL, review_run=record['run_id'])
-    if found is not None:
-        return _State(_DRAFT, objection=_review_objection(unit), reviewed=True)
-    return _State(_PROVE)
+        challenge.context.log(f'{unit.name}: review run {record.get("run_id")} '
+                              'approves, but this command did not start it: '
+                              'review again')
+    elif found is not None:
+        state.step, state.reviewed = _DRAFT, True
+        state.objection = challenge_tasks.review_objection(challenge.subject)
+    return state
 
 
 def _hypothesis_parts(root: pathlib.Path,
                       unit: seal.Unit) -> tuple[bytes | None, dict | None]:
     """What the calibration of a hypothesis must leave as it was: its Lean
-    file, and its JSON file but its calibration."""
+    file, and its JSON file but a calibration listed there."""
     lean_file = root / challenges.lean_file(domains.load(root, unit.domain),
                                             unit.question)
     record = pipeline.read_json(
         root / challenges.json_file(unit.domain, unit.question))
-    record.pop(challenges.CALIBRATION, None)
+    record.pop(challenges.CALIBRATION, None)  # transitional: removed in PR C
     return (lean_file.read_bytes() if lean_file.is_file() else None), record
 
 
@@ -675,9 +484,10 @@ def _draft(challenge: _Challenge, state: _State) -> None:
                 'was submitted and not drafted again: '
                 f'{state.objection or "its files are missing"}')
         submitted = _hypothesis_parts(root, unit)
-    pipeline.require_ok(
-        pipeline.run_role(challenge.context, DRAFTER_ROLE,
-                          _drafter_task(challenge, state)))
+    task = challenge_tasks.drafter(challenge.subject,
+                                   _misreadings(challenge, state),
+                                   state.objection)
+    pipeline.require_ok(challenge.run(DRAFTER_ROLE, task))
     if submitted is not None and _hypothesis_parts(root, unit) != submitted:
         raise pipeline.PipelineError(
             f'{unit.name} is the hypothesis of '
@@ -704,9 +514,10 @@ def _round(challenge: _Challenge, state: _State) -> None:
         state.step = _REVIEW
     if state.step == _REVIEW:
         state.review_run = _review(challenge, state)
-        if seal.verdict(root / seal.review_file(unit)) != seal.APPROVE:
+        if seal.verdict(root / challenge.subject.review_file) != seal.APPROVE:
             state.step = _DRAFT
-            state.objection = _review_objection(unit)
+            state.objection = challenge_tasks.review_objection(
+                challenge.subject)
             state.reviewed = True
             return
     try:
@@ -771,7 +582,8 @@ def _record_runs(challenge: _Challenge, round_number: int) -> None:
 def _deliver(challenge: _Challenge,
              rounds: int,
              registered: bool = False) -> delivery.Delivered:
-    """Commits the draft and the seal, then pushes as requested.
+    """Commits the draft and then the seal (module docstring), and pushes as
+    asked.
 
     Always as the owner, even when the agents acted as the bot: the seal
     changes a protected path. The seal's commit carries the domain's open
@@ -787,26 +599,28 @@ def _deliver(challenge: _Challenge,
         branch = (f'{delivery.SEAL_PREFIX}{delivery.slug(unit.question)}-'
                   f'{delivery.stamp()}')
         repository.switch_new(branch)
-    review = seal.review_file(unit)
-    records = unit_runs.committed_paths(f'{paths.DOMAINS_DIR}/{unit.domain}')
-    proofs = freeze.expand_entries(root, [
-        challenges.calibration_proof_dir(domains.load(root, unit.domain),
-                                         unit.question)
-    ])
+    pipeline.keep_own_runs(root, repository,
+                           f'{paths.DOMAINS_DIR}/{unit.domain}',
+                           challenge.context.session.run_ids,
+                           challenge.context.log)
+    work = [
+        *_files(root, unit), *freeze.expand_entries(root, [
+            challenges.calibration_proof_dir(domains.load(root, unit.domain),
+                                             unit.question)
+        ]), *unit_runs.committed_paths(f'{paths.DOMAINS_DIR}/{unit.domain}')
+    ]
+    lock = [challenge.subject.review_file, freeze.SEAL_NAME, ledger.INDEX_PATH]
+    if registered:
+        lock += [frontier.path(unit.domain), questions.path(unit.domain)]
     # A question's id has at most 40 characters, so a subject fits in 72.
     commits = [
         commit for commit in (
             repository.commit(
                 f'Draft the challenge {unit.question}\n\nThe challenge '
-                f'{unit.name}, as its agent review requires.',
-                [*_files(root, unit), *proofs, *records]),
+                f'{unit.name}, as its agent review requires.', work),
             repository.commit(
                 f'Seal the challenge {unit.question}\n\nThe challenge '
-                f'{unit.name}, after its agent review.', [
-                    review, freeze.SEAL_NAME, ledger.INDEX_PATH, *(
-                        (frontier.path(unit.domain),
-                         questions.path(unit.domain)) if registered else ())
-                ]),
+                f'{unit.name}, after its agent review.', lock),
         ) if commit
     ]
     body = (f'Sealed by `auto-challenge` after {rounds} round(s). Review '
@@ -817,12 +631,30 @@ def _deliver(challenge: _Challenge,
                             f'Seal the challenge {unit.question}', body)
 
 
+def _refusal(root: pathlib.Path, unit: seal.Unit, current: str) -> str:
+    """Says why the pipeline does not take a challenge that is sealed or
+    frozen, and, if its calibration does not count, what the owner does."""
+    said = f'{unit.name} is already at review level "{current}"'
+    reason = seal.uncalibrated(root, unit.name)
+    if reason is None:
+        return said
+    if current == seal.HUMAN:
+        return (f'{said}, but it is not calibrated ({reason}). A challenge '
+                'is calibrated before it is frozen: the owner takes it out of '
+                'FROZEN first')
+    return (f'{said}, but it is not calibrated ({reason}). auto-challenge '
+            'does not calibrate a sealed challenge: the owner does, by hand, '
+            'on a review of its calibration alone, with `python -m loopgt '
+            f'attest {unit.name} --review <run>` (docs/review_modes.md, '
+            '"What `attest` requires")')
+
+
 def _draft_unit(root: pathlib.Path, domain: str, question: str) -> seal.Unit:
     """Returns the challenge's unit, if the pipeline may work on it.
 
     Raises:
         PipelineError: If the name or the domain is not valid, the Setup is a
-            draft, or the challenge is not a draft.
+            draft, or the challenge is not a draft (``_refusal``).
     """
     try:
         unit = seal.parse_unit(f'{domain}@{question}')
@@ -834,25 +666,78 @@ def _draft_unit(root: pathlib.Path, domain: str, question: str) -> seal.Unit:
             f'the Setup of {domain} is a draft: seal or freeze it before its '
             'questions become challenges')
     current = seal.level(root, unit.name)
-    if current != seal.DRAFT:
-        reason = seal.uncalibrated(root, unit.name)
+    try:
+        sealed = unit.name in freeze.read_seals(root)
+    except ValueError as error:
+        raise pipeline.PipelineError(str(error)) from error
+    if current == seal.DRAFT and sealed:
         raise pipeline.PipelineError(
-            f'{unit.name} is already at review level "{current}"' +
-            (f', but it is not calibrated ({reason}): the owner unseals it, '
-             'and the pipeline calibrates it in a new draft' if reason else ''))
+            f'{unit.name} has a seal, but its files are not those it seals: '
+            'restore them, or the owner unseals it first')
+    if current != seal.DRAFT:
+        raise pipeline.PipelineError(_refusal(root, unit, current))
     return unit
 
 
-def auto_challenge(
-        root: pathlib.Path,
-        domain: str,
-        question: str,
-        options: ChallengeOptions = ChallengeOptions(),
-        environ: Mapping[str, str] | None = None,
-        executor: runner.Executor = runner.run_subprocess,
-        build_runner: lean_audit.Runner = lean_audit.run_subprocess,
-        git_runner: delivery.Runner = delivery.run_subprocess,
-        log: pipeline.Log = pipeline.log_to_stderr) -> ChallengeOutcome:
+def _invocation(root: pathlib.Path, domain: str, question: str,
+                options: ChallengeOptions, environ: Mapping[str, str] | None,
+                executor: runner.Executor, build_runner: lean_audit.Runner,
+                git_runner: delivery.Runner, log: pipeline.Log,
+                session: pipeline.Session | None) -> _Challenge:
+    """The fixed inputs of the pipeline (``auto_challenge``).
+
+    Raises:
+        PipelineError: As ``auto_challenge``.
+    """
+    unit = _draft_unit(root, domain, question)
+    claims = tuple(assumed_by(root, domain, question))
+    return _Challenge(
+        pipeline.make_context(root,
+                              options.permission,
+                              options.allow_unlocked,
+                              environ,
+                              executor,
+                              log,
+                              bot=options.bot,
+                              roles=(DRAFTER_ROLE, seal.SETUP_REVIEWER_ROLE,
+                                     pipeline.PROVER_ROLE),
+                              session=session),
+        challenge_tasks.Subject(root, unit,
+                                describe_question(root, domain, question),
+                                bool(claims), options.kind), options,
+        build_runner, git_runner, claims)
+
+
+def _done(challenge: _Challenge, state: _State, rounds: int,
+          resumed_from: str) -> ChallengeOutcome:
+    """Ends a pipeline that sealed the challenge: registers the question of
+    a hypothesis, regenerates the index and delivers (module docstring)."""
+    root, unit = challenge.context.root, challenge.unit
+    challenge.context.log(f'{unit.name}: sealed on review run '
+                          f'{state.review_run}')
+    registered = bool(challenge.assumed_by) and _register(challenge)
+    if registered:
+        challenge.context.log(f'registered the question {unit.question}')
+    if ledger.update_index(root):
+        challenge.context.log(f'regenerated {ledger.INDEX_PATH}')
+    return ChallengeOutcome(sealed=True,
+                            rounds=rounds,
+                            run_ids=tuple(challenge.context.run_ids),
+                            entry=state.entry,
+                            resumed_from=resumed_from,
+                            delivered=_deliver(challenge, rounds, registered))
+
+
+def auto_challenge(root: pathlib.Path,
+                   domain: str,
+                   question: str,
+                   options: ChallengeOptions = ChallengeOptions(),
+                   environ: Mapping[str, str] | None = None,
+                   executor: runner.Executor = runner.run_subprocess,
+                   build_runner: lean_audit.Runner = lean_audit.run_subprocess,
+                   git_runner: delivery.Runner = delivery.run_subprocess,
+                   log: pipeline.Log = pipeline.log_to_stderr,
+                   session: pipeline.Session | None = None) -> ChallengeOutcome:
     """Drafts, reviews and seals the challenge of an open question.
 
     Args:
@@ -867,6 +752,8 @@ def auto_challenge(
             and the build that ``seal`` requires.
         git_runner: Replaces git and gh in tests.
         log: Receives progress lines.
+        session: The session of the command, which every attempt of it
+            shares (``pipeline.Session``); a new one if None.
 
     Returns:
         The outcome. ``sealed`` is False if the round limit was reached;
@@ -874,53 +761,33 @@ def auto_challenge(
         and ``review_rounds`` holds its reviews for the stall report.
 
     Raises:
-        PipelineError: If an agent run fails or changes protected files, the
-            Setup is a draft, the question is not open, the challenge is
-            not a draft, or the branch cannot take the requested delivery.
+        PipelineError: If an agent run fails, changes protected files,
+            commits or switches branches, the Setup is a draft, the question
+            is not open, the challenge is not a draft, or the branch cannot
+            take the requested delivery.
         backends.BackendError: If no backend can be chosen for a role.
         delivery.DeliveryError: If a git or gh command fails.
     """
     pipeline.require_idle(root)
     pipeline.check_seal_branch(root, options.deliver, git_runner)
-    unit = _draft_unit(root, domain, question)
-    challenge = _Challenge(
-        pipeline.make_context(root,
-                              options.permission,
-                              options.allow_unlocked,
-                              environ,
-                              executor,
-                              log,
-                              bot=options.bot,
-                              roles=(DRAFTER_ROLE, seal.SETUP_REVIEWER_ROLE,
-                                     pipeline.PROVER_ROLE)), unit,
-        describe_question(root, domain, question), options, build_runner,
-        git_runner, tuple(assumed_by(root, domain, question)))
+    challenge = _invocation(root, domain, question, options, environ, executor,
+                            build_runner, git_runner, log, session)
     state = _start(challenge)
     resumed_from = state.step
-    log(f'{unit.name}: starting with {state.step}')
+    log(f'{challenge.unit.name}: starting with {state.step}')
     for round_number in range(1, options.max_rounds + 1):
-        log(f'{unit.name}: round {round_number} of {options.max_rounds}')
+        log(f'{challenge.unit.name}: round {round_number} of '
+            f'{options.max_rounds}')
         try:
             _round(challenge, state)
         finally:
             _record_runs(challenge, round_number)
         if state.entry is not None:
-            log(f'{unit.name}: sealed on review run {state.review_run}')
-            registered = bool(challenge.assumed_by) and _register(challenge)
-            if registered:
-                log(f'registered the question {question}')
-            if ledger.update_index(root):
-                log(f'regenerated {ledger.INDEX_PATH}')
-            return ChallengeOutcome(sealed=True,
-                                    rounds=round_number,
-                                    run_ids=tuple(challenge.context.run_ids),
-                                    entry=state.entry,
-                                    resumed_from=resumed_from,
-                                    delivered=_deliver(challenge, round_number,
-                                                       registered))
+            return _done(challenge, state, round_number, resumed_from)
     return ChallengeOutcome(sealed=False,
                             rounds=options.max_rounds,
                             run_ids=tuple(challenge.context.run_ids),
                             last_objection=state.objection,
                             resumed_from=resumed_from,
-                            review_rounds=setup.review_rounds(root, unit))
+                            review_rounds=setup.review_rounds(
+                                root, challenge.unit))

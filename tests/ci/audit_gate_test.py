@@ -7,9 +7,14 @@ import pathlib
 import tempfile
 import unittest
 
+from loopgt.core import challenges
+from loopgt.core import freeze
+from loopgt.core import seal
 from loopgt.records import ledger
 from ci.lean import audit_gate
+from tests import fake_repo
 from tests import git_fixture
+from tests.ci import lock_fixture
 
 
 def _report(**statuses: str) -> str:
@@ -230,6 +235,105 @@ class FilesTest(git_fixture.GitTestCase):
         self.assertEqual(
             audit_gate.results_checked(self.root, base, 'HEAD'),
             ({}, [f'{self._CLAIM} is not a regular file (git mode 120000)']))
+
+
+class RecordTest(lock_fixture.AttestCase):
+    """What the records of sealed.lock ask of the audit."""
+
+    def _proved(self, record: dict) -> list[str]:
+        return sorted(record['audit']['proved'])
+
+    def _main(self, head: dict[str, str], base: dict[str, str]) -> int:
+        """Runs the gate on audit reports of the toy domain."""
+        directory = self.root / 'audits'
+        for name, statuses in (('head', head), ('base', base)):
+            (directory / name).mkdir(parents=True, exist_ok=True)
+            (directory / name / 'toy.json').write_text(
+                json.dumps({
+                    'targets': [{
+                        'theorem': theorem,
+                        'status': status
+                    } for theorem, status in statuses.items()]
+                }))
+        with contextlib.redirect_stdout(io.StringIO()):
+            return audit_gate.main([
+                '--head-dir',
+                str(directory / 'head'), '--base-dir',
+                str(directory / 'base'), '--root',
+                str(self.root), '--base', self.base, '--head', 'HEAD'
+            ])
+
+    def test_what_an_appended_record_says_is_proved(self):
+        key, record = self._attest()
+        head = self._commit('Attest')
+        theorems = self._proved(record)
+        words = f'the record {key} says the audit proved it'
+        self.assertEqual(
+            audit_gate.records_appended(self.root, self.base, head),
+            {'toy': dict.fromkeys(theorems, words)})
+        self.assertEqual(self._main(dict.fromkeys(theorems, 'proved'), {}), 0)
+        self.assertEqual(
+            self._main(
+                {
+                    **dict.fromkeys(theorems, 'proved'), theorems[0]: 'sorry'
+                }, {}), 1)
+        self.assertEqual(self._main({theorems[1]: 'proved'}, {}), 1)
+        # A record of the base asks nothing more of a later pull request.
+        self.base = head
+        self.assertEqual(audit_gate.records_appended(self.root, head, head), {})
+
+    def test_a_withdrawn_calibration_may_drop_its_targets(self):
+        key, record = self._attest()
+        theorems = self._proved(record)
+        proved = dict.fromkeys(theorems, 'proved')
+        self.base = self._commit('Attest')
+        self.assertEqual(audit_gate.retired(self.root, 'HEAD'), {})
+        # A target dropped while its record is in force fails.
+        self.assertEqual(self._main({theorems[1]: 'proved'}, proved), 1)
+        with fake_repo.at('2027-01-01T00:00:00+00:00'):
+            seal.revoke(self.root, key, 'A target tests the wrong side.')
+        listed = self.root / challenges.calibration_json('toy', 'worst_ratio')
+        found = json.loads(listed.read_text())
+        found['targets'] = [
+            target for target in found['targets']
+            if target['theorem'] != theorems[0]
+        ]
+        listed.write_text(json.dumps(found))
+        self._commit('Revoke and drop a target')
+        self.assertEqual(audit_gate.retired(self.root, 'HEAD'),
+                         {'toy': set(theorems)})
+        self.assertEqual(self._main({theorems[1]: 'proved'}, proved), 0)
+        # Still audited and no longer proved is a failure all the same.
+        self.assertEqual(
+            self._main({
+                theorems[0]: 'sorry',
+                theorems[1]: 'proved'
+            }, proved), 1)
+
+    def test_a_record_out_of_force_retires_its_theorems(self):
+        _, record = self._attest()
+        self.base = self._commit('Attest')
+        # The owner changes the challenge: the record is about other
+        # content now.
+        lean = self.root / f'{lock_fixture.LEAN}/Challenges/WorstRatio.lean'
+        lean.write_text(lean.read_text() + '-- changed\n')
+        found = freeze.read_lock(self.root)
+        freeze.write_lock(
+            self.root,
+            freeze.Lock(
+                found.schema, {
+                    name: entry
+                    for name, entry in found.units.items()
+                    if name != lock_fixture.UNIT
+                }, found.attestations))
+        self._commit('Unseal and change the challenge')
+        self.assertEqual(audit_gate.retired(self.root, 'HEAD'),
+                         {'toy': set(self._proved(record))})
+
+    def test_a_lock_that_does_not_read_fails(self):
+        (self.root / freeze.SEAL_NAME).write_text('{"units": []}\n')
+        self._commit('Break the lock')
+        self.assertEqual(self._main({}, {}), 1)
 
 
 if __name__ == '__main__':

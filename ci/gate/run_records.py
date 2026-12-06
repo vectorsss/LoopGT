@@ -27,8 +27,16 @@ author:
     ``prompt.md`` and ``output.txt``, of at most ``run_files.MAX_BYTES``,
     with no home directory and nothing that looks like a credential, and a
     ``run.json`` with only the published keys and the run of its directory.
-    They are only added: a published file never changes and is not removed
-    while its unit stays. Each belongs to a run in its unit's record.
+    What a review run says it saw has its form too, since the gate reads
+    seals and records of evidence against it (``seal_checks``,
+    ``loopgt.core.attestations``): ``review_kind`` is ``content`` or
+    ``calibration``, and only a run that names the unit it reviewed has one;
+    ``reviewed_files`` maps paths to sha256 digests, or to null for a file
+    that was not there; ``reviewed_imports`` maps paths to sha256 digests;
+    and ``review_sha256`` is a digest. Each may be null, as in the records
+    of runs made before the launcher recorded them. Published files are only
+    added: one never changes and is not removed while its unit stays. Each
+    belongs to a run in its unit's record.
 7.  An entry that the pull request adds has its published ``run.json``,
     with the same exception as rule 3, which the check lists.
 8.  A record of a paper (``loopgt.records.paper_runs``),
@@ -59,12 +67,15 @@ import pathlib
 import sys
 from typing import Any
 
+from loopgt.core import attestations
 from loopgt.core import domains
+from loopgt.core import freeze
 from loopgt.core import paths
 from loopgt.records import ledger
 from loopgt.records import paper_runs
 from loopgt.records import run_files
 from loopgt.records import unit_runs
+from ci.gate import lock_rules
 from ci.gate import maintainers
 from ci.gate import review_gate
 from ci.gate import source_records
@@ -221,6 +232,47 @@ def _check_new_published(root: pathlib.Path, head: str,
                 '(`unit_runs.record_runs`)')
 
 
+def review_problems(path: str, content: bytes) -> list[str]:
+    """Checks what a published ``run.json`` says a review run saw (rule 6).
+
+    Args:
+        path: The file, from the root.
+        content: Its content.
+
+    Returns:
+        One message per field out of form; none for a file that is not a
+        JSON object, which ``run_files.problems`` reports.
+    """
+    try:
+        record = json.loads(content)
+    except ValueError:
+        return []
+    if not isinstance(record, dict):
+        return []
+    problems = []
+    kind = record.get('review_kind')
+    if kind is not None and kind not in attestations.REVIEW_KINDS:
+        problems.append(f'{path}: its review_kind is {kind!r}, not one of '
+                        f'{", ".join(attestations.REVIEW_KINDS)}')
+    if kind is not None and not record.get('reviewed_unit'):
+        problems.append(f'{path}: it has a review_kind and names no unit '
+                        'that it reviewed')
+    files = record.get('reviewed_files')
+    if files is not None and (not isinstance(files, dict) or not all(
+            isinstance(name, str) and (sha is None or freeze.is_digest(sha))
+            for name, sha in files.items())):
+        problems.append(f'{path}: its reviewed_files are not an object of '
+                        'path -> sha256 or null')
+    imports = record.get('reviewed_imports')
+    if imports is not None and not freeze.is_digests(imports):
+        problems.append(f'{path}: its reviewed_imports are not an object of '
+                        'path -> sha256')
+    digest = record.get('review_sha256')
+    if digest is not None and not freeze.is_digest(digest):
+        problems.append(f'{path}: its review_sha256 is not a sha256 digest')
+    return problems
+
+
 def _check_published(root: pathlib.Path, base: str, head: str, path: str,
                      report: Report) -> None:
     """Applies rule 6 to one changed published file."""
@@ -239,6 +291,8 @@ def _check_published(root: pathlib.Path, base: str, head: str, path: str,
         report.problems.append(
             f'{path} changes: a published file of a run never changes')
     report.problems.extend(run_files.problems(path, after))
+    if located.name == run_files.RECORD_NAME:
+        report.problems.extend(review_problems(path, after))
     entries = _entries(root, head,
                        f'{located.unit_dir}/{unit_runs.FILE_NAME}') or []
     if located.run_id not in unit_runs.ids(entries):
@@ -398,7 +452,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                            segment.rules.strict)
             text += segment.heading + render(report, segment.rules)
             failed = failed or bool(report.problems)
-    except (git.GitError, maintainers.MaintainersError) as error:
+    except (git.GitError, lock_rules.LockError,
+            maintainers.MaintainersError) as error:
         print(f'error: {error}')
         return 2
     print(text, end='')

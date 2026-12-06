@@ -12,6 +12,7 @@ from ci.gate import maintainers
 from ci.gate import run_records
 from tests import fake_repo
 from tests import git_fixture
+from tests.ci import lock_fixture
 from tests.records import unit_runs_test
 
 _CLAIM = 'better_bound'
@@ -33,7 +34,7 @@ _SEALED = json.dumps({
         f'toy:{_CLAIM}': {
             'kind': 'claim',
             'files': {
-                _CLAIM_JSON: 'aa'
+                _CLAIM_JSON: lock_fixture.digest('{}')
             },
         }
     }
@@ -301,6 +302,77 @@ class PublishedTest(_TestCase):
                 self.git('reset', '-q', '--hard', self.base)
                 self.commit({**base, **files})
                 self._assert_problem(self._check(), words)
+
+    def test_what_a_review_run_saw_has_its_form(self):
+        run = f'{_RESULT}/runs/{_REVIEW}/run.json'
+        digest = lock_fixture.digest('x')
+        seen = {
+            'reviewed_unit': f'toy:{_CLAIM}',
+            'review_kind': 'content',
+            'reviewed_files': {
+                _CLAIM_JSON: digest,
+                'gone.lean': None
+            },
+            'reviewed_imports': {
+                'lean/Setup.lean': digest
+            },
+            'review_sha256': digest,
+        }
+
+        def published(**fields) -> dict[str, str]:
+            return {
+                run:
+                    json.dumps({
+                        **{
+                            key: None for key in run_files.PUBLISHED_KEYS
+                        }, 'run_id': _REVIEW,
+                        **seen,
+                        **fields
+                    })
+            }
+
+        base = {
+            _RUNS: _runs(_entry(), _entry(_REVIEW)),
+            **_published(_RESULT, _RESEARCH)
+        }
+        for fields, words in (
+            ({}, ''),
+                # A run made before the launcher recorded them.
+            ({
+                'review_kind': None,
+                'reviewed_imports': None,
+                'review_sha256': None
+            }, ''),
+            ({
+                'review_kind': 'everything'
+            }, 'its review_kind is \'everything\', not one of content, '
+             'calibration'),
+            ({
+                'reviewed_unit': None
+            }, 'it has a review_kind and names no unit that it reviewed'),
+            ({
+                'reviewed_files': {
+                    _CLAIM_JSON: 'aa'
+                }
+            }, 'its reviewed_files are not an object of path -> sha256 or '
+             'null'),
+            ({
+                'reviewed_imports': {
+                    'lean/Setup.lean': None
+                }
+            }, 'its reviewed_imports are not an object of path -> sha256'),
+            ({
+                'review_sha256': 'aa'
+            }, 'its review_sha256 is not a sha256 digest'),
+        ):
+            with self.subTest(fields=fields):
+                self.git('reset', '-q', '--hard', self.base)
+                self.commit({**base, **published(**fields)})
+                problems = self._check().problems
+                if words:
+                    self.assertEqual(problems, [f'{run}: {words}'])
+                else:
+                    self.assertEqual(problems, [])
 
     def test_published_files_only_grow(self):
         prompt = f'{_RESULT}/runs/{_RESEARCH}/prompt.md'

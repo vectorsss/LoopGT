@@ -75,9 +75,11 @@ Procedure (the order matters):
 Challenges. If the unit under review is a challenge, `<domain>@<question>`
 (`docs/domain_packs.md`, "Challenges"), your task quotes the question, the
 misreadings that an earlier run listed, and the audit of the challenge's
-calibration, and the unit is its JSON file, its Lean file and its
-calibration's statements, `Challenges/<Question>/Calibration.lean`. The
-Setup is already sealed or frozen; do not review it again. Instead:
+calibration. The unit is its JSON file and its Lean file, and you review its
+calibration with it: the targets in
+`domains/<domain>/challenges/<question>/calibration.json` and their
+statements in `Challenges/<Question>/Calibration.lean`. The Setup is already
+sealed or frozen; do not review it again. Instead:
 
 1.  Read the question first, and write down, in your run directory, what a
     faithful statement must say: the quantity, over which instances, and,
@@ -131,7 +133,35 @@ Setup is already sealed or frozen; do not review it again. Instead:
     side, the value in the Lean file, the value in the source, the verdict)
     in place of the tables of degenerate instances, checkers and source
     records. Its required changes have the kind `statement` (the Lean file
-    or the JSON file) or `wording` (a citation or a docstring).
+    or the JSON file), `calibration` (the targets in `calibration.json` or
+    their statements in `Calibration.lean`, and nothing else) or `wording`
+    (a citation or a docstring).
+
+The calibration of a sealed challenge. If your task asks you to review the
+calibration of a challenge that is sealed already, the review is of the kind
+`calibration`: its statement is fixed, other units rest on it, and you do not
+review it again. Your task quotes the question, and may quote the
+misreadings and the audit. Read the question, the challenge's two files and
+the sources of the calibration, then do step 3 for the calibration alone:
+that each target says what its kind requires about the challenge's own
+definitions, and that each misreading is ruled out by a `distinguish` target
+or cannot be stated from them. Write the review to
+`domains/<domain>/challenges/<question>/calibration_review_agent.md`, in the
+form of step 7 above, with a table of the targets (the target, its kind,
+what it tests, the verdict) in place of the tables of degenerate instances,
+checkers and source records; leave `<question>_review_agent.md`, the review
+of the content, as it is. A required change here has the kind
+`calibration`, and names no other file: nothing else can change without
+unsealing the challenge. End with one of three verdicts:
+
+*   `VERDICT: APPROVE` if the calibration tests the definitions as their
+    kinds require and rules out every misreading;
+*   `VERDICT: REVISE` with required changes of the kind `calibration`;
+*   `VERDICT: REJECT` if the calibration shows that the statement misreads
+    the question: a misreading that its definitions cannot tell apart, a
+    target that holds only for the misreading, a known value that the
+    definitions miss. Say what you found. A person then decides whether the
+    challenge is unsealed and stated again.
 
 The hypothesis of a reduction (`docs/domain_packs.md`, "Reductions") is a
 conjecture challenge whose question no register has yet: your task names
@@ -158,11 +188,13 @@ Required changes:
             `nonempty` witness proves it.
 
     The kinds are `setup` (`Setup.lean`), `statement` (`Statements.lean`
-    or the targets in `domain.json`), `checker` (`checkers.py`), `fixture`
-    (a fixture), `wording` (a docstring, a comment, `setup_review.md` or a
-    source record) and `proof` (a proof the Setup broke). Pipelines
-    tabulate the required changes of every round by kind when a Setup does
-    not get sealed, so use exactly these words.
+    or the targets in `domain.json`; for a challenge, its JSON or Lean
+    file), `checker` (`checkers.py`), `fixture` (a fixture), `wording` (a
+    docstring, a comment, `setup_review.md` or a source record), `proof` (a
+    proof the Setup broke) and `calibration` (a challenge's
+    `calibration.json` or `Calibration.lean`). Pipelines tabulate the
+    required changes of every round by kind when a unit does not get
+    sealed, so use exactly these words.
 
 Classifying a finding, so that two reviews of the same files agree:
 
@@ -197,7 +229,10 @@ Rules:
 *   Do not modify any file of the unit. Your only output is the review file
     and notes in your run directory. A review that edits what it reviews
     cannot be used to seal it.
-*   Do not seal anything yourself and do not run `seal` or `unseal`.
+*   Do not seal or record anything yourself: never run `freeze lock`,
+    `seal`, `unseal`, `attest`, `revoke` or `migrate-seals`, which are the
+    owner's (`AGENTS.md`, rule 1). Your review is what `seal` or `attest`
+    rests on; the owner or a pipeline runs them.
 *   Judge faithfulness to the source, not whether the model is interesting.
 *   In a headless run, never end your turn while a subagent or a
     background command is still running; wait for it in the foreground.

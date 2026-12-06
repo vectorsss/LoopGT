@@ -8,7 +8,9 @@ and the audit checks it. An agent pull request may not change
 run:
 
 1.  It finds every solution on HEAD that is still a draft, has the status
-    ``candidate`` and solves a sealed or frozen challenge.
+    ``candidate`` and solves a sealed or frozen challenge that is
+    calibrated, not stale, as is the conjecture that a reduction assumes
+    (``seal.uncalibrated``).
 2.  It checks out HEAD again into a fresh work tree, which shares only the
     built Lean packages of the repository, and runs Lean there with an
     environment that holds no credentials (``sandbox_environment``). A
@@ -139,17 +141,29 @@ def _candidates(root: pathlib.Path, skipped: dict[str, str], log: pipeline.Log,
             record = _read_record(root, claim)
             if record.get('status') != 'candidate':
                 skipped[unit] = f'its status is {record.get("status")}'
-            elif seal.level(root, solution.challenge) == seal.DRAFT:
-                skipped[unit] = f'the challenge {solution.challenge} is a draft'
-            elif solution.assumed and seal.level(
-                    root, solution.assumed) == seal.DRAFT:
-                skipped[unit] = (f'the conjecture {solution.assumed} that it '
-                                 'assumes is a draft')
+                continue
+            reason = _uncalibrated(root, solution)
+            if reason:
+                skipped[unit] = reason
             else:
                 found.append(solution)
     for unit, reason in skipped.items():
         log(f'{unit}: skipped, {reason}')
     return found
+
+
+def _uncalibrated(root: pathlib.Path, solution: solutions.Solution) -> str:
+    """Says why a solution's challenge, or the conjecture that it assumes,
+    is not calibrated (``seal.uncalibrated``), or ''."""
+    reason = seal.uncalibrated(root, solution.challenge)
+    if reason:
+        return f'the challenge {solution.challenge} is not calibrated: {reason}'
+    reason = (seal.uncalibrated(root, solution.assumed)
+              if solution.assumed else None)
+    if reason:
+        return (f'the conjecture {solution.assumed} that it assumes is not '
+                f'calibrated: {reason}')
+    return ''
 
 
 def _record_path(root: pathlib.Path, claim: str) -> pathlib.Path:

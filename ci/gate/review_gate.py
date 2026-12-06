@@ -35,11 +35,44 @@ touched result:
     ``review.md``.
 4.  If the claim is sealed, the seal records this review: same file, same
     sha256, an approving verdict and a run that played the reviewing role.
-    The same holds for every unit, Setup or claim, that the pull request
-    seals. A seal without a review is derived (``seal.seal_derived``): its
-    claim is a solution whose files are what ``new-solution`` writes, of a
-    challenge that is sealed or frozen, and the seal names that challenge,
-    side and value.
+    Every seal that the pull request adds or changes in ``sealed.lock``
+    holds, whatever its unit (``seal``): its files are the unit's content as
+    it is, and its ``imports`` what that content rests on now
+    (``seal.imports``). Like every seal that ``seal`` makes, it records no
+    audit of a calibration and seals no challenge whose JSON file lists its
+    calibration (transitional: removed in PR C, with that layout). A seal
+    with a review names the unit's review file, with its sha256 and an
+    approving verdict, and a run of the reviewing role whose record the
+    tree publishes (``run_files``): a completed review of the unit's content
+    (``review_kind`` ``content``), a run of its own that no other run
+    started (``parent_run``), that saw the files and the imports that the
+    seal holds and left the review that the seal names (``review_sha256``),
+    as ``seal`` asks of it (``seal.content_review_problems``). A seal
+    without a review is derived (``seal.seal_derived``): its claim is a
+    solution whose files are what ``new-solution`` writes, of a challenge
+    that is sealed or frozen, the seal names that challenge, side and value,
+    and it relies on the effective calibrations (``attestations.effective``)
+    of its challenge and of the conjecture that it assumes, and on no other
+    record. The seal
+    of a solution that the pull request touches and does not change, while
+    the solution's status says that a check passed (``verified``,
+    ``approved`` or ``accepted``), still counts while each record it relies
+    on, or the effective record of the same unit and kind about the same
+    bytes, is effective (``attestations.effective_for``). Every record that
+    the pull request appends to ``sealed.lock`` is valid
+    (``attestations.problems``), read with the runs that the tree
+    publishes, never with a machine's ``runs/``, and is the one of its unit
+    and kind in force and valid; one of origin ``seal`` or ``attest`` is
+    about the content of its unit's seal, from its time on, and pins what
+    its material imports (``seal_checks``).
+5.  The migration of the seals (``loopgt.core.migration``), transitional:
+    removed in PR C. A seal that changes, and records no ``imports`` at the
+    base, is the one that ``migration.expected`` makes of it from the files
+    of the base and of the pull request, the pull request appends exactly
+    the records of origin ``migrate`` that it makes, and it changes nothing
+    but ``sealed.lock``, the JSON files of the challenges whose calibration
+    it moves, their ``calibration.json`` and the index. No other record of
+    origin ``migrate`` is appended.
 
 A pull request that touches solutions (``loopgt.core.solutions``) and no
 other result follows the rules of ``solution_rules`` in place of rules 1 to
@@ -89,7 +122,9 @@ same branch. Such a pull request also:
 
 That the review was written by a different run than the research is
 checked by the ledger (``python -m loopgt status``), from the
-fields ``research_run`` and ``review_run`` of ``result.json``.
+fields ``research_run`` and ``review_run`` of ``result.json``. In the pull
+request of a paper the ledger and ``freeze check`` also read the last commit
+of every stage (``stages``).
 
 Usage::
 
@@ -109,7 +144,6 @@ from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import paths
 from loopgt.core import seal
-from loopgt.core import solutions
 from loopgt.records import frontier
 from loopgt.records import ledger
 from loopgt.records import questions
@@ -119,6 +153,7 @@ from loopgt.records import sources
 from loopgt.records import unit_runs
 from ci.gate import challenge_drafts
 from ci.gate import maintainers
+from ci.gate import seal_checks
 from ci.gate import solution_rules
 from ci.gate import source_records
 from ci.gate import stages
@@ -145,9 +180,9 @@ _APPROVING_STATUSES = frozenset({'verified', 'approved', 'accepted'})
 _SUBSTANTIVE_STATUSES = frozenset({'approved', 'accepted'})
 _CLAIM_LEAN = re.compile(r'lean/.+/Claims/([A-Z][A-Za-z0-9]*)(?:/.+)?\.lean')
 _CLAIM_FOLDER = re.compile(r'lean/.+/Claims/[A-Z][A-Za-z0-9]*/.+')
-RUNS_NOTE = (
-    'The ledger (status) checks that result.json names the research run and '
-    'a different review run, and that a seal names the same review run.')
+RUNS_NOTE = seal_checks.RUNS_NOTE
+# Checks that a seal records an approving review that is present.
+check_seal = seal_checks.check_seal
 
 
 @dataclasses.dataclass(frozen=True)
@@ -336,90 +371,6 @@ def collect_changes(root: pathlib.Path, commits: Sequence[str],
                 Change(index, commit, path, result_id,
                        classify(root, commit, path, result_id)))
     return changes
-
-
-def _run_role(run_id: object) -> str | None:
-    """Reads the role from a run id ``<stamp>-<role>-<backend>-<hex>``."""
-    parts = str(run_id).split('-')
-    return parts[1] if len(parts) >= 4 else None
-
-
-def check_seal(root: pathlib.Path, unit_name: str, entry: dict) -> list[str]:
-    """Checks that a seal records an approving review that is present.
-
-    Args:
-        root: The pull request's tree.
-        unit_name: The sealed unit.
-        entry: Its entry in ``sealed.lock``.
-
-    Returns:
-        One message per problem.
-    """
-    try:
-        unit = seal.parse_unit(unit_name)
-    except seal.SealError as error:
-        return [f'sealed.lock: {error}']
-    if 'derived' in entry:
-        return _check_derived_seal(root, unit, entry)
-    review = entry.get('review') or {}
-    expected_file = seal.review_file(unit)
-    problems = []
-    if review.get('file') != expected_file:
-        problems.append(f'sealed.lock: {unit_name} names review file '
-                        f'"{review.get("file")}", expected "{expected_file}"')
-    path = root / expected_file
-    if not path.is_file():
-        problems.append(f'sealed.lock: {unit_name}: {expected_file} is '
-                        'missing')
-    elif freeze.digest(path) != review.get('sha256'):
-        problems.append(f'sealed.lock: {unit_name}: {expected_file} differs '
-                        'from the review recorded when the unit was sealed')
-    elif seal.verdict(path) != seal.APPROVE:
-        problems.append(f'sealed.lock: {unit_name}: {expected_file} does not '
-                        f'end with "VERDICT: {seal.APPROVE}"')
-    role = _run_role(review.get('run_id'))
-    if role != unit.reviewer_role:
-        problems.append(f'sealed.lock: {unit_name} was sealed on run '
-                        f'"{review.get("run_id")}", which played "{role}", not '
-                        f'"{unit.reviewer_role}"')
-    return problems
-
-
-def _check_derived_seal(root: pathlib.Path, unit: seal.Unit,
-                        entry: dict) -> list[str]:
-    """Checks a seal without a review (rule 4 of the module docstring)."""
-    if unit.kind != seal.CLAIM:
-        return [
-            f'sealed.lock: {unit.name} is sealed without a review, but only '
-            'a solution is'
-        ]
-    problems = [
-        f'sealed.lock: {unit.name}: {problem}'
-        for problem in solutions.check(root, unit.domain, unit.claim)
-    ]
-    if entry.get('review') is not None:
-        problems.append(f'sealed.lock: {unit.name} is derived and names a '
-                        'review')
-    try:
-        solution = solutions.load(root, unit.domain, unit.claim)
-    except solutions.SolutionError:
-        solution = None
-    if problems or solution is None:
-        return problems or [f'sealed.lock: {unit.name} is not a solution']
-    derived = entry.get('derived') or {}
-    value = None if solution.value is None else str(solution.value)
-    if (derived.get('challenge'), derived.get('side'),
-            derived.get('value')) != (solution.challenge, solution.side, value):
-        problems.append(f'sealed.lock: {unit.name} records another challenge, '
-                        'side or value than its claim')
-    if derived.get('assuming') != solution.assuming:
-        problems.append(f'sealed.lock: {unit.name} records another hypothesis '
-                        'than its claim')
-    for challenge in filter(None, (solution.challenge, solution.assumed)):
-        if seal.level(root, challenge) == seal.DRAFT:
-            problems.append(f'sealed.lock: {unit.name} is sealed on the '
-                            f'challenge {challenge}, which is a draft')
-    return problems
 
 
 def _check_result(root: pathlib.Path, result_id: str, changes: Sequence[Change],
@@ -697,31 +648,12 @@ def _check_strict_questions(changed: Sequence[str], report: Report) -> None:
             'record of runs and the published files of its runs')
 
 
-def _sealed_units(text: bytes | None) -> dict[str, dict]:
-    if text is None:
-        return {}
-    try:
-        units = json.loads(text)['units']
-    except (ValueError, KeyError, TypeError):
-        return {}
-    return units if isinstance(units, dict) else {}
-
-
-def _check_seals(root: pathlib.Path, base: str, touched: set[str],
-                 report: Report) -> None:
-    """Applies rule 4 of the module docstring."""
-    before = _sealed_units(git.show(root, base, freeze.SEAL_NAME))
-    try:
-        after = freeze.read_seals(root)
-    except ValueError as error:
-        report.problems.append(str(error))
-        return
-    names = {name for name in after if name not in before}
-    names.update(name for name in after if name.partition(':')[2] in touched)
-    for name in sorted(names):
-        report.problems.extend(check_seal(root, name, after[name]))
-    if names:
-        report.notes.append(RUNS_NOTE)
+def _check_seals(root: pathlib.Path, base: str, changed: Sequence[str],
+                 touched: set[str], report: Report) -> None:
+    """Applies rules 4 and 5 of the module docstring (``seal_checks``)."""
+    found = seal_checks.check(root, base, changed, touched)
+    report.problems.extend(found.problems)
+    report.notes.extend(found.notes)
 
 
 def _check_linear(root: pathlib.Path, commits: Sequence[str], report: Report,
@@ -808,7 +740,7 @@ def check(root: pathlib.Path,
             _check_strict_questions(changed, report)
             report.problems.extend(
                 challenge_drafts.check_strict(root, base, changed))
-        _check_seals(root, base, touched, report)
+        _check_seals(root, base, changed, touched, report)
         return report
     solved = sorted(result_id for result_id in touched
                     if solution_rules.solution_at(root, head, result_id))
@@ -829,7 +761,7 @@ def check(root: pathlib.Path,
                 [path for path in changed if path not in hypotheses],
                 claim_lean, report)
             _check_strict_names(root, base, changed, report)
-        _check_seals(root, base, touched, report)
+        _check_seals(root, base, changed, touched, report)
         return report
     if not _check_linear(root, commits, report, unnamed):
         return report
@@ -844,7 +776,7 @@ def check(root: pathlib.Path,
         _check_strict_names(root, base, changed, report)
         for result_id in sorted(touched):
             _check_final(root, result_id, report)
-    _check_seals(root, base, touched, report)
+    _check_seals(root, base, changed, touched, report)
     return report
 
 
@@ -854,14 +786,29 @@ def _ledger_problems(tree: pathlib.Path) -> list[str]:
     ``status`` reads the last commit of a pull request. In the pull request
     of a paper that would let a stage write what only a later stage earns,
     for example the status ``approved`` on a claim that is still a draft
-    (``stages``). So the ledger's rules for results are also applied to the
-    last commit of every stage, as ``status`` would apply them to the stage
-    delivered alone.
+    (``stages``), or keep a status that a later stage makes stale. So the
+    ledger's rules for results are also applied to the last commit of every
+    stage, as ``status`` would apply them to the stage delivered alone.
     """
     results, problems = ledger.load_all(tree)
     for result in results:
         problems.extend(ledger.validate(tree, result))
     return problems
+
+
+def _freeze_problems(tree: pathlib.Path) -> list[str]:
+    """Returns what ``freeze check`` says of a stage's tree.
+
+    The gate runs ``freeze check`` on the last commit of a pull request.
+    In the pull request of a paper a stage could change a protected file
+    that a later stage restores, so the check also reads the last commit of
+    every stage.
+    """
+    try:
+        found = freeze.check(tree)
+    except (OSError, ValueError) as error:
+        found = [f'{freeze.LOCK_NAME} cannot be read: {error}']
+    return [f'freeze check: {problem}' for problem in found]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -885,6 +832,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     segment.commit if segment.kind == stages.UNMARKED else '')
                 if segment.kind:
                     report.problems.extend(_ledger_problems(tree))
+                    report.problems.extend(_freeze_problems(tree))
             lines.append(f'{segment.heading}Result reviews of a pull request '
                          f'under {segment.rules}.')
             lines.extend(f'note: {note}' for note in report.notes)

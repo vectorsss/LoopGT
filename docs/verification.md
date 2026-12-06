@@ -20,23 +20,105 @@ review rubric, the curated examples and every reviewed specification.
     own memory while an agent runs, makes the files read-only, and voids the run
     if any of them changed (`docs/agents.md`). This works for every agent.
 *   In Claude Code, the optional hook `.claude/hooks/guard_frozen.py`
-    blocks writes up front; in a maintainer session (`AGENTS.md`,
-    rule 1) it lets the frozen files and `freeze lock` through, never the
-    sealed files or `unseal`. Nothing depends on it.
+    blocks writes up front, and the owner's commands on seals: `seal`,
+    `unseal`, `attest`, `revoke` and `migrate-seals`. In a maintainer
+    session (`AGENTS.md`, rule 1) it lets the frozen files and
+    `freeze lock` through, never what `sealed.lock` protects or those
+    commands. It copies the core's rule of what `sealed.lock` protects, and
+    its strict reading of the lock, and a test keeps the copy equal to
+    them. If `sealed.lock` is missing or does not parse as the core reads
+    it, the hook protects what the committed version protects; if that does
+    not parse either, it protects every path that either version names and
+    what the newest committed version that parses protects, more and never
+    less. Nothing depends on it.
 
 ## Sealed files
 
 `sealed.lock` is the machine-written counterpart of `frozen.lock`. A
 specification can be made immutable without a human, after an agent review
 and a set of non-LLM checks (`python -m loopgt seal`,
-`docs/review_modes.md`). Sealed files are protected exactly like frozen
-ones: `freeze check` verifies their hashes, every run treats them as
-read-only and is voided if they change, and `freeze check --ref` accepts
-new seals but no change to a seal that exists at the trusted revision.
+`docs/review_modes.md`). The file has two sections: `units`, one seal per
+unit, which records the digests of the unit's files, of the files of other
+units that it imports, and of its review; and `attestations`, records of
+evidence about one version of a unit's content, such as the calibration of
+a challenge, which are only appended (`loopgt/core/freeze.py`,
+`loopgt/core/attestations.py`). It is read strictly: a section it does not
+know, a seal without files and digests, a seal or a record whose fields do
+not have their form, a path that is not relative or climbs out of the
+repository, or JSON nested deeper than any lock, makes it unreadable, never
+empty.
 
-What differs is not the protection but the *review level*: `human` for
-frozen specifications, `agent` for sealed ones. The audit and the ledger
-report it, and the ledger caps the status of `agent`-level results.
+Three kinds of files are protected exactly like frozen ones:
+
+*   the files of every seal;
+*   the review file that each seal names, as it was when the unit was
+    sealed;
+*   the material and the review file of every record in force: one whose
+    unit is sealed or frozen with exactly the content it names, which no
+    `revoke` record withdraws, and whose material, the files its material
+    imports and its review file are as it recorded them. That is decided
+    from the recorded digests alone.
+
+Every run treats them as read-only and is voided if they change, and
+`freeze check --ref` accepts new seals and new records, but no change to a
+seal or a record that exists at the trusted revision, and no lower schema.
+`freeze check` verifies the digests of the files of every seal and of the
+review that each seal names, and those of the material and the review file
+of every record that the current seal of its unit rests on: not revoked,
+about exactly the content of that seal, and either recorded at its time or
+later, or the record that the seal adopted. A seal of the very content that
+a valid record in force is about writes no second record, so a calibration
+attested before its challenge was unsealed and sealed again on the same
+bytes is the one that the new seal rests on: the latest record of its unit
+and kind made before the seal whose review is its own. It names the record
+whose file changed. Any other record is history, which it does not read: a
+revoked one, one about other content, one that a later record replaced,
+and one that rests on the review of an earlier seal.
+
+A record whose content, material, imports or review file then change
+stops being in force by itself, and its files are free again. Outside the
+owner's own work the gate fails a change that does so without a `revoke`
+(`docs/ci.md`, "Protected files"). A judgment about a record reads the
+record of its review run as the repository publishes it in its unit's
+directory, `domains/<d>/runs/<run id>/run.json` or
+`results/<claim>/runs/<run id>/run.json`, never the runs of the machine
+(`loopgt/core/attestations.py`): the ledger, the index, the site, the
+levels and the gate decide alike on every machine.
+
+A revoke lasts. `seal` and `attest` refuse to record again the content,
+material and imports of a revoked record, and so does the gate outside the
+owner's own work: only the owner's `attest --again` records them again. A
+seal that relied on a revoked record, as a solution's relies on the
+calibration of its challenge, counts no more, even once a record of the
+same bytes counts again: it is stale until it is sealed again, after
+`unseal`.
+
+The review run that a seal or a record rests on is a run of its own: one
+that another run started inside it, whose record names a `parent_run`,
+backs nothing, so that an agent cannot review what it wrote. `seal`,
+`attest`, the check of a record and the gate refuse it alike.
+
+Two choices of `seal` differ from what one might expect, on purpose:
+
+*   A unit's content may import a unit that is still a draft. `seal`
+    records the draft's bytes like any others, and the seal is stale from
+    the start, so its results count as drafts until that unit is sealed or
+    frozen. The material of a record may not: a record is in force or not,
+    never stale, and nothing protects a draft's files, so their next edit
+    would withdraw the record with no `revoke`. `seal`, `attest` and the
+    launcher refuse such a calibration.
+*   With the build skipped (`--skip-build`), `seal` compares the content
+    and what it imports with what the review run saw, and not a
+    challenge's material: it records no calibration then, and the
+    challenge stays uncalibrated until `attest` records one, after a review
+    of its material, unless an attested calibration of the same content
+    already counts, which the seal keeps.
+
+What differs from frozen files is not the protection but the *review
+level*: `human` for frozen specifications, `agent` for sealed ones. The
+audit and the ledger report it, and the ledger caps the status of
+`agent`-level results. A seal whose imports changed is *stale*
+(`docs/review_modes.md`, "Stale seals"): its results count as drafts.
 
 ## Lean audit (L1, L3)
 
@@ -144,12 +226,12 @@ report it, and the ledger caps the status of `agent`-level results.
     name.
 *   It audits each challenge's calibration (`docs/domain_packs.md`,
     "Calibration of a challenge") like the Setup's targets, under the unit
-    `<domain>@<question>`: each theorem in the challenge's
-    `Calibration/Proof.lean`, which it builds, against its statement in the
-    sealed `Calibration.lean`. `seal` requires them `proved` from the
-    standard axioms alone before it seals a challenge, and records them;
-    `seal-solutions` audits them again before it seals a solution of that
-    challenge.
+    `<domain>@<question>`: each target that `<question>/calibration.json`
+    lists, its theorem in the challenge's `Calibration/`, which it builds,
+    against its statement in `Calibration.lean`. `seal` and `attest`
+    require them `proved` from the standard axioms alone before they record
+    the calibration; `seal-solutions` audits them again before it seals a
+    solution of that challenge.
 
 Statuses: `proved`, `sorry`, `forbidden_axioms`, `statement_mismatch`,
 `vacuous`, `build_failed`.
@@ -180,8 +262,11 @@ which is the theorem that the result's claim names wherever the record
 names one, a certificate for L4, a Reviewer `APPROVE` and a sealed or
 frozen claim before `verified` (or, for a solution of a challenge, a seal
 without a review at L1, `seal.seal_derived`), the grade `SUBSTANTIVE`
-before `approved`, and a human sign-off before `accepted`. `status --write` regenerates the index of the models and
-the results, `results/README.md`, from the domain packs and the records
+before `approved`, a human sign-off before `accepted`, and for each of
+these a specification that is not stale. `status` also lists the stale
+results with the reason. `status --write` regenerates the index of the
+models and the results, `results/README.md`, from the domain packs and the
+records
 (`docs/ci.md`, "Results index"). It runs no Lean: the index counts the
 calibration targets that `calibration.md` records as proved, and the audit
 is what certifies them.
@@ -199,8 +284,20 @@ is what certifies them.
     environment: the check reads the built modules but does not replay
     their declarations in the kernel, so a module built with the kernel's
     check switched off, or code that runs during the build, could forge
-    them. In pull requests the Lean lint keeps such commands out
-    (`docs/ci.md`). Comparator closes this gap (below).
+    them. The Lean lint keeps such commands out of every Lean file that
+    agents write, under the strict rules, in every stage that a pipeline
+    committed, in every pull request that a pipeline delivers alone on a
+    `seal/` branch and in every calibration, and it asks that each of those
+    files is a module, in which Lean runs no definition of the file that is
+    not marked `meta`; and out of every pull request, whatever reads a file
+    while it elaborates, such as `include_str`, or imports a module in a
+    form the seals do not read, which would make a statement rest on bytes
+    that no seal pins (`docs/ci.md`, "Lean lint"). The seals read a file's
+    imports from its bytes as Lean reads them, a carriage return that
+    stands alone included: it stays in a line comment, which runs to the
+    next line break.
+    The owner reviews the Lean files of the owner's own work. Comparator
+    closes this gap (below).
 
 ## CI
 

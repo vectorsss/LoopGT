@@ -227,6 +227,17 @@ STATEMENT_LEVELS = {
 }
 NOT_VERIFIED = 'Not verified yet'
 SEALED_ON = 'Sealed {date}'
+# A unit whose seal rests on files that changed after it (``seal.stale``).
+# It keeps its level, which is no new one; the label says why it counts as
+# a draft.
+STALE = 'Stale'
+STALE_NOTE = ('What it rests on is no longer what its seal recorded, so it '
+              'counts as a draft: {reasons}.')
+
+
+def stale(reasons: Sequence[str]) -> str:
+    """Returns why a unit or a result is stale, in a sentence."""
+    return STALE_NOTE.format(reasons='; '.join(reasons))
 
 
 def grade(value: str | None) -> str:
@@ -464,11 +475,14 @@ CARD_CHALLENGE_BOUND = ('`{name} c`, with `c : {value_type}`: {side} through '
                         '`{predicate}`. It beats {baseline}')
 CARD_CHALLENGE_CONJECTURE = '`{name}`, or its negation.'
 CHALLENGE_CALIBRATED = 'calibrated: {count} theorem(s) that Lean proves'
+CHALLENGE_RECORDED = ', recorded {day}'
 CHALLENGE_UNCALIBRATED = 'not calibrated, so no solution of it is sealed'
+CHALLENGE_STALE = 'stale: {reasons}'
 CARD_CHALLENGE_CALIBRATED = (
     'Its calibration: {count} theorem(s) about its definitions, which Lean '
-    'proved before its seal ({file}), among them one per likely misreading '
-    'of the question.')
+    'proved ({file}), among them one per likely misreading of the question. '
+    'It is recorded beside the seal, for this version of the challenge.')
+CARD_STALE = 'Stale'
 CARD_CHALLENGE_UNCALIBRATED = (
     'It is not calibrated ({reason}), so no solution of it is sealed.')
 CARD_CHALLENGE_MALFORMED = ('Its JSON file does not have its form yet, so '

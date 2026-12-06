@@ -207,11 +207,25 @@ def load(root: pathlib.Path) -> Corpus:
         raise CorpusError(str(error)) from error
 
 
+def _seals(root: pathlib.Path, repository: gitlog.Repository,
+           head: gitlog.Commit) -> dict[str, history.Seal]:
+    """The seals of the units that ``sealed.lock`` holds now.
+
+    Raises:
+        CorpusError: If ``sealed.lock`` cannot be read.
+    """
+    try:
+        present = freeze.read_seals(root)
+    except ValueError as error:
+        raise CorpusError(str(error)) from error
+    return history.seals(repository, head, present)
+
+
 def _load(root: pathlib.Path, repository: gitlog.Repository) -> Corpus:
     head = repository.head()
     names = domains.list_names(root)
     manifests = {name: domains.load(root, name) for name in names}
-    seals = history.seals(repository, head, freeze.read_seals(root))
+    seals = _seals(root, repository, head)
     ages = history.ages(repository)
     all_models = []
     events = []

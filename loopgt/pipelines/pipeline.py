@@ -23,6 +23,24 @@ pushed branch or a pull request (``delivery``).
 This module holds what they share: the context of a run, starting
 roles, the checks before and between rounds, and handing agent work
 over for delivery.
+
+A pipeline commits the runs that it made itself (``keep_own_runs``): no
+agent writes a record of runs (``AGENTS.md``), so an entry or a published
+run that neither HEAD nor the pipeline put there was written by hand or by
+an agent, and the pipeline leaves it out and says so.
+
+Sessions
+========
+
+What a pipeline started itself it knows from its session (``Session``),
+never from ``runs/`` or HEAD, which an agent can write as well: the record
+of each run that it started, as the record was when the run ended. One run
+of a command is one session, and so are all the attempts of a command that
+``--wait-on-limit`` runs in one process (``limit_wait``). So a pipeline that
+resumes seals only on a review run of its session (``setup.own_approval``),
+and commits the runs of every attempt with its record of runs. The pipelines
+that seal start their agents with ``run_in_place``: an agent run that moves
+HEAD or the branch stops the session for good, and no later attempt runs.
 """
 
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -35,6 +53,7 @@ import shutil
 import sys
 import tempfile
 
+from loopgt.core import attestations
 from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import lean_audit
@@ -44,6 +63,8 @@ from loopgt.launcher import run_record
 from loopgt.launcher import runner
 from loopgt.pipelines import delivery
 from loopgt.records import questions
+from loopgt.records import run_files
+from loopgt.records import unit_runs
 
 PROVER_ROLE = 'prover'
 DEFAULT_PERMISSION = backends.AUTO
@@ -56,6 +77,11 @@ UNATTENDED = ('Nobody is watching this run, so do not ask questions: decide, '
 
 Log = Callable[[str], None]
 
+# What the record of a review run says of what it reviewed, which a pipeline
+# compares with the record that its session kept (``Session``).
+REVIEWED = ('role', 'status', 'parent_run', 'reviewed_unit', 'review_kind',
+            'reviewed_files', 'reviewed_imports', 'review_sha256')
+
 
 class PipelineError(RuntimeError):
     """The pipeline stopped because a run failed or a check refused."""
@@ -64,6 +90,34 @@ class PipelineError(RuntimeError):
 def log_to_stderr(message: str) -> None:
     """Default log: one line per event on standard error."""
     print(f'=== {message}', file=sys.stderr, flush=True)
+
+
+@dataclasses.dataclass
+class Session:
+    """What the attempts of one command share in its process (module
+    docstring, "Sessions").
+
+    Attributes:
+        records: The record of each agent run that a pipeline that runs in
+            the session started itself (``run_role``), by its id, in the
+            order they started, as the record was when the run ended. Of
+            the pipelines of ``auto-paper``, ``auto-setup`` and
+            ``auto-challenge`` run in its session.
+        moved: Why the command stopped for good, because an agent run moved
+            HEAD or the branch (``run_in_place``); '' while none did.
+    """
+    records: dict[str, dict] = dataclasses.field(default_factory=dict)
+    moved: str = ''
+
+    @property
+    def run_ids(self) -> list[str]:
+        """The runs that the command's pipelines started, in order."""
+        return list(self.records)
+
+    def add(self, record: run_record.RunRecord) -> None:
+        """Keeps a run that a pipeline started, as its record says now."""
+        self.records[record.run_id] = json.loads(
+            json.dumps(dataclasses.asdict(record)))
 
 
 @dataclasses.dataclass(frozen=True)
@@ -80,8 +134,11 @@ class Context:
         allow_unlocked: Start runs even if ``freeze.check`` reports
             problems.
         log: Receives one line per event.
-        run_ids: The runs started so far, in order. Appended to.
+        run_ids: The runs that this invocation started so far, in order.
+            Appended to.
         bot: Every role acts on GitHub as the bot (``run_record.RunOptions``).
+        session: The command's session, which holds the runs of every
+            attempt of the command (module docstring, "Sessions").
     """
     root: pathlib.Path
     table: Mapping[str, backends.Backend]
@@ -92,6 +149,7 @@ class Context:
     log: Log
     run_ids: list[str]
     bot: bool = False
+    session: Session = dataclasses.field(default_factory=Session)
 
 
 def make_context(root: pathlib.Path,
@@ -101,7 +159,8 @@ def make_context(root: pathlib.Path,
                  executor: runner.Executor = runner.run_subprocess,
                  log: Log = log_to_stderr,
                  bot: bool = False,
-                 roles: Sequence[str] = ()) -> Context:
+                 roles: Sequence[str] = (),
+                 session: Session | None = None) -> Context:
     """Creates the context of one pipeline invocation.
 
     Args:
@@ -115,6 +174,8 @@ def make_context(root: pathlib.Path,
         roles: The roles the pipeline starts itself. Each must resolve to a
             permission level that a headless run can work at. Runs that an
             agent starts inherit its level (``runner``, "Nested runs").
+        session: The command's session; a new one if None, for a command
+            that runs once.
 
     Returns:
         The context.
@@ -138,7 +199,8 @@ def make_context(root: pathlib.Path,
                       allow_unlocked=allow_unlocked,
                       log=log,
                       run_ids=[],
-                      bot=bot)
+                      bot=bot,
+                      session=Session() if session is None else session)
     for role in roles:
         level = permission_for(context,
                                backends.settings_from_environ(environ, role))
@@ -190,6 +252,96 @@ def keep_run(tree: pathlib.Path, root: pathlib.Path, run_id: str) -> None:
         shutil.copytree(source, target)
 
 
+def drop_seal(root: pathlib.Path, unit_name: str) -> bool:
+    """Drops a unit's seal, and the records about the unit, from
+    ``sealed.lock``.
+
+    Only for a work tree in which a run works without the unit's files, such
+    as a throwaway one: the runner then finds the protected files as they
+    are (``freeze.check``), and the unit's files, its review file and its
+    material are not protected there. A ``sealed.lock`` that cannot be read
+    is left as it is, and the runner refuses to start on it.
+
+    Args:
+        root: The work tree.
+        unit_name: The unit.
+
+    Returns:
+        Whether the file changed.
+    """
+    try:
+        found = freeze.read_lock(root)
+    except ValueError:
+        return False
+    records = {
+        key: record
+        for key, record in found.attestations.items()
+        if record.get('unit') != unit_name
+    }
+    if unit_name not in found.units and len(records) == len(found.attestations):
+        return False
+    freeze.write_lock(
+        root,
+        freeze.Lock(found.schema, {
+            name: entry
+            for name, entry in found.units.items()
+            if name != unit_name
+        }, records))
+    return True
+
+
+def keep_own_runs(root: pathlib.Path, repository: delivery.Repository,
+                  unit_dir: str, run_ids: Sequence[str], log: Log) -> None:
+    """Leaves in a unit's record of runs, before a pipeline commits it, only
+    what HEAD has and the runs of the command with the runs they started
+    (``unit_runs.with_descendants``), and their published files (module
+    docstring).
+
+    Every other entry is taken out of ``runs.json``, and every other
+    published run that HEAD does not hold is removed; its run stays in
+    ``runs/``, from which ``record-runs`` records a run that a person made.
+
+    Args:
+        root: Repository root.
+        repository: The work tree, whose HEAD tells what is committed.
+        unit_dir: The unit's directory, ``domains/<d>`` or
+            ``results/<id>``.
+        run_ids: The runs that the command started, in every attempt
+            (``Session.run_ids``).
+        log: Receives what was left out.
+    """
+    keep = set(unit_runs.with_descendants(root, run_ids))
+    try:
+        keep |= unit_runs.ids(
+            unit_runs.parse(
+                repository.git('show',
+                               f'HEAD:{unit_dir}/{unit_runs.FILE_NAME}')))
+    except (delivery.DeliveryError, unit_runs.RunsError):
+        pass
+    left = []
+    file = unit_runs.path(root, unit_dir)
+    try:
+        entries = unit_runs.load(file)
+    except unit_runs.RunsError:
+        entries = []
+    kept = [entry for entry in entries if entry.get('run_id') in keep]
+    if len(kept) != len(entries):
+        left += [
+            str(entry.get('run_id')) for entry in entries if entry not in kept
+        ]
+        file.write_text(unit_runs.dump(kept), encoding='utf-8')
+    for run_id in run_files.published(root, unit_dir):
+        folder = f'{run_files.directory(unit_dir)}/{run_id}'
+        if run_id not in keep and not repository.git('ls-files', '--', folder):
+            shutil.rmtree(root / folder)
+            left.append(run_id)
+    if left:
+        log(f'{unit_dir}: left out of the record of runs, as neither HEAD nor '
+            f'this command recorded them: {", ".join(sorted(set(left)))}. '
+            'Record a run that a person made with `python -m loopgt '
+            'record-runs <unit> <run>`')
+
+
 def read_json(path: pathlib.Path) -> dict:
     """Returns a JSON object from a file, or {} if it is missing or not one."""
     try:
@@ -203,7 +355,8 @@ def _resolve(
     context: Context,
     role: str,
     task: str = '',
-    review_unit: str | None = None
+    review_unit: str | None = None,
+    review_kind: str = attestations.CONTENT_REVIEW
 ) -> tuple[backends.Backend, backends.Settings, run_record.RunOptions]:
     """Returns how the pipeline runs a role: backend, settings, options."""
     settings = backends.settings_from_environ(context.environ, role)
@@ -213,6 +366,7 @@ def _resolve(
                                   permission=permission_for(context, settings),
                                   allow_unlocked=context.allow_unlocked,
                                   review_unit=review_unit,
+                                  review_kind=review_kind,
                                   bot=context.bot))
 
 
@@ -242,10 +396,12 @@ def check_start(context: Context, *roles: str) -> None:
         runner.check_bot_token(context.root, context.environ)
 
 
-def run_role(context: Context,
-             role: str,
-             task: str,
-             review_unit: str | None = None) -> run_record.RunRecord:
+def run_role(
+        context: Context,
+        role: str,
+        task: str,
+        review_unit: str | None = None,
+        review_kind: str = attestations.CONTENT_REVIEW) -> run_record.RunRecord:
     """Runs one role headless and returns its record, whatever the outcome.
 
     Args:
@@ -253,11 +409,15 @@ def run_role(context: Context,
         role: The role to play.
         task: The task text.
         review_unit: For a review run, the unit under review.
+        review_kind: For a review run, what it reviews: ``content``, the
+            unit, or ``calibration``, a challenge's calibration alone
+            (``run_record.RunOptions``).
 
     Returns:
         The final run record.
     """
-    backend, settings, options = _resolve(context, role, task, review_unit)
+    backend, settings, options = _resolve(context, role, task, review_unit,
+                                          review_kind)
     record = runner.run(context.root,
                         role,
                         backend,
@@ -271,8 +431,82 @@ def run_role(context: Context,
                             (f', as {started.identity}'
                              if started.identity else '') + ')'))
     context.run_ids.append(record.run_id)
+    context.session.add(record)
     context.log(f'{role}: run {record.run_id} {record.status}')
     return record
+
+
+def position(repository: delivery.Repository) -> tuple[str, str] | None:
+    """Returns the branch of HEAD, '' if it is detached, and its commit;
+    None if git tells neither, as in a work tree that is no repository."""
+    try:
+        return repository.branch(), repository.git('rev-parse', 'HEAD')
+    except delivery.DeliveryError:
+        return None
+
+
+def run_in_place(
+        context: Context,
+        repository: delivery.Repository,
+        role: str,
+        task: str,
+        review_unit: str | None = None,
+        review_kind: str = attestations.CONTENT_REVIEW) -> run_record.RunRecord:
+    """Runs one role (``run_role``) that may not commit or switch branches.
+
+    The pipelines that seal start their agents so (module docstring,
+    "Sessions"): an agent that commits could put in HEAD what such a
+    pipeline takes from it, as an entry of a record of runs. As
+    ``claim_review`` does for its refuter, it compares HEAD and its branch
+    before and after the run.
+
+    Args:
+        context: The pipeline context.
+        repository: The work tree whose HEAD and branch must stay, also for
+            a run in another work tree, which shares its branches.
+        role: The role to play.
+        task: The task text.
+        review_unit: For a review run, the unit under review.
+        review_kind: For a review run, what it reviews (``run_role``).
+
+    Returns:
+        The final run record.
+
+    Raises:
+        PipelineError: If HEAD or the branch moved (``stay_in_place``).
+    """
+    start = position(repository)
+    record = run_role(context, role, task, review_unit, review_kind)
+    stay_in_place(context, repository, start, record)
+    return record
+
+
+def stay_in_place(context: Context, repository: delivery.Repository,
+                  start: tuple[str, str] | None,
+                  record: run_record.RunRecord) -> None:
+    """Refuses a run after which HEAD or the branch is not where it was
+    (``run_in_place``).
+
+    Args:
+        context: The pipeline context.
+        repository: The work tree.
+        start: Where HEAD was when the run started (``position``).
+        record: The run's record.
+
+    Raises:
+        PipelineError: If HEAD or the branch moved. The session stops for
+            good (``Session.moved``): no later attempt of the command runs.
+    """
+    if position(repository) == start:
+        return
+    where = (f'{start[0] or "the detached HEAD"} at {start[1][:12]}'
+             if start else 'where it was')
+    context.session.moved = (
+        f'HEAD moved while the {record.role} run {record.run_id} ran, and no '
+        'agent of this pipeline may commit or switch branches, so it stopped. '
+        f'See what the run did, go back to {where}, and run the command again '
+        'there')
+    raise PipelineError(context.session.moved)
 
 
 def run_role_on_branch(context: Context, repository: delivery.Repository,

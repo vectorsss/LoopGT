@@ -18,6 +18,15 @@ A question's review level is that of its challenge, the question stated in
 Lean (``challenges``), and ``draft`` while it has none. A challenge's history
 of bounds lists its baselines, then each solution of it that is verified
 (``solutions``), with the day of its seal.
+
+A challenge's calibration is what its effective record of evidence says
+(``attestations.effective``): the theorems that the audit proved, and the
+day it was recorded, at its seal or after it. A challenge in the legacy
+layout, whose JSON file lists its calibration and whose seal records the
+audit, shows that list until the migration of the seals moves it; that rule
+is transitional: removed in PR C, with the legacy layout. A unit whose seal
+rests on files that changed is stale (``seal.stale``): it keeps
+its level, and the site says why it is stale beside it.
 """
 
 from collections.abc import Callable
@@ -26,6 +35,7 @@ import json
 import pathlib
 import re
 
+from loopgt.core import attestations
 from loopgt.core import challenges
 from loopgt.core import domains
 from loopgt.core import freeze
@@ -142,10 +152,16 @@ class Challenge:
         sides: For a bound, each side's predicate, value type and baseline.
         definitions: The full names of what a solution proves.
         history: Its baselines, then its verified solutions, oldest first.
-        calibration: The theorems of its calibration that its seal records
-            as proved (``seal.uncalibrated``); empty if it is not
-            calibrated.
+        calibration: The theorems of its calibration that the audit proved,
+            in the order of its targets, as its effective record says, or
+            for the legacy layout its seal (module docstring); empty if it
+            is not calibrated (``seal.uncalibrated``).
         uncalibrated: Why it is not calibrated, or '' if it is.
+        calibrated_on: The day its calibration was recorded,
+            ``YYYY-MM-DD``; '' if it is not calibrated or the day is not
+            known.
+        stale: Why its seal is stale, each reason once (``ledger.stale``);
+            empty if it is not.
     """
     unit: str
     level: str
@@ -157,6 +173,8 @@ class Challenge:
     history: tuple[Bound, ...] = ()
     calibration: tuple[str, ...] = ()
     uncalibrated: str = ''
+    calibrated_on: str = ''
+    stale: tuple[str, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -216,6 +234,8 @@ class Model:
             run.
         papers: The records of the papers that ``auto-paper`` built on it
             (``paper_runs``) that have their form, the newest first.
+        stale: Why the seal of its Setup is stale, each reason once
+            (``ledger.stale``); empty if it is not.
     """
     name: str
     title: str
@@ -230,6 +250,7 @@ class Model:
     retired: tuple[Question, ...] = ()
     published: tuple[tuple[str, tuple[str, ...]], ...] = ()
     papers: tuple[dict, ...] = ()
+    stale: tuple[str, ...] = ()
 
     @property
     def calibration(self) -> tuple[Target, ...]:
@@ -408,6 +429,30 @@ def _no_author(file: str) -> str:
     return ''
 
 
+def _calibration(root: pathlib.Path,
+                 parsed: challenges.Challenge) -> tuple[tuple[str, ...], str]:
+    """Returns what a calibrated challenge's calibration says (module
+    docstring): the theorems that the audit proved, in the order of its
+    targets, and the day it was recorded, or ''."""
+    unit = parsed.unit
+    targets = [target.theorem for target in parsed.calibration or ()]
+    try:
+        lock = freeze.read_lock(root)
+    except ValueError:
+        return (), ''
+    if challenges.legacy_calibration(root, parsed.domain, parsed.question):
+        # The legacy layout, transitional: removed in PR C.
+        entry = lock.units.get(unit) or {}
+        return tuple(targets), str(entry.get('sealed_at', ''))[:10]
+    counted = attestations.effective(root, lock, unit, attestations.CALIBRATION,
+                                     attestations.published_reader(root, unit))
+    if counted is None:
+        return (), ''
+    proved = counted[1]['audit']['proved']
+    return (tuple(name for name in targets if name in proved),
+            counted[1]['recorded_at'][:10])
+
+
 def _challenge(root: pathlib.Path,
                domain: domains.Domain,
                question: str,
@@ -419,16 +464,17 @@ def _challenge(root: pathlib.Path,
                       level=seal.level(root, unit),
                       lean_file=challenges.lean_file(domain, question),
                       namespace=challenges.namespace(domain.name, question),
-                      uncalibrated=reason or '')
+                      uncalibrated=reason or '',
+                      stale=tuple(ledger.stale(root, unit)))
     try:
         parsed = challenges.load(root, domain.name, question)
     except challenges.ChallengeError:
         return found
     if reason is None:
-        found = dataclasses.replace(
-            found,
-            calibration=tuple(
-                target.theorem for target in parsed.calibration or ()))
+        theorems, day = _calibration(root, parsed)
+        found = dataclasses.replace(found,
+                                    calibration=theorems,
+                                    calibrated_on=day)
     baselines = [
         Bound(side=side, citation=side_found.baseline)
         for side, side_found in parsed.sides.items()
@@ -535,6 +581,7 @@ def load(root: pathlib.Path,
     return Model(name=name,
                  title=domain.title,
                  level=seal.level(root, name),
+                 stale=tuple(ledger.stale(root, name)),
                  lean_dir=domain.lean_dir,
                  targets=tuple(targets),
                  kinds=parse_findings(_read(root, name, ledger.FINDINGS_NAME)),

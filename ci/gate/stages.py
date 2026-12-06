@@ -48,7 +48,8 @@ Which rules a stage gets:
     challenge that registers its question adds that question to the list
     and to the register, and nothing else. A stage of seals names claims
     that ``seal-claim`` sealed or solutions that ``seal-solutions`` sealed,
-    not both.
+    not both. What such a stage appends to ``sealed.lock``, and which files
+    it may protect, are rules of their own (``lock_rules``).
 *   ``manual`` holds the owner's own work, merged like any stage. It gets
     the owner's rules and has no shape; the report lists it.
 
@@ -83,6 +84,7 @@ from loopgt.core import freeze
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.core import solutions
+from ci.gate import locks
 from ci.gate import maintainers
 from ci import git
 
@@ -393,11 +395,14 @@ def _sharers(root: pathlib.Path, segment: Segment,
     return sorted(found)
 
 
-def _sealed(root: pathlib.Path, revision: str) -> dict[str, object]:
-    """Returns the entries of ``sealed.lock`` at a revision, by unit."""
-    lock = _json(root, revision, freeze.SEAL_NAME)
-    units = lock.get('units') if isinstance(lock, dict) else None
-    return units if isinstance(units, dict) else {}
+def _sealed(root: pathlib.Path, revision: str) -> dict[str, dict]:
+    """Returns the entries of ``sealed.lock`` at a revision, by unit, read
+    as the core reads them (``locks.lock_at``).
+
+    Raises:
+        locks.LockError: If the lock does not read there.
+    """
+    return locks.lock_at(root, revision).units
 
 
 def _register(root: pathlib.Path, revision: str,
@@ -578,6 +583,7 @@ def _challenge_paths(root: pathlib.Path, segment: Segment, unit: seal.Unit,
     lean_dir, why = _lean_dir(root, segment, unit.domain)
     files = {
         challenges.json_file(unit.domain, unit.question),
+        challenges.calibration_json(unit.domain, unit.question),
         seal.review_file(unit),
         f'{pack}{RUNS_NAME}',
         freeze.SEAL_NAME,
@@ -618,8 +624,11 @@ def _seal_paths(units: tuple[str, ...]) -> Callable[[str], bool]:
 
 def _seal_problems(root: pathlib.Path, segment: Segment) -> list[str]:
     """Checks which seals a pipeline's stage adds, and that it changes none."""
-    before = _sealed(root, segment.base)
-    after = _sealed(root, segment.head)
+    try:
+        before = _sealed(root, segment.base)
+        after = _sealed(root, segment.head)
+    except locks.LockError as error:
+        return [f'{segment.label}: {error}']
     problems = [
         f'{segment.label} changes or removes the seal of {name}: a stage '
         'only adds seals'
@@ -679,7 +688,8 @@ def shape_problems(root: pathlib.Path, segment: Segment) -> list[str]:
         of the units it names, one per other unit that has the Lean files of
         the unit it names, and for a challenge that registers its question
         one per file in which it does more; nothing for a stage of another
-        kind.
+        kind. What the stage appends to ``sealed.lock`` and what it protects
+        are ``lock_rules``'s.
     """
     if segment.kind not in PIPELINE_KINDS:
         return []
@@ -778,23 +788,10 @@ def _merge_segment(root: pathlib.Path, commit: str, parents: list[str],
                    stage.units, commit)
 
 
-def plan(root: pathlib.Path, base: str, head: str,
-         rules: maintainers.Rules) -> Plan:
-    """Says how a pull request is checked (module docstring).
-
-    Args:
-        root: Any directory inside the repository.
-        base: The commit the pull request started from (the merge base).
-        head: The pull request's head commit.
-        rules: The rules that the pull request gets as a whole.
-
-    Returns:
-        The plan. A pull request that is not staged has one segment, from
-        ``base`` to ``head``, with ``rules``.
-
-    Raises:
-        git.GitError: If a git command fails.
-    """
+def _read(root: pathlib.Path, base: str, head: str,
+          rules: maintainers.Rules) -> Plan:
+    """Cuts a pull request into its segments (``plan``), without the shapes
+    of its stages."""
     if not is_staged(rules):
         return Plan(False, (Segment(base, head, rules),))
     segments: list[Segment] = []
@@ -821,15 +818,40 @@ def plan(root: pathlib.Path, base: str, head: str,
             segments.append(
                 Segment(previous, commit, _rules(rules, UNMARKED), UNMARKED))
         previous = commit
-    for segment in segments:
-        problems.extend(shape_problems(root, segment))
     return Plan(True, tuple(segments), tuple(problems))
+
+
+def plan(root: pathlib.Path, base: str, head: str,
+         rules: maintainers.Rules) -> Plan:
+    """Says how a pull request is checked (module docstring).
+
+    Args:
+        root: Any directory inside the repository.
+        base: The commit the pull request started from (the merge base).
+        head: The pull request's head commit.
+        rules: The rules that the pull request gets as a whole.
+
+    Returns:
+        The plan. A pull request that is not staged has one segment, from
+        ``base`` to ``head``, with ``rules``.
+
+    Raises:
+        git.GitError: If a git command fails.
+    """
+    found = _read(root, base, head, rules)
+    shapes = [
+        problem for segment in found.segments
+        for problem in shape_problems(root, segment)
+    ]
+    return dataclasses.replace(found, problems=(*found.problems, *shapes))
 
 
 def split(root: pathlib.Path, base: str, head: str,
           rules: maintainers.Rules) -> tuple[Segment, ...]:
-    """Returns the segments of a pull request (``plan``)."""
-    return plan(root, base, head, rules).segments
+    """Returns the segments of a pull request (``plan``), without reading
+    the shapes of its stages, which only the check of protected files
+    reports."""
+    return _read(root, base, head, rules).segments
 
 
 def _who(root: pathlib.Path, commit: str) -> str:

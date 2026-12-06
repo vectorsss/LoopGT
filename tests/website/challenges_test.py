@@ -1,20 +1,25 @@
 """Tests of the site: a question's challenge, in its card and the index."""
 
 import json
+import pathlib
 import re
 import unittest
 
+from loopgt.core import challenges
+from loopgt.core import freeze
+from loopgt.core import seal
 from loopgt.website import build
 from loopgt.website import wording
 from tests import fake_repo
 from tests import website_fixture as fixture
 
-_CHALLENGE_JSON = 'domains/toy/challenges/toy_tree_games.json'
+_UNIT = 'toy@toy_tree_games'
 _CHALLENGE_LEAN = 'lean/LoopGT/Domains/Toy/Challenges/ToyTreeGames.lean'
-_CHALLENGE_CALIBRATION = (
-    'lean/LoopGT/Domains/Toy/Challenges/ToyTreeGames/Calibration.lean')
+_SETUP_LEAN = 'lean/LoopGT/Domains/Toy/Setup.lean'
 _THEOREMS = tuple(target['theorem']
                   for target in fake_repo.calibration_record('toy_tree_games'))
+_SEALED_AT = '2026-11-30T10:00:00+00:00'
+_ATTESTED_AT = '2026-12-01T09:00:00+00:00'
 
 
 def _text(page: str) -> str:
@@ -22,45 +27,90 @@ def _text(page: str) -> str:
     return ' '.join(re.sub(r'<[^>]*>', ' ', page).split())
 
 
+def review_run(root: pathlib.Path,
+               unit_name: str,
+               review_kind: str = 'content') -> str:
+    """Writes an approving review of a unit and the record of the run that
+    wrote it, as the launcher records one (``seal.review_scope``).
+
+    Returns:
+        The run's id.
+    """
+    unit = seal.parse_unit(unit_name)
+    review = root / (seal.review_file(unit) if review_kind == 'content'
+                     else challenges.calibration_review_file(
+                         unit.domain, unit.question))
+    review.parent.mkdir(parents=True, exist_ok=True)
+    review.write_text('Looks right.\n\nVERDICT: APPROVE\n')
+    files, imports = seal.review_scope(root, unit, review_kind)
+    return fake_repo.write_run(root,
+                               unit_name,
+                               review_kind=review_kind,
+                               reviewed_files=files,
+                               reviewed_imports=imports,
+                               review_sha256=freeze.digest(review))
+
+
 class ChallengeTest(fixture.SiteTestCase):
     """A question's challenge decides its review level."""
+
+    def setUp(self):
+        super().setUp()
+        # A seal and an audit start with ``freeze check``, which wants the
+        # review that each seal names, with its digest, and ``frozen.lock``.
+        lock = json.loads((self.root / 'sealed.lock').read_text())
+        for entry in lock['units'].values():
+            review = entry.get('review')
+            if review is None:
+                continue
+            path = self.root / review['file']
+            if not path.is_file():
+                path.write_text(fixture.review('APPROVE', 'KNOWN'))
+            review['sha256'] = freeze.digest(path)
+        (self.root / 'sealed.lock').write_text(json.dumps(lock))
+        freeze.lock(self.root)
+        self.commit({})
+        self.assertEqual(freeze.check(self.root), [])
 
     def _files(self) -> dict[str, str]:
         return build.files(self.corpus())
 
-    def _add_challenge(self, sealed: bool, calibrated: bool = True) -> None:
-        """Adds a challenge of Q1, sealed or a draft, whose seal records the
-        audit of its calibration unless told otherwise."""
-        files = {
-            _CHALLENGE_JSON:
-                json.dumps(fake_repo.challenge_record('toy_tree_games')),
-            _CHALLENGE_LEAN:
-                'namespace LoopGT.Toy.Challenges.ToyTreeGames\n',
-            _CHALLENGE_CALIBRATION:
-                'namespace LoopGT.Toy.Challenges.ToyTreeGames.Calibration\n',
-        }
+    def _question(self) -> dict:
+        """The entry of Q1 in the index of the questions."""
+        return json.loads(self._files()['index.json'])['questions'][0]
+
+    def _add_challenge(self,
+                       sealed: bool,
+                       calibrated: bool = True,
+                       lean: str | None = None) -> None:
+        """Adds a challenge of Q1, sealed or a draft, whose seal records its
+        calibration unless told otherwise, and whose Lean file is ``lean``
+        if it is given."""
+        fake_repo.write_challenge(
+            self.root,
+            question='toy_tree_games',
+            record=fake_repo.challenge_record('toy_tree_games'))
+        if lean is not None:
+            (self.root / _CHALLENGE_LEAN).write_text(lean)
         if sealed:
-            seals = json.loads((self.root / 'sealed.lock').read_text())
-            seals['units']['toy@toy_tree_games'] = {
-                'kind': 'challenge',
-                'sealed_at': '2026-11-30T10:00:00+00:00',
-                'files': {
-                    name: 'aa' for name in files
-                },
-                'review': {
-                    'file': 'domains/toy/challenges/'
-                            'toy_tree_games_review_agent.md',
-                    'run_id': fixture.REVIEW_RUN,
-                    'backend': 'claude-code',
-                    'model': 'some-model',
-                },
-            }
-            if calibrated:
-                seals['units']['toy@toy_tree_games']['calibration'] = {
-                    name: [] for name in _THEOREMS
-                }
-            files['sealed.lock'] = json.dumps(seals)
-        self.commit(files)
+            with fake_repo.at(_SEALED_AT):
+                seal.seal(self.root,
+                          _UNIT,
+                          review_run(self.root, _UNIT),
+                          skip_build=not calibrated,
+                          runner=fake_repo.lean_from_proved_file)
+        self.commit({})
+
+    def _attest(self) -> str:
+        """Records the calibration of the sealed challenge after its seal;
+        returns the record's key."""
+        with fake_repo.at(_ATTESTED_AT):
+            key, _ = seal.attest(self.root,
+                                 _UNIT,
+                                 review_run(self.root, _UNIT, 'calibration'),
+                                 runner=fake_repo.lean_from_proved_file)
+        self.commit({})
+        return key
 
     def test_a_question_takes_the_level_of_its_challenge(self):
         self._add_challenge(sealed=False)
@@ -81,7 +131,7 @@ class ChallengeTest(fixture.SiteTestCase):
         head = self.corpus().head.hash
         self.assertEqual(
             tree['challenge'], {
-                'unit': 'toy@toy_tree_games',
+                'unit': _UNIT,
                 'level': 'agent',
                 'kind': 'bound',
                 'lean_file': wording.file_url(head, _CHALLENGE_LEAN),
@@ -101,13 +151,16 @@ class ChallengeTest(fixture.SiteTestCase):
                 }],
                 'calibration': {
                     'theorems': list(_THEOREMS),
+                    'recorded': '2026-11-30',
                     'uncalibrated': None
                 },
+                'stale': [],
             })
         self.assertEqual(found['Q2']['level'], 'draft')
         self.assertIsNone(found['Q2']['challenge'])
         card = files['q/1.md']
         self.assertIn('*   **Review level.** Agent\n', card)
+        self.assertNotIn(f'**{wording.CARD_STALE}.**', card)
         self.assertIn(
             f'*   **Challenge.** {wording.file_url(head, _CHALLENGE_LEAN)}\n',
             card)
@@ -119,8 +172,10 @@ class ChallengeTest(fixture.SiteTestCase):
         self.assertIn('Its calibration: 2 theorem(s) about its definitions',
                       card)
         page = _text(files['questions/toy_tree_games.html'])
-        self.assertIn('toy@toy_tree_games', page)
-        self.assertIn('calibrated: 2 theorem(s) that Lean proves', page)
+        self.assertIn(_UNIT, page)
+        self.assertIn(
+            'calibrated: 2 theorem(s) that Lean proves, recorded 2026-11-30',
+            page)
         self.assertIn(f'**Challenge.** {wording.CARD_CHALLENGE_NONE}',
                       files['q/2.md'])
 
@@ -128,10 +183,74 @@ class ChallengeTest(fixture.SiteTestCase):
         self._add_challenge(sealed=True, calibrated=False)
         files = self._files()
         card = files['q/1.md']
-        self.assertIn('It is not calibrated (', card)
+        self.assertIn('It is not calibrated (no calibration of', card)
         self.assertIn('so no solution of it is sealed', card)
         self.assertIn(wording.CHALLENGE_UNCALIBRATED,
                       _text(files['questions/toy_tree_games.html']))
+        self.assertEqual(
+            self._question()['challenge']['calibration'], {
+                'theorems': [],
+                'recorded': None,
+                'uncalibrated': seal.uncalibrated(self.root, _UNIT)
+            })
+
+    def test_a_calibration_attested_after_the_seal_comes_from_its_record(self):
+        self._add_challenge(sealed=True, calibrated=False)
+        key = self._attest()
+        calibration = self._question()['challenge']['calibration']
+        self.assertEqual(
+            calibration, {
+                'theorems': list(_THEOREMS),
+                'recorded': '2026-12-01',
+                'uncalibrated': None
+            })
+        self.assertIn(
+            'calibrated: 2 theorem(s) that Lean proves, recorded 2026-12-01',
+            _text(self._files()['questions/toy_tree_games.html']))
+        # Withdrawn, the record no longer counts, whatever the files say.
+        seal.revoke(self.root, key, 'Its distinguishing target is wrong.')
+        self.commit({})
+        calibration = self._question()['challenge']['calibration']
+        self.assertEqual((calibration['theorems'], calibration['recorded']),
+                         ([], None))
+        self.assertIn('no calibration of', calibration['uncalibrated'])
+
+    def test_the_legacy_layout_shows_the_list_of_its_seal(self):
+        fake_repo.write_challenge(
+            self.root,
+            question='toy_tree_games',
+            record=fake_repo.challenge_record('toy_tree_games'),
+            legacy=True)
+        fake_repo.legacy_seal(self.root, _UNIT)
+        self.commit({})
+        self.assertEqual(
+            self._question()['challenge']['calibration'], {
+                'theorems': list(_THEOREMS),
+                'recorded': '2026-12-01',
+                'uncalibrated': None
+            })
+
+    def test_a_stale_challenge_keeps_its_level_and_says_why(self):
+        self._add_challenge(
+            sealed=True,
+            lean=('module\n\npublic import LoopGT.Domains.Toy.Setup\n\n'
+                  'namespace LoopGT.Toy.Challenges.ToyTreeGames\n'))
+        self.assertEqual(self._question()['challenge']['stale'], [])
+        self.commit({_SETUP_LEAN: 'def setup := 2\n'})
+        entry = self._question()
+        reasons = seal.stale(self.root, _UNIT)
+        self.assertIn(
+            f'{_SETUP_LEAN}, which it imports, changed after its seal', reasons)
+        self.assertEqual(entry['challenge']['level'], 'agent')
+        self.assertEqual(entry['challenge']['stale'], reasons)
+        self.assertIn('is stale',
+                      entry['challenge']['calibration']['uncalibrated'])
+        files = self._files()
+        self.assertIn(f'*   **{wording.CARD_STALE}.** {wording.stale(reasons)}',
+                      files['q/1.md'])
+        self.assertIn(
+            wording.CHALLENGE_STALE.format(reasons='; '.join(reasons)),
+            _text(files['questions/toy_tree_games.html']))
 
     def test_the_history_of_bounds_lists_verified_solutions(self):
         self._add_challenge(sealed=True)
@@ -144,7 +263,7 @@ class ChallengeTest(fixture.SiteTestCase):
             'status': 'verified',
             'lean_theorem': 'LoopGT.Toy.TreeLower7Over4.solution',
             'solves': {
-                'challenge': 'toy@toy_tree_games',
+                'challenge': _UNIT,
                 'side': 'lower',
                 'value': '7/4'
             },
@@ -215,7 +334,7 @@ class ChallengeTest(fixture.SiteTestCase):
             'trust_level': 'L1',
             'status': 'verified',
             'solves': {
-                'challenge': 'toy@toy_tree_games',
+                'challenge': _UNIT,
                 'side': 'lower',
                 'value': '2',
                 'assuming': 'toy@big_conjecture'
@@ -236,7 +355,7 @@ class ChallengeTest(fixture.SiteTestCase):
 
     def test_a_challenge_that_does_not_have_its_form_is_shown_as_such(self):
         self.commit({
-            _CHALLENGE_JSON: '{}',
+            'domains/toy/challenges/toy_tree_games.json': '{}',
             _CHALLENGE_LEAN: 'namespace X\n',
         })
         files = self._files()

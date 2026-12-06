@@ -28,10 +28,19 @@ request opened by the bot must get its pushes from the bot (``delivery``,
     rebased with its merge commits, which name its stages
     (``rebase_paper``). There a conflict in one of three files that many
     stages and ``main`` change alike is resolved here: ``sealed.lock`` by
-    its units (a unit that both sides change differently stays a
-    conflict), the index of the results by regenerating it, and
-    ``lean/LoopGT.lean`` by keeping the imports of both sides. Any other
-    conflict stops as above.
+    its units and by the keys of its records, in the higher schema of the
+    two sides (``merge_seals``; a unit or a record that both sides change
+    differently stays a conflict, and so does a merge that would put two
+    records of one unit and one kind in force), the index of the results
+    by regenerating it, and ``lean/LoopGT.lean`` by keeping the imports of
+    both sides. Any other conflict stops as above. A rebase after which a
+    sealed claim is stale (``seal.stale``) that was not before it, and is
+    not stale on ``origin/main`` itself, is undone, and stops: what the
+    claim rests on changed on ``main``, and it is sealed again on what it
+    rests on now, or its result lowered, first (``docs/review_modes.md``).
+    A claim that ``main`` leaves stale, as it does after the owner changes
+    or revokes what the claim rests on, is ``main``'s to seal again, and
+    stops no branch.
 4.  It checks the frozen files, also against ``origin/main``, and audits
     every domain that the branch changes, or every domain if it changes
     Lean files that belong to none. It stops on the statuses CI fails on
@@ -63,11 +72,13 @@ from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import lean_audit
 from loopgt.core import paths
+from loopgt.core import seal
 from loopgt.launcher import run_record
 from loopgt.launcher import runner
 from loopgt.pipelines import delivery
 from loopgt.pipelines import paper_record
 from loopgt.pipelines import pipeline
+from loopgt.pipelines import seal_solutions
 from loopgt.records import ledger
 
 UPSTREAM = f'{delivery.REMOTE}/{delivery.DEFAULT_BRANCH}'
@@ -175,6 +186,8 @@ def _rebase(repository: delivery.Repository) -> bool:
         return False
     if repository.branch().startswith(delivery.PAPER_PREFIX):
         return rebase_paper(repository, fetch=False)
+    before = _Before(repository.git('rev-parse', 'HEAD'),
+                     stale_claims(repository.root))
     try:
         repository.git('rebase', '--quiet', UPSTREAM)
     except delivery.DeliveryError as error:
@@ -186,41 +199,180 @@ def _rebase(repository: delivery.Repository) -> bool:
             'fix the conflicts, git rebase --continue), then run redeliver '
             f'again, which takes the rebased branch as it is.\n{error}'
         ) from error
+    _undo_if_stale(repository, before)
     return True
 
 
-def merge_seals(base: str, ours: str, theirs: str) -> str | None:
-    """Merges three versions of ``sealed.lock`` by unit.
+def stale_claims(root: pathlib.Path) -> dict[str, str]:
+    """Returns the sealed claims that are stale (``seal.stale``), each with
+    its first reason."""
+    try:
+        units = freeze.read_seals(root)
+    except ValueError as error:
+        return {freeze.SEAL_NAME: str(error)}
+    found = {}
+    for name in sorted(units):
+        if ':' not in name or '@' in name:
+            continue
+        reasons = seal.stale(root, name)
+        if reasons:
+            found[name] = reasons[0]
+    return found
 
-    Args:
-        base: The text of the common ancestor, '' if it had none.
-        ours: The text on the side being rebased onto.
-        theirs: The text of the commit being replayed.
+
+@dataclasses.dataclass(frozen=True)
+class _Before:
+    """The branch before its rebase.
+
+    Attributes:
+        head: Its commit.
+        stale: Its sealed claims that were stale already
+            (``stale_claims``).
+    """
+    head: str
+    stale: Mapping[str, str]
+
+
+def stale_upstream(repository: delivery.Repository) -> dict[str, str]:
+    """Returns the sealed claims that are stale on ``origin/main`` itself
+    (``stale_claims``), read in a fresh work tree of it; none if git cannot
+    make one, so that a doubt undoes the rebase."""
+    try:
+        with seal_solutions.fresh_tree(repository.root, repository,
+                                       UPSTREAM) as tree:
+            return stale_claims(tree)
+    except delivery.DeliveryError:
+        return {}
+
+
+def _undo_if_stale(repository: delivery.Repository, before: _Before) -> None:
+    """Undoes a rebase after which a sealed claim is stale that was not
+    before it, and is not on ``origin/main`` itself (module docstring, step
+    3).
+
+    Raises:
+        delivery.DeliveryError: If one is; the branch is at its commit from
+            before the rebase again.
+    """
+    stale = {
+        name: reason
+        for name, reason in stale_claims(repository.root).items()
+        if name not in before.stale
+    }
+    if stale:
+        upstream = stale_upstream(repository)
+        stale = {
+            name: reason
+            for name, reason in stale.items()
+            if name not in upstream
+        }
+    if not stale:
+        return
+    repository.git('reset', '--quiet', '--hard', before.head)
+    raise delivery.DeliveryError(
+        f'after the rebase onto {UPSTREAM} these sealed claims would be '
+        f'stale, and are not on {UPSTREAM}, so it was undone and the branch is '
+        'unchanged: ' +
+        '; '.join(f'{name}: {reason}' for name, reason in stale.items()) +
+        f'. What they rest on changed on {delivery.DEFAULT_BRANCH}: seal them '
+        'again on what they rest on now, or lower their results, first '
+        '(docs/review_modes.md)')
+
+
+def _merge(before: dict, ours: dict, after: dict) -> dict | None:
+    """Merges three versions of a section of ``sealed.lock`` by key.
 
     Returns:
-        The merged text, as ``seal`` writes it, or None if a unit changed
-        differently on both sides, or a text cannot be read.
+        Ours with every key that theirs changed, added or removed; None if
+        ours changed one of those keys otherwise.
     """
-    try:
-        units = [
-            json.loads(text)['units'] if text.strip() else {}
-            for text in (base, ours, theirs)
-        ]
-    except (ValueError, KeyError, TypeError):
-        return None
-    if not all(isinstance(found, dict) for found in units):
-        return None
-    before, merged, after = units[0], dict(units[1]), units[2]
+    merged = dict(ours)
     for name in set(before) | set(after):
         if before.get(name) == after.get(name):
-            continue  # Theirs left the unit as it was.
+            continue  # Theirs left it as it was.
         if merged.get(name) not in (before.get(name), after.get(name)):
             return None
         if name in after:
             merged[name] = after[name]
         else:
             merged.pop(name, None)
-    return json.dumps({'units': merged}, indent=2, sort_keys=True) + '\n'
+    return merged
+
+
+def _doubled(found: freeze.Lock, root: pathlib.Path | None) -> bool:
+    """Whether two records of one unit and one kind are in force.
+
+    With the work tree, a record is in force as ``freeze.record_in_force``
+    says; without it, if no ``revoke`` names it and its unit is sealed with
+    its content.
+    """
+    withdrawn = freeze.revoked(found)
+    counted = collections.Counter()
+    for name, record in found.attestations.items():
+        if record.get('kind') == freeze.REVOKE:
+            continue
+        if root is not None:
+            holds = freeze.record_in_force(root, found, name, record)
+        else:
+            entry = found.units.get(str(record.get('unit'))) or {}
+            holds = (name not in withdrawn and
+                     entry.get('files') == record.get('content'))
+        if holds:
+            counted[(record.get('unit'), record.get('kind'))] += 1
+    return any(count > 1 for count in counted.values())
+
+
+def merge_seals(base: str,
+                ours: str,
+                theirs: str,
+                root: pathlib.Path | None = None) -> str | None:
+    """Merges three versions of ``sealed.lock``: its units by unit, its
+    records by key.
+
+    Args:
+        base: The text of the common ancestor, '' if it had none.
+        ours: The text on the side being rebased onto.
+        theirs: The text of the commit being replayed.
+        root: The work tree, whose files tell which records are in force;
+            without it, a record counts if no ``revoke`` names it and its
+            unit is sealed with its content.
+
+    Returns:
+        The merged text, as ``freeze.write_lock`` writes it, in the higher
+        schema of the two sides; None if a unit or a record changed
+        differently on both sides, two records of one unit and one kind
+        would be in force, or a text cannot be read (``freeze.parse_lock``).
+        A rebase changes the format of no commit: when both sides are in
+        schema 1, which has no records, the text stays in it, until the
+        seals are migrated (transitional: removed in PR C, with schema 1),
+        and a side in schema 2 makes it schema 2, which ``freeze.write_lock``
+        writes.
+    """
+    try:
+        locks = [
+            freeze.parse_lock(text) if text.strip() else freeze.Lock(1, {}, {})
+            for text in (base, ours, theirs)
+        ]
+    except ValueError:
+        return None
+    units = _merge(*(found.units for found in locks))
+    records = _merge(*(found.attestations for found in locks))
+    if units is None or records is None:
+        return None
+    schema = max(locks[1].schema, locks[2].schema)
+    merged = freeze.Lock(schema, units, records)
+    if _doubled(merged, root):
+        return None
+    if schema == 1 and not records:
+        return json.dumps({'units': units}, indent=2, sort_keys=True) + '\n'
+    return json.dumps(
+        {
+            'attestations': records,
+            'schema': freeze.SCHEMA,
+            'units': units
+        },
+        indent=2,
+        sort_keys=True) + '\n'
 
 
 def merge_imports(ours: str, theirs: str) -> str:
@@ -257,9 +409,12 @@ def _resolve(repository: delivery.Repository, files: Sequence[str]) -> str:
     for path in sorted(files, key=lambda name: name == ledger.INDEX_PATH):
         if path == freeze.SEAL_NAME:
             text = merge_seals(
-                *(_version(repository, stage, path) for stage in (1, 2, 3)))
+                *(_version(repository, stage, path) for stage in (1, 2, 3)),
+                root=root)
             if text is None:
-                return f'{path} changes one unit on both sides'
+                return (f'{path} changes one unit or one record on both '
+                        'sides, or would hold two records of one unit and '
+                        'one kind in force')
         elif path == ledger.INDEX_PATH:
             (root / path).write_text('', encoding='utf-8')
             ledger.update_index(root)
@@ -291,7 +446,8 @@ def rebase_paper(repository: delivery.Repository,
 
     Raises:
         delivery.DeliveryError: If the rebase stops on a conflict that it
-            cannot resolve. It is aborted, so the branch is as before.
+            cannot resolve, or a sealed claim is stale after it. It is
+            aborted or undone, so the branch is as before.
     """
     if fetch:
         repository.git('fetch', '--quiet', delivery.REMOTE,
@@ -299,11 +455,25 @@ def rebase_paper(repository: delivery.Repository,
     upstream = repository.git('rev-parse', UPSTREAM)
     if repository.git('merge-base', UPSTREAM, 'HEAD') == upstream:
         return False
+    before = _Before(repository.git('rev-parse', 'HEAD'),
+                     stale_claims(repository.root))
     try:
         repository.git('rebase', '--quiet', '--rebase-merges', UPSTREAM)
-        return True
     except delivery.DeliveryError as error:
-        stopped = str(error)
+        _go_on(repository, str(error), log)
+    _undo_if_stale(repository, before)
+    return True
+
+
+def _go_on(repository: delivery.Repository, stopped: str,
+           log: pipeline.Log) -> None:
+    """Resolves the conflicts of a paper's rebase that stopped, until it
+    ends (module docstring, step 3).
+
+    Raises:
+        delivery.DeliveryError: If a conflict cannot be resolved. The
+            rebase is aborted.
+    """
     while True:
         files = repository.git('diff', '--name-only',
                                '--diff-filter=U').splitlines()
@@ -319,7 +489,7 @@ def rebase_paper(repository: delivery.Repository,
         log(f'resolved {", ".join(files)}')
         try:
             repository.git('-c', 'core.editor=true', 'rebase', '--continue')
-            return True
+            return
         except delivery.DeliveryError as error:
             stopped = str(error)
 

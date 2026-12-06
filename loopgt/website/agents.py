@@ -166,8 +166,11 @@ def _challenge(page: layout.Page, question: models.Question) -> dict | None:
         'history': [_bound(bound) for bound in challenge.history],
         'calibration': {
             'theorems': list(challenge.calibration),
+            'recorded': challenge.calibrated_on or None,
             'uncalibrated': challenge.uncalibrated or None,
         },
+        'stale':
+            list(challenge.stale),
     }
 
 
@@ -337,6 +340,8 @@ def card(page: layout.Page, model: models.Model,
         (wording.CARD_STATUS,
          wording.QUESTION_STATUS.get(question.status, question.status)),
         (wording.CARD_LEVEL, wording.LEVELS[question.level]),
+        (wording.CARD_STALE, wording.stale(question.challenge.stale)
+         if question.challenge and question.challenge.stale else None),
         (wording.CARD_CHALLENGE, challenge_file(page, question) or
          wording.CARD_CHALLENGE_NONE),
         (wording.CARD_ID, f'`{question.question_id}`'),

@@ -59,7 +59,8 @@ PUBLISHED_KEYS = ('run_id', 'status', 'role', 'backend', 'backend_version',
                   'model', 'reported_model', 'effort', 'protocol', 'headless',
                   'permission', 'identity', 'base_commit', 'started',
                   'finished', 'exit_code', 'stopped_because', 'parent_run',
-                  'reviewed_unit', 'reviewed_files', 'frozen_violations',
+                  'reviewed_unit', 'review_kind', 'reviewed_files',
+                  'reviewed_imports', 'review_sha256', 'frozen_violations',
                   'user_config_loaded', 'token_usage')
 
 _RUN_ID = re.compile(r'\d{8}T\d{6}Z-[a-z][a-z_]*-[a-z0-9][a-z0-9-]*-[0-9a-f]+')

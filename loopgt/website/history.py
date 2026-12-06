@@ -138,14 +138,21 @@ def seals(repository: gitlog.Repository, head: gitlog.Commit,
           present: dict[str, dict]) -> dict[str, Seal]:
     """Returns the seals of the sealed units.
 
+    A seal is known by its ``sealed_at``, which nothing but a new seal
+    changes: not the records of evidence beside it, and not the migration
+    of the seals to schema 2, which adds ``imports`` to every entry and
+    rewrites the JSON files of challenges in the legacy layout. So the day
+    and the commit of a seal stay those of the seal itself, and a result's
+    files are not changed after it.
+
     Args:
         repository: The repository.
         head: The commit the site is built from.
         present: The units of ``sealed.lock`` now.
 
     Returns:
-        The seals by unit. The commit of a seal is the one that brought it
-        into ``sealed.lock``.
+        The seals by unit. The commit of a seal is the one that brought its
+        ``sealed_at`` into ``sealed.lock``.
     """
     commits: dict[str, tuple[str, str]] = {}
     for commit in repository.commits([freeze.SEAL_NAME]):

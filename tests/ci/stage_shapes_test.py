@@ -11,6 +11,7 @@ import unittest
 
 from loopgt.core import challenges
 from loopgt.core import solutions
+from loopgt.pipelines import paper_record
 from loopgt.records import frontier
 from loopgt.records import ledger
 from loopgt.records import paper_runs
@@ -150,6 +151,7 @@ class ShapeTest(_ShapeTestCase):
     def test_the_stage_of_a_challenge(self):
         allowed = ('domains/toy/challenges/worst_ratio.json',
                    'domains/toy/challenges/worst_ratio_review_agent.md',
+                   'domains/toy/challenges/worst_ratio/calibration.json',
                    'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.lean',
                    'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/'
                    'Calibration.lean',
@@ -159,6 +161,10 @@ class ShapeTest(_ShapeTestCase):
                    'domains/toy/runs/20261202T100000Z-modeler-fake-0001/'
                    'prompt.md')
         refused = ('domains/toy/challenges/other.json',
+                   'domains/toy/challenges/worst_ratio/'
+                   'calibration_review_agent.md',
+                   'domains/toy/challenges/worst_ratio/notes.md',
+                   'domains/toy/challenges/other/calibration.json',
                    'lean/LoopGT/Domains/Toy/Challenges/Other.lean',
                    'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Other.lean',
                    'lean/LoopGT/Domains/Toy/Setup.lean',
@@ -340,6 +346,7 @@ class ShapeTest(_ShapeTestCase):
     def test_the_paths_are_those_of_the_records_modules(self):
         # Repeated in ci/gate/stages.py so that it imports only ci and the
         # frozen core.
+        self.assertEqual(stages.TRAILER, paper_record.TRAILER)
         self.assertEqual(stages.INDEX_PATH, ledger.INDEX_PATH)
         self.assertEqual(stages.RECORD_NAME, ledger.RECORD_NAME)
         self.assertEqual(stages.RUNS_NAME, unit_runs.FILE_NAME)
@@ -350,6 +357,24 @@ class ShapeTest(_ShapeTestCase):
         self.assertEqual(f'domains/toy/{stages.REGISTER_NAME}',
                          questions.path('toy'))
         self.assertEqual(stages.PROPOSALS, frontier.PROPOSALS)
+
+    def test_the_kinds_of_stage_that_the_pipelines_write(self):
+        # auto-paper writes these lines (loopgt.pipelines.paper), which the
+        # gate reads.
+        for line, kind in (('setup toy', stages.SETUP),
+                           ('calibrate toy', stages.CALIBRATE), ('survey toy',
+                                                                 stages.SURVEY),
+                           ('challenge toy@worst_ratio', stages.CHALLENGE),
+                           ('solve toy:a_claim', stages.SOLVE),
+                           ('research toy:a_claim',
+                            stages.RESEARCH), ('seal toy:a_claim', stages.SEAL),
+                           (paper_record.INDEX_LINE, stages.INDEX)):
+            with self.subTest(line=line):
+                stage, problem = stages.read_stage(
+                    f'Merge.\n\n{paper_record.TRAILER}: {line}\n')
+                self.assertEqual((stage.kind, problem), (kind, ''))
+        self.assertEqual(set(stages.KINDS),
+                         {*stages.AGENT_KINDS, *stages.PIPELINE_KINDS})
 
     def test_the_checks_of_protected_files_import_only_the_frozen_core(self):
         done = subprocess.run([
@@ -670,14 +695,17 @@ class SealTest(stage_fixture.BranchTestCase):
                 self.git('reset', '-q', '--hard', 'HEAD^')
 
     def test_a_lock_that_cannot_be_read_seals_nothing(self):
+        # Read as the core reads it: never as an empty lock.
         self.commit({'sealed.lock': stage_fixture.lock(toy='1')},
                     'A sealed Setup.')
-        for lock in ('{"units": []}\n', 'not JSON\n', '[]\n', '5\n'):
+        for lock in ('{"units": []}\n', 'not JSON\n', '[]\n', '5\n',
+                     '{"units": {"toy": {"files": {"x": "1"}}}}\n'):
             with self.subTest(lock=lock):
                 self.stage('seal toy:one', {'sealed.lock': lock})
                 plan = self.plan()
-                self.assert_problem(plan, 'changes or removes the seal of toy')
-                self.assert_problem(plan, 'seals no unit')
+                self.assert_problem(
+                    plan, 'the stage "seal toy:one": sealed.lock is unreadable')
+                self.assertEqual(self.problems(' seals '), [])
                 self.git('reset', '-q', '--hard', 'HEAD^')
 
     def test_the_seals_and_the_register_are_those_before_the_stage(self):
@@ -700,7 +728,7 @@ class SealTest(stage_fixture.BranchTestCase):
 
     def test_a_link_whose_target_reads_as_a_lock_seals_nothing(self):
         # Git stores the target of a link as its text, and here that text
-        # is a lock with one more seal.
+        # is a lock with one more seal: it is no lock, whatever it reads.
         self.commit({'sealed.lock': stage_fixture.lock(toy='1')},
                     'A sealed Setup.')
         self.git('switch', '-q', '-c', 'side')
@@ -713,13 +741,13 @@ class SealTest(stage_fixture.BranchTestCase):
         self.git('merge', '-q', '--no-ff', 'side', '-m',
                  f'Merge.\n\n{stages.TRAILER}: seal toy:one')
         plan = self.plan()
-        self.assert_problem(plan, 'changes or removes the seal of toy')
-        self.assert_problem(plan, 'seals no unit')
+        self.assert_problem(plan, 'sealed.lock is not a regular file')
+        self.assertEqual(self.problems(' seals '), [])
 
     def test_a_link_at_the_lock_hides_no_seal(self):
-        # Git stores the target of a link, which is no lock: the stage then
-        # seals nothing that this check can see, and the check of protected
-        # files refuses the link.
+        # Git stores the target of a link, which is no lock: the stage's
+        # seals cannot be read, and the check of protected files refuses
+        # the link.
         self.commit({'sealed.lock': stage_fixture.lock(toy='1')},
                     'A sealed Setup.')
         self.git('switch', '-q', '-c', 'side')
@@ -730,7 +758,7 @@ class SealTest(stage_fixture.BranchTestCase):
         self.git('merge', '-q', '--no-ff', 'side', '-m',
                  f'Merge.\n\n{stages.TRAILER}: seal toy:one')
         plan = self.plan()
-        self.assert_problem(plan, 'changes or removes the seal of toy')
+        self.assert_problem(plan, 'sealed.lock is not a regular file')
         segment = plan.segments[-1]
         self.assertEqual(protected.lock_problems(self.root, segment.head),
                          ['sealed.lock (git mode 120000)'])
