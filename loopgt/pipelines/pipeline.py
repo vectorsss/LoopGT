@@ -721,16 +721,31 @@ def check_seal_branch(root: pathlib.Path, level: str,
                       git_runner: delivery.Runner) -> None:
     """Refuses a branch that could not take a seal, before any work.
 
+    A seal is delivered on a ``seal/`` branch, which the pipeline makes
+    when it starts on ``main``; a paper's stages are ``seal/`` branches too.
+    The gate lints the agents' files strictly there (``docs/ci.md``, "Lean
+    lint"); on any other branch the owner's pull request would carry them
+    under the owner's rules.
+
     Raises:
-        PipelineError: If ``level`` commits and HEAD is detached or on an
-            ``agent/`` branch.
+        PipelineError: If ``level`` commits and HEAD is detached or on a
+            branch other than ``main`` or ``seal/...``.
     """
     if not delivery.at_least(level, delivery.COMMIT):
         return
     branch = delivery.Repository(root, git_runner).branch()
-    if not branch or branch.startswith(delivery.AGENT_PREFIX):
-        raise PipelineError(
-            f'cannot commit a seal on "{branch or "a detached HEAD"}": a seal '
-            f'changes {freeze.SEAL_NAME}, which {delivery.AGENT_PREFIX} '
-            f'branches may not change. Start from {delivery.DEFAULT_BRANCH} '
-            f'or from a {delivery.SEAL_PREFIX} branch')
+    if branch == delivery.DEFAULT_BRANCH or branch.startswith(
+            delivery.SEAL_PREFIX):
+        return
+    if not branch:
+        why = 'a seal is committed on a branch'
+    elif branch.startswith(delivery.AGENT_PREFIX):
+        why = (f'a seal changes {freeze.SEAL_NAME}, which '
+               f'{delivery.AGENT_PREFIX} branches may not change')
+    else:
+        why = ('the gate lints the agents\' files of a seal strictly only '
+               f'on {delivery.SEAL_PREFIX} branches')
+    raise PipelineError(
+        f'cannot commit a seal on "{branch or "a detached HEAD"}": {why}. '
+        f'Start from {delivery.DEFAULT_BRANCH} or from a '
+        f'{delivery.SEAL_PREFIX} branch')

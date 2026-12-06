@@ -653,6 +653,22 @@ class AutoSetupDeliveryTest(fake_repo.TestCase):
             self._auto_setup(agents, delivery.COMMIT)
         self.assertEqual(agents.roles, [])
 
+    def test_other_branches_are_refused_before_any_run(self):
+        for branch in ('feature', 'paper/toy-1201-0000'):
+            with self.subTest(branch=branch):
+                fake_repo.git(self.root, 'switch', '-q', '-c', branch)
+                agents = ScriptedAgents(['APPROVE'])
+                with self.assertRaisesRegex(pipeline.PipelineError,
+                                            'strictly only on seal/'):
+                    self._auto_setup(agents, delivery.COMMIT)
+                self.assertEqual(agents.roles, [])
+                fake_repo.git(self.root, 'switch', '-q', 'main')
+
+    def test_a_seal_branch_takes_the_seal(self):
+        fake_repo.git(self.root, 'switch', '-q', '-c', 'seal/toy-1201-0000')
+        outcome = self._auto_setup(ScriptedAgents(['APPROVE']), delivery.COMMIT)
+        self.assertEqual(outcome.delivered.branch, 'seal/toy-1201-0000')
+
     def test_no_delivery_leaves_the_work_tree(self):
         outcome = self._auto_setup(ScriptedAgents(['APPROVE']), delivery.NONE)
         self.assertEqual(outcome.delivered, delivery.Delivered())

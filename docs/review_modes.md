@@ -250,8 +250,12 @@ seal changes a row). The record of runs in the revision holds what HEAD
 has and the runs of the command, in all its attempts, with the runs they
 started: no agent writes a record of runs, so the pipeline takes any other
 entry and published run out, and says so (`docs/agents.md`, "Records of
-runs"). A seal cannot be delivered from an `agent/` branch, because those
-may not change `sealed.lock`.
+runs"). A seal is delivered only from `main`, which gets a new `seal/`
+branch, or from a `seal/` branch, as every stage of a paper is: `agent/`
+branches may not change `sealed.lock`, and on any other branch the owner's
+pull request would carry the agents' files without the strict Lean lint
+(`docs/ci.md`, "Lean lint"). `auto-challenge`, `seal-claim` and
+`seal-solutions` refuse the same branches.
 
 The Modeler writes certificate checkers only with `--checkers`. They are
 Python checkers of the Setup, decided at `L4`; a challenge's certificate
