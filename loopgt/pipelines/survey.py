@@ -33,6 +33,16 @@ file (``ci/gate/review_gate.py``).
 
 A run that made no commit is an error, never an interrupted round
 (``interruption``): a later run would resume it as a round of research.
+
+The owner's questions
+=====================
+
+``auto-paper --questions <file>`` hands the survey a short Markdown file of
+questions that the owner wrote (``read_questions``), as ``scout`` takes it.
+They end the Researcher's task, as leads to consider besides the
+literature, so the published ``prompt.md`` of its run holds them. Nothing
+else changes: the review of the survey never sees them, and ranks the
+questions as blindly as without them.
 """
 
 from collections.abc import Mapping
@@ -55,6 +65,8 @@ from loopgt.records import questions
 from loopgt.records import unit_runs
 
 PROMPT = 'agents/prompts/survey.md'
+# The most characters that a file of the owner's questions may have.
+MAX_QUESTIONS = 20000
 
 
 @dataclasses.dataclass(frozen=True)
@@ -71,11 +83,14 @@ class SurveyOptions:
         bot: The Researcher acts on GitHub as the bot, and delivery pushes
             and opens the pull request as the bot (``delivery``, "Who
             pushes").
+        questions: The owner's questions, the text of a file that
+            ``read_questions`` read, or ''.
     """
     permission: str | None = None
     allow_unlocked: bool = False
     deliver: str = delivery.NONE
     bot: bool = False
+    questions: str = ''
 
 
 @dataclasses.dataclass(frozen=True)
@@ -101,15 +116,53 @@ class SurveyOutcome:
     review_run: str | None = None
 
 
-def survey_task(domain: str, home: str = delivery.DEFAULT_BRANCH) -> str:
+def read_questions(root: pathlib.Path, file: str) -> tuple[str, str]:
+    """Reads a file of the owner's questions (module docstring).
+
+    Args:
+        root: Repository root.
+        file: The file, relative to the working directory or absolute. It
+            lies in the repository, in ``notes/`` for example, so that a
+            command can name it from the root.
+
+    Returns:
+        Its path from the root, and its text.
+
+    Raises:
+        PipelineError: If it lies outside the repository, does not exist, is
+            not text, is empty or has more than ``MAX_QUESTIONS``
+            characters.
+    """
+    path = pathlib.Path(file).resolve()
+    if not path.is_relative_to(root.resolve()):
+        raise pipeline.PipelineError(
+            f'{file} is outside the repository: copy it to notes/ first')
+    try:
+        text = path.read_text(encoding='utf-8')
+    except (OSError, UnicodeDecodeError) as error:
+        raise pipeline.PipelineError(
+            f'cannot read the questions in {file}: {error}') from error
+    if not text.strip():
+        raise pipeline.PipelineError(f'{file} holds no question')
+    if len(text) > MAX_QUESTIONS:
+        raise pipeline.PipelineError(
+            f'{file} has {len(text)} characters, more than the '
+            f'{MAX_QUESTIONS} of a short list of questions')
+    return path.relative_to(root.resolve()).as_posix(), text
+
+
+def survey_task(domain: str,
+                home: str = delivery.DEFAULT_BRANCH,
+                owner_questions: str = '') -> str:
     """Returns the Researcher's task for a survey of one domain.
 
     Args:
         domain: The domain.
         home: The branch the survey started from.
+        owner_questions: The owner's questions (module docstring), or ''.
     """
     file = frontier.path(domain)
-    return '\n\n'.join([
+    parts = [
         f'Domain: {domain}. This run is a survey: follow {PROMPT}, not '
         f'agents/prompts/research_loop.md. Rewrite {file} from the '
         f'literature, the results on {home}, the branch you started from, '
@@ -120,7 +173,16 @@ def survey_task(domain: str, home: str = delivery.DEFAULT_BRANCH) -> str:
         'says: a subject of at most 72 characters, then, after a blank line, '
         'at most two sentences; the CI gate fails the pull request for a '
         'longer subject.',
-    ])
+    ]
+    if owner_questions.strip():
+        parts.append(
+            'The owner asks you to consider the questions that follow, up to '
+            'the end of this task. They are leads besides the literature, not '
+            f'a list to copy: list one only as {PROMPT} lists any question, if '
+            'it is open and precise, with the bounds that you find. Say in '
+            'your last message what became of each.\n\n' +
+            owner_questions.strip())
+    return '\n\n'.join(parts)
 
 
 def _changed(repository: delivery.Repository, base: str) -> set[str]:
@@ -300,13 +362,13 @@ def _record_runs(context: pipeline.Context, repository: delivery.Repository,
 
 
 def _run(context: pipeline.Context, repository: delivery.Repository,
-         domain: str, deliver: str, branch: str) -> SurveyOutcome:
+         domain: str, options: SurveyOptions, branch: str) -> SurveyOutcome:
     """Runs the Researcher on the survey's branch and delivers its commits."""
     base = repository.git('rev-parse', 'HEAD')
     home = repository.branch()
-    record = pipeline.run_role_on_branch(context, repository, branch,
-                                         research.RESEARCHER_ROLE,
-                                         survey_task(domain, home))
+    record = pipeline.run_role_on_branch(
+        context, repository, branch, research.RESEARCHER_ROLE,
+        survey_task(domain, home, options.questions))
     commits = tuple(repository.commits_since(base))
     _require_commits(context, repository, record, branch, commits, home)
     problems = tuple(_problems(context.root, repository, domain, base))
@@ -322,7 +384,7 @@ def _run(context: pipeline.Context, repository: delivery.Repository,
         commits += _record_runs(context, repository, domain,
                                 [record.run_id, review.run_id])
         delivered = pipeline.publish_agent_work(
-            context, repository, deliver, branch, list(commits),
+            context, repository, options.deliver, branch, list(commits),
             f'Survey of the open questions on {domain}',
             _summary(domain, record.run_id, review))
     return SurveyOutcome(run_id=record.run_id,
@@ -396,7 +458,7 @@ def survey(root: pathlib.Path,
         f'{delivery.stamp()}')
     pipeline.check_start(context, research.RESEARCHER_ROLE, survey_review.ROLE)
     try:
-        return _run(context, repository, domain, options.deliver, branch)
+        return _run(context, repository, domain, options, branch)
     finally:
         if repository.is_clean():
             repository.git('switch', '-q', home)

@@ -30,6 +30,8 @@ makes:
     that came after the last one. A Reviewer checks and ranks the questions
     first (``survey_review``). The challenges of the new questions follow
     in stage 4. No new survey starts while another stage is in progress.
+    With ``questions``, every survey of the paper also considers the
+    owner's questions in that file (``survey``, "The owner's questions").
 4.  ``challenge``: ``auto-challenge`` states each open question in Lean and
     seals it, one ``seal/`` branch and one stage per question. A challenge
     that is not sealed in its rounds stays on its branch, and the paper
@@ -157,6 +159,9 @@ class PaperOptions:
         max_rounds: The round limit of the Setup and of each challenge.
         survey: Survey the open questions again, although the domain has
             them (``_survey_due``).
+        questions: A file of the owner's questions for the survey
+            (``survey.read_questions``), or None. The paper keeps its path,
+            as it keeps ``source``.
         auto_solve: Run Solvers on the sealed challenges (stage 5).
         solvers: How many Solvers run at once, at most.
         solve_rounds: How many rounds of Solvers each challenge gets.
@@ -175,6 +180,7 @@ class PaperOptions:
     checkers: bool = False
     max_rounds: int = setup.DEFAULT_MAX_ROUNDS
     survey: bool = False
+    questions: str | None = None
     auto_solve: bool = False
     solvers: int = paper_solve.DEFAULT_SOLVERS
     solve_rounds: int = paper_solve.DEFAULT_ROUNDS
@@ -532,6 +538,9 @@ def _survey_stage(paper: _Paper) -> None:
     name = paper.domain
     if (paper.root / frontier.path(name)).is_file():
         if not (paper.options.survey and _survey_due(paper)):
+            if paper.options.questions:
+                paper.log(f'{name}: no survey runs now, so the questions of '
+                          '--questions wait for one (--survey)')
             return
         found = paper.state.in_progress
         if found:
@@ -541,13 +550,18 @@ def _survey_stage(paper: _Paper) -> None:
             return
     line = f'{SURVEY} {name}'
     options = paper.options
+    questions = ''
+    if paper.state.questions:
+        _, questions = survey.read_questions(
+            paper.root, str(paper.root / paper.state.questions))
     outcome = survey.survey(paper.root,
                             name,
                             survey.SurveyOptions(
                                 permission=options.permission,
                                 allow_unlocked=options.allow_unlocked,
                                 deliver=delivery.COMMIT,
-                                bot=options.bot),
+                                bot=options.bot,
+                                questions=questions),
                             environ=paper.environ,
                             executor=paper.executor,
                             git_runner=paper.git_runner,
@@ -765,12 +779,15 @@ def auto_paper(root: pathlib.Path,
 
     Raises:
         PipelineError: If the domain's name is not valid, the options do not
-            fit, HEAD is where a paper cannot start or go on, a pipeline
-            fails, or ``origin`` has a push that this command did not make.
+            fit, the file of questions cannot be read, HEAD is where a paper
+            cannot start or go on, a pipeline fails, or ``origin`` has a push
+            that this command did not make.
         delivery.DeliveryError: If the work tree has changes, or a git or gh
             command fails.
     """
     _check_options(domain, options)
+    questions = (survey.read_questions(root, options.questions)[0]
+                 if options.questions else None)
     pipeline.require_idle(root)
     repository = delivery.Repository(root, git_runner)
     paper = _Paper(root,
@@ -788,6 +805,9 @@ def auto_paper(root: pathlib.Path,
                    session=pipeline.Session() if session is None else session)
     if options.source:
         paper.state.source = options.source
+        paper.save()
+    if questions:
+        paper.state.questions = questions
         paper.save()
     log(f'{domain}: the paper on {paper.branch}')
     return _outcome(paper, _run(paper))

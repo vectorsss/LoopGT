@@ -65,6 +65,8 @@ class State:
         branch: The paper's branch.
         domain: The paper's domain.
         source: The source the Setup was made from.
+        questions: The file of the owner's questions for the survey, from
+            the root (``paper.PaperOptions``), or None.
         in_progress: The stage that stopped halfway: its ``branch`` and its
             ``stage`` line, or None.
         skipped: The questions whose challenge was not sealed.
@@ -96,6 +98,7 @@ class State:
     branch: str
     domain: str
     source: str | None = None
+    questions: str | None = None
     in_progress: dict | None = None
     skipped: list[str] = dataclasses.field(default_factory=list)
     candidates: list[dict] = dataclasses.field(default_factory=list)

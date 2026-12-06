@@ -39,6 +39,9 @@ Commands:
                             --survey, a survey of the open questions.
     blind-review <claim>    A second review of a claim by a Reviewer who does
                             not see the earlier ones. Records nothing.
+    scout <domain> --questions <file>  The sources of a new paper on open
+                            questions, in notes/sources/<domain>/, and the
+                            auto-paper command that starts it.
     calibrate [<domain>...] Prove the open calibration targets unattended.
     seal-claim <result>     Seal an approved claim after its merge.
     redeliver [<branch>]    Rebase an agent branch onto main, audit it and
