@@ -1,0 +1,18 @@
+My verdict is **REVISE**. The challenge's statement and both baselines are right, but the calibration doesn't test the class that the lower side ranges over (the lower bound: games with exactly `N` players and strategies of at most `s` facilities). Because of that, the most dangerous misreading would pass every target.
+
+The review is at `domains/affine_congestion/challenges/max_cost_strategy_size_review_agent.md`, and my notes are in the run directory's `notes/`. I modified no file of the unit.
+
+**What checks out**
+- **Statement.** The challenge turns the question into one number: the exponent of `N` in the price of anarchy when the strategy size `s` is fixed. The lower side asks for a positive exponent at one fixed `s`; the upper side asks for an exponent below 1/2 for every `s`. Both are faithful, the quantifiers are in the right order, a smaller bound always makes the "exceeds" relation weaker, and no side can be won trivially.
+- **Lower baseline, 0.** Gairing et al. 2006, Theorem 3.1: with one facility per strategy and `N = m` players, the ratio exceeds `Γ⁻¹(m) − 2`, which grows more slowly than any power of `N`.
+- **Upper baseline, 1/2.** Christodoulou–Koutsoupias 2005, Theorem 5, last line of its proof: `(1 + √(5N/2))·Max(P)`, for strategies of any size. I read both papers in author copies.
+- **Checks.** Both `lake build` targets succeed, and so does the calibration's proof module. `status`, `freeze check` and `selftest` all pass.
+
+**Required changes**
+1. **[statement]** `lower` writes its class condition inline (`StrategySizeAtMost s G ∧ G.numPlayers = N`), so no target can refer to it. Give the condition a name in the challenge file and have `lower` use it, without changing what `lower` says.
+2. **[calibration]** Five `distinguish` targets restate that condition by hand or check only fields of the Setup: `playersFixed`, part of `sizeOfStrategy`, `affineLatencies`, `asymmetric`, and part of `parameters`. They would all stay provable if `lower` dropped `G.numPlayers = N`. That drop would make `lower c` true for every `c`: one fixed 3-player game, with the error term set very negative at `N = 3`, exceeds every threshold. These targets must be restated through the named condition.
+
+**Doubt for a human**
+- A rough counting argument suggests that at any fixed `s` the price of anarchy grows more slowly than any power of `N`. I sketched it but have not checked it, and it is not published. If it holds, a solution proving an upper bound of 0 settles this challenge, while the transition the question asks about happens only when `s` grows with `N`, which this challenge leaves out. A human may want a second challenge for that range.
+
+Smaller wording and target improvements are listed under Suggestions in the review.

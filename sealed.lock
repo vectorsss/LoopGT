@@ -1,5 +1,102 @@
 {
   "attestations": {
+    "affine_congestion@max_cost_strategy_size/calibration/20261206T140823Z": {
+      "audit": {
+        "proofs": {
+          "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostStrategySize/Calibration/Proof.lean": "ee3a34da36f4041a469edaeb3083a57a21bfa333b46c16dcca7227397239af59"
+        },
+        "proved": {
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.affineLatencies": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.asymmetric": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.exceedsRelation": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.knownSqrtInstance": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.lowerBaselineHolds": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.lowerMonotone": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.maxNotSum": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.parameters": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.playersFixed": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.sizeAtMost": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.sizeOfStrategy": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.upperFloor": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.upperMonotone": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ]
+        }
+      },
+      "content": {
+        "domains/affine_congestion/challenges/max_cost_strategy_size.json": "526c3a4f96f905ac3d1ea39c730462d7612589954227476b3bc114df63e348c2",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostStrategySize.lean": "82550e3b50afde302a1a6de2bea5a6e99682cb14d7c7939ff0dd7d7bbe606652"
+      },
+      "files": {
+        "domains/affine_congestion/challenges/max_cost_strategy_size/calibration.json": "b5493a0583fd726b4b2220397a4f2ec0e890fbfdf693f46c34ac5bbc5f080283",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostStrategySize/Calibration.lean": "21431be74e2d38bc8cd403d6006dd1469412e10b79f00ebe3360e918d22d4d56"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "calibration",
+      "origin": "seal",
+      "recorded_at": "2026-12-06T14:08:23+00:00",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/affine_congestion/challenges/max_cost_strategy_size_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261206T135945Z-setup_reviewer-claude-code-178e",
+        "sha256": "9e7c42478b850f01cf27ab3ee6cad5abc31f51fef4ce5e54dbada97c25ef5f7f"
+      },
+      "unit": "affine_congestion@max_cost_strategy_size"
+    },
     "pollution_shapley@convex_game_binding_emissions/calibration/20261207T070122Z": {
       "audit": {
         "proofs": {
@@ -344,6 +441,26 @@
         "sha256": "22ef4526f903d0bb9a76ffe0c8f8f8b1a841a3b8933ff2cb5c642a2c98503cf4"
       },
       "sealed_at": "2026-12-02T16:15:43+00:00"
+    },
+    "affine_congestion@max_cost_strategy_size": {
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/challenges/max_cost_strategy_size.json": "526c3a4f96f905ac3d1ea39c730462d7612589954227476b3bc114df63e348c2",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostStrategySize.lean": "82550e3b50afde302a1a6de2bea5a6e99682cb14d7c7939ff0dd7d7bbe606652"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "challenge",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/affine_congestion/challenges/max_cost_strategy_size_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261206T135945Z-setup_reviewer-claude-code-178e",
+        "sha256": "9e7c42478b850f01cf27ab3ee6cad5abc31f51fef4ce5e54dbada97c25ef5f7f"
+      },
+      "sealed_at": "2026-12-06T14:08:23+00:00"
     },
     "pollution_shapley": {
       "domain": "pollution_shapley",
