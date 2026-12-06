@@ -118,6 +118,10 @@ RUNS_NAME = 'runs.json'
 # records of the papers that auto-paper built (``paper_runs.DIR_NAME``).
 RUN_FILES_NAME = 'runs'
 PAPER_RUNS_NAME = 'paper_runs'
+# A challenge's certificate module and its declaration
+# (``lean_certificates.MODULE`` and ``DECLARATION``).
+CERTIFICATE_MODULE = 'Certificate'
+CERTIFICATE_DECLARATION = 'certificate.json'
 FRONTIER_NAME = 'frontier.md'
 REGISTER_NAME = 'questions.json'
 # The heading of the last section of a list of open questions, which holds
@@ -584,6 +588,7 @@ def _challenge_paths(root: pathlib.Path, segment: Segment, unit: seal.Unit,
     files = {
         challenges.json_file(unit.domain, unit.question),
         challenges.calibration_json(unit.domain, unit.question),
+        f'{pack}{challenges.DIR}/{unit.question}/{CERTIFICATE_DECLARATION}',
         seal.review_file(unit),
         f'{pack}{RUNS_NAME}',
         freeze.SEAL_NAME,
@@ -595,9 +600,11 @@ def _challenge_paths(root: pathlib.Path, segment: Segment, unit: seal.Unit,
     if lean_dir is not None:
         own = (f'{lean_dir}/{challenges.LEAN_DIR}/'
                f'{seal.camel_case(unit.question)}')
-        # The challenge, its calibration's statements and their proofs.
+        # The challenge, its calibration's statements and their proofs, and
+        # its certificate module.
         files.update(
-            (f'{own}.lean', f'{own}/{challenges.CALIBRATION_LEAN}.lean'))
+            (f'{own}.lean', f'{own}/{challenges.CALIBRATION_LEAN}.lean',
+             f'{own}/{CERTIFICATE_MODULE}.lean'))
         folders.append(f'{own}/{challenges.CALIBRATION_LEAN}/')
 
     def allowed(path: str) -> bool:

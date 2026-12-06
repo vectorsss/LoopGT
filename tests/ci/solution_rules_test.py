@@ -10,6 +10,7 @@ from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import seal
 from loopgt.core import solutions
+from loopgt.records import lean_certificates
 from loopgt.records import scaffold
 from loopgt.records import solution_records
 from ci.gate import review_gate
@@ -462,6 +463,66 @@ class CertificateSolutionTest(_SolutionTestCase):
         record['certificates'] = ['domains/toy/fixtures/valid/one.json']
         path.write_text(json.dumps(record, indent=2) + '\n')
         self._assert_problem(self._check(), f'{_RECORD} is not what')
+
+
+class LeanCertificateSolutionTest(_SolutionTestCase):
+    """A proof written from the data of a certificate checked in Lean: a
+    proof like any other, whose data is what it proves."""
+
+    _DATA = f'results/{_CLAIM}/lean_certificate.json'
+
+    def _setup(self) -> None:
+        fake_repo.write_solvable(self.root)
+        fake_repo.write_certificate_module(self.root)
+
+    def _new(self, data: object) -> None:
+        scaffold.new_solution(self.root,
+                              'worst_ratio',
+                              'lower',
+                              '17/12',
+                              certificate=True)
+        path = self.root / self._DATA
+        path.write_text(
+            json.dumps({
+                **json.loads(path.read_text()), 'data': data
+            }))
+        lean_certificates.write_proof(self.root, _CLAIM)
+
+    def test_a_proof_written_from_its_data_passes(self):
+        self._new({'xs': ['1/2', '3'], 'size': 2})
+        self.assertEqual(self._check(), [])
+        # CI audits its theorem, as any proof's.
+        self.assertEqual(
+            audit_gate.solutions_touched(self.root, self.base, self._head()),
+            {'toy': {_THEOREM}})
+
+    def test_a_proof_that_its_data_does_not_give_fails(self):
+        self._new({'xs': ['1/2'], 'size': 1})
+        proof = self.root / _PROOF
+        proof.write_text(proof.read_text().replace('(1/2 : Rat)', '1'))
+        self._assert_problem(
+            self._check(), f'{_PROOF} is not what `python -m loopgt '
+            f'certificate-proof {_CLAIM}` writes from {self._DATA}')
+
+    def test_data_that_is_no_data_fails(self):
+        self._new({'xs': [], 'size': 0})
+        path = self.root / self._DATA
+        path.write_text(path.read_text().replace('[]', '["sorry"]'))
+        self._assert_problem(self._check(), '"sorry" is not a rational')
+
+    def test_data_of_a_direction_without_a_module_fails(self):
+        scaffold.new_solution(self.root, 'worst_ratio', 'upper', '1')
+        path = self.root / 'results/worst_ratio_upper_1/lean_certificate.json'
+        path.write_text(
+            json.dumps({
+                'challenge': 'toy@worst_ratio',
+                'side': 'upper',
+                'value': '1',
+                'data': 1
+            }))
+        self._assert_problem(
+            self._check(), 'toy@worst_ratio has no certificate module of the '
+            'direction upper')
 
 
 _REDUCTION = 'worst_ratio_lower_17_over_12_assuming_big_conjecture'
