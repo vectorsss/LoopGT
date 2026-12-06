@@ -1015,14 +1015,15 @@ model of its own and judges no mathematics:
 *   **Checking.** No Solver's word counts. An attempt holds if its branch
     only adds files, regular ones, that make one solution of that challenge
     and direction; the gate's Lean lint passes on them under the strict
-    rules, before anything of them is built; `solutions.check` passes; the
-    audit proves its theorem in a fresh work tree of its commit with an
-    environment that holds no credentials (or the domain's checker accepts
-    its certificate); and its value beats the best of its side strictly, as
-    the gate's race asks. The Lean packages that the work trees share must
-    be at the commits of `lake-manifest.json`, unchanged, before a round and
-    after it; if a round changed them, none of its attempts counts and the
-    paper stops.
+    rules, before anything of them is built; `solutions.check` passes, and
+    a proof that comes with the data of a certificate checked in Lean is
+    what `certificate-proof` writes from it; the audit proves its theorem
+    in a fresh work tree of its commit with an environment that holds no
+    credentials (or the domain's checker accepts its certificate); and its
+    value beats the best of its side strictly, as the gate's race asks.
+    The Lean packages that the work trees share must be at the commits of
+    `lake-manifest.json`, unchanged, before a round and after it; if a
+    round changed them, none of its attempts counts and the paper stops.
 *   **Delivery.** The best of each direction is merged in a `solve` stage,
     its files in one commit, and sealed at once by `seal-solutions` in a
     `seal` stage. If the best lower bound exceeds the best upper one, or a
@@ -1041,6 +1042,18 @@ model of its own and judges no mathematics:
     under `searched` (`loopgt/records/searched.py`). The question's page
     on the site lists those lines under its challenge as searched without
     success, reported and not verified.
+
+**Certificates.** Where a direction's answer is an instance, the Modeler
+of a `challenge` stage writes the challenge's certificate module, which a
+Prover completes with the calibration (`docs/domain_packs.md`,
+"Certificates checked in Lean"), and a Solver gives the instance as data:
+`new-solution ... --certificate`, then `certificate-proof`, whose proof the
+audit checks at trust level `L1`. This needs no flag. `--checkers` still
+asks the Modeler of the Setup for Python checkers and fixtures, which are
+then fast filters for Solvers and the checkers of `L4` certificates: they
+are not pointed at Lean certificates, because a certificate module belongs
+to one challenge, not to the Setup, and needs no review, where a checker
+is part of the Setup's unit and its review.
 
 `--survey` surveys a domain that has its open questions again, so that the
 survey reads the results that the paper merged since the last one; the

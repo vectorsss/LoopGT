@@ -34,16 +34,21 @@ by round:
     come from the same hand (``frontier``). It writes the calibration, its
     targets in ``<question>/calibration.json`` and their statements in
     ``Calibration.lean``, with a ``distinguish`` target per misreading, and
-    no proof.
+    no proof. Where a solution of a direction would be an instance, it also
+    writes the challenge's certificate module (``lean_certificates``), with
+    ``check_sound`` left as ``sorry``.
 2.  The challenge must have its form, with a calibration of every kind it
     needs.
-3.  The audit checks the calibration. If a target is not proved, a Prover
-    run proves what it can, in ``Calibration/Proof.lean``; the pipeline
-    restores the challenge's files and those of its calibration if it
-    changed them, and audits again. A target still not proved goes back to
-    the Modeler with the Prover's report: a false target means that the
-    definitions or the target are wrong, and one too hard to prove wants a
-    smaller instance.
+3.  The audit checks the calibration, and Lean builds the certificate
+    module, if there is one. If a target is not proved, or the module does
+    not build or Lean says that it uses ``sorry``, a Prover run proves what
+    it can, in ``Calibration/Proof.lean`` and ``Certificate.lean``; the
+    pipeline restores the challenge's files and those of its calibration if
+    it changed them, and audits again. The module is not audited: a
+    solution's audit decides whether ``check_sound`` holds. A target still
+    not proved goes back to the Modeler with the Prover's report: a false
+    target means that the definitions or the target are wrong, and one too
+    hard to prove wants a smaller instance.
 4.  The Setup Reviewer, in a fresh context, compares the challenge with the
     question and each baseline with its cited source, checks that the
     calibration rules out each misreading, and ends its review with a
@@ -100,6 +105,7 @@ from loopgt.pipelines import pipeline
 from loopgt.pipelines import setup
 from loopgt.pipelines import stall
 from loopgt.records import frontier
+from loopgt.records import lean_certificates
 from loopgt.records import ledger
 from loopgt.records import questions
 from loopgt.records import unit_runs
@@ -246,6 +252,17 @@ def _files(root: pathlib.Path, unit: seal.Unit) -> list[str]:
     return [*seal.required_files(root, unit), *seal.material_files(root, unit)]
 
 
+def _certificate_files(root: pathlib.Path, unit: seal.Unit) -> list[str]:
+    """The declaration and the certificate module of the challenge, those
+    that exist."""
+    return [
+        name for name in (
+            lean_certificates.declaration_file(unit.domain, unit.question),
+            lean_certificates.lean_file(domains.load(
+                root, unit.domain), unit.question)) if (root / name).is_file()
+    ]
+
+
 def _exists(root: pathlib.Path, unit: seal.Unit) -> bool:
     return any((root / name).exists() for name in _files(root, unit))
 
@@ -285,6 +302,9 @@ def _precheck(root: pathlib.Path, unit: seal.Unit) -> str:
     ]
     if missing:
         return f'Files of the calibration are missing: {", ".join(missing)}'
+    problem = _certificate_problem(root, unit, found)
+    if problem:
+        return problem
     try:
         seal.review_scope(root, unit)
     except (seal.SealError, domains.DomainError) as error:
@@ -293,6 +313,48 @@ def _precheck(root: pathlib.Path, unit: seal.Unit) -> str:
                 'libraries and other sealed units only; a calibration keeps '
                 'its statements in Calibration.lean itself')
     return ''
+
+
+def _certificate_problem(root: pathlib.Path, unit: seal.Unit,
+                         found: challenges.Challenge) -> str:
+    """Checks the files of the challenge's certificate module: both or
+    neither, and the declaration in its form. Returns an objection."""
+    files = _certificate_files(root, unit)
+    if len(files) == 1:
+        return ('A certificate module has its declaration and its Lean file; '
+                f'only {files[0]} exists (docs/domain_packs.md, "Certificates '
+                'checked in Lean")')
+    try:
+        lean_certificates.load_declaration(root, found)
+    except lean_certificates.CertificateError as error:
+        return ('The declaration of the certificate module does not have its '
+                f'form: {error}')
+    return ''
+
+
+def _certificate_status(challenge: _Challenge) -> dict[str, str]:
+    """Builds the challenge's certificate module, if it has one.
+
+    Returns:
+        Its ``check_sound``, with ``build_failed`` if the module does not
+        build or ``sorry`` if Lean says that it uses ``sorry``; nothing
+        otherwise. This decides only what the Prover is asked: the audit of
+        each solution decides whether ``check_sound`` holds.
+    """
+    root, unit = challenge.context.root, challenge.unit
+    if len(_certificate_files(root, unit)) < 2:
+        return {}
+    domain = domains.load(root, unit.domain)
+    theorem = (f'{lean_certificates.namespace(unit.domain, unit.question)}.'
+               f'{lean_certificates.SOUNDNESS}')
+    returncode, output = challenge.build_runner(
+        ['lake', 'build',
+         lean_certificates.module(domain, unit.question)], root)
+    if returncode != 0:
+        return {theorem: lean_audit.BUILD_FAILED}
+    if "declaration uses 'sorry'" in output:
+        return {theorem: lean_audit.SORRY}
+    return {}
 
 
 def _audit_calibration(
@@ -380,17 +442,19 @@ def _prove(challenge: _Challenge, state: _State) -> str:
                               'not calibrate the challenge')
         return ''
     state.audit, open_targets = _audit_calibration(challenge)
+    open_targets.update(_certificate_status(challenge))
     if not open_targets:
         return ''
     run_id = _run_prover(challenge, open_targets)
     state.audit, open_targets = _audit_calibration(challenge)
+    open_targets.update(_certificate_status(challenge))
     if not open_targets:
         return ''
     state.audit = None
     report = root / paths.RUNS_DIR / run_id / PROVER_REPORT_NAME
     told = (report.read_text(
         encoding='utf-8').strip() if report.is_file() else '')
-    return ('A Prover could not prove these calibration targets: ' + ', '.join(
+    return ('A Prover could not prove these targets: ' + ', '.join(
         f'`{name}` ({status})' for name, status in open_targets.items()) +
             '. A false target means that the definitions or the target are '
             'wrong: find which, and fix it. A target that is true but too '
@@ -598,7 +662,8 @@ def _deliver(challenge: _Challenge,
         *_files(root, unit), *freeze.expand_entries(root, [
             challenges.calibration_proof_dir(domains.load(root, unit.domain),
                                              unit.question)
-        ]), *unit_runs.committed_paths(f'{paths.DOMAINS_DIR}/{unit.domain}')
+        ]), *_certificate_files(root, unit),
+        *unit_runs.committed_paths(f'{paths.DOMAINS_DIR}/{unit.domain}')
     ]
     lock = [challenge.subject.review_file, freeze.SEAL_NAME, ledger.INDEX_PATH]
     if registered:

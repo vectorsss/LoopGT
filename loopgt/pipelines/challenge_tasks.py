@@ -15,6 +15,7 @@ from loopgt.core import seal
 from loopgt.core import solutions
 from loopgt.pipelines import pipeline
 from loopgt.records import frontier
+from loopgt.records import lean_certificates
 from loopgt.records import questions
 
 # What the Prover writes in its run's directory about the targets it did
@@ -144,6 +145,18 @@ def _drafter_parts(subject: Subject) -> list[str]:
         f'Lean file. Do not take a bound from {frontier.path(unit.domain)} '
         'or from the question above: the reviewer checks each baseline '
         'against the source you cite.',
+        'If a solution of one direction would be an explicit instance, a '
+        'lower bound that an instance attains or a counterexample to the '
+        'conjecture, also write the challenge\'s certificate module, '
+        f'{lean_certificates.lean_file(domain, unit.question)}, and its '
+        'declaration, '
+        f'{lean_certificates.declaration_file(unit.domain, unit.question)}: '
+        'the data type of an instance, `check` by structural recursion and '
+        'the statement of `check_sound`, whose proof you leave as `sorry` '
+        '(`docs/domain_packs.md`, "Certificates checked in Lean"; '
+        '`new-challenge --certificate <direction>` scaffolds them). It needs '
+        'no review: a solution whose data `check` accepts is proved by the '
+        'kernel, and a wrong module proves none.',
     ]
 
 
@@ -198,6 +211,16 @@ def prover(subject: Subject, open_targets: dict[str, str]) -> str:
                       for name, status in open_targets.items()
                       if name in targets)
     folder = challenges.calibration_proof_dir(domain, unit.question)
+    soundness = (f'{lean_certificates.namespace(unit.domain, unit.question)}.'
+                 f'{lean_certificates.SOUNDNESS}')
+    certificate = [] if soundness not in open_targets else [
+        f'Prove also `{soundness}` in '
+        f'{lean_certificates.lean_file(domain, unit.question)} (now '
+        f'{open_targets[soundness]}): what `check` accepts solves the '
+        'direction that the certificate module serves. Change neither its '
+        'statement nor `check` nor the data type; if `check` accepts data '
+        'that does not solve it, report that instead.'
+    ]
     return '\n\n'.join([
         f'Challenge: {unit.name}',
         f'Prove the calibration of the challenge {unit.name}: each theorem '
@@ -208,10 +231,12 @@ def prover(subject: Subject, open_targets: dict[str, str]) -> str:
         'Copy the header of '
         f'{challenges.calibration_file(domain, unit.question)} and import '
         f'{challenges.calibration_module(domain, unit.question)}; helper '
-        f'lemmas go in the same folder ({folder}). Change no other file: the '
-        'pipeline restores the challenge\'s files and its calibration\'s if '
-        'you do.',
-        f'Targets that are not proved yet:\n{lines}',
+        f'lemmas go in the same folder ({folder}). Change no other file' +
+        (' but the certificate module below' if certificate else '') +
+        ': the pipeline restores the challenge\'s files and its '
+        'calibration\'s if you do.',
+        f'Targets that are not proved yet:\n{lines or "none"}',
+        *certificate,
         'Use the three standard axioms alone: no `sorry`, no new axiom, no '
         f'native_decide. Check with `python -m loopgt audit {unit.domain}`. '
         'If a target is false, do not prove anything in its place: write why, '

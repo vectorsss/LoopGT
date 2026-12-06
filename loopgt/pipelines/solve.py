@@ -43,7 +43,9 @@ No Solver's word counts. An attempt holds only if
 
 1.  its branch adds exactly one solution, of this challenge, in this
     direction and without a hypothesis, and changes no other file;
-2.  ``solutions.check`` passes on it;
+2.  ``solutions.check`` passes on it, and a proof that comes with the
+    data of a certificate checked in Lean is what ``certificate-proof``
+    writes from it (``lean_certificates.problems``);
 3.  a proof: the audit, in a fresh work tree of its commit and with an
     environment that holds no credentials, proves its theorem from the
     standard axioms alone, as ``seal-solutions`` will; a certificate: the
@@ -85,6 +87,7 @@ from loopgt.launcher import runner
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import seal_solutions
+from loopgt.records import lean_certificates
 from loopgt.records import searched as searched_lib
 from loopgt.records import unit_runs
 
@@ -637,6 +640,7 @@ class _Scheduler:
                 if not problems:
                     problems += solutions.check(tree, self.domain,
                                                 solution.claim)
+                    problems += lean_certificates.problems(tree, solution)
                 if not problems:
                     problems += self._holds(tree, solution, env)
         if not problems:

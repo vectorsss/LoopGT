@@ -33,20 +33,34 @@ Procedure:
 
     (`--proves` or `--refutes` for a conjecture). It writes the claim, its
     records and `Claims/<Claim>/Proof.lean`, with the proof left as `sorry`.
-    On a side that takes a certificate (its `certificate` in the challenge's
-    JSON file), `--certificate` writes `results/<claim>/certificate.json`
-    in place of the proof: add the instance that the checker needs, keep
-    the type and `data.value`, and run `python -m loopgt verify` on it. The
-    value must be above the side's threshold. The result is then at trust
-    level L4.
+    If the challenge has a certificate module that serves your direction
+    (`domains/<d>/challenges/<question>/certificate.json` names it), and
+    your answer is an instance, add `--certificate`: it also writes
+    `results/<claim>/lean_certificate.json`, whose `data` you fill with the
+    instance, in the JSON form that the declaration gives
+    (`docs/domain_packs.md`, "Certificates checked in Lean"). Find it with
+    any tool, a search script for example; read `check` in
+    `Challenges/<Question>/Certificate.lean` to see what it must satisfy,
+    and use the domain's Python checker, if it has one, as a fast filter.
+    Then `python -m loopgt certificate-proof <claim>` writes the proof,
+    which the kernel checks with `decide +kernel`: change neither it nor
+    the data afterwards, for the gate compares them. The result is a proof,
+    at trust level L1.
+    Otherwise, on a side that takes a certificate that a checker decides
+    (its `certificate` in the challenge's JSON file), `--certificate`
+    writes `results/<claim>/certificate.json` in place of the proof: add
+    the instance that the checker needs, keep the type and `data.value`,
+    and run `python -m loopgt verify` on it. The value must be above the
+    side's threshold. The result is then at trust level L4.
 4.  Prove `Stmt_solution` in `Proof.lean`, with helper lemmas there or in
     other files of that folder, in the claim's namespace. Change no other
     file that `new-solution` wrote: the gate compares each one with what it
     writes, byte for byte.
 5.  Run `python -m loopgt audit <domain> --only <theorem>` until it reports
-    `proved`, from the three standard axioms alone; or, for a certificate,
-    `python -m loopgt verify results/<claim>/certificate.json` until it is
-    valid.
+    `proved`, from the three standard axioms alone, the proof written from
+    a certificate's data included; or, for a certificate that a checker
+    decides, `python -m loopgt verify results/<claim>/certificate.json`
+    until it is valid.
 
 A reduction. If you can prove the bound only from a conjecture, you may
 submit that implication instead (`docs/domain_packs.md`, "Reductions"):
@@ -77,8 +91,9 @@ Rules:
     record of runs and nothing about what you searched: `auto-solve`
     writes those itself, from the records of the runs and your closing
     lines.
-*   No `sorry`, no new `axiom`, no `native_decide`, and nothing that the
-    Lean lint rejects (`docs/ci.md`, "Lean lint").
+*   No `sorry`, no new `axiom`, no `native_decide` or `decide +native`,
+    and nothing that the Lean lint rejects (`docs/ci.md`, "Lean lint").
+    `decide +kernel` is allowed: the kernel checks it.
 *   If you find that the challenge cannot mean what its question asks, or
     that a solution on `main` contradicts yours, stop and report it
     (`agents/prompts/join.md`, "A problem with a question").

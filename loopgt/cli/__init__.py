@@ -19,6 +19,8 @@ Commands:
     new-challenge <domain> <question>  Create a draft challenge of an open
                             question, with an empty calibration.
     new-solution <question> ...  Create a solution of a sealed challenge.
+    certificate-proof <claim>  Write the proof of a solution from the data
+                            of its certificate (docs/domain_packs.md).
     backends                List the agent backends and the active settings.
     run --role <role> ...   Start a role with a coding agent (docs/agents.md).
     levels                  Show the review level of every unit, and why a

@@ -157,7 +157,11 @@ audit and the ledger report it, and the ledger caps the status of
     entries, and an approved entry counts only if a frozen file declares
     it, so that an axiom of the same name elsewhere does not pass for it.
     `sorryAx` means unfinished. A custom `axiom` or `native_decide` shows
-    up as a forbidden axiom.
+    up as a forbidden axiom: `native_decide` rests on `Lean.ofReduceBool`,
+    which trusts the compiler. `decide +kernel` does not: the kernel
+    evaluates the decision as it checks any proof, and the theorem depends
+    on the standard axioms alone. Certificates checked in Lean rest on it
+    (below).
 *   A claim's statement must not be able to hold vacuously. `Holds`,
     `Bounded`, `Weaker`, `StrictlyWeaker`, `NeverExceeds` and
     `LowersUpperBound` say something of every valid instance that satisfies
@@ -239,9 +243,48 @@ audit and the ledger report it, and the ledger caps the status of
 Statuses: `proved`, `sorry`, `forbidden_axioms`, `statement_mismatch`,
 `vacuous`, `build_failed`.
 
+Each command of the audit, a `lake build` or a check, may run an hour
+before it fails its target alone (`lean_audit.run_subprocess`), and so may
+each command of `seal-solutions` and of the Solvers' scheduler; CI's Lean
+job has three hours in all. A proof by `decide +kernel` of a large
+certificate takes its kernel's time once per build: 26 s for a 208 KB
+certificate, 40 s for 660 KB.
+
+## Certificates checked in Lean (L1)
+
+A challenge may come with a certificate module, whose `check` decides an
+instance and whose `check_sound` says that what `check` accepts solves one
+direction of the challenge (`docs/domain_packs.md`, "Certificates checked
+in Lean"). A solution of that direction then gives the instance as data,
+in `results/<claim>/lean_certificate.json`, and
+`python -m loopgt certificate-proof <claim>` writes its `Proof.lean` from
+it: `check_sound` applied to the data, as a Lean term, and to
+`by decide +kernel`.
+
+*   The solution is an ordinary proof of its sealed statement. The audit
+    checks it as any other: the theorem's type, and its axioms, those of
+    `check`, `check_sound` and the kernel's evaluation included, which are
+    the three standard ones.
+*   So the module needs no review. A `check` that accepts too much leaves
+    `check_sound` unproved, a `check_sound` that states something else
+    gives the proof another type, and data that `check` rejects gives no
+    proof: no solution counts in any of these cases.
+*   The data reaches Lean as data only: integers, rationals written
+    `(p/q : Rat)`, booleans, lists and anonymous constructors in the order
+    that the challenge declares (`loopgt/records/lean_certificates.py`).
+    Nothing else passes, so no code rides in it. The gate requires the
+    proof to be exactly what `certificate-proof` writes from the data, so
+    that the published data is what the audit proved.
+*   The result is at trust level `L1`, not `L4`: it trusts what every
+    proof trusts, the kernel's check during the build (below, "What the
+    layer does not catch") and the Setup, and no checker's implementation.
+
 ## Certificates (L4)
 
-`python -m loopgt verify <file>...`:
+`python -m loopgt verify <file>...`. A certificate that a Python checker
+decides is at trust level `L4`; prefer a certificate checked in Lean
+(above), at `L1`, wherever a challenge has a certificate module. Python
+checkers stay as fast filters for solvers, and `selftest` still runs them.
 
 *   The agent finds a certificate with any tool. A frozen checker
     re-checks it from the certificate data alone.

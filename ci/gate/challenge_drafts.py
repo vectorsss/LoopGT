@@ -24,13 +24,25 @@ challenge of that question.
     the challenge's two files, which the base does not have, and may add
     its calibration, both files of it, and the proofs of the calibration.
     In ``challenges/<question>/`` it adds ``calibration.json`` and nothing
-    else, and no review. The JSON file has the form of ``challenges`` and
-    names an open question of the domain's register, and the domain's Setup
-    is sealed or frozen. The Lean file opens the challenge's namespace, and
+    else but the declaration of a certificate module (below), and no
+    review. The JSON file has the form of ``challenges`` and names an open
+    question of the domain's register, and the domain's Setup is sealed or
+    frozen. The Lean file opens the challenge's namespace, and
     the calibration's file the calibration's. The draft stays at the level
     ``draft`` until the owner's pipeline seals it, with a calibration that
     the audit proves (``loopgt.core.seal``). The Lean lint reads the Lean
     files like any other (``lean_lint``).
+*   Such a draft may also add the challenge's certificate module
+    (``lean_certificates``): its declaration,
+    ``challenges/<question>/certificate.json``, and its Lean file,
+    ``Challenges/<Question>/Certificate.lean``, both of them. Or, under the
+    strict rules, a pull request adds those two files alone to a challenge
+    that the base has, sealed or not, if it has none yet. Neither needs a
+    review: a wrong ``check`` or ``check_sound`` proves no solution. The
+    declaration has its form and serves a direction of the challenge, and
+    the Lean file opens the certificate module's namespace. A certificate
+    module is never changed this way, so that no solution that rests on it
+    breaks.
 """
 
 from collections.abc import Sequence
@@ -41,6 +53,7 @@ from loopgt.core import challenges
 from loopgt.core import domains
 from loopgt.core import paths
 from loopgt.core import seal
+from loopgt.records import lean_certificates
 from loopgt.records import questions
 from ci import git
 
@@ -72,7 +85,8 @@ def _lean_files(root: pathlib.Path) -> dict[str, _Key]:
         for question in challenges.ids(domain.path):
             for path in (challenges.lean_file(domain, question),
                          challenges.calibration_file(domain, question),
-                         challenges.calibration_proof_dir(domain, question)):
+                         challenges.calibration_proof_dir(domain, question),
+                         lean_certificates.lean_file(domain, question)):
                 found[path] = (name, question)
     return found
 
@@ -81,8 +95,8 @@ def _challenge_of(path: str, lean_files: dict[str, _Key]) -> _Key | None:
     """Returns the domain and question of a challenge's file, or None.
 
     The files of a challenge are its JSON file, its review, the files in
-    ``challenges/<question>/``, its Lean files and the proofs of its
-    calibration.
+    ``challenges/<question>/``, its Lean files, its certificate module and
+    the proofs of its calibration.
     """
     parts = path.split('/')
     if (len(parts) >= 4 and parts[0] == paths.DOMAINS_DIR and
@@ -155,6 +169,49 @@ def _unit_files(root: pathlib.Path, domain: domains.Domain, question: str,
     return files
 
 
+def _certificate_files(domain: domains.Domain, question: str) -> list[str]:
+    """The files of a challenge's certificate module: its declaration and
+    its Lean file."""
+    return [
+        lean_certificates.declaration_file(domain.name, question),
+        lean_certificates.lean_file(domain, question)
+    ]
+
+
+def _certificate_problems(root: pathlib.Path, base: str, domain: domains.Domain,
+                          question: str) -> list[str]:
+    """Checks the certificate module that a pull request adds to a
+    challenge: both files, new at the base, the declaration in its form and
+    the Lean file in its namespace."""
+    unit = f'{domain.name}@{question}'
+    files = _certificate_files(domain, question)
+    problems = [
+        f'{path}: the certificate module of {unit} exists at the base; a pull '
+        'request adds one, and changes none'
+        for path in files
+        if git.show(root, base, path) is not None
+    ]
+    problems += [
+        f'{path} is missing: a certificate module has its declaration and '
+        'its Lean file' for path in files if not (root / path).is_file()
+    ]
+    if problems:
+        return problems
+    try:
+        lean_certificates.load_declaration(
+            root, challenges.load(root, domain.name, question))
+    except (challenges.ChallengeError,
+            lean_certificates.CertificateError) as error:
+        problems.append(str(error))
+    namespace = lean_certificates.namespace(domain.name, question)
+    text = (root / files[1]).read_bytes().decode('utf-8', 'replace')
+    if not re.search(rf'^namespace {re.escape(namespace)}\s*$', text, re.M):
+        problems.append(f'{files[1]}: its definitions are in the namespace '
+                        f'{namespace}, which it opens with `namespace '
+                        f'{namespace}`')
+    return problems
+
+
 def _file_problems(root: pathlib.Path, base: str, domain: domains.Domain,
                    question: str, changed: Sequence[str],
                    files: Sequence[str]) -> list[str]:
@@ -163,8 +220,11 @@ def _file_problems(root: pathlib.Path, base: str, domain: domains.Domain,
     proofs = challenges.calibration_proof_dir(domain, question)
     problems = [
         f'{path}: a pull request that drafts the challenge {unit} changes '
-        f'nothing but {", ".join(files)} and the proofs in {proofs}'
-        for path in sorted(set(changed) - set(files))
+        f'nothing but {", ".join(files)}, the proofs in {proofs} and its '
+        'certificate module'
+        for path in sorted(
+            set(changed) - set(files) -
+            set(_certificate_files(domain, question)))
         if not path.startswith(proofs)
     ]
     for path in files:
@@ -211,7 +271,18 @@ def check_strict(root: pathlib.Path, base: str,
         domain = domains.load(root, domain_name)
     except domains.DomainError as error:
         return [f'{unit}: the domain does not load: {error}']
+    certificate = _certificate_files(domain, question)
+    if set(owned) <= set(certificate) and git.show(
+            root, base, challenges.json_file(domain_name,
+                                             question)) is not None:
+        return [
+            f'{path}: a pull request that adds the certificate module of '
+            f'{unit} changes nothing else'
+            for path in sorted(set(changed) - set(certificate))
+        ] + _certificate_problems(root, base, domain, question)
     files = _unit_files(root, domain, question, changed)
     problems = _file_problems(root, base, domain, question, changed, files)
+    if set(certificate) & set(changed):
+        problems += _certificate_problems(root, base, domain, question)
     return problems or _content_problems(root, domain_name, question,
                                          [files[1], *files[3:]])

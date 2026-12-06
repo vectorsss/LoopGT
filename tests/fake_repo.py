@@ -407,6 +407,24 @@ def write_checkers(root: pathlib.Path) -> None:
             json.dumps(certificate('2', number)))
 
 
+# The certificate module of ``toy@worst_ratio`` (``lean_certificates``).
+CERTIFICATE_MODULE = f'{_LEAN_BASE}/Toy/Challenges/WorstRatio/Certificate.lean'
+CERTIFICATE_DECLARATION = 'domains/toy/challenges/worst_ratio/certificate.json'
+
+
+def write_certificate_module(root: pathlib.Path, side: str = 'lower') -> None:
+    """Writes a certificate module of ``toy@worst_ratio``, of one direction,
+    and its declaration: an object ``{"xs": [...], "size": n}``."""
+    declaration = {'challenge': 'toy@worst_ratio', 'side': side}
+    path = root / CERTIFICATE_DECLARATION
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({**declaration, 'objects': [['xs', 'size']]}))
+    path = root / CERTIFICATE_MODULE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    namespace = 'LoopGT.Toy.Challenges.WorstRatio.Certificate'
+    path.write_text(f'{LEAN_HEADER}namespace {namespace}\n\nend {namespace}\n')
+
+
 def write_solvable(root: pathlib.Path,
                    kind: str = 'bound',
                    lower: str | None = 'RaisesLowerBound',

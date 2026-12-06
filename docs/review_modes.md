@@ -253,8 +253,11 @@ entry and published run out, and says so (`docs/agents.md`, "Records of
 runs"). A seal cannot be delivered from an `agent/` branch, because those
 may not change `sealed.lock`.
 
-The Modeler writes certificate checkers only with `--checkers`. If the
-round limit is reached first, `auto-setup` prints a stall report (below)
+The Modeler writes certificate checkers only with `--checkers`. They are
+Python checkers of the Setup, decided at `L4`; a challenge's certificate
+module, which the kernel checks at `L1`, needs no flag and no review
+(`docs/domain_packs.md`, "Certificates checked in Lean"). If the round
+limit is reached first, `auto-setup` prints a stall report (below)
 of every review of the Setup kept in `runs/`.
 
 The same steps by hand:
@@ -489,7 +492,9 @@ same Solvers on one challenge for anyone, and delivers each solution as a
 pull request of its own, which `seal-solutions` seals after its merge
 (`docs/agents.md`, "Solving one challenge"). A sealed
 solution is at level `agent`, like any seal. It is `verified` at trust
-level `L1`, or `L4` with a certificate; `approved` still needs the Reviewer
+level `L1`, a proof written from the data of a certificate checked in Lean
+included, or `L4` with a certificate that a checker decides; `approved`
+still needs the Reviewer
 and the grade `SUBSTANTIVE`, and `accepted` a human who freezes its two
 files at sign-off.
 

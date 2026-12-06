@@ -13,6 +13,7 @@ from loopgt.core import challenges
 from loopgt.core import solutions
 from loopgt.pipelines import paper_record
 from loopgt.records import frontier
+from loopgt.records import lean_certificates
 from loopgt.records import ledger
 from loopgt.records import paper_runs
 from loopgt.records import questions
@@ -156,8 +157,11 @@ class ShapeTest(_ShapeTestCase):
                    'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/'
                    'Calibration.lean',
                    'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/'
-                   'Calibration/Proof.lean', 'domains/toy/runs.json',
-                   'sealed.lock', 'results/README.md',
+                   'Calibration/Proof.lean',
+                   'domains/toy/challenges/worst_ratio/certificate.json',
+                   'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/'
+                   'Certificate.lean', 'domains/toy/runs.json', 'sealed.lock',
+                   'results/README.md',
                    'domains/toy/runs/20261202T100000Z-modeler-fake-0001/'
                    'prompt.md')
         refused = ('domains/toy/challenges/other.json',
@@ -167,6 +171,8 @@ class ShapeTest(_ShapeTestCase):
                    'domains/toy/challenges/other/calibration.json',
                    'lean/LoopGT/Domains/Toy/Challenges/Other.lean',
                    'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Other.lean',
+                   'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/'
+                   'Certificate/Lemmas.lean',
                    'lean/LoopGT/Domains/Toy/Setup.lean',
                    'results/c/result.json')
         self.assertEqual(self._refused('challenge toy@worst_ratio', *allowed),
@@ -352,6 +358,9 @@ class ShapeTest(_ShapeTestCase):
         self.assertEqual(stages.RUNS_NAME, unit_runs.FILE_NAME)
         self.assertEqual(stages.RUN_FILES_NAME, run_files.DIR_NAME)
         self.assertEqual(stages.PAPER_RUNS_NAME, paper_runs.DIR_NAME)
+        self.assertEqual(stages.CERTIFICATE_MODULE, lean_certificates.MODULE)
+        self.assertEqual(stages.CERTIFICATE_DECLARATION,
+                         lean_certificates.DECLARATION)
         self.assertEqual(f'domains/toy/{stages.FRONTIER_NAME}',
                          frontier.path('toy'))
         self.assertEqual(f'domains/toy/{stages.REGISTER_NAME}',

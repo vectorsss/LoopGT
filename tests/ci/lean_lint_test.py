@@ -72,6 +72,23 @@ class FindingsTest(unittest.TestCase):
     def test_a_good_proof_passes(self):
         self.assertEqual(lean_lint.findings(_GOOD), [])
 
+    def test_a_kernel_decision_passes_and_compiled_ones_do_not(self):
+        # The kernel evaluates `decide +kernel`; the others trust the
+        # compiler, through `Lean.ofReduceBool`.
+        proof = 'theorem a : check data = true := by\n  {}\n'
+        self.assertEqual(_findings(proof.format('decide +kernel')), [])
+        self.assertEqual(
+            _findings(proof.format('decide (config := { kernel := true })')),
+            [])
+        for tactic, word in (('native_decide',
+                              'native_decide'), ('decide +native', 'native'),
+                             ('decide (config := { native := true })',
+                              'native'), ('exact Lean.ofReduceBool _ _ rfl',
+                                          'ofReduceBool')):
+            with self.subTest(tactic=tactic):
+                self.assertEqual(_findings(proof.format(tactic)),
+                                 [f'line 3: "{word}"'])
+
     def test_every_banned_word_is_found(self):
         for word in (*lean_lint.BANNED, 'register_simp_attr',
                      'declare_syntax_cat'):
@@ -603,12 +620,13 @@ class CheckTest(git_fixture.GitTestCase):
 _CALIBRATION_PROOF = ('lean/LoopGT/Domains/Toy/Challenges/WorstRatio/'
                       'Calibration/Proof.lean')
 _CALIBRATION = 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Calibration.lean'
+_CERTIFICATE = 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Certificate.lean'
 _CHALLENGE = 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.lean'
 
 
 class CalibrationTest(unittest.TestCase):
-    """The files of a challenge's calibration fail every part of every pull
-    request whatever its rules."""
+    """The files of a challenge's calibration and certificate module fail
+    every part of every pull request whatever its rules."""
 
     def _report(self, kind: str, path: str, strict: bool = False) -> str:
         segment = stages.Segment(
@@ -622,7 +640,7 @@ class CalibrationTest(unittest.TestCase):
         # Every part that its report does not fail already: the owner's own
         # stage and a pull request that is not staged.
         for kind in (*stages.AGENT_KINDS, stages.MANUAL, stages.UNMARKED, ''):
-            for path in (_CALIBRATION_PROOF, _CALIBRATION):
+            for path in (_CALIBRATION_PROOF, _CALIBRATION, _CERTIFICATE):
                 with self.subTest(kind=kind, path=path):
                     report = self._report(kind, path)
                     self.assertIn('FAIL', report)
@@ -630,7 +648,10 @@ class CalibrationTest(unittest.TestCase):
 
     def test_other_files_keep_their_rules(self):
         for path in (_CLAIM, 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.'
-                     'lean', 'lean/LoopGT/Domains/Toy/Calibration.lean'):
+                     'lean', 'lean/LoopGT/Domains/Toy/Calibration.lean',
+                     'lean/LoopGT/Domains/Toy/Certificate.lean',
+                     'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/'
+                     'Certificate/Lemma.lean'):
             for kind in (stages.MANUAL, ''):
                 with self.subTest(path=path, kind=kind):
                     self.assertEqual(self._report(kind, path), '')
@@ -701,6 +722,15 @@ class CalibrationMainTest(git_fixture.GitTestCase):
         code, output = self._main()
         self.assertEqual(code, 1, output)
         self.assertIn('FAIL: agents wrote these files of a calibration', output)
+
+    def test_the_owners_own_certificate_module_is_linted_strictly(self):
+        self.commit({
+            _CERTIFICATE: 'module\n\ndef check : Bool := by\n'
+                          '  native_decide\n'
+        })
+        code, output = self._main()
+        self.assertEqual(code, 1, output)
+        self.assertIn('a calibration or a certificate module', output)
 
     def test_the_owners_other_files_are_only_reported(self):
         self.commit({_PROOFS: '#eval 1\n'})

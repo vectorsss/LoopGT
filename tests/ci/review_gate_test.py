@@ -625,6 +625,72 @@ class CalibrationDraftTest(_DraftTestCase):
                              f'namespace {_CHALLENGE_NAMESPACE}.Calibration')
 
 
+_CERTIFICATE_FILES = {
+    fake_repo.CERTIFICATE_DECLARATION:
+        json.dumps({
+            'challenge': 'toy@worst_ratio',
+            'side': 'lower',
+            'objects': [['xs']]
+        }),
+    fake_repo.CERTIFICATE_MODULE:
+        'namespace LoopGT.Toy.Challenges.WorstRatio.Certificate\n',
+}
+
+
+class CertificateDraftTest(_DraftTestCase):
+    """A challenge's certificate module: with its draft, or alone, added to
+    a challenge of the base."""
+
+    def test_it_comes_with_its_draft(self):
+        self.commit({**_challenge(), **_CERTIFICATE_FILES})
+        self.assertEqual(self._check(strict=True).problems, [])
+
+    def test_it_is_added_alone_to_a_challenge_of_the_base(self):
+        self.base = self.commit(_challenge())
+        self.commit(_CERTIFICATE_FILES)
+        self.assertEqual(self._check(strict=True).problems, [])
+
+    def test_alone_it_comes_with_nothing_else(self):
+        self.base = self.commit(_challenge())
+        self.commit({**_CERTIFICATE_FILES, 'docs/x.md': 'x\n'})
+        self._assert_problem(
+            self._check(strict=True), 'docs/x.md: a pull request that adds '
+            'the certificate module of toy@worst_ratio changes nothing else')
+
+    def test_it_is_never_changed(self):
+        self.base = self.commit({**_challenge(), **_CERTIFICATE_FILES})
+        self.commit({
+            fake_repo.CERTIFICATE_MODULE:
+                _CERTIFICATE_FILES[fake_repo.CERTIFICATE_MODULE] + '-- x\n'
+        })
+        self._assert_problem(self._check(strict=True), 'exists at the base')
+
+    def test_both_files_or_neither(self):
+        for path, text in _CERTIFICATE_FILES.items():
+            with self.subTest(path=path):
+                self.commit({**_challenge(), path: text})
+                other = set(_CERTIFICATE_FILES) - {path}
+                self._assert_problem(self._check(strict=True),
+                                     f'{other.pop()} is missing')
+                self.git('reset', '-q', '--hard', self.base)
+
+    def test_its_declaration_and_its_namespace(self):
+        for path, text, message in (
+            (fake_repo.CERTIFICATE_DECLARATION,
+             json.dumps({
+                 'challenge': 'toy@worst_ratio',
+                 'side': 'refutation',
+                 'objects': []
+             }), '"side" is one of lower'),
+            (fake_repo.CERTIFICATE_MODULE, 'namespace LoopGT.Toy\n',
+             'namespace LoopGT.Toy.Challenges.WorstRatio.Certificate'),
+        ):
+            with self.subTest(path=path):
+                self.commit({**_challenge(), **_CERTIFICATE_FILES, path: text})
+                self._assert_problem(self._check(strict=True), message)
+                self.git('reset', '-q', '--hard', self.base)
+
+
 class StrictRulesTest(_GateTestCase):
     """The shape of a pull request that is not a maintainer's: rounds."""
 

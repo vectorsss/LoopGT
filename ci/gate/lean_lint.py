@@ -106,8 +106,15 @@ So it does in every Lean file that agents write for the owner's pipelines:
     ``seal-claim`` and ``seal-solutions`` deliver there too, and change no
     Lean file;
 *   in a challenge's calibration, ``Calibration.lean`` and the proofs in
-    ``Calibration/``, in every part of every pull request, a pull request
-    that is not staged included.
+    ``Calibration/``, and in its certificate module, ``Certificate.lean``,
+    in every part of every pull request, a pull request that is not staged
+    included.
+
+``decide +kernel`` passes: the kernel evaluates the decision, as it checks
+any proof, and the audit sees no axiom but the standard ones. What
+``native_decide`` and ``decide +native`` rest on, ``Lean.ofReduceBool``,
+trusts the compiler instead, and the words ``native``, ``native_decide``
+and ``ofReduceBool`` are banned.
 
 A seal pins what a file imports, not what its code reads while it is
 elaborated, so code that runs there is refused wherever agents wrote it.
@@ -133,9 +140,12 @@ from ci.gate import maintainers
 from ci.gate import stages
 from ci import git
 
-# A challenge's calibration: its statements and the folder of their proofs
-# (``loopgt.core.challenges``).
-_CALIBRATION = re.compile(r'/Challenges/[^/]+/Calibration(?:\.lean$|/)')
+# What agents write for a challenge, which every rule lints strictly: its
+# calibration, the statements and the folder of their proofs
+# (``loopgt.core.challenges``), and its certificate module
+# (``loopgt.records.lean_certificates``).
+_CALIBRATION = re.compile(
+    r'/Challenges/[^/]+/(?:Calibration(?:\.lean$|/)|Certificate\.lean$)')
 # The branches on which the owner's pipelines deliver a pull request alone,
 # as they name them (``loopgt.pipelines.delivery.SEAL_PREFIX``); a test
 # compares them.
@@ -519,10 +529,11 @@ def _report(found: dict[str, list[str]], segment: stages.Segment) -> str:
 def _calibration_files(found: dict[str, list[str]],
                        segment: stages.Segment) -> str:
     """Reports what the strict rules forbid in the files of a challenge's
-    calibration that a segment adds or changes under the owner's rules: a
-    Modeler and a Prover wrote them, so they fail the segment whatever its
-    rules (``docs/ci.md``, "Lean lint"). Where every finding fails the
-    segment (``lints_strictly``), its report fails on them already."""
+    calibration or certificate module that a segment adds or changes under
+    the owner's rules: a Modeler and a Prover wrote them, so they fail the
+    segment whatever its rules (``docs/ci.md``, "Lean lint"). Where every
+    finding fails the segment (``lints_strictly``), its report fails on them
+    already."""
     if lints_strictly(segment):
         return ''
     files = {
@@ -533,8 +544,9 @@ def _calibration_files(found: dict[str, list[str]],
     if not files:
         return ''
     lines = [
-        'FAIL: agents wrote these files of a calibration, which are linted '
-        'under the strict rules in every part of every pull request:'
+        'FAIL: agents wrote these files of a calibration or a certificate '
+        'module, which are linted under the strict rules in every part of '
+        'every pull request:'
     ]
     for path, items in files.items():
         lines.append(f'    {path}')

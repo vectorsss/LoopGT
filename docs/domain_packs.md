@@ -27,6 +27,8 @@ domains/<name>/
                        the targets of its calibration (below)
   challenges/<question>/calibration_review_agent.md
                        the review of a calibration recorded after the seal
+  challenges/<question>/certificate.json
+                       optional: the declaration of its certificate module
   checkers.py          only if asked: certificate checkers (CHECKERS dict)
   fixtures/valid/      with checkers: certificates they must accept
   fixtures/forged/     with checkers: certificates they must reject
@@ -43,6 +45,8 @@ lean/LoopGT/Domains/<Name>/Challenges/<Question>/Calibration.lean
                                            statements of its calibration
 lean/LoopGT/Domains/<Name>/Challenges/<Question>/Calibration/
                                            their proofs
+lean/LoopGT/Domains/<Name>/Challenges/<Question>/Certificate.lean
+                                           optional: its certificate module
 ```
 
 `<name>` is `snake_case` and `<Name>` is its `UpperCamelCase` form.
@@ -193,6 +197,11 @@ The JSON file says what the challenge asks:
     It comes from the literature, never from the question's bounds in
     `frontier.md`. The value itself is defined only in the Lean file, so a
     baseline need not be rational.
+*   A direction whose solution is an instance, a lower bound that an
+    instance attains or a counterexample to a conjecture, is best served
+    by a certificate module (below, "Certificates checked in Lean"): its
+    solutions give the data of the instance and are proofs, at trust level
+    `L1`, and the module needs no review.
 *   A `lower` side that states `RaisesLowerBound` may also take a
     certificate, `"certificate": {"type": "<type>", "threshold": "4/3"}`:
     a certificate type that the domain's `checkers.py` checks, and a value
@@ -375,8 +384,15 @@ results/<claim>/summary.md
     and what they searched without success, as `auto-solve` writes them
     (`docs/agents.md`, "Solving one challenge"): its contributor's report,
     which nothing checks.
-*   On a side that takes a certificate, `new-solution ... --certificate`
-    writes `results/<claim>/certificate.json` in place of `Proof.lean`: the
+*   On a direction that the challenge's certificate module serves,
+    `new-solution ... --certificate` writes the data of the certificate,
+    `results/<claim>/lean_certificate.json`, still empty, and a
+    `Proof.lean` that waits for it; `certificate-proof` then writes the
+    proof from the data (below, "Certificates checked in Lean"). The
+    solution is a proof like any other, at trust level `L1`.
+*   Otherwise, on a side that takes a certificate,
+    `new-solution ... --certificate` writes
+    `results/<claim>/certificate.json` in place of `Proof.lean`: the
     side's certificate type with the value as `data.value`, to which the
     solver adds the instance. The claim then names the certificate and no
     theorem, is no audit target, and its result is at trust level `L4`;
@@ -389,6 +405,126 @@ results/<claim>/summary.md
     records it relied on, under `relies_on`: if one of them stops counting,
     or the challenge's content changes, the solution is stale
     (`docs/review_modes.md`, "Stale seals").
+
+## Certificates checked in Lean
+
+A question whose answer is an instance, a lower bound that an instance
+attains or a counterexample to a conjecture, has solutions that are mostly
+data: a game, a profile, a list of equilibria. A proof by hand of such a
+fact is long, and `native_decide`, which would let Lean run code, is
+banned. So a challenge may come with a *certificate module* that checks an
+instance by evaluation in Lean's kernel, by reflection
+(`loopgt/records/lean_certificates.py`):
+
+```
+domains/<name>/challenges/<question>/certificate.json      its declaration
+lean/LoopGT/Domains/<Name>/Challenges/<Question>/Certificate.lean
+```
+
+The Lean file, in the namespace
+`LoopGT.<Name>.Challenges.<Question>.Certificate`, holds:
+
+*   a data type, built from `Int`, `Rat`, `Nat`, `Bool`, lists, products
+    and structures;
+*   `check`, a `Bool` function by structural recursion, which the kernel
+    can evaluate: no well-founded recursion, no `partial`, no `Float`;
+*   `check_sound`, which says that what `check` accepts solves one
+    direction of the challenge:
+    `theorem check_sound (c : Rat) (d : Data) (h : check c d = true) :
+    lower c` for a `lower` side, `upper c` likewise, of the side's type,
+    and `theorem check_sound (d : Data) (h : check d = true) : ¬ stmt` to
+    refute a conjecture, `stmt` to prove one.
+
+`check` takes the value of a bound and compares the instance with it, so
+that the proof needs no equation between the value the data gives and the
+value the solution claims. The declaration names the direction and says
+how the data is written in JSON:
+
+```json
+{
+  "challenge": "<name>@<question>",
+  "side": "lower",
+  "objects": [["game", "profile"], ["row", "column"]]
+}
+```
+
+Each entry of `objects` lists the keys of one kind of JSON object, in the
+order of the fields of the structure or product that it stands for; no two
+list the same keys. `new-challenge <name> <question> --certificate <side>`
+scaffolds both files.
+
+**A solution.** `new-solution <question> ... --certificate` writes
+`results/<claim>/lean_certificate.json`:
+
+```json
+{"challenge": "<name>@<question>", "side": "lower", "value": "17/12",
+ "data": null}
+```
+
+The solver puts the instance in `data`, found with any tool, and runs
+`python -m loopgt certificate-proof <claim>`, which writes
+`Claims/<Claim>/Proof.lean`:
+
+```lean
+set_option maxRecDepth 512 in
+set_option maxHeartbeats 200000 in
+theorem solution : Stmt_solution :=
+  LoopGT.<Name>.Challenges.<Question>.Certificate.check_sound (17 / 12)
+    ⟨[(1 : Rat), (1/2 : Rat)], 3, true⟩
+    (by decide +kernel)
+```
+
+`decide +kernel` has the kernel evaluate `check` on the data, with Lean's
+arithmetic on natural numbers, which uses GMP, and no compiled code. The
+data passes into Lean as data only, so no code can ride in it: JSON
+integers, rationals as strings `"p/q"` or `"p"`, written `(p/q : Rat)`,
+booleans, arrays as lists and the declared objects as anonymous
+constructors. Anything else is refused: a floating-point number, `null`,
+another string, an object whose keys `objects` does not list, and nesting
+deeper than 32. The limits of the elaboration and of the kernel's
+recursion grow with the data: Lean's defaults stop at a few thousand list
+elements. A list of 20,000 pairs of rationals, 660 KB of Lean, builds in
+about 40 s; a check of 1023 Nash equilibria of a 10×10 game, 208 KB, in
+about 26 s. A check that recurses in tail position, `ok x && check rest`,
+needs the least depth of the kernel; one that sums a list first,
+`x + total rest`, the most.
+
+**Why nobody reviews it.** The solution's statement is still the one that
+`new-solution` writes from the sealed challenge, and the audit proves it
+from the three standard axioms, or not, like any proof
+(`docs/verification.md`). `check` and `check_sound` are lemmas of that
+proof. If `check` accepts data that does not solve the direction,
+`check_sound` is not proved and the audit reports `sorry` or a forbidden
+axiom; if `check_sound` states something else, the proof does not have the
+solution's type; if `check` rejects the data, `decide` fails and the proof
+does not build. In each case no solution counts. So the trust rests on the
+audit alone, the module needs no review and no seal, and the result is at
+trust level `L1`, as any proved solution, not `L4`: no checker's
+implementation is trusted.
+
+**Its rules.**
+
+*   The module comes with its challenge's draft, both files, or, under the
+    strict rules, in a pull request of its own that adds both files to a
+    challenge that has none, sealed or not (`docs/ci.md`, "Result
+    review"). Nothing changes a module once it is on `main`, so that no
+    solution that rests on it breaks; an owner who must change one checks
+    first that the audit still proves the solutions that import it.
+*   It imports the challenge, the Setup, the Core and libraries alone. The
+    Lean lint reads it under the strict rules in every pull request, as it
+    reads a calibration (`docs/ci.md`, "Lean lint").
+*   In `auto-challenge` the Modeler writes it with `check_sound` left as
+    `sorry`, where the answer of a direction is an instance. The pipeline
+    builds it, and a Prover proves `check_sound` while it proves the
+    calibration. Its draft's commit holds it; the seal does not.
+*   A solution that gives the data is checked by the gate as any solution
+    (above, "Solutions"), and its `Proof.lean` must be exactly what
+    `certificate-proof` writes from its `lean_certificate.json`, so that the
+    data it publishes is what the audit proves. `seal-solutions`, the
+    ledger and the site read it as the proof it is.
+*   A Python checker of the domain, if there is one, may still serve the
+    solver as a fast filter, and `selftest` still runs it: it decides
+    nothing about such a solution.
 
 ## Reductions
 
@@ -512,7 +648,9 @@ A Setup that is already sealed cannot gain a checker without a human:
 
 An autonomous way to add a checker to a sealed Setup is not built yet. Do
 not add a checker to a sealed pack from an agent run; record the need in
-`notes/pending_human.md`.
+`notes/pending_human.md`. A challenge's certificate module is no part of
+the Setup and needs no review: a pull request of its own may add one to a
+sealed challenge (above, "Certificates checked in Lean").
 
 ## Design rules
 

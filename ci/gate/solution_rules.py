@@ -14,6 +14,11 @@ rules of ``review_gate``, whoever its author is:
     side's type and the solution's value
     (``solutions.certificate_problems``); CI runs its checker with the base
     branch's tools, as for every certificate of a result (``docs/ci.md``).
+    A proof may come with the data of a certificate checked in Lean,
+    ``results/<claim>/lean_certificate.json``: its ``Proof.lean`` is then
+    exactly what ``certificate-proof`` writes from it
+    (``lean_certificates.problems``), so that the data it publishes is what
+    the audit proves.
     It may also carry what its contributor reports of how it was made, as
     ``auto-solve`` writes it: the record of its runs, ``runs.json``, the
     published files of those runs, ``runs/<run id>/``, whose form
@@ -72,6 +77,7 @@ from loopgt.core import domains
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.core import solutions
+from loopgt.records import lean_certificates
 from loopgt.records import ledger
 from loopgt.records import questions
 from loopgt.records import run_files
@@ -290,6 +296,8 @@ def _check_files(root: pathlib.Path, base: str, head: str,
                                          solution.claim)
     folder = f'{statement[:-len(".lean")]}/'
     allowed = set(expected) | set(_assumed_files(root, base, solution))
+    if not solution.certificate:
+        allowed.add(lean_certificates.data_file(solution.claim))
     problems = [
         f'{path}: a pull request that adds the solution {solution.unit} '
         'changes nothing but its claim, its records, its evidence and what '
@@ -313,6 +321,8 @@ def _check_files(root: pathlib.Path, base: str, head: str,
         problems += solutions.certificate_problems(root, solution)
     elif not (root / folder / solutions.PROOF_FILE).is_file():
         problems.append(f'{folder}{solutions.PROOF_FILE} is missing')
+    else:
+        problems += lean_certificates.problems(root, solution)
     problems += [
         f'{path}: a symbolic link or a submodule'
         for path, mode in _modes(root, head, changed).items()

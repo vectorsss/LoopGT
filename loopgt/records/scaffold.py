@@ -15,10 +15,12 @@ namespace (``claim_namespace``). ``new_challenge`` writes a challenge of an
 open question from ``templates/challenge``: its ``challenges/<question>.json``
 and its Lean file ``Challenges/<Question>.lean``, and the material of its
 calibration, an empty ``challenges/<question>/calibration.json`` and
-``Challenges/<Question>/Calibration.lean`` (``challenges``).
+``Challenges/<Question>/Calibration.lean`` (``challenges``), and if asked
+its certificate module and declaration (``lean_certificates``).
 ``new_solution`` writes a solution of a sealed or frozen challenge: a claim
 generated from it, with its records (``solution_records``) and a proof left
-as ``sorry``. ``docs/domain_packs.md`` describes the layout.
+as ``sorry``, or the data of a certificate that ``certificate-proof`` turns
+into the proof. ``docs/domain_packs.md`` describes the layout.
 
 The templates are package data, next to this module
 (``loopgt/records/templates``), so that the scaffold works from
@@ -35,6 +37,7 @@ from loopgt.core import domains
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.core import solutions
+from loopgt.records import lean_certificates
 from loopgt.records import questions
 from loopgt.records import solution_records
 
@@ -223,12 +226,12 @@ def _calibration_json(domain_name: str, question: str) -> str:
     return _json_text({'challenge': f'{domain_name}@{question}', 'targets': []})
 
 
-def new_challenge(
-        root: pathlib.Path,
-        domain_name: str,
-        question: str,
-        kind: str = challenges.BOUND,
-        value_type: str = challenges.VALUE_TYPES[0]) -> list[pathlib.Path]:
+def new_challenge(root: pathlib.Path,
+                  domain_name: str,
+                  question: str,
+                  kind: str = challenges.BOUND,
+                  value_type: str = challenges.VALUE_TYPES[0],
+                  certificate: str | None = None) -> list[pathlib.Path]:
     """Creates a draft challenge of an open question.
 
     Args:
@@ -237,13 +240,19 @@ def new_challenge(
         question: The question's id, open in the domain's register.
         kind: ``bound`` or ``conjecture``.
         value_type: For a bound, the type of a solution's value.
+        certificate: A direction whose solutions may give the data of an
+            instance (``lean_certificates``): ``lower`` or ``upper`` for a
+            bound, ``proof`` or ``refutation`` for a conjecture; None for
+            none.
 
     Returns:
         The files that were written: the JSON file, whose baselines are empty
         until the drafter fills them, the Lean file, whose definitions are
         ``sorry``, and the material of its calibration: ``calibration.json``,
         which lists no target yet, and ``Calibration.lean``, which has no
-        statement yet.
+        statement yet. With a direction, then the declaration of its
+        certificate and its certificate module, whose ``check`` and
+        ``check_sound`` are ``sorry``.
 
     Raises:
         domains.DomainError: If the domain does not load, the question is not
@@ -257,6 +266,12 @@ def new_challenge(
     if value_type not in challenges.VALUE_TYPES:
         raise domains.DomainError(f'"{value_type}" is not a type: use one of '
                                   f'{", ".join(challenges.VALUE_TYPES)}')
+    directions = (challenges.SIDES if kind == challenges.BOUND else
+                  (solutions.PROOF, solutions.REFUTATION))
+    if certificate is not None and certificate not in directions:
+        raise domains.DomainError(
+            f'a {kind} takes a certificate on {" or ".join(directions)}, not '
+            f'on {certificate}')
     try:
         record = questions.load(root, domain_name).get(question)
     except questions.QuestionsError as error:
@@ -285,6 +300,9 @@ def new_challenge(
                         domain.name,
                 }),
     }
+    if certificate is not None:
+        files.update(
+            _certificate_files(root, domain, question, certificate, value_type))
     existing = [
         path.relative_to(root).as_posix() for path in files if path.exists()
     ]
@@ -308,6 +326,50 @@ def _challenge_lean(domain: domains.Domain, question: str, kind: str,
             '__DOMAIN__': domain.name,
             '__TYPE__': value_type,
         })
+
+
+def _certificate_files(root: pathlib.Path, domain: domains.Domain,
+                       question: str, side: str,
+                       value_type: str) -> dict[pathlib.Path, str]:
+    """The declaration and the certificate module of a new challenge."""
+    bound = side in challenges.SIDES
+    conclusion = {
+        challenges.LOWER: 'lower c',
+        challenges.UPPER: 'upper c',
+        solutions.PROOF: challenges.STATEMENT,
+        solutions.REFUTATION: f'¬ {challenges.STATEMENT}',
+    }[side]
+    declaration = {
+        'challenge': f'{domain.name}@{question}',
+        'side': side,
+        'objects': [['entries']],
+    }
+    return {
+        root / lean_certificates.declaration_file(domain.name, question):
+            json.dumps(declaration, indent=2) + '\n',
+        root / lean_certificates.lean_file(domain, question):
+            _fill(
+                'Certificate.lean', {
+                    '__CHALLENGE_MODULE__':
+                        challenges.module(domain, question),
+                    '__NAMESPACE__':
+                        lean_certificates.namespace(domain.name, question),
+                    '__QUESTION__':
+                        question,
+                    '__DOMAIN__':
+                        domain.name,
+                    '__SIDE__':
+                        side,
+                    '__AT__':
+                        ' at `c`' if bound else '',
+                    '__PARAMETER__':
+                        f'(c : {value_type}) ' if bound else '',
+                    '__ARGUMENT__':
+                        'c ' if bound else '',
+                    '__CONCLUSION__':
+                        conclusion,
+                }),
+    }
 
 
 def _fill(template: str, values: dict[str, str]) -> str:
@@ -355,13 +417,28 @@ def _check_assumable(root: pathlib.Path, domain_name: str, question: str,
         'its challenge in a pull request of its own first')
 
 
+def _in_lean(root: pathlib.Path, challenge: challenges.Challenge,
+             side: str) -> bool:
+    """Whether a challenge's certificate module serves a direction."""
+    try:
+        declaration = lean_certificates.load_declaration(root, challenge)
+    except lean_certificates.CertificateError as error:
+        raise domains.DomainError(str(error)) from error
+    return declaration is not None and declaration.side == side
+
+
 def _solution(root: pathlib.Path,
               question: str,
               side: str,
               value: str | None,
               certificate: bool = False,
-              assuming: str | None = None) -> solutions.Solution:
-    """Checks the arguments of ``new_solution`` and returns the solution."""
+              assuming: str | None = None) -> tuple[solutions.Solution, bool]:
+    """Checks the arguments of ``new_solution``.
+
+    Returns:
+        The solution, and whether it gives the data of a certificate that
+        its challenge's certificate module checks in Lean.
+    """
     try:
         domain_name = solution_records.find_domain(root, question)
         challenge = challenges.load(root, domain_name, question)
@@ -393,22 +470,28 @@ def _solution(root: pathlib.Path,
     if certificate and assuming:
         raise domains.DomainError('a reduction gives a proof, not a '
                                   'certificate')
-    if certificate:
+    in_lean = certificate and _in_lean(root, challenge, side)
+    if certificate and not in_lean:
         _check_certified(challenge, side, parsed)
     if assuming:
         _check_assumable(root, domain_name, question, assuming)
     claim = solutions.claim_name(question, side, parsed, assuming)
     return solutions.Solution(
         domain_name, claim, question, side, parsed,
-        solutions.certificate_path(claim) if certificate else None, assuming)
+        solutions.certificate_path(claim)
+        if certificate and not in_lean else None, assuming), in_lean
 
 
-def _solution_files(root: pathlib.Path, solution: solutions.Solution,
-                    declared: dict) -> dict[str, str]:
+def _solution_files(root: pathlib.Path,
+                    solution: solutions.Solution,
+                    declared: dict,
+                    in_lean: bool = False) -> dict[str, str]:
     """The files of a new solution, its proof last, and their texts.
 
     For a reduction whose conjecture has no challenge yet, the files of a
-    draft conjecture challenge come first.
+    draft conjecture challenge come first. A solution that gives the data of
+    a certificate checked in Lean (``in_lean``) has its data before its
+    proof, which waits for the data.
     """
     domain = domains.load(root, solution.domain)
     files = {}
@@ -431,8 +514,12 @@ def _solution_files(root: pathlib.Path, solution: solutions.Solution,
         files[solution.certificate] = solution_records.certificate_text(
             solution, challenges.load(root, solution.domain, solution.question))
         return files
-    statement = solutions.statement_file(domain, solution.claim)
-    proof = f'{statement[:-len(".lean")]}/{solutions.PROOF_FILE}'
+    proof = lean_certificates.proof_file(domain, solution.claim)
+    if in_lean:
+        files[lean_certificates.data_file(
+            solution.claim)] = lean_certificates.data_text(solution)
+        files[proof] = lean_certificates.placeholder_text(domain, solution)
+        return files
     files[proof] = solution_records.proof_text(domain, solution)
     return files
 
@@ -455,8 +542,12 @@ def new_solution(root: pathlib.Path,
         value: For a bound, the value, such as ``17/12``.
         agent: The agent that the contributor declares, for ``declared``.
         model: The model that the contributor declares.
-        certificate: Give a certificate instead of a proof, on a side that
-            takes one (trust level L4).
+        certificate: Give a certificate instead of a proof. On a direction
+            that the challenge's certificate module serves, the data of an
+            instance, from which ``certificate-proof`` writes the proof
+            (``lean_certificates``, trust level L1); otherwise, on a side
+            that takes one, a certificate that a checker decides (trust
+            level L4).
         assuming: Write a reduction that assumes the conjecture challenge
             of this question, in the same domain. If it has no challenge,
             a draft conjecture challenge comes first, for a question that no
@@ -466,15 +557,20 @@ def new_solution(root: pathlib.Path,
         The files that were written: a new hypothesis's challenge, the claim
         unit and the records, which the gate compares with what this writes,
         and last the proof, ``sorry``, or the certificate, which holds only
-        the value.
+        the value; or the data of a certificate checked in Lean, still
+        empty, and the proof that waits for it.
 
     Raises:
         domains.DomainError: If the question has no challenge, the challenge
             is a draft, the side or the value does not fit it, or a file of
             the solution already exists.
     """
-    solution = _solution(root, question, side, value, certificate, assuming)
-    files = _solution_files(root, solution, {'agent': agent, 'model': model})
+    solution, in_lean = _solution(root, question, side, value, certificate,
+                                  assuming)
+    files = _solution_files(root, solution, {
+        'agent': agent,
+        'model': model
+    }, in_lean)
     existing = sorted(
         path for path in (*files, solution_records.result_dir(solution.claim))
         if (root / path).exists())

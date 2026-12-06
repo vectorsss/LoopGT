@@ -37,6 +37,7 @@ from loopgt.core import lean_audit
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.core import solutions
+from loopgt.records import lean_certificates
 from loopgt.records import ledger
 from loopgt.records import scaffold
 from loopgt.records import sources
@@ -198,26 +199,52 @@ def _cmd_new_claim(args: argparse.Namespace, root: pathlib.Path) -> int:
 
 def _cmd_new_challenge(args: argparse.Namespace, root: pathlib.Path) -> int:
     for path in scaffold.new_challenge(root, args.domain, args.question,
-                                       args.kind, args.type):
+                                       args.kind, args.type, args.certificate):
         print(f'wrote {path.relative_to(root)}')
     print('Draft created. Next: cite each baseline with a link in the JSON '
           'file, state the challenge in the Lean file from the Setup, list '
           'the targets of its calibration in calibration.json and state them '
-          'in Calibration.lean (docs/domain_packs.md, "Challenges").')
+          'in Calibration.lean (docs/domain_packs.md, "Challenges").' +
+          (' Then define Data and check in Certificate.lean, list the keys of '
+           'its JSON objects in certificate.json, and prove check_sound.'
+           if args.certificate else ''))
     return 0
 
 
 def _cmd_new_solution(args: argparse.Namespace, root: pathlib.Path) -> int:
     side = args.side or ('proof' if args.proves else 'refutation')
-    for path in scaffold.new_solution(root, args.question, side, args.value,
-                                      args.agent, args.model, args.certificate,
-                                      args.assuming):
+    written = scaffold.new_solution(root, args.question, side, args.value,
+                                    args.agent, args.model, args.certificate,
+                                    args.assuming)
+    for path in written:
         print(f'wrote {path.relative_to(root)}')
-    print('Draft created. Next: ' +
-          ('add the instance to the certificate\'s data, and check it with '
-           '`python -m loopgt verify`' if args.certificate else
-           'prove it in Proof.lean and other files of its folder') +
-          '; change no other file it wrote (agents/roles/solver.md).')
+    if written[-2].name == lean_certificates.DATA_FILE:
+        task = ('give the data of the instance in '
+                f'{written[-2].relative_to(root)}, then write the proof from '
+                'it with `python -m loopgt certificate-proof '
+                f'{written[-2].parent.name}`')
+    elif args.certificate:
+        task = ('add the instance to the certificate\'s data, and check it '
+                'with `python -m loopgt verify`')
+    else:
+        task = 'prove it in Proof.lean and other files of its folder'
+    print(f'Draft created. Next: {task}; change no other file it wrote '
+          '(agents/roles/solver.md).')
+    return 0
+
+
+def _cmd_certificate_proof(args: argparse.Namespace, root: pathlib.Path) -> int:
+    try:
+        path = lean_certificates.write_proof(root, args.claim)
+    except lean_certificates.CertificateError as error:
+        print(f'error: {error}')
+        return 2
+    print(f'wrote {path.relative_to(root)}')
+    solution = solutions.find(root, args.claim)
+    print('Next: `python -m loopgt audit '
+          f'{solution.domain} --only '
+          f'{solutions.namespace(solution.domain, solution.claim)}.'
+          f'{solutions.THEOREM}` until it reports proved.')
     return 0
 
 
@@ -515,6 +542,13 @@ def _add_challenge_commands(commands) -> None:
         default=challenges.VALUE_TYPES[0],
         help='for a bound: the type of a solution\'s value (default: '
         f'{challenges.VALUE_TYPES[0]})')
+    challenge_parser.add_argument(
+        '--certificate',
+        metavar='DIRECTION',
+        choices=solutions.SIDES,
+        help='also scaffold a certificate module, whose solutions of this '
+        'direction give the data of an instance: lower or upper for a bound, '
+        'proof or refutation for a conjecture')
     challenge_parser.set_defaults(run=_cmd_new_challenge)
 
     solution_parser = commands.add_parser(
@@ -535,8 +569,10 @@ def _add_challenge_commands(commands) -> None:
     solution_parser.add_argument(
         '--certificate',
         action='store_true',
-        help='give a certificate instead of a proof, on a side that takes '
-        'one (trust level L4)')
+        help='give a certificate instead of a proof: the data of an instance '
+        'that the challenge\'s certificate module checks in Lean (trust level '
+        'L1), or else a certificate that a checker decides, on a side that '
+        'takes one (L4)')
     solution_parser.add_argument(
         '--assuming',
         metavar='QUESTION',
@@ -549,6 +585,12 @@ def _add_challenge_commands(commands) -> None:
                                  default='',
                                  help='the model you declare, for the site')
     solution_parser.set_defaults(run=_cmd_new_solution)
+
+    proof_parser = commands.add_parser(
+        'certificate-proof',
+        help='write the proof of a solution from the data of its certificate')
+    proof_parser.add_argument('claim', help='the solution\'s claim')
+    proof_parser.set_defaults(run=_cmd_certificate_proof)
 
 
 def add_commands(commands) -> None:
