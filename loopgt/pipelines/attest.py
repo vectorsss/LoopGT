@@ -110,7 +110,9 @@ def problem(root: pathlib.Path, unit: seal.Unit) -> str | None:
         None for a challenge at level ``agent``, in the current layout, whose
         seal records its imports, that is not stale and that has no
         calibration record in force; otherwise why not, and what a person
-        does about it.
+        does about it. The core decides (``seal.check_attestable``, which
+        ``seal.attest`` asks first); the checks before it only choose the
+        words.
     """
     if seal.uncalibrated(root, unit.name) is None:
         return 'it is calibrated'
@@ -147,6 +149,10 @@ def problem(root: pathlib.Path, unit: seal.Unit) -> str | None:
                 f'{unit.domain} <run>); otherwise the owner revokes it '
                 '(python -m loopgt revoke <key> --reason <text>), and the '
                 'pipeline calibrates it again')
+    try:
+        seal.check_attestable(root, unit, found)
+    except seal.SealError as error:
+        return str(error)
     return None
 
 

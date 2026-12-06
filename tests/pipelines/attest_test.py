@@ -809,21 +809,32 @@ class RulesTest(fake_repo.TestCase):
 
 
 class ProblemParityTest(fake_repo.TestCase):
-    """``attest.problem`` copies what ``seal.attest`` requires of a sealed
-    challenge before its review: the two agree on every state."""
+    """``attest.problem`` and what ``seal.attest`` requires of a sealed
+    challenge before its review (``seal.check_attestable``) agree on every
+    state."""
 
     def _agree(self) -> bool | None:
         """Whether the pipeline calibrates the challenge: True if both do,
         False if neither does, None if they disagree."""
         unit = seal.parse_unit(UNIT)
         try:
-            # pylint: disable-next=protected-access
-            seal._attestable(self.root, unit, freeze.read_lock(self.root))
+            seal.check_attestable(self.root, unit, freeze.read_lock(self.root))
             core = True
         except seal.SealError:
             core = False
         pipeline_takes = attest.problem(self.root, unit) is None
         return core if core == pipeline_takes else None
+
+    def test_the_core_decides(self):
+        write_sealed(self.root)
+        refusal = 'toy@worst_ratio is refused for a reason of the core alone'
+        with mock.patch.object(seal,
+                               'check_attestable',
+                               side_effect=seal.SealError(refusal)):
+            self.assertEqual(attest.problem(self.root, seal.parse_unit(UNIT)),
+                             refusal)
+            self.assertFalse(attest.attestable(self.root, UNIT))
+        self.assertIsNone(attest.problem(self.root, seal.parse_unit(UNIT)))
 
     def test_they_agree(self):
         write_sealed(self.root)
