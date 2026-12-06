@@ -1,0 +1,84 @@
+{
+  "challenge": "affine_congestion@k_uniform_symmetric",
+  "targets": [
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.lowerMonotone",
+      "statement": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.Stmt_lowerMonotone",
+      "kind": "monotone",
+      "side": "lower"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.upperMonotone",
+      "statement": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.Stmt_upperMonotone",
+      "kind": "monotone",
+      "side": "upper"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.upperFloor",
+      "statement": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.Stmt_upperFloor",
+      "kind": "floor",
+      "side": "upper",
+      "source": "J. de Jong, M. Klimm and M. Uetz, Efficiency of Equilibria in Uniform Matroid Congestion Games, SAGT 2016, Lecture Notes in Computer Science 9928, pp. 105-116, 2016, Example 1 and Fig. 1, pp. 109-110 (a symmetric 4-uniform game: three players, seven resources with c1(x) = c2(x) = 1 and cr(x) = x for r = 3, ..., 7; a Nash equilibrium of total cost 16 and the system optimum of total cost 14, \"The price of anarchy of this instance is 16/14\"; the floor excludes every c < 8/7, since sumExceeds is strict and the game attains 8/7 without exceeding it), https://doi.org/10.1007/978-3-662-53354-3_9 (read in the published chapter, https://ris.utwente.nl/ws/files/5288654/chp_3A10.1007_2F978-3-662-53354-3_9.pdf)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.knownJKUEx1",
+      "statement": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.Stmt_knownJKUEx1",
+      "kind": "known",
+      "source": "J. de Jong, M. Klimm and M. Uetz, Efficiency of Equilibria in Uniform Matroid Congestion Games, SAGT 2016, Lecture Notes in Computer Science 9928, pp. 105-116, 2016, Example 1 and Fig. 1, pp. 109-110 (the Nash equilibrium of the lower profile of Fig. 1, players 1 and 2 on resources 1, 2, 4, 5 and player 3 on 1, 3, 6, 7, of total cost 16, and the system optimum of the upper profile, players 1, 2, 3 on 1, 2, 3, 4; 1, 2, 3, 5 and 1, 2, 6, 7, of total cost 14, read from Fig. 1, with the resources 1, ..., 7 numbered 0, ..., 6), https://doi.org/10.1007/978-3-662-53354-3_9 (read in the published chapter, https://ris.utwente.nl/ws/files/5288654/chp_3A10.1007_2F978-3-662-53354-3_9.pdf)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.allKSets",
+      "statement": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.Stmt_allKSets",
+      "kind": "distinguish",
+      "note": "misreading 1: some sets of exactly k facilities, or sets of at most or at least k facilities, instead of all the sets of exactly k facilities"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.oneK",
+      "statement": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.Stmt_oneK",
+      "kind": "distinguish",
+      "note": "misreading 2: k chosen per player, or the condition on one player only, so that the game need not be symmetric"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.playersFree",
+      "statement": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.Stmt_playersFree",
+      "kind": "distinguish",
+      "note": "misreading 3: the worst case only over many players (N -> infinity), or the asymptotic bound 1.35189 of Theorem 1 of de Jong, Kern, Steenhuisen and Uetz as an upper baseline for all N"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.kFree",
+      "statement": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.Stmt_kFree",
+      "kind": "distinguish",
+      "note": "misreading 4: k fixed, such as k = 1 with the known answer 4/3, instead of the supremum over all k"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.affineLatencies",
+      "statement": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.Stmt_affineLatencies",
+      "kind": "distinguish",
+      "note": "misreading 5: linear latencies only, positive slopes only, or the same latency on every facility (\"uniform\" read as uniform resources)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.sumNotMax",
+      "statement": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.Stmt_sumNotMax",
+      "kind": "distinguish",
+      "note": "misreading 6: the maximum social cost (maxExceeds) instead of the sum (sumExceeds)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.worstEquilibrium",
+      "statement": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.Stmt_worstEquilibrium",
+      "kind": "distinguish",
+      "note": "misreading 7: the best equilibrium, every equilibrium, or strict instead of weak pure Nash equilibria"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.strictRatio",
+      "statement": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.Stmt_strictRatio",
+      "kind": "distinguish",
+      "note": "misreading 8, the ratio: a non-strict comparison, or a ratio Sum(A)/Sum(P) with division, so that a game whose costs are all 0 exceeds every bound"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.lowerBaselineSup",
+      "statement": "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.Stmt_lowerBaselineSup",
+      "kind": "distinguish",
+      "note": "misreading 8, the supremum: lowerBaseline, a supremum in the reals, read as 0 because its set is not bounded above, or placed on the wrong side of the upper baseline"
+    }
+  ]
+}

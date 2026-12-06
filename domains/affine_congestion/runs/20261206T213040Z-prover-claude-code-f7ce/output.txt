@@ -1,0 +1,19 @@
+I proved all 13 calibration targets of `affine_congestion@k_uniform_symmetric`. `python -m loopgt audit affine_congestion` reports every one as **proved**, using only `propext`, `Classical.choice` and `Quot.sound`: no `sorry`, no new axiom, no `native_decide`.
+
+| Target | Status |
+|---|---|
+| lowerMonotone, upperMonotone, upperFloor, knownJKUEx1 | proved |
+| allKSets, oneK, playersFree, kFree, affineLatencies | proved |
+| sumNotMax, worstEquilibrium, strictRatio, lowerBaselineSup | proved |
+
+All proofs are in one new file, `lean/LoopGT/Domains/AffineCongestion/Challenges/KUniformSymmetric/Calibration/Proof.lean`. It builds cleanly, the strict Lean lint finds nothing in it, and `freeze check` reports the frozen files unchanged. I committed nothing and changed no other file.
+
+How the proofs go:
+- **Concrete games.** Costs are recast as natural numbers, so the kernel can check the equilibria and costs directly with `decide +kernel`. For the [JKU16] Example 1 game this confirms the profile of `Sum = 16` is an equilibrium and the other profile has `Sum = 14`. Since 16/14 = 8/7, that gives both `knownJKUEx1` and `upperFloor`. The helper lemmas follow the existing `paving_matroid_symmetric` calibration.
+- **Monotonicity.** Costs are never negative in a valid game, so `sumExceeds` gets weaker as `r` decreases.
+- **`lowerBaseline`.** `lowerValue α β ≤ 7/5` for all `α, β > 1`. This follows from a quadratic in `α - 1` that stays nonnegative wherever its middle coefficient is negative. That bound makes the supremum well defined and puts it at most 7/5, below the upper baseline 1.4131. Evaluating `lowerValue` at `α = 7/3`, `β = 5/2` gives `415/307`, so `415/307 ≤ lowerBaseline`. Since 4/3 is below that value, `¬ lower (4/3)` in `kFree` follows.
+- **Class membership.** Non-membership (`partialGame`, `atMostOne`, `atLeastOne`, `mixedK`) works by reading `k` off the size of one strategy, then checking by computation that the strategy sets differ.
+
+I did not add sections to `domains/affine_congestion/calibration.md`, because this task forbids changing any file outside the calibration folder. I recorded that decision in `notes/k_uniform_symmetric_calibration.md`. No target turned out false, so there is no `calibration_report.md`.
+
+The first two attempts at the audit were cut off by the 10-minute background limit. I reran it with a longer timeout, and the results above are from that complete run, saved in the run directory as `audit.json`.
