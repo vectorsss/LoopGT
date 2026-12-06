@@ -17,6 +17,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+from loopgt.pipelines import delivery
 from ci.gate import lean_lint
 from ci.gate import maintainers
 from ci.gate import stages
@@ -587,6 +588,7 @@ class CheckTest(git_fixture.GitTestCase):
 _CALIBRATION_PROOF = ('lean/LoopGT/Domains/Toy/Challenges/WorstRatio/'
                       'Calibration/Proof.lean')
 _CALIBRATION = 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/Calibration.lean'
+_CHALLENGE = 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.lean'
 
 
 class CalibrationTest(unittest.TestCase):
@@ -629,11 +631,11 @@ class CalibrationTest(unittest.TestCase):
 class StrictnessTest(unittest.TestCase):
     """Which parts of a pull request fail on every finding."""
 
-    def _strict(self, kind: str, strict: bool) -> bool:
+    def _strict(self, kind: str, strict: bool, branch: str = 'paper/x') -> bool:
         return lean_lint.lints_strictly(
-            stages.Segment(
-                'base', 'head',
-                maintainers.Rules(strict, 'reason', 'paper/x', 'owner'), kind))
+            stages.Segment('base', 'head',
+                           maintainers.Rules(strict, 'reason', branch, 'owner'),
+                           kind))
 
     def test_agents_wrote_the_lean_files_of_a_pipeline_s_stage(self):
         for kind in stages.PIPELINE_KINDS:
@@ -642,9 +644,19 @@ class StrictnessTest(unittest.TestCase):
 
     def test_the_owner_s_own_work_keeps_the_owner_s_rules(self):
         for kind in (stages.MANUAL, ''):
-            with self.subTest(kind=kind):
-                self.assertFalse(self._strict(kind, False))
-                self.assertTrue(self._strict(kind, True))
+            for branch in ('paper/x', 'fix', 'sealed/x', 'x/seal/y'):
+                with self.subTest(kind=kind, branch=branch):
+                    self.assertFalse(self._strict(kind, False, branch))
+                    self.assertTrue(self._strict(kind, True, branch))
+
+    def test_agents_wrote_the_lean_files_of_a_seal_branch(self):
+        # auto-setup and auto-challenge deliver the Modeler's files there.
+        for branch in ('seal/worst-ratio-1201-0000', 'seal/toy-1201-0000'):
+            with self.subTest(branch=branch):
+                self.assertTrue(self._strict('', False, branch))
+
+    def test_the_prefix_is_the_pipelines(self):
+        self.assertEqual(lean_lint.SEAL_BRANCH_PREFIX, delivery.SEAL_PREFIX)
 
 
 class CalibrationMainTest(git_fixture.GitTestCase):
@@ -659,13 +671,13 @@ class CalibrationMainTest(git_fixture.GitTestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def _main(self) -> tuple[int, str]:
+    def _main(self, branch: str = 'fix') -> tuple[int, str]:
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             code = lean_lint.main([
                 '--root',
                 str(self.root), '--base', self.base, '--head', 'HEAD',
-                '--branch', 'fix', '--author', 'owner'
+                '--branch', branch, '--author', 'owner'
             ])
         return code, output.getvalue()
 
@@ -678,6 +690,28 @@ class CalibrationMainTest(git_fixture.GitTestCase):
     def test_the_owners_other_files_are_only_reported(self):
         self.commit({_PROOFS: '#eval 1\n'})
         code, output = self._main()
+        self.assertEqual(code, 0, output)
+        self.assertIn('Reported, never a failure', output)
+
+    def test_a_seal_branch_of_the_owner_is_linted_strictly(self):
+        # The pull request of auto-challenge: the Modeler's challenge runs
+        # code that reads a file that no seal pins.
+        self.commit({
+            _CHALLENGE: ('module\n\nrun_cmd do\n'
+                         '  let text <- IO.FS.readFile "README.md"\n'
+                         '  pure ()\n')
+        })
+        code, output = self._main('seal/worst-ratio-1201-0000')
+        self.assertEqual(code, 1, output)
+        self.assertIn(
+            'A pipeline delivered this pull request on a branch that starts '
+            'with "seal/" and agents wrote its Lean files, so they are '
+            'linted under the strict rules.', output)
+        self.assertIn(
+            'FAIL: these Lean files hold what the strict rules '
+            'forbid', output)
+        # Elsewhere the owner's file is reported only.
+        code, output = self._main('fix')
         self.assertEqual(code, 0, output)
         self.assertIn('Reported, never a failure', output)
 

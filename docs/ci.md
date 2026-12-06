@@ -585,13 +585,17 @@ reads while it is elaborated:
 *   in every stage of a paper that a pipeline committed, `setup`,
     `challenge`, `seal` and `index`: a Modeler wrote the Setup,
     its lemmas and a challenge, and a Prover their proofs;
+*   in the owner's pull request without stages on a branch that starts
+    with `seal/`, where `auto-setup` and `auto-challenge` deliver the same
+    files without `auto-paper`. `seal-claim` and `seal-solutions` deliver
+    there too, and change no Lean file;
 *   in a challenge's calibration, `Challenges/<Question>/Calibration.lean`
     and the files in `Challenges/<Question>/Calibration/`, on which a
     record of evidence rests: in every stage, and in a pull request without
     stages.
 
 In the owner's own work, a `manual` stage and the owner's pull request
-without stages, the other findings are only reported.
+without stages on another branch, the other findings are only reported.
 
 ## Result review
 

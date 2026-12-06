@@ -98,6 +98,11 @@ So it does in every Lean file that agents write for the owner's pipelines:
 *   in a stage of a paper that a pipeline committed
     (``stages.PIPELINE_KINDS``): a Setup and its lemmas that a Modeler
     wrote, a challenge, its calibration and their proofs;
+*   in a pull request of the owner's that is not staged and whose branch
+    starts with ``seal/`` (``SEAL_BRANCH_PREFIX``): ``auto-setup`` and
+    ``auto-challenge`` deliver the same files there, without ``auto-paper``.
+    ``seal-claim`` and ``seal-solutions`` deliver there too, and change no
+    Lean file;
 *   in a challenge's calibration, ``Calibration.lean`` and the proofs in
     ``Calibration/``, in every part of every pull request, a pull request
     that is not staged included.
@@ -105,9 +110,9 @@ So it does in every Lean file that agents write for the owner's pipelines:
 A seal pins what a file imports, not what its code reads while it is
 elaborated, so code that runs there is refused wherever agents wrote it.
 Elsewhere under the owner's rules, in the owner's own stage, ``manual``,
-and in the owner's pull request that is not staged, the refusals above
-fail it too, and the other findings are only reported: the owner reviews
-that work, and what it runs.
+and in the owner's pull request that is not staged and on no ``seal/``
+branch, the refusals above fail it too, and the other findings are only
+reported: the owner reviews that work, and what it runs.
 
 Usage::
 
@@ -129,6 +134,10 @@ from ci import git
 # A challenge's calibration: its statements and the folder of their proofs
 # (``loopgt.core.challenges``).
 _CALIBRATION = re.compile(r'/Challenges/[^/]+/Calibration(?:\.lean$|/)')
+# The branches on which the owner's pipelines deliver a pull request alone,
+# as they name them (``loopgt.pipelines.delivery.SEAL_PREFIX``); a test
+# compares them.
+SEAL_BRANCH_PREFIX = 'seal/'
 
 BANNED = ('axiom', 'unsafe', 'extern', 'implemented_by', 'native',
           'native_decide', 'ofReduceBool', 'ofReduceNat', 'reduceBool',
@@ -462,19 +471,32 @@ def check(root: pathlib.Path, base: str, head: str) -> dict[str, list[str]]:
     return _lint(texts(root, base, head), findings)
 
 
+def _delivered_alone(segment: stages.Segment) -> bool:
+    """Whether a segment is a pull request that is not staged, on a branch
+    on which the owner's pipelines deliver alone (``SEAL_BRANCH_PREFIX``)."""
+    return not segment.kind and segment.rules.branch.startswith(
+        SEAL_BRANCH_PREFIX)
+
+
 def lints_strictly(segment: stages.Segment) -> bool:
-    """Whether every finding fails a segment: one under the strict rules,
-    or a stage that a pipeline committed, whose Lean files agents wrote
-    (module docstring)."""
-    return segment.rules.strict or segment.kind in stages.PIPELINE_KINDS
+    """Whether every finding fails a segment: one under the strict rules, a
+    stage that a pipeline committed, or a pull request that a pipeline
+    delivered alone, on a ``seal/`` branch. Agents wrote the Lean files of
+    the last two (module docstring)."""
+    return (segment.rules.strict or segment.kind in stages.PIPELINE_KINDS or
+            _delivered_alone(segment))
 
 
 def _report(found: dict[str, list[str]], segment: stages.Segment) -> str:
     strict = lints_strictly(segment)
     lines = [f'Lean files of a pull request under {segment.rules}.']
     if strict and not segment.rules.strict:
-        lines.append('A pipeline committed this stage and agents wrote its '
-                     'Lean files, so they are linted under the strict rules.')
+        what = ('A pipeline delivered this pull request on a branch that '
+                f'starts with "{SEAL_BRANCH_PREFIX}"'
+                if _delivered_alone(segment) else
+                'A pipeline committed this stage')
+        lines.append(f'{what} and agents wrote its Lean files, so they are '
+                     'linted under the strict rules.')
     if not found:
         lines.append('No Lean file holds a word that the strict rules forbid.')
         return '\n'.join(lines) + '\n'
