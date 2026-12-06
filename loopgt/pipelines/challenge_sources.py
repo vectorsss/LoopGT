@@ -130,12 +130,6 @@ def task(domain: str, question: str) -> str:
     ])
 
 
-def _changed(repository: delivery.Repository) -> set[str]:
-    """The paths that differ from HEAD, untracked ones included."""
-    output = repository.git('status', '--porcelain', '--untracked-files=all')
-    return {line[3:] for line in output.splitlines() if line}
-
-
 def _check(root: pathlib.Path, domain: str, question: str) -> tuple[int, int]:
     """Checks the two files of a challenge and returns how many records and
     unverified sources they hold.
@@ -167,11 +161,11 @@ def _write(context: pipeline.Context, repository: delivery.Repository,
         sources.challenge_path(domain, question),
         sources.unverified_path(domain, question)
     }
-    before = _changed(repository)
+    before = set(repository.changed_paths())
     record = pipeline.run_in_place(context, repository,
                                    seal.SETUP_REVIEWER_ROLE,
                                    task(domain, question))
-    extra = sorted(_changed(repository) - before - wanted)
+    extra = sorted(set(repository.changed_paths()) - before - wanted)
     if extra or record.status != 'completed':
         raise ChallengeSourcesError(
             f'{domain}@{question}: the run {record.run_id} ' +

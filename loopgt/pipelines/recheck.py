@@ -495,12 +495,6 @@ def task(unit: str, kind: str, items: Sequence[Wanted]) -> str:
     ])
 
 
-def _changed(repository: delivery.Repository) -> list[str]:
-    """The paths that differ from HEAD, untracked ones included."""
-    output = repository.git('status', '--porcelain', '--untracked-files=all')
-    return sorted(line[3:] for line in output.splitlines() if line)
-
-
 def _drop(path: pathlib.Path, read: Sequence[str], challenge: bool) -> bool:
     """Takes the entries read in full out of a list of unverified sources:
     a result's ``result.json``, or a challenge's list. Returns whether it
@@ -548,10 +542,10 @@ def _check_unit(context: pipeline.Context, repository: delivery.Repository,
     out = _out(kind, unit)
     role = (claim_review.REVIEWER_ROLE
             if kind == RESULT else seal.SETUP_REVIEWER_ROLE)
-    before = set(_changed(repository))
+    before = set(repository.changed_paths())
     record = pipeline.run_in_place(context, repository, role,
                                    task(unit, kind, items))
-    extra = sorted(set(_changed(repository)) - before - {out})
+    extra = sorted(set(repository.changed_paths()) - before - {out})
     found = verdict(root / out)
     if extra or found is None or record.status != 'completed':
         raise RecheckError(

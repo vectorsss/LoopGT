@@ -215,6 +215,17 @@ class RecheckTest(fake_repo.TestCase):
         self.assertIn('The last line of the file, with nothing after it, is',
                       ' '.join(agent.prompts[0].split()))
 
+    def test_a_recheck_that_replaces_a_committed_one(self):
+        # A unit rechecked before: its recheck is a tracked file, which the
+        # run changes, and nothing else.
+        (self.root / _RESULT / 'review_recheck.md').write_text(_recheck_text())
+        fake_repo.git(self.root, 'add', '-A')
+        fake_repo.git(self.root, 'commit', '-q', '-m', 'An earlier recheck.')
+        (self.root / _SMITH_FILE).parent.mkdir(parents=True)
+        (self.root / _SMITH_FILE).write_text('text')
+        outcome = self._recheck(_Reviewer(_recheck_text('INCONSISTENT')))
+        self.assertEqual(outcome.checked[0].verdict, 'INCONSISTENT')
+
     def test_a_recheck_without_its_last_line_is_refused(self):
         (self.root / _SMITH_FILE).parent.mkdir(parents=True)
         (self.root / _SMITH_FILE).write_text('text')
