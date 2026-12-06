@@ -1,0 +1,97 @@
+{
+  "challenge": "affine_congestion@sequential_poa_n_players",
+  "targets": [
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.lowerMonotone",
+      "statement": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.Stmt_lowerMonotone",
+      "kind": "monotone",
+      "side": "lower"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.upperMonotone",
+      "statement": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.Stmt_upperMonotone",
+      "kind": "monotone",
+      "side": "upper"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.upperFloor",
+      "statement": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.Stmt_upperFloor",
+      "kind": "floor",
+      "side": "upper",
+      "source": "J. Correa, J. de Jong, B. de Keijzer and M. Uetz, The Inefficiency of Nash and Subgame Perfect Equilibria for Network Routing, Mathematics of Operations Research 44(4), pp. 1286-1303, 2019, Section 3 (the sequential game, subgame perfect equilibria and SPoA(I) = max over SPE outcomes of C(SPE)/C(OPT), equation (2)): the instance privateLinks N, N players each alone on a facility of latency f(k) = k, is not in the source; its ratio 1 = N^0 follows from that definition, since its only profile is both the outcome of an SPE and the optimum, https://doi.org/10.1287/moor.2018.0968 (authors' version: https://wwwhome.ewi.utwente.nl/~uetzm/Preprints/sequentiality-journal-final.pdf)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.lowerCeiling",
+      "statement": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.Stmt_lowerCeiling",
+      "kind": "ceiling",
+      "side": "lower",
+      "source": "J. Correa, J. de Jong, B. de Keijzer and M. Uetz, The Inefficiency of Nash and Subgame Perfect Equilibria for Network Routing, Mathematics of Operations Research 44(4), pp. 1286-1303, 2019, Section 6, the paragraph after Corollary 1 (\"it is trivially upper bounded by the number of players, n\", for nonnegative affine cost functions), https://doi.org/10.1287/moor.2018.0968 (authors' version: https://wwwhome.ewi.utwente.nl/~uetzm/Preprints/sequentiality-journal-final.pdf)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.knownTwoPlayers",
+      "statement": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.Stmt_knownTwoPlayers",
+      "kind": "known",
+      "source": "J. de Jong and M. Uetz, The sequential price of anarchy for affine congestion games with few players, Operations Research Letters 47(2), pp. 133-139, 2019, Theorem 1 and Example 2 (two players, resources with weights 1, 1, 2, player 1 on resource 1 or 2, player 2 on resource 2 or 3: optimum 2, worst SPE outcome 3, SPoA = 3/2), https://doi.org/10.1016/j.orl.2019.01.008 (authors' version: https://wwwhome.ewi.utwente.nl/~uetzm/Preprints/JU2018-2.pdf)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.nashNotSequential",
+      "statement": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.Stmt_nashNotSequential",
+      "kind": "distinguish",
+      "note": "misreading 1: the worst case over the pure Nash equilibria of the simultaneous game (sumExceeds) instead of over the SPE outcomes of the sequential game"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.notNashOutcome",
+      "statement": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.Stmt_notNashOutcome",
+      "kind": "distinguish",
+      "note": "misreading 1, second reading: the worst case over profiles that are both pure Nash equilibria and SPE outcomes, instead of over all SPE outcomes"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.subgamePerfect",
+      "statement": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.Stmt_subgamePerfect",
+      "kind": "distinguish",
+      "note": "misreading 2, first half: subgame perfection weakened to optimality on the path of play (a Nash equilibrium of the extensive form), so that non-credible threats support outcomes"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.offPathActions",
+      "statement": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.Stmt_offPathActions",
+      "kind": "distinguish",
+      "note": "misreading 2, second half: strategies that may choose a set of facilities outside Σ_i at histories off the path of play, so that non-credible threats support outcomes"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.anticipation",
+      "statement": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.Stmt_anticipation",
+      "kind": "distinguish",
+      "note": "misreading 3: myopic or open-loop players (greedy sequential play, a one-round walk, or a single action instead of a contingency plan), who do not anticipate their successors"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.worstEquilibrium",
+      "statement": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.Stmt_worstEquilibrium",
+      "kind": "distinguish",
+      "note": "misreading 4: the ratio taken for every SPE, for the best SPE, or for one SPE fixed by tie-breaking, instead of for the worst SPE outcome"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.weakInequality",
+      "statement": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.Stmt_weakInequality",
+      "kind": "distinguish",
+      "note": "misreading 5: a strict best-response inequality in the definition of a subgame perfect equilibrium, under which games with ties have no SPE and every bound on them holds vacuously"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.profileOptimum",
+      "statement": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.Stmt_profileOptimum",
+      "kind": "distinguish",
+      "note": "misreading 6: the optimum taken over all assignments rather than over pure profiles, or the ratio written with real division, so that a zero optimum makes the relation hold for every r, or never"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.orderOfMoves",
+      "statement": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.Stmt_orderOfMoves",
+      "kind": "distinguish",
+      "note": "misreading 7: the wrong order of moves or information: the last player moving first, strategies that read the actions of successors or the whole profile, or the order chosen in the best way for each game"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.familyOfGames",
+      "statement": "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.Stmt_familyOfGames",
+      "kind": "distinguish",
+      "note": "misreading 8: the wrong family for a function of N: no fixed number of players, at most N players or N facilities, symmetric, network or linear games only, or the comparison the wrong way round"
+    }
+  ]
+}

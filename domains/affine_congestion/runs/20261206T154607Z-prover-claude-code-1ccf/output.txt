@@ -1,0 +1,21 @@
+All 14 calibration targets of `affine_congestion@sequential_poa_n_players` are proved. None turned out to be false.
+
+**Audit** (`python -m loopgt audit affine_congestion`, exit code 0): 49 of 49 theorems in the domain are `proved`. That includes all 14 new ones (`lowerMonotone`, `upperMonotone`, `upperFloor`, `lowerCeiling`, `knownTwoPlayers`, `nashNotSequential`, `notNashOutcome`, `subgamePerfect`, `anticipation`, `worstEquilibrium`, `weakInequality`, `profileOptimum`, `orderOfMoves`, `familyOfGames`). Each uses only `propext`, `Classical.choice` and `Quot.sound`. The repository's lint finds nothing in the new file, and `freeze check` passes.
+
+**What I changed:** one new file, `lean/LoopGT/Domains/AffineCongestion/Challenges/SequentialPoaNPlayers/Calibration/Proof.lean`. It has no `sorry`, no axiom and no `native_decide`, and no statement was modified. The proof has three layers:
+- **General facts about sequential play.**
+  - Before stage `k`, `playFrom` keeps the given choices; from `k` on, each player plays its strategy at the final result, and these two properties determine the result.
+  - Playing on from any stage at the outcome gives the outcome again, and the outcome is a valid strategy profile.
+  - The trivial bound from the source paper: any subgame perfect equilibrium outcome costs at most `n` times any strategy profile (`sumCost_le_of_isSPEOutcome`).
+  - In a game where every player has exactly one strategy, playing it is a subgame perfect equilibrium.
+- **Two-player games.** With whole-number coefficients, costs become natural numbers. One lemma builds an equilibrium outcome from a first move plus a best reply; another lists what every equilibrium outcome must satisfy. The facts about the concrete games (A, A swapped, B, C, D, E, JU) are then checked by `decide`.
+- **The targets.**
+  - `lowerCeiling` and the one-player part of `familyOfGames` follow from the trivial bound.
+  - `upperFloor` uses the `privateLinks N` games.
+  - `profileOptimum` uses `gameG1` and the one-player case of the trivial bound.
+
+**Left alone:**
+- `domains/affine_congestion/calibration.md`: it only covers the Setup's targets, earlier challenge calibrations added nothing to it, and the task said to change no other file.
+- Nothing is committed, as instructed.
+
+I recorded these decisions in `calibration_report.md` in the run directory and in `notes/sequential_poa_n_players_calibration.md`.
