@@ -1,0 +1,36 @@
+**Verdict: APPROVE.** I found no required changes. The review is in `domains/affine_congestion/challenges/paving_matroid_symmetric_review_agent.md`.
+
+**Source:** the earlier run couldn't open the paper, but I found and read the Hao–Michini manuscript on optimization-online.org (`TEAC_Matroid.pdf`). I also rendered the page with Fig. 1 to check its delays, which appear only in the image. Crossref confirms the journal record: ACM TEAC 14(3), pp. 1–25, 2026.
+
+**Statement:**
+- **Paving condition:** the challenge requires every circuit to have at least as many elements as the rank. The paper says "rank or rank + 1", which is the same thing, since no circuit can be bigger than rank + 1.
+- **Game class:** one paving matroid whose bases are exactly every player's strategies. That gives symmetric games and exactly the bases, not a subset of them. Facilities outside the matroid are allowed, as in the source.
+- **Bounds:** the lower bound 13/9 (Theorem 1.1) and upper bound 17/7 (Theorem 1.3) have the source's values and hypotheses: nonnegative affine delays, weak pure Nash equilibria, sum social cost, any number of players.
+
+**Calibration:**
+- **Misreadings:** each of the 8 is ruled out by the target its note names.
+- **Floor:** the floor target uses the Fig. 1 game. Its delays and two states match the rendered figure. It only rules out upper bounds below 11/8, not 11/8 itself, because the challenge's "exceeds" comparison is strict. The domain's other challenges state their floors the same way.
+- **Hypotheses:** every target's hypotheses can hold, and none assumes the answer on other instances.
+
+**Brute-force check:** I checked the cited instances with a short Python script outside the repository.
+- The Fig. 1 game's worst equilibrium costs 11 against an optimum of 8, so its ratio is exactly 11/8.
+- The Theorem 1.1 instance has 282 bases. Its stated equilibrium is a weak (not strict) pure Nash equilibrium of cost 26, against a profile of cost 18.
+
+**Checks run:**
+- `lake build` of the challenge, its calibration and the calibration proof succeeds.
+- The proof file has no `sorry`, `native_decide` or `axiom`.
+- `selftest affine_congestion` passes, and `status` reports nothing for this challenge.
+- `freeze check` is OK.
+- The four challenge files are untouched; I changed only the review file.
+
+**Suggestions (not required):**
+- Add a floor at 13/9, with a `baseline` target built from the Theorem 1.1 instance.
+- Make the `upper` docstring point to the target that actually proves a valid game of the class exists.
+
+**Doubt for a human:** I checked the theorem numbers against the manuscript only, not the published article. Crossref's record of the conference version gives no LNCS volume, so the number 15156 is unconfirmed.
+
+My notes on the source and on these decisions are in `runs/20261206T211123Z-setup_reviewer-claude-code-dfdb/notes/`.
+
+Sources:
+- [Hao & Michini, TEAC manuscript (optimization-online.org)](https://optimization-online.org/wp-content/uploads/2023/11/TEAC_Matroid.pdf)
+- [Crossref record for 10.1007/978-3-031-71033-9_20](https://api.crossref.org/works/10.1007%2F978-3-031-71033-9_20)
