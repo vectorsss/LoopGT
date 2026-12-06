@@ -95,19 +95,26 @@ one `x_i` positive (players with `ē_i = 0` add nothing to either total), for ex
     read myself. They are for that model, not this one, and are no baseline for this claim.
 *   [PSZ17] (Parilina, Sedakov and Zaccour, EJOR 2017), the closest work known, coauthored by an
     author of [PZ03]. By its abstract (IDEAS) and the GERAD page of its working paper
-    (Cahier G-2016-15, 2016), which I read and which are all I could read: a linear-state dynamic
-    game played over an event tree, in discrete time and with uncertainty; the price of anarchy,
-    defined there through the ratio of a player's cooperative to noncooperative outcome, is
-    derived analytically, with lower and upper bounds, and studied numerically on a pollution
-    control model, with and without economic interaction between the players. It is a different
-    model (discrete time, an event tree, and its own payoffs). Its full text is paywalled and the
-    working paper page links no PDF, so it is unknown whether it treats emission bounds that bind,
-    or gives a ratio such as `q_n` or `r_n` as a function of `n`. If it gives `q_n` for its model,
-    part 3 is a special case of it as well as a corollary of [PZ03]; if it gave `n²/(2n-1)` or the
-    unboundedness, parts 1, 2 and 6 would be known.
+    (Cahier G-2016-15, 2016), which were all I could read when this claim was written: a
+    linear-state dynamic game played over an event tree, in discrete time and with uncertainty;
+    the price of anarchy, defined there through the ratio of a player's cooperative to
+    noncooperative outcome, is derived analytically, with lower and upper bounds. The abstract of
+    the working paper on the GERAD page, as `review_literature.md` reports it, adds a study in an
+    environmental model with and without economic interaction. The text of the article, read in
+    full in a later recheck (`review_recheck.md`, from the accepted manuscript), analyses the
+    price of anarchy, with an analytic sensitivity analysis of the PoA and its bounds, on a
+    pollution control model with Cournot interaction between the players' revenues (Section 4,
+    Remark 5, Theorem 3, Proposition 1). It treats no case without that interaction, and it
+    computes nothing numerically: everything is characterized "without specifying the parameter
+    numerical values" (Section 5). It is a different model (discrete time, an event tree, and its
+    own payoffs). By the same recheck, it treats no emission bounds that bind, since it assumes
+    interior solutions throughout (Remarks 1 and 6), and its closed form of the price of anarchy,
+    (35), is a function of the number of players for its own Cournot model, not `q_n` or `r_n`.
+    It gives neither `n²/(2n-1)` nor the unboundedness for [PZ03]'s model, whose continuous-time
+    game is not an instance of its theorems. So part 3 is not a special case of it, and parts 1, 2 and 6 are not in it.
 *   No source found computes the price of anarchy of [PZ03]'s model, or any ratio of its
-    noncooperative to cooperative cost (searches in `evidence.md`), apart from what [PSZ17] may
-    contain.
+    noncooperative to cooperative cost (searches in `evidence.md`); the text of [PSZ17], read in
+    full in the recheck (`review_recheck.md`), contains no such ratio either.
 
 ## Sources
 
@@ -120,4 +127,6 @@ one `x_i` positive (players with `ē_i = 0` add nothing to either total), for ex
     arXiv version).
 *   [PSZ17] E. Parilina, A. Sedakov and G. Zaccour, *Price of anarchy in a linear-state stochastic
     dynamic game*, European Journal of Operational Research 258(2) (2017) 790-800,
-    https://doi.org/10.1016/j.ejor.2016.09.025 (abstract only, on IDEAS; unverified).
+    https://doi.org/10.1016/j.ejor.2016.09.025 (abstract read on IDEAS when this claim was
+    written; the accepted manuscript read in full in the recheck, `review_recheck.md`, which
+    does not print the volume, issue or pages).

@@ -31,9 +31,11 @@ that), the loss at the source's equilibrium reaches `n² / (2n - 1) ≈ n/2`, so
 cooperation grows without bound in the number of players. The bound is exact for every `n`, holds
 in every subgame, and names the worst games. The closest work known, Parilina, Sedakov and Zaccour
 (EJOR 2017), derives a price of anarchy analytically in a discrete-time linear-state pollution
-game on an event tree; only its abstract could be read, so whether it treats binding emission
-bounds is unknown. Başar and Zhu (Dynamic Games and Applications 2011) study the price of anarchy
-in linear-quadratic games with a quadratic state cost and unbounded controls, a different model.
+game on an event tree; its text, read in full in a later recheck (`review_recheck.md`), assumes
+interior solutions throughout, so it treats no binding emission bounds, and it gives neither
+`n² / (2n - 1)` nor `(2n² - 2n + 1) / n²`. Başar and Zhu (Dynamic Games and Applications 2011)
+study the price of anarchy in linear-quadratic games with a quadratic state cost and unbounded
+controls, a different model.
 
 ## Review record
 
