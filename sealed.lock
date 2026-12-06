@@ -92,6 +92,108 @@
       },
       "unit": "affine_congestion@affine_series_parallel_symmetric"
     },
+    "affine_congestion@max_cost_sqrt_constant/calibration/20261206T190223Z": {
+      "audit": {
+        "proofs": {
+          "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSqrtConstant/Calibration/Proof.lean": "8d301d24be64893c44e231b17e4750d7ba1167301ea0ad8f07155212a24e43aa"
+        },
+        "proved": {
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.allGames": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.errorTerm": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.everyN": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.fixedN": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.knownCK05K2": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.lowerBaselineHolds": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.lowerCeiling": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.lowerMonotone": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.maxNotSum": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.realSqrt": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.singleInstance": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.someEquilibrium": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.upperFloor": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.upperMonotone": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ]
+        }
+      },
+      "content": {
+        "domains/affine_congestion/challenges/max_cost_sqrt_constant.json": "9743793b4b0a6bfe764f3a58aff7749bed2ac08f647041951ad8c2195f1086d0",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSqrtConstant.lean": "ea500e997f16f3b2bec05b3765cb79708f9218b778a501410861445817f50531"
+      },
+      "files": {
+        "domains/affine_congestion/challenges/max_cost_sqrt_constant/calibration.json": "41b4dfcf729d24a981ad1ee8fd147a3af9f09a17b3ed42c22dde02b3f5f3247c",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSqrtConstant/Calibration.lean": "17b4971dfbae5edd30b5cb88113920e54bb8671aac74e74bff1a38dab892c8d9"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "calibration",
+      "origin": "seal",
+      "recorded_at": "2026-12-06T19:02:23+00:00",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/affine_congestion/challenges/max_cost_sqrt_constant_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261206T185314Z-setup_reviewer-claude-code-f7e8",
+        "sha256": "4ceaa93424cbb1b648682663c1b5168c0bb4d61e5f34974217583f43201805e2"
+      },
+      "unit": "affine_congestion@max_cost_sqrt_constant"
+    },
     "affine_congestion@max_cost_strategy_size/calibration/20261206T140823Z": {
       "audit": {
         "proofs": {
@@ -660,6 +762,26 @@
         "sha256": "da99ceaa060be82be60d39b5561a4636d6937ad47a05c2e93f01c7c0f83758e2"
       },
       "sealed_at": "2026-12-06T15:22:57+00:00"
+    },
+    "affine_congestion@max_cost_sqrt_constant": {
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/challenges/max_cost_sqrt_constant.json": "9743793b4b0a6bfe764f3a58aff7749bed2ac08f647041951ad8c2195f1086d0",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSqrtConstant.lean": "ea500e997f16f3b2bec05b3765cb79708f9218b778a501410861445817f50531"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "challenge",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/affine_congestion/challenges/max_cost_sqrt_constant_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261206T185314Z-setup_reviewer-claude-code-f7e8",
+        "sha256": "4ceaa93424cbb1b648682663c1b5168c0bb4d61e5f34974217583f43201805e2"
+      },
+      "sealed_at": "2026-12-06T19:02:23+00:00"
     },
     "affine_congestion@max_cost_strategy_size": {
       "domain": "affine_congestion",
