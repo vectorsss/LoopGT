@@ -25,10 +25,13 @@ Commands:
                             seal is stale.
     seal <unit> ...         Seal a unit after an agent review (no human).
     unseal <unit>           HUMAN ONLY. Remove a seal; names the seals it
-                            leaves stale.
-    attest <d>@<q> --review <run>  HUMAN ONLY. Record the calibration of a
-                            sealed challenge, beside its seal.
-    revoke <key> --reason <text>   HUMAN ONLY. Withdraw a record of evidence.
+                            leaves stale, and the files of it they import.
+    attest <d>@<q> --review <run> [--again]  HUMAN ONLY. Record the
+                            calibration of a sealed challenge, beside its
+                            seal; --again records the bytes of a revoked
+                            record again.
+    revoke <key> --reason <text>   HUMAN ONLY. Withdraw a record of evidence;
+                            names the seals it leaves stale.
     migrate-seals [--check] [--accept <unit>]  HUMAN ONLY. Move the seals to
                             schema 2, once. Transitional.
     auto-setup <domain> ... Model, review and seal a Setup unattended.

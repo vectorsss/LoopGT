@@ -509,7 +509,9 @@ def _add_record_runs_command(commands) -> None:
         help='add runs started by hand to the runs.json of a result or a '
         'model (docs/agents.md, "Records of runs")')
     record_parser.add_argument(
-        'unit', help='<domain> for a model, <domain>:<claim> for a result')
+        'unit',
+        help='<domain> for a model, <domain>@<question> for a challenge, '
+        'whose runs its model\'s record holds, <domain>:<claim> for a result')
     record_parser.add_argument(
         'runs',
         nargs='+',

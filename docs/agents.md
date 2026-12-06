@@ -832,16 +832,18 @@ in any session: the Claude Code hook blocks them, and a run that changes
 
 | Command | Does |
 |---|---|
-| `seal <unit> --review-run <run>` | seals a unit after an approving review; for a challenge it also records the calibration that the review saw, unless the build is skipped or a record already counts for exactly this content (`docs/review_modes.md`, "What `seal` requires"). It records and publishes the review run in the unit's directory, to commit with `sealed.lock`, and exits 1 if it cannot |
-| `unseal <unit>` | removes a seal and names the seals that are stale until it is sealed again with the same files, and apart those that rest on it and stay fresh |
-| `attest <d>@<q> --review <run>` | records the calibration of a sealed challenge from a review of the calibration alone, without changing its seal (`docs/review_modes.md`, "What `attest` requires"), and records and publishes the review run in `domains/<d>/`, to commit with `sealed.lock`; exits 1 if the record does not count |
-| `revoke <key> --reason <text>` | withdraws a record of evidence by a record of its own, and names the solutions it leaves stale, and apart those that a record of the same bytes keeps fresh |
+| `seal <unit> --review-run <run>` | seals a unit after an approving review; for a challenge it also records the calibration that the review saw, unless the build is skipped or a record already counts for exactly this content (`docs/review_modes.md`, "What `seal` requires"). It says whether the new seal is stale from the start, records and publishes the review run in the unit's directory, to commit with `sealed.lock`, and exits 1 if the run is not published there |
+| `unseal <unit>` | removes a seal and names the seals that it leaves stale, each with the files of the unit that it imports: they are stale until the unit is sealed or frozen again with those bytes, so sealing it again in the same change with those files as they are lowers nothing. It names apart the seals that rest on it and stay fresh |
+| `attest <d>@<q> --review <run> [--again]` | records the calibration of a sealed challenge from a review of the calibration alone, without changing its seal (`docs/review_modes.md`, "What `attest` requires"), and records and publishes the review run in `domains/<d>/`, to commit with `sealed.lock`; exits 1 if the record does not count. It refuses the bytes of a record that a revoke withdrew, unless you pass `--again`: a revoke lasts |
+| `revoke <key> --reason <text>` | withdraws a record of evidence by a record of its own, for good, and names the seals that it leaves stale, whatever record their seals name |
 | `migrate-seals [--check] [--accept <unit>] [--ref <revision>]` | once: moves the seals to schema 2, comparing what they import with the history that `origin/main`, or the revision `--ref` names, reaches; fetch it first (`docs/review_modes.md`, "Migrating the seals") |
 
-A command that leaves seals stale prints them, and for the results that
-the ledger checks the order that passes the gate: a stage or pull request
-that sets the solutions among them to `candidate`, then one for the other
-results, then the change itself (`docs/review_modes.md`, "Stale seals").
+A command that leaves seals stale prints them, those that were fresh before
+it, and for the results that the ledger checks the order that passes the
+gate: a stage or pull request that sets the solutions among them to
+`candidate`, then one for the other results, then the change itself
+(`docs/review_modes.md`, "Stale seals"). After `unseal` that order is for
+the seals that import a file that the change alters.
 `revoke` belongs in a `manual` stage of a paper or in your own pull request
 without stages (`docs/ci.md`, "Stages of a paper").
 

@@ -106,7 +106,9 @@ A change of content, or a `revoke`, is therefore the owner's, and every
 stage or pull request of it passes the ledger and the gate on its own tree.
 The gate also checks each stage on its own (`docs/ci.md`): a change that
 touches a result changes no challenge, and one that touches solutions
-touches no other result. So the results that would be stale with a
+touches no other result. A seal stays fresh when the change seals or
+freezes the unit again with the bytes that it imports, so a change that
+keeps them lowers nothing. The results that would be stale with a
 `verified`, `approved` or `accepted` status are lowered first, in this
 order, each step in a stage of a paper or a pull request of its own:
 
@@ -125,15 +127,24 @@ A result goes back up afterwards, on what it rests on then: a claim by
 `unseal`, a new review and `seal-claim`, a solution by `unseal` and
 `seal-solutions` once its challenge is sealed and calibrated again. After
 a `revoke` its challenge is not calibrated until a new calibration of it
-is attested, so no solution of it is sealed before that.
+is attested, so no solution of it is sealed before that. A revoke lasts:
+the record that it withdrew never counts again, not even through a later
+record of the same bytes, which only the owner writes, with
+`attest --again` (below, "What `attest` requires").
 
-`unseal` and `revoke` print the seals that the change leaves stale, as
-`seal.stale` says, each with the status of its result, and the steps
-above for those whose results the ledger checks. A seal that rests on the
-unit and stays fresh is named apart: one whose import is still frozen, or
-one whose record a record of the same bytes replaced. Run them after the
-steps before them: undo the change (`git checkout -- sealed.lock`) and run
-the command again once the results are lowered.
+`unseal` and `revoke` print the seals that the change leaves stale: those
+that `seal.stale` finds fresh before it and stale after it, each with the
+status of its result. `unseal` names the files of the unit that each of
+them imports: they are stale until the unit is sealed or frozen again with
+the bytes they import, so a change that seals it again with those files as
+they are, a challenge with its build, leaves them fresh. For the seals that
+import a file that the change alters, and after a `revoke` for every seal
+that it leaves stale, the steps above lower the results that the ledger
+checks, and the command prints them. A seal that rests on the unit and
+stays fresh, because what it imports is still frozen, is named apart. Run
+a command after the steps before it: undo the change
+(`git checkout -- sealed.lock`) and run it again once the results are
+lowered.
 
 A unit sealed again with exactly the files it had leaves nothing stale,
 with one exception. A challenge sealed again with `--skip-build` records no
@@ -301,8 +312,10 @@ directory, `domains/<domain>/` or `results/<claim>/`, in `runs.json` and
 `runs/<run id>/`, as the pipelines do; commit them with `sealed.lock`. The
 gate, the ledger, the index and the site read a run there alone: a record
 whose run is not published does not count, and the gate refuses a seal
-whose run it cannot read. So `seal` exits 1 when it cannot publish the run,
-and names the command that does it later, `record-runs`.
+whose run it cannot read. So `seal` exits 1 when the run is not published
+there, and names the command that does it later, `record-runs`. It also
+says when the new seal is stale from the start, as one that rests on a
+draft is (above, "Stale seals"), and why.
 
 ### What `attest` requires
 
@@ -324,16 +337,26 @@ pipeline does (below, "Challenge"). It refuses unless:
 3.  the calibration lacks no kind and imports nothing of a unit that is a
     draft, its module builds, and the audit proves every target from the
     three standard axioms alone, with no build skipped;
-4.  no other record rests on the same review run.
+4.  no other record rests on the same review run;
+5.  the new record does not attest the content, the material and the
+    imports of a record that a revoke withdrew, unless you ask for it with
+    `--again`: a revoke lasts, so a review of the same material, by an
+    agent told nothing of the revoke or its reason, does not undo it. Pass
+    `--again` only when you mean to record those bytes again, for example
+    once the reason of the revoke is answered without a change of the
+    material.
 
 It appends a record of origin `attest`, and the command records and
 publishes the review run in `domains/<domain>/runs.json` and
 `domains/<domain>/runs/<run id>/`, as `seal` does; commit them with
 `sealed.lock`. It exits 1 when the record does not count, for example
-because the run could not be published, and says why.
+because the run is not published there, and says why. When the run is
+published but `runs.json` does not parse, the record counts, and the
+command says to repair `runs.json` before you commit.
 `revoke <key> --reason <text>` withdraws a record, by a record of its own:
 the challenge is then not calibrated, and the solutions that relied on it
-are stale.
+are stale, even once a record of the same bytes counts again: they are
+sealed again, after `unseal`.
 
 The steps by hand, the content fixed throughout: the material,
 `<question>/calibration.json` and `Calibration.lean`, then its proofs in

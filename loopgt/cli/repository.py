@@ -5,13 +5,20 @@ review levels, and the seals and their records.
 ``seal``, ``unseal``, ``attest``, ``revoke`` and ``migrate-seals`` change
 ``sealed.lock``. The owner runs them, or a pipeline in its own process,
 never an agent (``AGENTS.md``, rule 1). ``unseal`` and ``revoke`` name the
-seals that the change leaves stale, by ``seal.stale``, and the order of the
-stages that lower their results before the change, so that every stage
-passes the gate (``docs/review_modes.md``, "Stale seals"). ``seal`` and
-``attest`` read the review run on this machine, then record and publish it
-in the unit's directory, as the pipelines do: the gate, the ledger and the
-site read a run there alone, so either command exits 1 when it cannot
-publish the run, and ``attest`` when the record does not count.
+seals that the change leaves stale, those that ``seal.stale`` finds fresh
+before it and stale after it, and the order of the stages that lower their
+results before the change, so that every stage passes the gate
+(``docs/review_modes.md``, "Stale seals"). ``unseal`` names the files of the
+unit that each of them imports: a change that seals the unit again with
+those bytes leaves them fresh, and lowers nothing. ``seal`` says whether
+the new seal is stale from the start. ``seal`` and ``attest`` read the
+review run on this machine, then record and publish it in the unit's
+directory, as the pipelines do: the gate, the ledger and the site read a
+run there alone, so either command exits 1 when the run is not published
+there, and ``attest`` when the record does not count. ``attest --again``
+records again the bytes of a record that a revoke withdrew, which the core
+refuses otherwise. ``status`` and ``levels`` refuse a ``sealed.lock`` that
+does not parse, with which no level and no stale seal would be right.
 """
 
 import argparse
@@ -110,7 +117,23 @@ def _cmd_selftest(args: argparse.Namespace, root: pathlib.Path) -> int:
         f'{domain.name}: checkers pass their fixtures')
 
 
+def _lock_error(root: pathlib.Path) -> str | None:
+    """Says why ``sealed.lock`` cannot be read, and how to repair it; None
+    if it can. Every level, and every stale seal, is read with it, so no
+    command that reports them reports anything then."""
+    try:
+        freeze.read_lock(root)
+    except ValueError as error:
+        return (f'error: {error}. Repair it: `python -m loopgt freeze check` '
+                'reports it too')
+    return None
+
+
 def _cmd_status(args: argparse.Namespace, root: pathlib.Path) -> int:
+    error = _lock_error(root)
+    if error:
+        print(error)
+        return 2
     results, problems = ledger.load_all(root)
     for result in results:
         problems.extend(ledger.validate(root, result))
@@ -231,12 +254,9 @@ def _unit_level(root: pathlib.Path, unit: str) -> str:
 
 def _cmd_levels(args: argparse.Namespace, root: pathlib.Path) -> int:
     del args  # Unused.
-    try:
-        freeze.read_lock(root)
-    except ValueError as error:
-        # Every level is read with the lock, so none would be right.
-        print(f'error: {error}. Repair it: `python -m loopgt freeze check` '
-              'reports it too')
+    error = _lock_error(root)
+    if error:
+        print(error)
         return 2
     for name in domains.list_names(root):
         print(f'{name}\t{_unit_level(root, name)}')
@@ -255,12 +275,20 @@ def _publish_review(root: pathlib.Path, unit: str, run_id: str) -> bool:
     commit with ``sealed.lock``.
 
     Returns:
-        Whether the run is published there now.
+        Whether the run is published there now, as the gate, the ledger and
+        the site read it (``attestations.published_reader``).
     """
     unit_dir = attestations.unit_home(unit)
     try:
         added = unit_runs.record_runs(root, unit_dir, [(run_id, None)])
     except (unit_runs.RunsError, OSError) as error:
+        if attestations.published_reader(root, unit)(run_id) is not None:
+            print(f'error: {unit_dir}/{unit_runs.FILE_NAME} cannot be read: '
+                  f'{error}. Review run {run_id} is published in '
+                  f'{unit_dir}/runs/ already, so what rests on it counts, but '
+                  'the gate refuses a record of runs that it cannot read: '
+                  'repair the record before you commit.')
+            return True
         print(f'error: review run {run_id} is not published in {unit_dir}: '
               f'{error}. The gate, the ledger and the site read a review run '
               'there alone, so until it is published the gate refuses what '
@@ -283,6 +311,12 @@ def _cmd_seal(args: argparse.Namespace, root: pathlib.Path) -> int:
     print(json.dumps(entry, indent=2))
     print(f'sealed {args.unit} at review level "{seal.AGENT}": no human has '
           'compared it with its source')
+    reasons = ledger.stale(root, args.unit)
+    if reasons:
+        print('It is stale from the start, so the results that rest on it '
+              'count as drafts until what it rests on is sealed or frozen '
+              'with the bytes that its seal records (docs/review_modes.md, '
+              f'"Stale seals"): {"; ".join(reasons)}')
     published = _publish_review(root, args.unit, args.review_run)
     if entry['kind'] == seal.CHALLENGE:
         key = attestations.key(args.unit, attestations.CALIBRATION,
@@ -325,72 +359,103 @@ def _is_solution(root: pathlib.Path, unit: str) -> bool:
         return True
 
 
-def _print_stale(root: pathlib.Path, names: list[str], why: str,
-                 fresh_why: str) -> None:
-    """Prints the seals that a change left stale, by ``seal.stale``, and the
-    stages that lower their results first (``docs/review_modes.md``, "Stale
-    seals").
+def _fresh_seals(root: pathlib.Path) -> set[str]:
+    """Returns the seals that are not stale now (``seal.stale``): before a
+    change, those of which the change may leave some stale."""
+    try:
+        units = freeze.read_seals(root)
+    except ValueError:
+        return set()
+    return {name for name in units if not seal.stale(root, name)}
+
+
+def _describe(root: pathlib.Path, name: str) -> str:
+    """Names a seal, and the status of its result if it has one."""
+    status = _result_status(root, name)
+    kind = 'a solution; ' if _is_solution(root, name) else ''
+    return name + (f' ({kind}its result: {status})' if status else '')
+
+
+def _lowering(root: pathlib.Path, names: list[str], which: str) -> str:
+    """Returns the steps that lower the results of seals that a change
+    leaves stale, before it, so that every stage passes the gate
+    (``docs/review_modes.md``, "Stale seals"); '' if no result of theirs has
+    a status that the ledger checks.
 
     Args:
         root: Repository root.
-        names: The seals that rested on what changed.
-        why: Why a stale one is stale.
-        fresh_why: Why one may stay fresh.
+        names: The seals.
+        which: Which of their results a step lowers, after "the status of".
     """
-    stale = [name for name in names if seal.stale(root, name)]
-    fresh = [name for name in names if name not in stale]
-    if fresh:
-        print(f'These rest on it but stay fresh, {fresh_why}: '
-              f'{", ".join(fresh)}.')
-    if not stale:
-        return
-    print(f'Stale now: {why}:')
-    checked = []
-    for name in stale:
-        status = _result_status(root, name)
-        kind = 'a solution; ' if _is_solution(root, name) else ''
-        print(f'  {name}' +
-              (f' ({kind}its result: {status})' if status else ''))
-        if status in ledger.CHECKED_STATUSES:
-            checked.append(name)
+    checked = [
+        name for name in names
+        if _result_status(root, name) in ledger.CHECKED_STATUSES
+    ]
     if not checked:
-        print('No result of theirs has a status that the ledger checks on a '
-              'stale specification, so this change can be committed as it is.')
-        return
+        return ''
     solved = [name for name in checked if _is_solution(root, name)]
     groups = [('solutions', solved),
               ('other results',
                [name for name in checked if name not in solved])]
     steps = [
-        f'set the status of the {what} to "candidate" ({", ".join(names)}), '
-        'then `python -m loopgt status --write`;'
+        f'set the status of {which.format(what=what, names=", ".join(names))} '
+        'to "candidate", then `python -m loopgt status --write`;'
         for what, names in groups
         if names
     ]
-    print('The ledger refuses "verified", "approved" and "accepted" on a stale '
-          'specification, and the gate checks every stage on its own tree, so '
-          'lower these results before this change, each step in a stage or a '
-          'pull request of its own, in this order (docs/review_modes.md, '
-          '"Stale seals"):\n' + ''.join(
-              f'  {number}. {step}\n' for number, step in enumerate(steps, 1)) +
-          f'  {len(steps) + 1}. this change. Keep it out of the trees of the '
-          f'steps before: undo it (`git checkout -- {freeze.SEAL_NAME}`), and '
-          'run this command again after them.')
+    steps.append('this change. Keep it out of the trees of the steps before: '
+                 f'undo it (`git checkout -- {freeze.SEAL_NAME}`), and run '
+                 'this command again after them.')
+    return ('The ledger refuses "verified", "approved" and "accepted" on a '
+            'stale specification, and the gate checks every stage on its own '
+            'tree, so the results are lowered before the change, each step in '
+            'a stage or a pull request of its own, in this order '
+            '(docs/review_modes.md, "Stale seals"):\n' + '\n'.join(
+                f'  {number}. {step}' for number, step in enumerate(steps, 1)))
 
 
 def _cmd_unseal(args: argparse.Namespace, root: pathlib.Path) -> int:
+    fresh = _fresh_seals(root)
+    files = set((freeze.read_seals(root).get(args.unit) or {}).get('files', {}))
     dependents = seal.unseal(root, args.unit)
     print(f'unsealed {args.unit}. Audit again every proof that relied on it. '
           'Its records of evidence stay; one about content that changes '
           'stops counting.')
-    _print_stale(
-        root, dependents, 'these seals import its files, until it is sealed '
-        'again with the same files', 'as what they import is frozen')
+    stale = sorted(name for name in fresh if seal.stale(root, name))
+    kept = [name for name in dependents if name in fresh and name not in stale]
+    if kept:
+        print('These rest on it but stay fresh, as what they import is frozen: '
+              f'{", ".join(kept)}.')
+    if not stale:
+        return 0
+    units = freeze.read_seals(root)
+    print(f'Stale now, until {args.unit} is sealed or frozen again with the '
+          'bytes they import:')
+    for name in stale:
+        imported = sorted(files & set(units[name].get('imports') or {}))
+        print(f'  {_describe(root, name)}' +
+              (f': it imports {", ".join(imported)}' if imported else ''))
+    steps = _lowering(
+        root, stale, 'each of the {what} ({names}) that imports a file that '
+        'this change alters')
+    if not steps:
+        print('No result of theirs has a status that the ledger checks on a '
+              'stale specification, so this change can be committed as it is.')
+        return 0
+    print(f'Seal or freeze {args.unit} again in this change, with the files '
+          'they import as they are, a challenge with its build, and they stay '
+          'fresh: nothing is lowered. A change that alters one of those files '
+          'leaves the seals that import it stale. ' + steps)
     return 0
 
 
 def _cmd_attest(args: argparse.Namespace, root: pathlib.Path) -> int:
-    key, record = seal.attest(root, args.unit, args.review_run)
+    # The core records the bytes of a revoked record again only when the
+    # owner asks for it: ``--again`` passes ``again``, and nothing else does.
+    key, record = seal.attest(root, args.unit, args.review_run,
+                              **({
+                                  'again': True
+                              } if args.again else {}))
     print(json.dumps({key: record}, indent=2))
     _publish_review(root, args.unit, args.review_run)
     reason = seal.uncalibrated(root, args.unit)
@@ -404,6 +469,7 @@ def _cmd_attest(args: argparse.Namespace, root: pathlib.Path) -> int:
 
 
 def _cmd_revoke(args: argparse.Namespace, root: pathlib.Path) -> int:
+    fresh = _fresh_seals(root)
     key = seal.revoke(root, args.key, args.reason)
     found = freeze.read_lock(root)
     unit = str(found.attestations[key]['unit'])
@@ -414,14 +480,19 @@ def _cmd_revoke(args: argparse.Namespace, root: pathlib.Path) -> int:
         print(f'{unit} is not calibrated now ({reason}): no solution of it '
               'is sealed until a new calibration of it is recorded. The owner '
               'records one by hand, on a new review of its calibration alone: '
-              f'`python -m loopgt attest {unit} --review <run>` '
+              f'`python -m loopgt attest {unit} --review <run>`, with '
+              '`--again` if its material is still what the revoke withdrew '
               '(docs/review_modes.md, "What `attest` requires").')
-    _print_stale(root, [
-        name for name, entry in sorted(found.units.items())
-        if isinstance(entry.get('relies_on'), list) and
-        args.key in entry['relies_on']
-    ], f'these seals relied on {args.key}',
-                 'as a record of the same bytes counts in its place')
+    stale = sorted(name for name in fresh if seal.stale(root, name))
+    if not stale:
+        return 0
+    print('Stale now, as what they rely on no longer counts:')
+    for name in stale:
+        print(f'  {_describe(root, name)}: {ledger.stale(root, name)[0]}')
+    steps = _lowering(root, stale, 'the {what} ({names})')
+    print(steps or 'No result of theirs has a status that the ledger checks '
+          'on a stale specification, so this change can be committed as it '
+          'is.')
     return 0
 
 
@@ -610,6 +681,11 @@ def _add_record_commands(commands) -> None:
         metavar='RUN',
         required=True,
         help='id of the completed run that reviewed the calibration')
+    attest_parser.add_argument(
+        '--again',
+        action='store_true',
+        help='record again, on purpose, the bytes of a record that a revoke '
+        'withdrew, which is refused otherwise: a revoke lasts')
     attest_parser.set_defaults(run=_cmd_attest)
 
     revoke_parser = commands.add_parser(

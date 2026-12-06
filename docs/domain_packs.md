@@ -502,12 +502,12 @@ A Setup that is already sealed cannot gain a checker without a human:
     request, `unseal`, the new checker and fixtures, a new review of the
     Setup and `seal` can go together, and the gate checks the changed seal
     as it checks a new one (`docs/ci.md`, "Result review"). The units that
-    rest on the Setup pin only the files they import: they stay fresh if
-    `Setup.lean` and `Statements.lean` did not change, and one that rests
-    on a changed file, such as `checkers.py` for a side that takes a
-    certificate, is stale: its result is lowered first, in a stage or pull
-    request of its own, before the change (`docs/review_modes.md`, "Stale
-    seals").
+    rest on the Setup pin only the files they import, which `unseal` names
+    for each: they stay fresh if `Setup.lean` and `Statements.lean` did not
+    change, and one that rests on a changed file, such as `checkers.py` for
+    a side that takes a certificate, is stale: its result is lowered first,
+    in a stage or pull request of its own, before the change
+    (`docs/review_modes.md`, "Stale seals").
 *   Or the gated path (`docs/review_modes.md`, "From `agent` to `human`"):
     a human reviews the Setup with its new checker and fixtures, lists the
     unit's files in `FROZEN` and locks them. The sealed files do not
