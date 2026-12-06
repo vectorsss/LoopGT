@@ -36,12 +36,12 @@ makes:
     goes on.
 5.  ``solve``, with ``auto_solve`` only: Solvers on each sealed, calibrated
     challenge, whose best solutions are merged and sealed (``paper_solve``).
-6.  ``research``: ``auto-research`` takes one candidate at a time to a final
-    verdict, round by round on its ``agent/`` branch. An approved claim
-    graded ``SUBSTANTIVE`` or ``INCREMENTAL`` is merged, and ``seal-claim``
-    seals it at once in a ``seal`` stage, so that the next candidate can
-    build on it. A claim graded ``KNOWN`` or ``rejected`` stays on its
-    branch, as does a round with no claim (the owner's policy,
+6.  ``research`` (``paper_research``): ``auto-research`` takes one candidate
+    at a time to a final verdict, round by round on its ``agent/`` branch.
+    An approved claim graded ``SUBSTANTIVE`` or ``INCREMENTAL`` is merged,
+    and ``seal-claim`` seals it at once in a ``seal`` stage, so that the
+    next candidate can build on it. A claim graded ``KNOWN`` or ``rejected``
+    stays on its branch, as does a round with no claim (the owner's policy,
     ``docs/review_modes.md``); the next Researcher is told about them.
 7.  ``index``: the record of the paper, ``domains/<d>/paper_runs/``
     (``loopgt.records.paper_runs``), is written, and the index of the
@@ -105,19 +105,16 @@ from loopgt.core import freeze
 from loopgt.core import lean_audit
 from loopgt.core import paths
 from loopgt.core import seal
-from loopgt.core import solutions
 from loopgt.launcher import runner
 from loopgt.pipelines import calibration
 from loopgt.pipelines import challenge
-from loopgt.pipelines import claim_review
 from loopgt.pipelines import delivery
 from loopgt.pipelines import paper_record
+from loopgt.pipelines import paper_research
 from loopgt.pipelines import paper_solve
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import redelivery
-from loopgt.pipelines import research
 from loopgt.pipelines import research_outcome
-from loopgt.pipelines import seal_claim
 from loopgt.pipelines import seal_solutions
 from loopgt.pipelines import setup
 from loopgt.pipelines import stall
@@ -131,7 +128,7 @@ CALIBRATE = 'calibrate'
 SURVEY = 'survey'
 CHALLENGES = 'challenges'
 SOLVE = paper_solve.SOLVE
-RESEARCH = 'research'
+RESEARCH = paper_research.RESEARCH
 # What ``until`` may name, in the order the stages run.
 UNTIL = (SETUP, CALIBRATE, SURVEY, CHALLENGES, SOLVE, RESEARCH)
 _FAILING = frozenset({
@@ -623,173 +620,6 @@ def _challenge_stage(paper: _Paper) -> None:
                     unit=f'{name}@{question}')
 
 
-def _candidate(outcome: research_outcome.ResearchOutcome) -> dict:
-    """What the state keeps of a candidate taken to an end."""
-    return {
-        'run_id': outcome.run_id,
-        'branch': outcome.branch,
-        'verdicts': dict(outcome.verdicts),
-        'grades': dict(outcome.grades),
-        'statuses': dict(outcome.statuses),
-        'no_claim': outcome.no_claim,
-        'merged': False,
-        'status': None,
-        'negative_example': None,
-    }
-
-
-def _earlier(
-        state: paper_record.State) -> list[research_outcome.ResearchOutcome]:
-    """The candidates that the next Researcher is told about: those that
-    stayed aside (``research.researcher_task``)."""
-    return [
-        research_outcome.ResearchOutcome(run_id=entry['run_id'],
-                                         branch=entry['branch'],
-                                         commits=(),
-                                         verdicts=entry['verdicts'],
-                                         grades=entry['grades'],
-                                         statuses=entry['statuses'],
-                                         problems=(),
-                                         next_steps=(),
-                                         no_claim=entry['no_claim'])
-        for entry in state.candidates
-        if not entry['merged']
-    ]
-
-
-def _under_review(outcome: research_outcome.ResearchOutcome) -> bool:
-    """Whether a round's claim goes to another round on its branch."""
-    if (outcome.interrupted or outcome.waiting or outcome.problems or
-            outcome.no_claim or len(outcome.verdicts) != 1):
-        return False
-    ((result_id, verdict),) = outcome.verdicts.items()
-    return (verdict != seal.APPROVE and
-            outcome.statuses.get(result_id) != claim_review.REJECTED)
-
-
-def _research_round(paper: _Paper) -> research_outcome.ResearchOutcome:
-    """Runs research rounds on one candidate until it has a final outcome,
-    or the round stops."""
-    options = paper.options
-    line = f'{RESEARCH} {paper.domain}'
-    while True:
-        outcomes = research.auto_research(
-            paper.root,
-            paper.domain,
-            research_outcome.ResearchOptions(
-                permission=options.permission,
-                allow_unlocked=options.allow_unlocked,
-                deliver=delivery.COMMIT,
-                candidates=1,
-                bot=options.bot),
-            environ=paper.environ,
-            executor=paper.executor,
-            git_runner=paper.git_runner,
-            log=paper.log,
-            earlier=_earlier(paper.state))
-        outcome = outcomes[-1]
-        # Under the line of the claim's stage, the one its merge has, so that
-        # the record of the paper says whether the round was merged.
-        claims = list(outcome.verdicts)
-        paper.record_runs(f'{line}:{claims[0]}' if len(claims) == 1 else line, [
-            run for run in (outcome.run_id, outcome.refutation_run,
-                            outcome.review_run) if run
-        ])
-        if not _under_review(outcome):
-            return outcome
-        paper.state.in_progress = {'branch': outcome.branch, 'stage': line}
-        paper.save()
-
-
-def _seal_stage(paper: _Paper, claim: str) -> seal_claim.SealClaimOutcome:
-    """Seals a merged claim in a stage of its own."""
-    line = f'seal {paper.domain}:{claim}'
-    side = paper.side(line, claim)
-    outcome = seal_claim.seal_claim(paper.root,
-                                    claim,
-                                    delivery.COMMIT,
-                                    build_runner=paper.build_runner,
-                                    git_runner=paper.git_runner,
-                                    log=paper.log)
-    paper.merge(side, line, f'Merge the seal of {claim}')
-    return outcome
-
-
-def _seal_merged(paper: _Paper, claim: str) -> None:
-    """Seals a merged claim and notes how its seal ended."""
-    sealed = _seal_stage(paper, claim)
-    for entry in paper.state.candidates:
-        if claim in entry['verdicts']:
-            entry['status'] = sealed.status
-            if not sealed.holds:
-                entry['why'] = sealed.reason
-    paper.save()
-
-
-def _research_stage(paper: _Paper) -> None:
-    """Stage 6 (module docstring)."""
-    name = paper.domain
-    line = f'{RESEARCH} {name}'
-    found = paper.state.in_progress or {}
-    stage = str(found.get('stage', ''))
-    if (stage.startswith(f'seal {name}:') and
-            solutions.find(paper.root,
-                           stage.split(':', 1)[1]) is None):
-        # A claim was merged, and its seal stopped halfway.
-        _seal_merged(paper, stage.split(':', 1)[1])
-    while len(paper.state.candidates) < paper.options.candidates:
-        found = paper.state.in_progress
-        if found and found.get('stage') != line:
-            paper.state.in_progress = None
-        number = len(paper.state.candidates) + 1
-        paper.log(f'{name}: research candidate {number} of '
-                  f'{paper.options.candidates}')
-        outcome = _research_round(paper)
-        if outcome.interrupted or outcome.waiting:
-            paper.state.in_progress = {'branch': outcome.branch, 'stage': line}
-            paper.save()
-            raise _Stop(
-                f'the research round on {outcome.branch} did not end: ' +
-                ' '.join(outcome.next_steps) +
-                ' Run auto-paper again on that branch to continue it.')
-        if outcome.problems or len(outcome.verdicts) > 1:
-            problems = outcome.problems or (
-                'the round touches more than one result: ' +
-                ', '.join(outcome.verdicts),)
-            paper.leave(outcome.branch,
-                        'the research round has problems: ' +
-                        '; '.join(problems),
-                        unit=(f'{name}:{next(iter(outcome.verdicts))}'
-                              if len(outcome.verdicts) == 1 else None))
-            raise _Stop(f'the research round on {outcome.branch} has '
-                        'problems, so it was not merged:\n  ' +
-                        '\n  '.join(problems))
-        entry = _candidate(outcome)
-        paper.state.candidates.append(entry)
-        paper.state.in_progress = None
-        paper.save()
-        if outcome.no_claim:
-            paper.home()
-            continue
-        ((claim, verdict),) = outcome.verdicts.items()
-        grade = outcome.grades.get(claim)
-        if verdict == seal.APPROVE and grade in (ledger.SUBSTANTIVE,
-                                                 ledger.INCREMENTAL):
-            paper.merge(outcome.branch, f'{RESEARCH} {name}:{claim}',
-                        f'Merge the claim {claim}')
-            entry['merged'] = True
-            paper.save()
-            _seal_merged(paper, claim)
-            continue
-        if grade == ledger.KNOWN:
-            entry['negative_example'] = outcome.negative_examples.get(claim)
-            why = (f'{claim} is approved and graded KNOWN, so it is not merged '
-                   '(docs/review_modes.md)')
-        else:
-            why = f'{claim} is rejected'
-        paper.leave(outcome.branch, why, unit=f'{name}:{claim}')
-
-
 def _index_stage(paper: _Paper) -> None:
     """Stage 7 (module docstring)."""
     name = paper_runs.path(paper.domain, paper.branch)
@@ -977,7 +807,7 @@ def _run(paper: _Paper) -> str:
     """Runs the stages asked for, then the end. Returns why it stopped, or
     ''."""
     stages = (_setup_stage, _calibrate_stage, _survey_stage, _challenge_stage,
-              paper_solve.solve_stage, _research_stage)
+              paper_solve.solve_stage, paper_research.research_stage)
     try:
         for stage, name in zip(stages, UNTIL):
             stage(paper)
