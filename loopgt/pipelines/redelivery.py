@@ -34,10 +34,13 @@ request opened by the bot must get its pushes from the bot (``delivery``,
     records of one unit and one kind in force), the index of the results
     by regenerating it, and ``lean/LoopGT.lean`` by keeping the imports of
     both sides. Any other conflict stops as above. A rebase after which a
-    sealed claim is stale (``seal.stale``) that was not before it is undone,
-    and stops: what the claim rests on changed on ``main``, and it is sealed
-    again on what it rests on now, or its result lowered, first
-    (``docs/review_modes.md``).
+    sealed claim is stale (``seal.stale``) that was not before it, and is
+    not stale on ``origin/main`` itself, is undone, and stops: what the
+    claim rests on changed on ``main``, and it is sealed again on what it
+    rests on now, or its result lowered, first (``docs/review_modes.md``).
+    A claim that ``main`` leaves stale, as it does after the owner changes
+    or revokes what the claim rests on, is ``main``'s to seal again, and
+    stops no branch.
 4.  It checks the frozen files, also against ``origin/main``, and audits
     every domain that the branch changes, or every domain if it changes
     Lean files that belong to none. It stops on the statuses CI fails on
@@ -75,6 +78,7 @@ from loopgt.launcher import runner
 from loopgt.pipelines import delivery
 from loopgt.pipelines import paper_record
 from loopgt.pipelines import pipeline
+from loopgt.pipelines import seal_solutions
 from loopgt.records import ledger
 
 UPSTREAM = f'{delivery.REMOTE}/{delivery.DEFAULT_BRANCH}'
@@ -229,9 +233,22 @@ class _Before:
     stale: Mapping[str, str]
 
 
+def stale_upstream(repository: delivery.Repository) -> dict[str, str]:
+    """Returns the sealed claims that are stale on ``origin/main`` itself
+    (``stale_claims``), read in a fresh work tree of it; none if git cannot
+    make one, so that a doubt undoes the rebase."""
+    try:
+        with seal_solutions.fresh_tree(repository.root, repository,
+                                       UPSTREAM) as tree:
+            return stale_claims(tree)
+    except delivery.DeliveryError:
+        return {}
+
+
 def _undo_if_stale(repository: delivery.Repository, before: _Before) -> None:
     """Undoes a rebase after which a sealed claim is stale that was not
-    before it (module docstring, step 3).
+    before it, and is not on ``origin/main`` itself (module docstring, step
+    3).
 
     Raises:
         delivery.DeliveryError: If one is; the branch is at its commit from
@@ -242,15 +259,23 @@ def _undo_if_stale(repository: delivery.Repository, before: _Before) -> None:
         for name, reason in stale_claims(repository.root).items()
         if name not in before.stale
     }
+    if stale:
+        upstream = stale_upstream(repository)
+        stale = {
+            name: reason
+            for name, reason in stale.items()
+            if name not in upstream
+        }
     if not stale:
         return
     repository.git('reset', '--quiet', '--hard', before.head)
     raise delivery.DeliveryError(
         f'after the rebase onto {UPSTREAM} these sealed claims would be '
-        'stale, so it was undone and the branch is unchanged: ' +
+        f'stale, and are not on {UPSTREAM}, so it was undone and the branch is '
+        'unchanged: ' +
         '; '.join(f'{name}: {reason}' for name, reason in stale.items()) +
         f'. What they rest on changed on {delivery.DEFAULT_BRANCH}: seal them '
-        'again on it, or lower their results, there first '
+        'again on what they rest on now, or lower their results, first '
         '(docs/review_modes.md)')
 
 

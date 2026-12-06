@@ -144,7 +144,9 @@ every solution that relied on its record is stale. Sealed again with its
 build, it records its calibration again, a record of the same bytes in the
 old one's place. To change a unit that is on `main`, open your own pull
 request from `main`; `redeliver` undoes a rebase after which a sealed claim
-is stale that was not stale before it.
+is stale that was not stale before it and is not stale on `main` itself. A
+claim that `main` leaves stale on purpose, its result lowered, stops no
+branch.
 
 Two rules of `seal` are worth knowing. A unit may rest on a unit that is
 still a draft: its seal records the draft's bytes like any others, and it

@@ -16,6 +16,7 @@ from loopgt.core import seal
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import redelivery
+from loopgt.records import scaffold
 from tests import fake_repo
 from tests import git_fixture
 
@@ -366,6 +367,93 @@ class StaleRebaseTest(fake_repo.TestCase):
         self.git('update-ref', 'refs/remotes/origin/main', 'main')
         self.git('switch', '-q', 'paper/toy-1201-0000')
         self.assertTrue(self._rebase())
+
+
+@unittest.skipUnless(shutil.which('git'), 'git is not installed')
+class StaleOnMainTest(fake_repo.TestCase):
+    """Branches made before the owner left a seal stale on main, by a change
+    of content or by a revoke, as the procedure for stale seals does."""
+
+    _BRANCHES = ('paper/toy-1201-0000', _BRANCH)
+    _SOLUTION = 'worst_ratio_lower_17_over_12'
+
+    def git(self, *args: str) -> str:
+        """Runs git in the repository."""
+        return fake_repo.git(self.root, *args)
+
+    def _branches(self) -> None:
+        """Makes the branches from main, each with a commit that touches
+        nothing of the seals."""
+        fake_repo.init_git(self.root)
+        for branch in self._BRANCHES:
+            self.git('switch', '-q', '-c', branch, 'main')
+            (self.root / 'notes.txt').write_text(f'{branch}\n')
+            self.git('add', '-A')
+            self.git('commit', '-q', '-m', 'Work elsewhere')
+        self.git('switch', '-q', 'main')
+
+    def _rebase_each(self, stale: str) -> None:
+        """Commits the owner's change as origin/main, in which ``stale`` is
+        stale, and rebases each branch onto it."""
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', 'The owner\'s change')
+        self.git('update-ref', 'refs/remotes/origin/main', 'main')
+        repository = delivery.Repository(self.root, fake_repo.git_runner)
+        self.assertIn(stale, redelivery.stale_upstream(repository))
+        for branch in self._BRANCHES:
+            with self.subTest(branch=branch):
+                self.git('switch', '-q', branch)
+                if branch.startswith(delivery.PAPER_PREFIX):
+                    rebased = redelivery.rebase_paper(repository,
+                                                      lambda line: None,
+                                                      fetch=False)
+                else:
+                    rebased = redelivery._rebase(repository)  # pylint: disable=protected-access
+                self.assertTrue(rebased)
+                self.assertEqual(self.git('merge-base', 'origin/main', 'HEAD'),
+                                 self.git('rev-parse', 'origin/main'))
+                self.assertIn(stale, redelivery.stale_claims(self.root))
+
+    def test_a_claim_that_main_leaves_stale_stops_no_branch(self):
+        fake_repo.write_domain(self.root)
+        seal.seal(self.root,
+                  'toy',
+                  fake_repo.review(self.root, 'toy').run_id,
+                  runner=fake_repo.lean_ok)
+        fake_repo.write_claim(self.root)
+        (self.root /
+         'lean/LoopGT/Domains/Toy/Claims/BetterBound.lean').write_text(
+             'module\n\npublic import LoopGT.Domains.Toy.Setup\n\n'
+             'def Stmt_claim : Prop := True\n')
+        seal.seal(self.root,
+                  'toy:better_bound',
+                  fake_repo.review(self.root, 'toy:better_bound').run_id,
+                  runner=fake_repo.lean_ok)
+        self._branches()
+        # The owner changes the Setup on main, and leaves the claim stale,
+        # its result lowered, until it is sealed again.
+        seal.unseal(self.root, 'toy')
+        (self.root /
+         'lean/LoopGT/Domains/Toy/Setup.lean').write_text('def setup := 2\n')
+        with fake_repo.at('2026-12-02T00:00:00+00:00'):
+            seal.seal(self.root,
+                      'toy',
+                      fake_repo.review(self.root, 'toy').run_id,
+                      runner=fake_repo.lean_ok)
+        self._rebase_each('toy:better_bound')
+
+    def test_a_revoke_on_main_stops_no_branch(self):
+        fake_repo.write_solvable(self.root)
+        scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
+        (self.root / fake_repo.PROVED_FILE
+        ).write_text('LoopGT.Toy.WorstRatioLower17Over12.solution\n')
+        entry = seal.seal_derived(self.root,
+                                  f'toy:{self._SOLUTION}',
+                                  runner=fake_repo.lean_from_proved_file)
+        self._branches()
+        # The owner revokes the calibration that the solution relies on.
+        seal.revoke(self.root, entry['relies_on'][0], 'A target is too weak.')
+        self._rebase_each(f'toy:{self._SOLUTION}')
 
 
 def _entry(digit: str) -> dict:

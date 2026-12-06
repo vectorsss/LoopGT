@@ -1371,8 +1371,8 @@ frozen files and audits the domains the branch changes, and pushes with
 push on a rebase conflict (aborted, so the branch is unchanged), on a
 statement mismatch, a forbidden axiom or a failed build, and on a claim of
 the branch that is not proved, and it undoes a rebase after which a sealed
-claim is stale that was not before (`docs/review_modes.md`, "Stale
-seals"). After a conflict, rebase by hand
+claim is stale that was not before and is not stale on `main` itself
+(`docs/review_modes.md`, "Stale seals"). After a conflict, rebase by hand
 (`git rebase origin/main`, resolve, `git rebase --continue`) and run it
 again: a branch that contains `main` is taken as it is. With `--bot` the
 rebase, the push and the pull request lookup run as the bot, whose
