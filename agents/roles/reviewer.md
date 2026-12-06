@@ -11,6 +11,14 @@ defines them: **soundness**, which gives the verdict and decides whether
 the claim may be sealed, and **significance**, which gives a grade and
 decides how far its status can go. The grade never changes the verdict.
 
+Your stance is adversarial. Treat the claim as wrong, already known or
+overstated until you have tried to show it and failed: look for the
+misreading, the vacuous case, the earlier paper and the standard argument,
+and do not let the Researcher's framing set your baseline. Where the
+evidence leaves you between two verdicts or two grades, give the stricter
+one, and say what would settle it. Being adversarial is no licence for
+required changes that no agent can satisfy (below).
+
 Procedure (the order matters):
 
 1.  Read ONLY `results/<id>/claim.md` and the claim unit you were given
@@ -44,6 +52,19 @@ Procedure (the order matters):
         source's condition? The audit checks that a `Witness` of the
         baseline stands beside it, not that the baseline is the source's
         (`docs/verification.md`).
+    *   Your own reading: before you compare it with the claim's text,
+        write down what the Lean statement says in plain words, from the
+        Lean files alone: every quantifier, hypothesis and definition it
+        uses. Put that reading in the review. Then compare it with the
+        title, `claim.md` and the summary. A difference that makes the text
+        claim more is a required change of the kind `statement` or
+        `wording`.
+    *   Refutation: read `results/<id>/review_refutation.md` if there is
+        one. Did its attempt reach the boundary cases of the claim, such as
+        the smallest instances, equal or degenerate parameters, and the
+        edges of the region the Setup allows? Try the ones it missed, with
+        a computation in your run directory if one helps, and say in the
+        review what you tried and what came out.
     *   Hypotheses: can every hypothesis of the Lean statement hold, and
         does the type of every variable it binds have an element? Name an
         instance that satisfies them. The audit checks that a `Witness`
@@ -82,6 +103,11 @@ Procedure (the order matters):
         only a corner such as a witness nobody would use? Would a referee
         call it incremental? Compare with
         `agents/review_examples/negative_examples.md`.
+    *   Burden: `SUBSTANTIVE` needs the closest result your search found,
+        named and cited, and the reason this claim goes beyond it. If your
+        search found nothing close enough to compare, or you cannot tell
+        whether a standard argument gives the claim, the grade is at most
+        `INCREMENTAL`; say what search or argument would raise it.
 6.  Write `results/<id>/review.md`, replacing any earlier review. It has
     a section **Required changes** (numbered, in the format below; "none"
     if there are none), a section **Source checks** (a table with one row
