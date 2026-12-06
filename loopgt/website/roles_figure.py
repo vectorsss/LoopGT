@@ -43,12 +43,15 @@ _BOXES = {
     'challenge_review': (_PEOPLE, 3, 0),
     'claim': (_AGENTS, 4, 0),
     'solver': (_AGENTS, 4, 1),
+    'solution_audit': (_MACHINES, 4, 0),
     'review': (_AGENTS, 5, 0),
-    'solution_audit': (_MACHINES, 5, 0),
+    'recheck': (_AGENTS, 5, 1),
+    'fetch': (_PEOPLE, 5, 0),
     'sealed': (_MACHINES, 6, 0),
     'judge': (_PEOPLE, 6, 0),
 }
-# The work, from box to box; the last three are a person's checks.
+# The work, from box to box; then what a person does: the checks, and the
+# papers fetched for a recheck.
 _FLOW = (('modeler', 'setup_reviewer'), ('setup_reviewer', 'setup_sealed'),
          ('setup_sealed', 'prover'), ('prover', 'audit'), ('audit', 'survey'),
          ('survey', 'survey_reviewer'), ('survey_reviewer', 'challenge'),
@@ -59,7 +62,7 @@ _FLOW = (('modeler', 'setup_reviewer'), ('setup_reviewer', 'setup_sealed'),
          ('review', 'sealed'), ('solver', 'solution_audit'), ('solution_audit',
                                                               'sealed'))
 _CHECKS = (('freeze', 'setup_sealed'), ('challenge_review', 'challenge_sealed'),
-           ('judge', 'sealed'))
+           ('fetch', 'recheck'), ('judge', 'sealed'))
 
 
 def _rows() -> dict[str, tuple[float, float]]:

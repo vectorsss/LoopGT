@@ -1335,8 +1335,8 @@ neither by `--profile` nor by `LOOPGT_PROFILE`, gets the file's `default`:
 
 | Profile | Challenges | Rounds of each | Solvers, rounds | Research | Agents | For |
 |---|---|---|---|---|---|---|
-| `standard` (default) | the 4 that the survey ranks first | 2 | 2, 1 | 1 candidate | as you set them | most runs, about half of `full` |
-| `lite` | the 2 first | 2 | 1, 1 | none | Provers and Solvers on `claude-sonnet-5-5` at `medium` effort, with `claude-code`; the Reviewers as you set them | a small plan |
+| `standard` (default) | the 4 that the survey ranks first | 2 | 2, 1 | 1 candidate | as you set them | a large plan, as Claude Max 20x: about half of `full` |
+| `lite` | the 2 first | 2 | 1, 1 | none | Provers and Solvers on `claude-sonnet-5-5` at `medium` effort, with `claude-code`; the Reviewers as you set them | a small plan, as Claude Max 5x |
 | `full` | all | 3 | 2, 2 | 1 candidate | as you set them | everything: the defaults of the flags |
 
 `standard` and `lite` also wait when a usage limit is reached
