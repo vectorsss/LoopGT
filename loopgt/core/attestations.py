@@ -44,6 +44,15 @@ A record has a key ``<unit>/<kind>/<stamp>``, where ``<stamp>`` is its
 Records are only appended. A ``revoke`` record withdraws one; nothing is
 ever removed.
 
+A revoke lasts. The key that it withdraws never counts again, not even
+through a later record of the same bytes (``effective_for``), and no new
+record attests the same bytes as a revoked one, its ``content``, ``files``
+and ``imports`` (``revoked_twins``): ``seal`` and ``attest`` refuse to write
+one, and so does the gate in every part of a pull request but the owner's
+own work. Only the owner records such bytes again, with ``attest`` asked
+for it explicitly. A new review of the same material, by an agent told
+nothing of the revoke or its reason, does not undo it.
+
 Kinds
 =====
 
@@ -132,7 +141,9 @@ it, while the effective record of the same unit and kind attests the same
 bytes: the same ``content``, ``files`` and ``imports`` (``effective_for``).
 A challenge unsealed and sealed again on the same bytes, after a new review
 of its content, gets a new record, and the solutions that relied on the old
-one keep counting.
+one keep counting. A key that a revoke withdrew counts no more: the seals
+that relied on it are sealed again, after ``unseal``, on the record that
+counts then.
 """
 
 from collections.abc import Callable, Mapping
@@ -455,6 +466,33 @@ def revoked(lock: freeze.Lock) -> set[str]:
     return freeze.revoked(lock)
 
 
+def revoked_twins(lock: freeze.Lock, record: object) -> list[str]:
+    """Lists the revoked records that attest the same bytes as a record: a
+    revoke lasts (module docstring, "Records").
+
+    Args:
+        lock: The lock.
+        record: A record, which the lock may hold or not.
+
+    Returns:
+        The keys of the records of the same unit and kind that a revoke
+        withdrew and that attest the same ``content``, ``files`` and
+        ``imports``, sorted; none for a ``revoke`` record, or for what is no
+        record of a unit and a kind.
+    """
+    if not isinstance(record, Mapping):
+        return []
+    unit, kind = record.get('unit'), record.get('kind')
+    if not isinstance(unit, str) or not isinstance(kind, str) or kind == REVOKE:
+        return []
+    withdrawn = revoked(lock)
+    return [
+        name for name, other in records(lock, unit, kind)
+        if name in withdrawn and all(
+            other.get(field) == record.get(field) for field in _SAME_BYTES)
+    ]
+
+
 def _is_unit_name(unit: object) -> bool:
     """Whether a value has the form of a unit's name."""
     if not isinstance(unit, str):
@@ -759,8 +797,9 @@ def effective_for(root: pathlib.Path, lock: freeze.Lock, name: str,
     seal of a solution names the calibration of its challenge under
     ``relies_on``. That key counts while its record is effective, or else
     while the effective record of the same unit and kind attests the same
-    bytes as it: the same ``content``, ``files`` and ``imports`` (module
-    docstring). Every check of such a key calls this function.
+    bytes as it: the same ``content``, ``files`` and ``imports``; never once
+    a revoke withdrew it (module docstring). Every check of such a key calls
+    this function.
 
     Args:
         root: Repository root.
@@ -772,13 +811,13 @@ def effective_for(root: pathlib.Path, lock: freeze.Lock, name: str,
     Returns:
         ``(key, record)`` of the effective record that counts for it: the
         record itself, or the one that replaced it; None if the key names no
-        record of a kind of ``KINDS``, or the unit has no effective record
-        of that kind, or that record attests other bytes.
+        record of a kind of ``KINDS``, a revoke withdrew it, the unit has no
+        effective record of that kind, or that record attests other bytes.
     """
     record = lock.attestations.get(name)
     if not isinstance(record, dict) or not isinstance(
             record.get('kind'), str) or record['kind'] not in KINDS or (
-                record.get('unit') != unit_of(name)):
+                record.get('unit') != unit_of(name)) or name in revoked(lock):
         return None
     counted = effective(root, lock, unit_of(name), record['kind'], run_reader)
     if counted is None:

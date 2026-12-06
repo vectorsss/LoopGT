@@ -125,7 +125,7 @@ class AttestTest(AttestTestCase):
         self.assertIsNone(seal.uncalibrated(self.root, _UNIT))
         self.assertIn(key, freeze.read_lock(self.root).attestations)
 
-    def test_a_revoke_withdraws_it_and_a_new_review_attests_again(self):
+    def test_a_revoke_lasts_until_the_owner_attests_the_bytes_again(self):
         fake_repo.calibrate(self.root, kind='bound')
         first = self._review()
         key, _ = self._attest(first)
@@ -136,14 +136,54 @@ class AttestTest(AttestTestCase):
         self.assertEqual(revoke, f'{_UNIT}/revoke/20270101T000000Z')
         self.assertIn('no calibration', seal.uncalibrated(self.root, _UNIT))
         self.assertEqual(freeze.attested_files(self.root), {})
-        # One review backs one record, even a withdrawn one.
+        # A new review of the same material, by an agent told nothing of
+        # the revoke, does not undo it: neither the check of the pipelines
+        # nor attest takes it.
+        before = (self.root / 'sealed.lock').read_bytes()
+        words = (f'the imports of {key}, which a revoke withdrew. A revoke '
+                 'lasts')
+        with self.assertRaisesRegex(seal.SealError, words):
+            seal.check_attestable(self.root, seal.parse_unit(_UNIT),
+                                  freeze.read_lock(self.root))
+        with fake_repo.at(_LATEST):
+            with self.assertRaisesRegex(seal.SealError, words):
+                self._attest()
+        self.assertEqual((self.root / 'sealed.lock').read_bytes(), before)
+        self.assertIn('no calibration', seal.uncalibrated(self.root, _UNIT))
+        # The owner records the same bytes again on purpose. One review
+        # backs one record, even a withdrawn one.
+        seal.check_attestable(self.root,
+                              seal.parse_unit(_UNIT),
+                              freeze.read_lock(self.root),
+                              again=True)
         with fake_repo.at(_LATEST):
             with self.assertRaisesRegex(seal.SealError, 'one review backs'):
-                self._attest(first)
-            new, _ = self._attest()
+                self._attest(first, again=True)
+            new, record = self._attest(again=True)
         self.assertNotEqual(new, key)
+        self.assertEqual(
+            attestations.revoked_twins(freeze.read_lock(self.root), record),
+            [key])
         self.assertIsNone(seal.uncalibrated(self.root, _UNIT))
         self.assertEqual(self._levels(), [seal.AGENT, seal.AGENT])
+
+    def test_other_material_is_attested_after_a_revoke(self):
+        fake_repo.calibrate(self.root, kind='bound')
+        key, _ = self._attest()
+        with fake_repo.at(_LATER):
+            seal.revoke(self.root, key, 'Its distinguish is weak.')
+        (self.root /
+         _STATEMENTS).write_text((self.root / _STATEMENTS).read_text() +
+                                 '-- Clearer.\n')
+        with fake_repo.at(_LATEST):
+            new, record = self._attest()
+        self.assertEqual(
+            attestations.revoked_twins(freeze.read_lock(self.root), record), [])
+        self.assertEqual(
+            attestations.effective(self.root, freeze.read_lock(self.root),
+                                   _UNIT, 'calibration',
+                                   attestations.local_reader(self.root))[0],
+            new)
 
     def test_a_challenge_that_never_had_a_calibration_says_so(self):
         self.assertEqual(
@@ -335,7 +375,15 @@ class AttestRefusalTest(AttestTestCase):
             key, _ = self._attest()
             seal.revoke(self.root, key, 'Wrong.')
             self.before = (self.root / 'sealed.lock').read_bytes()
-            self._refused('is taken')
+            self._refused('is taken', again=True)
+
+    def test_the_bytes_of_a_revoked_record(self):
+        with fake_repo.at(_LATER):
+            key, _ = self._attest()
+            seal.revoke(self.root, key, 'Wrong.')
+        self.before = (self.root / 'sealed.lock').read_bytes()
+        with fake_repo.at(_LATEST):
+            self._refused(f'{key}, which a revoke withdrew. A revoke lasts')
 
     def test_a_review_of_a_calibration_needs_its_material(self):
         (self.root / _STATEMENTS).unlink()

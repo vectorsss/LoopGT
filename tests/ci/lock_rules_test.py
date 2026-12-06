@@ -223,6 +223,60 @@ class OtherStagesTest(_RulesCase):
                 fake_repo.git(self.root, 'reset', '-q', '--soft', 'HEAD~1')
 
 
+class AgainTest(_RulesCase):
+    """A revoke lasts: a record of the same bytes as a revoked one is the
+    owner's own, as a revoke is."""
+
+    def _revoked(self) -> str:
+        """Attests, revokes the record and makes that the base; returns
+        the key of the revoked record."""
+        key, _ = self._attest()
+        with fake_repo.at(_LATER):
+            seal.revoke(self.root, key, 'A target is too weak.')
+        lock_fixture.publish_runs(self.root)
+        self.base = self._commit('Attest, then revoke')
+        return key
+
+    def _again(self, **kwargs) -> str:
+        run = fake_repo.review(self.root, _UNIT, review_kind='calibration')
+        with fake_repo.at('2027-01-02T00:00:00+00:00'):
+            key, _ = seal.attest(self.root,
+                                 _UNIT,
+                                 run.run_id,
+                                 runner=fake_repo.lean_from_proved_file,
+                                 **kwargs)
+        return key
+
+    def test_only_the_owner_records_revoked_bytes_again(self):
+        revoked = self._revoked()
+        again = self._again(again=True)
+        words = (f'appends the record {again}, which attests the content, '
+                 f'the material and the imports of {revoked}, which a revoke '
+                 'withdrew: a revoke lasts')
+        for kind, strict, refused in (
+            (stages.MANUAL, False, False),
+            ('', False, False),
+            ('', True, True),
+            (stages.UNMARKED, True, True),
+            (stages.CHALLENGE, False, True),
+        ):
+            with self.subTest(kind=kind, strict=strict):
+                units = (_UNIT,) if kind == stages.CHALLENGE else ()
+                segment = self._segment(kind, *units, strict=strict)
+                found = lock_rules.problems(self.root, segment)
+                self.assertEqual(any(words in problem for problem in found),
+                                 refused, found)
+                fake_repo.git(self.root, 'reset', '-q', '--soft', 'HEAD~1')
+
+    def test_a_record_of_other_bytes_is_no_concern(self):
+        self._revoked()
+        statements = (self.root / f'{lock_fixture.LEAN}/Challenges/'
+                      'WorstRatio/Calibration.lean')
+        statements.write_text(statements.read_text() + '-- Stronger.\n')
+        self._again()
+        self.assertEqual(self._found(stages.MANUAL), [])
+
+
 class KeptTest(_RulesCase):
     """Records at the base stay, and the schema does not decrease."""
 

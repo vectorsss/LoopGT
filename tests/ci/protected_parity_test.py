@@ -45,7 +45,8 @@ class ParityTest(fake_repo.TestCase):
         return found[-1][0]
 
     def _attest(self) -> str:
-        """Withdraws the calibration of the seal and attests a new one."""
+        """Withdraws the calibration of the seal and attests a new one of
+        the same bytes, as only the owner's ``attest --again`` does."""
         with fake_repo.at(_LATER):
             seal.revoke(self.root, self._key(), 'Attested again.')
         run = fake_repo.review(self.root, _UNIT, review_kind='calibration')
@@ -53,7 +54,8 @@ class ParityTest(fake_repo.TestCase):
             key, _ = seal.attest(self.root,
                                  _UNIT,
                                  run.run_id,
-                                 runner=fake_repo.lean_from_proved_file)
+                                 runner=fake_repo.lean_from_proved_file,
+                                 again=True)
         return key
 
     def _assert_parity(self) -> set[str]:

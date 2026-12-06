@@ -246,8 +246,10 @@ else:
     appends a record, no stage changes or removes one that is there, and
     the schema never goes down. A `revoke` record appears only in a
     `manual` stage or in the owner's own pull request without stages, and
-    only there does a record that is in force at a stage's base go out of
-    force by its end (below, "Protected files").
+    so does a record that attests the same content, material and imports
+    as a revoked one, which only the owner's `attest --again` writes: a
+    revoke lasts. Only there does a record that is in force at a stage's
+    base go out of force by its end (below, "Protected files").
 *   Protection. A pipeline's stage changes no file that is protected at
     its base, but `sealed.lock` and the index by the appends above, and
     every file that is protected at its end and was not at its base is a

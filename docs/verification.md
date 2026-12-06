@@ -85,6 +85,14 @@ directory, `domains/<d>/runs/<run id>/run.json` or
 (`loopgt/core/attestations.py`): the ledger, the index, the site, the
 levels and the gate decide alike on every machine.
 
+A revoke lasts. `seal` and `attest` refuse to record again the content,
+material and imports of a revoked record, and so does the gate outside the
+owner's own work: only the owner's `attest --again` records them again. A
+seal that relied on a revoked record, as a solution's relies on the
+calibration of its challenge, counts no more, even once a record of the
+same bytes counts again: it is stale until it is sealed again, after
+`unseal`.
+
 The review run that a seal or a record rests on is a run of its own: one
 that another run started inside it, whose record names a `parent_run`,
 backs nothing, so that an agent cannot review what it wrote. `seal`,

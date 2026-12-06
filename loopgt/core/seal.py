@@ -61,6 +61,13 @@ force, from a review of its material alone, and never changes the seal, so
 the units that import the challenge keep their level. ``revoke`` withdraws
 a record.
 
+A revoke lasts (``attestations``). Neither ``seal`` nor ``attest`` records
+again the content, material and imports of a revoked record, unless the
+owner's ``attest`` asks for it explicitly (``again``); ``seal`` with the
+build skipped seals the content without a record. And the seals that
+relied on the revoked record count no more: they are made again, after
+``unseal``.
+
 A frozen challenge is never attested. It is calibrated before it is frozen,
 and it is frozen without being unsealed: a record of origin ``seal`` or
 ``migrate`` rests on the review that the seal names, so it counts only
@@ -389,15 +396,34 @@ def _check_material(root: pathlib.Path, unit: Unit) -> None:
         raise SealError(f'{unit.name}: missing files: {", ".join(missing)}')
 
 
-def _write(root: pathlib.Path, found: freeze.Lock, added: dict[str,
-                                                               dict]) -> None:
+def _again_problem(found: freeze.Lock, record: dict) -> str | None:
+    """Says that a record attests the bytes of a revoked one, which only the
+    owner records again (module docstring, "Attested evidence"); None
+    otherwise."""
+    twins = attestations.revoked_twins(found, record)
+    if not twins:
+        return None
+    return (f'{record["unit"]}: its {record["kind"]} has the content, the '
+            f'material and the imports of {", ".join(twins)}, which a revoke '
+            'withdrew. A revoke lasts: change the material, or have the owner '
+            'record the same bytes again on purpose, with `attest --again`')
+
+
+def _write(root: pathlib.Path,
+           found: freeze.Lock,
+           added: dict[str, dict],
+           again: bool = False) -> None:
     """Validates new records against the lock that holds them, then writes
-    that lock."""
+    that lock. A record of the bytes of a revoked one is refused, unless
+    ``again``."""
     reader = attestations.local_reader(root)
     problems = [
         problem for name, record in added.items()
         for problem in attestations.problems(root, found, name, record, reader)
     ]
+    if not again:
+        problems += filter(
+            None, (_again_problem(found, record) for record in added.values()))
     if problems:
         raise SealError('; '.join(problems))
     freeze.write_lock(root, found)
@@ -476,11 +502,14 @@ def seal(root: pathlib.Path,
     return entry
 
 
-def check_attestable(root: pathlib.Path, unit: Unit,
-                     found: freeze.Lock) -> None:
+def check_attestable(root: pathlib.Path,
+                     unit: Unit,
+                     found: freeze.Lock,
+                     again: bool = False) -> None:
     """Checks what ``attest`` asks of a challenge before it reads a review,
     as ``auto-challenge`` asks it before it calibrates one; raises
-    ``SealError``."""
+    ``SealError``. Unless ``again``, the material as it is may not be that
+    of a revoked record (module docstring, "Attested evidence")."""
     if unit.kind != CHALLENGE:
         raise SealError(f'{unit.name} is not a challenge: only a calibration '
                         'is attested')
@@ -507,45 +536,32 @@ def check_attestable(root: pathlib.Path, unit: Unit,
     if counted:
         raise SealError(f'{unit.name} has a calibration in force: '
                         f'{", ".join(counted)}. Revoke it first')
+    try:
+        problem = None if again else _again_problem(
+            found, {
+                'kind': attestations.CALIBRATION,
+                'unit': unit.name,
+                'content': found.units[unit.name]['files'],
+                'files': material_hashes(root, unit),
+                'imports': material_imports(root, unit),
+            })
+    except SealError:
+        # attest refuses such material later, and checks the record.
+        problem = None
+    if problem:
+        raise SealError(problem)
 
 
-def attest(root: pathlib.Path,
-           unit_name: str,
-           review_run: str,
-           runner: lean_audit.Runner = lean_audit.run_subprocess,
-           audit_root: pathlib.Path | None = None) -> tuple[str, dict]:
-    """Records the calibration of a sealed challenge. Contains no LLM.
-
-    The challenge is sealed and not frozen, not stale, in the current
-    layout, and has no calibration in force. A completed run of the Setup
-    Reviewer reviewed its calibration alone, saw the content and the
-    material with what both import, as they are, and left the calibration's
-    review file, which approves. The calibration lacks no kind, it builds,
-    and the audit proves every target from the standard axioms alone. The
-    seal is never changed.
-
-    Args:
-        root: Repository root.
-        unit_name: ``<domain>@<question>``.
-        review_run: Id of the completed run that reviewed the calibration.
-        runner: Command runner for the build and the audit; tests replace
-            it with a fake.
-        audit_root: Where the calibration is audited; defaults to ``root``.
-            It must hold the same files of the challenge, of its material
-            and of its calibration's proofs.
+def _material_review(root: pathlib.Path, unit: Unit, run_id: str) -> dict:
+    """Checks that a run reviewed a challenge's calibration alone, saw the
+    content and the material with what both import as they are, and left
+    the calibration's review file, which approves (``attest``).
 
     Returns:
-        The key of the record appended to ``sealed.lock``, and the record.
-
-    Raises:
-        SealError: If a condition fails. Nothing is written in that case.
-        domains.DomainError: If the unit's domain cannot be loaded.
+        The record of the run.
     """
-    unit = parse_unit(unit_name)
-    found = _read_lock(root)
-    check_attestable(root, unit, found)
-    run = review_runs.read_review(root, unit, review_run)
-    problem = review_runs.kind_problem(unit, run, review_run,
+    run = review_runs.read_review(root, unit, run_id)
+    problem = review_runs.kind_problem(unit, run, run_id,
                                        attestations.CALIBRATION_REVIEW)
     if problem:
         raise SealError(problem)
@@ -556,9 +572,54 @@ def attest(root: pathlib.Path,
             run['reviewed_imports'] != found_imports):
         raise SealError(
             f'{unit.name}: its files, its calibration or what they import '
-            f'changed since review run {review_run} started. Review again')
+            f'changed since review run {run_id} started. Review again')
     review = challenges.calibration_review_file(unit.domain, unit.question)
-    review_runs.check_digest(root / review, review, run, review_run)
+    review_runs.check_digest(root / review, review, run, run_id)
+    return run
+
+
+def attest(root: pathlib.Path,
+           unit_name: str,
+           review_run: str,
+           runner: lean_audit.Runner = lean_audit.run_subprocess,
+           audit_root: pathlib.Path | None = None,
+           again: bool = False) -> tuple[str, dict]:
+    """Records the calibration of a sealed challenge. Contains no LLM.
+
+    The challenge is sealed and not frozen, not stale, in the current
+    layout, and has no calibration in force. A completed run of the Setup
+    Reviewer reviewed its calibration alone, saw the content and the
+    material with what both import, as they are, and left the calibration's
+    review file, which approves. The calibration lacks no kind, it builds,
+    and the audit proves every target from the standard axioms alone. Its
+    content, material and imports are not those of a revoked record, unless
+    ``again``. The seal is never changed.
+
+    Args:
+        root: Repository root.
+        unit_name: ``<domain>@<question>``.
+        review_run: Id of the completed run that reviewed the calibration.
+        runner: Command runner for the build and the audit; tests replace
+            it with a fake.
+        audit_root: Where the calibration is audited; defaults to ``root``.
+            It must hold the same files of the challenge, of its material
+            and of its calibration's proofs.
+        again: Record the bytes of a revoked record again, on purpose: only
+            the owner's ``attest --again`` passes it (module docstring,
+            "Attested evidence").
+
+    Returns:
+        The key of the record appended to ``sealed.lock``, and the record.
+
+    Raises:
+        SealError: If a condition fails. Nothing is written in that case.
+        domains.DomainError: If the unit's domain cannot be loaded.
+    """
+    unit = parse_unit(unit_name)
+    found = _read_lock(root)
+    check_attestable(root, unit, found, again)
+    run = _material_review(root, unit, review_run)
+    review = challenges.calibration_review_file(unit.domain, unit.question)
     _check_build(root, unit, runner, calibration=True)
     proved = _calibration_holds(root, unit, runner,
                                 root if audit_root is None else audit_root)
@@ -586,12 +647,12 @@ def attest(root: pathlib.Path,
     name = attestations.key_of(record)
     if name in found.attestations:
         raise SealError(f'{name} is taken: attest again')
-    _write(
-        root,
-        dataclasses.replace(found,
-                            attestations={
-                                **found.attestations, name: record
-                            }), {name: record})
+    _write(root,
+           dataclasses.replace(found,
+                               attestations={
+                                   **found.attestations, name: record
+                               }), {name: record},
+           again=again)
     return name, record
 
 

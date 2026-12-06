@@ -327,6 +327,48 @@ class EffectiveForTest(RecordTestCase):
             attestations.effective_for(self.root, lock, name, self.reader),
             (self.key, self.record))
 
+    def _revoked(self, name: str, lock: freeze.Lock) -> freeze.Lock:
+        """The lock with a revoke of the record of a key."""
+        withdrawal = {
+            'kind': 'revoke',
+            'unit': _UNIT,
+            'revokes': name,
+            'reason': 'A target is too weak.',
+            'recorded_at': '2026-11-02T00:00:00+00:00'
+        }
+        return freeze.Lock(2, lock.units, {
+            **lock.attestations,
+            attestations.key_of(withdrawal): withdrawal
+        })
+
+    def test_a_revoked_key_counts_through_no_record(self):
+        # A revoke lasts: the record of the same bytes that counts now does
+        # not count for the key that the revoke withdrew.
+        name, lock = self._older()
+        lock = self._revoked(name, lock)
+        self.assertEqual(
+            attestations.effective(self.root, lock, _UNIT, 'calibration',
+                                   self.reader), (self.key, self.record))
+        self.assertIsNone(
+            attestations.effective_for(self.root, lock, name, self.reader))
+        self.assertEqual(
+            attestations.effective_for(self.root, lock, self.key, self.reader),
+            (self.key, self.record))
+
+    def test_the_revoked_twins_of_a_record(self):
+        name, lock = self._older()
+        self.assertEqual(attestations.revoked_twins(lock, self.record), [])
+        lock = self._revoked(name, lock)
+        self.assertEqual(attestations.revoked_twins(lock, self.record), [name])
+        revoke = next(record for record in lock.attestations.values()
+                      if record['kind'] == 'revoke')
+        for record in (self._changed(files={_LISTED: '0' * 64}),
+                       self._changed(imports={'x': '0' * 64}),
+                       self._changed(content={'x': '0' * 64}),
+                       self._changed(unit='toy@other'), revoke, ['x'], None):
+            with self.subTest(record=record):
+                self.assertEqual(attestations.revoked_twins(lock, record), [])
+
     def test_a_record_of_other_bytes_does_not_count_for_it(self):
         for field, value in (('content', {
                 'x': '0' * 64

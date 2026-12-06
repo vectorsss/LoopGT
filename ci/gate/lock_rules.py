@@ -14,7 +14,11 @@ the check of protected files applies (``protected``):
     tool that does not know the records would drop them.
 2.  A ``revoke`` record is appended only in the owner's own stage,
     ``manual``, or in a pull request under the owner's rules that is not
-    staged (``maintainers``): only the owner withdraws evidence.
+    staged (``maintainers``): only the owner withdraws evidence. So is a
+    record that attests the same bytes as one that a revoke withdrew, its
+    content, material and imports (``attestations.revoked_twins``): a
+    revoke lasts, and only the owner's ``attest --again`` records them
+    again.
 3.  A stage that a pipeline committed (``stages.PIPELINE_KINDS``) appends
     what its pipeline writes, and nothing else:
 
@@ -164,18 +168,30 @@ def owners_work(segment: stages.Segment) -> bool:
                                              not segment.rules.strict)
 
 
-def _revokes(segment: stages.Segment, added: dict[str, dict]) -> list[str]:
+def _revokes(segment: stages.Segment, after: freeze.Lock,
+             added: dict[str, dict]) -> list[str]:
     """Applies rule 2 of the module docstring."""
     if owners_work(segment):
         return []
-    return [
+    owners = (f'in a stage of the owner\'s own work (the line '
+              f'"{stages.TRAILER}: {stages.MANUAL}") or in a pull request of '
+              'the owner\'s that is not staged')
+    found = [
         f'{segment.label} appends the revoke record {key}: only the owner '
-        'withdraws a record, in a stage of the owner\'s own work (the line '
-        f'"{stages.TRAILER}: {stages.MANUAL}") or in a pull request of the '
-        'owner\'s that is not staged'
+        f'withdraws a record, {owners}'
         for key, record in added.items()
         if record.get('kind') == freeze.REVOKE
     ]
+    for key, record in added.items():
+        twins = attestations.revoked_twins(after, record)
+        if twins:
+            found.append(
+                f'{segment.label} appends the record {key}, which attests the '
+                f'content, the material and the imports of {", ".join(twins)}, '
+                'which a revoke withdrew: a revoke lasts, and only the owner '
+                f'records the same bytes again, with `attest --again`, {owners}'
+            )
+    return found
 
 
 def _challenge_problems(segment: stages.Segment, before: freeze.Lock,
@@ -328,7 +344,7 @@ def problems(root: pathlib.Path, segment: stages.Segment) -> list[str]:
         before = lock_at(root, segment.base)
         after = lock_at(root, segment.head)
         found += _kept(segment, before, after)
-        found += _revokes(segment, appended(before, after))
+        found += _revokes(segment, after, appended(before, after))
         if pipeline:
             found += _append_problems(segment, before, after)
             found += _protection_problems(root, segment, changed)
