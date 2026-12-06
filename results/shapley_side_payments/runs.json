@@ -125,6 +125,27 @@
         "cache_creation_input_tokens": 345343
       },
       "outcome": "completed"
+    },
+    {
+      "run_id": "20261206T195306Z-reviewer-claude-code-1566",
+      "role": "reviewer",
+      "round": null,
+      "backend": "claude-code",
+      "backend_version": "2.1.337",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "ad880896b7429097c3e84ca62e0eb22342334311",
+      "started": "2026-12-06T19:53:06+00:00",
+      "finished": "2026-12-06T19:55:50+00:00",
+      "tokens": {
+        "input_tokens": 34,
+        "output_tokens": 17459,
+        "cache_read_input_tokens": 1191867,
+        "cache_creation_input_tokens": 117950
+      },
+      "outcome": "completed"
     }
   ]
 }

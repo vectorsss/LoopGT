@@ -13,7 +13,5 @@
   "human_signoff": null,
   "research_run": "20261205T022137Z-researcher-claude-code-247c",
   "review_run": "20261205T022742Z-reviewer-claude-code-95ca",
-  "unverified_sources": [
-    "E. Parilina, A. Sedakov, G. Zaccour, *Price of anarchy in a linear-state stochastic dynamic game*, European Journal of Operational Research 258(2) (2017) 790-800, https://doi.org/10.1016/j.ejor.2016.09.025."
-  ]
+  "unverified_sources": []
 }
