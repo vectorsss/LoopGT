@@ -207,7 +207,9 @@ def _add_paper_command(commands) -> None:
     paper_parser.add_argument(
         '--checkers',
         action='store_true',
-        help='ask the Modeler for certificate checkers and fixtures')
+        help='ask the Modeler of the Setup for Python certificate checkers '
+        'and fixtures, as fast filters; a challenge\'s certificate module, '
+        'checked in Lean, needs no flag')
     paper_parser.add_argument('--max-rounds',
                               type=int,
                               default=setup.DEFAULT_MAX_ROUNDS,
@@ -651,8 +653,9 @@ def add_commands(commands) -> None:
     auto_parser.add_argument(
         '--checkers',
         action='store_true',
-        help='ask the Modeler for certificate checkers and fixtures (default: '
-        'none)')
+        help='ask the Modeler for Python certificate checkers and fixtures, '
+        'as fast filters; a challenge\'s certificate module, checked in Lean, '
+        'needs no flag (default: none)')
     common.add_pipeline_flags(
         auto_parser, 'commit: commit the revision and then the seal, on a '
         'seal/ branch when on main', 'the agents act on GitHub as the bot; '

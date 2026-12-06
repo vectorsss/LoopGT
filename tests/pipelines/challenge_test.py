@@ -595,6 +595,88 @@ class AutoChallengeDeliveryTest(_ChallengeTestCase):
         self.assertTrue(outcome.delivered.pull_request)
 
 
+class CertificateModuleTest(_ChallengeTestCase):
+    """A challenge drafted with a certificate module: the Prover proves its
+    `check_sound`, and the draft's commit holds it."""
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.init_git(self.root)
+
+    @staticmethod
+    def _runner(command, cwd):
+        """Lean, whose certificate module uses `sorry` until `sound.txt`
+        exists."""
+        if (list(command[:2]) == ['lake', 'build'] and
+                command[2].endswith('.Certificate') and
+                not (cwd / 'sound.txt').exists()):
+            return 0, "warning: Certificate.lean:9:8: declaration uses 'sorry'"
+        return fake_repo.lean_from_proved_file(command, cwd)
+
+    def test_the_prover_proves_check_sound(self):
+
+        def draft(cwd):
+            fake_repo.write_challenge(cwd)
+            fake_repo.write_certificate_module(cwd)
+
+        def prove(tree, run_dir):
+            del run_dir  # Unused.
+            (tree / 'sound.txt').write_text('proved\n')
+
+        agents = ScriptedAgents(['APPROVE'],
+                                modeler_action=draft,
+                                prover_action=prove)
+        outcome = challenge.auto_challenge(
+            self.root,
+            'toy',
+            'worst_ratio',
+            challenge.ChallengeOptions(deliver=delivery.COMMIT),
+            environ=fake_repo.ENVIRON,
+            executor=agents,
+            build_runner=self._runner,
+            git_runner=fake_repo.git_runner,
+            log=lambda message: None)
+        self.assertTrue(outcome.sealed)
+        self.assertEqual(agents.roles,
+                         ['misreadings', 'modeler', 'prover', 'setup_reviewer'])
+        self.assertIn('Certificate.lean', agents.tasks[1])
+        self.assertIn(
+            'Prove also `LoopGT.Toy.Challenges.WorstRatio.Certificate.'
+            'check_sound` in '
+            f'{fake_repo.CERTIFICATE_MODULE} (now sorry)', agents.tasks[2])
+        # The seal locks the content alone; the draft's commit holds the
+        # module.
+        self.assertEqual(sorted(outcome.entry['files']), [_JSON, _LEAN])
+        draft_files = fake_repo.git(self.root, 'show', '--name-only',
+                                    '--format=',
+                                    outcome.delivered.commits[0]).split()
+        self.assertIn(fake_repo.CERTIFICATE_MODULE, draft_files)
+        self.assertIn(fake_repo.CERTIFICATE_DECLARATION, draft_files)
+
+    def test_a_module_without_its_declaration_goes_back(self):
+
+        def draft(cwd):
+            fake_repo.write_challenge(cwd)
+            fake_repo.write_certificate_module(cwd)
+            (cwd / fake_repo.CERTIFICATE_DECLARATION).unlink()
+
+        agents = ScriptedAgents([], modeler_action=draft)
+        outcome = challenge.auto_challenge(
+            self.root,
+            'toy',
+            'worst_ratio',
+            challenge.ChallengeOptions(max_rounds=1),
+            environ=fake_repo.ENVIRON,
+            executor=agents,
+            build_runner=self._runner,
+            git_runner=fake_repo.git_runner,
+            log=lambda message: None)
+        self.assertFalse(outcome.sealed)
+        self.assertIn(
+            'A certificate module has its declaration and its Lean '
+            'file', outcome.last_objection)
+
+
 class HypothesisTest(_ChallengeTestCase):
     """The hypothesis of a reduction is reviewed as submitted, then
     registered."""
