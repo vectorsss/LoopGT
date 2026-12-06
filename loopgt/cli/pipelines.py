@@ -22,6 +22,7 @@ from loopgt.pipelines import budget
 from loopgt.pipelines import calibration
 from loopgt.pipelines import challenge
 from loopgt.pipelines import delivery
+from loopgt.pipelines import estimate
 from loopgt.pipelines import limit_wait
 from loopgt.pipelines import paper
 from loopgt.pipelines import pipeline
@@ -122,30 +123,38 @@ def _cmd_auto_challenge(args: argparse.Namespace, root: pathlib.Path,
     return 0 if outcome.sealed else 1
 
 
+def _paper_options(args: argparse.Namespace) -> paper.PaperOptions:
+    """The options of auto-paper from its command line."""
+    return paper.PaperOptions(
+        source=args.source,
+        until=args.until,
+        candidates=args.candidates,
+        challenges=args.challenges,
+        allow_open_calibration=args.allow_open_calibration,
+        checkers=args.checkers,
+        max_rounds=args.max_rounds,
+        survey=args.survey,
+        questions=args.questions,
+        auto_solve=args.auto_solve,
+        solvers=args.solvers,
+        solve_rounds=args.solve_rounds,
+        budget=args.budget,
+        skip_build=args.skip_build,
+        permission=common.permission_flag(args),
+        allow_unlocked=args.allow_unlocked,
+        bot=args.bot,
+        deliver=args.deliver)
+
+
 def _cmd_auto_paper(args: argparse.Namespace, root: pathlib.Path,
                     session: pipeline.Session) -> int:
-    outcome = paper.auto_paper(
-        root,
-        args.domain,
-        paper.PaperOptions(source=args.source,
-                           until=args.until,
-                           candidates=args.candidates,
-                           challenges=args.challenges,
-                           allow_open_calibration=args.allow_open_calibration,
-                           checkers=args.checkers,
-                           max_rounds=args.max_rounds,
-                           survey=args.survey,
-                           questions=args.questions,
-                           auto_solve=args.auto_solve,
-                           solvers=args.solvers,
-                           solve_rounds=args.solve_rounds,
-                           budget=args.budget,
-                           skip_build=args.skip_build,
-                           permission=common.permission_flag(args),
-                           allow_unlocked=args.allow_unlocked,
-                           bot=args.bot,
-                           deliver=args.deliver),
-        session=session)
+    options = _paper_options(args)
+    if args.estimate:
+        print(
+            estimate.render(estimate.plan(root, args.domain, options),
+                            args.domain))
+        return 0
+    outcome = paper.auto_paper(root, args.domain, options, session=session)
     print(outcome.report)
     print(f'branch: {outcome.branch}')
     if outcome.pull_request:
@@ -262,6 +271,12 @@ def _add_paper_command(commands) -> None:
         'use, such as 10M: past it the paper stops at the next stage or '
         'question, and the next run goes on (default: no limit; '
         'docs/agents.md, "Profiles")')
+    paper_parser.add_argument(
+        '--estimate',
+        action='store_true',
+        help='print what the paper would take with these options, in stages, '
+        'tokens and time, priced by the papers that the repository records; '
+        'start no agent and change nothing')
     paper_parser.add_argument('--skip-build', action='store_true')
     common.add_start_flags(
         paper_parser, 'the agents',
