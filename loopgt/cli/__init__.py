@@ -35,6 +35,8 @@ Commands:
     migrate-seals [--check] [--accept <unit>]  HUMAN ONLY. Move the seals to
                             schema 2, once. Transitional.
     auto-setup <domain> ... Model, review and seal a Setup unattended.
+    auto-solve <question>   Solvers on a sealed, calibrated challenge; each
+                            verified bound a solution's pull request.
     auto-research <domain>  Unattended rounds of the research loop, or with
                             --survey, a survey of the open questions.
     blind-review <claim>    A second review of a claim by a Reviewer who does

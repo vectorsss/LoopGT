@@ -486,7 +486,10 @@ A solution that fails stays a draft, and the outcome says why.
 `auto-paper --auto-solve` does the same for each solution that its Solvers
 prove, in a `seal` stage right after the solution's own stage
 (`seal-solutions` for that claim alone), so its solutions reach `main`
-sealed (`docs/agents.md`, "Solvers in parallel"). A sealed
+sealed (`docs/agents.md`, "Solvers in parallel"). `auto-solve` runs the
+same Solvers on one challenge for anyone, and delivers each solution as a
+pull request of its own, which `seal-solutions` seals after its merge
+(`docs/agents.md`, "Solving one challenge"). A sealed
 solution is at level `agent`, like any seal. It is `verified` at trust
 level `L1`, or `L4` with a certificate; `approved` still needs the Reviewer
 and the grade `SUBSTANTIVE`, and `accepted` a human who freezes its two

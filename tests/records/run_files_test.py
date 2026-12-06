@@ -55,6 +55,13 @@ class SanitizeTest(unittest.TestCase):
             self._clean('/private/tmp/claude-501/-Users-someone-Code-LoopGT/a'),
             '/private/tmp/claude-501/-~-Code-LoopGT/a')
 
+    def test_paths_of_throwaway_work_trees(self):
+        tree = '/private/var/folders/ab/T/loopgt-tree-k2j_3h4/tree'
+        self.assertEqual(self._clean(f'Built {tree}/lean/A.lean and "{tree}".'),
+                         'Built ./lean/A.lean and ".".')
+        self.assertEqual(self._clean('/tmp/loopgt-tree-ab/trees/x'),
+                         '/tmp/loopgt-tree-ab/trees/x')
+
     def test_credentials(self):
         for secret in ('ghs_' + 'a' * 36, 'github_pat_' + 'b' * 40,
                        'sk-ant-' + 'c' * 40, 'AKIA' + 'D' * 16,

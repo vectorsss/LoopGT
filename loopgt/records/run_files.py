@@ -22,9 +22,11 @@ Nothing else of a run is published: not what the agent wrote for itself,
 which can be large, someone else's paper or a credential.
 
 Before a file is published (``publish``), a path in the repository becomes
-``.``, the home directory ``~``, any other home directory ``~`` too, and a
-string that looks like a credential, or that is the value of a variable of
-the environment named like one, ``[REDACTED]``. A file longer than
+``.``, and so does a path in a throwaway work tree of it, such as the one
+each Solver works in (``WORK_TREE_PREFIX``); the home directory becomes
+``~``, any other home directory ``~`` too, and a string that looks like a
+credential, or that is the value of a variable of the environment named like
+one, ``[REDACTED]``. A file longer than
 ``MAX_BYTES`` keeps its beginning and its end. A file that is already
 published stays as it is: a published file never changes.
 
@@ -54,6 +56,9 @@ OUTPUT_NAME = run_record.OUTPUT_NAME
 NAMES = (RECORD_NAME, PROMPT_NAME, OUTPUT_NAME)
 MAX_BYTES = 256 * 1024
 REDACTED = '[REDACTED]'
+# The name of the temporary directory of a throwaway work tree, which holds
+# the tree as ``tree`` (``seal_solutions.fresh_tree``).
+WORK_TREE_PREFIX = 'loopgt-tree-'
 # The keys of a run's record that its published copy keeps, in this order.
 PUBLISHED_KEYS = ('run_id', 'status', 'role', 'backend', 'backend_version',
                   'model', 'reported_model', 'effort', 'protocol', 'headless',
@@ -77,6 +82,10 @@ _CREDENTIAL = re.compile(
     r'AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[abprs]-[A-Za-z0-9-]{10,}|'
     r'-----BEGIN [A-Z ]*PRIVATE KEY-----')
 _SECRET_NAME = re.compile(r'KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL', re.I)
+_WORK_TREE = re.compile('/' + re.escape(WORK_TREE_PREFIX) +
+                        r'[A-Za-z0-9_]+/tree(?![A-Za-z0-9_.-])')
+# What ends a path in a text, read backwards from a work tree's name.
+_PATH_STOP = frozenset(' \t\r\n"\'`<>()[]{}=,;')
 _MIN_SECRET = 8
 _LEFT_OUT = '\n\n[... {} bytes left out ...]\n\n'
 
@@ -154,9 +163,22 @@ def sanitize(text: str, root: pathlib.Path, environ: Mapping[str, str]) -> str:
                          (str(pathlib.Path.home()), '~')):
         if len(local) > 1:
             text = text.replace(local, short)
+    text = _without_work_trees(text)
     text = _HOME.sub(lambda match: '-~'
                      if match[0].startswith('-') else '~', text)
     return shorten(text)
+
+
+def _without_work_trees(text: str) -> str:
+    """Turns each path in a throwaway work tree into one in ``.``."""
+    kept, last = [], 0
+    for match in _WORK_TREE.finditer(text):
+        start = match.start()
+        while start > last and text[start - 1] not in _PATH_STOP:
+            start -= 1
+        kept += [text[last:start], '.']
+        last = match.end()
+    return ''.join(kept) + text[last:]
 
 
 def shorten(text: str, limit: int = MAX_BYTES) -> str:
