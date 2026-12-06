@@ -9,10 +9,12 @@ gate, which builds nothing, and reads as text every ``.lean`` file that a
 pull request adds or changes. It finds:
 
 *   a file that is no module: whose first token is not ``module``
-    (``lean_imports.is_module``). In a module, Lean runs no definition of
-    the file while it elaborates unless it is marked ``meta``, which is
-    banned; in a file that is no module, a definition can run, such as a
-    tactic that the file gives ``aesop`` as a rule
+    (``lean_imports.is_module``). In a module, Lean runs a definition of
+    the file while it elaborates only if it is marked ``meta``, which is
+    banned with the commands that make one (``simproc_decl`` and its
+    relatives), or if a tactic evaluates it, such as ``plausible``, which
+    is banned too; in a file that is no module, a definition can run, such
+    as a tactic that the file gives ``aesop`` as a rule
     (``aesop (add safe tactic t)``);
 *   a word of ``BANNED``: commands that define syntax or notation or run code
     while a file is elaborated, unsafe and external code, ``native_decide``
@@ -145,7 +147,10 @@ BANNED = ('axiom', 'unsafe', 'extern', 'implemented_by', 'native',
           'elab', 'elab_rules', 'syntax', 'notation', 'infix', 'infixl',
           'infixr', 'prefix', 'postfix', 'binder_predicate', 'run_cmd',
           'run_tac', 'run_elab', 'run_meta', 'by_elab', 'initialize',
-          'builtin_initialize', 'simproc', 'dsimproc', 'meta')
+          'builtin_initialize', 'simproc', 'dsimproc', 'meta', 'simproc_decl',
+          'dsimproc_decl', 'cbv_simproc', 'cbv_simproc_decl',
+          'set_library_suggestions', 'aux_def', 'test_extern', 'plausible',
+          'slim_check')
 # Terms and tactics that read a file while they elaborate (module
 # docstring, "What a file rests on").
 FILE_READERS = ('include_str', 'bv_check', 'bv_decide', 'bv_decide?')

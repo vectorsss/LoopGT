@@ -507,17 +507,20 @@ only read, but the audit's verdict comes from that runner too.
 `ci/gate/lean_lint.py` therefore reads every `.lean` file that a pull
 request adds or changes, as text, in the gate, which builds nothing. Under
 the strict rules it fails a file that is no module, whose first token is
-not `module`: in a module, Lean runs no definition of the file while it
-elaborates unless it is marked `meta`, which is banned, and in another file
-a definition can run, such as a tactic that the file gives `aesop` as a
-rule. And it fails a file that holds:
+not `module`: in a module, Lean runs a definition of the file while it
+elaborates only if it is marked `meta` or a tactic evaluates it, and both
+are banned below, while in another file a definition can run, such as a
+tactic that the file gives `aesop` as a rule. And it fails a file that
+holds:
 
 *   a command that defines syntax or notation or runs code while a file is
     elaborated (`macro`, `elab`, `syntax`, `notation`, `infix`, `run_cmd`,
-    `initialize`, `simproc` and their relatives, `meta`, and every command
-    named `register_...` or `declare_...`), unsafe or external code
-    (`unsafe`, `extern`, `implemented_by`), `native_decide` and what it
-    rests on, `sorryAx`, or `axiom` (`AGENTS.md`, rule 5);
+    `initialize`, `simproc` and their relatives, `meta`, the commands that
+    make a `meta` definition such as `simproc_decl`, the tactics that
+    evaluate the file's definitions, `plausible` and `slim_check`, and
+    every command named `register_...` or `declare_...`), unsafe or
+    external code (`unsafe`, `extern`, `implemented_by`), `native_decide`
+    and what it rests on, `sorryAx`, or `axiom` (`AGENTS.md`, rule 5);
 *   a command that starts with `#`, such as `#eval` or `#print`;
 *   an import outside Mathlib, LoopGT, GameTheory, Batteries and Aesop,
     read as the seals read imports (below), so that no comment glued to

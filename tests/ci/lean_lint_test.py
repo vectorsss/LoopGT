@@ -79,6 +79,21 @@ class FindingsTest(unittest.TestCase):
                 found = _findings(f'theorem a : True := by\n  {word}\n')
                 self.assertEqual(found, [f'line 3: "{word}"'])
 
+    def test_commands_that_make_meta_code_and_tactics_that_run_it(self):
+        # simproc_decl and its relatives expand to a meta definition, and
+        # plausible evaluates the file's own definitions.
+        cases = {
+            'simproc_decl foo (g _) := fun _ => pure .continue\n':
+                'simproc_decl',
+            'cbv_simproc_decl foo (g _) := fun _ => pure .continue\n':
+                'cbv_simproc_decl',
+            'theorem a : ∀ n : Nat, n = n := by plausible\n':
+                'plausible',
+        }
+        for text, word in cases.items():
+            with self.subTest(word=word):
+                self.assertEqual(_findings(text), [f'line 2: "{word}"'])
+
     def test_a_name_that_contains_a_banned_word_passes(self):
         text = ('theorem axioms_ok : True := trivial\n'
                 'theorem macro\' : True := trivial\n'
