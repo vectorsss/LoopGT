@@ -465,13 +465,19 @@ def _cmd_calibrate(args: argparse.Namespace, root: pathlib.Path,
 
 
 def _cmd_seal_claim(args: argparse.Namespace, root: pathlib.Path) -> int:
-    outcome = seal_claim.seal_claim(root, args.result, args.deliver)
+    outcome = seal_claim.seal_claim(
+        root,
+        args.result,
+        args.deliver,
+        review_options=blind_review.BlindReviewOptions(
+            permission=common.permission_flag(args),
+            allow_unlocked=args.allow_unlocked))
     print(json.dumps(dataclasses.asdict(outcome), indent=2))
     if not outcome.holds:
-        print(
-            f'SEALED, but the status stays "{outcome.status}": '
-            f'{outcome.reason}',
-            file=sys.stderr)
+        print(('SEALED, but the status stays'
+               if outcome.entry else 'NOT SEALED: the status stays') +
+              f' "{outcome.status}": {outcome.reason}',
+              file=sys.stderr)
     return 0 if outcome.holds else 1
 
 
@@ -692,6 +698,11 @@ def add_commands(commands) -> None:
         default=delivery.NONE,
         help='commit: one commit on a seal/ branch when on main; push: also '
         'push it; pr: also open a pull request (default: none)')
+    common.add_permission_flags(
+        seal_claim_parser, pipeline.DEFAULT_PERMISSION,
+        'the second Reviewer of a claim graded SUBSTANTIVE '
+        '(LOOPGT_*_SECOND_REVIEWER)')
+    seal_claim_parser.add_argument('--allow-unlocked', action='store_true')
     seal_claim_parser.set_defaults(run=_cmd_seal_claim)
 
     solutions_parser = commands.add_parser(

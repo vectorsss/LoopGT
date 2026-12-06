@@ -321,6 +321,29 @@ def record_runs(root: pathlib.Path, unit_dir: str,
     return added
 
 
+def model_of(record: Mapping[str, Any]) -> str | None:
+    """The model of a run: the one it was set to, else the one the agent
+    reported."""
+    for key in ('model', 'reported_model'):
+        value = record.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
+
+
+def same_model(first: Mapping[str, Any], backend: str | None,
+               model: str | None) -> bool:
+    """Whether a run on ``backend`` and ``model`` could be on the model of
+    the run ``first``. If both name their model, the models decide, whatever
+    the backends: the same model through another agent is still the same
+    model. If one does not, the backends decide. A second review is by
+    another model (``loopgt.pipelines.second_review``)."""
+    known = model_of(first)
+    if model is not None and known is not None:
+        return model == known
+    return backend == first.get('backend')
+
+
 def committed_paths(unit_dir: str) -> list[str]:
     """What a pipeline commits after ``record_runs``: the record and the
     published files of its runs."""

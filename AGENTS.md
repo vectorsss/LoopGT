@@ -223,7 +223,9 @@ it is acceptable (`docs/ci.md`).
     `sealed.lock`. After the merge, on the machine that holds the review
     run's record, `python -m loopgt seal-claim <id> --deliver pr`
     seals it, audits it and sets `approved` (`SUBSTANTIVE`) or `verified`
-    (`INCREMENTAL`) in a pull request of its own. An approved claim graded
+    (`INCREMENTAL`) in a pull request of its own. A claim graded
+    `SUBSTANTIVE` is sealed only after a second review by another model
+    agrees (`docs/review_modes.md`, "Second review"). An approved claim graded
     `KNOWN` is by default closed without merging, after the owner has
     recorded its lesson in `agents/review_examples/negative_examples.md`
     (`docs/review_modes.md`).

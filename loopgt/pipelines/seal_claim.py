@@ -20,10 +20,18 @@ runs after the merge, outside any agent run:
     claim's row is new on ``main`` or has a new review level and status.
 5.  With delivery, it commits ``sealed.lock``, ``result.json`` and the
     index as one commit on a ``seal/`` branch, for the owner to merge.
+
+A claim graded ``SUBSTANTIVE`` gets a second review first, blind and by
+another model (``second_review``), whose file and run go into the same
+commit. Only if it approves with the same grade is the claim sealed;
+otherwise nothing is sealed, the commit holds the second review alone, and a
+human decides (``docs/review_modes.md``, "Second review").
 """
 
+from collections.abc import Mapping
 import dataclasses
 import json
+import os
 import pathlib
 
 from loopgt.core import certificates
@@ -33,8 +41,11 @@ from loopgt.core import lean_audit
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.launcher import run_record
+from loopgt.launcher import runner
+from loopgt.pipelines import blind_review
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
+from loopgt.pipelines import second_review
 from loopgt.records import ledger
 
 # Statuses that seal_claim may raise, in ascending order.
@@ -56,6 +67,8 @@ class SealClaimOutcome:
             grade ``SUBSTANTIVE``, ``verified`` for another grade, or the
             status before if the claim does not hold.
         delivered: What delivery did.
+        second_review_run: The run of the second review, if there was one.
+            If it does not agree, nothing is sealed and ``entry`` is empty.
     """
     unit: str
     review_run: str
@@ -65,6 +78,7 @@ class SealClaimOutcome:
     significance: str
     status: str
     delivered: delivery.Delivered = delivery.Delivered()
+    second_review_run: str | None = None
 
 
 def _claim_holds(root: pathlib.Path, domain: domains.Domain, unit: str,
@@ -179,36 +193,14 @@ def _raise_status(record: dict, grade: str) -> bool:
     return True
 
 
-def seal_claim(root: pathlib.Path,
-               result_id: str,
-               deliver: str = delivery.NONE,
-               build_runner: lean_audit.Runner = lean_audit.run_subprocess,
-               git_runner: delivery.Runner = delivery.run_subprocess,
-               log: pipeline.Log = pipeline.log_to_stderr) -> SealClaimOutcome:
-    """Seals an approved claim after its pull request was merged.
-
-    Args:
-        root: Repository root.
-        result_id: The result, which is also the claim's name.
-        deliver: One of ``delivery.LEVELS``.
-        build_runner: Replaces Lean in tests.
-        git_runner: Replaces git and gh in tests.
-        log: Receives progress lines.
-
-    Returns:
-        The outcome.
+def _read_record(root: pathlib.Path, record_path: pathlib.Path,
+                 result_id: str) -> dict:
+    """Reads a merged claim's ``result.json``.
 
     Raises:
-        PipelineError: If ``result.json`` is missing (the claim's pull
-            request is probably not merged yet) or unreadable, the result is
-            not approved, its grade is missing or differs between
-            ``review.md`` and ``result.json``, its record names another
-            theorem than its claim, it names no review run, the run record
-            is missing, or HEAD cannot take a seal.
-        seal.SealError: If ``seal`` refuses.
-        delivery.DeliveryError: If a git or gh command fails.
+        PipelineError: If it is missing, probably because the claim's pull
+            request is not merged yet, or unreadable.
     """
-    record_path = root / paths.RESULTS_DIR / result_id / ledger.RECORD_NAME
     if not record_path.exists():
         raise pipeline.PipelineError(
             f'{record_path.relative_to(root)} does not exist. The pull '
@@ -216,13 +208,19 @@ def seal_claim(root: pathlib.Path,
             'merge it, update main (git switch main && git pull --ff-only), '
             'and run seal-claim again')
     try:
-        record = json.loads(record_path.read_text(encoding='utf-8'))
+        return json.loads(record_path.read_text(encoding='utf-8'))
     except (OSError, ValueError) as error:
         raise pipeline.PipelineError(
             f'cannot read {record_path.relative_to(root)}: {error}') from error
-    unit = f'{record.get("domain")}:{result_id}'
-    grade = _approved_grade(root, result_id, record)
-    _check_theorem(root, result_id, record)
+
+
+def _review_run(root: pathlib.Path, result_id: str, record: dict) -> str:
+    """Returns the review run that a record names, whose record is here.
+
+    Raises:
+        PipelineError: If it names none, or the run's record is not in
+            ``runs/``.
+    """
     review_run = record.get('review_run')
     if not review_run:
         raise pipeline.PipelineError(
@@ -233,7 +231,64 @@ def seal_claim(root: pathlib.Path,
             f'the record of review run {review_run} is not in '
             f'{paths.RUNS_DIR}/. It is on the machine that ran the review; '
             'without it the claim needs a new review round')
+    return str(review_run)
+
+
+def seal_claim(
+        root: pathlib.Path,
+        result_id: str,
+        deliver: str = delivery.NONE,
+        build_runner: lean_audit.Runner = lean_audit.run_subprocess,
+        git_runner: delivery.Runner = delivery.run_subprocess,
+        log: pipeline.Log = pipeline.log_to_stderr,
+        review_options: blind_review.BlindReviewOptions = (
+            blind_review.BlindReviewOptions()),
+        environ: Mapping[str, str] | None = None,
+        executor: runner.Executor = runner.run_subprocess) -> SealClaimOutcome:
+    """Seals an approved claim after its pull request was merged.
+
+    Args:
+        root: Repository root.
+        result_id: The result, which is also the claim's name.
+        deliver: One of ``delivery.LEVELS``.
+        build_runner: Replaces Lean in tests.
+        git_runner: Replaces git and gh in tests.
+        log: Receives progress lines.
+        review_options: The run flags of a second review.
+        environ: Environment with the ``LOOPGT_*`` settings of a second
+            review. Defaults to ``os.environ``.
+        executor: Replaces the second Reviewer's subprocess in tests.
+
+    Returns:
+        The outcome.
+
+    Raises:
+        PipelineError: If ``result.json`` is missing (the claim's pull
+            request is probably not merged yet) or unreadable, the result is
+            not approved, its grade is missing or differs between
+            ``review.md`` and ``result.json``, its record names another
+            theorem than its claim, it names no review run, the run record
+            is missing, HEAD cannot take a seal, or a claim graded
+            ``SUBSTANTIVE`` gets no second review (``second_review``).
+        seal.SealError: If ``seal`` refuses.
+        delivery.DeliveryError: If a git or gh command fails.
+    """
+    record_path = root / paths.RESULTS_DIR / result_id / ledger.RECORD_NAME
+    record = _read_record(root, record_path, result_id)
+    unit = f'{record.get("domain")}:{result_id}'
+    grade = _approved_grade(root, result_id, record)
+    _check_theorem(root, result_id, record)
+    review_run = _review_run(root, result_id, record)
     pipeline.check_seal_branch(root, deliver, git_runner)
+    second = None
+    if grade == ledger.SUBSTANTIVE:
+        second = second_review.review(
+            root, result_id, review_run, review_options,
+            os.environ if environ is None else environ, executor, git_runner,
+            log)
+        if not second.agrees:
+            return _disagreement(root, result_id, unit, record, grade, second,
+                                 deliver, git_runner)
     entry = seal.seal(root, unit, review_run, runner=build_runner)
     log(f'{unit}: sealed on review run {review_run}')
     reason = _claim_holds(root, domains.load(root, record['domain']), unit,
@@ -247,22 +302,65 @@ def seal_claim(root: pathlib.Path,
         (f' ({reason})' if reason else ''))
     if ledger.update_index(root):
         log(f'regenerated {ledger.INDEX_PATH}')
+    outcome = SealClaimOutcome(
+        unit=unit,
+        review_run=review_run,
+        entry=entry,
+        holds=not reason,
+        reason=reason,
+        significance=grade,
+        status=record['status'],
+        second_review_run=second.run_id if second else None)
+    message = f'Seal the claim {result_id} after the agent review'
+    body = (f'Seals `{outcome.unit}` on review run `{outcome.review_run}`' +
+            (f', after the second review `{second.run_id}`' if second else '') +
+            f'. Review level: `{seal.AGENT}`. Significance: '
+            f'`{outcome.significance}`. Status: `{outcome.status}`' +
+            (f' ({outcome.reason}).' if outcome.reason else '.') + '\n')
+    files = [
+        freeze.SEAL_NAME,
+        f'{paths.RESULTS_DIR}/{result_id}/{ledger.RECORD_NAME}',
+        ledger.INDEX_PATH, *(second.files if second else ())
+    ]
+    return dataclasses.replace(outcome,
+                               delivered=_deliver(root, result_id, deliver,
+                                                  git_runner, files,
+                                                  (message, body)))
+
+
+def _disagreement(root: pathlib.Path, result_id: str, unit: str, record: dict,
+                  grade: str, second: second_review.SecondReview, level: str,
+                  git_runner: delivery.Runner) -> SealClaimOutcome:
+    """Keeps a second review that does not agree, and seals nothing."""
+    reason = (f'the second review {second.run_id} says {second.grade}, '
+              f'{second.verdict}, and the first {grade}, '
+              f'{seal.APPROVE}: nothing is sealed, and a human decides '
+              '(docs/review_modes.md, "Second review")')
     outcome = SealClaimOutcome(unit=unit,
-                               review_run=review_run,
-                               entry=entry,
-                               holds=not reason,
+                               review_run=str(record.get('review_run')),
+                               entry={},
+                               holds=False,
                                reason=reason,
                                significance=grade,
-                               status=record['status'])
+                               status=str(record.get('status')),
+                               second_review_run=second.run_id)
+    message = f'Keep the second review of the claim {result_id}'
+    body = (f'The second review `{second.run_id}` of `{unit}` says '
+            f'`{second.grade}`, `{second.verdict}`; the first one says '
+            f'`{grade}`, `{seal.APPROVE}`. Nothing is sealed: a human '
+            'decides.\n')
     return dataclasses.replace(outcome,
-                               delivered=_deliver_seal(root, result_id, outcome,
-                                                       deliver, git_runner))
+                               delivered=_deliver(root, result_id,
+                                                  level, git_runner,
+                                                  list(second.files),
+                                                  (message, body)))
 
 
-def _deliver_seal(root: pathlib.Path, result_id: str, outcome: SealClaimOutcome,
-                  level: str,
-                  git_runner: delivery.Runner) -> delivery.Delivered:
-    """Commits the seal, the status and the index in one commit; pushes."""
+def _deliver(root: pathlib.Path, result_id: str, level: str,
+             git_runner: delivery.Runner, files: list[str],
+             text: tuple[str, str]) -> delivery.Delivered:
+    """Commits ``files`` in one commit, with the subject and the body of
+    ``text``; pushes as asked."""
     if level == delivery.NONE:
         return delivery.Delivered()
     repository = delivery.Repository(root, git_runner)
@@ -271,15 +369,7 @@ def _deliver_seal(root: pathlib.Path, result_id: str, outcome: SealClaimOutcome,
         branch = (f'{delivery.SEAL_PREFIX}{delivery.slug(result_id)}-'
                   f'{delivery.stamp()}')
         repository.switch_new(branch)
-    message = f'Seal the claim {result_id} after the agent review'
-    commit = repository.commit(f'{message}.', [
-        freeze.SEAL_NAME,
-        f'{paths.RESULTS_DIR}/{result_id}/{ledger.RECORD_NAME}',
-        ledger.INDEX_PATH
-    ])
-    body = (f'Seals `{outcome.unit}` on review run `{outcome.review_run}`. '
-            f'Review level: `{seal.AGENT}`. Significance: '
-            f'`{outcome.significance}`. Status: `{outcome.status}`' +
-            (f' ({outcome.reason}).' if outcome.reason else '.') + '\n')
+    message, body = text
+    commit = repository.commit(f'{message}.', files)
     return delivery.publish(repository, level, branch,
                             [commit] if commit else [], message, body)

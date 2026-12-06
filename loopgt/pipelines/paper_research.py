@@ -18,6 +18,7 @@ from typing import Any
 
 from loopgt.core import seal
 from loopgt.core import solutions
+from loopgt.pipelines import blind_review
 from loopgt.pipelines import claim_review
 from loopgt.pipelines import delivery
 from loopgt.pipelines import paper_record
@@ -111,12 +112,27 @@ def _seal_stage(paper: Any, claim: str) -> seal_claim.SealClaimOutcome:
     """Seals a merged claim in a stage of its own."""
     line = f'seal {paper.domain}:{claim}'
     side = paper.side(line, claim)
-    outcome = seal_claim.seal_claim(paper.root,
-                                    claim,
-                                    delivery.COMMIT,
-                                    build_runner=paper.build_runner,
-                                    git_runner=paper.git_runner,
-                                    log=paper.log)
+    options = paper.options
+    outcome = seal_claim.seal_claim(
+        paper.root,
+        claim,
+        delivery.COMMIT,
+        build_runner=paper.build_runner,
+        git_runner=paper.git_runner,
+        log=paper.log,
+        review_options=blind_review.BlindReviewOptions(
+            permission=options.permission,
+            allow_unlocked=options.allow_unlocked,
+            bot=options.bot),
+        environ=paper.environ,
+        executor=paper.executor)
+    if outcome.second_review_run:
+        paper.record_runs(line, [outcome.second_review_run])
+    if not outcome.entry:
+        # The second review does not agree: its branch holds that review
+        # alone, and a human decides.
+        paper.leave(side, outcome.reason, unit=outcome.unit)
+        return outcome
     paper.merge(side, line, f'Merge the seal of {claim}')
     return outcome
 

@@ -10,6 +10,7 @@ claim, the solution and the seals.
 import contextlib
 import fractions
 import io
+import json
 import shutil
 import unittest
 from unittest import mock
@@ -66,6 +67,14 @@ def _quiet(message: str) -> None:
     del message  # Unused.
 
 
+def second_reviewer(argv, cwd, env, stdin):
+    """Plays the second Reviewer of a claim graded SUBSTANTIVE: approves."""
+    del argv, env, stdin  # Unused.
+    (cwd / 'results' / CLAIM / 'review.md'
+    ).write_text('Second.\n\nSIGNIFICANCE: SUBSTANTIVE\nVERDICT: APPROVE\n')
+    return 0
+
+
 class Surveyor:
     """Plays a survey's Researcher: lists the toy domain's one question."""
 
@@ -91,6 +100,11 @@ class TestCase(fake_repo.TestCase):
     def setUp(self):
         super().setUp()
         fake_repo.report_as_claude_code(self.root)
+        # The second Reviewer's backend, the fake one under another name.
+        table_file = self.root / 'agents' / 'backends.json'
+        table = json.loads(table_file.read_text())
+        table['backends']['other'] = table['backends']['fake']
+        table_file.write_text(json.dumps(table))
         # The stand-in for Lean proves what this file lists; a stage of a
         # claim or a solution may not change it, so it names them already.
         (self.root / fake_repo.PROVED_FILE).write_text(
@@ -258,7 +272,13 @@ class TestCase(fake_repo.TestCase):
                 delivery.COMMIT,
                 build_runner=fake_repo.lean_from_proved_file,
                 git_runner=fake_repo.git_runner,
-                log=_quiet)
+                log=_quiet,
+                environ={
+                    **fake_repo.ENVIRON, 'LOOPGT_BACKEND_SECOND_REVIEWER':
+                        'other'
+                },
+                executor=fake_repo.reporting(second_reviewer,
+                                             model='gpt-6-astra'))
             self.assertTrue(outcome.holds, outcome.reason)
 
         return self.stage(f'{stages.TRAILER}: seal toy:{CLAIM}', build, 'seal')

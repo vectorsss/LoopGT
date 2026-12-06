@@ -1,0 +1,200 @@
+"""The second review of a claim graded ``SUBSTANTIVE``, by another model.
+
+A claim graded ``SUBSTANTIVE`` becomes ``approved`` only once two Reviewers
+on different models approve it with that grade (``docs/review_modes.md``,
+"Second review"). ``seal_claim`` asks for the second one before the seal:
+
+1.  The second Reviewer's settings are the variables
+    ``LOOPGT_<NAME>_SECOND_REVIEWER``, for example
+    ``LOOPGT_BACKEND_SECOND_REVIEWER=codex``, and nothing else: neither the
+    general variables nor those of the Reviewer reach it, so that a model
+    meant for the first one never runs the second. A backend is required,
+    and the model must differ from that of the review run that the seal
+    rests on (``unit_runs.same_model``), before the run and again in its
+    record.
+2.  It is a blind review at HEAD (``blind_review``): the Reviewer does not
+    see the first review, nor the response to it, nor the record of runs.
+3.  Its review is kept as ``results/<id>/review_second.md``
+    (``ledger.SECOND_REVIEW_NAME``), and its run is added to the result's
+    record of runs with its published files (``unit_runs``), whatever it
+    says. It agrees if it approves with the grade ``SUBSTANTIVE``; anything
+    else is a disagreement, which a human settles.
+"""
+
+from collections.abc import Mapping
+import dataclasses
+import json
+import pathlib
+import shutil
+
+from loopgt.core import paths
+from loopgt.core import seal
+from loopgt.launcher import backends
+from loopgt.launcher import run_record
+from loopgt.launcher import runner
+from loopgt.pipelines import blind_review
+from loopgt.pipelines import claim_review
+from loopgt.pipelines import delivery
+from loopgt.pipelines import pipeline
+from loopgt.records import ledger
+from loopgt.records import unit_runs
+
+# The suffix of the second Reviewer's settings.
+SUFFIX = '_SECOND_REVIEWER'
+# The settings that choose an agent and its model (``backends``); the
+# second Reviewer takes these from its own variables alone.
+_AGENT_SETTINGS = ('BACKEND', 'MODEL', 'EFFORT', 'BASE_URL', 'API_KEY',
+                   'PROTOCOL', 'AUTH')
+_REVIEWER_SUFFIX = f'_{claim_review.REVIEWER_ROLE.upper()}'
+
+
+@dataclasses.dataclass(frozen=True)
+class SecondReview:
+    """A second review, kept with its result.
+
+    Attributes:
+        run_id: The second Reviewer's run.
+        verdict: Its verdict.
+        grade: Its grade.
+        agrees: Whether it approves with the grade ``SUBSTANTIVE``.
+        files: What it added to the repository, from the root.
+    """
+    run_id: str
+    verdict: str
+    grade: str
+    agrees: bool
+    files: tuple[str, ...]
+
+
+def environ_for(environ: Mapping[str, str]) -> dict[str, str]:
+    """Returns the environment of the second Reviewer's run.
+
+    The Reviewer's settings, ``LOOPGT_<NAME>_REVIEWER``, are those of
+    ``LOOPGT_<NAME>_SECOND_REVIEWER``, and the general ones,
+    ``LOOPGT_<NAME>``, are left out, for each setting that chooses the agent
+    or its model.
+
+    Raises:
+        PipelineError: If ``LOOPGT_BACKEND_SECOND_REVIEWER`` is not set.
+    """
+    prefix = backends.ENV_PREFIX
+    if not environ.get(f'{prefix}BACKEND{SUFFIX}', '').strip():
+        raise pipeline.PipelineError(
+            f'a claim graded {ledger.SUBSTANTIVE} is approved only after a '
+            'second review by another model, and nothing says which: set '
+            f'{prefix}BACKEND{SUFFIX}, for example to codex, and if needed '
+            f'{prefix}MODEL{SUFFIX} and {prefix}EFFORT{SUFFIX} '
+            '(docs/review_modes.md, "Second review")')
+    found = {
+        key: value
+        for key, value in environ.items()
+        if not key.endswith(SUFFIX) and not any(
+            key in (f'{prefix}{name}', f'{prefix}{name}{_REVIEWER_SUFFIX}')
+            for name in _AGENT_SETTINGS)
+    }
+    for name in _AGENT_SETTINGS:
+        value = environ.get(f'{prefix}{name}{SUFFIX}', '').strip()
+        if value:
+            found[f'{prefix}{name}{_REVIEWER_SUFFIX}'] = value
+    return found
+
+
+def _read_run(root: pathlib.Path, run_id: str) -> dict:
+    """Reads the record of a review run of this machine."""
+    try:
+        record = json.loads(
+            (root / paths.RUNS_DIR / run_id /
+             run_record.RECORD_NAME).read_text(encoding='utf-8'))
+    except (OSError, ValueError) as error:
+        raise pipeline.PipelineError(
+            f'cannot read the record of review run {run_id}: {error}'
+        ) from error
+    if not isinstance(record, dict):
+        raise pipeline.PipelineError(
+            f'cannot read the record of review run {run_id}: not an object')
+    return record
+
+
+def check_settings(root: pathlib.Path, first_run: str,
+                   environ: Mapping[str, str]) -> None:
+    """Refuses settings that cannot give a second review, before any run.
+
+    Raises:
+        PipelineError: If no backend is set for the second Reviewer
+            (``environ_for``), or it would run on the first review's model.
+        backends.BackendError: If the settings are not valid.
+    """
+    settings = backends.settings_from_environ(environ_for(environ),
+                                              claim_review.REVIEWER_ROLE)
+    first = _read_run(root, first_run)
+    if unit_runs.same_model(first, settings.backend, settings.model):
+        raise pipeline.PipelineError(
+            f'the second review would run on {settings.backend} with the '
+            f'model {settings.model or "the agent chooses"}, and review run '
+            f'{first_run} ran on {first.get("backend")} with '
+            f'{unit_runs.model_of(first) or "a model it did not record"}: set '
+            f'{backends.ENV_PREFIX}BACKEND{SUFFIX} or '
+            f'{backends.ENV_PREFIX}MODEL{SUFFIX} to another model')
+
+
+def review(root: pathlib.Path,
+           result_id: str,
+           first_run: str,
+           options: blind_review.BlindReviewOptions,
+           environ: Mapping[str, str],
+           executor: runner.Executor = runner.run_subprocess,
+           git_runner: delivery.Runner = delivery.run_subprocess,
+           log: pipeline.Log = pipeline.log_to_stderr) -> SecondReview:
+    """Has a claim reviewed again, blind, by another model, and keeps the
+    review with the result (module docstring).
+
+    Args:
+        root: Repository root, at the commit that the seal will hold.
+        result_id: The claim.
+        first_run: The review run that the seal rests on.
+        options: The run flags; the commit is HEAD whatever it says.
+        environ: Environment with the ``LOOPGT_*`` settings.
+        executor: Replaces the agent subprocess in tests.
+        git_runner: Replaces git in tests.
+        log: Receives progress lines.
+
+    Returns:
+        The review.
+
+    Raises:
+        PipelineError: If the settings cannot give a second review, no review
+            came about, or the run's record shows the first review's model.
+        Whatever ``blind_review.blind_review`` raises.
+    """
+    check_settings(root, first_run, environ)
+    found = blind_review.blind_review(root,
+                                      result_id,
+                                      dataclasses.replace(options,
+                                                          commit='HEAD'),
+                                      environ=environ_for(environ),
+                                      executor=executor,
+                                      git_runner=git_runner,
+                                      log=log)
+    record = _read_run(root, found.run_id)
+    if unit_runs.same_model(_read_run(root, first_run),
+                            str(record.get('backend')),
+                            unit_runs.model_of(record)):
+        raise pipeline.PipelineError(
+            f'the second review run {found.run_id} ran on the model of review '
+            f'run {first_run}, so it is no second review; its files are in '
+            f'{paths.RUNS_DIR}/{found.run_id}/')
+    unit_dir = f'{paths.RESULTS_DIR}/{result_id}'
+    target = f'{unit_dir}/{ledger.SECOND_REVIEW_NAME}'
+    shutil.copyfile(root / found.files[0], root / target)
+    files = [target]
+    if unit_runs.record_runs(root, unit_dir, [(found.run_id, None)]):
+        files += unit_runs.committed_paths(unit_dir)
+    agrees = (found.verdict == seal.APPROVE and
+              found.grade == ledger.SUBSTANTIVE)
+    log(f'{result_id}: second review {found.run_id}: {found.grade}, '
+        f'{found.verdict}' + ('' if agrees else ' (a human decides)'))
+    return SecondReview(run_id=found.run_id,
+                        verdict=found.verdict,
+                        grade=found.grade,
+                        agrees=agrees,
+                        files=tuple(files))
