@@ -1,0 +1,19 @@
+I approved the challenge `affine_congestion@affine_series_parallel_symmetric` (`VERDICT: APPROVE`), with no required changes. The review is in `domains/affine_congestion/challenges/affine_series_parallel_symmetric_review_agent.md`, and my working notes are in the run directory's `notes/`. I did not change any of the four files under review.
+
+**What I checked**
+- **The source:** I downloaded and read the Hao–Michini preprint of 30 September 2021 (Sections 1, 2, 5 and 6, and Example 1) before opening the Lean files. I checked the journal citation against Crossref: Mathematical Programming 203, pp. 499–529.
+- **The definition of the class:** the Lean definition admits exactly the source's series-parallel networks. Each player's strategies are all the source-to-sink paths, and every facility is an edge of the network.
+- **The two sides:** `lower` takes 27/19 as a limit value, as Theorem 2 gives it, and `upper` takes 2, from Theorem 1. I re-derived the minimum in the proof of Theorem 2: −8/27 at r = 4/9, l = 1/3, which gives 27/19.
+- **No trivial solution:** in this class, a profile of cost 0 forces every equilibrium to cost 0. So no game exceeds every bound and makes `lower` trivially true.
+- **The calibration:** it has the kinds it needs (monotone on both sides, a floor on the upper side, and distinguish targets). Each of the eight misreadings is ruled out by a distinguish target, and every target's hypotheses can hold. I re-checked the numbers by hand for Fotakis's game (equilibrium cost 15, optimum 11) and for the two-link game.
+- **Builds and tools:** the challenge, `Calibration` and `Calibration.Proof` all build with `lake build`. `selftest affine_congestion` passes and `freeze check` is OK.
+
+**Points I accepted, with the reasons recorded in the review**
+- The floor excludes only values strictly below 15/11, because the cited game reaches 15/11 without exceeding it. The sealed sibling challenge `max_cost_strategy_size` does the same.
+- Misreadings 5 (maximum cost instead of sum) and 6 (best equilibrium, or strict equilibria) are only ruled out in combination. The equivalences in `playersFree` and `simplePaths` tie `lower` and `upper` to the Setup's sum-cost relation (`sumExceeds`). The targets named after these two misreadings speak only of the Setup's relations, not of the challenge's sides.
+
+**Suggestions, not required**
+1. The `knownFotakis` target could also state that the game does not exceed 15/11, so that it gives the exact value rather than only the lower half. That needs all 1000 profiles, which is why the Modeler left it out.
+2. The notes of `sumNotMax` and `worstEquilibrium` could say that misreadings 5 and 6 are actually ruled out by the equivalences in `playersFree` and `simplePaths`.
+
+**Doubt for a human:** I checked the theorem numbering against the preprint only; the journal text was paywalled. Both files say they use the preprint's numbering, so the citation is right as written.

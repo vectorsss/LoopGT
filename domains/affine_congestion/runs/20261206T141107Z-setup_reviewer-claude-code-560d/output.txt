@@ -1,0 +1,24 @@
+I wrote eight likely misreadings of question Q4 to `runs/20261206T141107Z-setup_reviewer-claude-code-560d/misreadings.md`. As the task said, this run is not a review, so there is no review file. I changed nothing else in the repository and committed nothing.
+
+**Source.** I read the Hao and Michini preprint of 30 September 2021: Sections 1 and 2, Example 1, and the statements of Theorems 1 and 2. The model is:
+- a directed two-terminal series-parallel network, built from single edges by series and parallel composition;
+- every player's strategies are all the simple source-to-sink paths;
+- delays are a_e·x + b_e with a_e, b_e ≥ 0, and the social cost is the sum of the players' costs;
+- equilibria use weak inequalities, and the price of anarchy is taken at the worst equilibrium;
+- the upper bound 2 holds for every number of players; the lower bound 27/19 is only approached as the number of players goes to infinity.
+
+The Springer journal version is behind a login, so I did not read it.
+
+**The misreadings**, most likely first. Each comes with a small exact instance or property that tells it apart from the question:
+1. **Any directed network instead of a series-parallel one.** The Wheatstone (Braess) network's path family cannot come from a series-parallel network.
+2. **A class that is too narrow:** parallel links only, extension-parallel networks only, or linear delays only. The 3-player example in the paper, due to Fotakis, has an equilibrium costing 15 and a profile costing 11. 15/11 is above 4/3, the value on those narrower classes.
+3. **A strategy set that is not exactly all paths, or not the same for every player.** The family {{0,2},{0,3},{1,2}} is impossible, because any network with these paths also has {1,3}. A game where the two players have different strategy sets is not symmetric.
+4. **A Lean encoding pitfall:** building the network on facility numbers without keeping the two parts' edges separate. Composing {{0},{1}} in series with itself then gives {{0},{1},{0,1}}, where one strategy contains another, which no real network allows.
+5. **Maximum cost instead of the sum.** In a 2-player game on two parallel links (delays x and 2), the sum cost exceeds the optimum and the maximum cost does not.
+6. **Best equilibrium instead of worst, or strict equilibrium.** In the Fotakis game the best equilibrium is optimal. In the two-link game there is no strict equilibrium at all.
+7. **A fixed number of players, or the lower bound read as reached by one game.** With one player the ratio is always 1, so a statement for small fixed numbers says less than the question.
+8. **Delays or graphs that are too general:** arbitrary nondecreasing delays, walks, or edge sets that merely contain a path.
+
+**Checks.** I confirmed the Fotakis game by exhaustive search: worst equilibrium 15, best equilibrium 11, optimum 11. The other small instances I checked by hand.
+
+**Decision notes.** I put them in `notes.md` in the run directory instead of `notes/`. The misreadings instructions forbid reading `notes/` and writing anything else into the repository, and that conflicted with the task's request to record decisions in `notes/`. They also record that I did not open the challenge's own files, which this work tree shows as deleted.
