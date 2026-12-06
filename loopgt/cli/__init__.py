@@ -63,7 +63,9 @@ they share.
 """
 
 import argparse
-from collections.abc import Sequence
+from collections.abc import Mapping, MutableMapping, Sequence
+import os
+import pathlib
 import sys
 
 from loopgt.bot import github_app
@@ -75,7 +77,9 @@ from loopgt.core import domains
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.launcher import backends
+from loopgt.launcher import profiles
 from loopgt.launcher import run_record
+from loopgt.launcher import runner
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.records import unit_runs
@@ -84,7 +88,9 @@ from loopgt.website import corpus as site_corpus
 from loopgt.website import gitlog as site_gitlog
 
 
-def _build_parser() -> argparse.ArgumentParser:
+def _build_parser(
+) -> tuple[argparse.ArgumentParser, Mapping[str, argparse.ArgumentParser]]:
+    """Returns the parser and the parser of each command."""
     parser = argparse.ArgumentParser(
         prog='loopgt',
         description='LoopGT verification and bookkeeping commands.')
@@ -93,7 +99,57 @@ def _build_parser() -> argparse.ArgumentParser:
     run.add_commands(commands)
     pipelines.add_commands(commands)
     bot.add_commands(commands)
-    return parser
+    return parser, commands.choices
+
+
+def with_profile(argv: Sequence[str], args: argparse.Namespace,
+                 root: pathlib.Path,
+                 environ: MutableMapping[str, str]) -> argparse.Namespace:
+    """Applies the profile of a command that starts agents unattended
+    (``profiles``): its options become the defaults of the command's flags,
+    and the settings it adds go into ``environ``.
+
+    Args:
+        argv: The arguments of the command, as parsed.
+        args: What they parsed to. The profile is the one of
+            ``--profile``, else of ``LOOPGT_PROFILE``, else the default of
+            ``agents/profiles.json``.
+        root: Repository root.
+        environ: The environment, which the profile's settings join.
+
+    Returns:
+        The arguments parsed again with the profile's defaults, or ``args``
+        if the command takes no profile or none is named.
+
+    Raises:
+        profiles.ProfileError: If the profile is unknown or not well formed.
+    """
+    if not hasattr(args, 'profile'):
+        return args
+    name = (args.profile or environ.get(profiles.ENV_NAME, '').strip() or
+            profiles.default(root))
+    if not name:
+        return args
+    roles = set(runner.list_roles(root))
+    profile = profiles.find(root, name, roles)
+    parser, commands = _build_parser()
+    options = profiles.defaults(
+        profile, lambda flag: hasattr(args, flag),
+        lambda flag: any(word == f'--{flag.replace("_", "-")}' or word.
+                         startswith(f'--{flag.replace("_", "-")}=')
+                         for word in argv))
+    commands[args.command].set_defaults(**options)
+    parsed = parser.parse_args(argv)
+    added = profiles.environment(profile, environ, roles)
+    environ.update(added)
+    shown = [
+        f'--{flag.replace("_", "-")} {value}'
+        for flag, value in options.items()
+    ] + [f'{key}={value}' for key, value in sorted(added.items())]
+    print(f'profile {name}: ' + ('; '.join(shown) or 'nothing to set') +
+          ' (what the command line gives or the environment sets stays)',
+          file=sys.stderr)
+    return parsed
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -107,10 +163,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     """
     argv = list(sys.argv[1:] if argv is None else argv)
     split = argv.index('--') if '--' in argv else len(argv)
-    args = _build_parser().parse_args(argv[:split])
-    args.agent_args = argv[split + 1:]
+    args = _build_parser()[0].parse_args(argv[:split])
     try:
         root = paths.find_root()
+        args = with_profile(argv[:split], args, root, os.environ)
+        args.agent_args = argv[split + 1:]
         return args.run(args, root)
     except (domains.DomainError, backends.BackendError, FileNotFoundError,
             run_record.RunRefusedError, run_record.AgentNotFoundError,

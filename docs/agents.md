@@ -975,7 +975,10 @@ run from `main`, and is merged by a merge commit whose message names it,
 stage, each with the rules it would have had as a pull request of its own
 (`docs/ci.md`, "Stages of a paper"). Leave the paper in `notes/sources/`,
 which is not committed: no PDF enters the repository, and the record of the
-paper keeps only its file name and digest.
+paper keeps only its file name and digest. How much of the paper a run does
+is the profile's (below, "Profiles"): by default `standard`, four
+challenges, two rounds each, two Solvers for one round; `--profile full` for
+every open question.
 
 | Stage | Command | Runs when | Merged when |
 |---|---|---|---|
@@ -1309,6 +1312,65 @@ such as `--commit HEAD` on `main`.
 
 To have the claim revised by its required changes, name its `review.md` to
 `auto-research --revise` (`docs/review_modes.md`).
+
+### Profiles
+
+A whole paper takes many agent runs: a survey, then for each open question a
+list of misreadings, a Modeler, a Prover and a Setup Reviewer per round, then
+Solvers and a research candidate. On one paper in December 2026 a challenge
+took about an hour and as many tokens as the survey; the Setup Reviewers
+used a third of them, the Modelers a fifth, the Provers a fifth. A profile
+sets how much of that a command does, in one word
+(`loopgt/launcher/profiles.py`):
+
+```bash
+python -m loopgt auto-paper <d> --profile lite ...
+export LOOPGT_PROFILE=lite     # for every command that takes one
+```
+
+The profiles are in `agents/profiles.json`. A command that names none,
+neither by `--profile` nor by `LOOPGT_PROFILE`, gets the file's `default`:
+
+| Profile | Challenges | Rounds of each | Solvers, rounds | Research | Agents | For |
+|---|---|---|---|---|---|---|
+| `standard` (default) | the 4 that the survey ranks first | 2 | 2, 1 | 1 candidate | as you set them | most runs, about half of `full` |
+| `lite` | the 2 first | 2 | 1, 1 | none | Provers and Solvers on `claude-sonnet-5-5` at `medium` effort, with `claude-code`; the Reviewers as you set them | a small plan |
+| `full` | all | 3 | 2, 2 | 1 candidate | as you set them | everything: the defaults of the flags |
+
+`standard` and `lite` also wait when a usage limit is reached
+(`--wait-on-limit 12`, below); `full` leaves every flag as it is.
+
+*   A profile's `options` are defaults of the command's flags; a flag on the
+    command line wins, and a command without the flag ignores it.
+    `solve_rounds` is `auto-solve`'s `--rounds` too.
+*   Its `environment` holds defaults of `LOOPGT_BACKEND`, `LOOPGT_MODEL` and
+    `LOOPGT_EFFORT`, general or of one role; a variable that is set wins.
+    Never an endpoint, a key or a permission level.
+*   Its `models` give a role a model on one backend: only if that role's
+    backend is set and is that one (`LOOPGT_BACKEND_<ROLE>`, else
+    `LOOPGT_BACKEND`), and its `LOOPGT_MODEL_<ROLE>` is not. A Solver that
+    you send to `codex` does not get a Claude model.
+*   The command prints what the profile set. The runs record the model and
+    the effort they ran with, as always.
+
+Fewer challenges are fewer, not worse: the questions that the survey ranks
+first become challenges, the others stay open in the register for a later
+run (`--challenges all`, or `--profile full`). A cheaper Prover or Solver
+risks no wrong result, since the audit decides; it may prove less. The
+Reviewers, which judge what no machine checks, keep the model you set in
+every profile.
+
+On a small plan, the cheapest ways to take part are, from the cheapest:
+
+1.  A proof by hand of a sealed challenge, with `new-solution`: no agent.
+2.  `auto-solve <question> --profile lite`: one Solver for one round on one
+    challenge; the audit checks what it finds, and no review is needed
+    (above, "Solving one challenge").
+3.  Roles on another account: each role's backend is its own
+    (`LOOPGT_BACKEND_<ROLE>`), so that, for example, Provers and Solvers run
+    on `codex` and the Reviewers on `claude-code`.
+4.  A paper with `--profile lite`, in steps: each run of the command goes on
+    where the last one stopped, and `--wait-on-limit` waits for the limit.
 
 ### Usage limits
 

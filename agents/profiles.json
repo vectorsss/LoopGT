@@ -1,0 +1,39 @@
+{
+  "default": "standard",
+  "profiles": {
+    "full": {
+      "description": "Everything: every open question becomes a challenge, three rounds for each, two Solvers for two rounds, one research candidate. The longest and costliest; the defaults of the flags."
+    },
+    "lite": {
+      "description": "For a small plan: two challenges, two rounds for each, one Solver for one round, no research, Provers and Solvers on a cheaper model at medium effort, and a wait when the usage limit is reached. The Reviewers keep the model you set.",
+      "options": {
+        "candidates": 0,
+        "challenges": 2,
+        "max_rounds": 2,
+        "solvers": 1,
+        "solve_rounds": 1,
+        "wait_on_limit": 12
+      },
+      "environment": {
+        "LOOPGT_EFFORT_PROVER": "medium",
+        "LOOPGT_EFFORT_SOLVER": "medium"
+      },
+      "models": {
+        "claude-code": {
+          "prover": "claude-sonnet-5-5",
+          "solver": "claude-sonnet-5-5"
+        }
+      }
+    },
+    "standard": {
+      "description": "The default: the four questions that the survey ranks first become challenges, two rounds for each, two Solvers for one round, one research candidate, and a wait when the usage limit is reached. About half the runs of full.",
+      "options": {
+        "challenges": 4,
+        "max_rounds": 2,
+        "solvers": 2,
+        "solve_rounds": 1,
+        "wait_on_limit": 12
+      }
+    }
+  }
+}
