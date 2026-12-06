@@ -1,0 +1,19 @@
+All fourteen calibration targets of `affine_congestion@max_cost_sqrt_constant` now build and pass the audit. Each one uses only `propext`, `Classical.choice` and `Quot.sound`: no `sorry`, no new axiom, no `native_decide`.
+
+**What was wrong:** an earlier run had already written proofs for every target in `Calibration/Proof.lean`. The latest Modeler pass added a conjunct to `Stmt_allGames`, `∀ G, family.valid G → ¬ scaledMaxExceeds g G c`. That broke the build at one spot, and so the build of every target failed. The other thirteen proofs compiled unchanged.
+
+**Fix:** I changed one line in the `allGames` proof (`Proof.lean:569`) so it also proves the new conjunct, from the same "no valid game exceeds the bound" part of `upper c` that the other conjuncts already use. I did not change any statement or any other Lean file.
+
+**Checks:**
+- `lake build LoopGT.Domains.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.Proof` succeeds with no errors.
+- I ran `python -m loopgt audit affine_congestion --only <name>` for each of the 14 targets, and each reports `proved` with the three standard axioms and no literature axioms:
+  - `lowerMonotone`, `upperMonotone`
+  - `upperFloor`, `lowerCeiling`, `lowerBaselineHolds`, `knownCK05K2`
+  - `singleInstance`, `errorTerm`, `fixedN`, `realSqrt`
+  - `maxNotSum`, `allGames`, `someEquilibrium`, `everyN`
+
+  The full domain audit exited 0, but I only kept the tail of its output, so I took the per-target results from these separate runs. The JSON for `allGames` is in the run directory as `audit_allGames.json`.
+- The CI Lean lint's own `findings` and `refusals` checks return nothing on `Proof.lean`.
+- `python -m loopgt freeze check` reports frozen files OK.
+
+I did not edit `domains/affine_congestion/calibration.md`: it covers only the Setup's targets, and the task says to change no other file for a challenge's calibration. I wrote that decision to `notes/max_cost_sqrt_constant_calibration.md`. No target was false, so there is no `calibration_report.md`. Nothing is committed, as instructed.

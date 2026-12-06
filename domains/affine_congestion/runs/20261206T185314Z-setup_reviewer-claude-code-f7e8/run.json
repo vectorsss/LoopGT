@@ -1,0 +1,40 @@
+{
+  "run_id": "20261206T185314Z-setup_reviewer-claude-code-f7e8",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.337",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "a8c27fc135ee29b26127e1d4b2cc48a01d96860f",
+  "started": "2026-12-06T18:53:14+00:00",
+  "finished": "2026-12-06T19:02:23+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "affine_congestion@max_cost_sqrt_constant",
+  "review_kind": "content",
+  "reviewed_files": {
+    "domains/affine_congestion/challenges/max_cost_sqrt_constant.json": "9743793b4b0a6bfe764f3a58aff7749bed2ac08f647041951ad8c2195f1086d0",
+    "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSqrtConstant.lean": "ea500e997f16f3b2bec05b3765cb79708f9218b778a501410861445817f50531",
+    "domains/affine_congestion/challenges/max_cost_sqrt_constant/calibration.json": "41b4dfcf729d24a981ad1ee8fd147a3af9f09a17b3ed42c22dde02b3f5f3247c",
+    "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSqrtConstant/Calibration.lean": "17b4971dfbae5edd30b5cb88113920e54bb8671aac74e74bff1a38dab892c8d9"
+  },
+  "reviewed_imports": {
+    "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+  },
+  "review_sha256": "4ceaa93424cbb1b648682663c1b5168c0bb4d61e5f34974217583f43201805e2",
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 68,
+    "output_tokens": 43669,
+    "cache_read_input_tokens": 2287743,
+    "cache_creation_input_tokens": 114079
+  }
+}

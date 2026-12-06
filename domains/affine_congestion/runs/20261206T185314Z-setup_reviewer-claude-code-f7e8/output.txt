@@ -1,0 +1,24 @@
+I approved the challenge `affine_congestion@max_cost_sqrt_constant` and its calibration. The review is in `domains/affine_congestion/challenges/max_cost_sqrt_constant_review_agent.md`, which ends with `VERDICT: APPROVE`.
+
+**The statement.**
+- `lower c` holds exactly when `liminf PoA(N)/√N ≥ c`, with `c` above the baseline 1. `upper c` holds exactly when `limsup PoA(N)/√N ≤ c`, with `c` below √(5/2). The square root is the real square root of the number of players, and the slack term `g = o(√N)` is chosen by the solution and may be of either sign.
+- A game whose best profile costs 0 cannot make either side trivially true: every equilibrium of such a game also costs 0.
+
+**The baselines.** I read the source, Christodoulou and Koutsoupias (STOC 2005), before the Lean file.
+- **Lower, 1:** this comes from Theorem 6's construction, which gives ratio k with N = k² − k + 1 players. Getting it for every N needs extra players who pay nothing, a step the paper does not write; the calibration states this and proves the baseline in the challenge's form.
+- **Upper, √(5/2):** this comes from the last line of Theorem 5's proof, `Max(A) ≤ (1 + √(5N/2)) Max(P)`. The paper only proves it for latency f(k) = k, so I checked by hand that it also holds for the Setup's linear-plus-constant latencies with the same N. The domain and one calibration target also prove it in Lean.
+- Both links open, and the theorem numbers match both the proceedings and the authors' copy.
+
+**The calibration.**
+- Every required kind of target is present, and every hypothesis in them can hold.
+- **Ruled out by a concrete small game:** misreadings 4, 5, 6 and 7. Under each of them, at least one target about the k = 2 or k = 3 instance from the paper becomes false.
+- **Ruled out by a target that pins down a whole side:** misreadings 1, 2, 3 and 8. No finite fact can rule these out, and the misreading list says so itself. Two targets prove that `lower` and `upper` are exactly the intended "for all large N" forms. Under any of these misreadings, proving those targets would amount to solving the open question.
+- **One variant needs no target:** misreading 8 read as "only along N = k² − k + 1" means the same as the intended statement, because adding players who pay nothing never lowers the ratio.
+
+**Required changes:** none.
+
+**Suggestions** (wording only):
+- The files call the 11-page preprint at the linked address "the authors' full version", but that preprint itself says details are left "for the full version". "The authors' version" would be accurate.
+- The lower baseline's citation could mention the extra-players step.
+
+Both `lake build` targets succeeded with no `sorry` and no warnings, and `freeze check` passes. I only wrote the review file; the four files under review are unchanged. My notes and the build log are in `runs/20261206T185314Z-setup_reviewer-claude-code-f7e8/notes/`.
