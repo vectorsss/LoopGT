@@ -715,6 +715,13 @@ class ReviewRunTest(fake_repo.TestCase):
     def setUp(self):
         super().setUp()
         fake_repo.write_domain(self.root)
+        # The calibration imports the Setup, and the material of a record
+        # rests on no draft: the Setup is frozen, since a seal makes a run.
+        with (self.root / 'FROZEN').open('a') as frozen:
+            frozen.write('domains/toy/domain.json\n'
+                         'lean/LoopGT/Domains/Toy/Setup.lean\n'
+                         'lean/LoopGT/Domains/Toy/Statements.lean\n')
+        freeze.lock(self.root)
         fake_repo.write_challenge(self.root)
         (self.root / self._STATEMENTS).write_text(
             'module\n\npublic import LoopGT.Domains.Toy.Challenges.WorstRatio\n'
@@ -810,6 +817,20 @@ class ReviewRunTest(fake_repo.TestCase):
         with self.assertRaisesRegex(run_record.RunRefusedError,
                                     'evidence, not content'):
             self._run(self._UNIT)
+        self.assertFalse((self.root / 'runs').exists())
+
+    def test_a_calibration_that_imports_a_draft_is_not_reviewed(self):
+        fake_repo.write_domain(self.root, name='other')
+        statements = self.root / self._STATEMENTS
+        statements.write_text('module\n\npublic import '
+                              'LoopGT.Domains.Other.Setup\n')
+        for kind in ('content', 'calibration'):
+            with self.subTest(kind=kind):
+                with self.assertRaisesRegex(
+                        run_record.RunRefusedError,
+                        'its calibration imports other, which is not sealed '
+                        'or frozen'):
+                    self._run(self._UNIT, review_kind=kind)
         self.assertFalse((self.root / 'runs').exists())
 
 
