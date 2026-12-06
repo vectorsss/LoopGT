@@ -10,10 +10,12 @@ cross, the paper stops.
 
 What the paper remembers of each challenge is in its state, ``solved``
 (``paper_record.State``): the best attempts not delivered yet, so that a
-paper that stopped halfway delivers them when it goes on, and the solutions
-delivered. A stage that stopped halfway goes on, and one that fails the
-checks of the gate stays on its branch (``_resume``). A challenge whose
-sides cross stops the paper every time it runs with ``auto_solve``.
+paper that stopped halfway delivers them when it goes on, the solutions
+delivered, and what the Solvers said they searched without success, which
+the record of the paper keeps (``loopgt.records.searched``). A stage that
+stopped halfway goes on, and one that fails the checks of the gate stays on
+its branch (``_resume``). A challenge whose sides cross stops the paper
+every time it runs with ``auto_solve``.
 While a later stage is in progress, a research round or a claim's seal, no
 Solver starts: the solutions would move the paper's tip from under it. That
 happens when ``auto_solve`` is first given to a paper whose research has
@@ -35,6 +37,7 @@ from loopgt.pipelines import delivery
 from loopgt.pipelines import paper_record
 from loopgt.pipelines import seal_solutions
 from loopgt.pipelines import solve
+from loopgt.records import searched
 
 SOLVE = 'solve'
 _SEAL = 'seal'
@@ -107,6 +110,7 @@ def solve_stage(paper: Any) -> None:
                               git_runner=paper.git_runner,
                               log=paper.log)
         _record_attempts(paper, question, outcome)
+        said = searched.from_attempts(outcome.challenge, outcome.attempts)
         entry = {
             'question': question,
             'attempts': len(outcome.attempts),
@@ -119,6 +123,7 @@ def solve_stage(paper: Any) -> None:
             } if not outcome.crossing else {},
             'pending': [outcome.best[side] for side in sorted(outcome.best)],
             'solutions': [],
+            'searched': said,
         }
         paper.state.solved.append(entry)
         paper.save()

@@ -87,7 +87,8 @@ class State:
             of each direction with no verified attempt), ``pending`` (the
             best attempts not delivered yet) and ``solutions`` (each
             delivered one: ``claim``, ``side``, ``value``, ``sealed``,
-            ``why``).
+            ``why``), and ``searched``, what its Solvers said they searched
+            without success (``loopgt.records.searched``).
         survey_reviews: The review of each merged survey (``survey_review``):
             its ``run``, what it ``dropped`` (id and reason) and the ids
             whose places in the two orders lie ``apart``.
@@ -436,6 +437,11 @@ def _solved_lines(entry: dict) -> list[str]:
         f'{obstacle or "not said"}.'
         for side, obstacle in sorted(entry['obstacles'].items())
     ]
+    lines += [
+        f'*   `{question}`, {found["side"]}: run `{found["run_id"]}` says it '
+        f'searched without success (reported, not verified): {found["text"]}'
+        for found in entry.get('searched', [])
+    ]
     return lines
 
 
@@ -707,6 +713,11 @@ def build_record(root: pathlib.Path, repository: delivery.Repository,
         if line != INDEX_LINE
     ]
     lines = list(dict.fromkeys([*merged, *state.runs]))
+    said = [
+        found for entry in state.solved for found in entry.get('searched', [])
+    ]
+    # A paper whose Solvers searched nothing has no ``searched``, as a record
+    # written before it was kept, which then stays as it was.
     return {
         'schema':
             paper_runs.SCHEMA,
@@ -738,6 +749,9 @@ def build_record(root: pathlib.Path, repository: delivery.Repository,
             _record_aside(root, repository, state),
         'questions_not_sealed':
             list(state.skipped),
+        **({
+            'searched': said
+        } if said else {}),
     }
 
 

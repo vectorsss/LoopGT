@@ -19,6 +19,7 @@ from loopgt.pipelines import pipeline
 from loopgt.pipelines import solve
 from loopgt.records import scaffold
 from tests import fake_repo
+from tests.records import unit_runs_test
 
 QUESTION = 'worst_ratio'
 _DIRECTION = re.compile(r'in the direction `(\w+)`')
@@ -58,8 +59,9 @@ class ScriptedSolver:
 
     A plan is a dict: ``value`` (for a bound), ``proves`` (whether Lean then
     proves it), ``extra`` (another file it also changes), ``code`` (the exit
-    code of the run), ``commit`` (whether it commits). It ends with the
-    three closing lines.
+    code of the run), ``commit`` (whether it commits), ``searched`` (what it
+    says it searched without success), ``helper`` (it starts a run of its
+    own). It ends with the four closing lines.
 
     Attributes:
         tasks: The task of each run, by direction.
@@ -96,6 +98,8 @@ class ScriptedSolver:
                           f'results/{claim}/{pathlib.Path(plan["move"]).name}')
         if plan.get('link'):
             (cwd / 'results' / claim / 'link').symlink_to('/etc/hosts')
+        if plan.get('helper'):
+            write_helper(cwd, env[run_record.RUN_DIR_ENV])
         if plan.get('package'):
             (cwd / '.lake' / 'packages' / 'pkg' /
              'Pkg.lean').write_text('theorem forged : True := trivial\n')
@@ -107,8 +111,26 @@ class ScriptedSolver:
         (cwd / env[run_record.RUN_DIR_ENV] / run_record.OUTPUT_NAME).write_text(
             f'Done.\nATTEMPT: {said} {value or ""}\n'
             f'METHOD: {plan.get("method", "by hand")}\n'
-            f'OBSTACLE: {plan.get("obstacle", "none")}\n')
+            f'OBSTACLE: {plan.get("obstacle", "none")}\n'
+            f'SEARCHED: {plan.get("searched", "none")}\n')
         return plan.get('code', 0)
+
+
+HELPER = '20261205T120000Z-explorer-claude-code-5e6f'
+
+
+def write_helper(tree: pathlib.Path, run_dir: str) -> None:
+    """Writes the record of a run that a Solver's run started, in its work
+    tree, as the launcher would."""
+    parent = json.loads((tree / run_dir / 'run.json').read_text())['run_id']
+    folder = tree / 'runs' / HELPER
+    folder.mkdir(parents=True)
+    (folder / 'run.json').write_text(
+        json.dumps(
+            unit_runs_test.run_record(HELPER,
+                                      parent_run=parent,
+                                      status='completed')))
+    (folder / 'prompt.md').write_text('Explore.\n')
 
 
 @unittest.skipUnless(shutil.which('git'), 'git is not installed')
@@ -222,6 +244,36 @@ class SolveTest(fake_repo.TestCase):
         problems = {a['side']: a['problems'] for a in outcome.attempts}
         self.assertIn('the run is failed', problems['lower'])
         self.assertIn('it commits nothing', problems['upper'])
+
+    def test_what_was_searched_is_kept_and_told(self):
+        outcome = self.solve(
+            {
+                'lower': [{
+                    'value': '17/12',
+                    'proves': False,
+                    'searched': 'n <= 6; exhaustive; nothing above 17/12',
+                    'helper': True
+                }, {
+                    'value': '3/2'
+                }],
+                'upper': [{
+                    'value': '2'
+                }, {
+                    'value': '9/5'
+                }]
+            },
+            rounds=2)
+        lower = [a for a in outcome.attempts if a['side'] == 'lower']
+        self.assertEqual(lower[0]['searched'],
+                         'n <= 6; exhaustive; nothing above 17/12')
+        self.assertEqual(lower[1]['searched'], 'none')
+        self.assertIn(
+            'Searched without success: n <= 6; exhaustive; nothing above '
+            '17/12.', self.solver.tasks['lower'][1])
+        self.assertNotIn('Searched without success',
+                         self.solver.tasks['upper'][1])
+        # The run that the Solver started is kept with its own.
+        self.assertTrue((self.root / 'runs' / HELPER / 'run.json').is_file())
 
     def test_the_next_round_is_told_and_must_beat_the_best(self):
         outcome = self.solve(
@@ -458,6 +510,7 @@ class ConjectureTest(SolveTest):
     test_a_link_does_not_count = None
     test_a_solver_that_does_not_start_is_its_own_failure = None
     test_a_package_changed_in_a_round_voids_it = None
+    test_what_was_searched_is_kept_and_told = None
 
 
 def _closing():
@@ -499,6 +552,10 @@ class ClosingTest(unittest.TestCase):
             'METHOD': 'x',
             'OBSTACLE': 'none'
         })
+        self.assertEqual(
+            solve.closing_lines('ATTEMPT: failed\n**SEARCHED:** n <= 4; '
+                                'by hand; none\n')['SEARCHED'],
+            'n <= 4; by hand; none')
 
     def test_a_proof_beats_nothing_that_settles(self):
         self.assertFalse(solve.beats('proof', None, [None]))

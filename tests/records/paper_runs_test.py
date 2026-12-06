@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 from loopgt.records import paper_runs
+from loopgt.records import searched
 from tests.records import unit_runs_test
 
 _BRANCH = 'paper/toy-1202-1000'
@@ -93,6 +94,29 @@ class ProblemsTest(unittest.TestCase):
         found = record()
         del found['options']['auto_solve']
         self.assertTrue(paper_runs.problems(found, _PATH))
+
+    def test_what_was_searched_is_kept_with_its_form(self):
+        found = record()
+        found['searched'] = [
+            searched.entry('toy@worst_ratio', 'upper', unit_runs_test.RESEARCH,
+                           'n <= 6; exhaustive; none below 2')
+        ]
+        self.assertEqual(paper_runs.problems(found, _PATH), [])
+        self.assertIn('"searched"', paper_runs.dump(found))
+        # A record from before it has no such key, and dump adds none.
+        self.assertNotIn('"searched"', paper_runs.dump(record()))
+        for change, words in (
+            (lambda r: r.update(searched={}), 'a list of objects'),
+            (lambda r: r['searched'][0].update(side='left'), '"side" must'),
+            (lambda r: r['searched'][0].update(text='in /home/someone/x'),
+             'names a home directory'),
+        ):
+            with self.subTest(words=words):
+                changed = copy.deepcopy(found)
+                change(changed)
+                problems = paper_runs.problems(changed, _PATH)
+                self.assertTrue(any(words in problem for problem in problems),
+                                problems)
 
     def test_records_out_of_form(self):
         cases = (

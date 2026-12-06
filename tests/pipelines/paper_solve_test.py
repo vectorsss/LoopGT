@@ -129,7 +129,8 @@ class AutoSolveTest(paper_test.PaperTestCase):
             'lower': [{
                 'value': '17/12',
                 'proves': False,
-                'obstacle': 'the case of four players'
+                'obstacle': 'the case of four players',
+                'searched': 'three players; exhaustive; nothing above 17/12'
             }]
         })
         self.assertTrue(outcome.complete, outcome.stopped)
@@ -138,9 +139,19 @@ class AutoSolveTest(paper_test.PaperTestCase):
             f'`{QUESTION}`, lower: no verified solution in 1 attempt(s) on the '
             'challenge; the last obstacle: the case of four players',
             outcome.report)
+        self.assertIn(
+            'searched without success (reported, not verified): three '
+            'players; exhaustive; nothing above 17/12', outcome.report)
         record = self.paper_record(outcome.branch)
         lines = [s['line'] for s in record['stages'] if not s['merged']]
         self.assertIn(f'solve toy@{QUESTION}', lines)
+        # What was searched is in the record of the paper, with its run.
+        found, = record['searched']
+        self.assertEqual((found['challenge'], found['side'], found['text']),
+                         (f'toy@{QUESTION}', 'lower',
+                          'three players; exhaustive; nothing above 17/12'))
+        self.assertIn(found['run_id'],
+                      [run['entry']['run_id'] for run in record['runs']])
 
     def test_until_solve_stops_before_research(self):
         outcome = self.solve_paper({'lower': [{
@@ -264,6 +275,7 @@ class AutoSolveTest(paper_test.PaperTestCase):
         record = self.paper_record(outcome.branch)
         for key in ('auto_solve', 'solvers', 'solve_rounds', 'survey'):
             del record['options'][key]
+        self.assertNotIn('searched', record)
         name = paper_runs.path('toy', outcome.branch)
         self.assertEqual(paper_runs.problems(record, name), [])
         record['options']['solvers'] = 2

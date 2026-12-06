@@ -31,9 +31,10 @@ The brief
 
 A Solver's task names the challenge and its direction, the best value that
 a solution on the base or an earlier attempt proves on each side, and the
-method and the obstacle of each earlier attempt in that direction, from the
-lines that end its run. A verified attempt's branch stays, so that a later
-Solver can read its proof with ``git show``.
+method, the obstacle and what was searched without success of each earlier
+attempt in that direction, from the lines that end its run. A verified
+attempt's branch stays, so that a later Solver can read its proof with
+``git show``. The runs that a Solver started are kept with its own.
 
 Checking
 ========
@@ -56,7 +57,9 @@ cannot mean what it says: nothing is kept, and the outcome says so.
 
 Every attempt is recorded in ``runs/solve/<domain>@<question>.json``, which
 is not committed; run again on the same challenge, the scheduler goes on
-from the rounds it ran.
+from the rounds it ran. What an attempt says it searched without success
+is kept with it as ``searched``; the pipelines that deliver the attempts
+keep it in the repository, as reported (``loopgt.records.searched``).
 """
 
 from collections.abc import Mapping, Sequence
@@ -82,6 +85,8 @@ from loopgt.launcher import runner
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import seal_solutions
+from loopgt.records import searched as searched_lib
+from loopgt.records import unit_runs
 
 SOLVER_ROLE = 'solver'
 DEFAULT_SOLVERS = 2
@@ -92,9 +97,9 @@ STATE_DIR = 'solve'
 VERIFIED = 'verified'
 NOT_VERIFIED = 'not verified'
 # The lines that end a Solver's run (agents/roles/solver.md).
-CLOSING_KEYS = ('ATTEMPT', 'METHOD', 'OBSTACLE')
-_CLOSING = re.compile(r'^\s*\**(ATTEMPT|METHOD|OBSTACLE)\**:\**[ \t]*(.*)$',
-                      re.M)
+CLOSING_KEYS = ('ATTEMPT', 'METHOD', 'OBSTACLE', 'SEARCHED')
+_CLOSING = re.compile(
+    r'^\s*\**(ATTEMPT|METHOD|OBSTACLE|SEARCHED)\**:\**[ \t]*(.*)$', re.M)
 _STRICT_LOWER = 'RaisesLowerBound'
 # The modes of an added file that is a file: not a link, not a submodule.
 _FILE_MODES = ('100644', '100755')
@@ -263,8 +268,9 @@ def crossing(challenge: challenges.Challenge, best: Mapping[str, dict]) -> str:
 
 
 def closing_lines(text: str) -> dict[str, str]:
-    """Returns the last ``ATTEMPT``, ``METHOD`` and ``OBSTACLE`` lines of a
-    run's output, each cut to a few hundred characters."""
+    """Returns the last ``ATTEMPT``, ``METHOD``, ``OBSTACLE`` and
+    ``SEARCHED`` lines of a run's output, each cut to a few hundred
+    characters."""
     found = {}
     for key, value in _CLOSING.findall(text):
         found[key] = value.strip()[:_LONGEST_LINE]
@@ -299,23 +305,30 @@ def brief(challenge: challenges.Challenge, side: str, best: Mapping[str, dict],
                      'baseline of the challenge.')
     if earlier:
         lines += ['', 'Earlier attempts in this direction:', '']
-        for attempt in earlier:
-            lines.append(
-                f'*   Run `{attempt.get("run_id") or "-"}`: '
-                f'{attempt["outcome"]}' +
-                (f', {attempt["value"]}' if attempt.get('value') else '') +
-                (f'. Method: {attempt["method"]}' if attempt.get('method'
-                                                                ) else '') +
-                (f'. Obstacle: {attempt["obstacle"]}' if attempt.
-                 get('obstacle') else '') + '.')
+        lines += [_earlier_line(attempt) for attempt in earlier]
     lines += [
         '', 'In this run: one solution, in this direction, with no '
         'hypothesis (no `--assuming`). Commit it on the branch you are on; '
         'do not push and open no pull request: the scheduler that started '
-        'you checks it and delivers it. End with the three lines of '
+        'you checks it and delivers it. End with the four lines of '
         '`agents/roles/solver.md`, "When a pipeline started you".'
     ]
     return '\n'.join(lines) + '\n'
+
+
+def _earlier_line(attempt: Mapping[str, str | None]) -> str:
+    """The line of an earlier attempt in a Solver's brief: its outcome and
+    what its closing lines said."""
+    parts = [
+        f'*   Run `{attempt.get("run_id") or "-"}`: {attempt["outcome"]}' +
+        (f', {attempt["value"]}' if attempt.get('value') else '')
+    ]
+    for key, label in (('method', 'Method'), ('obstacle', 'Obstacle'),
+                       ('searched', 'Searched without success')):
+        said = attempt.get(key) or ''
+        if said and not (key == 'searched' and searched_lib.is_nothing(said)):
+            parts.append(f'{label}: {said}')
+    return '. '.join(parts) + '.'
 
 
 @contextlib.contextmanager
@@ -328,6 +341,13 @@ def _trees(root: pathlib.Path, repository: delivery.Repository, base: str,
                 seal_solutions.fresh_tree(root, repository, base, job.branch))
             for job in jobs
         ]
+
+
+def _keep_runs(tree: pathlib.Path, root: pathlib.Path, run_id: str) -> None:
+    """Copies a Solver's run, and the runs it started, into the root's
+    ``runs/`` before its work tree goes."""
+    for found in [run_id, *unit_runs.descendants(tree, [run_id])]:
+        pipeline.keep_run(tree, root, found)
 
 
 def _output(root: pathlib.Path, run_id: str) -> str:
@@ -586,6 +606,7 @@ class _Scheduler:
             'method': lines.get('METHOD', ''),
             'obstacle': lines.get('OBSTACLE', ''),
             'said': lines.get('ATTEMPT', ''),
+            'searched': lines.get('SEARCHED', ''),
         }
         if not record.ok:
             attempt['problems'] = [f'the run is {record.status}']
@@ -671,7 +692,7 @@ class _Scheduler:
                 for tree, record in zip(trees, records):
                     if isinstance(record, run_record.RunRecord):
                         self.run_ids.append(record.run_id)
-                        pipeline.keep_run(tree, self.root, record.run_id)
+                        _keep_runs(tree, self.root, record.run_id)
         except BaseException:
             self._drop(jobs)
             raise
@@ -740,6 +761,7 @@ class _Scheduler:
             'method': '',
             'obstacle': '',
             'said': '',
+            'searched': '',
         }
 
     def _drop(self, jobs: Sequence[_Job]) -> None:
