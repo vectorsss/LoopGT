@@ -442,7 +442,7 @@ force that was in force at its start and that it does not revoke, but the
 owner's own work: a `manual` stage and the owner's pull request without
 stages, where a `revoke` withdraws evidence (`ci/gate/lock_rules.py`). And
 the material of a record may import only units that are sealed or frozen
-(`docs/review_modes.md`).
+(`docs/verification.md`, "Sealed files").
 
 The checks read a file as git stores it, and the tools as the file system
 gives it. For a symbolic link these are two things: git stores the link's
