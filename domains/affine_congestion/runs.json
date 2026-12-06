@@ -461,6 +461,321 @@
         "cache_creation_input_tokens": 88067
       },
       "outcome": "completed"
+    },
+    {
+      "run_id": "20261206T125427Z-researcher-claude-code-87fb",
+      "role": "researcher",
+      "round": null,
+      "backend": "claude-code",
+      "backend_version": "2.1.337",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "28004c16cabfbfa919058ece6dff641e1f5cbf16",
+      "started": "2026-12-06T12:54:27+00:00",
+      "finished": "2026-12-06T13:01:31+00:00",
+      "tokens": {
+        "input_tokens": 381779,
+        "output_tokens": 56617,
+        "cache_read_input_tokens": 5244489,
+        "cache_creation_input_tokens": 261518
+      },
+      "outcome": "completed"
+    },
+    {
+      "run_id": "20261206T130132Z-reviewer-claude-code-d571",
+      "role": "reviewer",
+      "round": null,
+      "backend": "claude-code",
+      "backend_version": "2.1.337",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "28004c16cabfbfa919058ece6dff641e1f5cbf16",
+      "started": "2026-12-06T13:01:32+00:00",
+      "finished": "2026-12-06T13:07:39+00:00",
+      "tokens": {
+        "input_tokens": 622656,
+        "output_tokens": 59199,
+        "cache_read_input_tokens": 3183223,
+        "cache_creation_input_tokens": 336014
+      },
+      "outcome": "completed"
+    },
+    {
+      "run_id": "20261206T130749Z-setup_reviewer-claude-code-bd82",
+      "role": "setup_reviewer",
+      "round": 1,
+      "backend": "claude-code",
+      "backend_version": "2.1.337",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "1662264f205f86edf1ac8256bd38aceaacb0f3a7",
+      "started": "2026-12-06T13:07:49+00:00",
+      "finished": "2026-12-06T13:11:33+00:00",
+      "tokens": {
+        "input_tokens": 22,
+        "output_tokens": 22482,
+        "cache_read_input_tokens": 476680,
+        "cache_creation_input_tokens": 55157
+      },
+      "outcome": "completed"
+    },
+    {
+      "run_id": "20261206T131133Z-modeler-claude-code-f853",
+      "role": "modeler",
+      "round": 1,
+      "backend": "claude-code",
+      "backend_version": "2.1.337",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "1662264f205f86edf1ac8256bd38aceaacb0f3a7",
+      "started": "2026-12-06T13:11:33+00:00",
+      "finished": "2026-12-06T13:19:17+00:00",
+      "tokens": {
+        "input_tokens": 58,
+        "output_tokens": 37722,
+        "cache_read_input_tokens": 2051064,
+        "cache_creation_input_tokens": 95974
+      },
+      "outcome": "completed"
+    },
+    {
+      "run_id": "20261206T131933Z-prover-claude-code-e5eb",
+      "role": "prover",
+      "round": 1,
+      "backend": "claude-code",
+      "backend_version": "2.1.337",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "1662264f205f86edf1ac8256bd38aceaacb0f3a7",
+      "started": "2026-12-06T13:19:33+00:00",
+      "finished": "2026-12-06T13:33:25+00:00",
+      "tokens": {
+        "input_tokens": 60,
+        "output_tokens": 36760,
+        "cache_read_input_tokens": 2233608,
+        "cache_creation_input_tokens": 94678
+      },
+      "outcome": "completed"
+    },
+    {
+      "run_id": "20261206T133544Z-setup_reviewer-claude-code-1e68",
+      "role": "setup_reviewer",
+      "round": 1,
+      "backend": "claude-code",
+      "backend_version": "2.1.337",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "1662264f205f86edf1ac8256bd38aceaacb0f3a7",
+      "started": "2026-12-06T13:35:44+00:00",
+      "finished": "2026-12-06T13:43:18+00:00",
+      "tokens": {
+        "input_tokens": 237562,
+        "output_tokens": 57247,
+        "cache_read_input_tokens": 3293161,
+        "cache_creation_input_tokens": 257884
+      },
+      "outcome": "completed"
+    },
+    {
+      "run_id": "20261206T134318Z-modeler-claude-code-94de",
+      "role": "modeler",
+      "round": 2,
+      "backend": "claude-code",
+      "backend_version": "2.1.337",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "1662264f205f86edf1ac8256bd38aceaacb0f3a7",
+      "started": "2026-12-06T13:43:18+00:00",
+      "finished": "2026-12-06T13:45:58+00:00",
+      "tokens": {
+        "input_tokens": 40,
+        "output_tokens": 15025,
+        "cache_read_input_tokens": 1135956,
+        "cache_creation_input_tokens": 65700
+      },
+      "outcome": "completed"
+    },
+    {
+      "run_id": "20261206T134750Z-prover-claude-code-2d80",
+      "role": "prover",
+      "round": 2,
+      "backend": "claude-code",
+      "backend_version": "2.1.337",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "1662264f205f86edf1ac8256bd38aceaacb0f3a7",
+      "started": "2026-12-06T13:47:50+00:00",
+      "finished": "2026-12-06T13:57:27+00:00",
+      "tokens": {
+        "input_tokens": 38,
+        "output_tokens": 7511,
+        "cache_read_input_tokens": 987553,
+        "cache_creation_input_tokens": 57815
+      },
+      "outcome": "completed"
+    },
+    {
+      "run_id": "20261206T135945Z-setup_reviewer-claude-code-178e",
+      "role": "setup_reviewer",
+      "round": 2,
+      "backend": "claude-code",
+      "backend_version": "2.1.337",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "1662264f205f86edf1ac8256bd38aceaacb0f3a7",
+      "started": "2026-12-06T13:59:45+00:00",
+      "finished": "2026-12-06T14:08:23+00:00",
+      "tokens": {
+        "input_tokens": 52376,
+        "output_tokens": 50975,
+        "cache_read_input_tokens": 3289147,
+        "cache_creation_input_tokens": 134519
+      },
+      "outcome": "completed"
+    },
+    {
+      "run_id": "20261206T141107Z-setup_reviewer-claude-code-560d",
+      "role": "setup_reviewer",
+      "round": 1,
+      "backend": "claude-code",
+      "backend_version": "2.1.337",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "ce5e9ccffe280cca18320e704f7e0c91aebdcef3",
+      "started": "2026-12-06T14:11:07+00:00",
+      "finished": "2026-12-06T14:16:27+00:00",
+      "tokens": {
+        "input_tokens": 72647,
+        "output_tokens": 31092,
+        "cache_read_input_tokens": 1046489,
+        "cache_creation_input_tokens": 141542
+      },
+      "outcome": "completed"
+    },
+    {
+      "run_id": "20261206T141627Z-modeler-claude-code-bba5",
+      "role": "modeler",
+      "round": 1,
+      "backend": "claude-code",
+      "backend_version": "2.1.337",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "ce5e9ccffe280cca18320e704f7e0c91aebdcef3",
+      "started": "2026-12-06T14:16:27+00:00",
+      "finished": "2026-12-06T14:26:02+00:00",
+      "tokens": {
+        "input_tokens": 54,
+        "output_tokens": 33884,
+        "cache_read_input_tokens": 2110616,
+        "cache_creation_input_tokens": 98982
+      },
+      "outcome": "completed"
+    },
+    {
+      "run_id": "20261206T142618Z-prover-claude-code-3c39",
+      "role": "prover",
+      "round": 1,
+      "backend": "claude-code",
+      "backend_version": "2.1.337",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "ce5e9ccffe280cca18320e704f7e0c91aebdcef3",
+      "started": "2026-12-06T14:26:18+00:00",
+      "finished": "2026-12-06T14:47:51+00:00",
+      "tokens": {
+        "input_tokens": 78,
+        "output_tokens": 51019,
+        "cache_read_input_tokens": 4166241,
+        "cache_creation_input_tokens": 134759
+      },
+      "outcome": "completed"
+    },
+    {
+      "run_id": "20261206T145011Z-modeler-claude-code-80d0",
+      "role": "modeler",
+      "round": 2,
+      "backend": "claude-code",
+      "backend_version": "2.1.337",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "ce5e9ccffe280cca18320e704f7e0c91aebdcef3",
+      "started": "2026-12-06T14:50:11+00:00",
+      "finished": "2026-12-06T14:58:23+00:00",
+      "tokens": {
+        "input_tokens": 34,
+        "output_tokens": 7626,
+        "cache_read_input_tokens": 773588,
+        "cache_creation_input_tokens": 48297
+      },
+      "outcome": "completed"
+    },
+    {
+      "run_id": "20261206T150014Z-prover-claude-code-f03e",
+      "role": "prover",
+      "round": 2,
+      "backend": "claude-code",
+      "backend_version": "2.1.337",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "ce5e9ccffe280cca18320e704f7e0c91aebdcef3",
+      "started": "2026-12-06T15:00:14+00:00",
+      "finished": "2026-12-06T15:13:23+00:00",
+      "tokens": {
+        "input_tokens": 36,
+        "output_tokens": 5389,
+        "cache_read_input_tokens": 928554,
+        "cache_creation_input_tokens": 58702
+      },
+      "outcome": "completed"
+    },
+    {
+      "run_id": "20261206T151536Z-setup_reviewer-claude-code-b619",
+      "role": "setup_reviewer",
+      "round": 2,
+      "backend": "claude-code",
+      "backend_version": "2.1.337",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "ce5e9ccffe280cca18320e704f7e0c91aebdcef3",
+      "started": "2026-12-06T15:15:36+00:00",
+      "finished": "2026-12-06T15:22:57+00:00",
+      "tokens": {
+        "input_tokens": 60,
+        "output_tokens": 30864,
+        "cache_read_input_tokens": 2009570,
+        "cache_creation_input_tokens": 104699
+      },
+      "outcome": "completed"
     }
   ]
 }

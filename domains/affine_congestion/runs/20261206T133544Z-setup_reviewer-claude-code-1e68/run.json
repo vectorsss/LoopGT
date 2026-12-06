@@ -1,0 +1,40 @@
+{
+  "run_id": "20261206T133544Z-setup_reviewer-claude-code-1e68",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.337",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "1662264f205f86edf1ac8256bd38aceaacb0f3a7",
+  "started": "2026-12-06T13:35:44+00:00",
+  "finished": "2026-12-06T13:43:18+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "affine_congestion@max_cost_strategy_size",
+  "review_kind": "content",
+  "reviewed_files": {
+    "domains/affine_congestion/challenges/max_cost_strategy_size.json": "526c3a4f96f905ac3d1ea39c730462d7612589954227476b3bc114df63e348c2",
+    "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostStrategySize.lean": "f21c1c2c3aade6760e10680e4ccd02399504e8ccd8c652f8914b1f09112094a0",
+    "domains/affine_congestion/challenges/max_cost_strategy_size/calibration.json": "199b413d1df29f38379a4cd2e2ef96eba80c63e633fa53d80a0c172244b8b912",
+    "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostStrategySize/Calibration.lean": "b17962e50d2def13b9e3454d0f6062eb0e54f08c5fc626c820e3ba0c0b27efab"
+  },
+  "reviewed_imports": {
+    "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+  },
+  "review_sha256": "ca394d31f12630faeb65a16d7eb31ce0718f396e30e1bc8c2c0fb45b4875974c",
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 237562,
+    "output_tokens": 57247,
+    "cache_read_input_tokens": 3293161,
+    "cache_creation_input_tokens": 257884
+  }
+}

@@ -1,0 +1,24 @@
+I wrote the calibration that was missing, and both Lean modules build. Nothing else changed: the challenge's own JSON and Lean file are as the reviewer approved them, and nothing is committed. The audit cannot pass yet, because the proofs file `Calibration/Proof.lean` does not exist; per the task, a Prover writes it.
+
+**Files written**
+- `domains/affine_congestion/challenges/max_cost_strategy_size/calibration.json`: 13 targets. Loading it through `loopgt.core.challenges` reports no calibration problems.
+- `lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostStrategySize/Calibration.lean`: the statements and the small games they use. It passes the strict Lean lint, line length is within 100, `selftest affine_congestion` passes, and `freeze check` is OK.
+- `notes/max_cost_strategy_size_calibration.md`: the decisions below.
+
+**Targets**
+- **`monotone`**, one per side: the challenge's threshold relation gets weaker as the bound decreases, on valid games.
+- **`floor`**, on the upper side: no negative exponent is an upper bound. It uses games where each of the `N` players sits alone on its own facility, so the ratio is 1 = N^0.
+- **`baseline`**, on the lower side: the published exponent 0 (Gairing et al. 2006, Theorem 3.1) holds in the form `lower` uses, at strategy size 1.
+- **`known`**: the lower-bound instance of [CK05], Theorem 6 (Theorem 5 in the authors' version), at k = 2. It has 3 players and strategies of at most 2 facilities, and every ratio below 2 is exceeded.
+- **One `distinguish` target for each of misreadings 1–8**, each with a `note` naming it. The small games from the misreadings list (`G₁`, `G₃`, and others) serve as instances.
+
+**Choices a reviewer should check**
+1. **The floor uses a strict `c < 0`, not the usual `c ≤ c₀`.** Exponent 0 cannot be ruled out, because "upper 0" is itself a possible answer to the open question.
+2. **The baseline target uses the error term g = −1, not g = 0.** With g = 0 the statement is false at N = 1, since no one-player game exceeds a threshold of 1 or more. The statement itself needs only that the price of anarchy is at least 1; the citation supplies the exponent 0.
+3. **The [CK05] construction has an index typo.** As printed, `A_i = {f_{1,⌈(i−1)/k⌉}}` gives no equilibrium at the profile the source names. Checking every profile at k = 2, the printed version's worst ratio is only 3/2. The costs the text states need `⌈(i−1)/(k−1)⌉`, which gives ratio exactly 2 = k. I used the corrected reading and flagged it in the docstring and in the target's `source`.
+4. **One part of misreading 7 has no target of its own:** checking deviations only against strategies of at most `s` facilities. The challenge uses the Setup's `maxExceeds` unchanged and limits the strategy sets themselves, so its definitions cannot produce this misreading. The other parts of misreading 7 (a weak inequality, an optimum that need not be a profile, an `A` that need not be an equilibrium) are covered.
+5. **There is no certificate module.** The lower side quantifies over every `N ≥ 1`, so a solution is not a single explicit instance.
+
+**Decision for a person:** whether the corrected reading of the [CK05] index is acceptable for the `known` target.
+
+I checked every claim about a specific game by listing all of its profiles (`G₃`'s three equilibria with ratio 2 for the maximum cost and 5/3 for the sum, the two-facility one-player game, and `ck05K2`). I opened the DOIs and the [CK05] PDF before citing them.

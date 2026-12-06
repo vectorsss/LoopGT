@@ -9,7 +9,8 @@
     "number": 2,
     "title": "Maximum-cost price of anarchy of symmetric games with $N$ players",
     "listed": "2026-12-02",
-    "status": "open"
+    "status": "answered",
+    "answered_by": "symmetric_max_cost_exact"
   },
   "max_cost_strategy_size": {
     "number": 3,
@@ -39,6 +40,18 @@
     "number": 7,
     "title": "Symmetric $k$-uniform games",
     "listed": "2026-12-02",
+    "status": "open"
+  },
+  "sequential_poa_n_players": {
+    "number": 12,
+    "title": "Sequential price of anarchy with $N$ players",
+    "listed": "2026-12-06",
+    "status": "open"
+  },
+  "max_cost_series_parallel_symmetric": {
+    "number": 13,
+    "title": "Maximum-cost price of anarchy on series-parallel networks",
+    "listed": "2026-12-06",
     "status": "open"
   }
 }
