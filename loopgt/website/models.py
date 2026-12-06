@@ -26,12 +26,9 @@ reported, never verified, and the site says so.
 
 A challenge's calibration is what its effective record of evidence says
 (``attestations.effective``): the theorems that the audit proved, and the
-day it was recorded, at its seal or after it. A challenge in the legacy
-layout, whose JSON file lists its calibration and whose seal records the
-audit, shows that list until the migration of the seals moves it; that rule
-is transitional: removed in PR C, with the legacy layout. A unit whose seal
-rests on files that changed is stale (``seal.stale``): it keeps
-its level, and the site says why it is stale beside it.
+day it was recorded, at its seal or after it. A unit whose seal rests on
+files that changed is stale (``seal.stale``): it keeps its level, and the
+site says why it is stale beside it.
 """
 
 from collections.abc import Callable
@@ -162,9 +159,9 @@ class Challenge:
         definitions: The full names of what a solution proves.
         history: Its baselines, then its verified solutions, oldest first.
         calibration: The theorems of its calibration that the audit proved,
-            in the order of its targets, as its effective record says, or
-            for the legacy layout its seal (module docstring); empty if it
-            is not calibrated (``seal.uncalibrated``).
+            in the order of its targets, as its effective record says
+            (module docstring); empty if it is not calibrated
+            (``seal.uncalibrated``).
         uncalibrated: Why it is not calibrated, or '' if it is.
         calibrated_on: The day its calibration was recorded,
             ``YYYY-MM-DD``; '' if it is not calibrated or the day is not
@@ -487,10 +484,6 @@ def _calibration(root: pathlib.Path,
         lock = freeze.read_lock(root)
     except ValueError:
         return (), ''
-    if challenges.legacy_calibration(root, parsed.domain, parsed.question):
-        # The legacy layout, transitional: removed in PR C.
-        entry = lock.units.get(unit) or {}
-        return tuple(targets), str(entry.get('sealed_at', ''))[:10]
     counted = attestations.effective(root, lock, unit, attestations.CALIBRATION,
                                      attestations.published_reader(root, unit))
     if counted is None:

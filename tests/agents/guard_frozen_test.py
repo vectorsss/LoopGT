@@ -28,8 +28,7 @@ _SPEC.loader.exec_module(guard_frozen)
 _SESSION = ('LOOPGT_MAINTAINER', 'LOOPGT_ROLE', 'LOOPGT_RUN_DIR')
 _DIGEST = hashlib.sha256(b'{}').hexdigest()
 _COMMANDS = ('seal toy --review-run r', 'unseal toy', 'attest toy@q --review r',
-             'revoke toy@q/calibration/20261201T000000Z --reason why',
-             'migrate-seals --check')
+             'revoke toy@q/calibration/20261201T000000Z --reason why')
 
 
 def _environ(root: pathlib.Path) -> dict[str, str]:
@@ -633,18 +632,32 @@ class SealedFilesTest(fake_repo.TestCase):
         self.assertEqual(freeze.attested_files(self.root, lock), {})
         self.assertEqual(freeze.current_records(lock), [])
 
-    def test_parity_with_the_core_on_a_legacy_lock(self):
-        other = self.root / 'legacy'
-        fake_repo.make(other)
-        fake_repo.write_domain(other)
-        fake_repo.legacy_seal(other, 'toy')
-        fake_repo.write_question(other)
-        fake_repo.write_challenge(other, legacy=True)
-        fake_repo.legacy_seal(other, 'toy@worst_ratio')
-        self.assertEqual(freeze.read_lock(other).schema, 1)
-        self.root = other.resolve()
-        self._assert_parity()
-        self.assertTrue(self._blocked(self.materials[1]))
+    def test_parity_with_the_core_on_a_lock_of_schema_1(self):
+        # As seals were before the records of evidence: neither reads it.
+        found = freeze.read_lock(self.root)
+        entry = found.units['toy@worst_ratio']
+        bare = {key: value for key, value in entry.items() if key != 'imports'}
+        for raw in ({
+                'units': {
+                    'toy@worst_ratio': bare
+                }
+        }, {
+                'attestations': {},
+                'schema': 2,
+                'units': {
+                    'toy@worst_ratio': bare
+                }
+        }, {
+                'attestations': {},
+                'schema': 2,
+                'units': {
+                    'toy@worst_ratio': dict(entry, calibration={})
+                }
+        }):
+            with self.subTest(raw=raw):
+                (self.root / freeze.SEAL_NAME).write_text(json.dumps(raw))
+                self.assertIsNone(self._core())
+                self._assert_parity()
 
 
 class CommittedLockTest(git_fixture.GitTestCase):
@@ -654,11 +667,14 @@ class CommittedLockTest(git_fixture.GitTestCase):
         super().setUp()
         self.root = self.root.resolve()
         self.lock = json.dumps({
+            'attestations': {},
+            'schema': 2,
             'units': {
                 'toy': {
                     'files': {
                         'domains/toy/domain.json': _DIGEST
                     },
+                    'imports': {},
                     'review': {
                         'file': 'domains/toy/setup_review_agent.md',
                         'sha256': _DIGEST

@@ -808,17 +808,19 @@ class DeliveryTest(PaperTestCase):
         # main gets a seal of another unit, which conflicts with the seal
         # of the paper's Setup, and a line of the Lean root file.
         self.git('switch', '-q', 'main')
-        lock = self.root / 'sealed.lock'
-        units = (json.loads(lock.read_text())['units']
-                 if lock.is_file() else {})
+        found = freeze.read_lock(self.root)
         (self.root / 'other.txt').write_text('Sealed elsewhere.\n')
-        units['other'] = {
-            'files': {
-                'other.txt': freeze.digest(self.root / 'other.txt')
-            }
-        }
-        lock.write_text(
-            json.dumps({'units': units}, indent=2, sort_keys=True) + '\n')
+        freeze.write_lock(
+            self.root,
+            freeze.Lock(
+                found.schema, {
+                    **found.units, 'other': {
+                        'files': {
+                            'other.txt': freeze.digest(self.root / 'other.txt')
+                        },
+                        'imports': {}
+                    }
+                }, found.attestations))
         root_file = self.root / 'lean' / 'LoopGT.lean'
         root_file.parent.mkdir(exist_ok=True)
         text = root_file.read_text() if root_file.is_file() else 'module\n\n'
@@ -833,7 +835,7 @@ class DeliveryTest(PaperTestCase):
         self.assertTrue(outcome.complete, outcome.stopped)
         main = self.git('rev-parse', 'origin/main')
         self.assertEqual(self.git('merge-base', main, outcome.branch), main)
-        units = json.loads(lock.read_text())['units']
+        units = freeze.read_seals(self.root)
         self.assertIn('other', units)
         self.assertIn('toy', units)
         self.assertIn('LoopGT.Domains.Other', root_file.read_text())

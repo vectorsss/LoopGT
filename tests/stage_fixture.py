@@ -37,11 +37,14 @@ def lock(**units: str) -> str:
             and ``_at_`` for ``@``.
     """
     return json.dumps({
+        'attestations': {},
+        'schema': 2,
         'units': {
             name.replace('__', ':').replace('_at_', '@'): {
                 'files': {
                     'x': hashlib.sha256(word.encode()).hexdigest()
-                }
+                },
+                'imports': {}
             } for name, word in units.items()
         }
     }) + '\n'

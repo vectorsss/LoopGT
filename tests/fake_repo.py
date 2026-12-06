@@ -12,6 +12,7 @@ from unittest import mock
 from loopgt.bot import github_app
 from loopgt.core import attestations
 from loopgt.core import challenges
+from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import lean_audit
 from loopgt.core import seal
@@ -241,12 +242,11 @@ def calibration_record(
 def challenge_record(question: str = 'worst_ratio',
                      kind: str = 'bound',
                      calibrated: bool = True) -> dict:
-    """Returns a well-formed record of a challenge of ``toy``, with its
-    calibration under ``calibration`` unless told otherwise.
+    """Returns a well-formed record of a challenge of ``toy``, with the
+    targets of its calibration under ``calibration`` unless told otherwise.
 
-    ``write_challenge`` writes that calibration to
-    ``<question>/calibration.json``, or, for the legacy layout, keeps it in
-    the JSON file; ``challenges.parse`` reads either form.
+    ``write_challenge`` writes those targets to
+    ``<question>/calibration.json``, and the rest to the JSON file.
     """
     record = {'question': question, 'kind': kind}
     if kind == 'bound':
@@ -283,8 +283,7 @@ def write_targets(root: pathlib.Path,
 def write_challenge(root: pathlib.Path,
                     domain: str = 'toy',
                     question: str = 'worst_ratio',
-                    record: dict | None = None,
-                    legacy: bool = False) -> list[str]:
+                    record: dict | None = None) -> list[str]:
     """Writes a draft challenge: its JSON file and its Lean file, and if the
     record has a calibration, its ``calibration.json``, its statements and
     their proofs.
@@ -294,12 +293,10 @@ def write_challenge(root: pathlib.Path,
         domain: The challenge's domain.
         question: The question's id.
         record: As ``challenge_record`` returns it; by default that.
-        legacy: Keep the calibration in the JSON file, as challenges were
-            written before ``calibration.json`` existed.
 
     Returns:
         The paths of the unit's files, from the root: its JSON and Lean
-        files, and in the legacy layout its calibration's statements.
+        files.
     """
     camel_domain = domain.capitalize()
     camel = ''.join(part.capitalize() for part in question.split('_'))
@@ -307,9 +304,8 @@ def write_challenge(root: pathlib.Path,
     json_file = f'domains/{domain}/challenges/{question}.json'
     lean_file = f'{_LEAN_BASE}/{camel_domain}/Challenges/{camel}.lean'
     calibrated = 'calibration' in record
-    targets = record.get('calibration')
-    if calibrated and not legacy:
-        del record['calibration']
+    targets = record.pop('calibration', None)
+    if calibrated:
         write_targets(root, targets, domain, question)
     (root / json_file).parent.mkdir(parents=True, exist_ok=True)
     (root / json_file).write_text(json.dumps(record, indent=2) + '\n')
@@ -318,11 +314,9 @@ def write_challenge(root: pathlib.Path,
     (root / lean_file).write_text(
         module_text(f'namespace {namespace}\n\n'
                     f'def lower (c : Rat) : Prop := True\n\nend {namespace}\n'))
-    if not isinstance(targets, list):
-        return [json_file, lean_file]
-    statements = write_calibration(root, targets, domain, question)
-    return [json_file, lean_file, statements
-           ] if legacy else [json_file, lean_file]
+    if isinstance(targets, list):
+        write_calibration(root, targets, domain, question)
+    return [json_file, lean_file]
 
 
 def write_calibration(root: pathlib.Path,
@@ -354,20 +348,12 @@ def write_calibration(root: pathlib.Path,
 def calibrate(root: pathlib.Path,
               question: str = 'worst_ratio',
               kind: str = 'conjecture',
-              domain: str = 'toy',
-              legacy: bool = False) -> None:
+              domain: str = 'toy') -> None:
     """Gives a challenge a calibration of every kind it needs, and changes
     nothing else of it, as the Modeler does for a reduction's hypothesis:
-    its ``calibration.json``, or in the legacy layout its JSON file's
-    ``calibration``, its statements and their proofs."""
+    its ``calibration.json``, its statements and their proofs."""
     targets = calibration_record(question, kind, domain)
-    if legacy:
-        path = root / f'domains/{domain}/challenges/{question}.json'
-        record = json.loads(path.read_text())
-        record['calibration'] = targets
-        path.write_text(json.dumps(record, indent=2) + '\n')
-    else:
-        write_targets(root, targets, domain, question)
+    write_targets(root, targets, domain, question)
     write_calibration(root, targets, domain, question)
 
 
@@ -427,7 +413,7 @@ def write_solvable(root: pathlib.Path,
                    upper: bool = True,
                    value_type: str = 'Rat',
                    certified: bool = False,
-                   legacy: bool = False) -> None:
+                   migrated: bool = False) -> None:
     """Writes a sealed Setup, an open question and its sealed, calibrated
     challenge.
 
@@ -439,8 +425,9 @@ def write_solvable(root: pathlib.Path,
         value_type: The type of the sides' values.
         certified: The Setup has the toy checker, and the lower side takes
             its certificates above the threshold 1.
-        legacy: Write the challenge in the legacy layout and seal it as
-            seals were made before the attestations (``legacy_seal``).
+        migrated: Seal the challenge as the one migration of the seals left
+            a challenge sealed before the records of evidence
+            (``migrated_seal``).
     """
     write_domain(root)
     if certified:
@@ -463,9 +450,9 @@ def write_solvable(root: pathlib.Path,
         }
     record['calibration'] = calibration_record(
         kind=kind, sides=[side for side in sides if side in record])
-    write_challenge(root, record=record, legacy=legacy)
-    if legacy:
-        legacy_seal(root, 'toy@worst_ratio')
+    write_challenge(root, record=record)
+    if migrated:
+        migrated_seal(root, 'toy@worst_ratio')
         return
     # Sealed in the past, so that a test that seals it again records its
     # calibration under another key.
@@ -522,22 +509,23 @@ def write_run(root: pathlib.Path,
     return run_id
 
 
-def legacy_seal(root: pathlib.Path,
-                unit_name: str,
-                run_fields: dict | None = None) -> dict:
-    """Seals a unit as seals were made before the attestations.
+def hand_seal(root: pathlib.Path,
+              unit_name: str,
+              run_fields: dict | None = None,
+              imports: dict | None = None) -> dict:
+    """Seals a unit by hand, with none of the checks of ``seal``.
 
-    The entry has no ``imports``; a challenge in the legacy layout keeps
-    ``Calibration.lean`` among its files, and its entry records the audit of
-    its calibration, every target proved from no axiom. The review file
-    approves, and the run that wrote it recorded the unit's files, but not
-    the fields that runs record now (``write_run``). A lock without
-    attestations stays in the format of schema 1.
+    The review file approves, and the run that wrote it recorded the unit's
+    files, but not the fields that runs record now (``write_run``), as runs
+    did before the records of evidence. The entry records what the unit
+    imports, or nothing if that cannot be read, unless ``imports`` says
+    otherwise, and no record of evidence.
 
     Args:
         root: Repository root.
         unit_name: The unit.
         run_fields: More fields of the review run's record.
+        imports: The entry's imports.
 
     Returns:
         The entry.
@@ -547,11 +535,17 @@ def legacy_seal(root: pathlib.Path,
     review_path.parent.mkdir(parents=True, exist_ok=True)
     review_path.write_text('Looks right.\n\nVERDICT: APPROVE\n')
     run_id = write_run(root, unit_name, **(run_fields or {}))
+    if imports is None:
+        try:
+            imports = seal.imports(root, unit)
+        except (seal.SealError, domains.DomainError):
+            imports = {}
     entry = {
         'kind': unit.kind,
         'domain': unit.domain,
         'sealed_at': SEALED_AT,
         'files': seal.hashes(root, unit),
+        'imports': imports,
         'review': {
             'run_id': run_id,
             'backend': 'fake',
@@ -561,20 +555,77 @@ def legacy_seal(root: pathlib.Path,
             'sha256': freeze.digest(review_path),
         },
     }
-    if unit.kind == seal.CHALLENGE and challenges.legacy_calibration(
-            root, unit.domain, unit.question):
-        entry['calibration'] = {
-            target.theorem: [] for target in challenges.load(
-                root, unit.domain, unit.question).calibration
-        }
     found = freeze.read_lock(root)
-    units = {**found.units, unit_name: entry}
-    if found.schema == 1:
-        (root / freeze.SEAL_NAME).write_text(
-            json.dumps({'units': units}, indent=2, sort_keys=True) + '\n')
-    else:
-        freeze.write_lock(root, freeze.Lock(2, units, found.attestations))
+    freeze.write_lock(
+        root,
+        freeze.Lock(freeze.SCHEMA, {
+            **found.units, unit_name: entry
+        }, found.attestations))
     return entry
+
+
+def migrated_seal(root: pathlib.Path, unit_name: str) -> tuple[str, dict]:
+    """Seals a calibrated challenge as the one migration of the seals left
+    one sealed before the records of evidence.
+
+    Its review run saw its JSON file with the targets of its calibration
+    inside, under ``calibration``, its Lean file and ``Calibration.lean``,
+    and recorded those files alone (``write_run``). Its seal holds its
+    content as it is now, with its imports, and a record of origin
+    ``migrate`` holds the audit of its calibration, every target proved
+    from no axiom, recorded at the seal's time.
+
+    Returns:
+        The record's key and the record.
+    """
+    unit = seal.parse_unit(unit_name)
+    json_file = root / challenges.json_file(unit.domain, unit.question)
+    statements = challenges.calibration_file(domains.load(root, unit.domain),
+                                             unit.question)
+    proofs = challenges.calibration_proof_dir(domains.load(root, unit.domain),
+                                              unit.question)
+    now = json_file.read_text()
+    targets = json.loads(
+        (root /
+         challenges.calibration_json(unit.domain, unit.question)).read_text())
+    json_file.write_text(
+        json.dumps({
+            **json.loads(now), 'calibration': targets['targets']
+        },
+                   indent=2) + '\n')
+    seen = {
+        **seal.hashes(root, unit), statements: freeze.digest(root / statements)
+    }
+    json_file.write_text(now)
+    entry = hand_seal(root, unit_name, run_fields={'reviewed_files': seen})
+    record = {
+        'kind': attestations.CALIBRATION,
+        'unit': unit_name,
+        'origin': attestations.MIGRATE,
+        'recorded_at': attestations.canonical_time(SEALED_AT),
+        'content': entry['files'],
+        'imports': seal.material_imports(root, unit),
+        'files': seal.material_hashes(root, unit),
+        'review': entry['review'],
+        'audit': {
+            'proofs': {
+                name: freeze.digest(root / name)
+                for name in freeze.expand_entries(root, [proofs])
+            },
+            'proved': {
+                target['theorem']: [] for target in targets['targets']
+            }
+        },
+        'migrated_from': seen,
+    }
+    key = attestations.key_of(record)
+    found = freeze.read_lock(root)
+    freeze.write_lock(
+        root,
+        freeze.Lock(found.schema, found.units, {
+            **found.attestations, key: record
+        }))
+    return key, record
 
 
 def source(**fields) -> dict:

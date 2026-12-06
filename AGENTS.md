@@ -44,8 +44,8 @@ See `docs/agents.md` for backends, models and endpoints.
     evidence in force, such as the attested calibration of a challenge
     (`docs/verification.md`).
     Do not edit them, do not change their permissions, and never run
-    `freeze lock`, `seal`, `unseal`, `attest`, `revoke` or `migrate-seals`:
-    they are the owner's, and the pipelines seal by themselves.
+    `freeze lock`, `seal`, `unseal`, `attest` or `revoke`: they are the
+    owner's, and the pipelines seal by themselves.
     If one of these files looks wrong, write the issue to
     `notes/frozen_issues.md` and stop. Every run and every audit checks
     them, and a change voids the run.
@@ -157,8 +157,8 @@ operator runs them, never an agent from inside its run (`docs/agents.md`).
 `auto-solve` seals nothing, so a contributor runs it too, on a fork.
 The commands that change `sealed.lock` by hand are the owner's alone:
 `seal`, `unseal`, `attest <d>@<q> --review <run>`, which records the
-calibration of a sealed challenge, `revoke <key> --reason <text>`, which
-withdraws a record, and, once, `migrate-seals` (`docs/review_modes.md`).
+calibration of a sealed challenge, and `revoke <key> --reason <text>`,
+which withdraws a record (`docs/review_modes.md`).
 
 Lean: run every `lake` command at the repository root, for example
 `lake build`. `lakefile.toml` and `lean-toolchain` live there and the

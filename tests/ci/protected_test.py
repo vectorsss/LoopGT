@@ -50,12 +50,15 @@ class PureFunctionsTest(unittest.TestCase):
 
     def test_sealed_paths_reads_units_and_their_reviews(self):
         text = json.dumps({
+            'attestations': {},
+            'schema': 2,
             'units': {
                 'toy': {
                     'files': {
                         'x.lean': lock_fixture.digest('x'),
                         'y.json': lock_fixture.digest('y')
                     },
+                    'imports': {},
                     'review': {
                         'file': 'r.md',
                         'sha256': lock_fixture.digest('r')
@@ -70,17 +73,32 @@ class PureFunctionsTest(unittest.TestCase):
     def test_a_lock_that_does_not_read_protects_nothing_less(self):
         # The core's strict parse: it fails, never an empty set.
         review = {'file': 'r.md'}
-        for text in ('not json', '{"units": 3}', '[]',
-                     '{"units": {"toy": {"files": {"x": "aa"}}}}',
-                     '{"units": {}, "more": {}}',
-                     '{"attestations": {}, "units": {}}',
-                     json.dumps(
-                         {'units': {
-                             'toy': {
-                                 'files': {},
-                                 'review': review
-                             }
-                         }})):
+        sections = {'attestations': {}, 'schema': 2}
+        units = (3, {
+            'toy': {
+                'files': {
+                    'x': 'aa'
+                },
+                'imports': {}
+            }
+        }, {
+            'toy': {
+                'files': {},
+                'imports': {},
+                'review': review
+            }
+        })
+        texts = [
+            'not json', '[]', '{"attestations": {}, "units": {}}',
+            '{"units": {}}',
+            json.dumps({
+                **sections, 'units': {},
+                'more': {}
+            })
+        ] + [json.dumps({
+            **sections, 'units': found
+        }) for found in units]
+        for text in texts:
             with self.subTest(text=text):
                 with self.assertRaises(lock_rules.LockError):
                     protected.sealed_paths(text)
@@ -202,11 +220,14 @@ class ChangedProtectedTest(git_fixture.GitTestCase):
                 'Y = 1\n',
             'sealed.lock':
                 json.dumps({
+                    'attestations': {},
+                    'schema': 2,
                     'units': {
                         'toy': {
                             'files': {
                                 'spec.lean': lock_fixture.digest('def a := 1\n')
-                            }
+                            },
+                            'imports': {}
                         }
                     }
                 }),

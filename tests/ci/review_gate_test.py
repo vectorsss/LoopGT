@@ -399,8 +399,7 @@ _CHALLENGE_TARGETS = 'domains/toy/challenges/worst_ratio/calibration.json'
 def _challenge(question: str = 'worst_ratio',
                record: dict | None = None,
                namespace: str | None = None,
-               calibration: str | None = None,
-               legacy: bool = False) -> dict[str, str]:
+               calibration: str | None = None) -> dict[str, str]:
     """The files of a drafted challenge, both files of its calibration
     included if its record has one.
 
@@ -410,15 +409,11 @@ def _challenge(question: str = 'worst_ratio',
             calibration under ``calibration``.
         namespace: The namespace that its Lean file opens.
         calibration: The namespace that the calibration's file opens.
-        legacy: Keep the calibration in the JSON file, as challenges did
-            before ``<question>/calibration.json``.
     """
     camel = ''.join(part.capitalize() for part in question.split('_'))
     namespace = namespace or f'LoopGT.Toy.Challenges.{camel}'
     record = dict(record or fake_repo.challenge_record(question))
-    targets = record.get('calibration')
-    if targets is not None and not legacy:
-        del record['calibration']
+    targets = record.pop('calibration', None)
     files = {
         f'domains/toy/challenges/{question}.json': json.dumps(record) + '\n',
         f'lean/LoopGT/Domains/Toy/Challenges/{camel}.lean':
@@ -430,7 +425,7 @@ def _challenge(question: str = 'worst_ratio',
         path = f'lean/LoopGT/Domains/Toy/Challenges/{camel}/Calibration.lean'
         files[path] = (f'namespace {calibration}\n\ndef Stmt_a : Prop := '
                        f'True\n\nend {calibration}\n')
-    if targets is not None and not legacy:
+    if targets is not None:
         files[f'domains/toy/challenges/{question}/calibration.json'] = (
             json.dumps({
                 'challenge': f'toy@{question}',
@@ -591,19 +586,22 @@ class CalibrationDraftTest(_DraftTestCase):
     def test_a_calibration_in_its_json_file_fails(self):
         # As challenges were written before calibration.json, alone or with
         # it.
-        for files in (_challenge(legacy=True), {
-                **_challenge(legacy=True), _CHALLENGE_TARGETS:
-                _challenge()[_CHALLENGE_TARGETS]
+        files = _challenge()
+        listed = json.dumps({
+            **json.loads(files[_CHALLENGE_JSON]), 'calibration':
+                json.loads(files[_CHALLENGE_TARGETS])['targets']
+        }) + '\n'
+        for files in ({
+                **files, _CHALLENGE_JSON: listed
+        }, {
+                _CHALLENGE_JSON: listed,
+                _CHALLENGE_LEAN: files[_CHALLENGE_LEAN]
         }):
             with self.subTest(files=sorted(files)):
                 self.commit(files)
-                report = self._check(strict=True)
                 self._assert_problem(
-                    report, f'{_CHALLENGE_JSON}: a new challenge lists its '
-                    f'calibration in {_CHALLENGE_TARGETS}, not under '
-                    '"calibration" in its JSON file')
-                if _CHALLENGE_TARGETS in files:
-                    self._assert_problem(report, 'keep it there alone')
+                    self._check(strict=True),
+                    f"{_CHALLENGE_JSON}: unknown keys ['calibration']")
                 self.git('reset', '-q', '--hard', self.base)
 
     def test_its_folder_holds_its_calibration_json_alone(self):

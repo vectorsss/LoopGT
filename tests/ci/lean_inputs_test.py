@@ -11,11 +11,14 @@ from tests.ci import lock_fixture
 
 # One sealed unit, whose file lies outside what the job reads anyway.
 _SEALS = json.dumps({
+    'attestations': {},
+    'schema': 2,
     'units': {
         'toy': {
             'files': {
                 'sealed.txt': lock_fixture.digest('sealed\n')
-            }
+            },
+            'imports': {}
         }
     }
 })
@@ -104,7 +107,7 @@ class DifferingTest(git_fixture.GitTestCase):
             self._differing({
                 'FROZEN': 'tool.py\n',
                 'frozen.lock': '{}',
-                'sealed.lock': '{"units": {}}',
+                'sealed.lock': '{"attestations": {}, "schema": 2, "units": {}}',
             }), ['FROZEN', 'frozen.lock', 'sealed.lock'])
 
 

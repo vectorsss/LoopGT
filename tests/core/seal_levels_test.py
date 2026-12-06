@@ -238,23 +238,25 @@ class ResultLevelTest(fake_repo.TestCase):
         self._write('Claims/EarlierBound.lean',
                     _statement(f'{_MODULE}.Setup', f'{_MODULE}.Lemmas.Helper'))
         self._write('Lemmas/Helper.lean', _statement(f'{_MODULE}.Setup'))
-        # A seal refuses them; seals made before it recorded imports did not.
+        # A seal refuses them; one made by hand rests on them, and is stale.
         with self.assertRaisesRegex(
                 run_record.RunRefusedError,
                 'Lemmas/Helper.lean, which belongs to no '
                 'unit'):
             fake_repo.review(self.root, 'toy:earlier_bound')
-        fake_repo.legacy_seal(self.root, 'toy:earlier_bound')
-        fake_repo.legacy_seal(self.root, 'toy:better_bound')
+        fake_repo.hand_seal(self.root, 'toy:earlier_bound')
+        fake_repo.hand_seal(self.root, 'toy:better_bound')
         found = seal.statement_levels(self.root, 'toy', 'better_bound')
         self.assertEqual(found[f'{_MODULE}.Lemmas.Helper'], seal.DRAFT)
-        self.assertEqual(found['toy:better_bound'], seal.AGENT)
+        self.assertEqual(seal.level(self.root, 'toy:better_bound'), seal.AGENT)
+        self.assertIn('Lemmas/Helper.lean, which belongs to no unit',
+                      ' '.join(seal.stale(self.root, 'toy:better_bound')))
         self.assertEqual(self._level(), seal.DRAFT)
 
     def test_a_missing_module_of_the_library_is_a_draft(self):
         self._write('Claims/BetterBound.lean',
                     _statement(f'{_MODULE}.Claims.Gone'))
-        fake_repo.legacy_seal(self.root, 'toy:better_bound')
+        fake_repo.hand_seal(self.root, 'toy:better_bound')
         self.assertEqual(
             seal.statement_levels(self.root, 'toy',
                                   'better_bound')[f'{_MODULE}.Claims.Gone'],
@@ -268,7 +270,7 @@ class ResultLevelTest(fake_repo.TestCase):
         with self.assertRaisesRegex(run_record.RunRefusedError,
                                     'outside its header'):
             fake_repo.review(self.root, 'toy:better_bound')
-        fake_repo.legacy_seal(self.root, 'toy:better_bound')
+        fake_repo.hand_seal(self.root, 'toy:better_bound')
         self.assertEqual(seal.level(self.root, 'toy:better_bound'), seal.AGENT)
         self.assertEqual(
             seal.statement_levels(self.root, 'toy',
@@ -310,15 +312,16 @@ class ResultLevelTest(fake_repo.TestCase):
     def test_levels_the_ledger_and_the_index_agree(self):
         self._write('Claims/BetterBound.lean',
                     _statement(f'{_MODULE}.Claims.EarlierBound'))
-        # A seal made before seals recorded imports, which is never stale.
-        fake_repo.legacy_seal(self.root, 'toy:better_bound')
+        # A seal by hand of a claim that imports a draft, which is stale.
+        fake_repo.hand_seal(self.root, 'toy:better_bound')
         printed = io.StringIO()
         with mock.patch.dict(os.environ, {'LOOPGT_ROOT': str(self.root)}):
             with contextlib.redirect_stdout(printed):
                 self.assertEqual(cli.main(['levels']), 0)
         self.assertIn(
-            'toy:better_bound\tdraft\t(the claim itself: agent; draft: '
-            'toy:earlier_bound)', printed.getvalue())
+            'toy:better_bound\tdraft\t(stale: toy:better_bound: '
+            'toy:earlier_bound, which it imports, is not sealed or frozen)',
+            printed.getvalue())
         self.assertIn('toy:earlier_bound\tdraft\n', printed.getvalue())
         result = self.root / 'results' / 'better_bound'
         result.mkdir(parents=True, exist_ok=True)
@@ -327,8 +330,11 @@ class ResultLevelTest(fake_repo.TestCase):
                 json.loads(fake_repo.result_record('APPROVE')) |
                 {'status': 'verified'}))
         records, _ = ledger.load_all(self.root)
-        self.assertIn('| draft |', ledger.render_table(self.root, records))
-        self.assertIn('or an import is missing or still a draft',
+        self.assertIn(
+            '| stale: toy:better\\_bound: toy:earlier\\_bound, which it '
+            'imports, is not sealed or frozen |',
+            ledger.render_table(self.root, records))
+        self.assertIn('rests on a specification that is stale',
                       ' '.join(ledger.validate(self.root, records[0])))
 
 
@@ -437,15 +443,14 @@ class StaleTest(fake_repo.TestCase):
                                     'evidence, not content'):
             fake_repo.review(self.root, 'toy:third_claim')
 
-    def test_a_seal_without_imports_blocks_an_unseal_of_what_it_imports(self):
+    def test_a_seal_without_imports_does_not_read(self):
         lock = freeze.read_lock(self.root)
         del lock.units['toy:first_claim']['imports']
         freeze.write_lock(self.root, lock)
-        self.assertEqual(seal.stale(self.root, 'toy:first_claim'), [])
-        with self.assertRaisesRegex(seal.SealError,
-                                    'toy:first_claim rest on its files'):
+        self.assertIn('the "imports" of toy:first_claim are not',
+                      ' '.join(seal.stale(self.root, 'toy:first_claim')))
+        with self.assertRaisesRegex(seal.SealError, 'unreadable'):
             seal.unseal(self.root, self._CHALLENGE)
-        self.assertEqual(seal.level(self.root, self._CHALLENGE), seal.AGENT)
 
 
 class UnreadableImportTest(fake_repo.TestCase):
@@ -492,7 +497,7 @@ class UnreadableImportTest(fake_repo.TestCase):
                                             'not a plain module name'):
                     fake_repo.review(self.root, self._CLAIM)
                 # A seal that did not read it does not make it count.
-                fake_repo.legacy_seal(self.root, self._CLAIM)
+                fake_repo.hand_seal(self.root, self._CLAIM)
                 self.assertEqual(
                     seal.statement_levels(self.root, 'toy',
                                           'better_bound')[self._CLAIM],

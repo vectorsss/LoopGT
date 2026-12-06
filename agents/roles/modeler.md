@@ -128,8 +128,7 @@ Rules:
 *   No PDF enters the repository: link to the text in `sources.json`.
 *   Never write proofs. Never edit `lean/LoopGT/Core.lean` or any
     frozen or sealed file. Never run `freeze lock`, `seal`, `unseal`,
-    `attest`, `revoke` or `migrate-seals`: they are the owner's
-    (`AGENTS.md`, rule 1).
+    `attest` or `revoke`: they are the owner's (`AGENTS.md`, rule 1).
 *   Every Lean file you write passes the Lean lint under its strict
     rules, which the gate applies to every stage that a pipeline
     commits (`docs/ci.md`, "Lean lint"): only the imports, options and

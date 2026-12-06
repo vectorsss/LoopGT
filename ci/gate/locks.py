@@ -68,15 +68,14 @@ def lock_at(root: pathlib.Path, revision: str) -> freeze.Lock:
         revision: The revision.
 
     Returns:
-        The lock; schema 1 with nothing in it if the revision has none
-        (transitional: removed in PR C, with schema 1).
+        The lock; nothing in it if the revision has none.
 
     Raises:
         LockError: If it is not a regular file or does not read (``parse``).
     """
     mode = git.mode(root, revision, freeze.SEAL_NAME)
     if mode is None:
-        return freeze.Lock(1, {}, {})
+        return freeze.Lock(freeze.SCHEMA, {}, {})
     where = f'at {revision[:_SHORT_HASH]}'
     if mode not in git.REGULAR:
         raise LockError(f'{freeze.SEAL_NAME} is not a regular file {where} '

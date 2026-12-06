@@ -277,8 +277,7 @@ python -m loopgt seal <domain> --review-run <run id>
     known result is reproduced), and the checkers accept their valid
     fixtures and reject their forged ones; for a claim or a challenge, the
     domain's Setup is sealed or frozen, and a challenge's JSON file has its
-    form, in the current layout (`docs/domain_packs.md`, "Calibration of a
-    challenge");
+    form (`docs/domain_packs.md`, "Challenges");
 3.  a completed run of the reviewing role recorded, when it started, the
     digests of the unit's files and of every file they import, and, when
     it ended, the digest of its review file, and all of them still hold,
@@ -325,10 +324,9 @@ challenge"). It contains no LLM, and only the owner runs it, by hand,
 `python -m loopgt attest <domain>@<question> --review <run id>`; no
 pipeline does (below, "Challenge"). It refuses unless:
 
-1.  the challenge is sealed, at level `agent`, not stale, in the current
-    layout with a seal that records its imports (below, "Migrating the
-    seals"), and has no calibration record in force. A frozen challenge is
-    calibrated before it is frozen;
+1.  the challenge is sealed, at level `agent`, not stale, and has no
+    calibration record in force. A frozen challenge is calibrated before it
+    is frozen;
 2.  a completed Setup Reviewer run of its own, which no other run started,
     with the review kind `calibration`, recorded the digests of the
     challenge's files, of its material and of what both import, and of its
@@ -736,70 +734,11 @@ continued like any interrupted round, without `--revise`.
 Not the agent that is being judged. An agent started with `run` that seals,
 unseals, attests or revokes anything changes `sealed.lock`, and the
 launcher voids that run; the Claude Code hook blocks the commands up front.
-By hand, all five commands on seals, `seal`, `unseal`, `attest`, `revoke`
-and `migrate-seals`, are the owner's alone (`AGENTS.md`). `seal` also
+By hand, all four commands on seals, `seal`, `unseal`, `attest` and
+`revoke`, are the owner's alone (`AGENTS.md`). `seal` also
 runs between runs, from the process of `auto-setup`, `auto-challenge`,
 `seal-claim` or `seal-solutions`. Whoever runs them is not reviewing
 anything; the conditions above do the deciding.
-
-### Migrating the seals
-
-Seals made before the records of evidence existed record no imports, and a
-challenge of that time lists its calibration in its JSON file and the audit
-of it in its seal. `python -m loopgt migrate-seals`, which the owner runs
-once, moves them to the current form, schema 2 of `sealed.lock`:
-
-*   every such challenge, sealed or a draft, gets its
-    `<question>/calibration.json` with its targets as they were, and its JSON
-    file is written again without them; the seal of a sealed one keeps its
-    content but `Calibration.lean`, and a record of origin `migrate` takes
-    over the audit, with the review that the seal named;
-*   every seal gets its `imports`, and every seal of a solution its
-    `relies_on`; `sealed_at`, `review` and `derived` never change, so the
-    site keeps every seal's day and commit;
-*   it compares, for every seal, the files it imports with the commit that
-    its review run started from, if the trusted revision reaches that
-    commit, and refuses if one differs, unless the unit is named with
-    `--accept <unit>`. What cannot be compared is listed. The trusted
-    revision is `origin/main`, or the one that `--ref` names; the command
-    stops if it names no commit here, so fetch it first.
-
-It refuses, and changes nothing, unless `freeze check` passes and the
-record of the review run of every seal is published, as the gate reads
-it. `--check` computes and reports, and changes nothing; run it first, and
-put its report in the description of the pull request. Run again, the command
-changes nothing. Then `python -m loopgt status --write`, and commit
-`sealed.lock`, the challenges' files and the index together. CI accepts the
-change of a seal that records no imports only if it is exactly the
-migration of its base (`docs/ci.md`, "Result review"). The command, and the
-legacy layout, go once every seal is migrated.
-
-Before the migration, on every machine:
-
-1.  Check out `main` with the code that reads records of evidence, and
-    install the Claude Code hook again from it,
-    `bash agents/claude-code/install.sh`, then restart what runs long. The
-    hook is a copy that the script takes from the checkout it runs in, so
-    run on an older branch it installs the older hook, which does not
-    guard the records of evidence.
-2.  Run `redeliver` and `auto-paper` only from such a checkout: an older
-    one merges `sealed.lock` by its units alone, and drops the records and
-    the schema in its first rebase.
-
-The hook blocks `migrate-seals`, `--check` included, in every session, so
-the owner runs both, not Claude.
-
-A branch that holds a seal made before the records of evidence, such as an
-unmerged paper's branch whose Setup was sealed then, is not resumed on its
-branch. The gate checks each stage on its own tree (`docs/ci.md`, "Stages
-of a paper"), and judges that old seal as a new one, which needs its
-imports and a review run that recorded what it reviewed; a later stage
-that unseals and seals it again does not change that stage. So close its
-pull request, keep its domain pack, delete the local `paper/<domain>-*`
-branch, since `auto-paper` opens no new paper of a domain while one exists,
-and after the migration start the paper again from `main`: the pack goes
-in without its seal, in a `manual` stage, or the Modeler models it again,
-and the `setup` stage reviews and seals it.
 
 ## From `agent` to `human`
 

@@ -8,7 +8,6 @@ import unittest
 from loopgt.core import attestations
 from loopgt.core import challenges
 from loopgt.core import freeze
-from loopgt.core import migration
 from loopgt.core import seal
 from tests import fake_repo
 
@@ -511,10 +510,7 @@ class MigrateRecordTest(fake_repo.TestCase):
 
     def setUp(self):
         super().setUp()
-        fake_repo.init_git(self.root)
-        fake_repo.write_solvable(self.root, legacy=True)
-        report = migration.migrate(self.root, ref='HEAD')
-        self.assertEqual(report.problems, [])
+        fake_repo.write_solvable(self.root, migrated=True)
         self.lock = freeze.read_lock(self.root)
         [(self.key, self.record)] = self.lock.attestations.items()
 
@@ -575,10 +571,10 @@ class MigrateRecordTest(fake_repo.TestCase):
         root.mkdir()
         fake_repo.make(root)
         fake_repo.write_domain(root)
-        fake_repo.legacy_seal(root, 'toy')
+        fake_repo.hand_seal(root, 'toy')
         fake_repo.write_challenge(
             root, record=fake_repo.challenge_record(calibrated=False))
-        entry = fake_repo.legacy_seal(root, _UNIT)
+        entry = fake_repo.hand_seal(root, _UNIT)
         fake_repo.calibrate(root, kind='bound')
         unit = seal.parse_unit(_UNIT)
         run = attestations.local_reader(root)(entry['review']['run_id'])

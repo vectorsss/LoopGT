@@ -389,18 +389,26 @@ class CalibrationAuditTest(_ToyDomainTestCase):
                     (name, lean_audit.BUILD_FAILED),
                     [(result.theorem, result.status) for result in results])
 
-    def test_a_legacy_json_file_is_audited_until_it_is_migrated(self):
-        fake_repo.write_challenge(self.root, legacy=True)
-        (self.root / 'domains/toy/challenges/worst_ratio/'
-         'calibration.json').unlink()
+    def test_a_json_file_that_lists_a_calibration_fails(self):
+        # As challenges listed it before the migration of the seals: no
+        # audit reads that list any more.
+        name = 'domains/toy/challenges/worst_ratio.json'
+        listed = self.root / 'domains/toy/challenges/worst_ratio/'
+        targets = json.loads((listed / 'calibration.json').read_text())
+        (listed / 'calibration.json').unlink()
+        (self.root / name).write_text(
+            json.dumps({
+                **json.loads((self.root / name).read_text()), 'calibration':
+                    targets['targets']
+            }))
         fake = FakeLean(fake_repo.checked_output('propext'))
         results = lean_audit.audit(self.root,
                                    self.domain,
                                    runner=fake,
                                    unit=self._UNIT)
         self.assertEqual(
-            [result.theorem for result in results],
-            [f'{self._SPACE}.lowerMonotone', f'{self._SPACE}.notTheMisreading'])
+            [(result.theorem, result.status) for result in results],
+            [(name, lean_audit.BUILD_FAILED)])
 
     def test_a_claim_in_another_module_is_a_mismatch_too(self):
         fake_repo.write_claim(self.root)

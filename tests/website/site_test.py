@@ -569,16 +569,21 @@ class SealsTest(_SiteTestCase):
     def test_a_migration_of_the_seals_keeps_their_dates(self):
         before = self.corpus().result('better_bound')
         lock = json.loads((self.root / 'sealed.lock').read_text())
-        for entry in lock['units'].values():
-            entry['imports'] = {}
+        # The history holds the lock of schema 1 that the one migration of
+        # the seals rewrote: it adds imports, and changes no seal's time.
         self.commit({
             'sealed.lock':
                 json.dumps({
-                    'attestations': {},
-                    'schema': 2,
-                    'units': lock['units']
+                    'units': {
+                        name: {
+                            key: value
+                            for key, value in entry.items()
+                            if key != 'imports'
+                        } for name, entry in lock['units'].items()
+                    }
                 })
         })
+        self.commit({'sealed.lock': json.dumps(lock)})
         after = self.corpus().result('better_bound')
         self.assertEqual(after.sealed, before.sealed)
         self.assertEqual(after.events, before.events)

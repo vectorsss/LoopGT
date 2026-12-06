@@ -299,7 +299,8 @@ class RefusedRevisionTest(_RevisionTestCase):
         lock['units'][f'toy:{_CLAIM}'] = {
             'files': {
                 name: freeze.digest(self.root / name) for name in names
-            }
+            },
+            'imports': {}
         }
         (self.root / 'sealed.lock').write_text(json.dumps(lock))
         self.assert_refused('is at review level "agent"')

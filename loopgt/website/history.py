@@ -139,11 +139,11 @@ def seals(repository: gitlog.Repository, head: gitlog.Commit,
     """Returns the seals of the sealed units.
 
     A seal is known by its ``sealed_at``, which nothing but a new seal
-    changes: not the records of evidence beside it, and not the migration
-    of the seals to schema 2, which adds ``imports`` to every entry and
-    rewrites the JSON files of challenges in the legacy layout. So the day
-    and the commit of a seal stay those of the seal itself, and a result's
-    files are not changed after it.
+    changes: not the records of evidence beside it, and not the one
+    migration of the seals to schema 2, which added ``imports`` to every
+    entry and moved the calibrations out of the JSON files of challenges.
+    So the day and the commit of a seal stay those of the seal itself, and
+    a result's files are not changed after it.
 
     Args:
         repository: The repository.

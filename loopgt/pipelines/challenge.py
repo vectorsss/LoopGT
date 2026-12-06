@@ -269,14 +269,6 @@ def _precheck(root: pathlib.Path, unit: seal.Unit) -> str:
     ]
     if missing:
         return f'Files of the challenge are missing: {", ".join(missing)}'
-    if challenges.legacy_calibration(root, unit.domain, unit.question):
-        # The legacy layout, transitional: removed in PR C.
-        return ('The challenge\'s JSON file lists its calibration under '
-                f'"{challenges.CALIBRATION}": move the targets, as they are, '
-                'to '
-                f'{challenges.calibration_json(unit.domain, unit.question)}, '
-                'and remove the key from the JSON file (docs/domain_packs.md, '
-                '"Calibration of a challenge")')
     try:
         found = challenges.load(root, unit.domain, unit.question)
     except challenges.ChallengeError as error:
@@ -457,12 +449,11 @@ def _start(challenge: _Challenge) -> _State:
 def _hypothesis_parts(root: pathlib.Path,
                       unit: seal.Unit) -> tuple[bytes | None, dict | None]:
     """What the calibration of a hypothesis must leave as it was: its Lean
-    file, and its JSON file but a calibration listed there."""
+    file and its JSON file."""
     lean_file = root / challenges.lean_file(domains.load(root, unit.domain),
                                             unit.question)
     record = pipeline.read_json(
         root / challenges.json_file(unit.domain, unit.question))
-    record.pop(challenges.CALIBRATION, None)  # transitional: removed in PR C
     return (lean_file.read_bytes() if lean_file.is_file() else None), record
 
 

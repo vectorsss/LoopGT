@@ -388,18 +388,16 @@ class AuditGateTest(_SolutionTestCase):
             audit_gate.solutions_touched(self.root, self.base, head), {})
 
 
-class LegacyAuditGateTest(_SolutionTestCase):
-    """The targets of a challenge that lists them in its JSON file, as
-    challenges did before calibration.json, until the migration."""
+class MigratedAuditGateTest(_SolutionTestCase):
+    """The targets of a challenge that a record of origin ``migrate``
+    calibrates, as the one migration of the seals left it."""
 
     def _setup(self) -> None:
-        fake_repo.write_solvable(self.root, legacy=True)
+        fake_repo.write_solvable(self.root, migrated=True)
 
     def test_its_calibration_must_be_proved_all_the_same(self):
         scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
         head = self._commit()
-        self.assertTrue(
-            challenges.legacy_calibration(self.root, 'toy', 'worst_ratio'))
         theorems = [
             target.theorem for target in challenges.load(
                 self.root, 'toy', 'worst_ratio').calibration

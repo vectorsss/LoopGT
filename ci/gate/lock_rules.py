@@ -51,10 +51,10 @@ every record in force and the lock files themselves. Whether a record is in
 force depends on the digests of files, so the gate reads it in a work tree
 of the revision (``snapshot``).
 
-That every appended record is valid (``attestations.problems``), that a
-new or changed seal holds, and the migration of the seals are the review
-gate's (``review_gate``); that the audit proves what a record says it
-proved is the audit gate's (``ci.lean.audit_gate``).
+That every appended record is valid (``attestations.problems``) and of no
+origin but ``seal`` and ``attest``, and that a new or changed seal holds,
+are the review gate's (``review_gate``); that the audit proves what a
+record says it proved is the audit gate's (``ci.lean.audit_gate``).
 """
 
 from collections.abc import Sequence

@@ -5,14 +5,12 @@ module checks what the segment does to ``sealed.lock`` (``loopgt.core.freeze``)
 against its base, in a tree of the segment's last commit:
 
 *   A seal that the segment adds or changes holds (rule 4 of
-    ``review_gate``), and is in the current layout: it records no audit of a
-    calibration, and the JSON file of a challenge it seals lists no
-    calibration (transitional: removed in PR C). The gate reads the record
-    of a review run from the copy that the tree publishes,
-    ``<unit>/runs/<run id>/run.json`` (``run_files``, ``published_reader``),
-    never from a machine's ``runs/``, which is not committed. A new or
-    changed seal of a solution relies on exactly the effective calibrations
-    of its challenge and of the conjecture it assumes.
+    ``review_gate``). The gate reads the record of a review run from the
+    copy that the tree publishes, ``<unit>/runs/<run id>/run.json``
+    (``run_files``, ``published_reader``), never from a machine's ``runs/``,
+    which is not committed. A new or changed seal of a solution relies on
+    exactly the effective calibrations of its challenge and of the
+    conjecture it assumes.
 *   The seal of a result that the segment touches still records its review,
     and a seal of a solution that it keeps, while its result has a checked
     status, still rests on evidence that counts: each record it relies on is
@@ -24,37 +22,30 @@ against its base, in a tree of the segment's last commit:
     origin ``seal`` or ``attest`` is about the content that its unit is
     sealed with, at the seal's time or after it, and pins what its material
     imports now: ``freeze.check`` compares it.
-*   A seal that changes and records no ``imports`` at the base is migrated
-    exactly (rule 5 of ``review_gate``, ``loopgt.core.migration``).
-    Transitional: removed in PR C.
+*   No record that the segment appends is of origin ``migrate`` (rule 5 of
+    ``review_gate``).
 
 What a segment may append, and what a pipeline's stage may protect, are
 ``lock_rules``'s, which the check of protected files applies.
 """
 
-from collections.abc import Callable, Sequence
 import dataclasses
 import json
 import pathlib
 
 from loopgt.core import attestations
-from loopgt.core import challenges
 from loopgt.core import domains
 from loopgt.core import freeze
-from loopgt.core import migration
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.core import solutions
 from loopgt.records import ledger
 from loopgt.records import run_files
 from ci.gate import lock_rules
-from ci import git
 
 RUNS_NOTE = (
     'The ledger (status) checks that result.json names the research run and '
     'a different review run, and that a seal names the same review run.')
-# The index of the results (``loopgt.records.ledger.INDEX_PATH``).
-_INDEX_PATH = f'{paths.RESULTS_DIR}/README.md'
 
 
 @dataclasses.dataclass
@@ -270,12 +261,10 @@ def kept_reliance_problems(root: pathlib.Path, name: str, entry: dict,
 
     Returns:
         One message per record relied on that no longer counts; none for a
-        seal that relies on nothing, whose result has no checked status, or
-        that records no imports, which was made before records existed
-        (transitional: removed in PR C).
+        seal that relies on nothing, or whose result has no checked status.
     """
     relies_on = entry.get('relies_on')
-    if 'imports' not in entry or relies_on is None or not _checked(root, name):
+    if relies_on is None or not _checked(root, name):
         return []
     where = f'{freeze.SEAL_NAME}: {name}'
     if not isinstance(relies_on, list) or not all(
@@ -290,28 +279,6 @@ def kept_reliance_problems(root: pathlib.Path, name: str, entry: dict,
             root, lock, key, published_reader(root, attestations.unit_of(key)))
         is None
     ]
-
-
-def _legacy_problems(root: pathlib.Path, unit: seal.Unit,
-                     entry: dict) -> list[str]:
-    """What no seal made since the records of evidence holds, and
-    ``seal.seal`` refuses: the audit of a calibration inside the seal, and
-    the seal of a challenge whose JSON file lists its calibration (rule 4).
-    Only the migration of a seal made before keeps them for a while (rule
-    5). Transitional: removed in PR C."""
-    where = f'{freeze.SEAL_NAME}: {unit.name}'
-    found = []
-    if challenges.CALIBRATION in entry:
-        found.append(f'{where}: it records the audit of a calibration, as '
-                     'seals did before the records of evidence: a calibration '
-                     'is recorded apart (attestations)')
-    if unit.kind == seal.CHALLENGE and challenges.legacy_calibration(
-            root, unit.domain, unit.question):
-        found.append(
-            f'{where}: its JSON file lists its calibration, which '
-            'no seal holds since the records of evidence: move it to '
-            f'{challenges.calibration_json(unit.domain, unit.question)}')
-    return found
 
 
 def entry_problems(root: pathlib.Path, name: str, entry: dict,
@@ -333,8 +300,7 @@ def entry_problems(root: pathlib.Path, name: str, entry: dict,
         unit = seal.parse_unit(name)
     except seal.SealError as error:
         return [f'{freeze.SEAL_NAME}: {error}']
-    problems = check_seal(root, name, entry) + _legacy_problems(
-        root, unit, entry)
+    problems = check_seal(root, name, entry)
     try:
         files = seal.hashes(root, unit)
         imports = seal.imports(root, unit)
@@ -349,170 +315,6 @@ def entry_problems(root: pathlib.Path, name: str, entry: dict,
     if 'derived' in entry:
         return problems + _reliance_problems(root, unit, entry, lock)
     return problems + _run_problems(root, unit, entry)
-
-
-Reader = Callable[[str], bytes | None]
-
-
-def _tree_reader(root: pathlib.Path) -> Reader:
-    """Reads the files of a tree, as ``migration.expected`` takes them."""
-
-    def read(name: str) -> bytes | None:
-        try:
-            return (root / name).read_bytes() if (root /
-                                                  name).is_file() else None
-        except OSError:
-            return None
-
-    return read
-
-
-def _relied(root: pathlib.Path, unit: seal.Unit, entry: dict,
-            lock: freeze.Lock) -> list[str]:
-    """What a derived seal relies on once it is migrated.
-
-    Raises:
-        migration.MigrationError: If a challenge has no effective
-            calibration.
-    """
-    if 'derived' not in entry or unit.kind != seal.CLAIM:
-        return []
-    try:
-        solution = solutions.load(root, unit.domain, unit.claim)
-    except solutions.SolutionError as error:
-        raise migration.MigrationError(str(error)) from error
-    if solution is None:
-        raise migration.MigrationError(f'{unit.name} is derived and no '
-                                       'solution')
-    keys = []
-    for challenge in filter(None, (solution.challenge, solution.assumed)):
-        key = _effective(root, lock, challenge)
-        if key is None:
-            raise migration.MigrationError(f'{challenge} has no effective '
-                                           'calibration to rely on')
-        keys.append(key)
-    return keys
-
-
-def _proofs(record: object) -> dict | None:
-    """The proofs that a record's audit names, if it names them."""
-    audit = record.get('audit') if isinstance(record, dict) else None
-    proofs = audit.get('proofs') if isinstance(audit, dict) else None
-    return proofs if isinstance(proofs, dict) else None
-
-
-def _migrated(root: pathlib.Path, base: str, name: str, before: freeze.Lock,
-              after: freeze.Lock) -> tuple[dict, dict | None]:
-    """Recomputes the migration of one seal (rule 5).
-
-    The record's proofs are taken from the pull request's own record, whose
-    form ``attestations.problems`` checks: they are no part of the base.
-
-    Raises:
-        migration.MigrationError, seal.SealError, domains.DomainError,
-            ValueError, KeyError, TypeError: If it cannot be recomputed.
-    """
-    unit = seal.parse_unit(name)
-    entry = before.units[name]
-
-    def base_read(path: str) -> bytes | None:
-        return git.show(root, base, path)
-
-    found = (seal.imports(root, unit), seal.material_imports(root, unit),
-             _relied(root, unit, entry, after))
-    wanted, record = migration.expected(name, entry, base_read,
-                                        _tree_reader(root), *found)
-    if record is None:
-        return wanted, None
-    proofs = _proofs(after.attestations.get(attestations.key_of(record)))
-    return migration.expected(name, entry, base_read, _tree_reader(root),
-                              *found, proofs)
-
-
-def _migration_problems(root: pathlib.Path, base: str, before: freeze.Lock,
-                        after: freeze.Lock,
-                        names: Sequence[str]) -> tuple[list[str], dict]:
-    """Checks the seals that change and record no imports at the base.
-
-    Returns:
-        The problems, and the records of origin ``migrate`` that their
-        migration appends, by key.
-    """
-    problems, records = [], {}
-    for name in names:
-        where = f'{freeze.SEAL_NAME}: {name}'
-        try:
-            wanted, record = _migrated(root, base, name, before, after)
-        except (migration.MigrationError, seal.SealError, domains.DomainError,
-                ValueError, KeyError, TypeError) as error:
-            problems.append(
-                f'{where}: its seal changes and records no imports at the '
-                'base, so the pull request may only migrate it, and it is no '
-                f'migration: {error}')
-            continue
-        if after.units[name] != wanted:
-            problems.append(
-                f'{where}: its seal changes and records no imports at the '
-                'base, so the pull request may only migrate it, and it is not '
-                'what the migration of the seals makes of it')
-        if record is not None:
-            records[attestations.key_of(record)] = record
-    return problems, records
-
-
-def _json_at(read: Reader, name: str) -> object:
-    try:
-        return json.loads(read(name) or b'')
-    except ValueError:
-        return None
-
-
-def _rewritten(root: pathlib.Path, base: str, path: str) -> bool:
-    """Whether a path is the JSON file of a challenge whose calibration the
-    pull request moves to ``calibration.json``, or that file, as the
-    migration of the seals writes them."""
-    parts = path.split('/')
-    if (len(parts) not in (4, 5) or parts[0] != paths.DOMAINS_DIR or
-            parts[2] != challenges.DIR):
-        return False
-    domain = parts[1]
-    question = (parts[3].removesuffix('.json') if len(parts) == 4 else parts[3])
-    if path not in (challenges.json_file(domain, question),
-                    challenges.calibration_json(domain, question)):
-        return False
-
-    def base_read(name: str) -> bytes | None:
-        return git.show(root, base, name)
-
-    head_read = _tree_reader(root)
-    before = _json_at(base_read, challenges.json_file(domain, question))
-    if not isinstance(before, dict) or challenges.CALIBRATION not in before:
-        return False
-    rest = {
-        key: value
-        for key, value in before.items()
-        if key != challenges.CALIBRATION
-    }
-    return (
-        _json_at(head_read, challenges.json_file(domain, question)) == rest and
-        _json_at(head_read, challenges.calibration_json(domain, question)) == {
-            'challenge': f'{domain}@{question}',
-            'targets': before[challenges.CALIBRATION]
-        })
-
-
-def _path_problems(root: pathlib.Path, base: str,
-                   changed: Sequence[str]) -> list[str]:
-    """What a pull request that migrates seals changes beside them."""
-    return [
-        f'{path}: a pull request that migrates the seals changes nothing but '
-        f'{freeze.SEAL_NAME}, the JSON files of the challenges whose '
-        'calibration it moves, the calibration.json they move it to, and the '
-        'index'
-        for path in sorted(changed)
-        if path not in (freeze.SEAL_NAME,
-                        _INDEX_PATH) and not _rewritten(root, base, path)
-    ]
 
 
 def _others_in_force(root: pathlib.Path, lock: freeze.Lock, key: str,
@@ -575,43 +377,29 @@ def _appended_problems(root: pathlib.Path, lock: freeze.Lock, key: str,
 
 
 def _record_problems(root: pathlib.Path, before: freeze.Lock,
-                     after: freeze.Lock, migrated: dict) -> list[str]:
+                     after: freeze.Lock) -> list[str]:
     """Checks the records that a pull request appends (rules 4 and 5)."""
     added = lock_rules.appended(before, after)
     problems = []
     for key, record in added.items():
         unit = record.get('unit') if isinstance(record, dict) else None
+        if isinstance(record,
+                      dict) and record.get('origin') == attestations.MIGRATE:
+            problems.append(f'{freeze.SEAL_NAME}: {key}: a record of origin '
+                            f'{attestations.MIGRATE} is never appended: the '
+                            'one migration of the seals is done')
         problems += attestations.problems(root, after, key, record,
                                           published_reader(root, str(unit)))
         problems += _appended_problems(root, after, key, record)
-    for key in sorted(
-            set(migrated) |
-        {
-            key for key, record in added.items() if isinstance(record, dict) and
-            record.get('origin') == attestations.MIGRATE
-        }):
-        if key not in added:
-            problems.append(f'{freeze.SEAL_NAME}: {key}: the migration of the '
-                            'seals appends this record, which is missing')
-        elif key not in migrated:
-            problems.append(f'{freeze.SEAL_NAME}: {key}: a record of origin '
-                            f'{attestations.MIGRATE} is appended only by the '
-                            'migration of a seal that records the audit of '
-                            'its calibration')
-        elif added[key] != migrated[key]:
-            problems.append(f'{freeze.SEAL_NAME}: {key}: it is not the record '
-                            'that the migration of the seals appends')
     return problems
 
 
-def check(root: pathlib.Path, base: str, changed: Sequence[str],
-          touched: set[str]) -> Report:
+def check(root: pathlib.Path, base: str, touched: set[str]) -> Report:
     """Applies rules 4 and 5 of ``review_gate`` to a segment.
 
     Args:
         root: A tree of the segment's last commit.
         base: The commit the segment starts from.
-        changed: The paths that the segment changes.
         touched: The results that it touches.
 
     Returns:
@@ -630,15 +418,8 @@ def check(root: pathlib.Path, base: str, changed: Sequence[str],
         return report
     names = sorted(name for name, entry in after.units.items()
                    if before.units.get(name) != entry)
-    # The seals that rule 5 migrates, transitional: removed in PR C.
-    legacy = [
-        name for name in names
-        if name in before.units and 'imports' not in before.units[name]
-    ]
     for name in names:
-        if name not in legacy:
-            report.problems += entry_problems(root, name, after.units[name],
-                                              after)
+        report.problems += entry_problems(root, name, after.units[name], after)
     kept = [
         name for name in sorted(after.units)
         if name not in names and name.partition(':')[2] in touched
@@ -647,11 +428,7 @@ def check(root: pathlib.Path, base: str, changed: Sequence[str],
         report.problems += check_seal(root, name, after.units[name])
         report.problems += kept_reliance_problems(root, name, after.units[name],
                                                   after)
-    migrated = {}
-    if legacy:
-        found, migrated = _migration_problems(root, base, before, after, legacy)
-        report.problems += found + _path_problems(root, base, changed)
-    report.problems += _record_problems(root, before, after, migrated)
+    report.problems += _record_problems(root, before, after)
     if names or kept:
         report.notes.append(RUNS_NOTE)
     return report

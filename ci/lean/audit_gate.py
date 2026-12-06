@@ -28,8 +28,7 @@ and optionally for its base. The gate fails on:
     tests the definitions that a solution proves something of
     (``loopgt.core.challenges``). The targets are those that the audit
     reads (``challenges.calibration_targets``): the challenge's
-    ``calibration.json``, or the list in its JSON file of the layout before
-    it;
+    ``calibration.json``;
 *   a theorem that a record appended to ``sealed.lock`` between ``--base``
     and ``--head`` says the audit proved (``loopgt.core.attestations``),
     which is not ``proved``: the record holds what this build shows;

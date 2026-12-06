@@ -1,5 +1,6 @@
 """Tests for loopgt.core.challenges."""
 
+import dataclasses
 import json
 import unittest
 
@@ -15,7 +16,7 @@ class ParseTest(unittest.TestCase):
         return challenges.parse(record, 'toy', question)
 
     def test_a_bound_with_one_side(self):
-        found = self._parse(fake_repo.challenge_record())
+        found = self._parse(fake_repo.challenge_record(calibrated=False))
         self.assertEqual(found.kind, challenges.BOUND)
         self.assertEqual(list(found.sides), ['lower'])
         self.assertEqual(found.sides['lower'].value_type, 'Rat')
@@ -23,7 +24,7 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(challenges.definitions(found), ['lower'])
 
     def test_a_bound_with_both_sides(self):
-        record = fake_repo.challenge_record()
+        record = fake_repo.challenge_record(calibrated=False)
         record['upper'] = {
             'predicate': 'LowersUpperBound',
             'type': 'Int',
@@ -33,15 +34,20 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(challenges.definitions(found), ['lower', 'upper'])
 
     def test_a_conjecture(self):
-        found = self._parse(fake_repo.challenge_record(kind='conjecture'))
+        found = self._parse(
+            fake_repo.challenge_record(kind='conjecture', calibrated=False))
         self.assertEqual(found.sides, {})
         self.assertEqual(challenges.definitions(found), ['stmt'])
 
     def test_malformed_records_are_refused(self):
-        good = fake_repo.challenge_record()
+        good = fake_repo.challenge_record(calibrated=False)
         side = good['lower']
         cases = {
             'not an object': [],
+            # The calibration is in calibration.json, never in this file.
+            'a calibration': {
+                **good, 'calibration': fake_repo.calibration_record()
+            },
             'other question': {
                 **good, 'question': 'other'
             },
@@ -93,7 +99,9 @@ class ParseTest(unittest.TestCase):
         for question in ('Worst', '1st', 'a-b', 'x' * 41):
             with self.subTest(question=question):
                 with self.assertRaises(challenges.ChallengeError):
-                    self._parse(fake_repo.challenge_record(question), question)
+                    self._parse(
+                        fake_repo.challenge_record(question, calibrated=False),
+                        question)
 
 
 class CalibrationTest(unittest.TestCase):
@@ -102,7 +110,19 @@ class CalibrationTest(unittest.TestCase):
     _SPACE = fake_repo.calibration_namespace()
 
     def _parse(self, record: dict):
-        return challenges.parse(record, 'toy', 'worst_ratio')
+        """Parses the JSON file of a challenge, and the targets under
+        ``calibration`` as its ``calibration.json``, if it has any."""
+        record = dict(record)
+        targets = record.pop('calibration', None)
+        found = challenges.parse(record, 'toy', 'worst_ratio')
+        if targets is None:
+            return found
+        return dataclasses.replace(found,
+                                   calibration=challenges.parse_calibration(
+                                       {
+                                           'challenge': found.unit,
+                                           'targets': targets
+                                       }, found))
 
     def _with(self, *targets: dict, **record) -> dict:
         found = fake_repo.challenge_record()
@@ -249,8 +269,6 @@ class FilesTest(fake_repo.TestCase):
             (self.root /
              challenges.json_file('toy', 'worst_ratio')).read_text())
         self.assertNotIn('calibration', raw)
-        self.assertFalse(
-            challenges.legacy_calibration(self.root, 'toy', 'worst_ratio'))
         found = challenges.load(self.root, 'toy', 'worst_ratio')
         self.assertEqual([target.kind for target in found.calibration],
                          ['monotone', 'distinguish'])
@@ -260,25 +278,29 @@ class FilesTest(fake_repo.TestCase):
         # Nothing in the question's folder is a challenge.
         self.assertEqual(challenges.ids(self.domain.path), ['worst_ratio'])
 
-    def test_a_legacy_json_file_still_gives_its_calibration(self):
-        fake_repo.write_challenge(self.root, legacy=True)
-        self.assertTrue(
-            challenges.legacy_calibration(self.root, 'toy', 'worst_ratio'))
-        found = challenges.load(self.root, 'toy', 'worst_ratio')
-        self.assertEqual(len(found.calibration), 2)
-        targets, broken = challenges.calibration_targets(self.root, self.domain)
-        self.assertEqual((len(targets), broken), (2, []))
-
-    def test_a_calibration_in_both_places_is_refused(self):
-        fake_repo.write_challenge(self.root, legacy=True)
-        fake_repo.write_targets(self.root, fake_repo.calibration_record())
-        with self.assertRaisesRegex(challenges.ChallengeError,
-                                    'lists a calibration and .* exists'):
-            challenges.load(self.root, 'toy', 'worst_ratio')
-        targets, broken = challenges.calibration_targets(self.root, self.domain)
-        self.assertEqual(
-            (targets, broken),
-            ([], ['domains/toy/challenges/worst_ratio/calibration.json']))
+    def test_a_calibration_in_the_json_file_is_refused(self):
+        # As challenges listed it before the migration of the seals, with
+        # calibration.json or without it.
+        fake_repo.write_challenge(self.root)
+        file = self.root / challenges.json_file('toy', 'worst_ratio')
+        file.write_text(
+            json.dumps({
+                **json.loads(file.read_text()), 'calibration':
+                    fake_repo.calibration_record()
+            }))
+        listed = self.root / challenges.calibration_json('toy', 'worst_ratio')
+        for exists in (True, False):
+            with self.subTest(exists=exists):
+                if not exists:
+                    listed.unlink()
+                with self.assertRaisesRegex(challenges.ChallengeError,
+                                            "unknown keys \\['calibration'\\]"):
+                    challenges.load(self.root, 'toy', 'worst_ratio')
+                targets, broken = challenges.calibration_targets(
+                    self.root, self.domain)
+                self.assertEqual(
+                    (targets, broken),
+                    ([], ['domains/toy/challenges/worst_ratio.json']))
 
     def test_a_malformed_calibration_file_is_refused(self):
         fake_repo.write_challenge(self.root)
@@ -323,7 +345,7 @@ class CertificateSideTest(unittest.TestCase):
     """A lower side that takes a certificate in place of a proof."""
 
     def _record(self, **certificate) -> dict:
-        record = fake_repo.challenge_record()
+        record = fake_repo.challenge_record(calibrated=False)
         record['lower']['certificate'] = {
             'type': 'big_instance',
             'threshold': '4/3',
@@ -363,7 +385,7 @@ class CertificateSideTest(unittest.TestCase):
         with self.assertRaisesRegex(challenges.ChallengeError,
                                     'only a "lower" side'):
             challenges.parse(record, 'toy', 'worst_ratio')
-        record = fake_repo.challenge_record()
+        record = fake_repo.challenge_record(calibrated=False)
         record['upper'] = {
             'predicate': 'LowersUpperBound',
             'type': 'Rat',

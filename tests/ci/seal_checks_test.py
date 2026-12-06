@@ -2,8 +2,9 @@
 
 Each test plays one threat to the seals and the records of evidence: a forged
 calibration, a record about the wrong content, a replayed review run, a
-hidden change of what a seal imports, a rewritten seal, and the migration of
-the seals, exact or not.
+hidden change of what a seal imports, a rewritten seal, a seal in the form
+that seals had before the records, and a record of origin ``migrate``
+appended after the one migration of the seals.
 """
 
 import json
@@ -12,7 +13,6 @@ import unittest
 from loopgt.core import attestations
 from loopgt.core import challenges
 from loopgt.core import freeze
-from loopgt.core import migration
 from loopgt.core import seal
 from loopgt.records import scaffold
 from ci.gate import seal_checks
@@ -407,17 +407,15 @@ class DerivedTest(lock_fixture.GateCase):
         with fake_repo.at(_LATER):
             self._seal(_UNIT)
         lock_fixture.publish_runs(self.root)
-        head = self._commit('Seal the challenge again')
+        self._commit('Seal the challenge again')
         found = self._lock()
         [new] = [
             name for name in found.attestations if name != key and
             found.attestations[name]['kind'] == attestations.CALIBRATION
         ]
         self.assertNotEqual(new, key)
-        changed = fake_repo.git(self.root, 'diff', '--name-only', self.base,
-                                head).split()
         touched = {self._SOLUTION.partition(':')[2]}
-        report = seal_checks.check(self.root, self.base, changed, touched)
+        report = seal_checks.check(self.root, self.base, touched)
         self.assertEqual(
             [problem for problem in report.problems if 'relies on' in problem],
             [])
@@ -425,10 +423,8 @@ class DerivedTest(lock_fixture.GateCase):
         # no longer rests on evidence that counts.
         with fake_repo.at('2027-01-02T00:00:00+00:00'):
             seal.revoke(self.root, new, 'A target is too weak.')
-        head = self._commit('Revoke the calibration')
-        changed = fake_repo.git(self.root, 'diff', '--name-only', self.base,
-                                head).split()
-        report = seal_checks.check(self.root, self.base, changed, touched)
+        self._commit('Revoke the calibration')
+        report = seal_checks.check(self.root, self.base, touched)
         self._assert_problem(
             report.problems,
             f'{self._SOLUTION}: it relies on {key}, which is no longer '
@@ -436,10 +432,8 @@ class DerivedTest(lock_fixture.GateCase):
         # Lowered to candidate, the solution claims nothing that rests on
         # the calibration, and its seal is left alone.
         self._status('candidate')
-        head = self._commit('Lower the solution')
-        changed = fake_repo.git(self.root, 'diff', '--name-only', self.base,
-                                head).split()
-        report = seal_checks.check(self.root, self.base, changed, touched)
+        self._commit('Lower the solution')
+        report = seal_checks.check(self.root, self.base, touched)
         self.assertEqual(
             [problem for problem in report.problems if 'relies on' in problem],
             [])
@@ -458,10 +452,10 @@ class DerivedTest(lock_fixture.GateCase):
             f'{_UNIT} has no effective calibration to rely on')
 
 
-class LegacyForgeTest(lock_fixture.GateCase):
-    """A new seal in the legacy layout: the audit of a calibration inside
-    the entry, and no record of evidence. Only the migration of a seal made
-    before the records keeps that layout for a while."""
+class SchemaOneTest(lock_fixture.GateCase):
+    """A seal in the form that seals had before the records of evidence,
+    with the audit of a calibration inside it or without its imports: the
+    gate does not read such a lock."""
 
     def setUp(self):
         super().setUp()
@@ -470,159 +464,65 @@ class LegacyForgeTest(lock_fixture.GateCase):
         fake_repo.write_question(self.root)
         self._start()
 
-    def _forge(self, legacy: bool, audit: bool) -> list[str]:
-        """Writes a challenge and a seal of it by hand, as seals were made
-        before the records, but with its imports; returns the problems."""
-        fake_repo.write_challenge(self.root, legacy=legacy)
-        unit = seal.parse_unit(_UNIT)
-        entry = fake_repo.legacy_seal(self.root, _UNIT)
-        entry['imports'] = seal.imports(self.root, unit)
-        if audit:
-            targets = fake_repo.calibration_record('worst_ratio', 'bound')
-            entry['calibration'] = {target['theorem']: [] for target in targets}
-        else:
-            entry.pop('calibration', None)
+    def test_a_seal_of_schema_1_fails(self):
+        fake_repo.write_challenge(self.root)
+        entry = fake_repo.hand_seal(self.root, _UNIT)
+        self._keep('Seal the challenge by hand')
         found = self._lock()
-        self._write(
-            freeze.Lock(found.schema, {
-                **found.units, _UNIT: entry
-            }, found.attestations))
-        return self._problems()
-
-    def test_a_forged_calibration_in_the_legacy_layout_fails(self):
-        problems = self._forge(legacy=True, audit=True)
-        self._assert_problem(problems, 'it records the audit of a calibration')
-        self._assert_problem(
-            problems, 'its JSON file lists its calibration, which no seal '
-            'holds since the records of evidence')
-        # Nor does the core count it as calibrated.
-        self.assertIn('which no seal made since the records of evidence holds',
-                      seal.uncalibrated(self.root, _UNIT))
-
-    def test_each_part_of_the_legacy_layout_fails_alone(self):
-        self._assert_problem(self._forge(legacy=True, audit=False),
-                             'its JSON file lists its calibration')
-        fake_repo.git(self.root, 'reset', '-q', '--hard', self.base)
-        self._assert_problem(self._forge(legacy=False, audit=True),
-                             'it records the audit of a calibration')
-
-
-class MigrationTest(lock_fixture.GateCase):
-    """Rule 5: the migration of the seals, exactly or not at all."""
-
-    def setUp(self):
-        super().setUp()
-        # A lock shaped like the branch of the paper of 2026-12-05: a legacy
-        # challenge with its audit, which two claims import, in schema 1.
-        fake_repo.write_domain(self.root)
-        fake_repo.legacy_seal(self.root, 'toy')
-        fake_repo.write_question(self.root)
-        fake_repo.write_challenge(self.root, legacy=True)
-        fake_repo.legacy_seal(self.root, _UNIT)
-        for claim in ('first_claim', 'second_claim'):
-            fake_repo.write_claim(self.root, claim=claim)
-            camel = ''.join(part.capitalize() for part in claim.split('_'))
-            (self.root / f'{_LEAN}/Claims/{camel}.lean').write_text(_IMPORT)
-            fake_repo.legacy_seal(self.root, f'toy:{claim}')
-        self._start()
-
-    def _migrate(self) -> migration.Report:
-        report = migration.migrate(self.root, ref='HEAD')
-        self.assertEqual(report.problems, [])
-        return report
-
-    def test_the_migration_passes(self):
-        self._migrate()
-        self.assertEqual(self._problems(), [])
-
-    def test_a_migrated_seal_is_exactly_what_the_migration_makes(self):
-        self._migrate()
-        self._keep('Migrate')
-        found = self._lock()
-        for name, change in (
-            ('another time', {
-                'sealed_at': _LATER
-            }),
-            ('other imports', {
-                'imports': {
-                    f'{_LEAN}/Setup.lean': lock_fixture.digest('x')
-                }
-            }),
-            ('another review', {
-                'review': {
-                    **found.units[_UNIT]['review'], 'model': 'other'
-                }
+        audit = {
+            target['theorem']: []
+            for target in fake_repo.calibration_record('worst_ratio', 'bound')
+        }
+        for name, forged in (
+            ('the audit of a calibration', dict(entry, calibration=audit)),
+            ('no imports', {
+                key: value for key, value in entry.items() if key != 'imports'
             }),
         ):
             with self.subTest(name=name):
                 self._write(
                     freeze.Lock(found.schema, {
-                        **found.units, _UNIT: {
-                            **found.units[_UNIT],
-                            **change
-                        }
+                        **found.units, _UNIT: forged
                     }, found.attestations))
-                problems = self._problems()
-                self._assert_problem(
-                    problems, f'{_UNIT}: its seal changes and records no '
-                    'imports at the base, so the pull request may only migrate '
-                    'it, and it is not what the migration of the seals makes')
-                self.assertEqual(len(problems), 1, problems)
+                self._assert_problem(self._problems(),
+                                     'sealed.lock is unreadable')
                 self._back()
 
-    def test_its_records_are_exactly_those_of_the_migration(self):
-        self._migrate()
-        self._keep('Migrate')
+
+class MigrateRecordTest(lock_fixture.GateCase):
+    """Rule 5: the one migration of the seals is done, and no record of
+    origin ``migrate`` is appended again."""
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_domain(self.root)
+        self._seal('toy')
+        fake_repo.write_question(self.root)
+        fake_repo.write_challenge(self.root)
+        self.key, self.record = fake_repo.migrated_seal(self.root, _UNIT)
+        self._start()
+
+    def test_the_record_of_the_migration_stays_valid(self):
         found = self._lock()
-        (key, record), = found.attestations.items()
-        later = {**record, 'recorded_at': _LATER}
-        for name, records, words in (
-            ('a record left out', {}, 'which is missing'),
-            ('another record', {
-                key: {
-                    **record, 'audit': {
-                        **record['audit'], 'proved': {}
-                    }
-                }
-            }, 'it is not the record that the migration'),
-            ('one more', {
-                key: record,
-                attestations.key_of(later): later
-            }, 'is appended only by the migration'),
-        ):
-            with self.subTest(name=name):
-                self._write(freeze.Lock(found.schema, found.units, records))
-                self._assert_problem(self._problems(), words)
-                self._back()
-
-    def test_it_changes_nothing_else(self):
-        self._migrate()
-        path = self.root / 'domains/toy/challenges/worst_ratio.json'
-        raw = json.loads(path.read_text())
-        raw['lower']['baseline'] += ' (changed)'
-        path.write_text(json.dumps(raw))
-        problems = self._problems()
-        self._assert_problem(
-            problems, 'domains/toy/challenges/worst_ratio.json: a pull '
-            'request that migrates the seals changes nothing but')
+        self.assertEqual(
+            attestations.problems(
+                self.root, found, self.key, self.record,
+                seal_checks.published_reader(self.root, _UNIT)), [])
+        self.assertIsNone(seal.uncalibrated(self.root, _UNIT))
         (self.root / 'notes.txt').write_text('More.\n')
-        self._assert_problem(
-            self._problems(), 'notes.txt: a pull request that '
-            'migrates the seals')
+        self.assertEqual(self._problems(), [])
 
-    def test_a_migrate_record_without_a_migration_fails(self):
-        self._migrate()
-        self.base = self._commit('Migrate')
+    def test_a_migrate_record_is_never_appended(self):
+        later = {**self.record, 'recorded_at': _LATER}
         found = self._lock()
-        (key, record), = found.attestations.items()
-        later = {**record, 'recorded_at': _LATER}
         self._write(
             freeze.Lock(found.schema, found.units, {
-                key: record,
+                **found.attestations,
                 attestations.key_of(later): later
             }))
-        self._assert_problem(self._problems(),
-                             'is appended only by the migration of a seal')
+        self._assert_problem(
+            self._problems(), f'{attestations.key_of(later)}: a record of '
+            'origin migrate is never appended')
 
 
 class PublishedReaderTest(fake_repo.TestCase):

@@ -176,9 +176,6 @@ class ChallengeScaffoldTest(unittest.TestCase):
         # The JSON file states the challenge alone; the calibration lists
         # its targets beside it, none yet.
         self.assertNotIn('calibration', json.loads(written[0].read_text()))
-        self.assertFalse(
-            challenges.legacy_calibration(self.root, 'opinion_poa',
-                                          'worst_ratio'))
         self.assertEqual(json.loads(written[2].read_text()), {
             'challenge': 'opinion_poa@worst_ratio',
             'targets': []

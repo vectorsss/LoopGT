@@ -643,10 +643,7 @@ claim's statement file `Claims/<Id>.lean` or a file in its folder
     seal or a record rests on is a run of its own, never one that an
     agent's run started inside it; and for a solution, `relies_on`, exactly
     the keys of the effective calibrations of its challenge and of the
-    conjecture it assumes. Such a seal records no audit of a calibration
-    inside its entry and seals no challenge whose JSON file lists its
-    calibration: that layout stays only in a seal made before the records
-    of evidence, until its migration (below). The seal of a solution that
+    conjecture it assumes. The seal of a solution that
     the pull request touches and does not change, while the solution's
     status is `verified`, `approved` or `accepted`, still counts while each
     record of its `relies_on` is effective, or the effective record of the
@@ -662,15 +659,9 @@ claim's statement file `Claims/<Id>.lean` or a file in its folder
     `attest`, and pins what its material imports now, so that
     `freeze check` compares it. The gate reads every record of a run as the
     tree publishes it, never a machine's `runs/`.
-
-While seals made before the records of evidence exist, a changed seal
-whose base version records no `imports` passes only if it is exactly what
-the migration of the seals makes of its base (`docs/review_modes.md`,
-"Migrating the seals"), recomputed by the gate from the base's files, and
-the same change appends exactly the records of origin `migrate` that the
-migration makes and changes nothing but `sealed.lock`, the rewritten JSON
-files of challenges, their `calibration.json` and the index. This rule is
-transitional: removed in PR C, with the migration.
+5.  No record of origin `migrate` is appended. The one migration of the
+    seals to schema 2 wrote those that exist, which stay valid, and nothing
+    writes one again.
 
 A pull request that touches results needs a linear history, so that the
 order of its commits is defined. It must not change a
@@ -707,11 +698,11 @@ and may add its calibration's material, `<question>/calibration.json` and
 `Challenges/<Question>/Calibration/`, none of which the base has; it adds
 no review. A file in `challenges/<question>/` belongs to that question, and
 a draft adds nothing there but `calibration.json`. The JSON file has the
-form of `loopgt/core/challenges.py`, without the key `calibration` of the
-legacy layout, and names a question that is open in the domain's register,
-the domain's Setup is sealed or frozen, and each Lean file opens its
-namespace. The draft stays a draft until the owner's pipeline,
-`auto-challenge`, reviews and seals it in a pull request of its own.
+form of `loopgt/core/challenges.py` and names a question that is open in
+the domain's register, the domain's Setup is sealed or frozen, and each
+Lean file opens its namespace. The draft stays a draft until the owner's
+pipeline, `auto-challenge`, reviews and seals it in a pull request of its
+own.
 
 A pull request under the strict rules that touches results carries one
 claim through all of its review rounds, at most five. Each round is two

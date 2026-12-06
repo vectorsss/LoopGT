@@ -30,12 +30,15 @@ _MANIFEST = json.dumps({
 _RESEARCH = unit_runs_test.RESEARCH
 _REVIEW = unit_runs_test.REVIEW
 _SEALED = json.dumps({
+    'attestations': {},
+    'schema': 2,
     'units': {
         f'toy:{_CLAIM}': {
             'kind': 'claim',
             'files': {
                 _CLAIM_JSON: lock_fixture.digest('{}')
             },
+            'imports': {},
         }
     }
 })

@@ -459,15 +459,13 @@ class StaleOnMainTest(fake_repo.TestCase):
 
 def _entry(digit: str) -> dict:
     """A seal entry whose one file has a digest of one repeated digit."""
-    return {'files': {'x': digit * 64}}
+    return {'files': {'x': digit * 64}, 'imports': {}}
 
 
 def _lock(**units: str) -> str:
-    """A lock of schema 1: the units, each with ``_entry`` of its digit."""
-    return json.dumps(
-        {'units': {
-            name: _entry(digit) for name, digit in units.items()
-        }})
+    """A lock without records: the units, each with ``_entry`` of its
+    digit."""
+    return _locked(units)
 
 
 def _record(unit: str, digit: str, second: int = 0) -> tuple[str, dict]:
@@ -536,8 +534,17 @@ class PaperMergeTest(unittest.TestCase):
         self.assertIsNone(redelivery.merge_seals('', _lock(a='2'),
                                                  _lock(a='3')))
         self.assertIsNone(redelivery.merge_seals('', 'not JSON', _lock()))
+        # A side of schema 1, from before the records, does not read.
+        self.assertIsNone(
+            redelivery.merge_seals(
+                '',
+                json.dumps({'units': {
+                    'a': {
+                        'files': _entry('1')['files']
+                    }
+                }}), _lock(b='2')))
 
-    def test_records_are_merged_by_key_in_the_higher_schema(self):
+    def test_records_are_merged_by_key(self):
         first, second = _record('toy@q', '1'), _record('toy@r', '2')
         merged = json.loads(
             redelivery.merge_seals(_lock(toy='1'),
@@ -552,11 +559,7 @@ class PaperMergeTest(unittest.TestCase):
         self.assertEqual(merged['schema'], 2)
         self.assertEqual(merged['attestations'], dict([first, second]))
         self.assertEqual(sorted(merged['units']), ['toy', 'toy@q', 'toy@r'])
-        # Two locks of schema 1 stay in it.
-        self.assertNotIn(
-            'schema',
-            json.loads(redelivery.merge_seals('', _lock(a='1'), _lock(b='2'))))
-        # A record that one side has is kept, whatever the other's schema.
+        # A record that one side has is kept.
         self.assertEqual(
             json.loads(
                 redelivery.merge_seals(_lock(toy='1'),

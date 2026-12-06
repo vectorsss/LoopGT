@@ -847,7 +847,6 @@ in any session: the Claude Code hook blocks them, and a run that changes
 | `unseal <unit>` | removes a seal and names the seals that it leaves stale, each with the files of the unit that it imports: they are stale until the unit is sealed or frozen again with those bytes, so sealing it again in the same change with those files as they are lowers nothing. It names apart the seals that rest on it and stay fresh |
 | `attest <d>@<q> --review <run> [--again]` | records the calibration of a sealed challenge from a review of the calibration alone, without changing its seal (`docs/review_modes.md`, "What `attest` requires"), and records and publishes the review run in `domains/<d>/`, to commit with `sealed.lock`; exits 1 if the record does not count. It refuses the bytes of a record that a revoke withdrew, unless you pass `--again`: a revoke lasts |
 | `revoke <key> --reason <text>` | withdraws a record of evidence by a record of its own, for good, and names the seals that it leaves stale, whatever record their seals name |
-| `migrate-seals [--check] [--accept <unit>] [--ref <revision>]` | once: moves the seals to schema 2, comparing what they import with the history that `origin/main`, or the revision `--ref` names, reaches; fetch it first (`docs/review_modes.md`, "Migrating the seals") |
 
 A command that leaves seals stale prints them, those that were fresh before
 it, and for the results that the ledger checks the order that passes the
@@ -1512,9 +1511,9 @@ The branch of a paper (above, "A whole paper") is rebased with its merge
 commits, `git rebase --rebase-merges`, which name its stages, and always
 as you. Its stages change `sealed.lock`, the index and `lean/LoopGT.lean`,
 and so may `main`: a conflict in one of those three is resolved here,
-`sealed.lock` by its units and its records, in the higher schema of the
-two sides (a unit or a record that both sides change differently, or two
-records of one unit and kind in force, stays a conflict), the index by
+`sealed.lock` by its units and its records (a unit or a record that both
+sides change differently, or two records of one unit and kind in force,
+stays a conflict), the index by
 regenerating it, and `lean/LoopGT.lean` by keeping the imports of both
 sides. Any other conflict stops as above.
 Redeliver a paper between its stages: one with a stage in progress, whose
@@ -1526,8 +1525,8 @@ was merged into `main` meanwhile, since the command runs the code of the
 branch it is on. So the rebase itself runs the branch's code: a paper's
 branch made before the records of evidence is not redelivered but started
 again from `main`, since its code would merge `sealed.lock` by its units
-alone and drop the records (`docs/review_modes.md`, "Migrating the
-seals").
+alone and drop the records, and its `sealed.lock` of schema 1 no longer
+reads (`docs/verification.md`, "Sealed files").
 
 Run it outside any agent run: the rebase changes protected files, which
 would void the run, so `redeliver` refuses when `LOOPGT_RUN_DIR` is set.

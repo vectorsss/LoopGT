@@ -28,19 +28,18 @@ request opened by the bot must get its pushes from the bot (``delivery``,
     rebased with its merge commits, which name its stages
     (``rebase_paper``). There a conflict in one of three files that many
     stages and ``main`` change alike is resolved here: ``sealed.lock`` by
-    its units and by the keys of its records, in the higher schema of the
-    two sides (``merge_seals``; a unit or a record that both sides change
-    differently stays a conflict, and so does a merge that would put two
-    records of one unit and one kind in force), the index of the results
-    by regenerating it, and ``lean/LoopGT.lean`` by keeping the imports of
-    both sides. Any other conflict stops as above. A rebase after which a
-    sealed claim is stale (``seal.stale``) that was not before it, and is
-    not stale on ``origin/main`` itself, is undone, and stops: what the
-    claim rests on changed on ``main``, and it is sealed again on what it
-    rests on now, or its result lowered, first (``docs/review_modes.md``).
-    A claim that ``main`` leaves stale, as it does after the owner changes
-    or revokes what the claim rests on, is ``main``'s to seal again, and
-    stops no branch.
+    its units and by the keys of its records (``merge_seals``; a unit or a
+    record that both sides change differently stays a conflict, and so does
+    a merge that would put two records of one unit and one kind in force),
+    the index of the results by regenerating it, and ``lean/LoopGT.lean`` by
+    keeping the imports of both sides. Any other conflict stops as above. A
+    rebase after which a sealed claim is stale (``seal.stale``) that was not
+    before it, and is not stale on ``origin/main`` itself, is undone, and stops:
+    what the claim rests on changed on ``main``, and it is sealed again on what
+    it rests on now, or its result lowered, first (``docs/review_modes.md``). A
+    claim that ``main`` leaves stale, as it does after the owner changes or
+    revokes what the claim rests on, is ``main``'s to seal again, and stops no
+    branch.
 4.  It checks the frozen files, also against ``origin/main``, and audits
     every domain that the branch changes, or every domain if it changes
     Lean files that belong to none. It stops on the statuses CI fails on
@@ -338,19 +337,15 @@ def merge_seals(base: str,
             unit is sealed with its content.
 
     Returns:
-        The merged text, as ``freeze.write_lock`` writes it, in the higher
-        schema of the two sides; None if a unit or a record changed
-        differently on both sides, two records of one unit and one kind
-        would be in force, or a text cannot be read (``freeze.parse_lock``).
-        A rebase changes the format of no commit: when both sides are in
-        schema 1, which has no records, the text stays in it, until the
-        seals are migrated (transitional: removed in PR C, with schema 1),
-        and a side in schema 2 makes it schema 2, which ``freeze.write_lock``
-        writes.
+        The merged text, as ``freeze.write_lock`` writes it; None if a unit
+        or a record changed differently on both sides, two records of one
+        unit and one kind would be in force, or a text cannot be read
+        (``freeze.parse_lock``).
     """
+    empty = freeze.Lock(freeze.SCHEMA, {}, {})
     try:
         locks = [
-            freeze.parse_lock(text) if text.strip() else freeze.Lock(1, {}, {})
+            freeze.parse_lock(text) if text.strip() else empty
             for text in (base, ours, theirs)
         ]
     except ValueError:
@@ -359,12 +354,8 @@ def merge_seals(base: str,
     records = _merge(*(found.attestations for found in locks))
     if units is None or records is None:
         return None
-    schema = max(locks[1].schema, locks[2].schema)
-    merged = freeze.Lock(schema, units, records)
-    if _doubled(merged, root):
+    if _doubled(freeze.Lock(freeze.SCHEMA, units, records), root):
         return None
-    if schema == 1 and not records:
-        return json.dumps({'units': units}, indent=2, sort_keys=True) + '\n'
     return json.dumps(
         {
             'attestations': records,
