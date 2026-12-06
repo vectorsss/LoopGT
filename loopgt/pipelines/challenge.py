@@ -149,7 +149,8 @@ class ChallengeOptions:
         deliver: One of ``delivery.LEVELS``. From ``commit`` on, a sealed
             challenge is committed as two commits, the draft and the seal
             (module docstring), on a ``seal/`` branch if HEAD is on
-            ``main``.
+            ``main``; any other branch but a ``seal/`` one is refused
+            (``pipeline.check_seal_branch``).
         bot: The agents act on GitHub as the bot (``run_record.RunOptions``).
     """
     max_rounds: int = DEFAULT_MAX_ROUNDS
