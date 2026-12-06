@@ -461,6 +461,48 @@
         "cache_creation_input_tokens": 88067
       },
       "outcome": "completed"
+    },
+    {
+      "run_id": "20261206T125427Z-researcher-claude-code-87fb",
+      "role": "researcher",
+      "round": null,
+      "backend": "claude-code",
+      "backend_version": "2.1.337",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "28004c16cabfbfa919058ece6dff641e1f5cbf16",
+      "started": "2026-12-06T12:54:27+00:00",
+      "finished": "2026-12-06T13:01:31+00:00",
+      "tokens": {
+        "input_tokens": 381779,
+        "output_tokens": 56617,
+        "cache_read_input_tokens": 5244489,
+        "cache_creation_input_tokens": 261518
+      },
+      "outcome": "completed"
+    },
+    {
+      "run_id": "20261206T130132Z-reviewer-claude-code-d571",
+      "role": "reviewer",
+      "round": null,
+      "backend": "claude-code",
+      "backend_version": "2.1.337",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "28004c16cabfbfa919058ece6dff641e1f5cbf16",
+      "started": "2026-12-06T13:01:32+00:00",
+      "finished": "2026-12-06T13:07:39+00:00",
+      "tokens": {
+        "input_tokens": 622656,
+        "output_tokens": 59199,
+        "cache_read_input_tokens": 3183223,
+        "cache_creation_input_tokens": 336014
+      },
+      "outcome": "completed"
     }
   ]
 }
