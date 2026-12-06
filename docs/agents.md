@@ -1354,6 +1354,23 @@ neither by `--profile` nor by `LOOPGT_PROFILE`, gets the file's `default`:
 *   The command prints what the profile set. The runs record the model and
     the effort they ran with, as always.
 
+Before a paper starts, `--estimate` says what it would take with the same
+options and profile, and starts no agent (`loopgt/pipelines/estimate.py`):
+
+```bash
+python -m loopgt auto-paper <d> --auto-solve --profile lite --estimate
+```
+
+It lists the stages the paper would run, each with a count, tokens
+(weighted as for a budget, below) and time, and their total. Each kind of
+stage is priced by the latest record of a paper in the repository that has
+one (`domains/*/paper_runs/`), since the cost changes as the pipelines
+change; a kind that no record has says so. The Solvers count per Solver and
+round, and run at once. Before a survey the number of questions is unknown,
+and the estimate takes the most that a recorded paper made, up to
+`--challenges`. A review that asks for another round, or a target that is
+hard to prove, can double a challenge.
+
 A budget caps one command of `auto-paper` in tokens
 (`loopgt/pipelines/budget.py`):
 
