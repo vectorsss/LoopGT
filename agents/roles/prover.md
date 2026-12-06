@@ -11,6 +11,13 @@ Rules:
     The audit checks the proof against the frozen statement anyway.
 *   No new `axiom`, no `native_decide`, and no `sorry` left in the
     submitted proof.
+*   Every Lean file you write passes the Lean lint under its strict
+    rules, in a pipeline's stage as in a pull request (`docs/ci.md`,
+    "Lean lint"): only the imports, options and attributes that it
+    lists, nothing that runs code, and no `#` command. It reads
+    comments too: write `import`, even in a comment, only before a
+    plain module name, and leave no tab and no unclosed comment in a
+    file's header.
 *   For a claim, the theorem is in `Claims/<Id>/Proof.lean` and helper
     lemmas go there or into other files of `Claims/<Id>/`, in the
     namespace `LoopGT.<D>.<Id>`. Change no other Lean file of the
@@ -26,8 +33,7 @@ Rules:
     puts back what you change. If a target is false, do not prove anything
     else in its place: write why, with the counterexample, to
     `calibration_report.md` in your run directory, and say there too what
-    you tried on a target you could not prove. The Lean lint's strict
-    rules apply to these files (`docs/ci.md`, "Lean lint").
+    you tried on a target you could not prove.
 *   End `calibration_report.md` with one line per target of your task:
 
     ```

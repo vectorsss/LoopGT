@@ -181,7 +181,10 @@ it is acceptable (`docs/ci.md`).
 *   An agent pull request also fails if a Lean file it adds or changes
     holds a command that defines syntax or notation or runs code, an
     `axiom`, `native_decide`, a `#` command, or an import, option or
-    attribute outside short lists. The check reads comments too
+    attribute outside short lists, and so does every stage of a paper
+    that a pipeline commits. The check reads comments too: write
+    `import`, even in a comment, only before a plain module name, and
+    leave no tab and no unclosed comment in a file's header
     (`docs/ci.md`, "Lean lint").
 *   An agent pull request also fails if it changes `results/README.md`,
     the index of the results. It is generated, so that two open claims

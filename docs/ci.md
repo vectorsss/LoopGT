@@ -831,12 +831,13 @@ every author that
 4.  only a pull request under the owner's rules adds a `stated` model;
 5.  every run that the `result.json` of a result the pull request touches
     names has an entry in that result's record;
-6.  the published files of runs, `<unit>/runs/<run id>/`, are only
-    `run.json`, `prompt.md` and `output.txt`, of at most 256 KiB, name no
-    home directory and hold nothing that looks like a credential, and a
-    `run.json` keeps only the published keys and names the run of its
-    directory; they are only added, never changed or removed while their
-    unit stays, and each belongs to a run in its unit's record;
+6.  the published files of runs, `domains/<d>/runs/<run id>/` and
+    `results/<id>/runs/<run id>/`, are only `run.json`, `prompt.md` and
+    `output.txt`, of at most 256 KiB, name no home directory and hold
+    nothing that looks like a credential, and a `run.json` keeps only the
+    published keys and names the run of its directory; they are only
+    added, never changed or removed while their unit stays, and each
+    belongs to a run in its unit's record;
 7.  an entry that the pull request adds has its published `run.json`, with
     the exception of rule 3, which the check lists;
 8.  a record of a paper, `domains/<d>/paper_runs/`, has its form;

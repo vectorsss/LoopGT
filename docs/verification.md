@@ -26,8 +26,11 @@ review rubric, the curated examples and every reviewed specification.
     `freeze lock` through, never what `sealed.lock` protects or those
     commands. It copies the core's rule of what `sealed.lock` protects, and
     its strict reading of the lock, and a test keeps the copy equal to
-    them; if `sealed.lock` does not parse as the core reads it, it protects
-    what the committed version protects. Nothing depends on it.
+    them. If `sealed.lock` is missing or does not parse as the core reads
+    it, the hook protects what the committed version protects; if that does
+    not parse either, it protects every path that either version names and
+    what the newest committed version that parses protects, more and never
+    less. Nothing depends on it.
 
 ## Sealed files
 
@@ -76,8 +79,9 @@ A record whose content, material, imports or review file then change
 stops being in force by itself, and its files are free again. Outside the
 owner's own work the gate fails a change that does so without a `revoke`
 (`docs/ci.md`, "Protected files"). A judgment about a record reads the
-record of its review run as the repository publishes it,
-`<unit>/runs/<run id>/run.json`, never the runs of the machine
+record of its review run as the repository publishes it in its unit's
+directory, `domains/<d>/runs/<run id>/run.json` or
+`results/<claim>/runs/<run id>/run.json`, never the runs of the machine
 (`loopgt/core/attestations.py`): the ledger, the index, the site, the
 levels and the gate decide alike on every machine.
 

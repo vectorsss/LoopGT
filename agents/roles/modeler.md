@@ -136,6 +136,13 @@ Rules:
 *   No PDF enters the repository: link to the text in `sources.json`.
 *   Never write proofs. Never edit `lean/LoopGT/Core.lean` or any
     frozen or sealed file. Never run `freeze lock`, `seal` or `unseal`.
+*   Every Lean file you write passes the Lean lint under its strict
+    rules, which the gate applies to every stage that a pipeline
+    commits (`docs/ci.md`, "Lean lint"): only the imports, options and
+    attributes that it lists, nothing that runs code or defines syntax,
+    and no `#` command. It reads comments too: write `import`, even in
+    a comment, only before a plain module name, and leave no tab and no
+    unclosed comment in a file's header.
 *   Your Setup will be compared with the source by someone who has not seen
     your reasoning: a human (gated mode) or the Setup Reviewer (autonomous
     mode). Write for that reader. In a revision round, resolve every

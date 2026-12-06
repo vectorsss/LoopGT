@@ -173,7 +173,8 @@ record.
 *   Lean files must pass the Lean lint: no command that defines syntax or
     notation or runs code, no `axiom`, no `native_decide`, no `#` command,
     and only the imports, options and attributes that it allows
-    (`docs/ci.md`, "Lean lint"). It reads comments too. Run it as the
+    (`docs/ci.md`, "Lean lint"). It reads comments too: write `import`,
+    even in a comment, only before a plain module name. Run it as the
     gate will:
 
     ```bash

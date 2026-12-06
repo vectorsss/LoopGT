@@ -117,6 +117,10 @@ order, each step in a stage of a paper or a pull request of its own:
 3.  the change itself: `unseal`, the new content, its review and `seal`,
     or the `revoke`, with the index regenerated.
 
+A `revoke` may also share the stage of step 1, since it leaves only
+solutions stale and the gate leaves a solution lowered to `candidate`
+alone (`docs/ci.md`, "Result review").
+
 A result goes back up afterwards, on what it rests on then: a claim by
 `unseal`, a new review and `seal-claim`, a solution by `unseal` and
 `seal-solutions` once its challenge is sealed and calibrated again. After
@@ -261,13 +265,16 @@ python -m loopgt seal <domain> --review-run <run id>
     digests of the unit's files and of every file they import, and, when
     it ended, the digest of its review file, and all of them still hold,
     so the reviewer saw exactly the bytes being sealed and what they rest
-    on. A run made before runs recorded these cannot seal: review again;
+    on. A run made before runs recorded these cannot seal: review again.
+    The run is one of its own: one that another run started inside it,
+    whose record names a `parent_run`, backs nothing;
 4.  the review file ends with `VERDICT: APPROVE`;
 5.  the domain's Lean module builds, and so do a challenge's module and its
     calibration's;
-6.  for a challenge, its calibration lacks no kind, the review run saw its
-    material and what the material imports, and the audit proves every
-    target from the three standard axioms alone.
+6.  for a challenge, its calibration lacks no kind and imports nothing of
+    a unit that is a draft, the review run saw its material and what the
+    material imports, and the audit proves every target from the three
+    standard axioms alone.
 
 The seal records the digests of the unit's files, the files they import,
 and its review. For a challenge, the same write appends the record of its
@@ -276,6 +283,8 @@ record already counts for exactly this content: both are written, or
 nothing is. A record of origin `seal` counts for the seal that made it, with
 its review run; sealed again after `unseal`, a challenge keeps a calibration
 that was attested, and records again one that its earlier seal recorded.
+`freeze check` compares the files of a kept record as those of a new one
+(`docs/verification.md`, "Sealed files").
 Sealed with the build skipped, a challenge has no record and is not
 calibrated.
 
@@ -301,14 +310,14 @@ refuses unless:
     layout with a seal that records its imports (below, "Migrating the
     seals"), and has no calibration record in force. A frozen challenge is
     calibrated before it is frozen;
-2.  a completed Setup Reviewer run with the review kind `calibration`
-    recorded the digests of the challenge's files, of its material and of
-    what both import, and of its review file,
-    `<question>/calibration_review_agent.md`, which ends with
+2.  a completed Setup Reviewer run of its own, which no other run started,
+    with the review kind `calibration`, recorded the digests of the
+    challenge's files, of its material and of what both import, and of its
+    review file, `<question>/calibration_review_agent.md`, which ends with
     `VERDICT: APPROVE`; all of them still hold;
-3.  the calibration lacks no kind, its module builds, and the audit proves
-    every target from the three standard axioms alone, with no build
-    skipped;
+3.  the calibration lacks no kind and imports nothing of a unit that is a
+    draft, its module builds, and the audit proves every target from the
+    three standard axioms alone, with no build skipped;
 4.  no other record rests on the same review run.
 
 It appends a record of origin `attest`, and the command records and
