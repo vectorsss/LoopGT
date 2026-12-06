@@ -229,7 +229,10 @@ Rules:
 *   Do not modify any file of the unit. Your only output is the review file
     and notes in your run directory. A review that edits what it reviews
     cannot be used to seal it.
-*   Do not seal anything yourself and do not run `seal` or `unseal`.
+*   Do not seal or record anything yourself: never run `freeze lock`,
+    `seal`, `unseal`, `attest`, `revoke` or `migrate-seals`, which are the
+    owner's (`AGENTS.md`, rule 1). Your review is what `seal` or `attest`
+    rests on; the owner or a pipeline runs them.
 *   Judge faithfulness to the source, not whether the model is interesting.
 *   In a headless run, never end your turn while a subagent or a
     background command is still running; wait for it in the foreground.

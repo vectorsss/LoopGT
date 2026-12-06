@@ -33,6 +33,8 @@ lists every question with a number, open or not:
 | `status` | `open`, or why it left the list: `answered`, `known`, `superseded` or `withdrawn` |
 | `level` | the review level of the question, which is that of its challenge: `draft` while it has none or nobody reviewed it, `agent` once a challenge is sealed after an agent review, `human` once a human froze it |
 | `challenge` | the question stated in Lean, or null: its unit, its level, its Lean file, the definitions that a solution proves, and its `history`: the published baselines, then each verified solution with its value |
+| `challenge.calibration` | `theorems`: the targets of its calibration that the audit proved, empty if it is not calibrated; `recorded`: the day its calibration was recorded, or null; `uncalibrated`: why it is not calibrated, or null if it is |
+| `challenge.stale` | why its seal is stale, each reason once; empty if it is not |
 | `model_level` | the review level of the Setup it is about: `draft`, `agent` (sealed after an agent review) or `human` (frozen after a human review) |
 | `card` | its card, in Markdown |
 | `parts` | the question, the best known bounds with their sources, our claims on it, and what the Setup lacks for it |
@@ -120,7 +122,9 @@ calibrated when it is sealed or frozen, not stale, and exactly one record
 in `sealed.lock` that is in force records its calibration and passes its
 checks, with its review run published (`docs/domain_packs.md`,
 "Calibration of a challenge"); the owner adds one to a sealed challenge
-that has none, and no solution of a challenge without one is sealed.
+that has none, and no solution of a challenge without one is sealed. The
+index says it: `challenge.calibration.uncalibrated` is null, and
+`challenge.stale` empty.
 
 1.  Read `agents/roles/solver.md`. You play the Solver.
 2.  Choose a value that beats every solution in the challenge's `history`,
