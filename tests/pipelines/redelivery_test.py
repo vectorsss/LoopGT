@@ -346,7 +346,8 @@ class StaleRebaseTest(fake_repo.TestCase):
     def test_a_claim_on_what_stayed_is_rebased(self):
         # The owner sealed the Setup again as it was: nothing that the claim
         # rests on changed, so the seals merge.
-        self._main('def setup := 1\n')
+        self._main(
+            (self.root / 'lean/LoopGT/Domains/Toy/Setup.lean').read_text())
         self.assertTrue(self._rebase())
         self.assertTrue(
             any('resolved sealed.lock' in line for line in self.lines),

@@ -871,7 +871,7 @@ class ChallengeNeedsTest(fake_repo.TestCase):
         fake_repo.write_challenge(self.root, question='other_ratio')
         lean = self.root / 'lean/LoopGT/Domains/Toy/Challenges/OtherRatio.lean'
         lean.write_text('module\n\npublic import LoopGT.Domains.Toy.Setup\n\n' +
-                        lean.read_text())
+                        lean.read_text().removeprefix('module\n\n'))
         seal.seal(self.root,
                   'toy@other_ratio',
                   fake_repo.review(self.root, 'toy@other_ratio').run_id,

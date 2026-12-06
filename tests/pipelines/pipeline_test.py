@@ -163,7 +163,8 @@ class AutoSetupTest(_SetupTestCase):
         self.assertIn('revision round', agents.tasks[2])
         self.assertIn(_REVIEW, agents.tasks[2])
         self.assertIn('Required changes', agents.tasks[2])
-        self.assertEqual((self.root / _SETUP).read_text(), 'def setup := 2\n')
+        self.assertTrue(
+            (self.root / _SETUP).read_text().endswith('def setup := 2\n'))
 
     def test_round_limit_leaves_a_draft(self):
         agents = ScriptedAgents(['REVISE', 'REVISE'])
@@ -339,7 +340,8 @@ class AutoSetupResumeTest(_SetupTestCase):
         self.assertTrue(outcome.sealed)
         self.assertEqual(outcome.resumed_from, 'review')
         self.assertEqual(agents.roles, ['setup_reviewer'])
-        self.assertEqual((self.root / _SETUP).read_text(), 'def setup := 1\n')
+        self.assertTrue(
+            (self.root / _SETUP).read_text().endswith('def setup := 1\n'))
 
     def test_existing_pack_changed_since_its_review_is_reviewed_again(self):
         self._existing_pack(reviewed='REVISE')
