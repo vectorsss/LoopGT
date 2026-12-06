@@ -196,7 +196,32 @@ def _target(root: pathlib.Path, repository: delivery.Repository, claim: str,
         if found is None:
             raise pipeline.PipelineError(
                 f'no commit on HEAD changes {claim}; name the commit to review')
+    _check_lock(repository, found)
     return found, domain
+
+
+def _check_lock(repository: delivery.Repository, commit: str) -> None:
+    """Refuses a commit whose ``sealed.lock`` this version cannot read.
+
+    The run checks the frozen and sealed files of the commit it starts at,
+    and this version reads only the current format of the lock: a commit
+    from before the migration of the seals cannot be reviewed with it.
+
+    Raises:
+        PipelineError: If the lock is there and cannot be read.
+    """
+    try:
+        text = repository.git('show', f'{commit}:{freeze.SEAL_NAME}')
+    except delivery.DeliveryError:
+        return  # No lock at that commit: nothing is sealed there.
+    try:
+        freeze.parse_lock(text)
+    except ValueError as error:
+        raise pipeline.PipelineError(
+            f'{freeze.SEAL_NAME} at {commit[:12]} cannot be read by this '
+            f'version ({error}), so a review cannot start there. Review a '
+            'later commit that has the claim as it is, such as HEAD: '
+            '--commit HEAD') from error
 
 
 def _require_claim(root: pathlib.Path, domain: str, claim: str,
