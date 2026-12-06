@@ -9,7 +9,8 @@
     "number": 2,
     "title": "Maximum-cost price of anarchy of symmetric games with $N$ players",
     "listed": "2026-12-02",
-    "status": "open"
+    "status": "answered",
+    "answered_by": "symmetric_max_cost_exact"
   },
   "max_cost_strategy_size": {
     "number": 3,
