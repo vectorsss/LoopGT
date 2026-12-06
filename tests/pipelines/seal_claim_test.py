@@ -8,11 +8,40 @@ from loopgt.core import seal
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import seal_claim
+from loopgt.pipelines import second_review
 from tests import fake_repo
 
 _CLAIM = 'better_bound'
 _RESULT = f'results/{_CLAIM}'
 _OLD_RESEARCH_RUN = '20261121T000000Z-researcher-fake-0000'
+_SECOND = {**fake_repo.ENVIRON, 'LOOPGT_BACKEND_SECOND_REVIEWER': 'other'}
+
+
+def _add_backend(root, name):
+    """Adds the fake backend to the table under another name, for a second
+    Reviewer."""
+    table_file = root / 'agents' / 'backends.json'
+    table = json.loads(table_file.read_text())
+    table['backends'][name] = table['backends']['fake']
+    table_file.write_text(json.dumps(table))
+
+
+class _SecondReviewer:
+    """Plays the second Reviewer: writes its review, as a blind review asks.
+
+    Attributes:
+        calls: How many times it ran.
+    """
+
+    def __init__(self, grade='SUBSTANTIVE', verdict='APPROVE'):
+        self._text = f'Second.\n\nSIGNIFICANCE: {grade}\nVERDICT: {verdict}\n'
+        self.calls = 0
+
+    def __call__(self, argv, cwd, env, stdin):
+        del argv, env, stdin  # Unused.
+        self.calls += 1
+        (cwd / _RESULT / 'review.md').write_text(self._text)
+        return 0
 
 
 @unittest.skipUnless(shutil.which('git'), 'git is not installed')
@@ -27,6 +56,7 @@ class SealClaimTest(fake_repo.TestCase):
         fake_repo.write_claim(self.root)
         (self.root / _RESULT).mkdir(parents=True)
         self._review('SUBSTANTIVE')
+        _add_backend(self.root, 'other')
         fake_repo.init_git(self.root)
 
     def _review(self, grade, recorded=None):
@@ -39,14 +69,21 @@ class SealClaimTest(fake_repo.TestCase):
                                     self.review_run,
                                     grade if recorded is None else recorded))
 
-    def _seal_claim(self, deliver=delivery.NONE):
+    def _seal_claim(self, deliver=delivery.NONE, second=None, environ=None):
+        # seal-claim runs on main after the merge, with a clean work tree,
+        # which a blind review needs.
+        fake_repo.git(self.root, 'add', '-A')
+        fake_repo.git(self.root, 'commit', '-q', '--allow-empty', '-m', 'Merge')
         return seal_claim.seal_claim(
             self.root,
             _CLAIM,
             deliver,
             build_runner=fake_repo.lean_from_proved_file,
             git_runner=fake_repo.git_runner,
-            log=lambda message: None)
+            log=lambda message: None,
+            second_reviewer=second_review.Reviewer(
+                environ=_SECOND if environ is None else environ,
+                executor=second or _SecondReviewer()))
 
     def _status(self):
         record = json.loads((self.root / _RESULT / 'result.json').read_text())
@@ -69,9 +106,14 @@ class SealClaimTest(fake_repo.TestCase):
         self.assertEqual(len(delivered.commits), 1)
         files = fake_repo.git(self.root, 'show', '--name-only', '--format=',
                               delivered.commits[0]).split()
-        self.assertEqual(
-            sorted(files),
-            ['results/README.md', f'{_RESULT}/result.json', 'sealed.lock'])
+        second = outcome.second_review_run
+        self.assertEqual(sorted(files), [
+            'results/README.md', f'{_RESULT}/result.json',
+            f'{_RESULT}/review_second.md', f'{_RESULT}/runs.json',
+            f'{_RESULT}/runs/{second}/prompt.md',
+            f'{_RESULT}/runs/{second}/run.json', 'sealed.lock'
+        ])
+        self.assertIn('-reviewer-other-', second)
         self.assertIn(
             '| approved | SUBSTANTIVE | agent |',
             fake_repo.git(self.root, 'show',
@@ -79,12 +121,78 @@ class SealClaimTest(fake_repo.TestCase):
         self.assertEqual(delivered.pull_request,
                          'https://github.com/o/r/pull/9')
 
+    def _disagree(self, grade, verdict):
+        """Seals with a second review that says ``grade`` and ``verdict``,
+        and checks that nothing is sealed."""
+        self._prove()
+        outcome = self._seal_claim(delivery.COMMIT,
+                                   _SecondReviewer(grade, verdict))
+        self.assertFalse(outcome.holds)
+        self.assertEqual(outcome.entry, {})
+        self.assertIn('a human decides', outcome.reason)
+        self.assertEqual(seal.level(self.root, f'toy:{_CLAIM}'), seal.DRAFT)
+        self.assertEqual(self._status(), 'candidate')
+        files = fake_repo.git(self.root, 'show', '--name-only', '--format=',
+                              outcome.delivered.commits[0]).split()
+        self.assertIn(f'{_RESULT}/review_second.md', files)
+        self.assertNotIn('sealed.lock', files)
+        self.assertIn(f'VERDICT: {verdict}',
+                      (self.root / _RESULT / 'review_second.md').read_text())
+
+    def test_a_second_review_that_does_not_approve_seals_nothing(self):
+        self._disagree('SUBSTANTIVE', 'REVISE')
+
+    def test_a_second_review_with_a_lower_grade_seals_nothing(self):
+        self._disagree('INCREMENTAL', 'APPROVE')
+
+    def test_no_second_reviewer_is_refused_before_any_run(self):
+        second = _SecondReviewer()
+        self._prove()
+        with self.assertRaisesRegex(pipeline.PipelineError,
+                                    'LOOPGT_BACKEND_SECOND_REVIEWER'):
+            self._seal_claim(second=second, environ=fake_repo.ENVIRON)
+        self.assertEqual(second.calls, 0)
+        self.assertEqual(seal.level(self.root, f'toy:{_CLAIM}'), seal.DRAFT)
+
+    def test_a_second_reviewer_on_the_first_model_is_refused(self):
+        second = _SecondReviewer()
+        self._prove()
+        with self.assertRaisesRegex(pipeline.PipelineError, 'to another model'):
+            self._seal_claim(
+                second=second,
+                environ={
+                    **fake_repo.ENVIRON, 'LOOPGT_BACKEND_SECOND_REVIEWER':
+                        'fake'
+                })
+        self.assertEqual(second.calls, 0)
+
+    def test_the_second_reviewer_gets_its_own_settings_alone(self):
+        found = second_review.environ_for({
+            'LOOPGT_BACKEND': 'claude-code',
+            'LOOPGT_MODEL': 'claude-opus-5-5',
+            'LOOPGT_MODEL_REVIEWER': 'claude-fable-5-2',
+            'LOOPGT_EFFORT_REVIEWER': 'max',
+            'LOOPGT_PERMISSION': 'auto',
+            'LOOPGT_BACKEND_SECOND_REVIEWER': 'codex',
+            'LOOPGT_MODEL_SECOND_REVIEWER': 'gpt-6-astra',
+            'HOME': '/home/someone',
+        })
+        self.assertEqual(
+            found, {
+                'LOOPGT_PERMISSION': 'auto',
+                'LOOPGT_BACKEND_REVIEWER': 'codex',
+                'LOOPGT_MODEL_REVIEWER': 'gpt-6-astra',
+                'HOME': '/home/someone',
+            })
+
     def test_claim_graded_below_substantive_is_verified(self):
         for grade in ('INCREMENTAL', 'KNOWN'):
             with self.subTest(grade=grade):
                 self._review(grade)
                 self._prove()
-                outcome = self._seal_claim()
+                second = _SecondReviewer()
+                outcome = self._seal_claim(second=second)
+                self.assertEqual(second.calls, 0)
                 self.assertTrue(outcome.holds)
                 self.assertEqual(outcome.significance, grade)
                 self.assertEqual(self._status(), 'verified')

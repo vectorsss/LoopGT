@@ -32,7 +32,15 @@ touched result:
     ``VERDICT: APPROVE``, and ``approved`` and ``accepted`` also need
     ``SIGNIFICANCE: SUBSTANTIVE``. Once a record has ``review_verdict`` or
     ``review_significance``, they equal the verdict and the grade in
-    ``review.md``.
+    ``review.md``. A record that the pull request raises to ``approved``
+    also needs a second review by another model (``second_review_problems``,
+    ``loopgt.pipelines.second_review``): ``results/<id>/review_second.md``
+    with ``SIGNIFICANCE: SUBSTANTIVE`` and ``VERDICT: APPROVE``, left by a
+    published run that, as a seal asks of its review run
+    (``seal.content_review_problems``), reviewed the content that the seal
+    holds, and that ran on another model than the review run of the seal
+    (``unit_runs.same_model``). A record raised to ``accepted`` is a human's
+    decision and needs none, and a record ``approved`` before needs none.
 4.  If the claim is sealed, the seal records this review: same file, same
     sha256, an approving verdict and a run that played the reviewing role.
     Every seal that the pull request adds or changes in ``sealed.lock``
@@ -128,7 +136,7 @@ Usage::
 """
 
 import argparse
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 import dataclasses
 import json
 import pathlib
@@ -173,6 +181,7 @@ OTHER = 'other'
 
 _APPROVING_STATUSES = frozenset({'verified', 'approved', 'accepted'})
 _SUBSTANTIVE_STATUSES = frozenset({'approved', 'accepted'})
+_APPROVED = 'approved'
 _CLAIM_LEAN = re.compile(r'lean/.+/Claims/([A-Z][A-Za-z0-9]*)(?:/.+)?\.lean')
 _CLAIM_FOLDER = re.compile(r'lean/.+/Claims/[A-Z][A-Za-z0-9]*/.+')
 RUNS_NOTE = seal_checks.RUNS_NOTE
@@ -440,6 +449,104 @@ def _check_record(result_id: str, record: dict, verdict: str | None,
         report.problems.append(
             f'{result_id}: result.json says review_significance '
             f'"{recorded_grade}" but {review_path} says "{grade}"')
+
+
+def second_review_problems(root: pathlib.Path, result_id: str, unit_name: str,
+                           entry: dict) -> list[str]:
+    """Checks the second review of a claim raised to ``approved`` (rule 3).
+
+    Args:
+        root: The pull request's tree.
+        result_id: The result.
+        unit_name: Its claim unit, ``<domain>:<claim>``.
+        entry: The claim's seal in ``sealed.lock``.
+
+    Returns:
+        One message per problem.
+    """
+    name = f'{paths.RESULTS_DIR}/{result_id}/{ledger.SECOND_REVIEW_NAME}'
+    where = f'{result_id}: the status "approved"'
+    path = root / name
+    if not path.is_file():
+        return [
+            f'{where} needs a second review by another model, {name} '
+            '(docs/review_modes.md, "Second review")'
+        ]
+    problems = []
+    if (seal.verdict(path) != seal.APPROVE or
+            ledger.significance(path) != ledger.SUBSTANTIVE):
+        problems.append(f'{where} needs {name} to end with "SIGNIFICANCE: '
+                        f'{ledger.SUBSTANTIVE}" and "VERDICT: {seal.APPROVE}" '
+                        f'(found: {ledger.significance(path)}, '
+                        f'{seal.verdict(path)})')
+    first_id = str(_mapping(entry, 'review').get('run_id'))
+    reader = seal_checks.published_reader(root, unit_name)
+    digest = freeze.digest(path)
+    left = _second_run(root, result_id, reader, first_id, digest)
+    if left is None:
+        return problems + [
+            f'{where}: no run published in '
+            f'{run_files.directory(f"{paths.RESULTS_DIR}/{result_id}")}/ left '
+            f'{name}; the second review comes with the published record of '
+            'its run'
+        ]
+    run_id, run = left
+    problems += [
+        f'{where}: second review: {problem}'
+        for problem in seal.content_review_problems(
+            root, seal.parse_unit(unit_name), run_id, run,
+            _mapping(entry, 'files'), _mapping(entry, 'imports'), digest)
+    ]
+    first = reader(first_id) or _mapping(entry, 'review')
+    if unit_runs.same_model(first, run.get('backend'), unit_runs.model_of(run)):
+        problems.append(
+            f'{where}: the second review run {run_id} ran on '
+            f'{run.get("backend")} with {unit_runs.model_of(run)}, and the '
+            f'review run {first_id} on {first.get("backend")} with '
+            f'{unit_runs.model_of(first)}: a second review is by another '
+            'model')
+    return problems
+
+
+def _mapping(entry: dict, key: str) -> dict:
+    """A field of a seal entry that is a mapping, or an empty one."""
+    found = entry.get(key)
+    return found if isinstance(found, dict) else {}
+
+
+def _second_run(root: pathlib.Path, result_id: str,
+                reader: Callable[[str], dict | None], first_id: str,
+                digest: str) -> tuple[str, dict] | None:
+    """Finds the published run, other than the seal's review run, that left
+    the second review with this digest."""
+    for run_id in run_files.published(root, f'{paths.RESULTS_DIR}/{result_id}'):
+        record = reader(run_id) if run_id != first_id else None
+        if record is not None and record.get('review_sha256') == digest:
+            return run_id, record
+    return None
+
+
+def _check_second_review(root: pathlib.Path, base: str, result_id: str,
+                         report: Report) -> None:
+    """Applies rule 3 to a record that the pull request raises to
+    ``approved``."""
+    path = f'{paths.RESULTS_DIR}/{result_id}/{RECORD_FILE}'
+    try:
+        record = json.loads((root / path).read_text(encoding='utf-8'))
+        before = json.loads(git.show(root, base, path) or b'{}')
+    except (OSError, ValueError):
+        return  # `status` reports unreadable records.
+    if (not isinstance(record, dict) or record.get('status') != _APPROVED or
+            isinstance(before, dict) and before.get('status') == _APPROVED):
+        return
+    unit_name = f'{record.get("domain")}:{result_id}'
+    try:
+        entry = freeze.read_lock(root).units.get(unit_name)
+    except ValueError:
+        return  # The lock rules report it.
+    if isinstance(entry, dict):  # The ledger refuses an approved draft.
+        report.problems.extend(
+            second_review_problems(root, result_id, unit_name, entry))
 
 
 def _check_strict_shape(commits: Sequence[str], changes: Sequence[Change],
@@ -767,6 +874,7 @@ def check(root: pathlib.Path,
         _check_changes(root, (base, head), result_id, changes, [
             path for path in changed if result_of(path, claim_lean) == result_id
         ], report)
+        _check_second_review(root, base, result_id, report)
     if strict:
         _check_strict_shape(commits, changes, report)
         _check_strict_lean(changed, claim_lean, report)

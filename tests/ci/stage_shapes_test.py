@@ -356,6 +356,7 @@ class ShapeTest(_ShapeTestCase):
         self.assertEqual(stages.INDEX_PATH, ledger.INDEX_PATH)
         self.assertEqual(stages.RECORD_NAME, ledger.RECORD_NAME)
         self.assertEqual(stages.RUNS_NAME, unit_runs.FILE_NAME)
+        self.assertEqual(stages.SECOND_REVIEW_NAME, ledger.SECOND_REVIEW_NAME)
         self.assertEqual(stages.RUN_FILES_NAME, run_files.DIR_NAME)
         self.assertEqual(stages.PAPER_RUNS_NAME, paper_runs.DIR_NAME)
         self.assertEqual(stages.CERTIFICATE_MODULE, lean_certificates.MODULE)

@@ -216,7 +216,10 @@ else:
     `sealed.lock` and the index. The
     stage of the index changes the index and records of papers. A stage of
     seals changes `sealed.lock`,
-    the index and the `result.json` of the claims it names, which are
+    the index and the `result.json` of the claims it names, and the second
+    review of a claim graded `SUBSTANTIVE`, `review_second.md`, with its
+    run in the claim's record of runs and its published files
+    (`docs/review_modes.md`, "Second review"). The claims it names are
     claims that `seal-claim` sealed or solutions that `seal-solutions`
     sealed, not both: the result review reads the two by different rules
     (below, "Solutions").
@@ -638,7 +641,17 @@ claim's statement file `Claims/<Id>.lean` or a file in its folder
 3.  A record with status `verified`, `approved` or `accepted` needs
     `VERDICT: APPROVE`, and `approved` and `accepted` also need
     `SIGNIFICANCE: SUBSTANTIVE`. Once the record has `review_verdict` or
-    `review_significance`, both must equal what `review.md` says.
+    `review_significance`, both must equal what `review.md` says. A record
+    that the pull request raises to `approved` also needs a second review
+    by another model (`docs/review_modes.md`, "Second review"):
+    `results/<id>/review_second.md`, ending with `SIGNIFICANCE: SUBSTANTIVE`
+    and `VERDICT: APPROVE`, left by a run whose `run.json` the pull request
+    publishes with the result. That run is checked as a seal's review run
+    is (rule 4): a review of the content that the seal holds, of its own,
+    with the review's digest. And it ran on another model than the review
+    run of the seal: if both records name their model, the names differ;
+    if one does not, the backends differ. A record raised to `accepted`, a
+    human's decision, needs none, nor one `approved` before.
 4.  A seal records this review: same file, same sha256, an approving
     verdict, and a review run that played the reviewing role. This also
     holds for every seal that the pull request adds or changes, of any
@@ -753,7 +766,8 @@ An approved claim arrives with the status `candidate`, because a pull
 request under the strict rules cannot seal it. `seal-claim` seals it after
 the merge, in a pull request of its own that changes `sealed.lock`, the
 index `results/README.md` and the status: `approved` for the grade
-`SUBSTANTIVE`, `verified` for another grade (`docs/review_modes.md`).
+`SUBSTANTIVE`, after a second review that it adds, and `verified` for
+another grade (`docs/review_modes.md`).
 
 ### Solutions
 
