@@ -279,7 +279,8 @@ class RecheckTest(fake_repo.TestCase):
             (self.root / _CHALLENGE_DIR / 'unverified.json').read_text())
         self.assertEqual(listed, [])
         # A pull request that touches a result changes no challenge: two.
-        results, domain = outcome.delivered
+        self.assertEqual(len(outcome.delivered), 2)
+        results, domain = outcome.delivered[0], outcome.delivered[1]
         record = json.loads(
             fake_repo.git(self.root, 'show',
                           f'{results.commits[0]}:{_RESULT}/result.json'))
@@ -293,6 +294,19 @@ class RecheckTest(fake_repo.TestCase):
         self.assertTrue(all(path.startswith('results/') for path in first))
         self.assertIn(f'{_CHALLENGE_DIR}/unverified.json', second)
         self.assertTrue(all(path.startswith('domains/') for path in second))
+
+    def test_a_read_list_whose_items_run_on_matches_its_sources(self):
+        (self.root / _SMITH_FILE).parent.mkdir(parents=True)
+        (self.root / _SMITH_FILE).write_text('text')
+        # As a reviewer wrapped it: the citation on two lines.
+        text = ('Fine.\n\n## Read in full\n\n*   A. Smith and B. Jones, '
+                '"Bounds on Ratios",\n    DOI 10.1000/smith.2010\n\n'
+                'RECHECK: CONSISTENT\n')
+        agent = _Reviewer(text)
+        outcome = self._recheck(agent)
+        self.assertEqual(outcome.checked[0].read, (_SMITH_ENTRY,))
+        # The task names each source by its entry, which matches its record.
+        self.assertIn(_SMITH_ENTRY, ' '.join(agent.prompts[0].split()))
 
     def test_without_pdftotext(self):
         with mock.patch.object(recheck.shutil, 'which', return_value=None):

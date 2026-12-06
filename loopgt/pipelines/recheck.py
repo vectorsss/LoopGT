@@ -405,16 +405,40 @@ def verdict(path: pathlib.Path) -> str | None:
 
 
 def read_in_full(path: pathlib.Path) -> list[str]:
-    """The lines of a recheck's section "Read in full"."""
-    lines = path.read_text(encoding='utf-8').splitlines()
-    found, inside = [], False
-    for line in lines:
+    """The items of a recheck's section "Read in full": one per list item,
+    with the lines that continue it, or one per line outside a list."""
+    found: list[str] = []
+    inside = False
+    for line in path.read_text(encoding='utf-8').splitlines():
         if line.startswith('#'):
             inside = line.lstrip('#').strip() == READ_HEADING
             continue
-        if inside and line.strip().lstrip('*-').strip():
-            found.append(line.strip().lstrip('*-').strip())
+        text = line.strip()
+        if not inside or not text:
+            continue
+        if text.startswith(('*', '-')) or not line[:1].isspace() or not found:
+            found.append(text.lstrip('*-').strip())
+        else:
+            found[-1] += ' ' + text
     return found
+
+
+def citation(item: Wanted) -> str:
+    """How the task names a source: the entry of the list of unverified
+    sources that names it, which matches its record by construction, or
+    its authors, title, venue, year and identifier."""
+    if item.entry:
+        return item.entry
+    record = item.record
+    authors = record.get('authors')
+    parts = [
+        ', '.join(str(author) for author in authors) if isinstance(
+            authors, list) else '',
+        sources.label(dict(record)),
+        str(record.get('venue') or ''),
+        str(record.get('year') or ''), *sources.identifiers(dict(record))
+    ]
+    return ', '.join(part for part in parts if part)
 
 
 def _out(kind: str, unit: str) -> str:
@@ -449,8 +473,8 @@ def task(unit: str, kind: str, items: Sequence[Wanted]) -> str:
     else:
         where = f'{paths.RESULTS_DIR}/{unit}'
     out = _out(kind, unit)
-    listed = '\n'.join(f'*   {sources.label(dict(item.record))}: {item.file}'
-                       for item in items)
+    listed = '\n'.join(
+        f'*   {citation(item)}\n    Its text: {item.file}' for item in items)
     return '\n\n'.join([
         f'This run rechecks {where} against full texts that its '
         'review could not read. They are now here:', listed,
@@ -462,8 +486,9 @@ def task(unit: str, kind: str, items: Sequence[Wanted]) -> str:
         f'of it and what the text says, and, if the unit says anything that '
         'a text contradicts, what is wrong. Then a section '
         f'"## {READ_HEADING}" with one line per source you read in full, its '
-        'citation as above. The last line of the file, with nothing after '
-        f'it, is "{PREFIX} {CONSISTENT}" if the unit says nothing that the '
+        'citation as above, on one line. The last line of the file, with '
+        f'nothing after it, is "{PREFIX} {CONSISTENT}" if the unit says '
+        'nothing that the '
         f'texts contradict, else "{PREFIX} {INCONSISTENT}".',
         'Nobody is watching this run, so do not ask questions. Commit '
         f'nothing and switch to no other branch. {pipeline.FOREGROUND}'

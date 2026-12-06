@@ -549,7 +549,7 @@ class AutoChallengeDeliveryTest(_ChallengeTestCase):
 
     def test_the_records_and_the_unverified_sources_are_committed(self):
         folder = 'domains/toy/challenges/worst_ratio'
-        lee = ('C. Lee, "Efficient Fixed Points", arXiv:1201.00001 (2012).')
+        lee = 'C. Lee, "Efficient Fixed Points", arXiv:1201.00001 (2012).'
 
         def model(root):
             fake_repo.write_challenge(root)
@@ -564,7 +564,8 @@ class AutoChallengeDeliveryTest(_ChallengeTestCase):
                                                       modeler_action=model,
                                                       reviewer_action=review),
                                        deliver=delivery.COMMIT)
-        draft, sealing = outcome.delivered.commits
+        draft, sealing = outcome.delivered.commits[
+            0], outcome.delivered.commits[1]
         self.assertIn(f'{folder}/sources.json', self._files(draft))
         self.assertEqual(
             sorted(self._files(sealing)),
