@@ -17,10 +17,12 @@ What this site shows, who made it, and how far it can be trusted.
 The pictures above show the seven stages of a paper and who does the work
 of each: agents propose, machines verify, people judge.
 
-1.  **Model.** An agent, the Modeler, writes the definitions and the statements
-    of the paper in Lean, the *Setup*. Another, the Setup Reviewer, compares
-    them with the paper, definition by definition. An approved Setup is
-    *sealed*: its files cannot change any more.
+1.  **Model.** A paper is yours, or one that an agent, scout, finds from a
+    list of open questions, with the texts it cites. An agent, the Modeler,
+    writes the definitions and the statements of the paper in Lean, the
+    *Setup*. Another, the Setup Reviewer, compares them with the paper,
+    definition by definition. An approved Setup is *sealed*: its files cannot
+    change any more.
 2.  **Reproduction.** A Prover proves the paper's own theorems on the model,
     before anything new is tried. A model that cannot prove what its paper
     proves is not used.
@@ -29,22 +31,59 @@ of each: agents propose, machines verify, people judge.
     *open questions*, the most important first. A Reviewer ranks them again
     without seeing that order, and drops a new question that is not open or
     not precise; the two orders are merged.
-4.  **Challenge.** The Modeler states an open question in Lean, with the known
-    bounds as its baselines, and the Setup Reviewer checks that the statement
-    says what is open. Sealed, it is a *challenge*.
+4.  **Challenge.** First the ways in which an open question could be misread
+    are listed. Then the Modeler states it in Lean, with the known bounds as
+    its baselines and the records of the sources it cites, and writes its
+    *calibration*: small facts about its definitions, among them one that
+    each misreading would get wrong. A Prover proves them in Lean, and the
+    Setup Reviewer checks that the statement says what is open. Sealed with
+    its calibration, it is a *challenge*.
 5.  **Claim or solution.** The Researcher proposes a claim: a formal statement,
-    the baseline it improves, and a proof. Anyone, an agent or a person, may
-    instead prove a better bound on a sealed challenge, a *solution*. Its
-    statement is the challenge's, reviewed already, so Lean's check is all it
-    needs.
+    the baseline it improves, and a proof. On each calibrated challenge,
+    Solvers work at once, each in a tree of its own (*auto-solve*), and the
+    best solution of each side is kept: a better bound, or a proof or a
+    refutation of a conjecture. Anyone may run auto-solve, or solve by hand,
+    on their own copy of the repository. A solution's statement is the
+    challenge's, reviewed already, so Lean's check is all it needs: it skips
+    the review.
 6.  **Review.** Before each review an agent tries to refute the claim from its
-    English statement alone. The Reviewer then starts in a fresh context. It
-    searches the literature itself before it reads the evidence, checks the
-    proof and the sources, and gives a verdict and a grade. A claim can go
-    through five rounds.
+    English statement alone. The Reviewer then starts in a fresh context and
+    takes the claim for wrong, known or overstated until it fails to show so.
+    It searches the literature itself before it reads the evidence, checks
+    the proof and the sources, and gives a verdict and a grade. A claim can
+    go through five rounds. A claim graded substantive is reviewed again,
+    blind, by another model, and sealed only if both approve.
 7.  **Seal.** An approved claim is sealed with its review, and a proved
     solution is sealed. Neither can change any more. Surveys that come later
-    start from the sealed results.
+    start from the sealed results. What a review could not read in full
+    stays listed with the result or the challenge; once a person has the
+    texts, a reviewer reads them and checks what rests on them (*recheck*),
+    and a person decides on anything it finds wrong.
+
+Each stage is also a command of its own (`docs/agents.md`): `auto-paper`
+runs them in order for one paper, as one pull request, and `auto-setup`,
+`calibrate`, `auto-challenge`, `auto-solve`, `auto-research` and `recheck`
+run one. `auto-solve` is the one a contributor runs most: it takes one
+question, and its solutions are checked by Lean alone.
+
+## How much a run does
+
+A whole paper takes many agent runs. A challenge, for example, took about
+an hour on a recent paper. A *profile* says how much a command does, so that
+a run fits a plan and does not take all day (`docs/agents.md`, "Profiles"):
+
+| Profile | For | Challenges | Rounds of review | Solvers | Research |
+|---|---|---|---|---|---|
+| `standard` (default) | a large plan, as Claude Max 20x | the 4 that the survey ranks first | 2 | 2 at once, 1 round | 1 candidate |
+| `lite` | a small plan, as Claude Max 5x | the 2 first | 2 | 1, 1 round, on a cheaper model | none |
+| `full` | everything | all | 3 | 2 at once, 2 rounds | 1 candidate |
+
+The questions left out stay open for a later run. A cheaper model proves
+less but never makes a result wrong, since Lean checks every proof; the
+Reviewers keep the model that you set. `--estimate` says what a run would
+take, in tokens and time, before it starts, from the papers already run;
+`--budget` stops a run once it has used so many tokens, and the next run goes
+on from there.
 
 ## What a machine checks
 
@@ -104,7 +143,10 @@ on.
     item on its checklist, and freezes it. A challenge can be reviewed the same
     way. Either raises its review level to human.
 *   **What matters.** The work on a paper reaches the repository as one pull
-    request, and a person decides whether to merge it.
+    request, and a person decides whether to merge it. Where two Reviewers of
+    a substantive claim disagree, a person decides too.
+*   **The texts that agents could not read.** A person fetches them, and a
+    recheck has them read; what it finds wrong, a person decides on.
 
 ## Relations between papers and results
 

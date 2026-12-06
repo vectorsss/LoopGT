@@ -17,7 +17,7 @@ LoopGT is the domain-independent core. Each class of games plugs in as a
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/loop-dark.svg">
-  <img alt="The loop: a paper becomes a model in Lean, its theorems are reproduced, open questions are stated in Lean and calibrated, Solvers work on each challenge and Lean alone checks their solutions, agents prove and review claims, and what passes is sealed; people check the model, judge what matters and fetch the papers that agents could not read." src="docs/images/loop-light.svg">
+  <img alt="The loop: a paper, yours or one that scout finds, becomes a model in Lean, its theorems are reproduced, open questions are stated in Lean and calibrated, Solvers work on each challenge, also anyone with auto-solve, and solutions skip the review, agents prove and review claims, and what passes is sealed; people check the model, judge what matters and fetch the papers that agents could not read, which are rechecked." src="docs/images/loop-light.svg">
 </picture>
 
 Agents propose, machines verify, people judge. Each stage of a paper, and
@@ -25,11 +25,37 @@ who does its work:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/roles-dark.svg">
-  <img alt="Who does what: the seven stages of a paper in columns, and in rows the agents who propose, the machines that verify and the people who judge." src="docs/images/roles-light.svg">
+  <img alt="Who does what: the seven stages of a paper in columns, and in rows the agents who propose, the machines that verify and the people who judge, with auto-solve beside the claims and a recheck of the papers that people fetch beside the review." src="docs/images/roles-light.svg">
 </picture>
 
 The method explains each stage (`docs/method.md`). Both pictures are drawn
 by the site's code (`loopgt/website/readme.py`).
+
+## Running it
+
+One paper, from its source to its results, as one pull request:
+
+```bash
+python -m loopgt auto-paper <domain> --source notes/sources/<paper>.pdf --auto-solve --deliver pr
+```
+
+Each stage also runs alone, and `auto-solve <question>` is how most
+contributors take part: it puts Solvers on one challenge, and Lean alone
+checks what they find (`docs/agents.md`).
+
+How much a run does is its profile's, so that it fits your plan and does not
+take all day:
+
+| Profile | For | What a paper runs |
+|---|---|---|
+| `standard` (default) | a large plan, as Claude Max 20x | 4 challenges, 2 rounds of review, 2 Solvers for 1 round, 1 research candidate |
+| `lite` | a small plan, as Claude Max 5x | 2 challenges, 1 Solver for 1 round on a cheaper model, no research |
+| `full` | everything | every open question, 3 rounds, 2 Solvers for 2 rounds |
+
+Add `--profile lite` (or `full`) to a command, or set `LOOPGT_PROFILE`.
+`--estimate` prints what a run would take before it starts; `--budget 10M`
+stops it after so many tokens, and the next run goes on (`docs/agents.md`,
+"Profiles").
 
 *   **Frozen files.** The verifier, the rubric and every reviewed
     specification are hash-locked. Agents cannot edit what they are judged

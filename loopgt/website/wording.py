@@ -823,18 +823,19 @@ METHOD_NOTE = 'From {path} of the repository.'
 # The pictures of the method (loop_figure.py, roles_figure.py).
 LOOP_TITLE = 'The loop, from a paper to sealed results'
 LOOP_DESCRIPTION = (
-    'A paper becomes a model in Lean, and its theorems are reproduced there. '
-    'A survey lists its open questions, which an agent reviews and ranks, '
-    'and each is stated in Lean as a challenge, with a calibration that Lean '
-    'proves. Solvers work on each challenge at once (auto-solve), and a '
-    'solution that Lean proves is sealed without a review. Agents prove '
-    'claims and review each adversarially in up to five rounds, a claim of '
-    'the top grade by two models. What passes is sealed, and the next survey '
-    'starts from it. '
-    'People check the model, judge what matters and fetch the papers that '
-    'agents could not read, which are then rechecked.')
+    'A paper, yours or one that scout finds from a list of open questions, '
+    'becomes a model in Lean, and its theorems are reproduced there. A survey '
+    'lists its open questions, which an agent reviews and ranks, and each is '
+    'stated in Lean as a challenge, with a calibration that Lean proves. '
+    'Solvers work on each challenge at once (auto-solve, which anyone can '
+    'also run on a fork), and a solution that Lean proves is sealed without a '
+    'review. Agents prove claims and review each adversarially in up to five '
+    'rounds, a claim of the top grade by two models. What passes is sealed, '
+    'and the next survey starts from it. People check the model and judge '
+    'what matters; they fetch the papers that agents could not read in full, '
+    'and a reviewer rechecks what rests on them.')
 LOOP_STATIONS = (
-    ('Paper', 'the source'),
+    ('Paper', 'yours, or scout'),
     ('Model', 'Setup in Lean'),
     ('Reproduce', 'its theorems'),
     ('Survey', 'open questions'),
@@ -846,8 +847,8 @@ LOOP_STATIONS = (
 LOOP_AGENTS = 'agents · up to 5 rounds'
 LOOP_SURVEY = 'agents · reviewed, ranked'
 LOOP_NEXT = 'the next survey starts from the sealed results'
-LOOP_SOLUTIONS = 'solutions · Lean alone checks them, no review'
-LOOP_PEOPLE = 'people · check the model, judge what matters'
+LOOP_SOLUTIONS = 'auto-solve, also by anyone · solutions skip the review'
+LOOP_PEOPLE = 'people · check the model, judge, fetch papers to recheck'
 LOOP_LEGEND = (
     ('agent', 'a statement or a claim, while agents work on it'),
     ('sealed', 'checked by Lean: a proof (✓) or a seal (lock)'),
@@ -891,17 +892,24 @@ ROLES_BOXES = {
         ('Sealed', ('the challenge,', 'its calibration', 'proved by Lean')),
     'challenge_review': ('Review it', ('optional; raises', 'it to human')),
     'claim': ('Researcher', ('a claim and its', 'proof in Lean')),
-    'solver':
-        ('auto-solve', ('Solvers, at once,', 'on a calibrated', 'challenge')),
+    'solver': ('auto-solve', ('Solvers at once;', 'in a paper, or by',
+                              'anyone on a fork')),
     'review': ('Refute, review', ('adversarial, own', 'search; the top',
                                   'grade: two models')),
     'solution_audit':
         ('Lean audit', ('keeps the best', 'of each side;', 'no review')),
     'sealed': ('Sealed', ('the claim and its', 'review, or the', 'solution')),
-    'judge': ('Judge, merge', ('what matters;', 'fetch unread',
-                               'papers to recheck')),
+    'recheck': ('Recheck', ('a reviewer reads', 'the full texts;',
+                            'a person decides')),
+    'fetch':
+        ('Fetch papers', ('the texts agents', 'could not read', 'in full')),
+    'judge': ('Judge, merge', ('what matters;', 'one PR a paper')),
 }
 ROLES_ROUNDS = 'revised, up to 5 rounds'
 ROLES_NEXT = 'the next survey starts from the sealed results'
-ROLES_NOTE = ('Solid arrows: the work moves on. Dashed arrows: a check by a '
-              'person, which raises a review level to human.')
+ROLES_NOTE = (
+    'Solid arrows: the work moves on. Dashed arrows: what a person does, a '
+    'check that raises a review level to human, or the papers fetched for a '
+    'recheck. auto-paper runs the stages in order, one pull request a paper; '
+    'each also runs alone: auto-setup, calibrate, auto-challenge, '
+    'auto-solve, auto-research, recheck.')

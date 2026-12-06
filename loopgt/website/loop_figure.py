@@ -113,19 +113,26 @@ def _loops(pen: sketch.Pen) -> list[markup.Html]:
                     t**3 * end, u**3 * (_TRACK - _RADIUS - 8) +
                     3 * u * t * top + t**3 * (_TRACK - _RADIUS - 10)))
     middle = (start + end) / 2
+    # The pill fits its words: about seven units a letter, and a margin.
+    width = max(380, 7 * len(wording.LOOP_PEOPLE) + 40)
     found += [
         _path(pen.through(arc, jitter=1, step=40), 'loop loop-people'),
         _path(pen.head((end, _TRACK - _RADIUS - 10), (0, 1)), 'head-people'),
         _path(
-            pen.rectangle(middle - 190,
+            pen.rectangle(middle - width / 2,
                           top + 12,
-                          380,
+                          width,
                           30,
                           15,
                           passes=1,
                           jitter=0.5), 'pill-fill-people'),
-        _path(pen.rectangle(middle - 190, top + 12, 380, 30, 15, jitter=0.7),
-              'pill-people'),
+        _path(
+            pen.rectangle(middle - width / 2,
+                          top + 12,
+                          width,
+                          30,
+                          15,
+                          jitter=0.7), 'pill-people'),
         _text(middle, top + 32, wording.LOOP_PEOPLE, 'label label-people'),
     ]
     return found
