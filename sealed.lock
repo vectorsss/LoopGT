@@ -92,6 +92,103 @@
       },
       "unit": "affine_congestion@affine_series_parallel_symmetric"
     },
+    "affine_congestion@k_uniform_symmetric/calibration/20261206T222524Z": {
+      "audit": {
+        "proofs": {
+          "lean/LoopGT/Domains/AffineCongestion/Challenges/KUniformSymmetric/Calibration/Proof.lean": "a4b8e742781db0aa7a0e45a8497f7b7c073e2a71429d96ce5861788b44ba60e5"
+        },
+        "proved": {
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.affineLatencies": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.allKSets": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.kFree": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.knownJKUEx1": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.lowerBaselineSup": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.lowerMonotone": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.oneK": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.playersFree": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.strictRatio": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.sumNotMax": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.upperFloor": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.upperMonotone": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.worstEquilibrium": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ]
+        }
+      },
+      "content": {
+        "domains/affine_congestion/challenges/k_uniform_symmetric.json": "73e7a9584ff4a495a2bf82e27e834d9c28ada01142a4c4dd925acb5381ab1286",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/KUniformSymmetric.lean": "ed6e2ed2aebe5f16aaecbfb5373f07f492bbdc22bb46211a5efdda1776c0051c"
+      },
+      "files": {
+        "domains/affine_congestion/challenges/k_uniform_symmetric/calibration.json": "9789ee31f7860fb836bf08ba54b75a91604936e57996f3f53ef8cc5d8fee5c34",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/KUniformSymmetric/Calibration.lean": "fd6ed5d78bc4a0fc26f07772d2c1ffea8a86d9769d3e5214b76fb40bcab15e3e"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "calibration",
+      "origin": "seal",
+      "recorded_at": "2026-12-06T22:25:24+00:00",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/affine_congestion/challenges/k_uniform_symmetric_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261206T221939Z-setup_reviewer-claude-code-44af",
+        "sha256": "863654a3ceebf1ac6b75453c0cff39b12b6bdc2e894f22f4a88885e424efa09e"
+      },
+      "unit": "affine_congestion@k_uniform_symmetric"
+    },
     "affine_congestion@max_cost_sqrt_constant/calibration/20261206T190223Z": {
       "audit": {
         "proofs": {
@@ -854,6 +951,26 @@
         "sha256": "da99ceaa060be82be60d39b5561a4636d6937ad47a05c2e93f01c7c0f83758e2"
       },
       "sealed_at": "2026-12-06T15:22:57+00:00"
+    },
+    "affine_congestion@k_uniform_symmetric": {
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/challenges/k_uniform_symmetric.json": "73e7a9584ff4a495a2bf82e27e834d9c28ada01142a4c4dd925acb5381ab1286",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/KUniformSymmetric.lean": "ed6e2ed2aebe5f16aaecbfb5373f07f492bbdc22bb46211a5efdda1776c0051c"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "challenge",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/affine_congestion/challenges/k_uniform_symmetric_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261206T221939Z-setup_reviewer-claude-code-44af",
+        "sha256": "863654a3ceebf1ac6b75453c0cff39b12b6bdc2e894f22f4a88885e424efa09e"
+      },
+      "sealed_at": "2026-12-06T22:25:24+00:00"
     },
     "affine_congestion@max_cost_sqrt_constant": {
       "domain": "affine_congestion",
