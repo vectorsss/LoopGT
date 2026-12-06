@@ -1,0 +1,27 @@
+I approve the challenge `affine_congestion@k_uniform_symmetric` (statement, baselines and calibration), with no required changes. The review is in `domains/affine_congestion/challenges/k_uniform_symmetric_review_agent.md`. I didn't touch any of the four files under review, and I didn't seal or record anything.
+
+**Statement.** The challenge asks for the worst-case price of anarchy of the sum cost over all games where every player's strategies are all sets of exactly `k` facilities. That is one number, the supremum over every number of players `N` and every `k`. This matches the class in both cited papers and the Setup's definitions (weak pure Nash equilibrium, worst equilibrium, strict comparison, no division). A trivial solution is impossible: a game whose optimum costs 0 has only equilibria of cost 0.
+
+**Lower baseline (≈1.35188).** It is the exact supremum of the ratio of equation (12) in Section 6 of de Jong, Kern, Steenhuisen and Uetz (2018). I computed it as 1.3518847891, which matches the asymptotic upper bound of their Theorem 1. I also checked that the construction is a Nash equilibrium for every choice of its parameters.
+
+**Upper baseline (1.4131).** The paper claims this for all instances, but only as an outline in its abstract and Section 7. The best bound proved in full is 28/13 (de Jong, Klimm and Uetz 2016, Theorem 1). I redid the outlined calculation and got 1.41305, which supports the claim. I recorded the choice of 1.4131 as an open choice, not a required change. It is the stricter bar: a solution must beat the smaller value, and no solution's correctness depends on which baseline is used.
+
+**Calibration.** I checked all 13 targets:
+- Each of the eight listed misreadings is ruled out by its own target; the last one has two.
+- The floor at 8/7 comes from Example 1 of the 2016 paper. I read its Fig. 1 and brute-forced all 35³ profiles: the optimum costs 14 and the worst equilibrium 16.
+- 415/307 is confirmed exactly as the value of (12) at α = 7/3, β = 5/2.
+- Every hypothesis of a target can hold, and no target assumes the answer elsewhere.
+
+**Checks.** Both `lake build` targets succeed, and so does `.Calibration.Proof`. `selftest`, `status` and `freeze check` pass.
+
+**Suggestions (not required):**
+1. Say in the docstring of `upperBaseline` that 1.4131 is an outline, and that 28/13 is the best fully proved bound.
+2. Add a stronger floor at 4/3 from Pigou's example, which is already the small two-player game used in the calibration.
+
+My notes, decisions and the numerical script are in the run directory under `notes/` and `scripts/numerics.py`.
+
+Sources:
+- [de Jong, Kern, Steenhuisen, Uetz, authors' final version](https://ris.utwente.nl/ws/files/30100390/JKSU2017_final.pdf)
+- [de Jong, Klimm, Uetz, published chapter](https://ris.utwente.nl/ws/files/5288654/chp_3A10.1007_2F978-3-662-53354-3_9.pdf)
+- [Twente research portal entry](https://research.utwente.nl/en/publications/efficiency-of-equilibria-in-uniform-matroid-congestion-games/)
+- [Springer page](https://link.springer.com/chapter/10.1007/978-3-662-53354-3_9)

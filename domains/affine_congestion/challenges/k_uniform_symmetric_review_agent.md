@@ -1,151 +1,121 @@
-# Challenge review: `affine_congestion@k_uniform_symmetric`
+# Review of the challenge `affine_congestion@k_uniform_symmetric`
 
-Run: `runs/20261202T151506Z-setup_reviewer-claude-code-4446` (Setup Reviewer,
-unattended). Before I opened the Lean file I wrote `notes_question.md` in the
-run directory. It says what a faithful statement must say and gives the
-baselines I took from the cited source.
+Run: `runs/20261206T221939Z-setup_reviewer-claude-code-44af` (Setup Reviewer,
+unattended). This review covers the challenge's content and its calibration
+together.
+
+Before opening the Lean file I wrote my notes on the question and on both
+cited sources, `notes/01_question.md` in the run directory. The decisions I
+made without asking are in `notes/02_decisions.md`. The numerical checks are
+in `scripts/numerics.py`.
 
 Files reviewed:
 
 *   `domains/affine_congestion/challenges/k_uniform_symmetric.json`
 *   `lean/LoopGT/Domains/AffineCongestion/Challenges/KUniformSymmetric.lean`
+*   `domains/affine_congestion/challenges/k_uniform_symmetric/calibration.json`
+*   `lean/LoopGT/Domains/AffineCongestion/Challenges/KUniformSymmetric/Calibration.lean`
 
 Sources read:
 
-*   [JKSU17] J. de Jong, W. Kern, B. Steenhuisen and M. Uetz, *The asymptotic
-    price of anarchy for k-uniform congestion games*. I downloaded the
-    authors' final version,
-    https://ris.utwente.nl/ws/files/30100390/JKSU2017_final.pdf, and read it
-    in full with pdftotext: Sections 1 to 7 and the references. Crossref for
-    DOI 10.1007/978-3-319-89441-6_23 gives the same title and authors,
-    *Approximation and Online Algorithms*, LNCS, pp. 317-328, 2018.
+*   [JKSU17] J. de Jong, W. Kern, B. Steenhuisen and M. Uetz, *The
+    asymptotic price of anarchy for k-uniform congestion games*, WAOA 2017,
+    LNCS, Springer 2018, pp. 317-328,
+    https://doi.org/10.1007/978-3-319-89441-6_23. I read the authors' final
+    version, https://ris.utwente.nl/ws/files/30100390/JKSU2017_final.pdf, in
+    full: the abstract, Sections 1 to 7 and the references. Crossref gives
+    the same authors, title, pages and year.
 *   [JKU16] J. de Jong, M. Klimm and M. Uetz, *Efficiency of equilibria in
-    uniform matroid congestion games*. I downloaded the published chapter,
-    https://ris.utwente.nl/ws/files/5288654/chp_3A10.1007_2F978-3-662-53354-3_9.pdf
-    (12 pages, pp. 105-116). I read the abstract, Sections 1 and 2, the
-    statements of Theorems 1 and 2, and the references. Crossref for DOI
-    10.1007/978-3-662-53354-3_9 gives the same title and authors,
-    *Algorithmic Game Theory*, LNCS, pp. 105-116, 2016.
+    uniform matroid congestion games*, SAGT 2016, LNCS 9928, pp. 105-116,
+    https://doi.org/10.1007/978-3-662-53354-3_9. I read the published
+    chapter,
+    https://ris.utwente.nl/ws/files/5288654/chp_3A10.1007_2F978-3-662-53354-3_9.pdf:
+    the abstract, Sections 1 and 2, Section 3 up to Example 1 and Fig. 1, the
+    statement of Theorem 1, the end of its proof, Section 4 (Theorem 2) and
+    Section 5. Crossref gives the same authors, title, pages and year.
 
-Checks run:
+## The question, from my notes
 
-*   `lake build LoopGT.Domains.AffineCongestion.Challenges.KUniformSymmetric`:
-    the build completed successfully.
-*   `loopgt.core.challenges.load(...)`: the JSON file parses. Kind `bound`,
-    both sides `Rat`, `RaisesLowerBoundInLimit` on the lower side and
-    `LowersUpperBound` on the upper side, no certificate.
-*   `ci.gate.lean_lint.findings` on the Lean file: none.
-*   `python -m loopgt selftest affine_congestion`: the checkers pass their
-    fixtures. `python -m loopgt status`: ledger OK.
-    `python -m loopgt freeze check`: frozen files OK.
-*   Numerical check, done before reading the Lean file. The supremum of
-    [JKSU17], equation (12), over `α, β > 1` is 1.3518847890766, at
-    `α ≈ 2.28993`, `β ≈ 2.50618`. That equals `1/(1 - μ)` for the maximum
-    `μ = 0.2602920` of equation (11). I also reran the Section 7 sketch with
-    `c̄_u ≥ c_O^max/4` in place of `c_O^max/2`, which halves the U term in
-    the denominator of (11). It gives `μ' = 0.2923114` and
-    `1/(1 - μ') = 1.4130509`. That agrees with "< 1.4131".
-*   `scripts/check_jksu_instance.py` in the run directory builds the Section 6
-    instance for `α = 7/3`, `β = 5/2`, `|U| = 15`: 27 players, 455
-    resources, `k = 35`. It checks the Nash condition exactly against every
-    single exchange. Costs are separable, so a profile is Nash exactly when
-    no single exchange helps. The ratio of the equilibrium cost to the cost
-    of the `OPT` profile is `415/307`, exactly `lowerValue (7/3) (5/2)`.
+The quantity is the pure price of anarchy of the sum social cost,
+`max over weak PNE A of Sum(A) / min over profiles P of Sum(P)`. The
+instances are affine congestion games (`a_e, b_e ≥ 0`, `N ≥ 1`) in which
+every player's strategies are all the `k`-subsets of the facilities, with one
+`k` for the whole game. The game is therefore symmetric. The number of
+players and `k` are free. The worst case is the supremum over the class.
 
-## The question and the statement
+*   A better lower bound `c` is a value above about 1.35188 such that games
+    of the class come arbitrarily close to `c` or exceed it.
+*   A better upper bound `c` is a value below the best published bound for
+    all `N` such that no game of the class exceeds it, whatever its `N`.
 
-Q7 asks for the pure price of anarchy of the sum social cost of symmetric games
-in which every player's strategies are all sets of exactly `k` facilities, with
-affine latencies, as a function of `N` and `k`, and for its supremum over all
-`N`. My notes asked for:
-
-*   affine latencies `a_e x + b_e` with `a_e, b_e ≥ 0` and `N ≥ 1` players;
-*   a common strategy set equal to all `k`-subsets of the facilities;
-*   pure Nash equilibria with weak inequalities ([JKSU17], Section 2, "no
-    other choice would strictly decrease her cost");
-*   the ratio of the cost of an equilibrium to the optimum, and the worst case
-    over the class;
-*   a lower side that a sequence of instances can meet, since the value
-    1.35188… is a supremum and not attained, and an upper side over all
-    instances, for every `N` and every `k`.
-
-Definitions, unfolded:
-
-*   `IsKUniformGame G := ∃ k, ∀ i, G.strategies i = Finset.powersetCard k
-    Finset.univ`. Every player's strategy set is all `k`-subsets of
-    `Fin G.numFacilities`, so the game is symmetric. This is [JKSU17],
-    Section 2: "Each player i ∈ N has to pick a prescribed number k of
-    resources in R" on a complete bipartite graph. Right.
-*   `Valid` (sealed Setup) requires `0 < numPlayers`, nonempty strategy sets
-    and `a_e, b_e ≥ 0`. Together with the condition it gives
-    `k ≤ numFacilities`. The case `k = 0` is admitted: the only strategy is
-    `∅` and every cost is 0. Such a game never satisfies `sumExceeds G r`
-    for any `r`, because `r * 0 < 0` is false. It cannot help a solution of
-    either side, and the docstring says so.
-*   `sumExceeds G r := ∃ A, IsPureNash A ∧ ∃ P, IsProfile P ∧
-    r * sumCost P < sumCost A` comes from the sealed Setup. For `r ≥ 0` it
-    says that the game's PoA is above `r`. The worst case over the class is
-    the supremum over all `N` and `k`.
-*   Monotonicity (`lean/LoopGT/Core.lean`): on valid games `sumCost P ≥ 0`,
-    so `r' ≤ r` and `r * sumCost P < sumCost A` give
-    `r' * sumCost P < sumCost A`. So `sumExceeds G b` gets weaker as `b`
-    decreases. Right.
-*   `lowerValue α β` is [JKSU17], equation (12), second line, verbatim. The
-    docstring's first line (Nash cost and `OPT` cost over `|U|²`) is (12)'s
-    first line, and I checked by algebra that multiplying both by
-    `2/(α - 1)` gives the second line. Right.
-*   `lowerBaseline := ⨆ p : {p : ℝ × ℝ // 1 < p.1 ∧ 1 < p.2}, lowerValue p.1.1
-    p.1.2`. In ℝ, `⨆` is the true supremum only if the range is bounded
-    above; otherwise it is 0. The docstring proves the range is bounded:
-    numerator minus denominator `= 1 + 1/β - 2/β² ∈ (0, 2)` for `β > 1`, and
-    denominator `≥ 2/β² + 1 - 1/β ≥ 7/8` (minimum at `1/β = 1/4`). So the
-    supremum is real, about 1.3518848. Taking the exact supremum rather than
-    a five-decimal truncation leaves no gap that a solution could fill by
-    re-proving the known construction. Right.
-*   `upperBaseline := 14131/10000`, the value [JKSU17] states (abstract and
-    Section 7). Right (see the table and Open choices).
-*   `lower c := RaisesLowerBoundInLimit family IsKUniformGame sumExceeds
-    (c : ℝ) lowerBaseline` unfolds to `lowerBaseline < c` and, for every
-    `b < c`, a valid game of the class whose PoA is above `b`, that is
-    `PoA_unif ≥ c`. Right.
-*   `upper c := LowersUpperBound family IsKUniformGame sumExceeds (c : ℝ)
-    upperBaseline` unfolds to `c < 1.4131` and, for every valid game of the
-    class, every PNE `A` and every profile `P`, `sumCost A ≤ c * sumCost P`,
-    that is `PoA_unif ≤ c`, for every `N` and `k`. Right. The form is the same
-    as in the sealed challenges `paving_matroid_symmetric` and
-    `affine_series_parallel_symmetric`.
-*   Trivial solutions. The condition admits valid instances (one player, one
-    facility, `k = 1`, and the Section 6 instances), so `upper` is not
-    vacuous. The quantity is not constant. Can a game of the class have
-    optimum 0 and a PNE of positive cost, which would make `lower` trivial?
-    No. A zero-cost profile uses only facilities with `a_e = b_e = 0`, at
-    least `k` of them. A player of positive cost at `A` uses some facility of
-    positive cost, and among those zero facilities there is one it does not
-    use. Exchanging the two lowers its cost to 0 on that facility, so `A` is
-    not Nash.
-*   Imports: only `LoopGT.Domains.AffineCongestion.Setup`. The module builds.
+Neither [JKSU17] nor [JKU16] gives a bound for a fixed `N`, or a bound for a
+fixed `k ≥ 2` above 4/3 apart from [JKU16]'s 47/35 for `k = 5`.
 
 ## Sides and baselines
 
 | Side | Value in the Lean file | Value in the source | Verdict |
 |---|---|---|---|
-| lower (`RaisesLowerBoundInLimit`, `Rat`) | `lowerBaseline = ⨆_{α,β>1} lowerValue α β ≈ 1.3518848` | [JKSU17], Section 6, equation (12). The parametric symmetric `k`-uniform instances with affine costs have PNE-to-`OPT` ratio `lowerValue α β`, "= 1.35188…" at `α ≈ 2.3`, `β ≈ 2.5`. My numerical supremum is 1.3518847890766. It matches the upper bound of Theorem 1 and (11), so it is tight as `N → ∞`. The hypotheses are the class of the question. | right. I re-checked one instance exactly. The baseline is the exact supremum, not a truncation |
-| upper (`LowersUpperBound`, `Rat`) | `upperBaseline = 14131/10000` | [JKSU17], abstract: "an upper bound on the price of anarchy < 1.4131, for all instances"; Section 7: "still leads to a reasonably small PoA < 1.4131 for all instances". This holds for every `N` and every `k`. It is a sketch, not a numbered theorem. My reconstruction gives 1.4130509. The best numbered theorem is [JKU16], Theorem 1, `28/13`. | right (see Open choices) |
+| `lower`, `RaisesLowerBoundInLimit`, `Rat` | `lowerBaseline = ⨆_{α,β>1} lowerValue α β`, where `lowerValue` is [JKSU17] (12) verbatim. `lower c` means `lowerBaseline < c` and every `b < c` is exceeded (`sumExceeds`) by a valid game with `IsKUniformGame`. | [JKSU17], Section 6: for parameters `α, β > 1` and `|U|`, a symmetric `k`-uniform affine game with `k = α|U|` whose NE-to-`OPT`-profile ratio is (12). The source evaluates it as "= 1.35188…" at `α ≈ 2.3`, `β ≈ 2.5`. I computed the supremum as 1.3518847891 at `α ≈ 2.28993`, `β ≈ 2.50618`. This equals `1/(1-μ)` for the `μ = 0.2602920` of (11), so it is tight with Theorem 1. | right. The class and hypotheses are the same, and the value is the exact supremum, not a truncation. I checked that the Section 6 profile is a weak NE against every exchange for every `α, β > 1`; the ties are at `I`'s deviations to `B`. The `OPT` profile is only a profile, and the true optimum is no larger, so (12) is a valid lower bound. Rational `α, β` give finite instances, and continuity gives the supremum over the reals. |
+| `upper`, `LowersUpperBound`, `Rat` | `upperBaseline = 14131/10000`. `upper c` means `c < 1.4131` and no valid game with `IsKUniformGame` has `sumExceeds G c`. | [JKSU17], abstract ("an upper bound on the price of anarchy < 1.4131, for all instances") and Section 7 (the analysis of Sections 4 and 5 with `c̄_u ≥ c_O^max/4` from Lemma 5 in place of `c_O^max/2`). I redid (11) with that change and got `μ' = 0.2923114` and `1/(1-μ') = 1.4130509 < 1.4131`. The best fully proved bound for all instances is [JKU16], Theorem 1: `28/13`. | right, an open choice (below). The source claims the value for every `N` and `k`, and I reproduced the outline it gives. |
 
 ## Definitions and statements
 
-| Definition or statement | Source reference | Verdict | Note |
+| Definition / statement | Source reference | Verdict | Note |
 |---|---|---|---|
-| `IsKUniformGame` | [JKSU17], Section 2; [JKU16], Section 2 | right | symmetric by construction. [JKU16] allows a common `R_i ⊆ R`, and the docstring correctly argues that the classes have the same worst case |
-| `lowerValue` | [JKSU17], Section 6, equation (12) | right | both lines of (12) checked algebraically |
-| `lowerBaseline` | [JKSU17], Section 6, (11), Theorem 1 | right | bounded range proved in the docstring, so `⨆` is the real supremum |
-| `upperBaseline` | [JKSU17], abstract and Section 7 | right | the value the source states |
-| `lower` | the question; Core `RaisesLowerBoundInLimit` | right | `PoA_unif ≥ c > lowerBaseline` |
-| `upper` | the question; Core `LowersUpperBound` | right | `PoA_unif ≤ c < 1.4131`; the class is not empty |
-| module docstring | [JKSU17], Sections 2, 6, 7; [JKU16], Sections 1, 2, Theorems 1 and 2 | right | the quotes match both texts: [JKU16] Theorem 1 is `28/13`, Theorem 2 is `7 - 4√2 ≈ 1.343` "for large enough k", and the `k = 1` value `4/3` is quoted from Lücking et al. [20] and Fotakis [12] of [JKU16] |
-| docstring of `lowerBaseline`, realisability | [JKSU17], Section 6 | right | the integrality conditions are what the construction needs. The equilibrium is weak (ties `1 = 1` for `I`'s deviations to `B`), which matches the Setup's weak `IsPureNash` |
-| JSON `lower.baseline` | [JKSU17], Section 6, (12), Theorem 1 | right | formula, value, URL and DOI match; pages 317-328 and 2018 match Crossref |
-| JSON `upper.baseline` | [JKSU17], abstract and Section 7; [JKU16], Theorem 1 | right | DOIs and pages match Crossref |
+| `IsKUniformGame G := ∃ k, ∀ i, G.strategies i = Finset.powersetCard k Finset.univ` | [JKSU17], Section 2 ("Each player i ∈ N has to pick a prescribed number k of resources in R", on a complete bipartite graph); Introduction ("any of the k-element subsets"); [JKU16], Section 2 | right | There is one `k` for the game, and it is chosen before `i` is quantified. "All" sets is an equality, not a subfamily, and the game is symmetric by construction. [JKU16] allows a common `R' ⊆ R`. The facilities outside `R'` are in no strategy and change no cost, and the docstring says so correctly. |
+| `family`, `Game.Valid` (Setup, sealed) | [JKSU17], Section 2, `a, b ∈ R_+`; [JKU16], `α_r, β_r ≥ 0` | right | `strategies_nonempty` gives `k ≤ numFacilities`, which every instance of the source satisfies. `k = 0` is admitted, but every profile then costs 0 and no `r` is exceeded (`Stmt_strictRatio`), so it cannot help any solution. |
+| `IsPureNash`, `sumCost`, `sumExceeds` (Setup, sealed) | [JKU16], Section 2: `πi(s) ≤ πi(s'i, s−i)`, `C(s) = ∑ πi(s)`, `PoA(I) = max_NE C(NE)/C(OPT)`, `PoA(G) = sup_I`. [JKSU17], Section 2: "no other choice would strictly decrease her cost". | right | Weak NE, worst equilibrium, sum, strict comparison, no division. |
+| `lowerValue α β` | [JKSU17], (12), second line | right | I checked the first line of (12) at `α = 7/3`, `β = 5/2` exactly: both lines give `415/307`. |
+| `lowerBaseline` | [JKSU17], Section 6, (11), (12), Theorem 1 | right | The docstring's proof that the range is bounded holds. The difference is `1 + 1/β - 2/β² ≤ 9/8`, and the denominator is at least `7/8`. So `⨆` is the real supremum, and `Stmt_lowerBaselineSup` confirms that it is not 0. |
+| `upperBaseline` | [JKSU17], abstract and Section 7 | right | See Open choices and Suggestion 1. |
+| `lower c` | the question; Core `RaisesLowerBoundInLimit` | right | It means `PoA_unif ≥ c > lowerBaseline`. By Theorem 1, a solution needs instances with few players, which is exactly the open question of [JKSU17], Section 7. It is not trivial: a game of the class whose optimum costs 0 has only NE of cost 0. A positive-cost player would swap a positive facility for one of the at least `k` free ones it does not use. |
+| `upper c` | the question; Core `LowersUpperBound` | right | It means `PoA_unif ≤ c < 1.4131` for every `N` and `k`. It is not vacuous, because `Stmt_playersFree` proves `Witness`, and it is not trivially won, because of `Stmt_upperFloor`. |
+| Imports | `docs/domain_packs.md`, "Challenges" | right | The challenge imports only the Setup. `Calibration.lean` imports only the challenge. |
+| Module docstring | [JKSU17], Sections 2, 6, 7; [JKU16], Sections 1, 2, Theorems 1 and 2 | right | The quotes match both texts. [JKU16] Theorem 1 is `28/13`, and Theorem 2 is `7 - 4√2 ≈ 1.343` "for large enough k". |
+| Docstring of `lowerBaseline`, realisability | [JKSU17], Section 6 | right | The integrality conditions listed are what the construction needs. With them, `k - |O|/β - |U| = (α-1)(1-1/β)|U|` is an integer too. |
+| JSON `lower`, `upper` | the Lean file; [JKSU17]; [JKU16] | right | The predicates and the type `Rat` match the Lean file. The citations, pages, DOIs and links are right; I opened both PDFs and checked both DOIs on Crossref. |
+
+## Calibration
+
+| Target | Kind | What it tests | Verdict |
+|---|---|---|---|
+| `lowerMonotone` | monotone, lower | `sumExceeds`, the relation of `lower`, gets weaker as `r` decreases on valid games | right |
+| `upperMonotone` | monotone, upper | the same for `upper`, which uses the same `sumExceeds` | right |
+| `upperFloor` | floor, upper | `∀ c < 8/7, ¬ upper c`, from [JKU16], Example 1 | right. I read Fig. 1. In the NE, players 1 and 2 use `{1,2,4,5}` and player 3 uses `{1,3,6,7}`. In `OPT`, the players use `{1,2,3,4}`, `{1,2,3,5}` and `{1,2,6,7}`. The encoding matches with indices shifted by 1. The instance attains `8/7`, and `sumExceeds` is strict, so the floor is `c < 8/7`. |
+| `knownJKUEx1` | known | Example 1 is valid and in the class; the lower profile of Fig. 1 is a PNE of `Sum = 16`; the upper profile has `Sum = 14`; every `r < 8/7` is exceeded | right. Brute force over all `35³` profiles gives an optimum of 14, a worst NE of 16 and a best NE of 14. The source's NE costs are `(6, 6, 4)` and its `OPT` costs `(5, 5, 4)`. |
+| `allKSets` | distinguish, misreading 1 | `partialGame` is symmetric with 1-element strategies but is not in the class; `atMostOne` (with `∅`) and `atLeastOne` (with `{0,1}`) are not in the class; `linkGame 2` is, with strategies exactly `{{0},{1}}` | right. Each of the three readings admits a game that the challenge excludes. |
+| `oneK` | distinguish, misreading 2 | `mixedK` satisfies `∀ i, ∃ k, …` and is neither symmetric nor in the class | right. It also satisfies the variant that constrains only player 0, with `k = 1`. |
+| `playersFree` | distinguish, misreading 3 | `linkGame N` is valid and in the class for every `N ≥ 1`; `linkGame 2` exceeds 1; `Witness`; `upperBaseline = 1.4131`, not 1.35189; `upper` and `lower` unfold to statements over every valid game of the class, whatever its `N` | right. A bound `N₀ ≤ numPlayers` would exclude `linkGame 1`, a limit form would break the two `↔`, and the asymptotic 1.35189 is not the baseline. |
+| `kFree` | distinguish, misreading 4 | `soloGame k` is in the class for every `k`, 0 included; `linkGame 2` (`k = 1`) and `g2` (`k = 2`) both exceed 1; `¬ lower (4/3)` | right. A fixed `k`, or the exclusion of `k = 1`, drops one of them. |
+| `affineLatencies` | distinguish, misreading 5 | `linkGame 2` exceeds 1 with `f_1 = 2` (slope 0, intercept 2) and different slopes | right. Each of the three restrictions excludes it. |
+| `sumNotMax` | distinguish, misreading 6 | `linkGame 2` exceeds 1 for the sum but not for the maximum | right. I checked all four profiles: `Max = 2` in each. |
+| `worstEquilibrium` | distinguish, misreading 7 | `linkGame 2` exceeds 1 through the weak PNE `({0},{0})`; the PNE `({0},{1})` has the least `Sum`; there is no strict equilibrium | right. The best-equilibrium, every-equilibrium and strict-equilibrium readings all fail to exceed 1 on `linkGame 2`. |
+| `strictRatio` | distinguish, misreading 8 (ratio) | `sumExceeds (linkGame 2) r ↔ r < 4/3`; `zeroGame` and `kZeroGame` (all costs 0) exceed no `r` | right. A weak comparison would exceed at `4/3`, and a ratio with `0/0` or `sSup` would make the zero games exceed some `r`. |
+| `lowerBaselineSup` | distinguish, misreading 8 (supremum) | `lowerValue (7/3) (5/2) = 415/307 ≤ lowerBaseline < upperBaseline` | right. The supremum is not the junk value 0, and the two baselines are on the right sides of each other. I confirmed `415/307` exactly. |
+
+Every misreading of the list (1 to 8) has a `distinguish` target that rules
+it out. Every hypothesis of a target can hold: the monotone targets
+quantify over valid games, and the floor over rationals below `8/7`. No
+target assumes the answer to the question on other instances. The JSON file
+has all the kinds it needs: `floor` on `upper`, `monotone` on both sides,
+`distinguish` and `known`.
+
+## Checks run
+
+*   `lake build LoopGT.Domains.AffineCongestion.Challenges.KUniformSymmetric`:
+    the build completed successfully.
+*   `lake build LoopGT.Domains.AffineCongestion.Challenges.KUniformSymmetric.Calibration`:
+    the build completed successfully. The same holds for `.Calibration.Proof`.
+*   `python -m loopgt selftest affine_congestion`: the checkers pass their
+    fixtures. `python -m loopgt status`: the ledger is OK.
+    `python -m loopgt freeze check`: the frozen files are OK.
+*   `scripts/numerics.py` computes:
+    *   the supremum of (12), 1.3518847891;
+    *   `μ` of (11), 0.2602920, so `1/(1-μ)` is 1.3518847891;
+    *   the Section 7 variant `μ' = 0.2923114`, so `1/(1-μ')` is 1.4130509;
+    *   `lowerValue(7/3, 5/2) = 415/307`, exactly, from both lines of (12);
+    *   [JKU16], Example 1, by brute force;
+    *   every profile of `linkGame 2`.
 
 ## Required changes
 
@@ -153,45 +123,46 @@ none
 
 ## Suggestions
 
-1.  [wording] Add to the docstring of `upperBaseline` that redoing the Section
-    7 sketch gives about 1.41305. Then a reader knows that a solution with
-    `c` in `(1.41305, 1.4131)` may just formalise the sketch of [JKSU17] and
-    is not a new bound. That is still worth having, since the source gives
-    no full proof.
-2.  [wording] `domains/affine_congestion/frontier.md` (not part of this unit)
-    still says that [JKSU17] was "not read" and that "the exact constants and
-    the theorem numbers are not checked against the source". The challenge
-    has now checked them. The next update of the frontier could say so.
+1.  [wording] The docstring of `upperBaseline` says "The bound holds for every
+    number of players and every `k`" without saying that [JKSU17] gives the
+    bound only as an outline (Section 7). It could say that, add that redoing
+    (11) with `c̄_u ≥ c_O^max/4` gives about 1.41305, and name `28/13`
+    ([JKU16], Theorem 1) as the best bound proved in full. A reader would
+    then see that a solution with `c` in `(1.41305, 1.4131)` writes out the
+    sketch of [JKSU17] rather than finding a new bound.
+2.  [calibration] The floor at `8/7` is far below the known `1.35188`. A
+    second floor target at `4/3` would be stronger, from Pigou's example of
+    [JKSU17], Section 1 and Lemma 3, which is `linkGame 2`. It is almost free
+    given `Stmt_strictRatio`.
 
 ## Open choices
 
 *   **The form of the answer.** The question asks for the PoA as a function
     of `N` and `k` and for its supremum over `N`. The challenge states one
-    number, the worst case over all `N` and all `k`. Both published bounds
-    are about this number. The lower bound is approached only when `|U|`,
-    and with it `N` and `k = α|U|`, grows, and the upper bound holds for
-    every `N` and `k`. No published bound is specific to a fixed `N`, or to a
-    fixed `k ≥ 2` apart from [JKU16]'s `47/35` for `k = 5`, which is below
-    both baselines. The docstring says this explicitly. The challenge does
-    not count improvements for a fixed `N` or `k`.
-*   **Upper baseline 1.4131 rather than 28/13.** 1.4131 is stated in the
-    abstract and Section 7 of [JKSU17] with a proof sketch, not as a numbered
-    theorem. 28/13 is the best fully proved numbered bound ([JKU16],
-    Theorem 1). The challenge takes 1.4131. This is the conservative choice:
-    a solution must beat the smaller value, and my reconstruction of the
-    sketch confirms it (1.41305).
-*   **Exact lower baseline.** The source gives "1.35188…" to five decimals.
-    The challenge takes the exact supremum of (12) over `α, β > 1`, an
-    irrational-looking real, rather than a rational truncation.
-*   **The literal class.** All `k`-subsets of all facilities, as in [JKSU17]
-    and the question. [JKU16] allows a common subset `R'`, and the docstring
-    shows that the worst case is the same.
-*   **`k = 0` and an optimum of cost 0.** These are admitted but harmless:
-    `sumExceeds` never counts such a game above any `r`, and an optimum of
-    cost 0 forces every PNE to cost 0 (argument above).
-*   **Lower side in the limit form.** The supremum of (12) is apparently
-    attained only at irrational `α, β`, so no single instance attains it.
-    `RaisesLowerBoundInLimit` admits both a single instance and a sequence.
+    number, the supremum over all `N` and all `k`. Both published bounds are
+    about this number, and the module docstring says so. Improvements for a
+    fixed `N` or a fixed `k` are not counted. Section 7's question, whether
+    instances with few players exceed 1.35188, is exactly what `lower c`
+    with `c > lowerBaseline` would settle.
+*   **Upper baseline 1.4131 rather than 28/13.** [JKSU17] claims `< 1.4131`
+    for all instances in its abstract, and in Section 7 it says which
+    estimate of its proof to weaken. I reproduced that outline (1.41305).
+    `28/13` is the best bound proved in full. The challenge takes 1.4131,
+    the conservative choice: a solution must beat the smaller value, and
+    `28/13` would count as new a value that the literature already claims to
+    beat. No solution's correctness depends on this choice.
+*   **The exact lower baseline.** The source gives "1.35188…". The
+    challenge takes the exact supremum of (12) over `α, β > 1`, so no
+    rational truncation leaves a gap that re-proving the known construction
+    would fill.
+*   **The literal class.** The challenge takes all `k`-subsets of all
+    facilities, as in [JKSU17] and the question. [JKU16]'s common `R' ⊆ R`
+    gives the same worst case.
+*   **`k = 0`.** It is admitted and harmless: every cost is 0, and no `r` is
+    exceeded.
+*   **The limit form of the lower side.** The supremum of (12) is
+    apparently attained only in the limit, so the lower side admits
+    sequences of instances as well as single instances.
 
 ## Doubts for a human
 

@@ -1,0 +1,40 @@
+{
+  "run_id": "20261206T221939Z-setup_reviewer-claude-code-44af",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.337",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "fa7963c5c85af9b21497bc26f66ae7d5cccae679",
+  "started": "2026-12-06T22:19:39+00:00",
+  "finished": "2026-12-06T22:25:24+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "affine_congestion@k_uniform_symmetric",
+  "review_kind": "content",
+  "reviewed_files": {
+    "domains/affine_congestion/challenges/k_uniform_symmetric.json": "73e7a9584ff4a495a2bf82e27e834d9c28ada01142a4c4dd925acb5381ab1286",
+    "lean/LoopGT/Domains/AffineCongestion/Challenges/KUniformSymmetric.lean": "ed6e2ed2aebe5f16aaecbfb5373f07f492bbdc22bb46211a5efdda1776c0051c",
+    "domains/affine_congestion/challenges/k_uniform_symmetric/calibration.json": "9789ee31f7860fb836bf08ba54b75a91604936e57996f3f53ef8cc5d8fee5c34",
+    "lean/LoopGT/Domains/AffineCongestion/Challenges/KUniformSymmetric/Calibration.lean": "fd6ed5d78bc4a0fc26f07772d2c1ffea8a86d9769d3e5214b76fb40bcab15e3e"
+  },
+  "reviewed_imports": {
+    "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+  },
+  "review_sha256": "863654a3ceebf1ac6b75453c0cff39b12b6bdc2e894f22f4a88885e424efa09e",
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 14784,
+    "output_tokens": 33145,
+    "cache_read_input_tokens": 2590569,
+    "cache_creation_input_tokens": 121773
+  }
+}
