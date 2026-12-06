@@ -24,11 +24,14 @@ challenge of that question.
     the challenge's two files, which the base does not have, and may add
     its calibration, both files of it, and the proofs of the calibration.
     In ``challenges/<question>/`` it adds ``calibration.json`` and nothing
-    else but the declaration of a certificate module (below), and no
-    review. The JSON file has the form of ``challenges`` and names an open
-    question of the domain's register, and the domain's Setup is sealed or
-    frozen. The Lean file opens the challenge's namespace, and
-    the calibration's file the calibration's. The draft stays at the level
+    else but the records of the challenge's sources, ``sources.json``
+    (``loopgt.records.sources``), and the declaration of a certificate
+    module (below), and no review and no list of unverified sources, which
+    the owner's pipeline writes from its review. The JSON file has the
+    form of ``challenges`` and names an open question of the domain's
+    register, and the domain's Setup is sealed or frozen. The Lean file
+    opens the challenge's namespace, and the calibration's file the
+    calibration's. The draft stays at the level
     ``draft`` until the owner's pipeline seals it, with a calibration that
     the audit proves (``loopgt.core.seal``). The Lean lint reads the Lean
     files like any other (``lean_lint``).
@@ -55,6 +58,7 @@ from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.records import lean_certificates
 from loopgt.records import questions
+from loopgt.records import sources
 from ci import git
 
 _LEAN = re.compile(rf'{paths.LEAN_DIR}/.+/{challenges.LEAN_DIR}/.+\.lean')
@@ -218,15 +222,19 @@ def _file_problems(root: pathlib.Path, base: str, domain: domains.Domain,
     """Checks that a draft changes its own files alone, and adds them."""
     unit = f'{domain.name}@{question}'
     proofs = challenges.calibration_proof_dir(domain, question)
+    records = sources.challenge_path(domain.name, question)
     problems = [
         f'{path}: a pull request that drafts the challenge {unit} changes '
-        f'nothing but {", ".join(files)}, the proofs in {proofs} and its '
-        'certificate module'
+        f'nothing but {", ".join(files)}, the proofs in {proofs}, the records '
+        f'of its sources, {records}, and its certificate module'
         for path in sorted(
             set(changed) - set(files) -
-            set(_certificate_files(domain, question)))
+            set(_certificate_files(domain, question)) - {records})
         if not path.startswith(proofs)
     ]
+    if records in changed and git.show(root, base, records) is not None:
+        problems.append(f'{records}: the records of the challenge {unit} exist '
+                        'at the base; a draft adds them')
     for path in files:
         if git.show(root, base, path) is not None:
             problems.append(f'{path}: the challenge {unit} exists at the base; '

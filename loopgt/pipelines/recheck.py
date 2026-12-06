@@ -54,6 +54,7 @@ import subprocess
 import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 
+from loopgt.core import challenges
 from loopgt.core import domains
 from loopgt.core import paths
 from loopgt.core import seal
@@ -68,9 +69,13 @@ from loopgt.records import unit_runs
 
 # Where a person leaves the texts of a domain's sources (``scout``).
 SOURCES_DIR = 'notes/sources'
-# The recheck of a result, and of a model.
+# The kinds of unit that a recheck reads.
+RESULT, MODEL, CHALLENGE = 'result', 'model', 'challenge'
+# The recheck of a result, of a model, and of a challenge (in
+# ``challenges/<question>/``).
 RESULT_FILE = 'review_recheck.md'
 MODEL_FILE = 'setup_recheck_agent.md'
+CHALLENGE_FILE = 'recheck_review_agent.md'
 # The last line of a recheck, and the section of the sources read in full.
 PREFIX = 'RECHECK:'
 CONSISTENT = 'CONSISTENT'
@@ -99,15 +104,16 @@ class Wanted:
     """A source whose full text a unit wants.
 
     Attributes:
-        unit: The result's id, or the domain for its model.
-        model: Whether the unit is the model.
+        unit: The result's id, the domain for its model, or
+            ``<domain>@<question>`` for a challenge.
+        kind: ``RESULT``, ``MODEL`` or ``CHALLENGE``.
         record: The source's record.
         entry: The entry of ``unverified_sources`` that names it, for a
             result.
         file: Where its text goes, from the repository root.
     """
     unit: str
-    model: bool
+    kind: str
     record: Mapping[str, object]
     entry: str | None
     file: str
@@ -132,13 +138,16 @@ class Checked:
     """One unit rechecked.
 
     Attributes:
-        unit: The result's id, or the domain for its model.
+        unit: The result's id, the domain for its model, or
+            ``<domain>@<question>`` for a challenge.
+        kind: ``RESULT``, ``MODEL`` or ``CHALLENGE``.
         run_id: The reviewing run.
         verdict: ``CONSISTENT`` or ``INCONSISTENT``.
         file: The recheck, from the repository root.
         read: The entries of ``unverified_sources`` that it read in full.
     """
     unit: str
+    kind: str
     run_id: str
     verdict: str
     file: str
@@ -153,12 +162,13 @@ class RecheckOutcome:
         wanted: Every source that a unit wants, found or not.
         placement: What ``--papers`` did, if it was given.
         checked: The units rechecked.
-        delivered: What delivery did.
+        delivered: What delivery did: the results, then the model and the
+            challenges, each with a pull request of its own.
     """
     wanted: tuple[Wanted, ...]
     placement: Placement | None
     checked: tuple[Checked, ...]
-    delivered: delivery.Delivered = delivery.Delivered()
+    delivered: tuple[delivery.Delivered, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -167,8 +177,9 @@ class RecheckOptions:
 
     Attributes:
         papers: A folder of PDFs to identify (``place``), or None.
-        units: Recheck only these units, results by id and the model by
-            the domain's name; all if empty.
+        units: Recheck only these units: results by id, the model by the
+            domain's name, challenges as ``<domain>@<question>``; all if
+            empty.
         permission: Permission level of the reviewers, or None for the
             environment's.
         allow_unlocked: Start runs even if ``freeze.check`` fails.
@@ -235,28 +246,38 @@ def _records(root: pathlib.Path, path: str) -> list[dict]:
 
 
 def _named(root: pathlib.Path,
-           domain: str) -> list[tuple[str, bool, dict, str | None]]:
-    """The unit, whether it is the model, the record and the entry of each
-    source that a unit of the domain wants (``wanted``)."""
+           domain: str) -> list[tuple[str, str, dict, str | None]]:
+    """The unit, its kind, the record and the entry of each source that a
+    unit of the domain wants (``wanted``)."""
     results, problems = ledger.load_all(root)
     if problems:
         raise RecheckError('the ledger has problems; run `python -m loopgt '
                            'status` first: ' + '; '.join(problems))
-    found: list[tuple[str, bool, dict, str | None]] = [
-        (domain, True, record, None)
+    found: list[tuple[str, str, dict, str | None]] = [
+        (domain, MODEL, record, None)
         for record in _records(root, sources.model_path(domain))
         if record.get('read') != 'full'
     ]
-    for result in sorted(results, key=lambda result: result.result_id):
-        if result.domain != domain:
-            continue
-        records = _records(root, sources.result_path(result.result_id))
-        for entry in result.unverified_sources:
+    lists = [(result.result_id, RESULT, result.unverified_sources,
+              sources.result_path(result.result_id))
+             for result in sorted(results, key=lambda found: found.result_id)
+             if result.domain == domain]
+    for question in challenges.ids(root / paths.DOMAINS_DIR / domain):
+        listed = root / sources.unverified_path(domain, question)
+        if listed.is_file():
+            lists.append((f'{domain}@{question}', CHALLENGE,
+                          tuple(
+                              sources.read_unverified(
+                                  listed.read_text(encoding='utf-8'))),
+                          sources.challenge_path(domain, question)))
+    for unit, kind, entries, path in lists:
+        records = _records(root, path)
+        for entry in entries:
             named = [
                 record for record in records if sources.matches(entry, record)
             ]
             if named:
-                found.append((result.result_id, False, named[0], entry))
+                found.append((unit, kind, named[0], entry))
     return found
 
 
@@ -270,14 +291,14 @@ def wanted(root: pathlib.Path, domain: str) -> list[Wanted]:
     """
     names: dict[tuple[str, ...], str] = {}
     listed = []
-    for unit, model, record, entry in _named(root, domain):
+    for unit, kind, record, entry in _named(root, domain):
         key = tuple(sources.identifiers(record)) or (str(record.get('title')),)
         if key not in names:
             names[key] = file_name(
                 record, {name.removesuffix('.pdf') for name in names.values()})
         listed.append(
             Wanted(unit=unit,
-                   model=model,
+                   kind=kind,
                    record=record,
                    entry=entry,
                    file=f'{directory(domain)}/{names[key]}'))
@@ -384,26 +405,76 @@ def verdict(path: pathlib.Path) -> str | None:
 
 
 def read_in_full(path: pathlib.Path) -> list[str]:
-    """The lines of a recheck's section "Read in full"."""
-    lines = path.read_text(encoding='utf-8').splitlines()
-    found, inside = [], False
-    for line in lines:
+    """The items of a recheck's section "Read in full": one per list item,
+    with the lines that continue it, or one per line outside a list."""
+    found: list[str] = []
+    inside = False
+    for line in path.read_text(encoding='utf-8').splitlines():
         if line.startswith('#'):
             inside = line.lstrip('#').strip() == READ_HEADING
             continue
-        if inside and line.strip().lstrip('*-').strip():
-            found.append(line.strip().lstrip('*-').strip())
+        text = line.strip()
+        if not inside or not text:
+            continue
+        if text.startswith(('*', '-')) or not line[:1].isspace() or not found:
+            found.append(text.lstrip('*-').strip())
+        else:
+            found[-1] += ' ' + text
     return found
 
 
-def task(unit: str, model: bool, items: Sequence[Wanted]) -> str:
+def citation(item: Wanted) -> str:
+    """How the task names a source: the entry of the list of unverified
+    sources that names it, which matches its record by construction, or
+    its authors, title, venue, year and identifier."""
+    if item.entry:
+        return item.entry
+    record = item.record
+    authors = record.get('authors')
+    parts = [
+        ', '.join(str(author) for author in authors) if isinstance(
+            authors, list) else '',
+        sources.label(dict(record)),
+        str(record.get('venue') or ''),
+        str(record.get('year') or ''), *sources.identifiers(dict(record))
+    ]
+    return ', '.join(part for part in parts if part)
+
+
+def _out(kind: str, unit: str) -> str:
+    """Where the recheck of a unit goes, from the repository root."""
+    if kind == MODEL:
+        return f'{paths.DOMAINS_DIR}/{unit}/{MODEL_FILE}'
+    if kind == CHALLENGE:
+        domain, question = unit.split('@', 1)
+        return (f'{paths.DOMAINS_DIR}/{domain}/{challenges.DIR}/{question}/'
+                f'{CHALLENGE_FILE}')
+    return f'{paths.RESULTS_DIR}/{unit}/{RESULT_FILE}'
+
+
+def _home(kind: str, unit: str) -> str:
+    """The directory of a unit's record of runs, from the repository root."""
+    if kind == RESULT:
+        return f'{paths.RESULTS_DIR}/{unit}'
+    return f'{paths.DOMAINS_DIR}/{unit.split("@", 1)[0]}'
+
+
+def task(unit: str, kind: str, items: Sequence[Wanted]) -> str:
     """The reviewing role's task for one unit."""
-    where = (f'the model of {unit} (domains/{unit}/, its Setup and its '
-             'calibration)' if model else f'{paths.RESULTS_DIR}/{unit}')
-    out = (f'domains/{unit}/{MODEL_FILE}'
-           if model else f'{paths.RESULTS_DIR}/{unit}/{RESULT_FILE}')
-    listed = '\n'.join(f'*   {sources.label(dict(item.record))}: {item.file}'
-                       for item in items)
+    if kind == MODEL:
+        where = (f'the model of {unit} (domains/{unit}/, its Setup and its '
+                 'calibration)')
+    elif kind == CHALLENGE:
+        domain, question = unit.split('@', 1)
+        where = (f'the challenge {unit} '
+                 f'({challenges.json_file(domain, question)}, its Lean file '
+                 'and its calibration: its baselines, its citations and what '
+                 'its targets take from the literature)')
+    else:
+        where = f'{paths.RESULTS_DIR}/{unit}'
+    out = _out(kind, unit)
+    listed = '\n'.join(
+        f'*   {citation(item)}\n    Its text: {item.file}' for item in items)
     return '\n\n'.join([
         f'This run rechecks {where} against full texts that its '
         'review could not read. They are now here:', listed,
@@ -415,8 +486,9 @@ def task(unit: str, model: bool, items: Sequence[Wanted]) -> str:
         f'of it and what the text says, and, if the unit says anything that '
         'a text contradicts, what is wrong. Then a section '
         f'"## {READ_HEADING}" with one line per source you read in full, its '
-        'citation as above. The last line of the file, with nothing after '
-        f'it, is "{PREFIX} {CONSISTENT}" if the unit says nothing that the '
+        'citation as above, on one line. The last line of the file, with '
+        f'nothing after it, is "{PREFIX} {CONSISTENT}" if the unit says '
+        'nothing that the '
         f'texts contradict, else "{PREFIX} {INCONSISTENT}".',
         'Nobody is watching this run, so do not ask questions. Commit '
         f'nothing and switch to no other branch. {pipeline.FOREGROUND}'
@@ -429,41 +501,56 @@ def _changed(repository: delivery.Repository) -> list[str]:
     return sorted(line[3:] for line in output.splitlines() if line)
 
 
+def _drop(path: pathlib.Path, read: Sequence[str], challenge: bool) -> bool:
+    """Takes the entries read in full out of a list of unverified sources:
+    a result's ``result.json``, or a challenge's list. Returns whether it
+    changed."""
+    text = path.read_text(encoding='utf-8')
+    if challenge:
+        before = sources.read_unverified(text)
+        kept = [entry for entry in before if entry not in read]
+        if kept != before:
+            path.write_text(sources.render_unverified(kept), encoding='utf-8')
+        return kept != before
+    data = json.loads(text)
+    before = list(data.get('unverified_sources') or [])
+    kept = [entry for entry in before if entry not in read]
+    if kept != before:
+        data['unverified_sources'] = kept
+        path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + '\n',
+                        encoding='utf-8')
+    return kept != before
+
+
 def _record(root: pathlib.Path, item: Checked) -> list[str]:
-    """Updates a result after its recheck (module docstring, step 4) and
+    """Updates a unit after its recheck (module docstring, step 4) and
     returns the paths to commit."""
-    unit_dir = (f'{paths.DOMAINS_DIR}/{item.unit}'
-                if item.file.startswith(f'{paths.DOMAINS_DIR}/') else
-                f'{paths.RESULTS_DIR}/{item.unit}')
     changed = [item.file]
-    if item.read and unit_dir.startswith(f'{paths.RESULTS_DIR}/'):
-        path = root / unit_dir / ledger.RECORD_NAME
-        data = json.loads(path.read_text(encoding='utf-8'))
-        kept = [
-            entry for entry in data.get('unverified_sources') or []
-            if entry not in item.read
-        ]
-        if kept != data.get('unverified_sources'):
-            data['unverified_sources'] = kept
-            path.write_text(json.dumps(data, indent=2, ensure_ascii=False) +
-                            '\n',
-                            encoding='utf-8')
-            changed.append(f'{unit_dir}/{ledger.RECORD_NAME}')
-    if unit_runs.record_runs(root, unit_dir, [(item.run_id, None)]):
-        changed += unit_runs.committed_paths(unit_dir)
+    if item.kind == RESULT:
+        listed = f'{paths.RESULTS_DIR}/{item.unit}/{ledger.RECORD_NAME}'
+    elif item.kind == CHALLENGE:
+        listed = sources.unverified_path(*item.unit.split('@', 1))
+    else:
+        listed = ''
+    if listed and item.read and _drop(root / listed, item.read, item.kind
+                                      == CHALLENGE):
+        changed.append(listed)
+    home = _home(item.kind, item.unit)
+    if unit_runs.record_runs(root, home, [(item.run_id, None)]):
+        changed += unit_runs.committed_paths(home)
     return changed
 
 
 def _check_unit(context: pipeline.Context, repository: delivery.Repository,
                 unit: str, items: Sequence[Wanted]) -> Checked:
     """Has one unit rechecked, in place, and checks what the run left."""
-    root, model = context.root, items[0].model
-    out = (f'{paths.DOMAINS_DIR}/{unit}/{MODEL_FILE}'
-           if model else f'{paths.RESULTS_DIR}/{unit}/{RESULT_FILE}')
-    role = seal.SETUP_REVIEWER_ROLE if model else claim_review.REVIEWER_ROLE
+    root, kind = context.root, items[0].kind
+    out = _out(kind, unit)
+    role = (claim_review.REVIEWER_ROLE
+            if kind == RESULT else seal.SETUP_REVIEWER_ROLE)
     before = set(_changed(repository))
     record = pipeline.run_in_place(context, repository, role,
-                                   task(unit, model, items))
+                                   task(unit, kind, items))
     extra = sorted(set(_changed(repository)) - before - {out})
     found = verdict(root / out)
     if extra or found is None or record.status != 'completed':
@@ -477,7 +564,7 @@ def _check_unit(context: pipeline.Context, repository: delivery.Repository,
     read = tuple(item.entry for item in items if item.entry and any(
         sources.matches(line, dict(item.record)) for line in lines))
     context.log(f'{unit}: {found}, by {record.run_id}')
-    return Checked(unit, record.run_id, found, out, read)
+    return Checked(unit, kind, record.run_id, found, out, read)
 
 
 def _available(root: pathlib.Path, wanting: Sequence[Wanted],
@@ -553,19 +640,54 @@ def recheck(root: pathlib.Path,
 
 def _deliver(root: pathlib.Path, domain: str, checked: Sequence[Checked],
              files: Sequence[str], level: str,
-             git_runner: delivery.Runner) -> delivery.Delivered:
-    """Commits the rechecks in one commit and pushes as asked."""
+             git_runner: delivery.Runner) -> tuple[delivery.Delivered, ...]:
+    """Commits the rechecks and pushes as asked: those of results in one
+    commit, those of the model and the challenges in another, on a branch
+    of its own, since a pull request that touches a result changes no
+    challenge (``ci/gate/review_gate.py``)."""
     if level == delivery.NONE:
-        return delivery.Delivered()
+        return ()
     repository = delivery.Repository(root, git_runner)
-    branch = repository.branch()
-    if branch == delivery.DEFAULT_BRANCH:
-        branch = (f'{BRANCH_PREFIX}{delivery.slug(domain)}-'
-                  f'{delivery.stamp()}')
-        repository.switch_new(branch)
-    message = f'Recheck {domain} against the full texts of its sources'
-    commit = repository.commit(f'{message}.', sorted(set(files)))
-    body = '\n'.join([
+    start = repository.git('rev-parse', 'HEAD')
+    first = repository.branch() == delivery.DEFAULT_BRANCH
+    delivered = []
+    for name, prefix in _PARTS:
+        part = sorted({path for path in files if path.startswith(prefix)})
+        if not part:
+            continue
+        if delivered:
+            repository.git('switch', '-q', '-c', _branch(domain, name), start)
+        elif first:
+            repository.switch_new(_branch(domain, name))
+        message = f'Recheck the {name} of {domain} against full texts'
+        commit = repository.commit(f'{message}.', part)
+        delivered.append(
+            delivery.publish(
+                repository, level, repository.branch(),
+                [commit] if commit else [], message,
+                _body([
+                    item for item in checked
+                    if (item.kind == RESULT) == (name == _PARTS[0][0])
+                ])))
+    return tuple(delivered)
+
+
+# The parts of a recheck that go into pull requests of their own: a pull
+# request that touches a result changes no challenge.
+_PARTS = (('results', f'{paths.RESULTS_DIR}/'), ('model and challenges',
+                                                 f'{paths.DOMAINS_DIR}/'))
+
+
+def _branch(domain: str, part: str) -> str:
+    """The branch of one part of the rechecks."""
+    suffix = '' if part == _PARTS[0][0] else '-challenges'
+    return (f'{BRANCH_PREFIX}{delivery.slug(domain)}{suffix}-'
+            f'{delivery.stamp()}')
+
+
+def _body(checked: Sequence[Checked]) -> str:
+    """The description of a pull request of rechecks."""
+    return '\n'.join([
         'Rechecks against texts that their reviews could not read '
         '(`docs/source_records.md`, "Rechecking"):', ''
     ] + [
@@ -577,5 +699,3 @@ def _deliver(root: pathlib.Path, domain: str, checked: Sequence[Checked],
         '', 'An `INCONSISTENT` recheck is for the owner: the unit stays as '
         'it is until it is unsealed and corrected.'
     ] if any(item.verdict == INCONSISTENT for item in checked) else [])) + '\n'
-    return delivery.publish(repository, level, branch,
-                            [commit] if commit else [], message, body)

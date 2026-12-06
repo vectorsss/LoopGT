@@ -85,6 +85,10 @@ from loopgt.core import paths
 from loopgt.records import citations
 
 FILE_NAME = 'sources.json'
+# A challenge's list of the sources that its review could not read in full
+# (``unverified_path``), and its key.
+UNVERIFIED_NAME = 'unverified.json'
+UNVERIFIED_KEY = 'unverified_sources'
 
 FULL = 'full'
 ABSTRACT = 'abstract'
@@ -159,6 +163,43 @@ def result_path(result_id: str) -> str:
 def model_path(domain: str) -> str:
     """Returns where a model's records are, from the repository root."""
     return f'{paths.DOMAINS_DIR}/{domain}/{FILE_NAME}'
+
+
+def challenge_path(domain: str, question: str) -> str:
+    """Returns where a challenge's records are, from the repository root:
+    beside its calibration, in ``challenges/<question>/``."""
+    return f'{paths.DOMAINS_DIR}/{domain}/challenges/{question}/{FILE_NAME}'
+
+
+def unverified_path(domain: str, question: str) -> str:
+    """Returns where the sources that a challenge's review could not read in
+    full are listed (``read_unverified``)."""
+    return (f'{paths.DOMAINS_DIR}/{domain}/challenges/{question}/'
+            f'{UNVERIFIED_NAME}')
+
+
+def read_unverified(text: str) -> list[str]:
+    """Reads a challenge's list of unverified sources: an object with the one
+    key ``unverified_sources``, a list of citations.
+
+    Raises:
+        SourcesError: If it is not one.
+    """
+    found = _load(text)
+    entries = found.get(UNVERIFIED_KEY) if isinstance(found, dict) else None
+    if (not isinstance(found, dict) or set(found) != {UNVERIFIED_KEY} or
+            not isinstance(entries, list) or
+            not all(isinstance(entry, str) and entry for entry in entries)):
+        raise SourcesError(
+            f'must be an object with the one key "{UNVERIFIED_KEY}", a list '
+            'of citations')
+    return list(entries)
+
+
+def render_unverified(entries: Sequence[str]) -> str:
+    """Writes a challenge's list of unverified sources."""
+    return json.dumps(
+        {UNVERIFIED_KEY: list(entries)}, indent=2, ensure_ascii=False) + '\n'
 
 
 def _no_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:

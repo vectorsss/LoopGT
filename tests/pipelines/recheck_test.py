@@ -8,6 +8,7 @@ from unittest import mock
 
 from loopgt.pipelines import delivery
 from loopgt.pipelines import recheck
+from loopgt.records import sources
 from tests import fake_repo
 
 _RESULT = 'results/better_bound'
@@ -36,6 +37,7 @@ _LEE = {
 _SMITH_ENTRY = ('A. Smith and B. Jones, "Bounds on Ratios", Journal of Tests 1 '
                 '(2010), DOI 10.1000/smith.2010.')
 _LEE_ENTRY = 'C. Lee, "Efficient Fixed Points", arXiv:1201.00001 (2012).'
+_CHALLENGE_DIR = 'domains/toy/challenges/worst_ratio'
 _SMITH_FILE = 'notes/sources/toy/smith-jones-2010.pdf'
 _LEE_FILE = 'notes/sources/toy/lee-2012.pdf'
 
@@ -67,7 +69,10 @@ class _Reviewer:
         self.prompts.append(
             (cwd / env['LOOPGT_RUN_DIR'] / 'prompt.md').read_text())
         if self._text:
-            (cwd / _RESULT / 'review_recheck.md').write_text(self._text)
+            out = _RESULT + '/review_recheck.md'
+            if env['LOOPGT_ROLE'] == 'setup_reviewer':
+                out = _CHALLENGE_DIR + '/recheck_review_agent.md'
+            (cwd / out).write_text(self._text)
         if self._during:
             self._during(cwd)
         return 0
@@ -176,11 +181,12 @@ class RecheckTest(fake_repo.TestCase):
                          ('CONSISTENT', (_SMITH_ENTRY,)))
         self.assertEqual(self._unverified(), [_LEE_ENTRY])
         files = fake_repo.git(self.root, 'show', '--name-only', '--format=',
-                              outcome.delivered.commits[0]).split()
+                              outcome.delivered[0].commits[0]).split()
         self.assertIn(f'{_RESULT}/review_recheck.md', files)
         self.assertIn(f'{_RESULT}/result.json', files)
         self.assertIn(f'{_RESULT}/runs.json', files)
-        self.assertTrue(outcome.delivered.branch.startswith('recheck/toy-'))
+        self.assertEqual(len(outcome.delivered), 1)
+        self.assertTrue(outcome.delivered[0].branch.startswith('recheck/toy-'))
         self.assertNotIn('review.md', [pathlib.Path(f).name for f in files])
 
     def test_an_inconsistent_recheck_is_kept_for_a_person(self):
@@ -239,10 +245,68 @@ class RecheckTest(fake_repo.TestCase):
         model = self.root / 'domains' / 'toy' / 'sources.json'
         model.write_text(json.dumps({'sources': [{**_SMITH, 'uses': None}]}))
         items = recheck.wanted(self.root, 'toy')
-        self.assertEqual([(item.unit, item.model, item.file) for item in items],
-                         [('toy', True, _SMITH_FILE),
-                          ('better_bound', False, _SMITH_FILE),
-                          ('better_bound', False, _LEE_FILE)])
+        self.assertEqual([(item.unit, item.kind, item.file) for item in items],
+                         [('toy', recheck.MODEL, _SMITH_FILE),
+                          ('better_bound', recheck.RESULT, _SMITH_FILE),
+                          ('better_bound', recheck.RESULT, _LEE_FILE)])
+
+    def _challenge(self):
+        """Gives the toy domain a challenge whose review could not read Lee."""
+        fake_repo.write_challenge(self.root)
+        folder = self.root / _CHALLENGE_DIR
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / 'sources.json').write_text(
+            json.dumps({'sources': [{
+                **_LEE, 'uses': None
+            }]}))
+        (folder / 'unverified.json').write_text(
+            sources.render_unverified([_LEE_ENTRY]))
+        fake_repo.git(self.root, 'add', '-A')
+        fake_repo.git(self.root, 'commit', '-q', '-m', 'A challenge.')
+
+    def test_a_challenge_is_rechecked_by_the_setup_reviewer(self):
+        self._challenge()
+        (self.root / _LEE_FILE).parent.mkdir(parents=True)
+        (self.root / _LEE_FILE).write_text('text')
+        agent = _Reviewer(_recheck_text(read=(_LEE_ENTRY,)))
+        outcome = self._recheck(agent,
+                                units=('toy@worst_ratio', 'better_bound'),
+                                deliver=delivery.COMMIT)
+        self.assertEqual(sorted(agent.calls), ['reviewer', 'setup_reviewer'])
+        kinds = {item.unit: item.kind for item in outcome.checked}
+        self.assertEqual(kinds['toy@worst_ratio'], recheck.CHALLENGE)
+        listed = sources.read_unverified(
+            (self.root / _CHALLENGE_DIR / 'unverified.json').read_text())
+        self.assertEqual(listed, [])
+        # A pull request that touches a result changes no challenge: two.
+        self.assertEqual(len(outcome.delivered), 2)
+        results, domain = outcome.delivered[0], outcome.delivered[1]
+        record = json.loads(
+            fake_repo.git(self.root, 'show',
+                          f'{results.commits[0]}:{_RESULT}/result.json'))
+        self.assertEqual(record['unverified_sources'], [_SMITH_ENTRY])
+        self.assertTrue(results.branch.startswith('recheck/toy-'))
+        self.assertTrue(domain.branch.startswith('recheck/toy-challenges-'))
+        first = fake_repo.git(self.root, 'show', '--name-only', '--format=',
+                              results.commits[0]).split()
+        second = fake_repo.git(self.root, 'show', '--name-only', '--format=',
+                               domain.commits[0]).split()
+        self.assertTrue(all(path.startswith('results/') for path in first))
+        self.assertIn(f'{_CHALLENGE_DIR}/unverified.json', second)
+        self.assertTrue(all(path.startswith('domains/') for path in second))
+
+    def test_a_read_list_whose_items_run_on_matches_its_sources(self):
+        (self.root / _SMITH_FILE).parent.mkdir(parents=True)
+        (self.root / _SMITH_FILE).write_text('text')
+        # As a reviewer wrapped it: the citation on two lines.
+        text = ('Fine.\n\n## Read in full\n\n*   A. Smith and B. Jones, '
+                '"Bounds on Ratios",\n    DOI 10.1000/smith.2010\n\n'
+                'RECHECK: CONSISTENT\n')
+        agent = _Reviewer(text)
+        outcome = self._recheck(agent)
+        self.assertEqual(outcome.checked[0].read, (_SMITH_ENTRY,))
+        # The task names each source by its entry, which matches its record.
+        self.assertIn(_SMITH_ENTRY, ' '.join(agent.prompts[0].split()))
 
     def test_without_pdftotext(self):
         with mock.patch.object(recheck.shutil, 'which', return_value=None):

@@ -99,6 +99,7 @@ from loopgt.core import seal
 from loopgt.launcher import run_record
 from loopgt.launcher import runner
 from loopgt.pipelines import challenge_tasks
+from loopgt.pipelines import claim_review
 from loopgt.pipelines import delivery
 from loopgt.pipelines import misreadings
 from loopgt.pipelines import pipeline
@@ -108,6 +109,7 @@ from loopgt.records import frontier
 from loopgt.records import lean_certificates
 from loopgt.records import ledger
 from loopgt.records import questions
+from loopgt.records import sources
 from loopgt.records import unit_runs
 
 DRAFTER_ROLE = setup.MODELER_ROLE
@@ -262,6 +264,28 @@ def _certificate_files(root: pathlib.Path, unit: seal.Unit) -> list[str]:
             lean_certificates.lean_file(domains.load(
                 root, unit.domain), unit.question)) if (root / name).is_file()
     ]
+
+
+def _records(root: pathlib.Path, unit: seal.Unit) -> list[str]:
+    """The records of the challenge's sources, if the Modeler wrote them
+    (``sources.challenge_path``)."""
+    path = sources.challenge_path(unit.domain, unit.question)
+    return [path] if (root / path).is_file() else []
+
+
+def _unverified(root: pathlib.Path, unit: seal.Unit, review: str) -> list[str]:
+    """Writes the sources that the review could not read in full, from its
+    section "Unverified sources", beside the challenge
+    (``sources.unverified_path``), and returns the file; none if the review
+    has no such section."""
+    found = claim_review.unverified_sources(
+        (root / review).read_text(encoding='utf-8'))
+    if found is None:
+        return []
+    path = sources.unverified_path(unit.domain, unit.question)
+    (root / path).parent.mkdir(parents=True, exist_ok=True)
+    (root / path).write_text(sources.render_unverified(found), encoding='utf-8')
+    return [path]
 
 
 def _exists(root: pathlib.Path, unit: seal.Unit) -> bool:
@@ -663,10 +687,13 @@ def _deliver(challenge: _Challenge,
         *_files(root, unit), *freeze.expand_entries(root, [
             challenges.calibration_proof_dir(domains.load(root, unit.domain),
                                              unit.question)
-        ]), *_certificate_files(root, unit),
+        ]), *_certificate_files(root, unit), *_records(root, unit),
         *unit_runs.committed_paths(f'{paths.DOMAINS_DIR}/{unit.domain}')
     ]
-    lock = [challenge.subject.review_file, freeze.SEAL_NAME, ledger.INDEX_PATH]
+    lock = [
+        challenge.subject.review_file, freeze.SEAL_NAME, ledger.INDEX_PATH,
+        *_unverified(root, unit, challenge.subject.review_file)
+    ]
     if registered:
         lock += [frontier.path(unit.domain), questions.path(unit.domain)]
     # A question's id has at most 40 characters, so a subject fits in 72.

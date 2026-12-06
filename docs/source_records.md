@@ -12,9 +12,25 @@ One file per unit, beside the unit, never one shared file:
 |---|---|---|---|
 | result | `results/<id>/sources.json` | the Researcher | the Reviewer |
 | model | `domains/<d>/sources.json` | the Modeler | the Setup Reviewer |
+| challenge | `domains/<d>/challenges/<question>/sources.json` | the Modeler | the Setup Reviewer |
 
-The file is not part of the claim unit or the Setup unit, so a seal does not
-cover it. No PDF enters the repository: a record links to the text.
+The file is not part of the claim unit, the Setup unit or the challenge, so a
+seal does not cover it. No PDF enters the repository: a record links to the
+text.
+
+A challenge's sources are those that its baselines, its citations and its
+calibration cite, in the form of a model's records, without `uses`. What its
+review could not read in full, the review lists in its section "Unverified
+sources", and `auto-challenge` keeps that list when it seals the challenge,
+in `domains/<d>/challenges/<question>/unverified.json`:
+`{"unverified_sources": [...]}`, one citation per source. A challenge sealed
+before challenges had records gets both files from
+`python -m loopgt challenge-sources <d> [<question>...]`: one run of the
+Setup Reviewer per challenge writes them from the challenge, its calibration
+and its reviews, without a search, and `read` there says how far the reviews
+read the text. Under the strict rules a draft of a challenge may add its
+`sources.json`, never the list, and no pull request changes either file of a
+challenge that the base has (`ci/gate/challenge_drafts.py`).
 
 A result's sources are those that its own files cite: `claim.md`,
 `evidence.md`, `response.md`, `summary.md` and `unverified_sources`. What
@@ -162,9 +178,9 @@ python -m loopgt recheck <d> --papers ~/Downloads    # find the files by content
 python -m loopgt recheck <d> --deliver pr            # recheck, in a pull request
 ```
 
-1.  It lists, for each result of the domain, the record of each source that
-    its `unverified_sources` names, and the records of the model whose
-    `read` is not `full`. Each has a file in `notes/sources/<d>/`, named by
+1.  It lists, for each result and each challenge of the domain, the record
+    of each source that its list of unverified sources names, and the
+    records of the model whose `read` is not `full`. Each has a file in `notes/sources/<d>/`, named by
     the surnames of its first two authors and its year,
     `smith-jones-2010.pdf`; a source that two units want has one file.
 2.  With `--papers <dir>`, it reads the first two pages of each PDF in the
@@ -175,21 +191,28 @@ python -m loopgt recheck <d> --deliver pr            # recheck, in a pull reques
     is listed and left alone. Without `--papers` it takes the files where
     the list puts them.
 3.  Each unit with a text there is read, in place, by its reviewing role:
-    the Reviewer for a result, the Setup Reviewer for the model. It checks
-    every statement of the unit that rests on those sources, and writes
-    one file, `results/<id>/review_recheck.md` or
-    `domains/<d>/setup_recheck_agent.md`, with a section "Read in full",
+    the Reviewer for a result, the Setup Reviewer for the model and for a
+    challenge. It checks every statement of the unit that rests on those
+    sources, a challenge's baselines among them, and writes one file,
+    `results/<id>/review_recheck.md`, `domains/<d>/setup_recheck_agent.md`
+    or `domains/<d>/challenges/<question>/recheck_review_agent.md`, with a
+    section "Read in full",
     one citation per line, that ends with `RECHECK: CONSISTENT` or
     `RECHECK: INCONSISTENT`. A run that changes any other file, or leaves no
     such line, is refused.
-4.  A result loses from `unverified_sources` the entries that the recheck
-    read in full, whatever its verdict: they were read. Its run joins the
-    unit's record of runs. `read` stays, since it is what the record's
-    writer read, and nothing sealed changes: an `INCONSISTENT` recheck is
-    for the owner, who decides whether the unit is unsealed and corrected.
+4.  A result, or a challenge, loses from its list the entries that the
+    recheck read in full, whatever its verdict: they were read. Its run
+    joins the unit's record of runs. `read` stays, since it is what the
+    record's writer read, and nothing sealed changes: an `INCONSISTENT`
+    recheck is for the owner, who decides whether the unit is unsealed and
+    corrected.
+5.  With `--deliver`, the rechecks of results go into one pull request and
+    those of the model and the challenges into another, since a pull
+    request that touches a result changes no challenge.
 
-The sources of challenges and of surveys have no records yet, so they are not
-rechecked.
+The sources of surveys have no records, so they are not rechecked: a survey
+only lists the open questions, and each challenge takes its baselines from
+the literature itself, with records of its own.
 
 ## What is checked, and when
 
