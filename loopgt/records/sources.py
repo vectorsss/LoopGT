@@ -404,6 +404,12 @@ def _surname(author: str) -> list[str]:
     return _words(' '.join(words[start or len(words) - 1:]))
 
 
+def surname_words(author: str) -> list[str]:
+    """Returns the words of an author's surname, lower case, without accents
+    and punctuation (``_surname``)."""
+    return _surname(author)
+
+
 def full_name_problems(record: Record) -> list[str]:
     """Checks the full names of a record against its authors.
 
