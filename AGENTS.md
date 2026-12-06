@@ -135,6 +135,7 @@ python -m loopgt new-domain <name>                         # scaffold a domain p
 python -m loopgt new-claim <d> <id>                        # scaffold a claim and its proof
 python -m loopgt new-challenge <d> <question>              # scaffold the challenge of a question
 python -m loopgt new-solution <question> ...               # scaffold a solution of a challenge
+python -m loopgt certificate-proof <claim>                 # a solution's proof from its data
 python -m loopgt backends                                  # list agent backends
 python -m loopgt run --role <role> ...                     # start a role in a new process
 python -m loopgt levels                                    # review level of each unit

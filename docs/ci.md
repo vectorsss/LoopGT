@@ -211,8 +211,9 @@ else:
     beside it and `lean/LoopGT.lean`, `sealed.lock` and the index, but no
     open question, no challenge and no claim. The stage of a challenge
     changes the challenge's files, its calibration's material and
-    proofs, its review, the domain's record of runs and the published
-    files of its runs, `sealed.lock` and the index. The
+    proofs, its certificate module and its declaration, its review, the
+    domain's record of runs and the published files of its runs,
+    `sealed.lock` and the index. The
     stage of the index changes the index and records of papers. A stage of
     seals changes `sealed.lock`,
     the index and the `result.json` of the claims it names, which are
@@ -353,7 +354,9 @@ and which part a machine checks.
 | a challenge is drafted alone, as new files, for an open question on a sealed or frozen Setup | the gate (above, "Result review") |
 | a challenge's calibration is recorded, at its seal or after it, only from an approving review and an audit that proves it | `seal`, run by a maintainer with `auto-challenge`, and `attest`, run by the owner |
 | a drafted challenge is reviewed and sealed by the owner's pipeline | a maintainer, with `auto-challenge` |
+| a certificate module comes with its challenge's draft, or alone, as new files, for a challenge without one | the gate (above, "Result review"); no review, since the audit of each solution decides |
 | a solution is written by `new-solution`, beats the base and is proved | the gate (above, "Solutions") and the Lean job |
+| a proof written from the data of a certificate checked in Lean is what `certificate-proof` writes from it | the gate (above, "Solutions") |
 | the records of runs that a solution carries, and what its Solvers searched, are the contributor's report | nobody: the gate checks their form, and the site marks them as reported |
 | a merged solution is sealed without a review, after a fresh audit | a maintainer, with `seal-solutions` |
 
@@ -521,7 +524,10 @@ holds:
     evaluate the file's definitions, `plausible` and `slim_check`, and
     every command named `register_...` or `declare_...`), unsafe or
     external code (`unsafe`, `extern`, `implemented_by`), `native_decide`
-    and what it rests on, `sorryAx`, or `axiom` (`AGENTS.md`, rule 5);
+    and what it rests on (`native`, as in `decide +native`, and
+    `ofReduceBool`), `sorryAx`, or `axiom` (`AGENTS.md`, rule 5).
+    `decide +kernel` passes: the kernel evaluates it, as it checks any
+    proof, and the audit sees the standard axioms alone;
 *   a command that starts with `#`, such as `#eval` or `#print`;
 *   an import outside Mathlib, LoopGT, GameTheory, Batteries and Aesop,
     read as the seals read imports (below), so that no comment glued to
@@ -597,8 +603,9 @@ reads while it is elaborated:
     there too, and change no Lean file;
 *   in a challenge's calibration, `Challenges/<Question>/Calibration.lean`
     and the files in `Challenges/<Question>/Calibration/`, on which a
-    record of evidence rests: in every stage, and in a pull request without
-    stages.
+    record of evidence rests, and in its certificate module,
+    `Challenges/<Question>/Certificate.lean`, which solutions import: in
+    every stage, and in a pull request without stages.
 
 In the owner's own work, a `manual` stage and the owner's pull request
 without stages on another branch, the other findings are only reported.
@@ -697,12 +704,24 @@ and may add its calibration's material, `<question>/calibration.json` and
 `Challenges/<Question>/Calibration.lean`, and the proofs in
 `Challenges/<Question>/Calibration/`, none of which the base has; it adds
 no review. A file in `challenges/<question>/` belongs to that question, and
-a draft adds nothing there but `calibration.json`. The JSON file has the
-form of `loopgt/core/challenges.py` and names a question that is open in
-the domain's register, the domain's Setup is sealed or frozen, and each
-Lean file opens its namespace. The draft stays a draft until the owner's
+a draft adds nothing there but `calibration.json` and the declaration of a
+certificate module, `certificate.json`. The JSON file has the form of
+`loopgt/core/challenges.py` and names a question that is open in the
+domain's register, the domain's Setup is sealed or frozen, and each Lean
+file opens its namespace. The draft stays a draft until the owner's
 pipeline, `auto-challenge`, reviews and seals it in a pull request of its
 own.
+
+A certificate module (`docs/domain_packs.md`, "Certificates checked in
+Lean") comes with its challenge's draft, both of its files, or alone: a
+pull request under the strict rules may add
+`challenges/<question>/certificate.json` and
+`Challenges/<Question>/Certificate.lean` to a challenge that the base has
+and that has none, and nothing else. It needs no review, since a wrong one
+proves no solution. Its declaration has its form and names a direction of
+the challenge, and its Lean file opens the namespace
+`LoopGT.<D>.Challenges.<Question>.Certificate`. No pull request under the
+strict rules changes a certificate module that the base has.
 
 A pull request under the strict rules that touches results carries one
 claim through all of its review rounds, at most five. Each round is two
@@ -748,7 +767,11 @@ and no other result skips the review rules above and follows these
     else. The evidence is the files of its proof's folder, `Claims/<Id>/`,
     which holds `Proof.lean`, or, on a side that takes a certificate,
     `results/<id>/certificate.json`, which names the side's certificate
-    type and the solution's value. No review, no `sources.json`, no
+    type and the solution's value. A proof may come with the data of a
+    certificate checked in Lean, `results/<id>/lean_certificate.json`;
+    its `Proof.lean` is then exactly what `certificate-proof` writes from
+    it, and the audit proves it as any proof (`docs/domain_packs.md`,
+    "Certificates checked in Lean"). No review, no `sources.json`, no
     symbolic link and no submodule. It has any number of commits. It may
     also carry what its contributor reports of how it was made, as
     `auto-solve` writes it (`docs/agents.md`, "Solving one challenge"):

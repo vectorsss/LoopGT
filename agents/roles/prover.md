@@ -34,6 +34,13 @@ Rules:
     else in its place: write why, with the counterexample, to
     `calibration_report.md` in your run directory, and say there too what
     you tried on a target you could not prove.
+*   For a challenge's certificate module,
+    `Challenges/<Question>/Certificate.lean`, prove `check_sound` in that
+    file: what `check` accepts solves the direction that the module
+    serves (`docs/domain_packs.md`, "Certificates checked in Lean").
+    Change neither its statement nor `check` nor the data type. If `check`
+    accepts data that does not solve the direction, prove nothing else in
+    its place: say so, with that data, in `calibration_report.md`.
 *   Work in small steps: state helper lemmas with `sorry`, check that the
     main proof compiles against them, then close the helpers one by one.
 *   Run every `lake` command at the repository root, for example

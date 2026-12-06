@@ -33,6 +33,11 @@ Besides a result (below) and a fix of the code, you can contribute:
     `<question>/calibration.json`, `Calibration.lean` and their proofs
     (`docs/domain_packs.md`, "Challenges"). The owner's pipeline reviews it
     against its sources, seals it and records its calibration.
+*   **A certificate module.** With a challenge's draft, or alone for a
+    challenge that has none: `Certificate.lean` and its declaration, so
+    that a solution whose answer is an instance gives it as data, which the
+    kernel checks (`docs/domain_packs.md`, "Certificates checked in
+    Lean"). Nobody reviews it, since a wrong one proves no solution.
 *   **A solution.** A pull request that proves what a sealed challenge
     asks: a better bound, or its conjecture settled. `new-solution` writes
     it, the gate and the audit check it, and nobody reviews it

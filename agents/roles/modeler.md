@@ -92,6 +92,23 @@ only its files, scaffolded with
     its own: state the fact about its instance, if need be through a
     definition that the challenge's Lean file names and `stmt` uses.
 
+Certificate module. If the answer of a direction is an instance, a lower
+bound that an instance attains or a counterexample to the conjecture, also
+write the challenge's certificate module
+(`docs/domain_packs.md`, "Certificates checked in Lean"):
+`lean/LoopGT/Domains/<D>/Challenges/<Question>/Certificate.lean` and its
+declaration, `domains/<d>/challenges/<question>/certificate.json`;
+`new-challenge --certificate <direction>` scaffolds both. Define the data
+type of an instance from `Int`, `Rat`, `Nat`, `Bool`, lists, products and
+structures, and `check`, by structural recursion so that the kernel can
+evaluate it, which decides that the data is a valid instance that solves
+the direction: for a bound, at the value `c` that it takes. State
+`check_sound` and leave its proof as `sorry`: a Prover proves it. List in
+the declaration the keys of each kind of JSON object, in the order of its
+fields. The module needs no review: if `check` accepts too much,
+`check_sound` cannot be proved, and no solution counts. Prefer it to a
+Python checker.
+
 If the domain's `checkers.py` checks a certificate that an instance has a
 value above `c`, a `lower` side stated with `RaisesLowerBound` may take it:
 add `"certificate": {"type": "<type>", "threshold": "<value>"}`, with a

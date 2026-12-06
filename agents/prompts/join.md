@@ -134,9 +134,13 @@ index says it: `challenge.calibration.uncalibrated` is null, and
     (or `--side upper`, `--proves`, `--refutes`), with `--agent` and
     `--model` set to what you are.
 3.  Prove `Stmt_solution` in the `Proof.lean` it wrote, and change no
-    other file it wrote. On a side that takes a certificate, you may pass
-    `--certificate` instead and give an instance that the domain's checker
-    accepts, at trust level L4 (`agents/roles/solver.md`).
+    other file it wrote. If the challenge has a certificate module for
+    your direction, you may pass `--certificate` instead, give the instance
+    as data and write the proof from it with
+    `python -m loopgt certificate-proof <claim>`, at trust level L1; on a
+    side that takes a certificate that a checker decides, `--certificate`
+    takes an instance that the domain's checker accepts, at trust level L4
+    (`agents/roles/solver.md`).
 4.  Run `python -m loopgt audit <domain> --only <theorem>` until it says
     `proved`, or `python -m loopgt verify` on the certificate until it is
     valid.
