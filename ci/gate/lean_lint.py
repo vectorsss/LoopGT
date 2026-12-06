@@ -8,6 +8,12 @@ build could forge it (``docs/ci.md``, "Lean lint"). This check runs in the
 gate, which builds nothing, and reads as text every ``.lean`` file that a
 pull request adds or changes. It finds:
 
+*   a file that is no module: whose first token is not ``module``
+    (``lean_imports.is_module``). In a module, Lean runs no definition of
+    the file while it elaborates unless it is marked ``meta``, which is
+    banned; in a file that is no module, a definition can run, such as a
+    tactic that the file gives ``aesop`` as a rule
+    (``aesop (add safe tactic t)``);
 *   a word of ``BANNED``: commands that define syntax or notation or run code
     while a file is elaborated, unsafe and external code, ``native_decide``
     and what it rests on, ``sorryAx``, and ``axiom`` (``AGENTS.md``, rule
@@ -19,12 +25,39 @@ pull request adds or changes. It finds:
 *   an option that ``OPTIONS`` or ``OPTION_PREFIXES`` does not allow, in
     ``set_option``;
 *   an attribute that ``ATTRIBUTES`` does not allow, in ``@[...]`` or
-    ``attribute [...]``;
+    ``attribute [...]``. ``aesop`` is not among them: its rule builder
+    ``tactic`` makes a definition of the file a tactic that runs whenever
+    ``aesop`` is called, and no Lean file of the repository uses the
+    attribute. And a list of attributes that holds a comment, a string, a
+    quote or a name in ``«»``: one of those could hide a ``]`` or a ``,``
+    from this lint, where Lean ends the list or an item;
 *   what no Lean file of the repository holds, whoever writes it
     (``refusals``).
 
 ``sorry`` passes: the audit reports a target that rests on it, and a claim
 that is rejected may keep an unfinished proof.
+
+Where a word counts
+===================
+
+Lean reads a file as tokens, and a word counts wherever Lean may start a
+token: everywhere but inside a name. A name starts with an ASCII letter,
+``_`` or a letter-like character and goes on with those, ASCII digits,
+``'``, ``!``, ``?`` and subscripts (``isIdFirst`` and ``isIdRest`` of Lean
+v4.36). So a word right after a number (``0run_cmd``, ``0xAmacro``,
+``1_000axiom``), a character literal (``'x'run_cmd``), the end of a string
+or a raw string (``r#"a"##eval``), or any character that no name holds
+counts: Lean ends the literal there and reads the word as the next token.
+A command that starts with ``#`` counts wherever it stands, since no name
+holds a ``#``.
+
+This lint takes a word for the end of a name only after a letter, ``_`` or
+a letter-like character, in a run of characters of names that starts with
+one of them. So it also finds a word in some names that Lean reads whole,
+such as ``x1run_cmd`` or ``f'axiom``: such a name is renamed, as a comment
+that names a banned word is reworded. After ``set_option`` and
+``attribute`` it skips whitespace and comments as Lean does, and it reads
+the name of an option with its parts in ``«»``.
 
 What a file rests on
 ====================
@@ -43,8 +76,10 @@ any rules:
     no ``include_bytes``. The commands that start with ``#`` and those that
     run code, which could read any file, are findings: they fail wherever
     agents wrote the file (below);
-*   an option of ``FILE_READING_OPTIONS``, in ``set_option``: it switches on
-    a linter of Mathlib that reads files while the file is elaborated;
+*   an option of ``FILE_READING_OPTIONS``, in ``set_option``, at any value:
+    an option of a linter of Mathlib that reads files while the file is
+    elaborated, or one that switches such a linter on with others,
+    ``linter.all`` and Mathlib's set ``linter.mathlibStandardSet``;
 *   an import that ``loopgt.core.lean_imports`` does not read: in the
     header, a module named in another form than the plain one, ASCII
     components between dots, or a comment that does not end or a tab,
@@ -105,9 +140,12 @@ BANNED = ('axiom', 'unsafe', 'extern', 'implemented_by', 'native',
 # Terms and tactics that read a file while they elaborate (module
 # docstring, "What a file rests on").
 FILE_READERS = ('include_str', 'bv_check', 'bv_decide', 'bv_decide?')
-# Options that switch on a linter of Mathlib that reads files.
+# Options of linters of Mathlib that read files, and the options that
+# switch them on with others: all linters, and Mathlib's standard set,
+# which holds ``linter.style.header``.
 FILE_READING_OPTIONS = ('linter.minImports', 'linter.directoryDependency',
-                        'linter.style.header', 'linter.docPrime')
+                        'linter.style.header', 'linter.docPrime', 'linter.all',
+                        'linter.mathlibStandardSet')
 IMPORT_ROOTS = frozenset(
     {'Mathlib', 'LoopGT', 'GameTheory', 'Batteries', 'Aesop'})
 # The library's own modules, as the seals read their imports.
@@ -121,29 +159,122 @@ ATTRIBUTES = frozenset({
     'simp', 'simps', 'ext', 'reducible', 'irreducible', 'semireducible',
     'instance', 'class', 'inline', 'noinline', 'specialize', 'expose',
     'norm_cast', 'push_cast', 'gcongr', 'fun_prop', 'mono', 'refl', 'symm',
-    'trans', 'congr', 'continuity', 'measurability', 'aesop', 'grind',
-    'deprecated', 'inherit_doc', 'nolint', 'elab_as_elim', 'match_pattern',
+    'trans', 'congr', 'continuity', 'measurability', 'grind', 'deprecated',
+    'inherit_doc', 'nolint', 'elab_as_elim', 'match_pattern',
     'induction_eliminator', 'cases_eliminator'
 })
 
-# Characters of a Lean name, besides letters and digits.
-_NAME = r"\w'!?"
-_BANNED = re.compile(r"(?<![\w'])(" + '|'.join(
-    re.escape(word) for word in sorted(BANNED, key=len, reverse=True)) +
-                     rf')(?![{_NAME}])')
-_DECLARING = re.compile(rf"(?<![\w'])((?:register|declare)_\w+)(?![{_NAME}])")
-_FILE_READER = re.compile(r"(?<![\w'])(" + '|'.join(
-    re.escape(word) for word in sorted(FILE_READERS, key=len, reverse=True)) +
-                          rf')(?![{_NAME}])')
-_HASH_COMMAND = re.compile(r"(?<![\w'#])(#[A-Za-z_][\w!?]*)")
-_OPTION = re.compile(r"(?<![\w'])set_option\s+([^\s]+)")
-_ATTRIBUTE_START = re.compile(r"@\[|(?<![\w'])attribute\s*\[")
+# The characters of Lean's names (``isIdFirst`` and ``isIdRest`` of Lean
+# v4.36, in ``Init/Meta/Defs.lean``): a name starts with an ASCII letter,
+# "_" or a letter-like character, and goes on with those, ASCII digits, "'",
+# "!", "?" and subscripts. Letter-like: Greek but λ, Π and Σ, Coptic,
+# Greek Extended, the block of letter-like symbols, the mathematical
+# alphanumeric letters, and Latin-1 and Latin Extended-A letters but × and
+# ÷.
+_LETTER_LIKE = ('\u03b1-\u03ba\u03bc-\u03c9\u0391-\u039f\u03a1\u03a2'
+                '\u03a4-\u03a9\u03ca-\u03fb\u1f00-\u1ffe\u2100-\u214f'
+                '\U0001d49c-\U0001d59f\u00c0-\u00d6\u00d8-\u00f6'
+                '\u00f8-\u017f')
+_SUBSCRIPTS = '\u2080-\u2089\u2090-\u209c\u1d62-\u1d6a\u2c7c'
+_FIRST = f'A-Za-z_{_LETTER_LIKE}'
+_REST = f"{_FIRST}0-9'!?{_SUBSCRIPTS}"
+_IS_FIRST = re.compile(f'[{_FIRST}]')
+_IS_REST = re.compile(f'[{_REST}]')
+# Where a name ends: no character of a name follows.
+_END = f'(?![{_REST}])'
+
+
+def _words(words: Sequence[str]) -> re.Pattern:
+    """Finds words, the longest first, where a name would end after them."""
+    found = '|'.join(
+        re.escape(word) for word in sorted(words, key=len, reverse=True))
+    return re.compile(f'({found}){_END}')
+
+
+_BANNED = _words(BANNED)
+_DECLARING = re.compile(f'((?:register|declare)_[{_REST}]+)')
+_FILE_READER = _words(FILE_READERS)
+# No name holds "#": a command that starts with it counts anywhere.
+_HASH_COMMAND = re.compile(f'(#[{_FIRST}][{_REST}]*)')
+_SET_OPTION = _words(('set_option',))
+_ATTRIBUTE = _words(('attribute',))
+_ATTRIBUTES_OPEN = re.compile(r'@\[')
+# A part of a name: in «», or plain.
+_NAME_PART = re.compile(f'«([^»]*)»|([{_FIRST}][{_REST}]*)')
+# What a list of attributes may not hold (module docstring): what starts a
+# comment, a string, a character, a name in «» or a quoted name.
+_UNREAD = re.compile('--|/-|["\'«`]')
 _ATTRIBUTE_NAME = re.compile(r'[\w.]+')
 _OPENING = {'[': ']', '(': ')', '{': '}'}
 
 
 def _line(text: str, at: int) -> int:
     return text.count('\n', 0, at) + 1
+
+
+def _starts_token(text: str, position: int) -> bool:
+    """Whether Lean may start a token at a position (module docstring,
+    "Where a word counts"): not inside a name, which a letter, "_" or a
+    letter-like character starts."""
+    if position == 0 or not _IS_FIRST.fullmatch(text[position - 1]):
+        return True
+    start = position - 1
+    while start > 0 and _IS_REST.fullmatch(text[start - 1]):
+        start -= 1
+    return not _IS_FIRST.fullmatch(text[start])
+
+
+def _counted(pattern: re.Pattern, text: str) -> list[re.Match]:
+    """Lists the matches of a pattern that stand where Lean may start a
+    token (``_starts_token``)."""
+    return [
+        match for match in pattern.finditer(text)
+        if _starts_token(text, match.start())
+    ]
+
+
+def _name_at(text: str, position: int) -> str:
+    """Reads a Lean name at a position.
+
+    Returns:
+        Its parts joined by dots, without the «» of a part that has them;
+        '' if no name starts there.
+    """
+    parts = []
+    while True:
+        match = _NAME_PART.match(text, position)
+        if match is None:
+            break
+        parts.append(match[1] if match[1] is not None else match[2])
+        position = match.end()
+        if not text.startswith('.', position):
+            break
+        position += 1
+    return '.'.join(parts)
+
+
+def _options(text: str) -> list[tuple[int, str]]:
+    """Lists the options that ``set_option`` sets, past whitespace and
+    comments, as Lean reads them, each with where its command starts."""
+    found = []
+    for match in _counted(_SET_OPTION, text):
+        name = _name_at(text, lean_imports.skip(text, match.end()))
+        if name:
+            found.append((match.start(), name))
+    return found
+
+
+def _attribute_lists(text: str) -> list[tuple[int, int]]:
+    """Lists where each list of attributes starts, ``@[`` or ``attribute``
+    and its ``[`` past whitespace and comments, and where its content
+    starts."""
+    found = [(match.start(), match.end())
+             for match in _ATTRIBUTES_OPEN.finditer(text)]
+    for match in _counted(_ATTRIBUTE, text):
+        position = lean_imports.skip(text, match.end())
+        if text.startswith('[', position):
+            found.append((match.start(), position + 1))
+    return sorted(found)
 
 
 def _bracketed(text: str, start: int) -> str:
@@ -204,7 +335,8 @@ def _by_line(found: list[str]) -> list[str]:
 
 
 def _reads_files(name: str) -> bool:
-    """Whether an option switches on a linter that reads files."""
+    """Whether an option sets a linter that reads files
+    (``FILE_READING_OPTIONS``)."""
     return any(name == option or name.startswith(f'{option}.')
                for option in FILE_READING_OPTIONS)
 
@@ -221,13 +353,13 @@ def refusals(text: str) -> list[str]:
     """
     found = [
         f'line {_line(text, match.start())}: "{match[1]}", which reads a '
-        'file while it elaborates' for match in _FILE_READER.finditer(text)
+        'file while it elaborates' for match in _counted(_FILE_READER, text)
     ]
     found += [
-        f'line {_line(text, match.start())}: the option "{match[1]}", which '
-        'switches on a linter that reads files'
-        for match in _OPTION.finditer(text)
-        if _reads_files(match[1])
+        f'line {_line(text, position)}: the option "{name}", which sets a '
+        'linter of Mathlib that reads files, at any value'
+        for position, name in _options(text)
+        if _reads_files(name)
     ]
     try:
         lean_imports.library_imports(text, _LIBRARY)
@@ -247,10 +379,15 @@ def findings(text: str) -> list[str]:
         One message per finding, with its line where it has one.
     """
     found = refusals(text)
-    for match in _BANNED.finditer(text):
-        found.append(f'line {_line(text, match.start())}: "{match[1]}"')
-    for match in _DECLARING.finditer(text):
-        found.append(f'line {_line(text, match.start())}: "{match[1]}"')
+    if not lean_imports.is_module(text):
+        found.append('the file does not start with "module": outside a '
+                     'module, a definition of the file can run while it is '
+                     'elaborated')
+    for pattern in (_BANNED, _DECLARING):
+        found += [
+            f'line {_line(text, match.start())}: "{match[1]}"'
+            for match in _counted(pattern, text)
+        ]
     for match in _HASH_COMMAND.finditer(text):
         found.append(f'line {_line(text, match.start())}: the command '
                      f'"{match[1]}"')
@@ -261,18 +398,22 @@ def findings(text: str) -> list[str]:
         if item.plain and item.name.split('.')[0] not in IMPORT_ROOTS:
             found.append(f'line {_line(text, item.position)}: an import of '
                          f'"{item.name}", outside {roots}')
-    for match in _OPTION.finditer(text):
-        name = match[1]
+    for position, name in _options(text):
         if (name not in OPTIONS and not name.startswith(OPTION_PREFIXES) and
                 not _reads_files(name)):
-            found.append(f'line {_line(text, match.start())}: the option '
-                         f'"{name}"')
-    for match in _ATTRIBUTE_START.finditer(text):
-        for item in _items(_bracketed(text, match.end())):
+            found.append(f'line {_line(text, position)}: the option "{name}"')
+    for start, content in _attribute_lists(text):
+        inside = _bracketed(text, content)
+        if _UNREAD.search(inside):
+            found.append(f'line {_line(text, start)}: a list of attributes '
+                         'that holds a comment, a string, a quote or a name '
+                         'in «», which this lint does not read')
+            continue
+        for item in _items(inside):
             name = _attribute(item)
             if name not in ATTRIBUTES:
-                found.append(f'line {_line(text, match.start())}: the '
-                             f'attribute "{name}"')
+                found.append(f'line {_line(text, start)}: the attribute '
+                             f'"{name}"')
     return _by_line(found)
 
 

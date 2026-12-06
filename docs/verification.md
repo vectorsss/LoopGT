@@ -277,10 +277,15 @@ is what certifies them.
     check switched off, or code that runs during the build, could forge
     them. The Lean lint keeps such commands out of every Lean file that
     agents write, under the strict rules, in every stage that a pipeline
-    committed and in every calibration; and out of every pull request,
-    whatever reads a file while it elaborates, such as `include_str`, or
-    imports a module in a form the seals do not read, which would make a
-    statement rest on bytes that no seal pins (`docs/ci.md`, "Lean lint").
+    committed and in every calibration, and it asks that each of those
+    files is a module, in which Lean runs no definition of the file that is
+    not marked `meta`; and out of every pull request, whatever reads a file
+    while it elaborates, such as `include_str`, or imports a module in a
+    form the seals do not read, which would make a statement rest on bytes
+    that no seal pins (`docs/ci.md`, "Lean lint"). The seals read a file's
+    imports from its bytes as Lean reads them, a carriage return that
+    stands alone included: it stays in a line comment, which runs to the
+    next line break.
     The owner reviews the Lean files of the owner's own work. Comparator
     closes this gap (below).
 

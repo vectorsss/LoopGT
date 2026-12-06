@@ -1,7 +1,19 @@
-"""Tests for ci.gate.lean_lint: what a strict pull request may write in Lean."""
+"""Tests for ci.gate.lean_lint: what a strict pull request may write in Lean.
 
+Two tests compare the lint with Lean v4.36: the characters of its names,
+and whether a command glued to what stands before it runs. They are skipped
+where the repository's toolchain is not installed.
+"""
+
+import concurrent.futures
 import contextlib
 import io
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 from unittest import mock
 
@@ -11,10 +23,11 @@ from ci.gate import stages
 from tests import git_fixture
 from tests import stage_fixture
 
+_REPOSITORY = pathlib.Path(__file__).resolve().parents[2]
 _CLAIM = 'lean/LoopGT/Domains/Toy/Claims/BetterBound/Proof.lean'
 _PROOFS = 'lean/LoopGT/Domains/Toy/Proofs.lean'
 _OLD = 'lean/LoopGT/Domains/Toy/Old.lean'
-_GOOD = '''\
+_GOOD = """\
 module
 
 public import Mathlib
@@ -33,7 +46,7 @@ namespace LoopGT.Toy.BetterBound
 attribute [local instance] Classical.propDecidable
 
 set_option maxHeartbeats 400000 in
-@[simp, aesop safe (rule_sets := [Foo])]
+@[simp, grind =]
 theorem helper' (n : Nat) : n ≤ n + 1 := by
   set_option linter.unusedVariables false in
   omega
@@ -41,7 +54,15 @@ theorem helper' (n : Nat) : n ≤ n + 1 := by
 theorem betterBound : Stmt_betterBound := fun n _ => by omega
 
 end LoopGT.Toy.BetterBound
-'''
+"""
+_NO_MODULE = ('the file does not start with "module": outside a module, a '
+              'definition of the file can run while it is elaborated')
+
+
+def _findings(body: str) -> list[str]:
+    """What the strict rules find in a module whose body is a text: the
+    file is ``module`` on its first line, then the text from its second."""
+    return lean_lint.findings(f'module\n{body}')
 
 
 class FindingsTest(unittest.TestCase):
@@ -54,25 +75,26 @@ class FindingsTest(unittest.TestCase):
         for word in (*lean_lint.BANNED, 'register_simp_attr',
                      'declare_syntax_cat'):
             with self.subTest(word=word):
-                found = lean_lint.findings(
-                    f'theorem a : True := by\n  {word}\n')
-                self.assertEqual(found, [f'line 2: "{word}"'])
+                found = _findings(f'theorem a : True := by\n  {word}\n')
+                self.assertEqual(found, [f'line 3: "{word}"'])
 
     def test_a_name_that_contains_a_banned_word_passes(self):
         text = ('theorem axioms_ok : True := trivial\n'
                 'theorem macro\' : True := trivial\n'
-                'def elaborate := 1\ndef nativeLike := 2\n')
-        self.assertEqual(lean_lint.findings(text), [])
+                'def elaborate := 1\ndef nativeLike := 2\n'
+                'def my_axiom := 3\ndef αmacro := 4\ndef émacro := 5\n'
+                'def x_meta := 6\ndef run_cmdé := 7\n')
+        self.assertEqual(_findings(text), [])
 
     def test_a_banned_word_in_a_comment_is_found(self):
-        found = lean_lint.findings('/- We use no axiom. -/\n')
-        self.assertEqual(found, ['line 1: "axiom"'])
+        found = _findings('/- We use no axiom. -/\n')
+        self.assertEqual(found, ['line 2: "axiom"'])
 
     def test_commands_that_start_with_a_hash_are_found(self):
         for command in ('#eval', '#print', '#check', '#exit', '#guard_msgs'):
             with self.subTest(command=command):
-                found = lean_lint.findings(f'{command} foo\n')
-                self.assertEqual(found, [f'line 1: the command "{command}"'])
+                found = _findings(f'{command} foo\n')
+                self.assertEqual(found, [f'line 2: the command "{command}"'])
 
     def test_imports_outside_the_libraries_are_found(self):
         for module in ('Lake', 'Lean.Elab.Command', 'Init.Prelude'):
@@ -86,22 +108,352 @@ class FindingsTest(unittest.TestCase):
                     ])
 
     def test_options_outside_the_list_are_found(self):
-        found = lean_lint.findings('set_option debug.skipKernelTC true in\n'
-                                   'set_option maxRecDepth 2000 in\n'
-                                   'set_option pp.all true in\n')
-        self.assertEqual(found, ['line 1: the option "debug.skipKernelTC"'])
+        found = _findings('set_option debug.skipKernelTC true in\n'
+                          'set_option maxRecDepth 2000 in\n'
+                          'set_option pp.all true in\n'
+                          'set_option /- a -/ -- b\n  «debug».«x» true in\n')
+        self.assertEqual(found, [
+            'line 2: the option "debug.skipKernelTC"',
+            'line 5: the option "debug.x"'
+        ])
 
     def test_attributes_outside_the_list_are_found(self):
-        for text in ('@[init] def a := 1\n',
-                     '@[simp, aesop safe (rule_sets := [Foo]), init]\n',
+        for text in ('@[init] def a := 1\n', '@[simp, grind =, init]\n',
                      'attribute [local simp, -ext, init] foo\n',
-                     'attribute\n  [scoped init] foo\n'):
+                     'attribute\n  [scoped init] foo\n',
+                     'attribute /- a -/ -- b\n [init] foo\n'):
             with self.subTest(text=text):
-                self.assertEqual(lean_lint.findings(text),
-                                 ['line 1: the attribute "init"'])
+                self.assertEqual(_findings(text),
+                                 ['line 2: the attribute "init"'])
+
+    def test_a_list_of_attributes_that_could_hide_an_end_is_found(self):
+        # Each hides ", init" from a reading that knows no comments, strings
+        # or quotes: Lean ends the list after it.
+        for text in ('@[simp, deprecated "x]", init] def a := 1\n',
+                     '@[simp /- ] -/, init] def a := 1\n',
+                     '@[simp -- ]\n, init] def a := 1\n',
+                     "@[simp, deprecated ']', init] def a := 1\n",
+                     'attribute [simp «]», init] a\n',
+                     'attribute [simp `], init] a\n'):
+            with self.subTest(text=text):
+                self.assertEqual(_findings(text), [
+                    'line 2: a list of attributes that holds a comment, a '
+                    'string, a quote or a name in «», which this lint does '
+                    'not read'
+                ])
+        # Around the list, they are none of its business.
+        self.assertEqual(
+            _findings("@[simp] /- -- -/ theorem f' : True := trivial\n"), [])
+
+    def test_aesop_is_no_allowed_attribute(self):
+        # Its rule builder "tactic" makes a definition of the file a tactic
+        # that runs whenever aesop is called.
+        self.assertNotIn('aesop', lean_lint.ATTRIBUTES)
+        for text in ('@[aesop safe tactic]\ndef t : Nat := 1\n',
+                     '@[aesop safe apply] theorem t : True := trivial\n',
+                     'attribute [aesop norm simp] foo\n'):
+            with self.subTest(text=text):
+                self.assertEqual(_findings(text),
+                                 ['line 2: the attribute "aesop"'])
 
     def test_sorry_passes(self):
-        self.assertEqual(lean_lint.findings('theorem a : True := sorry\n'), [])
+        self.assertEqual(_findings('theorem a : True := sorry\n'), [])
+
+
+class ModuleTest(unittest.TestCase):
+    """A file that is no module is found: Lean runs a definition of such a
+    file while it elaborates, such as an aesop tactic rule."""
+
+    # A proof that is no module, which gives aesop a tactic of its own.
+    _AESOP = ('import LoopGT.Domains.Toy.Claims.BetterBound\n\n'
+              'namespace LoopGT.Toy.BetterBound\n\n'
+              'open Lean Elab Tactic in\n'
+              'def readsAFile : TacticM Unit := do\n'
+              '  let text <- IO.FS.readFile "README.md"\n'
+              '  throwError text\n\n'
+              'theorem better_bound : Stmt_better_bound := by\n'
+              '  aesop (add safe tactic readsAFile)\n\n'
+              'end LoopGT.Toy.BetterBound\n')
+
+    def test_a_file_that_is_no_module_is_found(self):
+        self.assertEqual(lean_lint.findings(self._AESOP), [_NO_MODULE])
+        self.assertEqual(
+            lean_lint.findings(
+                self._AESOP.replace('def readsAFile',
+                                    '@[aesop safe tactic]\ndef readsAFile')),
+            [_NO_MODULE, 'line 6: the attribute "aesop"'])
+        for text in ('', 'import Mathlib\nmodule\n', '/-! Docs. -/\nmodule\n',
+                     'prelude\nimport Mathlib\n'):
+            with self.subTest(text=text):
+                self.assertEqual(lean_lint.findings(text), [_NO_MODULE])
+
+    def test_a_module_passes(self):
+        for text in ('module\n', '/- Note. -/ -- note\n\nmodule\n',
+                     f'module\n{self._AESOP.split(chr(10), 1)[1]}'):
+            with self.subTest(text=text):
+                self.assertEqual(lean_lint.findings(text), [])
+
+    def test_no_module_is_no_refusal(self):
+        # The owner's own work may hold such a file; it is reported there.
+        self.assertEqual(lean_lint.refusals(self._AESOP), [])
+
+
+# What may stand right before a word, such that Lean reads the word as a
+# token of its own: a number of every kind, a character literal, the end
+# of a string or a raw string, and any character that no name holds.
+_GLUES = ('0', '0xA', '0x1_F', '0b1', '0o7', '1_000', '1.5', '2e3', "'x'",
+          "'\\n'", "'\\x41'", '"s"', 'r#"s"#', '«x»', '(', '.', '?', '!', 'λ',
+          'Π', '中', '₁', '\x01', '-/')
+# What may stand right before a word inside a name: Lean reads the word as
+# the end of that name.
+_NAMES = ('x', '_', 'α', 'é', 'Lean.x', 'x_', '«x».y')
+
+
+def _hashed(glue: str, word: str) -> list[str]:
+    """What the lint finds besides a word after a glue that ends with "#",
+    such as a raw string: the word read as a command that starts with "#",
+    on the second line."""
+    return [f'line 2: the command "#{word}"'] if glue.endswith('#') else []
+
+
+class GluedTest(unittest.TestCase):
+    """A word counts wherever Lean may start a token (``lean_lint``'s
+    docstring, "Where a word counts")."""
+
+    # The forms of the re-review of the lint, in a module that runs them.
+    _GLUED = ('module\n\npublic import Mathlib.Tactic.Common\n\n'
+              '@[expose] public section\n\n'
+              'namespace LoopGT.Toy.BetterBound\n\n'
+              'def zero : Nat := 0run_cmd do\n'
+              '  let text <- IO.FS.readFile "README.md"\n'
+              '  IO.println text\n\n'
+              "def ex : Char := 'x'#eval IO.println \"ran\"\n\n"
+              'def raw : String := r#"raw"##eval IO.println "ran"\n\n'
+              'def hex : Nat := 0xAmacro "nine" : term => `(9)\n\n'
+              'def opt : Nat := 1set_option pp.all true\n\n'
+              'def Stmt_better_bound : Prop := nine = 9\n\n'
+              'end LoopGT.Toy.BetterBound\n')
+
+    def test_the_forms_of_the_review_are_found(self):
+        self.assertEqual(lean_lint.findings(self._GLUED), [
+            'line 9: "run_cmd"', 'line 13: the command "#eval"',
+            'line 15: the command "#eval"', 'line 17: "macro"'
+        ])
+
+    def test_a_word_after_a_literal_or_a_symbol_is_found(self):
+        for glue in _GLUES:
+            for word in ('run_cmd', 'axiom', 'macro', 'initialize', 'meta',
+                         'declare_syntax_cat'):
+                with self.subTest(glue=glue, word=word):
+                    self.assertEqual(
+                        _findings(f'def a := {glue}{word} x\n'),
+                        [f'line 2: "{word}"', *_hashed(glue, word)])
+
+    def test_a_word_at_the_end_of_a_name_passes(self):
+        for name in _NAMES:
+            for word in ('run_cmd', 'axiom', 'macro', 'declare_syntax_cat'):
+                with self.subTest(name=name, word=word):
+                    self.assertEqual(_findings(f'def a := {name}{word} x\n'),
+                                     [])
+
+    def test_some_names_are_refused_with_their_words(self):
+        # A digit, "'", "!", "?" or a subscript may end a literal or a
+        # token, which a name never starts with: Lean reads x1run_cmd whole,
+        # and the lint finds run_cmd in it, a finding on the safe side.
+        for name in ('x1', "f'", 'x!', 'x?', 'x₁', "'a'b"):
+            with self.subTest(name=name):
+                self.assertEqual(_findings(f'def a := {name}run_cmd\n'),
+                                 ['line 2: "run_cmd"'])
+
+    def test_a_command_with_a_hash_is_found_anywhere(self):
+        for glue in (*_GLUES, *_NAMES, 'x1', "f'", '#'):
+            with self.subTest(glue=glue):
+                self.assertEqual(_findings(f'def a := {glue}#eval 1\n'),
+                                 ['line 2: the command "#eval"'])
+
+    def test_glued_options_and_attributes_are_found(self):
+        for glue in _GLUES:
+            with self.subTest(glue=glue):
+                found = _findings(f'def a := {glue}set_option debug.x true\n'
+                                  f'def b := {glue}attribute [init] b\n')
+                self.assertEqual(found, [
+                    *_hashed(glue, 'set_option'),
+                    'line 2: the option "debug.x"',
+                    *(item.replace('line 2', 'line 3')
+                      for item in _hashed(glue, 'attribute')),
+                    'line 3: the attribute "init"'
+                ])
+
+
+class GluedRefusalsTest(unittest.TestCase):
+    """What no rules allow is refused wherever Lean may start a token too,
+    with the owner's rules as with the strict ones."""
+
+    def test_a_glued_file_reader_is_refused(self):
+        for glue in _GLUES:
+            for word in lean_lint.FILE_READERS:
+                with self.subTest(glue=glue, word=word):
+                    text = f'module\ndef a := {glue}{word} "proof.lrat"\n'
+                    expected = [
+                        f'line 2: "{word}", which reads a file while it '
+                        'elaborates'
+                    ]
+                    self.assertEqual(lean_lint.refusals(text), expected)
+                    self.assertEqual(lean_lint.findings(text),
+                                     [*expected, *_hashed(glue, word)])
+
+    def test_a_glued_option_of_a_linter_that_reads_files_is_refused(self):
+        for glue in _GLUES:
+            for option in lean_lint.FILE_READING_OPTIONS:
+                with self.subTest(glue=glue, option=option):
+                    self.assertEqual(
+                        lean_lint.refusals(f'def a := {glue}set_option '
+                                           f'{option} true\n'),
+                        [
+                            f'line 1: the option "{option}", which sets a '
+                            'linter of Mathlib that reads files, at any '
+                            'value'
+                        ])
+
+    def test_an_option_behind_comments_or_in_guillemets_is_refused(self):
+        for text in ('1set_option linter.minImports true\n',
+                     'set_option/- a -/linter.minImports true\n',
+                     'set_option -- a\n  linter.minImports true\n',
+                     'set_option «linter».«minImports» true\n',
+                     'set_option «linter».minImports.increases true\n',
+                     'set_option linter.all true\n',
+                     'set_option linter.mathlibStandardSet true\n',
+                     'set_option linter.docPrime false\n'):
+            with self.subTest(text=text):
+                found = lean_lint.refusals(text)
+                self.assertEqual(len(found), 1, found)
+                self.assertIn(
+                    'which sets a linter of Mathlib that reads '
+                    'files, at any value', found[0])
+        # A name of a linter that reads no file passes.
+        self.assertEqual(
+            lean_lint.refusals('set_option linter.minImportsX true\n'
+                               'set_option «linter».unusedVariables false\n'),
+            [])
+
+
+# Prints the ranges of code points that are characters of Lean's names:
+# those that may start one, then those that may stand in one.
+_CLASSES = """import Lean
+
+def ranges (p : Char → Bool) : IO Unit := do
+  let mut start : Option Nat := none
+  let mut found : Array String := #[]
+  for n in [0:0x110001] do
+    let holds := n < 0x110000 && (n < 0xD800 || n > 0xDFFF) &&
+      p (Char.ofNat n)
+    match start, holds with
+    | none, true => start := some n
+    | some first, false =>
+      found := found.push s!"{first}-{n - 1}"
+      start := none
+    | _, _ => pure ()
+  IO.println (" ".intercalate found.toList)
+
+def main : IO Unit := do
+  ranges Lean.isIdFirst
+  ranges Lean.isIdRest
+"""
+
+
+def _ranges(pattern: re.Pattern) -> str:
+    """The ranges of code points that a pattern of one character matches,
+    as the probe of ``_CLASSES`` prints them."""
+    found, start = [], None
+    for number in range(0x110001):
+        holds = (number < 0x110000 and not 0xD800 <= number <= 0xDFFF and
+                 pattern.fullmatch(chr(number)) is not None)
+        if holds and start is None:
+            start = number
+        elif not holds and start is not None:
+            found.append(f'{start}-{number - 1}')
+            start = None
+    return ' '.join(found)
+
+
+def _toolchain(test: unittest.TestCase, root: pathlib.Path) -> None:
+    """Copies the repository's toolchain to a directory, or skips the test
+    where it is not installed."""
+    if shutil.which('lean') is None:
+        test.skipTest('Lean is not installed')
+    shutil.copy(_REPOSITORY / 'lean-toolchain', root / 'lean-toolchain')
+    toolchain = (_REPOSITORY / 'lean-toolchain').read_text(encoding='utf-8')
+    wanted = toolchain.strip().rsplit(':', 1)[-1].removeprefix('v')
+    version = subprocess.run(['lean', '--version'],
+                             cwd=root,
+                             capture_output=True,
+                             text=True,
+                             check=False)
+    if version.returncode != 0 or wanted not in version.stdout:
+        test.skipTest(f'the toolchain {wanted} is not installed')
+
+
+def _run(root: pathlib.Path, name: str) -> str:
+    """Elaborates a Lean file; returns what it printed."""
+    done = subprocess.run(['lean', name],
+                          cwd=root,
+                          env={**os.environ},
+                          capture_output=True,
+                          text=True,
+                          timeout=600,
+                          check=False)
+    return done.stdout
+
+
+class LeanTest(unittest.TestCase):
+    """The lint against Lean itself."""
+
+    def setUp(self):
+        # pylint: disable-next=consider-using-with
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = pathlib.Path(directory.name)
+        _toolchain(self, self.root)
+
+    def test_the_characters_of_names_are_lean_s(self):
+        (self.root / 'Classes.lean').write_text(_CLASSES, encoding='utf-8')
+        done = subprocess.run(['lean', '--run', 'Classes.lean'],
+                              cwd=self.root,
+                              capture_output=True,
+                              text=True,
+                              timeout=600,
+                              check=False)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        first, rest = done.stdout.splitlines()
+        # pylint: disable=protected-access
+        self.assertEqual(_ranges(lean_lint._IS_FIRST), first)
+        self.assertEqual(_ranges(lean_lint._IS_REST), rest)
+        # pylint: enable=protected-access
+
+    def test_a_glued_command_that_runs_is_found(self):
+        cases = []
+        for glue in (*_GLUES, *_NAMES, 'x1', "f'", '#'):
+            for word, found in (('run_cmd', '"run_cmd"'),
+                                ('#eval', 'the command "#eval"')):
+                for where in ('def a : Nat := {}\n', '{}\n'):
+                    body = where.format(f'{glue}{word} IO.println "RAN"')
+                    cases.append((body, found))
+        for number, (body, _) in enumerate(cases):
+            (self.root / f'Case{number}.lean').write_text(
+                f'import Lean.Elab.Command\n{body}', encoding='utf-8')
+        with concurrent.futures.ThreadPoolExecutor(8) as pool:
+            printed = list(
+                pool.map(lambda number: _run(self.root, f'Case{number}.lean'),
+                         range(len(cases))))
+        ran = 0
+        for (body, found), output in zip(cases, printed):
+            if 'RAN' not in output:
+                continue
+            ran += 1
+            with self.subTest(body=body):
+                self.assertIn(f'line 2: {found}', _findings(body), output)
+        # Most of the glues end a token: the comparison is not empty.
+        self.assertGreater(ran, len(cases) // 2)
 
 
 class RefusalsTest(unittest.TestCase):
@@ -111,9 +463,9 @@ class RefusalsTest(unittest.TestCase):
     def test_every_file_reader_is_refused(self):
         for word in lean_lint.FILE_READERS:
             with self.subTest(word=word):
-                text = f'def x := by\n  {word} "proof.lrat"\n'
+                text = f'module\ndef x := by\n  {word} "proof.lrat"\n'
                 expected = [
-                    f'line 2: "{word}", which reads a file while it '
+                    f'line 3: "{word}", which reads a file while it '
                     'elaborates'
                 ]
                 self.assertEqual(lean_lint.refusals(text), expected)
@@ -135,14 +487,13 @@ class RefusalsTest(unittest.TestCase):
         for option in (*lean_lint.FILE_READING_OPTIONS,
                        'linter.style.header.imports'):
             with self.subTest(option=option):
-                text = f'set_option {option} true\n'
-                self.assertEqual(lean_lint.findings(text), [
-                    f'line 1: the option "{option}", which switches on a '
-                    'linter that reads files'
+                self.assertEqual(_findings(f'set_option {option} true\n'), [
+                    f'line 2: the option "{option}", which sets a linter of '
+                    'Mathlib that reads files, at any value'
                 ])
         self.assertEqual(
-            lean_lint.findings('set_option linter.minImportsX true\n'
-                               'set_option linter.unusedVariables false\n'), [])
+            _findings('set_option linter.minImportsX true\n'
+                      'set_option linter.unusedVariables false\n'), [])
 
     def test_an_import_that_the_seals_do_not_read_is_refused(self):
         for name, text in (
@@ -216,7 +567,7 @@ class CheckTest(git_fixture.GitTestCase):
         self.assertEqual(found[_CLAIM], ['line 24: "native_decide"'])
 
     def test_a_finding_fails_only_under_the_strict_rules(self):
-        self.commit({_CLAIM: '#eval 1\n'})
+        self.commit({_CLAIM: 'module\n#eval 1\n'})
         for branch, author, expected in (('agent/x', 'owner', 1),
                                          ('work', 'someone', 1), ('work',
                                                                   'owner', 0)):

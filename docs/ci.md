@@ -504,7 +504,11 @@ kernel's check. `ci.yml` builds a pull request on a runner whose token can
 only read, but the audit's verdict comes from that runner too.
 `ci/gate/lean_lint.py` therefore reads every `.lean` file that a pull
 request adds or changes, as text, in the gate, which builds nothing. Under
-the strict rules it fails a file that holds:
+the strict rules it fails a file that is no module, whose first token is
+not `module`: in a module, Lean runs no definition of the file while it
+elaborates unless it is marked `meta`, which is banned, and in another file
+a definition can run, such as a tactic that the file gives `aesop` as a
+rule. And it fails a file that holds:
 
 *   a command that defines syntax or notation or runs code while a file is
     elaborated (`macro`, `elab`, `syntax`, `notation`, `infix`, `run_cmd`,
@@ -520,12 +524,32 @@ the strict rules it fails a file that holds:
     `synthInstance.maxHeartbeats`, `synthInstance.maxSize`, `autoImplicit`,
     `relaxedAutoImplicit`, `linter.*` and `pp.*`;
 *   an attribute outside a short list (`simp`, `ext`, `instance`,
-    `reducible`, `norm_cast`, `gcongr`, `aesop` and a few more, as
-    `ATTRIBUTES` lists), in `@[...]` or `attribute [...]`.
+    `reducible`, `norm_cast`, `gcongr`, `grind` and a few more, as
+    `ATTRIBUTES` lists), in `@[...]` or `attribute [...]`. `aesop` is not
+    among them: its rule builder `tactic` makes a definition of the file a
+    tactic that runs whenever `aesop` is called, and no Lean file of the
+    repository uses the attribute. Nor may a list of attributes hold a
+    comment, a string, a quote or a name in `«»`, which could hide a `]` or
+    a `,` from the lint where Lean ends the list or an item.
 
 It reads the text as it is, comments and strings included, because Lean's
 comments nest and its strings have escapes: removing them could hide code
 from the check. A comment that names a banned word has to be reworded.
+
+A word counts wherever Lean may start a token, which is everywhere but
+inside a name (a name starts with an ASCII letter, `_` or a letter-like
+character, and goes on with those, digits, `'`, `!`, `?` and subscripts,
+as in Lean v4.36). Lean ends a number at its last digit, a character
+literal at its closing quote and a raw string at its last `#`, and reads
+the next token at once: `0run_cmd`, `0xAmacro`, `'x'#eval` and
+`r#"a"##eval` each run a command. So the lint finds a word right after a
+number, a literal or any character that no name holds, and a command that
+starts with `#` wherever it stands. It takes a word for the end of a name
+only after a letter, `_` or a letter-like character in a run of characters
+of names that starts with one of them, so it also finds a word in a few
+names that Lean reads whole, such as `x1run_cmd` or `f'axiom`: rename
+them. After `set_option` and `attribute` it skips whitespace and comments
+as Lean does, and it reads an option's name with its parts in `«»`.
 
 A seal pins the bytes that a unit's Lean files rest on, the files of the
 modules that their headers import (`docs/review_modes.md`, "Stale seals").
@@ -537,9 +561,11 @@ request without stages, what would make a file rest on other bytes:
     `bv_decide` and `bv_decide?`, which read a proof from a file, or run a
     solver that writes one. Lean has no `include_bytes`; the commands that
     start with `#` and those that run code are banned already;
-*   an option that switches on a linter of Mathlib that reads files:
+*   an option of a linter of Mathlib that reads files, at any value:
     `linter.minImports`, `linter.directoryDependency`,
-    `linter.style.header` and `linter.docPrime`, with their sub-options;
+    `linter.style.header` and `linter.docPrime`, with their sub-options,
+    and the options that switch such a linter on with others, `linter.all`
+    and Mathlib's set `linter.mathlibStandardSet`;
 *   an import that the seals do not read (`loopgt/core/lean_imports.py`):
     in the header, a module named otherwise than in the plain form, ASCII
     components between dots followed by a space, a comment or the end, such

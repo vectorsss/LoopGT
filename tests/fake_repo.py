@@ -50,6 +50,14 @@ _ROLES = ('modeler', 'setup_reviewer', 'reviewer', 'prover', 'researcher',
 # When the units that the helpers seal as given were sealed.
 SEALED_AT = '2026-12-01T00:00:00+00:00'
 _LEAN_BASE = 'lean/LoopGT/Domains'
+# What starts every Lean file that the helpers write: each is a module, as
+# the Lean lint asks of every file that agents write (``ci.gate.lean_lint``).
+LEAN_HEADER = 'module\n\n'
+
+
+def module_text(text: str) -> str:
+    """Returns the text of a Lean file as a module, ``module`` first."""
+    return text if text.startswith('module') else LEAN_HEADER + text
 
 
 class TestCase(unittest.TestCase):
@@ -123,8 +131,9 @@ def write_domain(root: pathlib.Path,
         }))
     lean = root / _LEAN_BASE / camel
     lean.mkdir(parents=True, exist_ok=True)
-    (lean / 'Setup.lean').write_text(setup_text)
-    (lean / 'Statements.lean').write_text('def Stmt_x : Prop := True\n')
+    (lean / 'Setup.lean').write_text(module_text(setup_text))
+    (lean / 'Statements.lean').write_text(
+        module_text('def Stmt_x : Prop := True\n'))
 
 
 def claim_names(domain: str = 'toy',
@@ -162,7 +171,8 @@ def write_claim(root: pathlib.Path,
         }))
     lean = root / _LEAN_BASE / camel_domain / 'Claims'
     lean.mkdir(parents=True, exist_ok=True)
-    (lean / f'{camel_claim}.lean').write_text('def Stmt_claim : Prop := True\n')
+    (lean / f'{camel_claim}.lean').write_text(
+        module_text('def Stmt_claim : Prop := True\n'))
 
 
 BASELINE = ('A. Smith, A bound, Journal of Bounds 2010, Theorem 1, '
@@ -304,10 +314,10 @@ def write_challenge(root: pathlib.Path,
     (root / json_file).parent.mkdir(parents=True, exist_ok=True)
     (root / json_file).write_text(json.dumps(record, indent=2) + '\n')
     (root / lean_file).parent.mkdir(parents=True, exist_ok=True)
+    namespace = f'LoopGT.{camel_domain}.Challenges.{camel}'
     (root / lean_file).write_text(
-        f'namespace LoopGT.{camel_domain}.Challenges.{camel}\n\n'
-        'def lower (c : Rat) : Prop := True\n\n'
-        f'end LoopGT.{camel_domain}.Challenges.{camel}\n')
+        module_text(f'namespace {namespace}\n\n'
+                    f'def lower (c : Rat) : Prop := True\n\nend {namespace}\n'))
     if not isinstance(targets, list):
         return [json_file, lean_file]
     statements = write_calibration(root, targets, domain, question)
@@ -333,9 +343,9 @@ def write_calibration(root: pathlib.Path,
         'theorem' in target and 'statement' in target
     ]
     (root / proofs).parent.mkdir(parents=True, exist_ok=True)
-    (root / statements).write_text(''.join(
+    (root / statements).write_text(LEAN_HEADER + ''.join(
         f'def {target["statement"]} : Prop := True\n' for target in targets))
-    (root / proofs).write_text(''.join(
+    (root / proofs).write_text(LEAN_HEADER + ''.join(
         f'theorem {target["theorem"]} : {target["statement"]} := trivial\n'
         for target in targets))
     return statements
