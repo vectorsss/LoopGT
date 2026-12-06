@@ -1,0 +1,13 @@
+I wrote both files for `pollution_shapley@minimax_characteristic_function`, and both pass the form check (`sources.problems` and `unverified_problems` find nothing; `python -m loopgt status` exits 0). No other file changed and nothing was committed. The `irrational_behavior_proof` files were already untracked before this run.
+
+**`domains/pollution_shapley/challenges/minimax_characteristic_function/sources.json`** has two records:
+
+1. **Petrosjan and Zaccour (2003)**, Journal of Economic Dynamics and Control 27(3), 381–398, DOI `10.1016/S0165-1889(01)00053-7`. `read: "full"`, because the challenge's review says it read the text in full from `notes/sources/pz2003.pdf` (Sections 2 to 5 and the appendix). The note says:
+   - the review doesn't say whether that copy is the published version or a preprint;
+   - it found every use of the paper right: the Section 4.2 quotation, the direction for costs of (18), and eN from (11);
+   - the challenge has no calibration review.
+   
+   I took the volume, issue, pages and full names from the DOI's Crossref record.
+2. **von Neumann and Morgenstern, *Theory of Games and Economic Behavior* (1944)**, Princeton University Press. `read: "none"`: the challenge's docstring says the book was not reread, and the review relied on Section 4.2 of the 2003 paper instead. The 1944 edition has no DOI, so `doi` is null. The only link I could confirm is the DOI of the 2007 60th Anniversary Edition (`https://doi.org/10.1515/9781400829460`); the publisher's page blocked automated access. The note says the link is to that later edition.
+
+**`.../minimax_characteristic_function/unverified.json`** lists one source, the von Neumann–Morgenstern book, marked as having no DOI or arXiv id. I first put the 2007 edition's DOI in this entry, but the checker then tried to match it to the record's DOI (which is null) and failed. I removed it, so the entry is matched to its record by title and author.

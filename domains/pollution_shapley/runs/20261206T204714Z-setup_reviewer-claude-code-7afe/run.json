@@ -1,0 +1,33 @@
+{
+  "run_id": "20261206T204714Z-setup_reviewer-claude-code-7afe",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.337",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "5933ef7414ad513e88858e17062c98b1d39a4329",
+  "started": "2026-12-06T20:47:14+00:00",
+  "finished": "2026-12-06T20:49:00+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": null,
+  "review_kind": null,
+  "reviewed_files": null,
+  "reviewed_imports": null,
+  "review_sha256": null,
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 38,
+    "output_tokens": 9188,
+    "cache_read_input_tokens": 877053,
+    "cache_creation_input_tokens": 52178
+  }
+}

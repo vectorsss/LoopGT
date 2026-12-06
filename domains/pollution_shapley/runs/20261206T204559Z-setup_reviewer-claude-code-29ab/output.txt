@@ -1,0 +1,16 @@
+I wrote both files for the sealed challenge `pollution_shapley@irrational_behavior_proof`. They pass the format checks: the checker reports no problems with the records and every entry in the unverified list matches a record. `python -m loopgt status` reports "ledger OK". Those are the only two files changed, and nothing was committed. There was no calibration review to read, and I searched for nothing.
+
+**`domains/pollution_shapley/challenges/irrational_behavior_proof/sources.json`** has three records:
+
+| Source | `read` | Why |
+|---|---|---|
+| Petrosjan & Zaccour 2003, JEDC 27(3) 381–398, DOI 10.1016/S0165-1889(01)00053-7 | `none` | The challenge review says it did not read the text again. It relied on the Setup review, and says its own closed forms agree with (6)–(15). |
+| Yeung 2006, IGTR 8(4) 739–744, DOI 10.1142/S0219198906001223 | `none` | Neither the Modeler nor the review read it. The publisher blocked automated access, so the details come from the DOI's Crossref record. The review only notes they match the reference list of Iljina & Kozlovskaya. |
+| Iljina & Kozlovskaya 2010, Contributions to Game Theory and Management 3, 171–181, no DOI, cyberleninka link | `quoted` | The review read the website's OCR copy, not the printed article. Its formulas are partly garbled (the relation sign of (26) prints as `>`), the review never says it read the text in full, and the volume and pages were not checked. |
+
+**`domains/pollution_shapley/challenges/irrational_behavior_proof/unverified.json`** lists all three, because none is marked `full`.
+
+Decisions for you to check:
+- **Iljina & Kozlovskaya marked `quoted`:** none of the allowed values fits a garbled OCR copy. `full` would have overstated what the review said, so I chose `quoted` and explained it in `note`. The source then goes to `recheck` against the real PDF, and this paper is where the challenge's key inequality (26) comes from.
+- **Petrosjan & Zaccour marked `none`:** the domain's own record says this paper was read in full during the Setup review. I followed the rule that only this challenge's reviews count, so it will be rechecked for this challenge too.
+- **Links not opened:** the task said to search for nothing, so I copied the DOIs and links from the challenge's docstrings rather than opening them. I left out the optional `full_names` field.

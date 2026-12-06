@@ -1,0 +1,38 @@
+{
+  "sources": [
+    {
+      "authors": ["L. Petrosjan", "G. Zaccour"],
+      "title": "Time-consistent Shapley value allocation of pollution cost reduction",
+      "venue": "Journal of Economic Dynamics and Control 27(3), pages 381-398",
+      "year": 2003,
+      "doi": "10.1016/S0165-1889(01)00053-7",
+      "arxiv": null,
+      "links": ["https://doi.org/10.1016/S0165-1889(01)00053-7"],
+      "read": "full",
+      "note": "The source of the sealed Setup, cited by the challenge's docstring for Section 3, Step 2 (feedback Nash equilibrium in stationary strategies), Section 4.2 (several equilibria), Section 5 and (1) and (11), and by its calibration for (1), (11), Sections 2, 3, 4.2 and 5. The challenge's review (run 20261205T122331Z-setup_reviewer-claude-code-d229) says it read the text in full from the owner's copy notes/sources/pz2003.pdf, without saying whether that copy is the published version, and found the passages it quotes (Section 3, Step 2; Section 4.2; Section 5; (11), the constant Nash emissions) as the challenge uses them. Bibliographic data and full names as in the domain's record. The challenge has no calibration review.",
+      "full_names": ["Leon Petrosjan", "Georges Zaccour"]
+    },
+    {
+      "authors": ["N. Jaakkola", "F. Wagener"],
+      "title": "All symmetric equilibria in differential games with public goods",
+      "venue": "Tinbergen Institute Discussion Paper TI 2020-020/II",
+      "year": 2020,
+      "doi": null,
+      "arxiv": null,
+      "links": ["https://papers.tinbergen.nl/20020.pdf"],
+      "read": "abstract",
+      "note": "Cited by the challenge's docstring, Section 1, for the remedies for discontinuous strategies and the quotation on Lipschitz continuity, as context for the strategy class; not a baseline. The challenge's review read only the title page and Section 1 of the discussion paper at the link, found title, authors, number and year right and the quotation verbatim, and notes that the passage goes on to call the Lipschitz restriction also problematic in their model. It did not read the rest, so read is not full; it was more than the abstract."
+    },
+    {
+      "authors": ["R. Boucekkine", "G. Fabbri", "S. Federico", "F. Gozzi", "T. Loch-Temzelides", "C. Ricci"],
+      "title": "An integral transformation approach to differential games: a climate model application",
+      "venue": "arXiv preprint",
+      "year": 2025,
+      "doi": null,
+      "arxiv": "2501.01749v1",
+      "links": ["https://arxiv.org/abs/2501.01749v1"],
+      "read": "abstract",
+      "note": "Cited by the challenge's docstring for Section 2.2.2 (admissible feedback maps), Definition 2.10 (Markov-Nash equilibrium) and Remark 2.11 (open-loop and closed-loop deviations equivalent), and by its review for Proposition 2.14; context, not a baseline. The challenge's review read version 1 through a fetch of Section 2.2.2, Definition 2.10, Remark 2.11 and Proposition 2.14 only, found authors and title right and the docstring's account right. It did not read the rest, so read is not full; it was more than the abstract."
+    }
+  ]
+}

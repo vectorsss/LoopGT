@@ -1,0 +1,15 @@
+I wrote the two source files for the sealed challenge `pollution_shapley@stock_dependent_feedback_equilibria`. `python -m loopgt status` passes ("ledger OK"). No other file was changed and nothing was committed. As instructed, I searched for nothing and opened no links, so every record rests on what the challenge's files, its review and the domain's existing records say.
+
+**`stock_dependent_feedback_equilibria/sources.json`** has three records, taken from the docstrings of the challenge and its calibration:
+
+| Source | `read` | What the review says it read |
+|---|---|---|
+| [PZ03] Petrosjan & Zaccour, J. Econ. Dyn. Control 27(3) (2003) 381–398, DOI 10.1016/S0165-1889(01)00053-7 | `full` | The review says it read this "in full" from the owner's copy, but not whether that copy is the published version. The bibliographic details and full names are copied from the domain's own record. The calibration cites only this source. |
+| [JW20] Jaakkola & Wagener, Tinbergen Institute Discussion Paper TI 2020-020/II (2020) | `abstract` | Only the title page and Section 1. The quoted passage matches word for word. |
+| [BFFGLR25] Boucekkine, Fabbri, Federico, Gozzi, Loch-Temzelides & Ricci, arXiv:2501.01749v1 (2025) | `abstract` | Version 1, but only Section 2.2.2, Definition 2.10, Remark 2.11 and Proposition 2.14. |
+
+**`stock_dependent_feedback_equilibria/unverified.json`** lists [JW20] and [BFFGLR25], the two sources not read in full.
+
+- **The `abstract` rating is a judgement call.** For [JW20] and [BFFGLR25] the review read more than the abstract but less than the whole text. None of the four allowed levels fits that exactly, so I used `abstract`, the closest level that doesn't overstate it. Each `note` says what was actually read.
+- **There is no calibration review.** The file `calibration_review_agent.md` doesn't exist for this challenge, so the records rest on the content review alone. The PZ03 note says so.
+- **The arXiv version is pinned.** The record uses `2501.01749v1` because the review read version 1 and section numbers can change between versions. The check ignores the version when it matches the list entry to the record.
