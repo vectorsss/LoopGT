@@ -500,7 +500,11 @@ records in `runs/` and without an LLM:
 ```bash
 python -m loopgt record-runs <domain>:<claim> <run id>... --round <n>
 python -m loopgt record-runs <domain> <run id>...
+python -m loopgt record-runs <domain>@<question> <run id>...
 ```
+
+A challenge's runs go into its model's record, as `<domain>` puts them;
+`seal` and `attest` name that form when they cannot publish a review run.
 
 Each run comes with the interrupted runs it resumed and the runs it started,
 as in a pipeline. The command refuses a run that has not ended or was
