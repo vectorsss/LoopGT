@@ -1,128 +1,103 @@
-# Challenge review: `affine_congestion@affine_series_parallel_symmetric`
+# Review of the challenge `affine_congestion@affine_series_parallel_symmetric`
 
-Run: `runs/20261202T143741Z-setup_reviewer-claude-code-75e6` (Setup Reviewer,
-unattended). Notes written before the Lean file was opened:
-`notes_question.md` (what a faithful statement must say) and
-`notes_baselines.md` (the baselines, from the cited source), both in the run
-directory.
+Reviewer: Setup Reviewer, run `20261206T151536Z-setup_reviewer-claude-code-b619`
+(headless). Kind of review: content and calibration together.
 
-Files reviewed:
+Unit under review:
 
 *   `domains/affine_congestion/challenges/affine_series_parallel_symmetric.json`
 *   `lean/LoopGT/Domains/AffineCongestion/Challenges/AffineSeriesParallelSymmetric.lean`
+*   `domains/affine_congestion/challenges/affine_series_parallel_symmetric/calibration.json`
+*   `lean/LoopGT/Domains/AffineCongestion/Challenges/AffineSeriesParallelSymmetric/Calibration.lean`
 
-Source read:
+The sealed Setup (`Setup.lean`) was read for its definitions and is not
+reviewed again.
 
-*   B. Hao and C. Michini, *The Price of Anarchy in Series-Parallel Network
-    Congestion Games*, preprint of 30 September 2021,
-    https://optimization-online.org/wp-content/uploads/2020/11/8108.pdf
-    (downloaded, read with pdftotext): Sections 1, 2, 5 and 6 in full, the
-    statements and the start of Section 3 (Theorem 3, Corollary 4, how
-    inequality (1) gives the bound 2), Section 4 not read. Reference [15]
-    (Fotakis, Algorithmic Game Theory, SAGT 2008, pp. 33-45) was checked in
-    the list of references.
-*   Crossref for DOI 10.1007/s10107-022-01803-w: title, authors Bainian Hao
-    and Carla Michini, *Mathematical Programming* 203, pp. 499-529; online
-    2022, the volume is 2024. The journal text was not opened (paywalled), so
-    the theorem numbers are checked against the preprint only, and both files
-    say that they use the preprint's numbering.
-*   A web search for later bounds (Hao-Michini, Springer, optimization-online,
-    and related pages) found nothing better than 27/19 and 2 for affine delays.
+## What was read, in this order
 
-Checks run:
+1.  The question Q4 in `domains/affine_congestion/frontier.md`.
+2.  The source that both baselines cite: B. Hao and C. Michini, *The price of
+    anarchy in series-parallel network congestion games*, preprint of
+    30 September 2021, https://optimization-online.org/wp-content/uploads/2020/11/8108.pdf
+    (downloaded and read: abstract, Section 1 with Theorems 1 and 2, Section 2
+    in full, Example 1 and Fig. 1, Section 3 up to Corollary 4, Section 5 in
+    full with Lemmas 12 and 13 and the proof of Theorem 2, Section 6). Below
+    cited as [HM]. The journal record (Mathematical Programming 203,
+    pp. 499-529, DOI 10.1007/s10107-022-01803-w, authors Bainian Hao and
+    Carla Michini) was checked against Crossref; the journal text was not
+    opened.
+3.  My notes on what a faithful statement says
+    (`runs/20261206T151536Z-setup_reviewer-claude-code-b619/notes/01_question_and_sources.md`),
+    written before I opened the Lean files.
+4.  The four files of the unit, then `lean/LoopGT/Core.lean` and the Setup.
 
-*   `lake build LoopGT.Domains.AffineCongestion.Challenges.AffineSeriesParallelSymmetric`:
-    build completed successfully.
-*   `loopgt.core.challenges.load(...)`: the JSON file parses; kind `bound`,
-    both sides `Rat`, `RaisesLowerBoundInLimit` (lower) and `LowersUpperBound`
-    (upper), no certificate.
-*   `ci.gate.lean_lint.findings` on the Lean file: none.
-*   `python -m loopgt selftest affine_congestion`: checkers pass their
-    fixtures. `python -m loopgt status`: ledger OK.
-    `python -m loopgt freeze check`: frozen files OK.
-
-## The question and the statement
-
-Q4 asks for the pure price of anarchy of the sum social cost of symmetric
-network congestion games on two-terminal series-parallel networks with affine
-latencies. My notes asked for: unweighted players, `N ≥ 1`; facilities equal
-to the edges of a directed series-parallel `(s, t)`-multigraph built by the
-recursion of [HM], Section 2; every player's strategy set equal to all
-`(s, t)`-paths; `d_e(x) = a_e x + b_e` with `a_e, b_e ≥ 0`; pure Nash equilibria
-with weak inequalities; the ratio of the worst PNE to the optimum over states;
-a lower side in the limit (27/19 is not attained by a known instance) and an
-upper side over all instances.
-
-Definitions, unfolded:
-
-*   `IsSeriesParallelPaths E paths` (inductive). `edge e`: edge set `{e}`,
-    paths `{{e}}`. `series`: disjoint edge sets, paths `image₂ (· ∪ ·)`.
-    `parallel`: disjoint edge sets, paths `paths₁ ∪ paths₂`. This is the
-    recursion of [HM], Section 2 ("a single edge (s, t) or ... two
-    series-parallel networks composed either in series or in parallel"),
-    with the path set computed along it. I checked both directions: every
-    series-parallel network, with its edges numbered, gives a derivation by
-    structural induction (in a series composition the junction is a cut
-    vertex every `(s, t)`-path passes once; in a parallel composition the
-    parts share only `s` and `t`); every derivation is realised by the network
-    built along it. Writing a path as its edge set is faithful: paths in a
-    series-parallel network are simple and acyclic ([HM], Section 2, "every
-    flow ... is acyclic"), so the edge set determines the path, and the path
-    cost `Σ_{e ∈ p} d_e(f_e)` is the Setup's `cost`. The disjoint unions make
-    `p₁ ∪ p₂` injective and keep `paths₁`, `paths₂` apart, so no strategy is
-    lost. Parallel edges are allowed (the parallel composition of two single
-    edges), as in [HM]. Fotakis's example (Fig. 1 of [HM]) is
-    `((e1 ∥ e4) ∘ (e2 ∥ e5) ∘ (e3 ∥ e6)) ∥ e7`, in the class. Right.
-*   `IsSeriesParallelNetworkGame G := ∃ paths, IsSeriesParallelPaths univ paths
-    ∧ ∀ i, G.strategies i = paths`: every facility is an edge of the network
-    and every player has the whole path set; symmetry is included. This is
-    [HM], Section 2, "The strategy set X^i of player i is the set P of
-    (s, t)-paths in G". Right.
-*   Latencies, players, PNE, social cost: the sealed Setup's `Valid`
-    (`a_e, b_e ≥ 0`, real; `numPlayers ≥ 1`; strategies nonempty, automatic
-    here), `IsPureNash` (unilateral deviation to any strategy, weak
-    inequality), `sumCost` (sum of the players' costs = `Σ_e f_e d_e(f_e)`).
-    These are [HM], Section 2: affine delays with `a_e ≥ 0, b_e ≥ 0`, PNE with
-    `≤`, `cost(f) = Σ_e f_e d_e(f_e)`, the optimum over integral flows of
-    value `N`, that is over states. Right.
-*   `sumExceeds G r := ∃ A PNE, ∃ P profile, r * Sum(P) < Sum(A)`: for
-    `r ≥ 0` and `opt > 0` this is `PoA(G) > r`, [HM]'s "maximum ratio
-    cost(f)/cost(o)". Monotone as required by `LoopGT.Core`: on a valid game
-    `Sum(P) ≥ 0`, so `r' ≤ r` and `r * Sum(P) < Sum(A)` give
-    `r' * Sum(P) < Sum(A)`; `exceeds i b` gets weaker as `b` decreases. Right.
-*   `lower c := RaisesLowerBoundInLimit family IsSeriesParallelNetworkGame
-    sumExceeds c (27/19)`: `27/19 < c` and every `b < c` is exceeded by a valid
-    series-parallel symmetric game; that is `PoA_SP ≥ c` with `c > 27/19`.
-    The limit form matches Theorem 2 (`27/19 - ε`, `ε → 0` as `N → ∞`) and
-    is the right requirement for an improvement that may also be reached only
-    in the limit. Right.
-*   `upper c := LowersUpperBound family IsSeriesParallelNetworkGame sumExceeds
-    c 2`: `c < 2` and no valid game of the class, no PNE `A` and no profile `P`
-    have `Sum(A) > c * Sum(P)`; that is `PoA_SP ≤ c` with `c < 2`. Right.
-
-Non-triviality. The condition admits many valid games (one player on one edge
-with `a = b = 0`; Fotakis's 3-player game with ratio 15/11; the instances of
-Theorem 2), so `upper` is not vacuous, and by Theorem 2 no `c < 27/19` can
-satisfy it. The quantity is not constant: the one-edge game has ratio 1, the
-Fotakis game 15/11. `lower c` needs instances with ratio near `c`, which a
-trivial game does not give.
-
-Imports: `LoopGT.Domains.AffineCongestion.Setup` only (which imports
-`LoopGT.Core` and Mathlib). The new definitions are in the challenge's own
-namespace. Right.
+What a faithful statement must say ([HM], Section 2): the supremum over
+`N ≥ 1` players, over directed two-terminal series-parallel `(s, t)`-networks
+(single edge, series or parallel composition of two such networks with
+disjoint edge sets; parallel edges allowed), with every player's strategy set
+equal to the set of all simple `(s, t)`-paths, and affine delays
+`d_e(x) = a_e x + b_e`, `a_e, b_e ≥ 0`, of `cost(f)/cost(o)`, with `f` any
+pure Nash equilibrium (weak inequality) and `o` a social optimum over all
+states, of the sum social cost `cost(f) = Σ_e f_e d_e(f_e)`. A better lower
+bound is a `c > 27/19` with every value below `c` exceeded by some game of the
+class (27/19 is only approached, Theorem 2); a better upper bound is a `c < 2`
+with no game of the class above `c` (Theorem 1).
 
 ## Sides and baselines
 
 | Side | Value in the Lean file | Value in the source | Verdict |
 |---|---|---|---|
-| lower (`RaisesLowerBoundInLimit`, `Rat`) | `lowerBaseline = 27/19`, in the limit | [HM], Theorem 2: PoA `≥ 27/19 - ε`, `ε → 0` as `N → ∞`; proof in Section 5. I re-derived the optimum: (39)-(40) give `cost(h) ≤ 1 + l²√r - √r + r - lr + O(ε)`, minimised at `√r = 2/3`, `l = 1/3` with value `19/27`, so `cost(f)/cost(o) → 27/19`. Same class: symmetric, series-parallel, affine (here linear, `b_e = 0`, `a_e ≥ 0`). | right |
-| upper (`LowersUpperBound`, `Rat`) | `upperBaseline = 2` | [HM], Theorem 1: "Suppose that G is a series-parallel (s, t)-graph and that the delay functions are affine. Then the PoA is at most 2." Proof: inequality (1) with `β = 1/4` and Corollary 4 (`Δ(f, o) ≤ cost(f)/4`), Sections 3 and 4. Same hypotheses (symmetric model of Section 2, `a_e, b_e ≥ 0`). | right |
+| `lower`, `RaisesLowerBoundInLimit`, `Rat` | `lowerBaseline = 27/19`, compared through `ExceedsInLimit` | [HM], Theorem 2: "at least 27/19 − ε, where ε → 0 as N → ∞"; proof in Section 5, inequality (40) minimised at `r = 4/9`, `l = 1/3` (I re-derived: the minimum of `l²√r − rl − √r + r` on `[0,1)×[0,1]` is `−8/27`, so `cost(h) ≤ 19/27 + O(ε)` against `cost(f) = 1`). Hypotheses: symmetric, series-parallel, affine (the construction uses `b_e = 0`, `a_e > 0`). | right: a limit value, stated in the limit form |
+| `upper`, `LowersUpperBound`, `Rat` | `upperBaseline = 2` | [HM], Theorem 1: "Suppose that G is a series-parallel (s, t)-graph and that the delay functions are affine. Then the PoA is at most 2", for every `N`. | right, same hypotheses |
 
-The JSON citations (authors, title, *Math. Program.* 203, pp. 499-529, 2024,
-DOI, preprint link and date, theorem numbers marked as the preprint's) agree
-with Crossref and with the preprint. The Lean docstrings quote Theorems 1 and
-2 word for word from the preprint, and the attribution of 15/11 to Fotakis,
-SAGT 2008, matches [HM]'s reference [15].
+## Definitions and statements
+
+| Definition / statement | Source reference | Verdict | Note |
+|---|---|---|---|
+| `IsSeriesParallelPaths` | [HM] §2, "Series-parallel networks" and the definitions of the two compositions | right | The three constructors are the decomposition tree of an [HM] network. Series: the joining node is a cut node that a simple directed path passes once, so the paths are `p₁ ∪ p₂`. Parallel: only `s`, `t` are shared and `t` has no out-edge, so a simple path stays in one part. `Disjoint E₁ E₂` in both cases is the "union of G1 and G2". Conversely every derivation builds an [HM] network. No derivation has an empty edge set. A path is identified with its edge set, which is faithful for simple paths in these acyclic networks. |
+| `IsSeriesParallelNetworkGame` | [HM] §2, "Network congestion games" ("The strategy set X^i of player i is the set P of (s, t)-paths ... their strategy sets all coincide") | right | All facilities are edges (`Finset.univ`), and the strategies of every player are exactly the path family. |
+| `lowerBaseline` | [HM] Theorem 2, §5 | right | Docstring summarises the proof correctly, including `cost(h) ≤ 1 + l²√r − rl − √r + r + O(ε)` and the minimiser. |
+| `upperBaseline` | [HM] Theorem 1 | right | |
+| `lower c` | the question; Core `RaisesLowerBoundInLimit` | right | `27/19 < c ∧ ∀ b < c, ∃ G` valid in the class with `sumExceeds G b`: the PoA of the class is at least `c`. |
+| `upper c` | the question; Core `LowersUpperBound` | right | `c < 2 ∧` no valid game of the class has a PNE `A` and a profile `P` with `Sum(A) > c·Sum(P)`. The class has valid games, so it is not vacuous (also stated in `Stmt_simplePaths`). |
+| Use of the Setup | [HM] §2, PNE (weak `≤`), social cost "sum of all players' costs", PoA "maximum ratio ... worst PNE" | right | `sumExceeds`, `IsPureNash`, `IsProfile`, `sumCost` of the Setup, unchanged. `Valid` gives `N ≥ 1` and `a_e, b_e ≥ 0`; nonempty strategy sets hold for every SP network. |
+| JSON file | `docs/domain_packs.md`, "Challenges" | right | `kind: bound`, predicates and type `Rat` match the Lean file; both baselines cite [HM] with theorem, section, DOI and the preprint's address. |
+| Imports | | right | The challenge imports the Setup alone (which imports Mathlib and the Core); `Calibration.lean` imports the challenge alone. |
+
+Trivial solutions. None: the class is exactly the series-parallel games, and
+`sumExceeds` is not degenerate on it. A profile `P` with `Sum(P) = 0` uses a
+path whose edges all have `a_e = b_e = 0`; every player at a PNE can deviate
+to it at cost `0`, so every PNE has `Sum = 0` too, and no game of the class
+exceeds every value. `sumExceeds G b` gets weaker as `b` decreases on valid
+games (Setup, and the target `lowerMonotone`).
+
+## Calibration
+
+The kinds required are present: `monotone` on both sides, `floor` on the
+upper side, `distinguish` targets, and an optional `known` target. The
+audit proved every target from the three standard axioms; I judge what they
+say. I rebuilt the challenge, `Calibration` and `Calibration.Proof`: all build.
+
+| Target | Kind | What it tests | Verdict |
+|---|---|---|---|
+| `lowerMonotone` | monotone, lower | `sumExceeds G r → sumExceeds G r'` for `r' ≤ r`, valid `G`: the relation that `lower` uses | right |
+| `upperMonotone` | monotone, upper | the same relation, which `upper` uses | right |
+| `upperFloor` | floor, upper | `∀ c < 15/11, ¬ upper c`, from [HM] Example 1 | right. Strict, because the instance attains `15/11` and `sumExceeds` is strict; this is the floor's form `∀ c ≤ c₀` for every `c₀ < 15/11`, as in the sealed `max_cost_strategy_size`. |
+| `knownFotakis` | known | Example 1 in the challenge's terms: valid, in the class, `fotakisA` a PNE of `Sum = 15`, `fotakisO` a profile of `Sum = 11`, every `r < 15/11` exceeded | right as far as it goes. I checked the edge numbering against Fig. 1 (`e1..e7 = 0..6`, paths `p1, p2, p3`), the loads `(2,2,2,1,1,1,0)`, the costs `5, 5, 5`, every deviation costing at least `5`, and the optimum `3 + 3 + 5`. It states the lower half of the value `15/11` only (Suggestion 1). |
+| `notWheatstone` | distinguish (1) | the Wheatstone path family `{{0,3},{1,4},{0,2,4}}` is valid, symmetric and not in the class | right: the arbitrary-DAG reading admits it |
+| `notTooNarrow` | distinguish (2) | `fotakis` is in the class, has a 3-edge strategy, exceeds `4/3`; `twoLink` is in the class with `b_1 = 2`, `a_1 = 0` | right: fails for parallel links, extension-parallel networks (value `4/3`, [HM] §1) and linear-only latencies |
+| `allPaths` | distinguish (3) | `squarePaths` in the class; its subfamily `subPaths` and the asymmetric game are not | right: rules out a subfamily of paths, a condition on player 0 alone, another network per player |
+| `disjointParts` | distinguish (4) | every family of `IsSeriesParallelPaths` is an antichain; `chain = {{0},{1},{0,1}}` is not in the class | right: the non-disjoint series composition builds `chain` |
+| `sumNotMax` | distinguish (5) | `twoLink` in the class, `sumExceeds 1`, not `sumExceeds 4/3`, not `maxExceeds 1` | right: I re-checked the four profiles (Sum `4, 3, 3, 4`, `({1},{1})` not a PNE, `Max = 2` everywhere). With the unfoldings of `lower` and `upper` in `playersFree` and `simplePaths`, which fix `sumExceeds` as the sides' relation, the max-cost reading is ruled out (Suggestion 2). |
+| `worstEquilibrium` | distinguish (6) | `twoLink` exceeds `1` though its optimum is a PNE; no strict equilibrium in `twoLink`; `fotakisO` is a PNE | right: the best-equilibrium reading gives `1`, and the strict reading excludes every profile of `twoLink` |
+| `playersFree` | distinguish (7) | no one-player game of the class exceeds `1`; games with 2 and 3 players are in the class; `lower c ↔ 27/19 < c ∧ ∀ b < c, Exceeds …` | right: a fixed `N` excludes `twoLink` or `fotakis`, and the attained reading (`RaisesLowerBound`) fails the equivalence. The hypothesis `numPlayers = 1` can hold (one player on one edge). |
+| `simplePaths` | distinguish (8) | `Witness` of the class; on one edge the only family is `{{0}}`, on two edges `{{0},{1}}` or `{{0,1}}`; `upper c ↔ c < 2 ∧ ∀ G …, ¬ sumExceeds G c` | right: walks or path supersets would allow `{0}` with `{0,1}`; other latencies fail the equivalence. Hypotheses can hold. |
+
+Each misreading of the task is ruled out by a `distinguish` target. No target
+assumes the answer to the question on other instances; the quantified
+targets (`lowerMonotone`, `upperMonotone`, the first conjuncts of
+`disjointParts`, `playersFree` and `simplePaths`) have satisfiable
+hypotheses over inhabited types.
 
 ## Required changes
 
@@ -130,30 +105,43 @@ none
 
 ## Suggestions
 
-none
+1.  `knownFotakis` could also state `¬ sumExceeds fotakis (15/11)`, the upper
+    half of the value [HM] Example 1 gives. The Modeler left it out because
+    it needs all 1000 profiles. A `known` target is meant to state "the value"
+    of a small instance, and the exact value of `twoLink` (`sumNotMax`) only
+    partly covers this.
+2.  Misreadings 5 and 6 are ruled out for the challenge's sides by the
+    equivalences in `playersFree` and `simplePaths`, which fix `sumExceeds`
+    as the relation of `lower` and `upper`; `sumNotMax` and
+    `worstEquilibrium` alone speak of the Setup's relations. The `note` of
+    those two targets could say so, so that a later reader need not
+    reconstruct the argument.
 
 ## Open choices
 
-1.  How "series-parallel network" is encoded: by an inductive predicate on the
-    edge set and the set of `(s, t)`-paths, each path as its edge set, instead
-    of a graph with nodes. Faithful for the reasons above; it is the one
-    definition the challenge adds to the sealed Setup.
-2.  The facilities are exactly the edges of the network (`E = univ`); a game
-    with extra unused facilities is outside the class. Such facilities change
-    no cost, so the PoA of the class is the same either way.
-3.  One class for all `N ≥ 1` at once, rather than a bound for each `N`; the
-    question asks for the PoA of the class and Theorem 2 is a limit in `N`.
-4.  A game whose optimum costs `0` has no value above any `r ≥ 0` (the sealed
-    Setup's convention for `0/0`); [HM] does not define the ratio there.
-5.  Real latency coefficients, as in the Setup; [HM] allows real `a_e, b_e`,
-    and its construction in Section 5 uses real slopes.
+1.  The network is encoded by an inductive predicate on the edge set and the
+    set of `(s, t)`-paths, each path as its edge set, not by a graph with
+    nodes. Faithful for the reasons in the table above.
+2.  The facilities are exactly the edges (`E = Finset.univ`). A game with
+    unused extra facilities is outside the class; such facilities change no
+    cost, so the PoA of the class is the same.
+3.  One class for every `N ≥ 1` at once: the question asks for the PoA of the
+    class, and Theorem 2 is a limit in `N`.
+4.  A game whose optimum costs `0` exceeds no `r ≥ 0` (the sealed Setup's
+    convention); [HM] does not define the ratio there, and on this class such
+    a game has every PNE of cost `0`.
+5.  Real coefficients `a_e, b_e`, as in the Setup and in [HM]
+    (`d_e : [N] → ℝ≥0`).
+6.  The floor is strict (`c < 15/11`), because the cited instance attains
+    `15/11` and `sumExceeds` is strict.
 
 ## Doubts for a human
 
 *   The theorem numbers were checked against the preprint of 30 September
-    2021 only; the journal version (paywalled) was not opened. Both files say
-    that they use the preprint's numbering, so the citation is right as
-    written; a human with access may confirm that the journal keeps
-    Theorems 1 and 2 and Section 5.
+    2021 only; the journal version was not opened (Crossref confirms its
+    authors, title, volume 203 and pages 499-529). Both files say that they
+    use the preprint's numbering, so the citation is right as written. A
+    human with access may confirm that the journal keeps Theorems 1 and 2,
+    Example 1 and Section 5.
 
 VERDICT: APPROVE
