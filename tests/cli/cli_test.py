@@ -283,12 +283,15 @@ class ChallengeCommandsTest(fake_repo.TestCase):
                                       '2', '--deliver', 'pr')
         self.assertEqual(code, 0)
         self.assertTrue(json.loads(output)['sealed'])
-        auto.assert_called_once_with(
-            self.root.resolve(), 'toy', 'worst_ratio',
-            challenge.ChallengeOptions(max_rounds=2,
-                                       kind='conjecture',
-                                       permission=None,
-                                       deliver='pr'))
+        auto.assert_called_once_with(self.root.resolve(),
+                                     'toy',
+                                     'worst_ratio',
+                                     challenge.ChallengeOptions(
+                                         max_rounds=2,
+                                         kind='conjecture',
+                                         permission=None,
+                                         deliver='pr'),
+                                     session=mock.ANY)
 
 
 class SolutionCommandsTest(fake_repo.TestCase):

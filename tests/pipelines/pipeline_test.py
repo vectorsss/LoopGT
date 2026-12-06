@@ -104,7 +104,12 @@ def _prove(*theorems):
 class _SetupTestCase(fake_repo.TestCase):
     """A fake repository and the helpers to run the Setup pipeline on it."""
 
-    def _auto_setup(self, agents, environ=None, **options):
+    def _auto_setup(self,
+                    agents,
+                    environ=None,
+                    session=None,
+                    log=None,
+                    **options):
         return setup.auto_setup(
             self.root,
             'toy',
@@ -114,7 +119,8 @@ class _SetupTestCase(fake_repo.TestCase):
             executor=agents,
             build_runner=fake_repo.lean_from_proved_file,
             git_runner=fake_repo.git_runner,
-            log=lambda message: None)
+            log=log or (lambda message: None),
+            session=session)
 
     def _existing_pack(self, reviewed=None):
         """Writes a pack and, optionally, a review run of its files."""
@@ -315,7 +321,7 @@ class KeepOwnRunsTest(fake_repo.TestCase):
         left = ', '.join(sorted([other, loose]))
         self.assertEqual(logged, [
             'domains/toy: left out of the record of runs, as neither HEAD nor '
-            f'this invocation recorded them: {left}. Record a run that a '
+            f'this command recorded them: {left}. Record a run that a '
             'person made with `python -m loopgt record-runs <unit> <run>`'
         ])
         # Its runs stay on this machine, from which record-runs publishes.
@@ -352,56 +358,59 @@ class AutoSetupResumeTest(_SetupTestCase):
         self.assertEqual(agents.roles, ['modeler', 'setup_reviewer'])
         self.assertIn(_REVIEW, agents.tasks[0])
 
-    def test_approved_unchanged_pack_is_sealed_without_a_run(self):
-        review_run = self._existing_pack(reviewed='APPROVE')
-        # HEAD publishes the review run, as a pipeline commits it.
-        fake_repo.init_git(self.root)
+    def test_an_approval_of_an_earlier_attempt_seals_without_a_run(self):
+        fake_repo.write_domain(self.root)
+        # A review run that this command started, in an earlier attempt.
+        session = pipeline.Session()
+        session.add(fake_repo.review(self.root, 'toy'))
         agents = ScriptedAgents([])
-        outcome = self._auto_setup(agents)
+        outcome = self._auto_setup(agents, session=session)
         self.assertTrue(outcome.sealed)
         self.assertEqual(outcome.resumed_from, 'seal')
         self.assertEqual(agents.roles, [])
-        self.assertEqual(outcome.entry['review']['run_id'], review_run)
+        self.assertEqual(outcome.entry['review']['run_id'], session.run_ids[0])
 
-    def test_an_approving_review_that_head_does_not_publish_is_redone(self):
+    def test_an_approval_that_this_command_did_not_start_is_redone(self):
         review_run = self._existing_pack(reviewed='APPROVE')
+        # HEAD publishes the run, as a pipeline commits it: that does not
+        # make it the command's either, as an agent can commit.
+        fake_repo.init_git(self.root)
         logged = []
         agents = ScriptedAgents(['APPROVE'])
-        outcome = setup.auto_setup(self.root,
-                                   'toy',
-                                   'papers/toy.pdf',
-                                   environ=fake_repo.ENVIRON,
-                                   executor=agents,
-                                   build_runner=fake_repo.lean_from_proved_file,
-                                   git_runner=fake_repo.git_runner,
-                                   log=logged.append)
+        outcome = self._auto_setup(agents, log=logged.append)
         self.assertTrue(outcome.sealed)
         self.assertEqual(outcome.resumed_from, 'review')
         self.assertEqual(agents.roles, ['setup_reviewer'])
         self.assertNotEqual(outcome.entry['review']['run_id'], review_run)
         self.assertIn(
-            f'toy: HEAD does not publish review run {review_run}: review '
-            'again', logged)
+            f'toy: review run {review_run} approves, but this command did not '
+            'start it: review again', logged)
 
-    def test_a_published_record_that_differs_is_not_resumed_from(self):
-        review_run = self._existing_pack(reviewed='APPROVE')
-        fake_repo.init_git(self.root)
-        # The record here says something else than the one HEAD publishes.
-        path = self.root / 'runs' / review_run / 'run.json'
-        record = json.loads(path.read_text())
-        self.assertTrue(
-            setup.committed_review(
-                delivery.Repository(self.root, fake_repo.git_runner),
-                seal.parse_unit('toy'), record))
+    def test_an_own_review_whose_record_changed_is_not_resumed_from(self):
+        fake_repo.write_domain(self.root)
+        session = pipeline.Session()
+        session.add(fake_repo.review(self.root, 'toy'))
+        context = pipeline.make_context(self.root,
+                                        None,
+                                        False,
+                                        environ=fake_repo.ENVIRON,
+                                        session=session)
+        unit = seal.parse_unit('toy')
+        run_id = session.run_ids[0]
+        self.assertEqual(setup.own_approval(context, unit), run_id)
+        # Its record in runs/ says something else than when it ended.
+        path = self.root / 'runs' / run_id / 'run.json'
+        record = path.read_text()
         for key, value in (('review_sha256', '0' * 64), ('parent_run', 'x'),
-                           ('reviewed_unit', 'toy@q')):
+                           ('reviewed_files', {})):
             with self.subTest(key=key):
-                self.assertFalse(
-                    setup.committed_review(
-                        delivery.Repository(self.root, fake_repo.git_runner),
-                        seal.parse_unit('toy'), {
-                            **record, key: value
-                        }))
+                path.write_text(json.dumps({**json.loads(record), key: value}))
+                self.assertIsNone(setup.own_approval(context, unit))
+        path.write_text(record)
+        # Its review file is not the one it left.
+        review = self.root / _REVIEW
+        review.write_text('Edited.\n\n' + review.read_text())
+        self.assertIsNone(setup.own_approval(context, unit))
 
     def test_a_review_that_another_run_started_is_none(self):
         self._existing_pack()
@@ -417,9 +426,8 @@ class AutoSetupResumeTest(_SetupTestCase):
         ], [own])
 
     def test_sealed_setup_is_refused(self):
-        self._existing_pack(reviewed='APPROVE')
-        fake_repo.init_git(self.root)
-        self._auto_setup(ScriptedAgents([]))
+        self._existing_pack()
+        self._auto_setup(ScriptedAgents(['APPROVE']))
         with self.assertRaisesRegex(pipeline.PipelineError, 'already at'):
             self._auto_setup(ScriptedAgents([]))
 

@@ -26,10 +26,12 @@ class _Script:
         self.slept = []
         self.lines = []
         self.attempts = 0
+        self.sessions = []
 
-    def attempt(self):
+    def attempt(self, session):
         """Runs the command once: returns or raises its next result."""
         self.attempts += 1
+        self.sessions.append(session)
         found = self.results.pop(0)
         if isinstance(found, Exception):
             raise found
@@ -118,6 +120,36 @@ class RunTest(unittest.TestCase):
         self.assertEqual(len(script.slept), 2)
         self.assertEqual(script.attempts, 3)
 
+    def test_the_attempts_share_one_session(self):
+        script = _Script([1, 0], [_limit(None), None])
+        script.run()
+        self.assertEqual(len(script.sessions), 2)
+        self.assertIs(script.sessions[0], script.sessions[1])
+        self.assertIsInstance(script.sessions[0], pipeline.Session)
+        script = _Script([0], [])
+        script.run(hours=None)
+        self.assertIsInstance(script.sessions[0], pipeline.Session)
+
+    def test_an_attempt_that_an_agent_stopped_is_the_last(self):
+        # The agent moved HEAD, and wrote a usage limit where the command
+        # reads one: the command does not run again.
+        script = _Script([pipeline.PipelineError('HEAD moved'), 0],
+                         [_limit(None), None])
+
+        def attempt(session):
+            session.moved = 'HEAD moved'
+            return script.attempt(session)
+
+        with self.assertRaisesRegex(pipeline.PipelineError, 'HEAD moved'):
+            limit_wait.run(attempt,
+                           pathlib.Path('.'),
+                           limit_wait.DEFAULT_HOURS,
+                           log=script.lines.append,
+                           sleep=script.sleep,
+                           clock=lambda: script.now,
+                           find=script.find)
+        self.assertEqual((script.attempts, script.slept), (1, []))
+
 
 class SetupOnALimitTest(fake_repo.TestCase):
     """auto-setup whose Setup Reviewer stops on its quota, then goes on."""
@@ -137,7 +169,7 @@ class SetupOnALimitTest(fake_repo.TestCase):
             return agents(argv, cwd, env, stdin)
 
         slept, lines = [], []
-        outcome = limit_wait.run(lambda: setup.auto_setup(
+        outcome = limit_wait.run(lambda session: setup.auto_setup(
             self.root,
             'toy',
             'papers/toy.pdf',
@@ -145,7 +177,8 @@ class SetupOnALimitTest(fake_repo.TestCase):
             executor=executor,
             build_runner=fake_repo.lean_from_proved_file,
             git_runner=fake_repo.git_runner,
-            log=lambda message: None),
+            log=lambda message: None,
+            session=session),
                                  self.root,
                                  limit_wait.DEFAULT_HOURS,
                                  log=lines.append,

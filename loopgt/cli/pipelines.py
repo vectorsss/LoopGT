@@ -34,6 +34,9 @@ from loopgt.pipelines import survey
 from loopgt.records import unit_runs
 
 Handler = Callable[[argparse.Namespace, pathlib.Path], int]
+# A command that ``--wait-on-limit`` may run again, in one session.
+SessionHandler = Callable[[argparse.Namespace, pathlib.Path, pipeline.Session],
+                          int]
 
 
 def _add_wait_flag(parser: argparse.ArgumentParser) -> None:
@@ -50,27 +53,32 @@ def _add_wait_flag(parser: argparse.ArgumentParser) -> None:
         f'HOURS in all (default {limit_wait.DEFAULT_HOURS:g})')
 
 
-def _waiting(handler: Handler) -> Handler:
-    """Runs a command with ``--wait-on-limit`` (``limit_wait``)."""
+def _waiting(handler: SessionHandler) -> Handler:
+    """Runs a command with ``--wait-on-limit`` (``limit_wait``), whose
+    attempts share one session (``pipeline.Session``)."""
 
     @functools.wraps(handler)
     def run(args: argparse.Namespace, root: pathlib.Path) -> int:
-        return limit_wait.run(lambda: handler(args, root), root,
-                              getattr(args, 'wait_on_limit', None))
+        return limit_wait.run(lambda session: handler(args, root, session),
+                              root, getattr(args, 'wait_on_limit', None))
 
     return run
 
 
-def _cmd_auto_setup(args: argparse.Namespace, root: pathlib.Path) -> int:
-    outcome = setup.auto_setup(
-        root, args.domain, args.source,
-        setup.SetupOptions(max_rounds=args.max_rounds,
-                           permission=common.permission_flag(args),
-                           skip_build=args.skip_build,
-                           allow_unlocked=args.allow_unlocked,
-                           deliver=args.deliver,
-                           checkers=args.checkers,
-                           bot=args.bot))
+def _cmd_auto_setup(args: argparse.Namespace, root: pathlib.Path,
+                    session: pipeline.Session) -> int:
+    outcome = setup.auto_setup(root,
+                               args.domain,
+                               args.source,
+                               setup.SetupOptions(
+                                   max_rounds=args.max_rounds,
+                                   permission=common.permission_flag(args),
+                                   skip_build=args.skip_build,
+                                   allow_unlocked=args.allow_unlocked,
+                                   deliver=args.deliver,
+                                   checkers=args.checkers,
+                                   bot=args.bot),
+                               session=session)
     print(json.dumps(dataclasses.asdict(outcome), indent=2))
     if not outcome.sealed:
         print(stall.render(args.domain, outcome.review_rounds), file=sys.stderr)
@@ -81,16 +89,20 @@ def _cmd_auto_setup(args: argparse.Namespace, root: pathlib.Path) -> int:
     return 0 if outcome.sealed else 1
 
 
-def _cmd_auto_challenge(args: argparse.Namespace, root: pathlib.Path) -> int:
+def _cmd_auto_challenge(args: argparse.Namespace, root: pathlib.Path,
+                        session: pipeline.Session) -> int:
     outcome = challenge.auto_challenge(
-        root, args.domain, args.question,
+        root,
+        args.domain,
+        args.question,
         challenge.ChallengeOptions(max_rounds=args.max_rounds,
                                    kind=args.kind,
                                    permission=common.permission_flag(args),
                                    skip_build=args.skip_build,
                                    allow_unlocked=args.allow_unlocked,
                                    deliver=args.deliver,
-                                   bot=args.bot))
+                                   bot=args.bot),
+        session=session)
     print(json.dumps(dataclasses.asdict(outcome), indent=2))
     if not outcome.sealed:
         print(stall.render(f'{args.domain}@{args.question}',
@@ -103,9 +115,11 @@ def _cmd_auto_challenge(args: argparse.Namespace, root: pathlib.Path) -> int:
     return 0 if outcome.sealed else 1
 
 
-def _cmd_auto_paper(args: argparse.Namespace, root: pathlib.Path) -> int:
+def _cmd_auto_paper(args: argparse.Namespace, root: pathlib.Path,
+                    session: pipeline.Session) -> int:
     outcome = paper.auto_paper(
-        root, args.domain,
+        root,
+        args.domain,
         paper.PaperOptions(source=args.source,
                            until=args.until,
                            candidates=args.candidates,
@@ -121,7 +135,8 @@ def _cmd_auto_paper(args: argparse.Namespace, root: pathlib.Path) -> int:
                            permission=common.permission_flag(args),
                            allow_unlocked=args.allow_unlocked,
                            bot=args.bot,
-                           deliver=args.deliver))
+                           deliver=args.deliver),
+        session=session)
     print(outcome.report)
     print(f'branch: {outcome.branch}')
     if outcome.pull_request:
@@ -273,7 +288,9 @@ def _survey(args: argparse.Namespace, root: pathlib.Path) -> int:
     return 1 if outcome.problems else 0
 
 
-def _cmd_auto_research(args: argparse.Namespace, root: pathlib.Path) -> int:
+def _cmd_auto_research(args: argparse.Namespace, root: pathlib.Path,
+                       session: pipeline.Session) -> int:
+    del session  # Unused: the command seals nothing.
     if args.survey:
         return _survey(args, root)
     revise = None
@@ -333,7 +350,9 @@ def _cmd_blind_review(args: argparse.Namespace, root: pathlib.Path) -> int:
     return 0
 
 
-def _cmd_calibrate(args: argparse.Namespace, root: pathlib.Path) -> int:
+def _cmd_calibrate(args: argparse.Namespace, root: pathlib.Path,
+                   session: pipeline.Session) -> int:
+    del session  # Unused: the command seals nothing.
     outcome = calibration.calibrate(
         root, args.domains,
         calibration.CalibrateOptions(permission=common.permission_flag(args),

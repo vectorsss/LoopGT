@@ -7,13 +7,17 @@ resumes from the state of the repository instead of starting over:
 *   A pack that does not load or whose checkers fail their fixtures: the
     Modeler answers that failure.
 *   A pack whose files a completed Setup Reviewer run saw unchanged: with
-    ``VERDICT: APPROVE`` it is sealed at once, if HEAD publishes that run as
-    its record says (``committed_review``), and otherwise reviewed again;
-    with any other verdict the Modeler answers that review. A run that
-    another run started is no review of the pipeline (``review_records``).
+    ``VERDICT: APPROVE`` it is sealed at once if this command started that
+    run, in an earlier attempt (``own_approval``), and otherwise reviewed
+    again, whoever made or committed the run; with any other verdict the
+    Modeler answers that review. A run that another run started is no
+    review of the pipeline (``review_records``).
 *   Any other pack: it goes to the Setup Reviewer as it is. The Modeler is
     called on an existing pack only to answer a review or a failed check,
     so a calibrated Setup is never rewritten from scratch.
+
+Every agent runs in place (``pipeline.run_in_place``): a run that commits
+or switches branches stops the pipeline, for good.
 
 Then, round by round:
 
@@ -37,8 +41,8 @@ it with the seal.
 
 After each round the pipeline adds the round's runs to the pack's record of
 runs, ``domains/<d>/runs.json`` (``unit_runs``), which the revision commit
-holds with the runs of this invocation alone besides HEAD's
-(``pipeline.keep_own_runs``).
+holds with the runs of the command alone, in all its attempts, besides
+HEAD's (``pipeline.keep_own_runs``).
 
 No human takes part, so the result is a Setup at review level ``agent``.
 A human can later raise it to ``human`` by reviewing and freezing it
@@ -51,7 +55,6 @@ stall report of ``stall``: the required changes of each round, by kind.
 
 from collections.abc import Mapping
 import dataclasses
-import json
 import pathlib
 import shutil
 
@@ -68,7 +71,6 @@ from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import stall
 from loopgt.records import ledger
-from loopgt.records import run_files
 from loopgt.records import unit_runs
 
 MODELER_ROLE = 'modeler'
@@ -81,10 +83,6 @@ _AUTONOMOUS_NOTE = (
     '"nonempty" (the standing assumptions are satisfiable) and at least one '
     'of kind "calibration" (a known result from the source).')
 _LEAN_ROOT_FILE = f'{paths.LEAN_DIR}/LoopGT.lean'
-# What a review run's published record says of what it reviewed, which a
-# resumed pipeline compares with the record on this machine.
-_REVIEWED = ('role', 'status', 'parent_run', 'reviewed_unit', 'review_kind',
-             'reviewed_files', 'reviewed_imports', 'review_sha256')
 
 # Where the Setup pipeline goes next.
 _MODEL = 'model'
@@ -183,6 +181,17 @@ def _precheck(root: pathlib.Path, domain: str) -> str:
     return ''
 
 
+def _is_review(record: Mapping, unit: seal.Unit, review_kind: str) -> bool:
+    """Whether a run's record is a completed review run of a unit, of a
+    kind, that no other run started."""
+    return (record.get('role') == unit.reviewer_role and
+            record.get('status') == run_record.COMPLETED and
+            record.get('reviewed_unit') == unit.name and
+            not record.get('parent_run') and
+            (record.get('review_kind') or
+             attestations.CONTENT_REVIEW) == review_kind)
+
+
 def review_records(
         root: pathlib.Path,
         unit: seal.Unit,
@@ -203,48 +212,50 @@ def review_records(
     for path in sorted(
         (root / paths.RUNS_DIR).glob(f'*/{run_record.RECORD_NAME}')):
         record = pipeline.read_json(path)
-        if (record.get('role') == unit.reviewer_role and
-                record.get('status') == run_record.COMPLETED and
-                record.get('reviewed_unit') == unit.name and
-                not record.get('parent_run') and
-            (record.get('review_kind') or
-             attestations.CONTENT_REVIEW) == review_kind):
+        if _is_review(record, unit, review_kind):
             records.append(record)
     return records
 
 
-def committed_review(repository: delivery.Repository, unit: seal.Unit,
-                     record: dict) -> bool:
-    """Whether HEAD publishes a review run as its record here says.
+def own_approval(context: pipeline.Context,
+                 unit: seal.Unit,
+                 review_kind: str = attestations.CONTENT_REVIEW,
+                 review_file: str | None = None) -> str | None:
+    """Returns the review run that a pipeline that resumes seals a unit on,
+    or None to review again.
 
-    A pipeline that resumes seals or records only on such a run, besides
-    the runs that it starts itself: ``runs/`` holds what an agent wrote as
-    well, and HEAD what a pipeline or a person committed. The run is in the
-    record of runs of the unit's home at HEAD (``attestations.unit_home``),
-    its published ``run.json`` names no parent run, and it says what the
-    record says of what the run reviewed.
+    It is the last review run of the unit, of that kind, that the command
+    started itself, in an earlier attempt (``pipeline.Session``), and only
+    while it holds: its record in ``runs/`` says what it said when the run
+    ended, it saw the files as they are (``reviewed_as_is``), and the review
+    file is the one it left, which approves. A run that the command did not
+    start backs nothing, whoever made or committed it: ``runs/`` holds what
+    an agent wrote as well, and so can HEAD.
 
     Args:
-        repository: The work tree.
+        context: The pipeline context, with the command's session.
         unit: The unit under review.
-        record: The run's record in ``runs/``.
+        review_kind: What the run reviewed.
+        review_file: The review file, from the root; by default the unit's
+            own (``seal.review_file``).
     """
-    unit_dir = attestations.unit_home(unit.name)
-    run_id = record.get('run_id')
-    if not isinstance(run_id, str):
-        return False
-    try:
-        entries = unit_runs.parse(
-            repository.git('show', f'HEAD:{unit_dir}/{unit_runs.FILE_NAME}'))
-        published = json.loads(
-            repository.git(
-                'show', 'HEAD:' +
-                run_files.path(unit_dir, run_id, run_files.RECORD_NAME)))
-    except (delivery.DeliveryError, unit_runs.RunsError, ValueError):
-        return False
-    return (run_id in unit_runs.ids(entries) and isinstance(published, dict) and
-            not published.get('parent_run') and
-            all(published.get(key) == record.get(key) for key in _REVIEWED))
+    root = context.root
+    review_file = review_file or seal.review_file(unit)
+    own = [
+        record for record in context.session.records.values()
+        if _is_review(record, unit, review_kind)
+    ]
+    if not own:
+        return None
+    kept = own[-1]
+    found = pipeline.read_record(root, str(kept['run_id']))
+    if (any(found.get(key) != kept.get(key) for key in pipeline.REVIEWED) or
+            not reviewed_as_is(root, unit, kept, review_kind) or
+            kept.get('review_sha256') != freeze.current_digest(
+                root, review_file) or
+            seal.verdict(root / review_file) != seal.APPROVE):
+        return None
+    return str(kept['run_id'])
 
 
 def last_review_run(root: pathlib.Path, unit: seal.Unit) -> dict | None:
@@ -325,6 +336,16 @@ class _Setup:
     build_runner: lean_audit.Runner
     git_runner: delivery.Runner
 
+    def run(self,
+            role: str,
+            task: str,
+            review_unit: str | None = None) -> run_record.RunRecord:
+        """Runs a role in place (``pipeline.run_in_place``)."""
+        return pipeline.run_in_place(
+            self.context, delivery.Repository(self.context.root,
+                                              self.git_runner), role, task,
+            review_unit)
+
 
 def _repair(setup: _Setup, before: set[str]) -> None:
     """Sends targets that a revision broke to a Prover.
@@ -346,8 +367,8 @@ def _repair(setup: _Setup, before: set[str]) -> None:
     setup.context.log(f'proofs broken by the revision: {", ".join(lost)}')
     files = seal.hashes(root, setup.unit)
     pipeline.require_ok(
-        pipeline.run_role(
-            setup.context, pipeline.PROVER_ROLE,
+        setup.run(
+            pipeline.PROVER_ROLE,
             f'The Setup of {name} was revised after a review; see `git diff`. '
             'These targets were proved before the revision and are not any '
             f'more: {", ".join(lost)}. Repair their proofs in '
@@ -373,9 +394,9 @@ def _review(setup: _Setup) -> str:
     # A stale verdict must not survive a review that writes nothing.
     review_path.unlink(missing_ok=True)
     run_id = pipeline.require_ok(
-        pipeline.run_role(setup.context, seal.SETUP_REVIEWER_ROLE,
-                          f'Source: {setup.source}\n\n{pipeline.UNATTENDED}',
-                          setup.unit.name))
+        setup.run(seal.SETUP_REVIEWER_ROLE,
+                  f'Source: {setup.source}\n\n{pipeline.UNATTENDED}',
+                  setup.unit.name))
     if review_path.is_file():
         shutil.copyfile(review_path,
                         root / paths.RUNS_DIR / run_id / review_path.name)
@@ -402,7 +423,7 @@ def _deliver(setup: _Setup, existed: bool, rounds: int) -> delivery.Delivered:
     review = seal.review_file(setup.unit)
     verb = 'Revise' if existed else 'Write'
     pipeline.keep_own_runs(root, repository, f'{paths.DOMAINS_DIR}/{name}',
-                           setup.context.run_ids, setup.context.log)
+                           setup.context.session.run_ids, setup.context.log)
     commits = [
         commit for commit in (
             repository.commit(
@@ -479,16 +500,17 @@ def _start(setup: _Setup) -> _State:
     objection = _precheck(root, unit.domain)
     if objection:
         return _State(_MODEL, objection=objection)
+    approved = own_approval(setup.context, unit)
+    if approved is not None:
+        return _State(_SEAL, review_run=approved)
     record = last_review_run(root, unit)
     if record is None or not reviewed_as_is(root, unit, record):
         return _State(_REVIEW)
     found = seal.verdict(root / seal.review_file(unit))
-    if found == seal.APPROVE and committed_review(
-            delivery.Repository(root, setup.git_runner), unit, record):
-        return _State(_SEAL, review_run=record['run_id'])
     if found == seal.APPROVE:
-        setup.context.log(f'{unit.name}: HEAD does not publish review run '
-                          f'{record["run_id"]}: review again')
+        setup.context.log(f'{unit.name}: review run {record["run_id"]} '
+                          'approves, but this command did not start it: '
+                          'review again')
         return _State(_REVIEW)
     if found is not None:
         return _State(_MODEL, objection=_review_objection(unit))
@@ -517,8 +539,8 @@ def _round(setup: _Setup, state: _State) -> None:
         if state.proved is None:
             state.proved = _baseline(setup)
         pipeline.require_ok(
-            pipeline.run_role(
-                setup.context, MODELER_ROLE,
+            setup.run(
+                MODELER_ROLE,
                 _modeler_task(domain, setup.source, state.objection,
                               setup.options.checkers)))
         state.objection = _precheck(root, domain)
@@ -556,7 +578,8 @@ def auto_setup(root: pathlib.Path,
                executor: runner.Executor = runner.run_subprocess,
                build_runner: lean_audit.Runner = lean_audit.run_subprocess,
                git_runner: delivery.Runner = delivery.run_subprocess,
-               log: pipeline.Log = pipeline.log_to_stderr) -> SetupOutcome:
+               log: pipeline.Log = pipeline.log_to_stderr,
+               session: pipeline.Session | None = None) -> SetupOutcome:
     """Reviews, revises and seals a Setup without a human.
 
     Args:
@@ -572,6 +595,8 @@ def auto_setup(root: pathlib.Path,
             ``seal`` requires.
         git_runner: Replaces git and gh in tests.
         log: Receives progress lines.
+        session: The session of the command, which every attempt of it
+            shares (``pipeline.Session``); a new one if None.
 
     Returns:
         The outcome. ``sealed`` is False if the round limit was reached;
@@ -579,9 +604,10 @@ def auto_setup(root: pathlib.Path,
         and ``review_rounds`` holds its reviews for the stall report.
 
     Raises:
-        PipelineError: If an agent run fails or changes protected files, a
-            broken proof cannot be repaired, the Setup is not a draft, or
-            the branch cannot take the requested delivery.
+        PipelineError: If an agent run fails, changes protected files,
+            commits or switches branches, a broken proof cannot be
+            repaired, the Setup is not a draft, or the branch cannot take
+            the requested delivery.
         backends.BackendError: If no backend can be chosen for a role.
         delivery.DeliveryError: If a git or gh command fails.
     """
@@ -596,8 +622,9 @@ def auto_setup(root: pathlib.Path,
                               log,
                               bot=options.bot,
                               roles=(MODELER_ROLE, seal.SETUP_REVIEWER_ROLE,
-                                     pipeline.PROVER_ROLE)),
-        seal.parse_unit(domain), source, options, build_runner, git_runner)
+                                     pipeline.PROVER_ROLE),
+                              session=session), seal.parse_unit(domain), source,
+        options, build_runner, git_runner)
     existed = _has_pack(root, domain)
     state = _start(setup) if existed else _State(_MODEL)
     resumed_from = state.step

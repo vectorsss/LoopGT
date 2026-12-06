@@ -20,6 +20,13 @@ itself:
 
 A command that stopped for another reason, after a run that had hit no
 limit, ends as it would without the flag.
+
+The attempts run in one process and share one session
+(``pipeline.Session``): what an earlier attempt started counts as the
+command's own, so a pipeline commits those runs with its record of runs,
+and may seal on its own review. An attempt stopped because an agent run
+moved HEAD or the branch (``pipeline.run_in_place``) is the last, whatever
+the run's directory says of a limit: an agent writes that directory too.
 """
 
 from collections.abc import Callable
@@ -45,7 +52,7 @@ def _utc_now() -> datetime.datetime:
 
 
 def run(
-    attempt: Callable[[], _T],
+    attempt: Callable[[pipeline.Session], _T],
     root,
     hours: float | None,
     log: pipeline.Log = pipeline.log_to_stderr,
@@ -56,7 +63,8 @@ def run(
     """Runs a command, and again after each usage limit (module docstring).
 
     Args:
-        attempt: Runs the command once, and returns its result or raises.
+        attempt: Runs the command once, in the session that all its
+            attempts share, and returns its result or raises.
         root: Repository root, whose ``runs/`` the command writes.
         hours: The most hours to wait in all; None runs the command once.
         log: Receives progress lines.
@@ -71,14 +79,15 @@ def run(
     Raises:
         Whatever the last run of the command raised.
     """
+    session = pipeline.Session()
     if hours is None:
-        return attempt()
+        return attempt(session)
     allowed = datetime.timedelta(hours=hours)
     waited = datetime.timedelta(0)
     while True:
         before = usage_limits.run_ids(root)
-        result, error = _once(attempt)
-        limit = find(root, before)
+        result, error = _once(lambda: attempt(session))
+        limit = None if session.moved else find(root, before)
         if limit is None:
             return _end(result, error)
         wait = _wait(limit, clock())
@@ -87,8 +96,8 @@ def run(
                 f'pass the {_hours(allowed)} that --wait-on-limit allows: '
                 'stopping')
             return _end(result, error)
-        resume = (clock() + wait).astimezone()
-        log(f'{_stopped(limit)}; waiting until {resume:%Y-%m-%d %H:%M %Z}' +
+        log(f'{_stopped(limit)}; waiting until '
+            f'{(clock() + wait).astimezone():%Y-%m-%d %H:%M %Z}' +
             ('' if limit.until else ', as no evidence says when it resets') +
             ', then running the command again')
         sleep(wait.total_seconds())

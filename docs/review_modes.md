@@ -197,17 +197,22 @@ The pipeline starts from what the repository holds:
     Modeler answers that failure;
 *   a pack whose files the last completed Setup Reviewer run saw
     unchanged: if that review approved, the Setup is sealed at once,
-    provided that HEAD publishes the run as its record in `runs/` says,
-    which a pipeline or a person committed; otherwise it is reviewed again.
-    If the review did not approve, the Modeler answers it. A run that an
-    agent started from inside its own run is never such a review;
+    provided that this command started the run, in an earlier attempt
+    under `--wait-on-limit`, and its record in `runs/` still says what it
+    said when the run ended; otherwise it is reviewed again, whoever made
+    or committed the run, as an agent can write `runs/` and commit. If the
+    review did not approve, the Modeler answers it. A run that an agent
+    started from inside its own run is never such a review;
 *   any other pack: it goes to the Setup Reviewer as it is.
 
 So the Modeler is called on an existing pack only to answer a review or a
 failed check, and a Setup that Provers have already calibrated is never
 rewritten from scratch. Running `auto-setup` again after it stopped
-continues where it stopped. Then, round by round, until the Setup is sealed
-or the round limit is reached:
+continues where it stopped, with one more review if it stopped after an
+approving one. An agent run that commits or switches branches stops the
+pipeline, and `--wait-on-limit` does not run it again: go back to where
+HEAD was, as the message says, and look at what the run did. Then, round
+by round, until the Setup is sealed or the round limit is reached:
 
 1.  The **Modeler** revises the domain pack, if it has something to answer.
 2.  The pack must load and its checkers must pass their fixtures.
@@ -229,11 +234,11 @@ commits on a `seal/` branch: the revision (everything the agents changed
 in the pack and its Lean directory) and then the seal (the review and
 `sealed.lock`, and the index of the results, `results/README.md`, if the
 seal changes a row). The record of runs in the revision holds what HEAD
-has and the runs of this invocation, with the runs they started: no agent
-writes a record of runs, so the pipeline takes any other entry and
-published run out, and says so (`docs/agents.md`, "Records of runs"). A
-seal cannot be delivered from an `agent/` branch, because those may not
-change `sealed.lock`.
+has and the runs of the command, in all its attempts, with the runs they
+started: no agent writes a record of runs, so the pipeline takes any other
+entry and published run out, and says so (`docs/agents.md`, "Records of
+runs"). A seal cannot be delivered from an `agent/` branch, because those
+may not change `sealed.lock`.
 
 The Modeler writes certificate checkers only with `--checkers`. If the
 round limit is reached first, `auto-setup` prints a stall report (below)

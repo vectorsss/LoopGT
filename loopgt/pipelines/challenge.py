@@ -13,11 +13,15 @@ from the state of the repository:
     calibration lacks a file or a kind it needs: the Modeler answers that.
 *   A challenge whose files and what they import, with its calibration's,
     a completed review run saw as they are (``seal.review_scope``): with
-    ``VERDICT: APPROVE`` it is sealed at once, if HEAD publishes that run as
-    its record says (``setup.committed_review``), and otherwise reviewed
-    again; with another verdict the Modeler answers that review. A run that
-    another run started backs none (``setup.review_records``).
+    ``VERDICT: APPROVE`` it is sealed at once if this command started that
+    run, in an earlier attempt (``setup.own_approval``), and otherwise
+    reviewed again, whoever made or committed the run; with another verdict
+    the Modeler answers that review. A run that another run started backs
+    none (``setup.review_records``).
 *   Anything else: its calibration is proved, then it is reviewed as it is.
+
+Every agent runs in place (``pipeline.run_in_place``): a run that commits
+or switches branches stops the pipeline, for good.
 
 Before the Modeler's first draft, and before the first review, the
 misreadings of the question are listed, once (``misreadings``). Then, round
@@ -56,8 +60,9 @@ domain's Setup must be sealed or frozen, and the question open in the
 domain's register. After each round the pipeline adds the round's runs to
 the domain's record of runs, ``domains/<d>/runs.json`` (``unit_runs``).
 With delivery it makes two commits: the challenge, its calibration and its
-proofs, with the record of runs, which holds the runs of this invocation
-alone besides HEAD's (``pipeline.keep_own_runs``); then the review,
+proofs, with the record of runs, which holds the runs of the command alone,
+in all its attempts, besides HEAD's (``pipeline.keep_own_runs``); then the
+review,
 ``sealed.lock`` and the index of the results, which it regenerates if it
 differs from what the records generate (``ledger``). No human takes part,
 so a sealed challenge is at review level ``agent``; a human raises it to
@@ -86,6 +91,7 @@ from loopgt.core import freeze
 from loopgt.core import lean_audit
 from loopgt.core import paths
 from loopgt.core import seal
+from loopgt.launcher import run_record
 from loopgt.launcher import runner
 from loopgt.pipelines import challenge_tasks
 from loopgt.pipelines import delivery
@@ -200,6 +206,16 @@ class _Challenge:
     def unit(self) -> seal.Unit:
         """The challenge's unit."""
         return self.subject.unit
+
+    def run(self,
+            role: str,
+            task: str,
+            review_unit: str | None = None) -> run_record.RunRecord:
+        """Runs a role in place (``pipeline.run_in_place``)."""
+        return pipeline.run_in_place(
+            self.context, delivery.Repository(self.context.root,
+                                              self.git_runner), role, task,
+            review_unit)
 
 
 @dataclasses.dataclass
@@ -350,8 +366,8 @@ def _run_prover(challenge: _Challenge, open_targets: dict[str, str]) -> str:
         name: (root / name).read_bytes() if (root / name).is_file() else None
         for name in _files(root, unit)
     }
-    record = pipeline.run_role(
-        challenge.context, pipeline.PROVER_ROLE,
+    record = challenge.run(
+        pipeline.PROVER_ROLE,
         challenge_tasks.prover(challenge.subject, open_targets))
     _restore(challenge, files)
     pipeline.require_ok(record)
@@ -399,8 +415,7 @@ def _review(challenge: _Challenge, state: _State) -> str:
     task = challenge_tasks.reviewer(challenge.subject,
                                     _misreadings(challenge, state), state.audit)
     run_id = pipeline.require_ok(
-        pipeline.run_role(challenge.context, seal.SETUP_REVIEWER_ROLE, task,
-                          unit.name))
+        challenge.run(seal.SETUP_REVIEWER_ROLE, task, unit.name))
     if review_path.is_file():
         shutil.copyfile(review_path,
                         root / paths.RUNS_DIR / run_id / review_path.name)
@@ -417,18 +432,22 @@ def _start(challenge: _Challenge) -> _State:
     if objection:
         return _State(_DRAFT, objection=objection)
     state = _State(_PROVE)
+    approved = setup.own_approval(challenge.context,
+                                  unit,
+                                  review_file=review_file)
+    if approved is not None:
+        state.step, state.review_run = _SEAL, approved
+        return state
     record = setup.last_review_run(root, unit)
     if (record is None or not setup.reviewed_as_is(root, unit, record) or
             record.get('review_sha256') != freeze.current_digest(
                 root, review_file)):
         return state
     found = seal.verdict(root / review_file)
-    if found == seal.APPROVE and setup.committed_review(
-            delivery.Repository(root, challenge.git_runner), unit, record):
-        state.step, state.review_run = _SEAL, str(record.get('run_id'))
-    elif found == seal.APPROVE:
-        challenge.context.log(f'{unit.name}: HEAD does not publish review run '
-                              f'{record.get("run_id")}: review again')
+    if found == seal.APPROVE:
+        challenge.context.log(f'{unit.name}: review run {record.get("run_id")} '
+                              'approves, but this command did not start it: '
+                              'review again')
     elif found is not None:
         state.step, state.reviewed = _DRAFT, True
         state.objection = challenge_tasks.review_objection(challenge.subject)
@@ -468,8 +487,7 @@ def _draft(challenge: _Challenge, state: _State) -> None:
     task = challenge_tasks.drafter(challenge.subject,
                                    _misreadings(challenge, state),
                                    state.objection)
-    pipeline.require_ok(pipeline.run_role(challenge.context, DRAFTER_ROLE,
-                                          task))
+    pipeline.require_ok(challenge.run(DRAFTER_ROLE, task))
     if submitted is not None and _hypothesis_parts(root, unit) != submitted:
         raise pipeline.PipelineError(
             f'{unit.name} is the hypothesis of '
@@ -583,7 +601,8 @@ def _deliver(challenge: _Challenge,
         repository.switch_new(branch)
     pipeline.keep_own_runs(root, repository,
                            f'{paths.DOMAINS_DIR}/{unit.domain}',
-                           challenge.context.run_ids, challenge.context.log)
+                           challenge.context.session.run_ids,
+                           challenge.context.log)
     work = [
         *_files(root, unit), *freeze.expand_entries(root, [
             challenges.calibration_proof_dir(domains.load(root, unit.domain),
@@ -663,7 +682,8 @@ def _draft_unit(root: pathlib.Path, domain: str, question: str) -> seal.Unit:
 def _invocation(root: pathlib.Path, domain: str, question: str,
                 options: ChallengeOptions, environ: Mapping[str, str] | None,
                 executor: runner.Executor, build_runner: lean_audit.Runner,
-                git_runner: delivery.Runner, log: pipeline.Log) -> _Challenge:
+                git_runner: delivery.Runner, log: pipeline.Log,
+                session: pipeline.Session | None) -> _Challenge:
     """The fixed inputs of the pipeline (``auto_challenge``).
 
     Raises:
@@ -680,7 +700,8 @@ def _invocation(root: pathlib.Path, domain: str, question: str,
                               log,
                               bot=options.bot,
                               roles=(DRAFTER_ROLE, seal.SETUP_REVIEWER_ROLE,
-                                     pipeline.PROVER_ROLE)),
+                                     pipeline.PROVER_ROLE),
+                              session=session),
         challenge_tasks.Subject(root, unit,
                                 describe_question(root, domain, question),
                                 bool(claims), options.kind), options,
@@ -707,16 +728,16 @@ def _done(challenge: _Challenge, state: _State, rounds: int,
                             delivered=_deliver(challenge, rounds, registered))
 
 
-def auto_challenge(
-        root: pathlib.Path,
-        domain: str,
-        question: str,
-        options: ChallengeOptions = ChallengeOptions(),
-        environ: Mapping[str, str] | None = None,
-        executor: runner.Executor = runner.run_subprocess,
-        build_runner: lean_audit.Runner = lean_audit.run_subprocess,
-        git_runner: delivery.Runner = delivery.run_subprocess,
-        log: pipeline.Log = pipeline.log_to_stderr) -> ChallengeOutcome:
+def auto_challenge(root: pathlib.Path,
+                   domain: str,
+                   question: str,
+                   options: ChallengeOptions = ChallengeOptions(),
+                   environ: Mapping[str, str] | None = None,
+                   executor: runner.Executor = runner.run_subprocess,
+                   build_runner: lean_audit.Runner = lean_audit.run_subprocess,
+                   git_runner: delivery.Runner = delivery.run_subprocess,
+                   log: pipeline.Log = pipeline.log_to_stderr,
+                   session: pipeline.Session | None = None) -> ChallengeOutcome:
     """Drafts, reviews and seals the challenge of an open question.
 
     Args:
@@ -731,6 +752,8 @@ def auto_challenge(
             and the build that ``seal`` requires.
         git_runner: Replaces git and gh in tests.
         log: Receives progress lines.
+        session: The session of the command, which every attempt of it
+            shares (``pipeline.Session``); a new one if None.
 
     Returns:
         The outcome. ``sealed`` is False if the round limit was reached;
@@ -738,16 +761,17 @@ def auto_challenge(
         and ``review_rounds`` holds its reviews for the stall report.
 
     Raises:
-        PipelineError: If an agent run fails or changes protected files, the
-            Setup is a draft, the question is not open, the challenge is
-            not a draft, or the branch cannot take the requested delivery.
+        PipelineError: If an agent run fails, changes protected files,
+            commits or switches branches, the Setup is a draft, the question
+            is not open, the challenge is not a draft, or the branch cannot
+            take the requested delivery.
         backends.BackendError: If no backend can be chosen for a role.
         delivery.DeliveryError: If a git or gh command fails.
     """
     pipeline.require_idle(root)
     pipeline.check_seal_branch(root, options.deliver, git_runner)
     challenge = _invocation(root, domain, question, options, environ, executor,
-                            build_runner, git_runner, log)
+                            build_runner, git_runner, log, session)
     state = _start(challenge)
     resumed_from = state.step
     log(f'{challenge.unit.name}: starting with {state.step}')

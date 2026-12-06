@@ -123,22 +123,25 @@ def make(context: pipeline.Context, unit: seal.Unit, question: str,
         The list.
 
     Raises:
-        PipelineError: If the run failed or was voided.
+        PipelineError: If the run failed or was voided, or it moved HEAD or
+            the branch of the work tree (``pipeline.run_in_place``).
     """
     root = context.root
     text = task(root, unit, question, assumed)
+    repository = delivery.Repository(root, git_runner)
+    start = pipeline.position(repository)
     if not any((root / name).exists()
                for name in (*seal.required_files(root, unit),
                             *seal.material_files(root, unit))):
         record = pipeline.run_role(context, seal.SETUP_REVIEWER_ROLE, text)
     else:
-        repository = delivery.Repository(root, git_runner)
         with seal_solutions.fresh_tree(root, repository) as tree:
             for name in hidden(tree, unit, assumed):
                 (tree / name).unlink()
             record = pipeline.run_role(dataclasses.replace(context, root=tree),
                                        seal.SETUP_REVIEWER_ROLE, text)
             pipeline.keep_run(tree, root, record.run_id)
+    pipeline.stay_in_place(context, repository, start, record)
     pipeline.require_ok(record)
     folder = root / paths.RUNS_DIR / record.run_id
     written = folder / NAME

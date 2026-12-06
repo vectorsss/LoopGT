@@ -170,7 +170,7 @@ class _ChallengeTestCase(fake_repo.TestCase):
         fake_repo.write_question(self.root)
         (self.root / 'domains/toy/frontier.md').write_text(FRONTIER)
 
-    def _auto_challenge(self, agents, **options):
+    def _auto_challenge(self, agents, session=None, log=None, **options):
         return challenge.auto_challenge(
             self.root,
             'toy',
@@ -180,7 +180,8 @@ class _ChallengeTestCase(fake_repo.TestCase):
             executor=agents,
             build_runner=fake_repo.lean_from_proved_file,
             git_runner=fake_repo.git_runner,
-            log=lambda message: None)
+            log=log or (lambda message: None),
+            session=session)
 
 
 class AutoChallengeTest(_ChallengeTestCase):
@@ -412,42 +413,53 @@ class AutoChallengeResumeTest(_ChallengeTestCase):
                          challenge.MISREADINGS_RECORD).is_file())
         self.assertIn(_MISREADING, agents.tasks[1])
 
-    def test_an_approved_unchanged_draft_is_sealed_without_a_run(self):
+    def test_an_approval_of_an_earlier_attempt_seals_without_a_run(self):
         fake_repo.write_challenge(self.root)
-        fake_repo.review(self.root, _UNIT)
-        # HEAD publishes the review run, as a pipeline commits it.
-        fake_repo.init_git(self.root)
+        # A review run that this command started, in an earlier attempt.
+        session = pipeline.Session()
+        session.add(fake_repo.review(self.root, _UNIT))
         agents = ScriptedAgents([])
-        outcome = self._auto_challenge(agents)
+        outcome = self._auto_challenge(agents, session=session)
         self.assertTrue(outcome.sealed)
         self.assertEqual(outcome.resumed_from, 'seal')
         self.assertEqual(agents.roles, [])
+        self.assertEqual(
+            calibration_record(self.root)['review']['run_id'],
+            session.run_ids[0])
 
-    def test_an_approving_review_that_head_does_not_publish_is_redone(self):
+    def test_an_approval_that_this_command_did_not_start_is_redone(self):
         fake_repo.write_challenge(self.root)
         fake_repo.write_misreadings(self.root)
         run_id = fake_repo.review(self.root, _UNIT).run_id
+        # HEAD publishes the run, as a pipeline commits it: that does not
+        # make it the command's either, as an agent can commit.
+        fake_repo.init_git(self.root)
+        logged = []
         agents = ScriptedAgents(['APPROVE'])
-        outcome = self._auto_challenge(agents)
+        outcome = self._auto_challenge(agents, log=logged.append)
         self.assertTrue(outcome.sealed)
         self.assertEqual(outcome.resumed_from, 'prove')
         self.assertEqual(agents.roles, ['setup_reviewer'])
         self.assertNotEqual(outcome.entry['review']['run_id'], run_id)
+        self.assertIn(
+            f'{_UNIT}: review run {run_id} approves, but this command did '
+            'not start it: review again', logged)
 
     def test_a_review_changed_after_its_run_is_reviewed_again(self):
         fake_repo.write_challenge(self.root)
         fake_repo.write_misreadings(self.root)
-        run_id = fake_repo.review(self.root, _UNIT).run_id
-        # HEAD publishes the review run, but its review changed since.
-        fake_repo.init_git(self.root)
+        session = pipeline.Session()
+        session.add(fake_repo.review(self.root, _UNIT))
+        # The command started the review run, but its review changed since.
         review = self.root / _REVIEW
         review.write_text('Edited.\n\n' + review.read_text())
         agents = ScriptedAgents(['APPROVE'])
-        outcome = self._auto_challenge(agents)
+        outcome = self._auto_challenge(agents, session=session)
         self.assertTrue(outcome.sealed)
         self.assertEqual(outcome.resumed_from, 'prove')
         self.assertEqual(agents.roles, ['setup_reviewer'])
-        self.assertNotEqual(outcome.entry['review']['run_id'], run_id)
+        self.assertNotEqual(outcome.entry['review']['run_id'],
+                            session.run_ids[0])
 
     def test_an_unanswered_review_goes_to_the_modeler_first(self):
         fake_repo.write_challenge(self.root)

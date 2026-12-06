@@ -216,7 +216,12 @@ _Stop = paper_record.Stop
 
 @dataclasses.dataclass
 class _Paper:
-    """One invocation of ``auto_paper``."""
+    """One invocation of ``auto_paper``.
+
+    Its session, ``session``, is the command's (``pipeline.Session``):
+    ``auto-setup`` and ``auto-challenge`` run in it, so that a stage that
+    an earlier attempt began goes on with its runs.
+    """
     root: pathlib.Path
     domain: str
     options: PaperOptions
@@ -232,6 +237,8 @@ class _Paper:
         seal_solutions.subprocess_runner)
     merged: list[str] = dataclasses.field(default_factory=list)
     voided: bool = False
+    session: pipeline.Session = dataclasses.field(
+        default_factory=pipeline.Session)
 
     @property
     def branch(self) -> str:
@@ -441,7 +448,8 @@ def _setup_stage(paper: _Paper) -> None:
                                executor=paper.executor,
                                build_runner=paper.build_runner,
                                git_runner=paper.git_runner,
-                               log=paper.log)
+                               log=paper.log,
+                               session=paper.session)
     paper.record_runs(line, outcome.run_ids)
     if not outcome.sealed:
         raise _Stop(
@@ -600,16 +608,17 @@ def _challenge_stage(paper: _Paper) -> None:
             executor=paper.executor,
             build_runner=paper.build_runner,
             git_runner=paper.git_runner,
-            log=paper.log)
+            log=paper.log,
+            session=paper.session)
         paper.record_runs(line, outcome.run_ids)
         if outcome.sealed:
             paper.merge(side, line, f'Merge the challenge {question}')
             sealed.append(question)
             continue
-        # The runs that its pipeline made, and no other run.
+        # The runs that this command made, and no other run.
         pipeline.keep_own_runs(paper.root, paper.repository,
-                               f'{paths.DOMAINS_DIR}/{name}', outcome.run_ids,
-                               paper.log)
+                               f'{paths.DOMAINS_DIR}/{name}',
+                               paper.session.run_ids, paper.log)
         paper.repository.commit(
             f'Keep the draft of the challenge {question}\n\nIt was not sealed '
             'in its rounds; auto-paper leaves it on this branch.', ['.'])
@@ -719,19 +728,18 @@ def merge_command(url: str, head: str) -> str:
             f'{head}')
 
 
-def auto_paper(
-    root: pathlib.Path,
-    domain: str,
-    options: PaperOptions = PaperOptions(),
-    environ: Mapping[str, str] | None = None,
-    executor: runner.Executor = runner.run_subprocess,
-    build_runner: lean_audit.Runner = lean_audit.run_subprocess,
-    git_runner: delivery.Runner = delivery.run_subprocess,
-    gate: paper_record.Gate | None = paper_record.run_gate,
-    log: pipeline.Log = pipeline.log_to_stderr,
-    runner_factory: seal_solutions.RunnerFactory = (
-        seal_solutions.subprocess_runner)
-) -> PaperOutcome:
+def auto_paper(root: pathlib.Path,
+               domain: str,
+               options: PaperOptions = PaperOptions(),
+               environ: Mapping[str, str] | None = None,
+               executor: runner.Executor = runner.run_subprocess,
+               build_runner: lean_audit.Runner = lean_audit.run_subprocess,
+               git_runner: delivery.Runner = delivery.run_subprocess,
+               gate: paper_record.Gate | None = paper_record.run_gate,
+               log: pipeline.Log = pipeline.log_to_stderr,
+               runner_factory: seal_solutions.RunnerFactory = (
+                   seal_solutions.subprocess_runner),
+               session: pipeline.Session | None = None) -> PaperOutcome:
     """Takes a domain from its source to its results on one branch.
 
     Args:
@@ -748,6 +756,8 @@ def auto_paper(
         log: Receives progress lines.
         runner_factory: Returns the runner of Lean of an audit without
             credentials (``seal_solutions``); tests replace it.
+        session: The session of the command, which every attempt of it
+            shares (``pipeline.Session``); a new one if None.
 
     Returns:
         The outcome. A paper that stopped is not complete, and running the
@@ -763,15 +773,30 @@ def auto_paper(
     _check_options(domain, options)
     pipeline.require_idle(root)
     repository = delivery.Repository(root, git_runner)
-    paper = _Paper(root, domain, options, environ, executor, build_runner,
-                   git_runner, gate, log, repository,
-                   paper_record.enter(repository, root, domain), runner_factory)
+    paper = _Paper(root,
+                   domain,
+                   options,
+                   environ,
+                   executor,
+                   build_runner,
+                   git_runner,
+                   gate,
+                   log,
+                   repository,
+                   paper_record.enter(repository, root, domain),
+                   runner_factory,
+                   session=pipeline.Session() if session is None else session)
     if options.source:
         paper.state.source = options.source
         paper.save()
     log(f'{domain}: the paper on {paper.branch}')
-    stopped = _run(paper)
-    head = repository.git('rev-parse', paper.branch)
+    return _outcome(paper, _run(paper))
+
+
+def _outcome(paper: _Paper, stopped: str) -> PaperOutcome:
+    """Publishes the paper as far as its delivery asks, and returns what
+    ``auto_paper`` left behind."""
+    head = paper.repository.git('rev-parse', paper.branch)
     url = paper.publish(ready=not stopped, stopped=stopped)
     return PaperOutcome(
         branch=paper.branch,
@@ -779,7 +804,8 @@ def auto_paper(
         stopped=stopped,
         voided=paper.voided,
         merged=tuple(paper.merged),
-        report=paper_record.report(root, repository, paper.state, stopped),
+        report=paper_record.report(paper.root, paper.repository, paper.state,
+                                   stopped),
         pull_request=url,
         merge_command=merge_command(url, head) if url and not stopped else None)
 

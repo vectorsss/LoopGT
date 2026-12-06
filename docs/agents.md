@@ -457,15 +457,17 @@ The pipelines write it, without an LLM, from the run records:
 
 A pipeline commits the runs that it made itself. Before `auto-setup` and
 `auto-challenge` commit a domain's record, and before `auto-paper` keeps a
-stage that stays aside, they leave in it what HEAD has and the runs of this
-invocation, with the runs they started, and take out any other entry and
+stage that stays aside, they leave in it what HEAD has and the runs of the
+command, in all the attempts that `--wait-on-limit` runs (below, "Usage
+limits"), with the runs they started, and take out any other entry and
 published run, which they name: no agent writes a record of runs, so
 nothing else is the pipeline's. The runs stay in `runs/`, and `record-runs`
 records one that a person made (below, "Runs started by hand"). For the
-same reason a pipeline that resumes seals or records only on a review run
-that it started, or that HEAD publishes as the run's record in `runs/`
-says, never on one that an agent started from inside its own run
-(`docs/review_modes.md`, "Setup").
+same reason a pipeline that resumes seals only on a review run that the
+same command started, never on one that it finds in `runs/` or HEAD alone,
+which an agent can write and commit (`docs/review_modes.md`, "Setup"). And
+an agent run of `auto-setup` or `auto-challenge` that commits or switches
+branches stops the command.
 
 What the gate, the ledger, the index, `levels` and the site say about a
 seal or a record of evidence reads the published `run.json` of its review
@@ -1182,6 +1184,12 @@ repository. With `--wait-on-limit`, `auto-paper`, `auto-setup`,
     terminal for days; past that, the command ends as the stopped run
     ended. A stop for any other reason ends it at once, as without the
     flag.
+*   The attempts run in one process and count as one command: the runs of
+    an earlier attempt go into the record of runs that the command commits,
+    and `auto-setup` and `auto-challenge` seal on a review that an earlier
+    attempt made. An agent run that commits or switches branches ends the
+    command for good, whatever its run directory says of a limit, since
+    the agent writes that directory too.
 
 Whether a failed run stopped on a limit, and when the limit resets, is read
 from its run directory (`loopgt/launcher/usage_limits.py`); no record
