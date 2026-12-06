@@ -75,6 +75,11 @@ namespace LoopGT.AffineCongestion.Challenges.MaxCostStrategySize
 def StrategySizeAtMost (s : ℕ) (G : Game) : Prop :=
   ∀ i, ∀ S ∈ G.strategies i, S.card ≤ s
 
+/-- The class of `lower` at the size `s` and the number of players `N`: `G` has exactly `N`
+players and every pure strategy of every player of `G` has at most `s` facilities. -/
+def SizeClass (s N : ℕ) (G : Game) : Prop :=
+  StrategySizeAtMost s G ∧ G.numPlayers = N
+
 /-- The published lower bound on the exponent: `0`. Gairing, Lücking, Mavronicolas and Monien,
 *The price of anarchy for restricted parallel links*, Parallel Processing Letters 16(1), 2006,
 Theorem 3.1 (STOC 2004, Lemma 5.1, cited in [CK05], Section 1.2): with singleton strategies
@@ -110,8 +115,7 @@ def lower (c : Rat) : Prop :=
   ∃ s : ℕ, ∃ g : ℕ → ℝ, IsLittleOLog g ∧
     ∀ N : ℕ, 1 ≤ N →
       LoopGT.RaisesLowerBoundInLimit family
-        (fun G => StrategySizeAtMost s G ∧ G.numPlayers = N) (scaledMaxExceeds g) (c : ℝ)
-        lowerBaseline
+        (SizeClass s N) (scaledMaxExceeds g) (c : ℝ) lowerBaseline
 
 /-- `c` is an upper bound below `upperBaseline` ([CK05], Theorem 5) on the exponent of the price
 of anarchy at bounded strategy size: `c < 1/2`, and for every size `s` some `g = o(log N)`

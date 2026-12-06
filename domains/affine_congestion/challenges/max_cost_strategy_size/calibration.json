@@ -1,0 +1,85 @@
+{
+  "challenge": "affine_congestion@max_cost_strategy_size",
+  "targets": [
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.lowerMonotone",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.Stmt_lowerMonotone",
+      "kind": "monotone",
+      "side": "lower"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.upperMonotone",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.Stmt_upperMonotone",
+      "kind": "monotone",
+      "side": "upper"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.upperFloor",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.Stmt_upperFloor",
+      "kind": "floor",
+      "side": "upper",
+      "source": "G. Christodoulou and E. Koutsoupias, The price of anarchy of finite congestion games, STOC 2005, pp. 67-73, 2005, Section 2 (the model and the price of anarchy of the maximum social cost, the supremum of Max(A) / opt with opt = min_P Max(P) over pure strategy profiles P): the instance privateLinks N, N players each alone on a facility of latency f(k) = k, is not in the source; its ratio 1 = N^0 follows from that definition, since its only profile is both a pure Nash equilibrium and the optimum, https://doi.org/10.1145/1060590.1060600 (authors' version: https://cgi.di.uoa.gr/~gchristo/p67-christodoulou.pdf)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.lowerBaselineHolds",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.Stmt_lowerBaselineHolds",
+      "kind": "baseline",
+      "side": "lower",
+      "source": "M. Gairing, T. Lücking, M. Mavronicolas and B. Monien, The Price of Anarchy for Restricted Parallel Links, Parallel Processing Letters 16(1), pp. 117-131, 2006, Theorem 3.1 (PoA(N, 1) = Ω(log N / log log N) for identical users on identical links, exponent 0), https://doi.org/10.1142/S0129626406002514"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.knownSqrtInstance",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.Stmt_knownSqrtInstance",
+      "kind": "known",
+      "source": "G. Christodoulou and E. Koutsoupias, The price of anarchy of finite congestion games, STOC 2005, pp. 67-73, 2005, Theorem 6 (Theorem 5 of the authors' version) at k = 2: N = 3 players, Max(A) = k^2 = 4, Max(P) = k = 2, read with A_i = {f_{1,ceil((i-1)/(k-1))}}, since the printed ceil((i-1)/k) gives no equilibrium, https://doi.org/10.1145/1060590.1060600 (authors' version: https://cgi.di.uoa.gr/~gchristo/p67-christodoulou.pdf)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.playersFixed",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.Stmt_playersFixed",
+      "kind": "distinguish",
+      "note": "misreading 1: a side whose condition leaves the number of players N free (the worst case over all N, or an sSup over all N), so the answer is no longer a function of N"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.sizeAtMost",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.Stmt_sizeAtMost",
+      "kind": "distinguish",
+      "note": "misreading 2: the size bound in the wrong direction, every strategy with at least s or exactly s facilities instead of at most s"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.sizeOfStrategy",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.Stmt_sizeOfStrategy",
+      "kind": "distinguish",
+      "note": "misreading 3: the bound placed on the wrong count, the number of strategies |Σ_i|, the number of facilities of the game, the facilities a player may use, or N read as the number of facilities"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.affineLatencies",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.Stmt_affineLatencies",
+      "kind": "distinguish",
+      "note": "misreading 4: the latencies restricted to f_e(k) = k or to b_e = 0, as in the cited bounds for s = 1"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.maxNotSum",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.Stmt_maxNotSum",
+      "kind": "distinguish",
+      "note": "misreading 5: the sum social cost (sumExceeds) instead of the maximum (maxExceeds)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.asymmetric",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.Stmt_asymmetric",
+      "kind": "distinguish",
+      "note": "misreading 6: the question restricted to symmetric games, or the s = 1 end read as parallel links that every player may use"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.exceedsRelation",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.Stmt_exceedsRelation",
+      "kind": "distinguish",
+      "note": "misreading 7: an exceeds relation that departs from maxExceeds: a weak inequality, an optimum P that need not be a profile, or an A that need not be a pure Nash equilibrium"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.parameters",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.Stmt_parameters",
+      "kind": "distinguish",
+      "note": "misreading 8: parameters that ℕ admits and the question does not, N = 0 (no valid game, an upper side won vacuously) or s = 0 (every cost 0, nothing exceeded)"
+    }
+  ]
+}
