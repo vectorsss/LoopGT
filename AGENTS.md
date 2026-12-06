@@ -58,11 +58,14 @@ See `docs/agents.md` for backends, models and endpoints.
     case over a family is stated with `Exceeds`, `ExceedsInLimit` or
     `NeverExceeds`, and a better bound on it with `RaisesLowerBound`,
     `RaisesLowerBoundInLimit` or `LowersUpperBound`. A claim that uses
-    `Holds`, `Bounded`, `Weaker`, `NeverExceeds` or `LowersUpperBound`,
-    which hold vacuously where no valid instance satisfies the condition,
-    states `Witness F cond` beside it as a conjunct, for the same family and
-    condition: `Witness F cond ∧ Bounded F cond quantity bound`. The audit
-    reports it as `vacuous` otherwise. A refutation is the negation of a
+    `Holds`, `Bounded`, `Weaker`, `StrictlyWeaker`, `NeverExceeds` or
+    `LowersUpperBound`, which hold vacuously where no valid instance
+    satisfies the condition (`StrictlyWeaker` then says no more than that
+    one satisfies `new`), states `Witness F cond` beside it as a
+    conjunct, for the same family and condition: `Witness F cond ∧ Bounded
+    F cond quantity bound`. For `Weaker F new old` and `StrictlyWeaker F
+    new old` the condition is the baseline `old`. The audit reports it as
+    `vacuous` otherwise. A refutation is the negation of a
     statement. A statement the Core cannot express may be
     stated directly if every definition it uses is frozen and a human signs
     it off. Report such cases: they show what the Core lacks.

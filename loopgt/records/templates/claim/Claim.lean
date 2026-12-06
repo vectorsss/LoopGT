@@ -13,9 +13,10 @@ libraries. Everything lives in the claim's namespace, so that no other claim sha
 definition there cannot be called with a dot on a Setup type: write `IsFoo G`, not
 `G.IsFoo`.
 
-`Holds`, `Bounded`, `Weaker`, `NeverExceeds` and `LowersUpperBound` hold vacuously where no valid
-instance satisfies the condition, so the statement states beside each, as a conjunct, that one
-does: `Witness F cond ∧ Bounded F cond quantity bound`. The audit reports it as `vacuous`
+`Holds`, `Bounded`, `Weaker`, `StrictlyWeaker`, `NeverExceeds` and `LowersUpperBound` hold
+vacuously where no valid instance satisfies the condition, so the statement states beside each, as
+a conjunct, that one does: `Witness F cond ∧ Bounded F cond quantity bound`, and `Witness F old`
+beside `Weaker F new old` or `StrictlyWeaker F new old`. The audit reports it as `vacuous`
 otherwise.
 -/
 

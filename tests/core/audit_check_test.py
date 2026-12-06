@@ -495,6 +495,42 @@ _VACUITY = {
          '  Witness fam (fun n => (fun g : Nat → Prop => g n) (Nat.le 0)) ∧\n'
          '    Holds fam (Nat.le 0) (fun _ => True)',
          '⟨⟨0, trivial, Nat.le.refl⟩, fun _ _ _ => trivial⟩', True),
+    'sw_guarded': (
+        'def tiny : LoopGT.Condition fam := fun n => n ≤ 1\n'
+        'def Stmt_sw_guarded : Prop := Witness fam small ∧ Witness fam tiny ∧\n'
+        '  Holds fam small (fun n => n ≤ 3) ∧ StrictlyWeaker fam small tiny',
+        '⟨⟨0, trivial, Nat.zero_le 3⟩, ⟨0, trivial, Nat.zero_le 1⟩,\n'
+        '  fun _ _ h => h, fun _ _ h => Nat.le_trans h (by decide),\n'
+        '  2, trivial, by show 2 ≤ 3; decide, by show ¬ 2 ≤ 1; decide⟩', True),
+    'sw_bare':
+        ('def tiny : LoopGT.Condition fam := fun n => n ≤ 1\n'
+         'def Stmt_sw_bare : Prop := Witness fam small ∧\n'
+         '  Holds fam small (fun n => n ≤ 3) ∧ StrictlyWeaker fam small tiny',
+         '⟨⟨0, trivial, Nat.zero_le 3⟩, fun _ _ h => h,\n'
+         '  fun _ _ h => Nat.le_trans h (by decide),\n'
+         '  2, trivial, by show 2 ≤ 3; decide, by show ¬ 2 ≤ 1; decide⟩', True),
+    'sw_never':
+        ('def Stmt_sw_never : Prop := Witness fam small ∧\n'
+         '  Holds fam small (fun n => n ≤ 3) ∧ StrictlyWeaker fam small never',
+         '⟨⟨0, trivial, Nat.zero_le 3⟩, fun _ _ h => h, fun _ _ h => h.elim,\n'
+         '  0, trivial, Nat.zero_le 3, id⟩', True),
+    'sw_refutation':
+        ('def tiny : LoopGT.Condition fam := fun n => n ≤ 1\n'
+         'def Stmt_sw_refutation : Prop := ¬ StrictlyWeaker fam tiny small',
+         'fun h => absurd (h.1 2 trivial (show 2 ≤ 3 by decide))\n'
+         '  (show ¬ 2 ≤ 1 by decide)', True),
+    'sw_hypothesis': ('def tiny : LoopGT.Condition fam := fun n => n ≤ 1\n'
+                      'def Stmt_sw_hypothesis : Prop :=\n'
+                      '  StrictlyWeaker fam small tiny → Witness fam small',
+                      'fun _ => ⟨0, trivial, show 0 ≤ 3 by decide⟩', True),
+    'sw_in_property':
+        ('def tiny : LoopGT.Condition fam := fun n => n ≤ 1\n'
+         'def Stmt_sw_in_property : Prop := Witness fam small ∧\n'
+         '  Holds fam small (fun _ => StrictlyWeaker fam small tiny)',
+         '⟨⟨0, trivial, Nat.zero_le 3⟩, fun _ _ _ =>\n'
+         '  ⟨fun _ _ h => Nat.le_trans h (by decide),\n'
+         '    2, trivial, by show 2 ≤ 3; decide, by show ¬ 2 ≤ 1; decide⟩⟩',
+         True),
 }
 
 # A claim whose module declares its own Witness and Holds instead of the Core's.
@@ -816,7 +852,8 @@ class AuditCheckTest(unittest.TestCase):
                       'double_neg_chain', 'inherited_guard', 'lowers_guarded',
                       'stmt_iff', 'nested_beta_refutation', 'opaque_field',
                       'let_hypothesis', 'axiom_value', 'named_witness',
-                      'let_witness', 'let_named_hypothesis', 'eta_after_beta'):
+                      'let_witness', 'let_named_hypothesis', 'eta_after_beta',
+                      'sw_guarded', 'sw_refutation', 'sw_hypothesis'):
             with self.subTest(claim=claim):
                 self._assert_status(claim, lean_audit.PROVED)
 
@@ -869,6 +906,9 @@ class AuditCheckTest(unittest.TestCase):
             ('witness_by_value', 'LoopGT.Holds holds vacuously'),
             ('budget_dag', 'ran out of its budget'),
             ('copies', 'ran out of its budget'),
+            ('sw_bare', 'LoopGT.StrictlyWeaker holds vacuously'),
+            ('sw_never', 'LoopGT.StrictlyWeaker holds vacuously'),
+            ('sw_in_property', 'LoopGT.StrictlyWeaker holds vacuously'),
         ):
             with self.subTest(claim=claim):
                 self._assert_status(claim, lean_audit.VACUOUS)

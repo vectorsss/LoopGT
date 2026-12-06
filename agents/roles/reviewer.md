@@ -40,8 +40,9 @@ Procedure (the order matters):
     *   Faithfulness: is the statement about the frozen or sealed Setup,
         as an instance of a Core predicate or a signed-off direct
         statement? For a generalisation, are `Weaker` and the strict
-        witness both proved, and can a valid instance satisfy the baseline
-        condition? The audit does not check that it can
+        witness both proved, and does the baseline condition state the
+        source's condition? The audit checks that a `Witness` of the
+        baseline stands beside it, not that the baseline is the source's
         (`docs/verification.md`).
     *   Hypotheses: can every hypothesis of the Lean statement hold, and
         does the type of every variable it binds have an element? Name an
