@@ -1,0 +1,32 @@
+I proved all twelve calibration theorems for `affine_congestion@paving_matroid_symmetric`. None of the statements turned out to be false, so there is no `calibration_report.md`.
+
+The proofs are in `lean/LoopGT/Domains/AffineCongestion/Challenges/PavingMatroidSymmetric/Calibration/Proof.lean`, the only Lean file I added or changed. It builds with no errors or warnings, and the repository's Lean lint finds nothing in it. There is no `sorry`, no new axiom and no `native_decide`, and `freeze check` passes.
+
+**Audit** (`python -m loopgt audit affine_congestion --only PavingMatroidSymmetric.Calibration.<name>`, run once per theorem):
+```
+lowerMonotone    proved ['propext', 'Classical.choice', 'Quot.sound'] []
+upperMonotone    proved ['propext', 'Classical.choice', 'Quot.sound'] []
+upperFloor       proved ['propext', 'Classical.choice', 'Quot.sound'] []
+knownHMFig1      proved ['propext', 'Classical.choice', 'Quot.sound'] []
+notOnlyUniform   proved ['propext', 'Classical.choice', 'Quot.sound'] []
+exactlyBases     proved ['propext', 'Classical.choice', 'Quot.sound'] []
+symmetric        proved ['propext', 'Classical.choice', 'Quot.sound'] []
+basesNotIndep    proved ['propext', 'Classical.choice', 'Quot.sound'] []
+worstEquilibrium proved ['propext', 'Classical.choice', 'Quot.sound'] []
+sumNotMax        proved ['propext', 'Classical.choice', 'Quot.sound'] []
+strictRatio      proved ['propext', 'Classical.choice', 'Quot.sound'] []
+playersFree      proved ['propext', 'Classical.choice', 'Quot.sound'] []
+```
+The output is saved in the run directory as `audit_summary.txt`. A run of the audit with the bare filter `--only PavingMatroidSymmetric` matched no theorems, so I filtered on each full name instead.
+
+**How the proofs work:**
+- **Building the paving matroids:** one general lemma, `exists_paving`, turns a list of bases into a paving matroid. It needs four checks: the list is nonempty, every set in it has the same size `r`, any two sets in it satisfy the basis-exchange rule, and every set with fewer than `r` elements fits inside one of them. The matroid is built with Mathlib's `Matroid.ofIsBaseOfFinite`. Every circuit has at least `r` elements because a smaller set would fit inside a basis and so would not be dependent. The checks for each game are run by `decide +kernel`, which the lint allows.
+- **Costs of the concrete games:** all latency coefficients in these games are whole numbers. So each player's cost equals a natural-number cost (`cost_eq_natCost`), and the equilibrium checks and the costs are decided over natural numbers.
+- **Games outside the class:**
+  - `pairGame`: basis exchange fails.
+  - `indepGame` and `spanGame`: one basis would be contained in another, which a matroid forbids.
+  - `asymmetric`: the two players have different strategies, but a single matroid must give them both the same bases.
+  - In `notOnlyUniform`, the circuit `{0,1}` is shown directly: it fits in no basis, and each of its proper subsets does.
+- **Monotone targets:** both follow from `Sum(P) ≥ 0` in valid games.
+
+I did not edit `domains/affine_congestion/calibration.md`. Its sections are for the Setup's own targets, and this task allows no changes outside the challenge's `Calibration/` folder. I recorded that decision in `notes/prover_paving_matroid_symmetric_calibration.md`. Nothing is committed.

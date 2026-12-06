@@ -1,0 +1,30 @@
+The challenge `affine_congestion@paving_matroid_symmetric` now has a calibration, which was the only objection. Both new modules build, and the loader reports nothing missing from what `seal` requires. Nothing is committed.
+
+**How the objection is resolved.** The challenge had been unsealed (commit 65f12a6) so it could be calibrated. I left its own two files unchanged and added only:
+- `domains/affine_congestion/challenges/paving_matroid_symmetric/calibration.json`, with 12 targets.
+- `lean/LoopGT/Domains/AffineCongestion/Challenges/PavingMatroidSymmetric/Calibration.lean`, with statements only. The Prover still has to write `Calibration/Proof.lean`.
+
+**Targets**
+- **`monotone`, lower and upper sides:** `sumExceeds` gets weaker as `r` decreases on valid games.
+- **`floor`, upper side:** `∀ c : Rat, (c : ℝ) < 11/8 → ¬ upper c`. The instance is from Hao and Michini, Remark 1 and Fig. 1 of the manuscript: 2 players, 6 resources, a rank-3 paving matroid with 19 bases, and delays 4x, 2x, 2x, x, x, 1. I read the delays off the figure itself, because they are not in the text. Its PNE `f` costs 11 and its state `q` costs 8. A brute-force run over all 19² profiles confirms its exact value is 11/8. The comparison is strict (`c < 11/8`), as in the sealed sibling challenges, because `sumExceeds` is strict.
+- **`known`:** the same instance in the challenge's terms. It is valid and in the class, `f` is a PNE with Sum 11, `q` is a profile with Sum 8, and every `r < 11/8` is exceeded.
+- **`distinguish`, one per listed misreading (1–8):**
+  - `notOnlyUniform`: the bases `{{0,2},{1,2}}` have the circuit `{0,1}`, whose size equals the rank of 2.
+  - `exactlyBases`: `{{0,1},{2,3}}` is rejected, while U₂,₄ is accepted.
+  - `symmetric`: each player having its own paving matroid is rejected.
+  - `basesNotIndep`: the independent sets and the spanning sets of U₁,₂ are rejected.
+  - `worstEquilibrium`: the best equilibrium and strict equilibria are told apart.
+  - `sumNotMax`: the sum and the maximum social cost are told apart.
+  - `strictRatio`: `sumExceeds G4/3 r ↔ r < 4/3`, the zero-cost game exceeds nothing, and `upper` is unfolded to `sumExceeds`, with `Witness` beside it.
+  - `playersFree`: `linkGame N` is in the class for every N ≥ 1, the games with 2 and 6 players exceed 1, and `lower` is unfolded with no limit on the number of players.
+
+  I checked the finite facts behind these targets by brute force.
+
+**Checks:** both `lake build` commands for the challenge and its calibration succeed. The Lean lint is clean; it first flagged the word "axiom" in a docstring, which I reworded. `selftest`, `status` and `freeze check` all pass.
+
+**Open choices**
+- The 13/9 lower-bound instance (Section 4 of the paper: 6 players, 282 bases on 13 resources) is not a target. It would be too heavy for the Prover, so there is no optional `baseline` target on the lower side.
+- I wrote no certificate module, because the revision asked only for the calibration.
+- I cite theorem numbers from the manuscript, because the journal version returns HTTP 403 to automated fetches. I confirmed the DOI's metadata through Crossref.
+
+**What a human must decide:** whether 11/8 is an acceptable floor, given that the published lower bound 13/9 is not covered by any target. These decisions are recorded in `notes/paving_matroid_symmetric_calibration.md`.

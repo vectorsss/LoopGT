@@ -1,0 +1,78 @@
+{
+  "challenge": "affine_congestion@paving_matroid_symmetric",
+  "targets": [
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.lowerMonotone",
+      "statement": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.Stmt_lowerMonotone",
+      "kind": "monotone",
+      "side": "lower"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.upperMonotone",
+      "statement": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.Stmt_upperMonotone",
+      "kind": "monotone",
+      "side": "upper"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.upperFloor",
+      "statement": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.Stmt_upperFloor",
+      "kind": "floor",
+      "side": "upper",
+      "source": "B. Hao and C. Michini, Price of Anarchy in Paving Matroid Congestion Games, ACM Transactions on Economics and Computation 14(3), pp. 1-25, 2026, Remark 1 and Fig. 1 (two players, resources r1, ..., r6 with delays 4x, 2x, 2x, x, x, 1 and a rank-3 paving matroid whose only 3-element circuit is {r4, r5, r6}; the PNE f = ({r1, r4, r5}, {r2, r3, r6}) costs 11 and the state q = ({r3, r4, r6}, {r2, r5, r6}) costs 8, so the game exceeds every c < 11/8; the floor excludes every c < 11/8, since sumExceeds is strict and the game attains 11/8 without exceeding it), https://doi.org/10.1145/3787968 (read in the manuscript submitted to the journal, https://optimization-online.org/wp-content/uploads/2023/11/TEAC_Matroid.pdf, whose numbering this cites)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.knownHMFig1",
+      "statement": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.Stmt_knownHMFig1",
+      "kind": "known",
+      "source": "B. Hao and C. Michini, Price of Anarchy in Paving Matroid Congestion Games, ACM Transactions on Economics and Computation 14(3), pp. 1-25, 2026, Remark 1 and Fig. 1 (the PNE f = ({r1, r4, r5}, {r2, r3, r6}) of cost 11 and the state q = ({r3, r4, r6}, {r2, r5, r6}) of cost 8, read from Fig. 1, with the resources r1, ..., r6 numbered 0, ..., 5; the source states the instance to show that Lemma 3.4 is tight, and the ratio 11/8 follows from its two states), https://doi.org/10.1145/3787968 (read in the manuscript submitted to the journal, https://optimization-online.org/wp-content/uploads/2023/11/TEAC_Matroid.pdf, whose numbering this cites)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.notOnlyUniform",
+      "statement": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.Stmt_notOnlyUniform",
+      "kind": "distinguish",
+      "note": "misreading 1: the paving condition read with circuits strictly larger than the rank, or every rank-sized set a basis, which leaves only uniform matroids"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.exactlyBases",
+      "statement": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.Stmt_exactlyBases",
+      "kind": "distinguish",
+      "note": "misreading 2: the strategies only a subfamily of the bases of a paving matroid, or equal-size sets without the basis exchange property"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.symmetric",
+      "statement": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.Stmt_symmetric",
+      "kind": "distinguish",
+      "note": "misreading 3: symmetry dropped, a paving matroid of its own for each player"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.basesNotIndep",
+      "statement": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.Stmt_basesNotIndep",
+      "kind": "distinguish",
+      "note": "misreading 4: the independent sets or the spanning sets of the matroid as strategies instead of its bases"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.worstEquilibrium",
+      "statement": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.Stmt_worstEquilibrium",
+      "kind": "distinguish",
+      "note": "misreading 5: the best equilibrium (price of stability), every equilibrium, or strict instead of weak pure Nash equilibria"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.sumNotMax",
+      "statement": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.Stmt_sumNotMax",
+      "kind": "distinguish",
+      "note": "misreading 6: the maximum social cost (maxExceeds) instead of the sum (sumExceeds)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.strictRatio",
+      "statement": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.Stmt_strictRatio",
+      "kind": "distinguish",
+      "note": "misreading 7: a non-strict or reversed comparison, or a ratio Sum(A)/Sum(P) with division and sSup, instead of r * Sum(P) < Sum(A)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.playersFree",
+      "statement": "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.Stmt_playersFree",
+      "kind": "distinguish",
+      "note": "misreading 8: the number of players fixed or bounded instead of free"
+    }
+  ]
+}
