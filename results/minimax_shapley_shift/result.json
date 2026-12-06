@@ -13,8 +13,5 @@
   "human_signoff": null,
   "research_run": "20261203T221441Z-researcher-antigravity-34cd",
   "review_run": "20261203T224945Z-reviewer-claude-code-d9c7",
-  "unverified_sources": [
-    "G. Zaccour, *Computation of characteristic function values for linear-state differential games*, Journal of Optimization Theory and Applications 117(1) (2003) 183-194, https://doi.org/10.1023/A:1023612725533.",
-    "E. Marova, E. Gromova, P. Barsuk and A. Shagushina, *On the effect of the absorption coefficient in a differential game of pollution control*, Mathematics 8(6) (2020) 961, https://doi.org/10.3390/math8060961."
-  ]
+  "unverified_sources": []
 }

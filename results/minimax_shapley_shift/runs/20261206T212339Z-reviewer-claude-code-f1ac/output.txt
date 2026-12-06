@@ -1,0 +1,17 @@
+I rechecked `results/minimax_shapley_shift` against the full texts of both papers, and **nothing the unit says about either one is contradicted**. The file ends with `RECHECK: CONSISTENT`.
+
+I wrote `results/minimax_shapley_shift/review_recheck.md`. It replaces the older recheck file that was already there; I did my own reading and didn't rely on it. No other tracked file changed, and I committed nothing.
+
+**Zaccour (JOTA 2003)**
+- The source record is right: volume 117(1), pages 183-194, April 2003, sole author.
+- The paper proves that two characteristic functions are equal in linear-state games (Proposition 3.1). One is a Nash equilibrium between the coalition and the outside players acting one by one. The other is the function from Petrosjan and Zaccour (2003), where the outsiders keep their Nash emissions. This is what the earlier review had guessed from the abstract alone.
+- The paper mentions the von Neumann-Morgenstern characteristic function only to set it aside, and it computes no Shapley value.
+- One precision, not an error: the proof also assumes an interior solution and no interaction between players' controls. The review didn't name these conditions, but the claim doesn't rely on this paper.
+
+**Marova et al. (Mathematics 2020)**
+- The record and the account of the model are right: n players, absorption, a fixed end time, no discounting, and the same four characteristic functions as the earlier Gromova, Marova and Gromov paper.
+- The whole paper compares no Shapley values. The unit had left this open for the half it hadn't read, and the full text now settles it.
+- The claim's closed form and its "if and only if" condition are not in this paper.
+- One precision, not an error: the paper's conditions keep the coalition's and players' best-response controls from being cut off at a bound, which is what the unit means by "interior". But when outsiders act against a coalition, they emit at their upper bound, the same corner the claim uses.
+
+Both papers are listed under "## Read in full". I put the extracted text of the PDFs in the run directory as scratch files; `git status` shows that folder as ignored.
