@@ -825,16 +825,18 @@ LOOP_TITLE = 'The loop, from a paper to sealed results'
 LOOP_DESCRIPTION = (
     'A paper becomes a model in Lean, and its theorems are reproduced there. '
     'A survey lists its open questions, which an agent reviews and ranks, '
-    'and each is stated in Lean as a challenge. Agents prove claims and '
-    'solutions, and review a claim in up to five rounds. What passes is '
-    'sealed, and the next survey starts from it. People check the model and '
-    'judge what matters.')
+    'and each is stated in Lean as a challenge, with a calibration that Lean '
+    'proves. Agents prove claims and solutions, and review a claim '
+    'adversarially in up to five rounds, a claim of the top grade by two '
+    'models. What passes is sealed, and the next survey starts from it. '
+    'People check the model, judge what matters and fetch the papers that '
+    'agents could not read, which are then rechecked.')
 LOOP_STATIONS = (
     ('Paper', 'the source'),
     ('Model', 'Setup in Lean'),
     ('Reproduce', 'its theorems'),
     ('Survey', 'open questions'),
-    ('Challenge', 'stated in Lean'),
+    ('Challenge', 'stated, calibrated'),
     ('Prove', 'claim or solution'),
     ('Review', 'refute, referee'),
     ('Sealed', 'fixed for good'),
@@ -881,17 +883,19 @@ ROLES_BOXES = {
         ('Reviewer', ('ranks them blind,', 'drops what is', 'not open')),
     'challenge': ('Modeler', ('states an open', 'question in Lean')),
     'challenge_reviewer':
-        ('Setup Reviewer', ('checks it says', 'what is open')),
-    'challenge_sealed': ('Sealed', ('the challenge', 'and its baselines')),
+        ('Setup Reviewer', ('checks it and', 'its calibration')),
+    'challenge_sealed':
+        ('Sealed', ('the challenge,', 'its calibration', 'proved by Lean')),
     'challenge_review': ('Review it', ('optional; raises', 'it to human')),
     'claim': ('Researcher', ('a claim and its', 'proof in Lean')),
     'solver':
         ('Solver, anyone', ('a better bound', 'on a sealed', 'challenge')),
-    'review': ('Refute, review', ('fresh context,', 'own literature',
-                                  'search, a grade')),
+    'review': ('Refute, review', ('adversarial, own', 'search; the top',
+                                  'grade: two models')),
     'solution_audit': ('Lean audit', ('a solution needs', 'no review')),
     'sealed': ('Sealed', ('the claim and its', 'review, or the', 'solution')),
-    'judge': ('Judge, merge', ('what matters;', 'one PR a paper')),
+    'judge': ('Judge, merge', ('what matters;', 'fetch unread',
+                               'papers to recheck')),
 }
 ROLES_ROUNDS = 'revised, up to 5 rounds'
 ROLES_NEXT = 'the next survey starts from the sealed results'
