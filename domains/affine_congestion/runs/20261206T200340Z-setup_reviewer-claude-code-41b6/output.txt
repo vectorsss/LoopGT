@@ -1,0 +1,27 @@
+My verdict is **REVISE**: the challenge itself is right, but its calibration needs one more target. The review is in `domains/affine_congestion/challenges/graphic_matroid_symmetric_n_players_review_agent.md`.
+
+**The challenge statement is right.**
+- **Graph and strategies:** `IsSpanningTree` and `IsGraphicMatroidGame` give one graph for every player, with every player's strategies exactly its spanning trees. Parallel edges are allowed, as the source's constructions need.
+- **Players and quantity:** the class has exactly N players, and the quantity is the worst pure Nash equilibrium of the sum social cost.
+- **Value and range:** `stmt` says the value (5N−2)/(2N+1), computed in ℝ, is reached in the limit for every N ≥ 5. That is what the question asks, since Fokkema, Hoeksma and Uetz (SAGT 2024), Theorem 4, rule out any finite graph attaining it.
+- **Imports:** the files import only the Setup.
+
+**Sources.** The publisher page for Fokkema, Hoeksma and Uetz was behind a login, but I found an open copy and read it in full. I checked Figure 1 against the image of the page: the `fig1Game` graph, its optimum and its equilibrium match. The Hao–Michini quote in the docstring is verbatim.
+
+**Builds.** Both `lake build` targets (the challenge and its calibration) completed successfully, and the unit's files are unchanged.
+
+**Calibration.** Nine of the ten targets are fine. The required change is about misreading 1, the value stated as attained rather than reached in the limit:
+- `limitNotAttained` only talks about the class and the value, never about `stmt`. If `stmt` had been written in the attained form, the target would still be provable, so it doesn't actually rule that misreading out.
+- The calibration file says no target can do better. That's not quite right: this one can be proved and passes the audit's vacuity check, since `stmt` only appears under `¬` on the left of an implication:
+  ```
+  ¬ stmt → ∃ N, 5 ≤ N ∧ ¬ ExceedsInLimit family (graphicWithPlayers N) sumExceeds (symmetricValue N)
+  ```
+- It follows from the upper bound half of `limitNotAttained`. Under the attained misreading it could only be proved by settling the open question.
+- It also catches versions of `stmt` that the existing `valueAndRange` target lets through: a strict or every-equilibrium version, or one restricted to linear latencies.
+
+I also made three non-blocking suggestions:
+- Add source records for both papers.
+- Add a spanning-tree count for the Figure 1 graph.
+- Add a sentence in the docstring on linear versus affine latencies.
+
+My notes and the extracted paper texts are in the run directory under `notes/`.

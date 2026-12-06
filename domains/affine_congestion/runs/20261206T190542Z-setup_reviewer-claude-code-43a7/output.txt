@@ -1,0 +1,16 @@
+I've written eight likely misreadings of the question to `runs/20261206T190542Z-setup_reviewer-claude-code-43a7/misreadings.md`, most likely first. I couldn't open the Fokkema, Hoeksma and Uetz paper (SAGT 2024): the publisher page needs a login and I found no arXiv version. What the list says about that paper comes from the summary in `frontier.md`, and the file says so at the top.
+
+The eight misreadings, each with a small fact the Modeler can turn into a `distinguish` target:
+
+1. **"Equal" read as reached by one game rather than approached as a limit.** The [CK05] upper bound already proves that no graphic game with N players goes above (5N−2)/(2N+1). So that reading can be disproved for every N, while the question is open.
+2. **The class made too broad:** every symmetric matroid game, or every symmetric game. Two games that are in the broad class but not the graphic one: all 2-element subsets of 4 facilities, and the strategy set `{{0,1},{2,3}}`.
+3. **Strategies that aren't exactly the spanning trees:** only some of them, or every connected subgraph that reaches all vertices. On the triangle, the strategy set must be exactly the three 2-edge sets.
+4. **The wrong player count:** "at least N" or "at most N" instead of exactly N. Under "at least 5", the frontier's 8-player game gives 40/19, which is above the bound 23/11 for N = 5.
+5. **Each player gets a different graph**, so the game is no longer symmetric.
+6. **The wrong quantity:** the maximum social cost, the best equilibrium instead of the worst, or strict equilibria. One 2-player triangle game with exact costs rules out all of these: its sum ratio is 4/3, its max ratio is 1, its optimum is itself an equilibrium, and it has no strict equilibrium.
+7. **Only linear latencies.** That triangle game has an edge with intercept 2, so it must stay in the class.
+8. **A wrong value or quantifier.** In natural-number division the bound comes out as 2 instead of 23/11 at N = 5. Other risks are "for some N" in place of "for every N", or a different range than N ≥ 5.
+
+I also noted four choices that don't change the answer, so they aren't misreadings: parallel edges or loops, facilities outside the graph, and disconnected graphs.
+
+The task asked me to record decisions in `notes/`, but the misreadings prompt forbids writing anything else into the repository. I kept them in `notes.md` in the run directory instead. Nothing in the repository was changed or committed.

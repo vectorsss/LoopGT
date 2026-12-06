@@ -1,0 +1,23 @@
+I fixed the one required change from the Setup Reviewer's review. I added a calibration target and wrote no proof, so a Prover still has to prove it. Nothing is committed.
+
+**What changed (calibration files only):**
+- `lean/LoopGT/Domains/AffineCongestion/Challenges/GraphicMatroidSymmetricNPlayers/Calibration.lean`:
+  - **New statement:** `Stmt_notRefutedByUpperBound` is written exactly as the reviewer gave it:
+    `¬ stmt → ∃ N : ℕ, 5 ≤ N ∧ ¬ LoopGT.ExceedsInLimit family (graphicWithPlayers N) sumExceeds (symmetricValue N)`.
+    - Unlike the existing `Stmt_limitNotAttained`, it is about `stmt` itself, so it tells the right statement apart from misreading 1 (the value attained rather than reached in the limit). Under that misreading, `¬ stmt` would follow from [CK05] alone, and the target would amount to disproving the open question.
+    - It also catches versions of `stmt` that pass `valueAndRange` without being equivalent to the sum limit.
+  - **Module docstring:** the remark on misreading 1 used to say no target could tie it to `stmt`. It now describes both targets and why the new one is not flagged as vacuous: `stmt` appears only under `¬`, on the left of an implication.
+- `domains/affine_congestion/challenges/graphic_matroid_symmetric_n_players/calibration.json`: a new `distinguish` target, `notRefutedByUpperBound`, whose `note` names misreading 1.
+
+The challenge's own JSON and Lean files are unchanged, because the objection was only about the calibration.
+
+**Checks run:**
+- `lake build` passes for the challenge, `Calibration` and the existing `Calibration/Proof`.
+- The strict Lean lint (`refusals` and `findings`) finds nothing in `Calibration.lean`.
+- `selftest affine_congestion` and `freeze check` pass.
+
+**Left for others:**
+- **Prover:** `Calibration/Proof.lean` has no theorem `notRefutedByUpperBound` yet, so the audit will report it missing until a Prover adds it. The proof should be short: it follows from the `NeverExceeds` half of `limitNotAttained`.
+- **Reviewer's optional suggestions:** I skipped all three, to change only what the objection required. They were: add [FHU24] and [HM26] to `sources.json`, add a spanning-tree count for `fig1Ends`, and add a sentence to the docstring about linear versus affine latencies.
+
+Nothing needs a human decision. The decisions are recorded in `notes/graphic_matroid_symmetric_n_players_modeler_revision.md`.

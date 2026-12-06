@@ -1,0 +1,29 @@
+I've written the missing calibration for `affine_congestion@graphic_matroid_symmetric_n_players`, which resolves the revision objection. Both `lake build` targets (the challenge and its calibration) succeed, the strict Lean lint finds nothing, `calibration_problems` reports none, `selftest affine_congestion` passes and `freeze check` is OK. The challenge's own JSON and Lean files are unchanged (it is not sealed). Nothing is committed.
+
+**Files written**
+- `domains/affine_congestion/challenges/graphic_matroid_symmetric_n_players/calibration.json`: 10 targets.
+- `lean/LoopGT/Domains/AffineCongestion/Challenges/GraphicMatroidSymmetricNPlayers/Calibration.lean`: the statements and the instances they use. There are no proofs; the Prover writes `Calibration/Proof.lean`.
+- `notes/graphic_matroid_symmetric_n_players_calibration.md`: the decisions I made without a human.
+
+**Targets**
+- **`witness`:** for every `N ≥ 1`, the class `graphicWithPlayers N` has a valid game: `triangleGame N`, the triangle's spanning trees with latencies `k`, `2`, `0`.
+- **`known`:** Instance 1 of Fokkema, Hoeksma and Uetz (SAGT 2024, Section 2, Fig. 1). The open copy states that its price of anarchy for 2 players is at least 12/8 = 1.5. The graph has 5 vertices, 8 unit-cost edges and two parallel edges. Only the figure shows it, so I rendered the page and read the graph off it. A brute-force check gives 36 spanning trees, an optimum of 8 and a worst equilibrium of 12. The target states that the game is valid, belongs to the class with 2 players, and exceeds every `r < 3/2`.
+- **`distinguish`, one per misreading 1–8:**
+  1. Attained vs. limit: `Exceeds` at `(5N−2)/(2N+1)` is false for every `N ≥ 1`, and `stmt` is equivalent to its in-the-limit part.
+  2. Wider class: the `U(2,4)` game and the `{{0,1},{2,3}}` game are symmetric but not graphic.
+  3. Not exactly the spanning trees: the triangle's spanning trees are exactly its three edge pairs; the connected-subgraph game is not graphic, and neither is a game whose strategies are only some of a multigraph's spanning trees.
+  4. Player count: the class at `N = 5` contains the triangle game with 5 players but not with 4 or 6.
+  5. Asymmetric: in `asymmetricGame`, each player's strategies are the spanning trees of its own graph, but the game is not graphic.
+  6. Wrong quantity: in the triangle game with 2 players, the sum exceeds 1 but the max does not; some equilibrium is optimal; and no equilibrium is strict.
+  7. Linear only: the triangle game has a nonzero intercept, is valid and in the class, and exceeds 1.
+  8. Value and range: `symmetricValue 5 = 23/11`, `symmetricValue 8 = 38/17`, and `stmt` implies its cases `N = 5` and `N = 6` separately.
+
+**What some targets cannot show**
+- **Misreading 1:** while the question is open, no true fact can show directly that `stmt` itself is not the attained reading. The target instead shows the attained form is always false and that `stmt` reduces to its limit part.
+- **Misreading 8, a range starting before 5:** this can't be told apart, because the added cases `N = 2, 3, 4` are true by Fokkema, Hoeksma and Uetz. Only the docstring and the `5 ≤ N` in `stmt` guard against it.
+- **No `monotone` target:** a conjecture has no side, and a `monotone` target needs one.
+- **Note for the reviewer:** the misreading list says the triangle game has two equilibria; it has three (the optimal one and its mirror image). No target depends on this.
+
+**For a human to decide**
+- The Fig. 1 graph was read from the figure, not the text; its numbering is documented in `Calibration.lean`.
+- In `fig1Game` the strategies are defined as all spanning trees, which makes membership in the class immediate. The cost is that the Prover must reason over all 36 trees to show the equilibrium.

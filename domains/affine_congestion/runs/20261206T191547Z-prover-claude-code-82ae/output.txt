@@ -1,0 +1,25 @@
+All ten calibration targets are proved. The audit marks nine `proved` and one, `limitNotAttained`, `vacuous`. That flag comes from how the frozen statement is written, not from the proof, so this target will not pass the audit until the statement is changed.
+
+The proofs are in `lean/LoopGT/Domains/AffineCongestion/Challenges/GraphicMatroidSymmetricNPlayers/Calibration/Proof.lean`, the only Lean file I added. It uses only the three standard axioms, passes the repository's Lean lint, and `freeze check` is clean. Nothing is committed.
+
+**Audit, one target at a time** (the full `python -m loopgt audit affine_congestion` was stopped at the 10-minute limit, so I used `--only GraphicMatroidSymmetricNPlayers.Calibration.<name>`):
+
+| Target | Status | Axioms |
+|---|---|---|
+| witness, knownFig1, graphicNotMatroid, exactlySpanningTrees, exactlyNPlayers, oneGraph, worstNashSum, affineLatencies, valueAndRange | `proved` | propext, Classical.choice, Quot.sound |
+| limitNotAttained | `vacuous` | not reported |
+
+**Why `limitNotAttained` is flagged:** its statement contains `stmt ↔ (∀ N ≥ 5, ExceedsInLimit …)`.
+- The audit reads `↔` as two implications. In the direction that concludes `stmt`, `stmt` expands to a `NeverExceeds` with no `Witness` next to it, and the audit flags that pattern whatever the proof says.
+- I checked separately that `limitNotAttained` has exactly the type `Stmt_limitNotAttained` and depends only on the three standard axioms.
+- I'm not allowed to edit `Calibration.lean`, so the fix is for the challenge's Modeler or owner. The simplest one is to replace the `stmt ↔ …` part with `∀ N ≥ 1, Witness … ∧ NeverExceeds …`, which says the same thing.
+- The details, with these suggested restatements, are in `runs/20261206T191547Z-prover-claude-code-82ae/calibration_report.md`.
+
+**How the proofs work:**
+- **Deciding spanning trees:** a relation on a finite set connects every two points exactly when every nonempty set closed under it is the whole set. Stated that way, "is a spanning tree" becomes something Lean's `decide` can check directly on small graphs. That handles the triangle, the two loop graphs, and every one of the 256 edge subsets in the eight-edge graph of the [FHU24] Instance 1 example (`knownFig1`); that last check uses `decide +kernel`, which the lint allows.
+- **`uniformGame` and `pairGame` are not graphic, whatever the graph:** a strategy of two edges forces three vertices. On three vertices, two edges form a spanning tree exactly when neither is a loop and they don't join the same two vertices. Four edges can't all pairwise meet that condition. And if `{0,1}` and `{2,3}` are spanning trees, some mixed pair must be one too, but the game doesn't allow it.
+- **`connectedGame`:** it has strategies of 2 and of 3 edges, which would need 3 and 4 vertices at once.
+- **`limitNotAttained`:** a graphic matroid game is symmetric, so the domain's existing upper-bound theorem for symmetric games ([CK05], Theorem 3) applies.
+- **Triangle game:** costs reduce to natural numbers, and all nine two-player profiles are checked by `decide`.
+
+I did not edit `domains/affine_congestion/calibration.md`: it covers the domain's own targets, and the task said to change no file outside the calibration folder. My decisions are recorded in `notes/prover_graphic_matroid_symmetric_n_players_calibration.md`, and the per-target audit output is in `audit.txt` in the run directory.

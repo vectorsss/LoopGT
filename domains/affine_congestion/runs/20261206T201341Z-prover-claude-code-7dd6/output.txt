@@ -1,0 +1,21 @@
+I proved `notRefutedByUpperBound`, but the audit reports it as **`vacuous`** rather than `proved`. The cause is how the target's statement is written, not the proof, and no proof can change that result.
+
+**The proof** is in `Calibration/Proof.lean`, right after `limitNotAttained`. If `stmt` fails but the limit part held for every `N ≥ 5`, then `stmt` would hold anyway: its other half, that no game exceeds the value, already comes from `limitNotAttained` (it holds for every `N ≥ 1`). That's a contradiction. The module builds with no warnings and uses only the three standard axioms (I checked with `#print axioms` in a scratch file and then deleted it). The earlier `statement_mismatch` was only because the theorem didn't exist yet.
+
+**Audit output** (`audit affine_congestion --only notRefutedByUpperBound`):
+```
+"status": "vacuous",
+"log": "LoopGT.NeverExceeds holds vacuously where no valid instance satisfies its condition, and no conjunct LoopGT.Witness of the same family and condition beside it shows one that does, ..."
+```
+
+**Why it fails:** the target is `¬ stmt → …`. Being under `¬` and being on the left of `→` each reverse the direction once, so together they leave `stmt` in positive position (`¬ A → B` is the same as `A ∨ B`). `stmt` contains a `NeverExceeds` with no `Witness` next to it, so the check rejects it. The docstring of `Calibration.lean` claims this shape passes the check; it does not.
+
+A `Witness` added outside `stmt` can't fix it, because the check only accepts a `Witness` that names the same `N` bound inside `stmt`. Rewriting the target as an implication into `stmt` or an `↔` hits the same problem. And a target with `stmt` only on the left of `→` can't catch the "value attained" misreading this target is meant to rule out.
+
+**Two possible fixes for the Modeler**, both in files I'm not allowed to change:
+1. Add `Witness family (graphicWithPlayers N)` as a conjunct for each `N` inside `stmt`. By my reading of the checker's rules the target should then pass, but I haven't run the audit on it. The proofs would need small tweaks: `notRefutedByUpperBound` adds the witness, and `valueAndRange` takes `.2.2` instead of `.2`.
+2. Drop this target and rely on `limitNotAttained`, which already covers the same point and does have its `Witness`.
+
+Either way, the docstring in `Calibration.lean` needs correcting.
+
+I changed no file other than `Proof.lean`, and I didn't commit. I also left `domains/affine_congestion/calibration.md` alone, since this task allowed changes to the calibration's own folder only. The full analysis is in `runs/20261206T201341Z-prover-claude-code-7dd6/calibration_report.md`, and my decisions are in `notes/prover_graphic_matroid_symmetric_n_players.md`.
