@@ -1,0 +1,27 @@
+{
+  "sources": [
+    {
+      "authors": ["L. Petrosjan", "G. Zaccour"],
+      "title": "Time-consistent Shapley value allocation of pollution cost reduction",
+      "venue": "Journal of Economic Dynamics and Control 27(3), pages 381-398",
+      "year": 2003,
+      "doi": "10.1016/S0165-1889(01)00053-7",
+      "arxiv": null,
+      "links": ["https://doi.org/10.1016/S0165-1889(01)00053-7"],
+      "read": "full",
+      "note": "The source of the sealed Setup, cited by the challenge's docstring for Section 4.2 (the minimum guaranteed cost), Section 3, Step 3, and Proposition 2, (18), and by its calibration for (10), Proposition 2, (18) and Section 5. The challenge's review (run 20261205T093719Z-setup_reviewer-claude-code-437f) says it read the text in full from the copy in notes/sources/pz2003.pdf, Sections 2 to 5 and the appendix, without saying whether that copy is the published version, and found every use of it right: the quotation of Section 4.2, the direction for costs of (18), and eN from (11). Bibliographic data and full names as in the DOI's Crossref record. The challenge has no calibration review.",
+      "full_names": ["Leon Petrosjan", "Georges Zaccour"]
+    },
+    {
+      "authors": ["J. von Neumann", "O. Morgenstern"],
+      "title": "Theory of Games and Economic Behavior",
+      "venue": "Princeton University Press",
+      "year": 1944,
+      "doi": null,
+      "arxiv": null,
+      "links": ["https://doi.org/10.1515/9781400829460"],
+      "read": "none",
+      "note": "Cited by the challenge's docstring only for the characteristic function in which the players outside a coalition maximise its cost, as [PZ03], Section 4.2, attributes it to the book; the docstring says it was not reread for the challenge, and the review does not read it either, relying on [PZ03], Section 4.2. The 1944 edition has no DOI; the link is the DOI of the 60th Anniversary Commemorative Edition (Princeton University Press, 2007), whose Crossref record gives the title and the authors John von Neumann and Oskar Morgenstern."
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "sources": [
+    {
+      "authors": ["L. Petrosjan", "G. Zaccour"],
+      "title": "Time-consistent Shapley value allocation of pollution cost reduction",
+      "venue": "Journal of Economic Dynamics and Control 27(3), pages 381-398",
+      "year": 2003,
+      "doi": "10.1016/S0165-1889(01)00053-7",
+      "arxiv": null,
+      "links": ["https://doi.org/10.1016/S0165-1889(01)00053-7"],
+      "read": "none",
+      "note": "The source of the sealed Setup, cited by the challenge's docstring for the model, the Shapley value and the IDP (4) and by its calibration for (6) to (15) and Proposition 1. The challenge's review (run 20261205T114628Z-setup_reviewer-claude-code-dcc1) did not read the text again: it refers to the Setup review, which checked the domain's record of the published version, and says the instances' closed forms agree with its own computation from (6) to (15). The challenge has no calibration review."
+    },
+    {
+      "authors": ["D. W. K. Yeung"],
+      "title": "Technical note: \"An irrational-behavior-proof condition in cooperative differential games\"",
+      "venue": "International Game Theory Review 8(4), pages 739-744",
+      "year": 2006,
+      "doi": "10.1142/S0219198906001223",
+      "arxiv": null,
+      "links": ["https://doi.org/10.1142/S0219198906001223"],
+      "read": "none",
+      "note": "Cited by the challenge's docstring as where the condition was posed, in its form for payoffs. Not read by the challenge's Modeler (the publisher's page refuses automated access; the bibliographic data are those of the DOI's Crossref record) nor by its review, which says only that the citation is consistent with the reference list of Iljina and Kozlovskaya (2010) (IGTR 8, 739-744)."
+    },
+    {
+      "authors": ["A. V. Iljina", "N. V. Kozlovskaya"],
+      "title": "D.W.K. Yeung's condition for the coalitional solution of the game of pollution cost reduction",
+      "venue": "Contributions to Game Theory and Management 3, pages 171-181",
+      "year": 2010,
+      "doi": null,
+      "arxiv": null,
+      "links": ["https://cyberleninka.ru/article/n/d-w-k-yeung-s-condition-for-the-coalitional-solution-of-the-game-of-pollution-cost-reduction"],
+      "read": "quoted",
+      "note": "Cited by the challenge and its calibration for the condition for costs, (26), and (21), (24), (25), (27), Theorem 1 and Section 5. The review read not the printed article but the OCR of it on the cyberleninka page, whose formulas are partly garbled (the relation sign of (26) prints as >), and does not say it read the text in full; so read is not full. It found authors, title, journal, year and the content of (21), (24) to (26) and the remarks after (26) right; volume and pages are not printed on the page and were not checked."
+    }
+  ]
+}
