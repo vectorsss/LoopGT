@@ -81,30 +81,18 @@ class ProblemsTest(unittest.TestCase):
         self.assertFalse(paper_runs.is_record('domains/toy/runs.json'))
 
     def test_a_record_from_before_later_options(self):
-        # Before the attest stage, before --survey, and before --auto-solve.
-        for gone in (('attest',), ('survey', 'attest'),
-                     ('auto_solve', 'solvers', 'solve_rounds', 'survey',
-                      'attest')):
+        # Before --survey, and before --auto-solve and --survey.
+        for gone in (('survey',), ('auto_solve', 'solvers', 'solve_rounds',
+                                   'survey')):
             with self.subTest(gone=gone):
                 found = record()
                 for key in gone:
                     del found['options'][key]
                 self.assertEqual(paper_runs.problems(found, _PATH), [])
         # A later option without the earlier ones is no record's.
-        for gone in (('auto_solve',), ('survey',)):
-            with self.subTest(gone=gone):
-                found = record()
-                for key in gone:
-                    del found['options'][key]
-                self.assertTrue(paper_runs.problems(found, _PATH))
-
-    def test_the_record_keeps_whether_the_paper_attests(self):
-        self.assertIn('attest', paper_runs.OPTION_KEYS)
-        for attest in (True, False):
-            with self.subTest(attest=attest):
-                found = record()
-                found['options']['attest'] = attest
-                self.assertEqual(paper_runs.problems(found, _PATH), [])
+        found = record()
+        del found['options']['auto_solve']
+        self.assertTrue(paper_runs.problems(found, _PATH))
 
     def test_records_out_of_form(self):
         cases = (

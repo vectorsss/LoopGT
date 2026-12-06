@@ -412,8 +412,10 @@ def _cmd_revoke(args: argparse.Namespace, root: pathlib.Path) -> int:
               if attestations.unit_kind(unit) == seal.CHALLENGE else None)
     if reason:
         print(f'{unit} is not calibrated now ({reason}): no solution of it '
-              'is sealed until a new calibration of it is recorded '
-              '(`python -m loopgt auto-challenge` attests one).')
+              'is sealed until a new calibration of it is recorded. The owner '
+              'records one by hand, on a new review of its calibration alone: '
+              f'`python -m loopgt attest {unit} --review <run>` '
+              '(docs/review_modes.md, "What `attest` requires").')
     _print_stale(root, [
         name for name, entry in sorted(found.units.items())
         if isinstance(entry.get('relies_on'), list) and

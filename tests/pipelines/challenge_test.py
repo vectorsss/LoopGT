@@ -295,8 +295,10 @@ class AutoChallengeTest(_ChallengeTestCase):
         def prove(tree, run_dir):
             del run_dir  # Unused.
             (tree / fake_repo.PROVED_FILE).write_text(theorem + '\n')
-            # It changes the challenge too, which the pipeline restores.
+            # It changes the challenge and its calibration too, which the
+            # pipeline restores.
             (tree / _LEAN).write_text('def lower (c : Rat) : Prop := False\n')
+            (tree / _TARGETS).write_text('{"targets": []}\n')
 
         agents = ScriptedAgents(['APPROVE'],
                                 records=[_with_target('unprovedYet')],
@@ -307,7 +309,12 @@ class AutoChallengeTest(_ChallengeTestCase):
                          ['misreadings', 'modeler', 'prover', 'setup_reviewer'])
         self.assertIn(f'`{theorem}` proves', agents.tasks[2])
         self.assertIn('Calibration/Proof.lean', agents.tasks[2])
+        # The Prover reports a false target in its report, and gives no
+        # verdict per target.
+        self.assertIn('calibration_report.md', agents.tasks[2])
+        self.assertNotIn('TARGET', agents.tasks[2])
         self.assertIn('-- draft 1', (self.root / _LEAN).read_text())
+        self.assertIn('unprovedYet', (self.root / _TARGETS).read_text())
         self.assertIn(theorem, calibration_record(self.root)['audit']['proved'])
 
     def test_a_target_the_prover_cannot_prove_goes_to_the_modeler(self):
@@ -427,6 +434,21 @@ class AutoChallengeResumeTest(_ChallengeTestCase):
         self.assertEqual(agents.roles, ['setup_reviewer'])
         self.assertNotEqual(outcome.entry['review']['run_id'], run_id)
 
+    def test_a_review_changed_after_its_run_is_reviewed_again(self):
+        fake_repo.write_challenge(self.root)
+        fake_repo.write_misreadings(self.root)
+        run_id = fake_repo.review(self.root, _UNIT).run_id
+        # HEAD publishes the review run, but its review changed since.
+        fake_repo.init_git(self.root)
+        review = self.root / _REVIEW
+        review.write_text('Edited.\n\n' + review.read_text())
+        agents = ScriptedAgents(['APPROVE'])
+        outcome = self._auto_challenge(agents)
+        self.assertTrue(outcome.sealed)
+        self.assertEqual(outcome.resumed_from, 'prove')
+        self.assertEqual(agents.roles, ['setup_reviewer'])
+        self.assertNotEqual(outcome.entry['review']['run_id'], run_id)
+
     def test_an_unanswered_review_goes_to_the_modeler_first(self):
         fake_repo.write_challenge(self.root)
         fake_repo.write_misreadings(self.root)
@@ -441,6 +463,27 @@ class AutoChallengeResumeTest(_ChallengeTestCase):
         self._auto_challenge(ScriptedAgents(['APPROVE']))
         with self.assertRaisesRegex(pipeline.PipelineError, 'already at'):
             self._auto_challenge(ScriptedAgents(['APPROVE']))
+
+    def test_a_sealed_challenge_without_a_calibration_is_the_owner_s(self):
+        fake_repo.write_challenge(
+            self.root, record=fake_repo.challenge_record(calibrated=False))
+        seal.seal(self.root,
+                  _UNIT,
+                  fake_repo.review(self.root, _UNIT).run_id,
+                  skip_build=True)
+        fake_repo.init_git(self.root)
+        self.assertIsNotNone(seal.uncalibrated(self.root, _UNIT))
+        agents = ScriptedAgents(['APPROVE'])
+        with self.assertRaisesRegex(
+                pipeline.PipelineError,
+                'already at review level "agent", but it is not calibrated '
+                r'\(.+\)\. auto-challenge does not calibrate a sealed '
+                'challenge: the owner does, by hand, on a review of its '
+                'calibration alone, with `python -m loopgt attest '
+                'toy@worst_ratio --review <run>`'):
+            self._auto_challenge(agents)
+        self.assertEqual(agents.roles, [])
+        self.assertEqual(freeze.read_lock(self.root).attestations, {})
 
     def test_a_sealed_challenge_whose_files_changed_is_refused(self):
         self._auto_challenge(ScriptedAgents(['APPROVE']))

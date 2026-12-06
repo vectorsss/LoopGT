@@ -45,7 +45,7 @@ See `docs/agents.md` for backends, models and endpoints.
     (`docs/verification.md`).
     Do not edit them, do not change their permissions, and never run
     `freeze lock`, `seal`, `unseal`, `attest`, `revoke` or `migrate-seals`:
-    they are the owner's, and the pipelines seal and attest by themselves.
+    they are the owner's, and the pipelines seal by themselves.
     If one of these files looks wrong, write the issue to
     `notes/frozen_issues.md` and stop. Every run and every audit checks
     them, and a change voids the run.
@@ -97,7 +97,8 @@ See `docs/agents.md` for backends, models and endpoints.
     is calibrated when it is sealed or frozen, not stale, and exactly one
     record in force in `sealed.lock` attests it, for its sealed content,
     and passes the checks of that record with its published review run.
-    So a sealed challenge gets one without being unsealed. A solution of a
+    So a sealed challenge gets one without being unsealed, from the
+    owner's `attest`. A solution of a
     sealed or frozen, calibrated challenge
     (`python -m loopgt new-solution`) is a claim generated from it, so it
     needs no review: after its merge, `seal-solutions` seals it once the

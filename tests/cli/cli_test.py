@@ -484,6 +484,14 @@ class SealCommandsTest(fake_repo.TestCase):
                          f'recorded {revoke}: {key} no longer counts.')
         self.assertTrue(lines[1].startswith(
             f'{self._UNIT} is not calibrated now (no calibration of '))
+        # The owner records a new calibration: no pipeline does.
+        self.assertTrue(
+            lines[1].endswith(
+                'no solution of it is sealed until a new calibration of it is '
+                'recorded. The owner records one by hand, on a new review of '
+                f'its calibration alone: `python -m loopgt attest {self._UNIT} '
+                '--review <run>` (docs/review_modes.md, "What `attest` '
+                'requires").'), lines[1])
         self.assertIn(f'Stale now: these seals relied on {key}:', lines)
         self.assertIn(f'  {solution} (a solution; its result: verified)', lines)
         self.assertEqual(lines[-2:], [

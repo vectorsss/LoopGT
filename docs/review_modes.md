@@ -301,10 +301,9 @@ and names the command that does it later, `record-runs`.
 
 `attest` records the calibration of a sealed challenge after its seal,
 without changing the seal (`docs/domain_packs.md`, "Calibration of a
-challenge"). It contains no LLM, and only the owner runs it by hand,
-`python -m loopgt attest <domain>@<question> --review <run id>`;
-`auto-challenge` runs it from its own process (below, "Challenge"). It
-refuses unless:
+challenge"). It contains no LLM, and only the owner runs it, by hand,
+`python -m loopgt attest <domain>@<question> --review <run id>`; no
+pipeline does (below, "Challenge"). It refuses unless:
 
 1.  the challenge is sealed, at level `agent`, not stale, in the current
     layout with a seal that records its imports (below, "Migrating the
@@ -328,6 +327,23 @@ because the run could not be published, and says why.
 `revoke <key> --reason <text>` withdraws a record, by a record of its own:
 the challenge is then not calibrated, and the solutions that relied on it
 are stale.
+
+The steps by hand, the content fixed throughout: the material,
+`<question>/calibration.json` and `Calibration.lean`, then its proofs in
+`Calibration/`, by you or by a Modeler and a Prover whose tasks say that
+the challenge is sealed and that they change nothing else, then the review
+of the calibration alone, then the record:
+
+```bash
+python -m loopgt run --role setup_reviewer --unit <domain>@<question> \
+  --review-kind calibration --task "Review the calibration of ..."
+python -m loopgt attest <domain>@<question> --review <run id>
+```
+
+A misreading that the sealed definitions cannot tell apart from the
+question, a target that turns out false, or a review that says `REJECT` may
+mean that the challenge itself is wrong: then you decide whether to unseal
+it (above, "Stale seals").
 
 Sealing fixes the *statements* of the `nonempty` and `calibration` targets.
 Their *proofs* come afterwards, from Provers, and the audit checks them.
@@ -372,11 +388,12 @@ python -m loopgt auto-challenge <domain> <question> --deliver pr
 
 works like `auto-setup`, on the unit `<domain>@<question>`, and continues a
 draft that exists, for example one that an outside pull request added
-(`agents/prompts/join.md`). On a sealed challenge that has no calibration in
-force it records one instead (below, "Attesting a calibration"). First a
-**Setup Reviewer** run lists the likely
-misreadings of the question, from the question and its sources, without the
-challenge's files (`agents/prompts/misreadings.md`). Then, round by round:
+(`agents/prompts/join.md`). It refuses a challenge that is sealed or frozen:
+a sealed one that has no calibration in force is calibrated by the owner
+(above, "What `attest` requires"). First a **Setup Reviewer** run lists the
+likely misreadings of the question, from the question and its sources,
+without the challenge's files (`agents/prompts/misreadings.md`). Then, round
+by round:
 
 1.  The **Modeler** drafts the challenge and its calibration's statements
     (`docs/domain_packs.md`, "Calibration of a challenge"), with a
@@ -400,63 +417,6 @@ With `--deliver commit` or more, a sealed challenge becomes two commits on
 a `seal/` branch: the draft, with the domain's record of runs, then the
 seal, with the index of the results, `results/README.md`, if the seal
 raises the level of a result whose statement imports the challenge.
-
-#### Attesting a calibration
-
-On a challenge that is sealed, not frozen, not stale and in the current
-layout, but has no calibration in force, `auto-challenge` records one
-without unsealing it. Its content is fixed: the units that import it keep
-their level throughout.
-
-1.  The misreadings are listed in a work tree that holds neither the
-    challenge's files nor its material, and whose own `sealed.lock` drops
-    the challenge and its records.
-2.  The **Modeler** writes the material alone, `<question>/calibration.json`
-    and `Calibration.lean`. After every role the pipeline checks the
-    content's digests: a run that changed the content is void.
-3.  After the first check of the material that passes, each target is
-    registered: its name, kind, side, note and Lean statement. The
-    registration lasts one invocation of `auto-challenge`, which holds it
-    in memory; it is written for people to read in `targets.json`, in the
-    directory of the run after which it was made, and never read back from
-    `runs/`, which agents can write. A run that changes that file stops
-    the pipeline. Running `auto-challenge` again, after a stop, after a
-    usage limit or after a `revoke`, registers the targets anew as they
-    are: that is how a person clears a registration.
-4.  A **Prover** reports on each target, `TARGET <theorem>: proved`,
-    `refuted` or `open`. A target counts as refuted only with a proof of its
-    negation that the audit proves: the theorem `<theorem>_refuted` of the
-    statement `<statement>_refuted`, which the pipeline writes into
-    `Calibration/Refuted.lean` for the Prover. After the Prover the
-    pipeline puts back the content and the material.
-5.  The **Setup Reviewer** reviews the calibration with the content fixed,
-    in `<question>/calibration_review_agent.md`, a run of the review kind
-    `calibration`; the review of the content stays as it was sealed. A
-    target that differs from its registered version is shown with both
-    statements.
-6.  `attest` records it (above, "What `attest` requires"). With
-    `--deliver commit` or more, two commits on a `seal/` branch: the
-    material, the proofs and the record of runs, then the review,
-    `sealed.lock` and the index.
-
-The pipeline stops for a person, and does not go round again, when a target
-is refuted; when one is dropped or renamed, changes its kind or side, is
-replaced a second time, or is still open after its replacement (a target
-may be replaced once, keeping its name, kind and side, after the Prover
-found it open: any change of its statement or note counts as that one
-replacement); when a misreading cannot be told apart with the definitions
-as they are, which the Modeler writes in `undistinguished.md` in its run's
-directory; when the review says `REJECT`; and when a required change is of
-another kind than `calibration` or `wording`, has no kind, or is a
-`wording` change that names a protected file. Changes of the kind
-`calibration`, and `wording` changes that name no protected file, go back
-to the Modeler. The pipeline does not resume from a review run that a
-record already rests on, nor from one that another run started, and it
-records a calibration at once on an approving review that it did not run
-only if HEAD publishes that run as its record in `runs/` says; otherwise
-it reviews again. It refuses `--skip-build` in this mode. What stops it
-may mean that the challenge itself is wrong: then the owner decides
-whether to unseal it (above, "Stale seals").
 
 A human raises a challenge to `human` by reviewing its files and its
 calibration and freezing its two files. A challenge is calibrated before it
@@ -744,10 +704,10 @@ Not the agent that is being judged. An agent started with `run` that seals,
 unseals, attests or revokes anything changes `sealed.lock`, and the
 launcher voids that run; the Claude Code hook blocks the commands up front.
 By hand, all five commands on seals, `seal`, `unseal`, `attest`, `revoke`
-and `migrate-seals`, are the owner's alone (`AGENTS.md`). `seal` and
-`attest` also run between runs, from the process of `auto-setup`,
-`auto-challenge`, `seal-claim` or `seal-solutions`. Whoever runs them is
-not reviewing anything; the conditions above do the deciding.
+and `migrate-seals`, are the owner's alone (`AGENTS.md`). `seal` also
+runs between runs, from the process of `auto-setup`, `auto-challenge`,
+`seal-claim` or `seal-solutions`. Whoever runs them is not reviewing
+anything; the conditions above do the deciding.
 
 ### Migrating the seals
 

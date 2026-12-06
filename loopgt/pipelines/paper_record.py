@@ -92,8 +92,6 @@ class State:
         uncalibrated: Each sealed challenge that ``--auto-solve`` left to
             no Solver, by its question, with why it is not calibrated
             (``seal.uncalibrated``), as the last solve stage found them.
-        unattested: The questions whose sealed challenge's calibration was
-            not recorded, and stays on its branch.
     """
     branch: str
     domain: str
@@ -109,7 +107,6 @@ class State:
     solved: list[dict] = dataclasses.field(default_factory=list)
     survey_reviews: list[dict] = dataclasses.field(default_factory=list)
     uncalibrated: dict[str, str] = dataclasses.field(default_factory=dict)
-    unattested: list[str] = dataclasses.field(default_factory=list)
 
 
 def state_path(root: pathlib.Path, branch: str) -> pathlib.Path:
@@ -541,7 +538,7 @@ def _survey_needs(state: State) -> list[str]:
 def _challenge_needs(root: pathlib.Path, state: State) -> list[str]:
     """The sealed or frozen challenges of the domain that are stale, or not
     calibrated (``seal.uncalibrated``): no solution of them is sealed until
-    a person or a later stage acts."""
+    a person acts."""
     name = state.domain
     needs = []
     for question in challenges.ids(root / paths.DOMAINS_DIR / name):
@@ -558,9 +555,9 @@ def _challenge_needs(root: pathlib.Path, state: State) -> list[str]:
                 '(`docs/review_modes.md`).')
         elif reason:
             needs.append(
-                f'*   The challenge `{question}` is not calibrated: {reason}' +
-                ('; its calibration stays aside, below.' if question in
-                 state.unattested else '.'))
+                f'*   The challenge `{question}` is not calibrated: {reason}. '
+                'The owner records its calibration with `attest` '
+                '(`docs/review_modes.md`, "What `attest` requires").')
     return needs
 
 
@@ -676,7 +673,7 @@ def _record_aside(root: pathlib.Path, repository: delivery.Repository,
         review = None
         if unit and '@' in unit:
             review = _text(root, repository, entry['branch'],
-                           _review_file(root, seal.parse_unit(unit)))
+                           seal.review_file(seal.parse_unit(unit)))
         found.append({
             'branch': entry['branch'],
             'unit': unit,
@@ -684,15 +681,6 @@ def _record_aside(root: pathlib.Path, repository: delivery.Repository,
             'review': review
         })
     return found
-
-
-def _review_file(root: pathlib.Path, unit: seal.Unit) -> str:
-    """The review that a challenge's branch left aside holds: of its
-    calibration if the challenge is sealed on the paper, else of the
-    challenge."""
-    if seal.level(root, unit.name) == seal.DRAFT:
-        return seal.review_file(unit)
-    return challenges.calibration_review_file(unit.domain, unit.question)
 
 
 def build_record(root: pathlib.Path, repository: delivery.Repository,

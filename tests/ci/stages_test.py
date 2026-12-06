@@ -26,7 +26,6 @@ class ReadStageTest(unittest.TestCase):
             ('calibrate toy', 'calibrate', ('toy',)),
             ('survey toy', 'survey', ('toy',)),
             ('challenge toy@worst_ratio', 'challenge', ('toy@worst_ratio',)),
-            ('attest toy@worst_ratio', 'attest', ('toy@worst_ratio',)),
             ('solve toy:ratio_lower_2', 'solve', ('toy:ratio_lower_2',)),
             ('research toy:better_bound', 'research', ('toy:better_bound',)),
             ('seal toy:one toy:two', 'seal', ('toy:one', 'toy:two')),
@@ -62,8 +61,6 @@ class ReadStageTest(unittest.TestCase):
             ('setup toy:claim', 'names one setup unit'),
             ('setup toy other', 'names one setup unit'),
             ('challenge toy', 'names one challenge unit'),
-            ('attest toy:claim', 'names one challenge unit'),
-            ('attest toy@a toy@b', 'names one challenge unit'),
             ('research toy@question', 'names one claim unit'),
             ('seal', 'names one or more claim units, but its line names none'),
             ('seal toy', 'names one or more claim units, which "toy" is not'),
@@ -121,8 +118,7 @@ class PlanTest(stage_fixture.BranchTestCase):
                              ('research toy:claim', True),
                              ('solve toy:claim', True), ('setup toy', False),
                              ('challenge toy@question',
-                              False), ('attest toy@question',
-                                       False), ('seal toy:claim', False),
+                              False), ('seal toy:claim', False),
                              ('index', False), ('manual', False)):
             with self.subTest(line=line):
                 self.git('reset', '-q', '--hard', self.base)

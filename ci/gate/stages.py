@@ -39,21 +39,17 @@ Which rules a stage gets:
 
 *   ``calibrate``, ``survey``, ``research`` and ``solve`` hold what agents
     committed, so they get the strict rules, as the bot's pull request would.
-*   ``setup``, ``challenge``, ``attest``, ``seal`` and ``index`` hold what
-    a pipeline committed as the owner. They get the owner's rules, and a
-    shape (``shape_problems``): they change only the paths that their
-    pipeline writes, add no seal but that of the units they name, and leave
-    every other seal as it is. Their Lean files are those of the layout, the
+*   ``setup``, ``challenge``, ``seal`` and ``index`` hold what a pipeline
+    committed as the owner. They get the owner's rules, and a shape
+    (``shape_problems``): they change only the paths that their pipeline
+    writes, add no seal but that of the units they name, and leave every
+    other seal as it is. Their Lean files are those of the layout, the
     unit they name shares them with no other pack or question, and a
     challenge that registers its question adds that question to the list
-    and to the register, and nothing else. A stage of kind ``attest``
-    records the calibration of a sealed challenge (``seal.attest``): it
-    changes the calibration's material, its review and its proofs, the
-    domain's records of runs, ``sealed.lock`` and the index, and no seal. A
-    stage of seals names claims that ``seal-claim`` sealed or solutions that
-    ``seal-solutions`` sealed, not both. What such a stage appends to
-    ``sealed.lock``, and which files it may protect, are rules of their own
-    (``lock_rules``).
+    and to the register, and nothing else. A stage of seals names claims
+    that ``seal-claim`` sealed or solutions that ``seal-solutions`` sealed,
+    not both. What such a stage appends to ``sealed.lock``, and which files
+    it may protect, are rules of their own (``lock_rules``).
 *   ``manual`` holds the owner's own work, merged like any stage. It gets
     the owner's rules and has no shape; the report lists it.
 
@@ -99,16 +95,14 @@ SETUP = 'setup'
 CALIBRATE = 'calibrate'
 SURVEY = 'survey'
 CHALLENGE = 'challenge'
-ATTEST = 'attest'
 SOLVE = 'solve'
 RESEARCH = 'research'
 SEAL = 'seal'
 INDEX = 'index'
 # Stages whose commits agents made, and stages that a pipeline committed.
 AGENT_KINDS = (CALIBRATE, SURVEY, RESEARCH, SOLVE)
-PIPELINE_KINDS = (SETUP, CHALLENGE, ATTEST, SEAL, INDEX)
-KINDS = (SETUP, CALIBRATE, SURVEY, CHALLENGE, ATTEST, SOLVE, RESEARCH, SEAL,
-         INDEX)
+PIPELINE_KINDS = (SETUP, CHALLENGE, SEAL, INDEX)
+KINDS = (SETUP, CALIBRATE, SURVEY, CHALLENGE, SOLVE, RESEARCH, SEAL, INDEX)
 # The owner's own work, merged like a stage, and commits that nothing names.
 MANUAL = 'manual'
 UNMARKED = 'unmarked'
@@ -138,7 +132,6 @@ _UNITS = {
     CALIBRATE: (seal.SETUP, _ONE),
     SURVEY: (seal.SETUP, _ONE),
     CHALLENGE: (seal.CHALLENGE, _ONE),
-    ATTEST: (seal.CHALLENGE, _ONE),
     SOLVE: (seal.CLAIM, _ONE),
     RESEARCH: (seal.CLAIM, _ONE),
     SEAL: (seal.CLAIM, _SOME),
@@ -577,10 +570,6 @@ def _challenge_paths(root: pathlib.Path, segment: Segment, unit: seal.Unit,
                      registers: bool) -> tuple[Callable[[str], bool], str]:
     """What the stage of a challenge may change (``challenge._deliver``).
 
-    A stage of kind ``challenge`` writes the challenge, its review and its
-    calibration; one of kind ``attest`` the calibration alone, and the
-    review of it (``challenges.calibration_review_file``).
-
     Args:
         root: Any directory inside the repository.
         segment: The stage.
@@ -593,18 +582,13 @@ def _challenge_paths(root: pathlib.Path, segment: Segment, unit: seal.Unit,
     pack = f'{paths.DOMAINS_DIR}/{unit.domain}/'
     lean_dir, why = _lean_dir(root, segment, unit.domain)
     files = {
+        challenges.json_file(unit.domain, unit.question),
         challenges.calibration_json(unit.domain, unit.question),
+        seal.review_file(unit),
         f'{pack}{RUNS_NAME}',
         freeze.SEAL_NAME,
         INDEX_PATH,
     }
-    if segment.kind == ATTEST:
-        files.add(challenges.calibration_review_file(unit.domain,
-                                                     unit.question))
-    else:
-        files.update(
-            (challenges.json_file(unit.domain,
-                                  unit.question), seal.review_file(unit)))
     if registers:
         files.update((f'{pack}{FRONTIER_NAME}', f'{pack}{REGISTER_NAME}'))
     folders = [f'{pack}{RUN_FILES_NAME}/']
@@ -612,9 +596,8 @@ def _challenge_paths(root: pathlib.Path, segment: Segment, unit: seal.Unit,
         own = (f'{lean_dir}/{challenges.LEAN_DIR}/'
                f'{seal.camel_case(unit.question)}')
         # The challenge, its calibration's statements and their proofs.
-        files.add(f'{own}/{challenges.CALIBRATION_LEAN}.lean')
-        if segment.kind != ATTEST:
-            files.add(f'{own}.lean')
+        files.update(
+            (f'{own}.lean', f'{own}/{challenges.CALIBRATION_LEAN}.lean'))
         folders.append(f'{own}/{challenges.CALIBRATION_LEAN}/')
 
     def allowed(path: str) -> bool:
@@ -653,13 +636,11 @@ def _seal_problems(root: pathlib.Path, segment: Segment) -> list[str]:
         if after.get(name) != entry
     ]
     added = set(after) - set(before)
-    named = set() if segment.kind == ATTEST else set(segment.units)
+    named = set(segment.units)
     wrong = added ^ named if segment.kind == SEAL else added - named
     if wrong:
         may = ('exactly the units that its line names' if segment.kind == SEAL
-               else 'no unit: it records the calibration of a challenge that '
-               'is sealed' if segment.kind == ATTEST else
-               'no unit but the one that its line names'
+               else 'no unit but the one that its line names'
                if segment.units else 'no unit, since its line names none')
         problems.append(
             f'{segment.label} seals '
@@ -713,7 +694,7 @@ def shape_problems(root: pathlib.Path, segment: Segment) -> list[str]:
     if segment.kind not in PIPELINE_KINDS:
         return []
     why, more = '', []
-    if segment.kind in (SETUP, CHALLENGE, ATTEST):
+    if segment.kind in (SETUP, CHALLENGE):
         unit = seal.parse_unit(segment.units[0])
         more = [
             f'{segment.label} names a unit whose Lean files are also those '
@@ -729,8 +710,6 @@ def shape_problems(root: pathlib.Path, segment: Segment) -> list[str]:
         allowed, why = _challenge_paths(root, segment, unit, registers)
         if registers:
             more += _registration_problems(root, segment, unit)
-    elif segment.kind == ATTEST:
-        allowed, why = _challenge_paths(root, segment, unit, False)
     elif segment.kind == SEAL:
         allowed = _seal_paths(segment.units)
         more = _mixed_seals(root, segment)

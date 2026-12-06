@@ -52,23 +52,13 @@ class _RulesCase(lock_fixture.AttestCase):
         return (lock_rules.problems(self.root, segment) +
                 stages.shape_problems(self.root, segment))
 
-    def _append(self, record: dict) -> str:
-        """Appends a record to the lock as it is; returns its key."""
-        found = self._lock()
-        key = attestations.key_of(record)
-        self._write(
-            freeze.Lock(found.schema, found.units, {
-                **found.attestations, key: record
-            }))
-        return key
 
+class AttestedTest(_RulesCase):
+    """A calibration that the owner attested after the seal."""
 
-class AttestStageTest(_RulesCase):
-    """A stage of kind attest appends one attested record of its unit."""
-
-    def test_an_attest_stage_passes(self):
+    def test_the_owner_s_own_stage_that_attests_passes(self):
         self._attest()
-        self.assertEqual(self._found(stages.ATTEST, _UNIT), [])
+        self.assertEqual(self._found(stages.MANUAL), [])
         # It newly protects the material and the review of its record.
         review = challenges.calibration_review_file('toy', 'worst_ratio')
         newly = (lock_rules.snapshot(self.root, 'HEAD').protected -
@@ -76,66 +66,13 @@ class AttestStageTest(_RulesCase):
         self.assertIn(review, newly)
         self.assertIn(_LISTED, newly)
 
-    def test_it_appends_exactly_one_attested_record_of_its_unit(self):
-        key, record = self._attest()
-        self._keep('Attest')
-        later = {**record, 'recorded_at': _LATER}
-        for name, records in (
-            ('a second record', {
-                key: record,
-                attestations.key_of(later): later
-            }),
-            ('another origin', {
-                key: {
-                    **record, 'origin': attestations.SEAL
-                }
-            }),
-            ('a record of another unit', {
-                key: {
-                    **record, 'unit': 'toy@other'
-                }
-            }),
-        ):
-            with self.subTest(name=name):
-                found = self._lock()
-                self._write(freeze.Lock(found.schema, found.units, records))
-                problems = self._found(stages.ATTEST, _UNIT)
-                self.assertTrue(
-                    any('it appends exactly one record, of kind calibration '
-                        f'and origin attest, about {_UNIT}' in problem
-                        for problem in problems), problems)
-                self._back()
-
-    def test_an_attest_stage_that_appends_nothing_fails(self):
-        fake_repo.calibrate(self.root, kind='bound')
-        found = self._found(stages.ATTEST, _UNIT)
-        self.assertTrue(
-            any('appends no record: it appends exactly one record' in problem
-                for problem in found), found)
-
-    def test_it_attests_a_challenge_without_a_calibration_in_force(self):
-        key, record = self._attest()
-        self.base = self._commit('Attest')
-        self._append({**record, 'recorded_at': _LATER})
-        found = self._found(stages.ATTEST, _UNIT)
-        self.assertTrue(
-            any(f'{_UNIT} has a calibration in force at the stage\'s base, '
-                f'{key}' in problem for problem in found), found)
-
-    def test_it_changes_no_seal(self):
+    def test_no_pipeline_s_stage_attests(self):
         self._attest()
-        found = self._lock()
-        self._write(
-            freeze.Lock(
-                found.schema, {
-                    name: entry
-                    for name, entry in found.units.items()
-                    if name != lock_fixture.CLAIM
-                }, found.attestations))
-        problems = self._found(stages.ATTEST, _UNIT)
+        found = self._found(stages.CHALLENGE, _UNIT)
         self.assertTrue(
-            any('changes or removes the seal of toy:better_bound' in problem
-                for problem in problems), problems)
+            any('a stage of a challenge appends only the record of origin '
+                f'seal that the new seal of {_UNIT} writes with it' in problem
+                for problem in found), found)
 
     def test_weakening_a_calibration_after_it_is_attested_fails(self):
         key, _ = self._attest()
@@ -145,7 +82,7 @@ class AttestStageTest(_RulesCase):
         (self.root / _LISTED).write_text(json.dumps(listed))
         # In a pipeline's stage, under the strict rules, and in any stage's
         # tree, which freeze check reads.
-        found = self._found(stages.ATTEST, _UNIT)
+        found = self._found(stages.CHALLENGE, _UNIT)
         self.assertTrue(
             any(f'changes {_LISTED}, which is protected at its base' in problem
                 for problem in found), found)
@@ -272,14 +209,12 @@ class OtherStagesTest(_RulesCase):
             ('', False, False),
             ('', True, True),
             (stages.UNMARKED, True, True),
-            (stages.ATTEST, False, True),
             (stages.CHALLENGE, False, True),
             (stages.SEAL, False, True),
             (stages.INDEX, False, True),
         ):
             with self.subTest(kind=kind, strict=strict):
-                units = (_UNIT,) if kind in (stages.ATTEST,
-                                             stages.CHALLENGE) else ()
+                units = (_UNIT,) if kind == stages.CHALLENGE else ()
                 segment = self._segment(kind, *units, strict=strict)
                 found = lock_rules.problems(self.root, segment)
                 self.assertEqual(

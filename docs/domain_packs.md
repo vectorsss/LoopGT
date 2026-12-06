@@ -310,13 +310,14 @@ axioms alone. Records are only appended; nothing is removed.
     record of origin `seal` in one write (`docs/review_modes.md`, "What
     `seal` requires"). Sealed with the build skipped, it has no record.
 *   **After the seal.** A sealed challenge without a calibration in force
-    gets one without being unsealed: `auto-challenge` drafts its material
-    with the content fixed, a Setup Reviewer reviews the calibration alone
-    in `<question>/calibration_review_agent.md`, and `attest` checks the
-    review, the build and the audit and appends a record of origin
-    `attest` (`docs/review_modes.md`, "Attesting a calibration"). The seal
-    does not change, so the units that import the challenge keep their
-    level.
+    gets one without being unsealed, from the owner: its material is
+    written with the content fixed, a Setup Reviewer reviews the
+    calibration alone in `<question>/calibration_review_agent.md`, and
+    `attest` checks the review, the build and the audit and appends a
+    record of origin `attest` (`docs/review_modes.md`, "What `attest`
+    requires"). The seal does not change, so the units that import the
+    challenge keep their level. `auto-challenge` refuses a sealed
+    challenge: it does not calibrate one.
 *   **In force.** A record is in force while its challenge is sealed or
     frozen with exactly the content it names, its material, the files the
     material imports and its review file are as it recorded them, and no

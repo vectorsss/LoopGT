@@ -262,8 +262,7 @@ class AutoSolveTest(paper_test.PaperTestCase):
     def test_a_record_from_before_auto_solve_is_still_well_formed(self):
         outcome = self.solve_paper({'lower': [{'value': '17/12'}]})
         record = self.paper_record(outcome.branch)
-        for key in ('auto_solve', 'solvers', 'solve_rounds', 'survey',
-                    'attest'):
+        for key in ('auto_solve', 'solvers', 'solve_rounds', 'survey'):
             del record['options'][key]
         name = paper_runs.path('toy', outcome.branch)
         self.assertEqual(paper_runs.problems(record, name), [])

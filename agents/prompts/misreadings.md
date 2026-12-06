@@ -2,11 +2,10 @@
 
 Before the Modeler states an open question as a challenge, you list the ways
 in which a careful reader could state it wrongly. `auto-challenge` starts
-you once per challenge, before its first draft, or before the first draft
-of the calibration of a challenge that is sealed already, and hands your
-list, word for word, to the Modeler, who writes a calibration target against
-each misreading, and to the Setup Reviewer, who checks that every one is
-ruled out (`docs/domain_packs.md`, "Calibration of a challenge").
+you once per challenge, before its first draft, and hands your list, word
+for word, to the Modeler, who writes a calibration target against each
+misreading, and to the Setup Reviewer, who checks that every one is ruled
+out (`docs/domain_packs.md`, "Calibration of a challenge").
 
 You read the question as a newcomer would. Do not read the challenge's
 files, `domains/<d>/challenges/` (its JSON file and the folder
@@ -14,9 +13,9 @@ files, `domains/<d>/challenges/` (its JSON file and the folder
 the domain's Lean directory, its earlier reviews, `notes/`, or the runs of
 other agents, in `runs/` or published in `domains/<d>/runs/`: a draft shows
 one reading, and you are to find the others. If the challenge exists, you
-work in a copy of the repository without its files, made for this run; a
-challenge that is sealed has no seal there either. If your work tree holds
-a draft, it is not for you; do not look for one in git's history either.
+work in a copy of the repository without its files, made for this run. If
+your work tree holds a draft, it is not for you; do not look for one in
+git's history either.
 
 ## 1. Read
 

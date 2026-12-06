@@ -21,8 +21,7 @@ one with its kind in brackets, then a title that ends with a full stop::
 The kinds are ``KINDS``. An item without a tag, or with another word in
 the brackets, counts as ``untagged``. The kind ``calibration`` is a change
 of a challenge's calibration alone, its ``calibration.json`` and the
-statements of ``Calibration.lean``: the only kind that the calibration of a
-sealed challenge sends back to the Modeler (``challenge``).
+statements of ``Calibration.lean``.
 
 Recurrence
 ==========
@@ -66,12 +65,9 @@ class Change:
     Attributes:
         kind: One of ``KINDS``, or ``untagged``.
         title: The first sentence of the item, or its bold title.
-        text: The whole item, without its tag, on one line. Two changes
-            are equal if their kinds and titles are.
     """
     kind: str
     title: str
-    text: str = dataclasses.field(default='', compare=False)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -161,7 +157,7 @@ def required_changes(text: str) -> tuple[Change, ...]:
         if tag and tag.group(1).lower() in KINDS:
             kind = tag.group(1).lower()
             body = tag.group(2)
-        changes.append(Change(kind=kind, title=_title(body), text=body))
+        changes.append(Change(kind=kind, title=_title(body)))
     return tuple(changes)
 
 

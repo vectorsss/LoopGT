@@ -69,17 +69,12 @@ class RequiredChangesTest(unittest.TestCase):
         self.assertEqual(stall.required_changes(text),
                          (stall.Change('proof', 'Fix the proof of Lemma 2'),))
 
-    def test_a_change_of_a_calibration_and_its_whole_text(self):
+    def test_a_change_of_a_calibration(self):
         text = ('## Required changes\n\n1.  [calibration] Add a target. It '
                 'tests the instance\n    of `calibration.json`.\n'
                 '    Done when: it does.\n\nVERDICT: REVISE\n')
-        changes = stall.required_changes(text)
-        self.assertEqual(changes,
+        self.assertEqual(stall.required_changes(text),
                          (stall.Change('calibration', 'Add a target'),))
-        change = changes[0]
-        self.assertEqual(
-            change.text, 'Add a target. It tests the instance of '
-            '`calibration.json`. Done when: it does.')
 
     def test_long_title_is_cut(self):
         text = '## Required changes\n\n1.  [wording] ' + 'word ' * 60

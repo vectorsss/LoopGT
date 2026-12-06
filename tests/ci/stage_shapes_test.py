@@ -175,38 +175,6 @@ class ShapeTest(_ShapeTestCase):
             sorted(self._refused('challenge toy@worst_ratio', *refused)),
             sorted(refused))
 
-    def test_the_stage_of_a_calibration_attested_after_the_seal(self):
-        # The material, its review, the proofs, the records of runs, the
-        # lock and the index; never the challenge or its founding review.
-        allowed = ('domains/toy/challenges/worst_ratio/calibration.json',
-                   'domains/toy/challenges/worst_ratio/'
-                   'calibration_review_agent.md',
-                   'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/'
-                   'Calibration.lean',
-                   'lean/LoopGT/Domains/Toy/Challenges/WorstRatio/'
-                   'Calibration/Proof.lean', 'domains/toy/runs.json',
-                   'domains/toy/runs/20261202T100000Z-prover-fake-0001/'
-                   'run.json', 'sealed.lock', 'results/README.md')
-        refused = ('domains/toy/challenges/worst_ratio.json',
-                   'domains/toy/challenges/worst_ratio_review_agent.md',
-                   'lean/LoopGT/Domains/Toy/Challenges/WorstRatio.lean',
-                   'domains/toy/challenges/worst_ratio/notes.md',
-                   'domains/toy/challenges/other/calibration.json',
-                   'lean/LoopGT/Domains/Toy/Challenges/Other/Calibration.lean',
-                   'domains/toy/frontier.md', 'domains/toy/questions.json',
-                   'lean/LoopGT/Domains/Toy/Setup.lean',
-                   'results/c/result.json')
-        self.assertEqual(self._refused('attest toy@worst_ratio', *allowed), [])
-        self.assertEqual(
-            sorted(self._refused('attest toy@worst_ratio', *refused)),
-            sorted(refused))
-        # It shares its Lean files with no other challenge.
-        self.commit({'domains/toy/challenges/worst_ratio1.json': '{}\n'},
-                    'Another challenge.')
-        lean = 'lean/LoopGT/Domains/Toy/Challenges/WorstRatio1/Calibration.lean'
-        self.stage('attest toy@worst_ratio_1', {lean: 'x\n'})
-        self.assertEqual(self._shared(), ['the challenge toy@worst_ratio1'])
-
     def test_the_stages_of_a_seal_and_of_the_index(self):
         self.assertEqual(
             self._refused('seal toy:one toy:two', 'sealed.lock',
@@ -397,8 +365,7 @@ class ShapeTest(_ShapeTestCase):
                            ('calibrate toy', stages.CALIBRATE), ('survey toy',
                                                                  stages.SURVEY),
                            ('challenge toy@worst_ratio', stages.CHALLENGE),
-                           ('attest toy@worst_ratio',
-                            stages.ATTEST), ('solve toy:a_claim', stages.SOLVE),
+                           ('solve toy:a_claim', stages.SOLVE),
                            ('research toy:a_claim',
                             stages.RESEARCH), ('seal toy:a_claim', stages.SEAL),
                            (paper_record.INDEX_LINE, stages.INDEX)):
@@ -406,8 +373,6 @@ class ShapeTest(_ShapeTestCase):
                 stage, problem = stages.read_stage(
                     f'Merge.\n\n{paper_record.TRAILER}: {line}\n')
                 self.assertEqual((stage.kind, problem), (kind, ''))
-        self.assertEqual(stages.ATTEST, 'attest')
-        self.assertIn(stages.ATTEST, stages.PIPELINE_KINDS)
         self.assertEqual(set(stages.KINDS),
                          {*stages.AGENT_KINDS, *stages.PIPELINE_KINDS})
 

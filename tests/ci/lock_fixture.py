@@ -152,8 +152,9 @@ class AttestCase(GateCase):
         self._start()
 
     def _attest(self, publish: bool = True) -> tuple[str, dict]:
-        """Calibrates the challenge and attests it, as auto-challenge does;
-        its review run is published unless ``publish`` is False."""
+        """Calibrates the challenge and attests it, as the owner's
+        ``attest`` does; its review run is published unless ``publish`` is
+        False."""
         fake_repo.calibrate(self.root, kind='bound')
         run = fake_repo.review(self.root,
                                UNIT,

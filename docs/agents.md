@@ -451,7 +451,7 @@ The pipelines write it, without an LLM, from the run records:
 |---|---|---|
 | `auto-research` | the Researcher runs of the round, the interrupted runs they resumed, the runs they started, the refuter and the Reviewer | the round's review commit |
 | `auto-setup` | every run, after each round, and the runs they started | the revision commit |
-| `auto-challenge` | every run, after each round, and the runs they started, in the domain's record | the draft commit; when it attests, the commit of the calibration |
+| `auto-challenge` | every run, after each round, and the runs they started, in the domain's record | the draft commit |
 | `calibrate` | each Prover run that committed, and the runs it started | a commit of its own after the Provers' commits |
 | `auto-research --survey` | the survey's run and the runs it started | a commit of its own after the survey's commit |
 
@@ -780,9 +780,9 @@ entry per candidate, and with `--survey` one object.
 
 | Command | Does | Commits |
 |---|---|---|
-| `auto-paper <d> --source <s>` | every command below in order, for one paper: Setup, calibration, survey, a challenge per open question, the calibration of each sealed challenge that has none in force, with `--auto-solve` Solvers on each sealed, calibrated challenge and the seals of their solutions, research candidates with their seals, the index (below, "A whole paper") | each stage as its command commits it, on a branch of its own; `auto-paper` merges each into the paper's branch `paper/<d>-<stamp>` by a merge commit that names the stage |
+| `auto-paper <d> --source <s>` | every command below in order, for one paper: Setup, calibration, survey, a challenge per open question, with `--auto-solve` Solvers on each sealed, calibrated challenge and the seals of their solutions, research candidates with their seals, the index (below, "A whole paper") | each stage as its command commits it, on a branch of its own; `auto-paper` merges each into the paper's branch `paper/<d>-<stamp>` by a merge commit that names the stage |
 | `auto-setup <d> --source <s>` | reviews, revises and seals a Setup; continues an existing pack from its review (`docs/review_modes.md`) | itself, with `--deliver commit` or more: the revision, with the record of runs, then the seal (with `results/README.md` if the seal changes a row), on a `seal/` branch |
-| `auto-challenge <d> <question>` | lists the misreadings of an open question, then drafts, calibrates, reviews and seals its challenge, on a sealed or frozen Setup; continues an existing draft from its calibration (`docs/review_modes.md`, "Challenge"). The new hypothesis of a merged reduction it reviews as submitted, giving it only a calibration, and registers its question once it seals it (`docs/review_modes.md`, "Solutions"). On a sealed challenge without a calibration in force it attests one, with the content fixed, and stops for a person where the calibration shows the challenge may be wrong (`docs/review_modes.md`, "Attesting a calibration") | itself, with `--deliver commit` or more: the draft, with the domain's record of runs, then the seal (with `results/README.md` if the seal changes a row, and `frontier.md` and `questions.json` if it registered the question), on a `seal/` branch; when it attests, the material, its proofs and the record of runs, then the review, `sealed.lock` and the index |
+| `auto-challenge <d> <question>` | lists the misreadings of an open question, then drafts, calibrates, reviews and seals its challenge, on a sealed or frozen Setup; continues an existing draft from its calibration (`docs/review_modes.md`, "Challenge"). The new hypothesis of a merged reduction it reviews as submitted, giving it only a calibration, and registers its question once it seals it (`docs/review_modes.md`, "Solutions"). It refuses a sealed challenge: one without a calibration in force the owner calibrates with `attest` (`docs/review_modes.md`, "What `attest` requires") | itself, with `--deliver commit` or more: the draft, with the domain's record of runs, then the seal (with `results/README.md` if the seal changes a row, and `frontier.md` and `questions.json` if it registered the question), on a `seal/` branch |
 | `auto-research <d>` | one round of `agents/prompts/research_loop.md`: a Researcher, then a refuter and a Reviewer on its claim (below). `--candidates <n>`: after a final outcome below `SUBSTANTIVE`, a new candidate on a new branch, up to `n` (default 1). `--re-review <claim>`: first a new review of a claim judged under an earlier rubric (`docs/review_modes.md`). `--revise <claim> <review>`: first a revision of an unsealed claim by the required changes in a review file, whatever its last review says (`docs/review_modes.md`). `--survey`: no claim and no review, but a survey of the open questions (below) | on an `agent/` branch per candidate: the Researcher the research, then `auto-research` itself the review, with the record of runs; with `--survey`, the Researcher `frontier.md`, then `auto-research` the record of runs |
 | `blind-review <claim>` | one Reviewer on a claim, at one commit and without its earlier reviews (below) | nothing |
 | `calibrate [<d>...]` | one Prover per domain on the open `nonempty` and `calibration` targets, then a report in `runs/calibration_report.md` built from the audit and the run records | the Prover, on an `agent/` branch: one commit per proved target; then `calibrate` the record of runs |
@@ -819,7 +819,7 @@ is delivered:
 | Command | With `--bot`, pushed and opened as |
 |---|---|
 | `auto-research`, `calibrate` | the bot: the agents' work goes to GitHub under the bot's name (below, "Delivery") |
-| `auto-setup`, `auto-challenge` | you: the second commit is the seal, or the record of a calibration, which changes a protected path |
+| `auto-setup`, `auto-challenge` | you: the second commit is the seal, which changes a protected path |
 | `seal-claim` | you, always; it has no `--bot` |
 
 ### The owner's commands on seals
@@ -917,7 +917,6 @@ paper keeps only its file name and digest.
 | `calibrate <d>` | `calibrate` | no calibration stage is merged yet | every target is proved, or with `--allow-open-calibration` |
 | `survey <d>` | `auto-research --survey` | the domain has no `frontier.md`; with `--survey`, also if the paper has merged no survey since its last `research` or `solve` stage | the survey has no problem |
 | `challenge <d>@<q>` | `auto-challenge` | per open question without a sealed challenge, in the order of `frontier.md`, the most important first, up to `--challenges` | it is sealed |
-| `attest <d>@<q>` | `auto-challenge`, which attests | per sealed challenge of the domain that has no calibration in force and is neither stale nor in the legacy layout, before any `solve` stage, unless `--no-attest` | the calibration is recorded; otherwise its branch stays aside, the report lists it under what needs a person, and the paper goes on |
 | `solve <d>:<claim>` | the scheduler of `loopgt/pipelines/solve.py` (below, "Solvers in parallel") | with `--auto-solve`, per sealed, calibrated challenge | the best verified solution of each direction; nothing if the sides cross |
 | `seal <d>:<claim>` | `seal-solutions`, for that solution alone | right after each merged solution | it holds |
 | `research <d>:<claim>` | `auto-research`, one candidate at a time, round by round | up to `--candidates` (default 1) | `APPROVE` graded `SUBSTANTIVE` or `INCREMENTAL` |
@@ -932,8 +931,8 @@ research, so that the Researcher sees the bounds they proved
 (`loopgt/pipelines/solve.py`). A sealed challenge without a calibration
 gets no Solver, since no solution of it would be sealed, and the report of
 the paper says why (`docs/domain_packs.md`, "Calibration of a
-challenge"); its `attest` stage comes first. The scheduler starts no model
-of its own and judges no mathematics:
+challenge"): the owner calibrates it with `attest`. The scheduler starts no
+model of its own and judges no mathematics:
 
 *   **Directions.** A bound has a direction per side it states, `lower` and
     `upper`; a conjecture has `proof` and `refutation`. A Solver chooses the
@@ -1029,8 +1028,8 @@ right, whether the results matter, what the machines checked, what it cost
 `runs/`) and what needs a person: the review of the Setup and of each
 challenge at the level `agent`, which only a person gives
 (`docs/review_modes.md`, "From `agent` to `human`"), the challenges that
-are not calibrated or are stale, the branches left aside, those of attests
-included, and the sources nobody read. For the Setup it counts the ticked
+are not calibrated or are stale, the branches left aside and the sources
+nobody read. For the Setup it counts the ticked
 items of its checklist, `domains/<d>/setup_review.md`, so that a review
 committed on the paper's branch shows before the Setup is frozen. Before
 each push the command checks that `origin` has the commit it pushed last,

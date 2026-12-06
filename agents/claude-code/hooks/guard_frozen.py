@@ -47,8 +47,8 @@ Maintainer sessions: Claude Code that the owner started with
 ``LOOPGT_RUN_DIR`` is set), may change the files that ``FROZEN`` lists and
 ``FROZEN`` itself, and may run ``freeze lock`` (``AGENTS.md``, rule 1).
 What ``sealed.lock`` protects, the locks, the hook's configuration and the
-owner's commands on seals stay blocked. The pipelines seal and attest from
-their own process, which this hook does not see. The launcher never passes
+owner's commands on seals stay blocked. The pipelines seal from their own
+process, which this hook does not see. The launcher never passes
 the variable to an agent (``loopgt/launcher/agent_env.py``).
 
 The hook is a convenience: a script can write any file. The checks that
@@ -907,8 +907,7 @@ def _action_message(action: str) -> str:
         return ('BLOCKED: only a human, or an agent in a maintainer session '
                 '(AGENTS.md, rule 1), may run `freeze lock`.')
     return (f'BLOCKED: only the owner may run `{action}`, in every session '
-            '(AGENTS.md, rule 1). The pipelines seal and attest by '
-            'themselves.')
+            '(AGENTS.md, rule 1). The pipelines seal by themselves.')
 
 
 def _blocking_action(actions: set[str], maintainer: bool) -> str | None:

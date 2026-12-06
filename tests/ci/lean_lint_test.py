@@ -376,7 +376,6 @@ class PipelineStageTest(stage_fixture.BranchTestCase):
         for line, path, text in (
             ('challenge toy@worst_ratio', self._CHALLENGE, self._READER),
             ('setup toy', self._SETUP, '#eval IO.FS.readFile "README.md"\n'),
-            ('attest toy@worst_ratio', _CALIBRATION, self._READER),
         ):
             with self.subTest(line=line):
                 self.git('reset', '-q', '--hard', self.base)

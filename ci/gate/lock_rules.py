@@ -18,9 +18,6 @@ the check of protected files applies (``protected``):
 3.  A stage that a pipeline committed (``stages.PIPELINE_KINDS``) appends
     what its pipeline writes, and nothing else:
 
-    *   ``attest``: exactly one record, of kind ``calibration`` and origin
-        ``attest``, about the challenge that it names, which has no record of
-        that kind in force at the stage's base;
     *   ``challenge``: at most one record, of kind ``calibration`` and origin
         ``seal``, about the challenge that it names, whose review run is that
         of the challenge's new seal (``seal.seal``);
@@ -181,33 +178,6 @@ def _revokes(segment: stages.Segment, added: dict[str, dict]) -> list[str]:
     ]
 
 
-def _attest_problems(root: pathlib.Path, segment: stages.Segment,
-                     before: freeze.Lock, added: dict[str, dict]) -> list[str]:
-    """The records that a stage of kind ``attest`` appends."""
-    unit = segment.units[0]
-    found = []
-    records = list(added.values())
-    if len(records) != 1 or (records[0].get('kind'), records[0].get('origin'),
-                             records[0].get('unit')) != (
-                                 attestations.CALIBRATION, attestations.ATTEST,
-                                 unit):
-        found.append(
-            f'{segment.label} appends {", ".join(added) or "no record"}: it '
-            f'appends exactly one record, of kind {attestations.CALIBRATION} '
-            f'and origin {attestations.ATTEST}, about {unit}')
-    counted = sorted(
-        key for key in snapshot(root, segment.base).in_force
-        if (before.attestations[key].get('kind'),
-            before.attestations[key].get('unit')) == (attestations.CALIBRATION,
-                                                      unit))
-    if counted:
-        found.append(
-            f'{segment.label}: {unit} has a calibration in force at the '
-            f'stage\'s base, {", ".join(counted)}: a calibration is attested '
-            'only for a challenge that has none')
-    return found
-
-
 def _challenge_problems(segment: stages.Segment, before: freeze.Lock,
                         after: freeze.Lock, added: dict[str,
                                                         dict]) -> list[str]:
@@ -232,12 +202,10 @@ def _challenge_problems(segment: stages.Segment, before: freeze.Lock,
     ]
 
 
-def _append_problems(root: pathlib.Path, segment: stages.Segment,
-                     before: freeze.Lock, after: freeze.Lock) -> list[str]:
+def _append_problems(segment: stages.Segment, before: freeze.Lock,
+                     after: freeze.Lock) -> list[str]:
     """Applies rule 3 of the module docstring."""
     added = appended(before, after)
-    if segment.kind == stages.ATTEST:
-        return _attest_problems(root, segment, before, added)
     if segment.kind == stages.CHALLENGE:
         return _challenge_problems(segment, before, after, added)
     if not added:
@@ -362,7 +330,7 @@ def problems(root: pathlib.Path, segment: stages.Segment) -> list[str]:
         found += _kept(segment, before, after)
         found += _revokes(segment, appended(before, after))
         if pipeline:
-            found += _append_problems(root, segment, before, after)
+            found += _append_problems(segment, before, after)
             found += _protection_problems(root, segment, changed)
     except LockError as error:
         return [f'{segment.label}: {error}']

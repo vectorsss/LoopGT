@@ -66,16 +66,7 @@ Log = Callable[[str], None]
 
 
 class PipelineError(RuntimeError):
-    """The pipeline stopped because a run failed or a check refused.
-
-    Attributes:
-        run_ids: The runs that the pipeline made before it stopped, where it
-            says them (``challenge.auto_challenge``); otherwise none.
-    """
-
-    def __init__(self, message: str = '', run_ids: Sequence[str] = ()):
-        super().__init__(message)
-        self.run_ids = tuple(run_ids)
+    """The pipeline stopped because a run failed or a check refused."""
 
 
 def log_to_stderr(message: str) -> None:

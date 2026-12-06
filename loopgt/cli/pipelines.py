@@ -92,19 +92,15 @@ def _cmd_auto_challenge(args: argparse.Namespace, root: pathlib.Path) -> int:
                                    deliver=args.deliver,
                                    bot=args.bot))
     print(json.dumps(dataclasses.asdict(outcome), indent=2))
-    done = outcome.sealed or outcome.attested is not None
-    if not done:
+    if not outcome.sealed:
         print(stall.render(f'{args.domain}@{args.question}',
                            outcome.review_rounds),
               file=sys.stderr)
-        print(f'NOT SEALED after {outcome.rounds} round(s). The challenge is '
-              'left as a draft; run auto-challenge again to continue.'
-              if outcome.mode == challenge.DRAFT_MODE else
-              f'NOT CALIBRATED after {outcome.rounds} round(s). The sealed '
-              'challenge keeps its seal, and its calibration is left as it '
-              'is; run auto-challenge again to continue.',
-              file=sys.stderr)
-    return 0 if done else 1
+        print(
+            f'NOT SEALED after {outcome.rounds} round(s). The challenge is '
+            'left as a draft; run auto-challenge again to continue.',
+            file=sys.stderr)
+    return 0 if outcome.sealed else 1
 
 
 def _cmd_auto_paper(args: argparse.Namespace, root: pathlib.Path) -> int:
@@ -118,7 +114,6 @@ def _cmd_auto_paper(args: argparse.Namespace, root: pathlib.Path) -> int:
                            checkers=args.checkers,
                            max_rounds=args.max_rounds,
                            survey=args.survey,
-                           attest=not args.no_attest,
                            auto_solve=args.auto_solve,
                            solvers=args.solvers,
                            solve_rounds=args.solve_rounds,
@@ -205,11 +200,6 @@ def _add_paper_command(commands) -> None:
         'unless this paper merged a survey after its last research or solve '
         'stage (default: only a domain without frontier.md is surveyed)')
     paper_parser.add_argument(
-        '--no-attest',
-        action='store_true',
-        help='calibrate no sealed challenge that is not calibrated (default: '
-        'each one gets an attest stage, before the Solvers)')
-    paper_parser.add_argument(
         '--auto-solve',
         action='store_true',
         help='run Solvers in parallel on each sealed, calibrated challenge, '
@@ -247,8 +237,7 @@ def _add_challenge_command(commands) -> None:
     challenge_parser = commands.add_parser(
         'auto-challenge',
         help='draft, calibrate, review and seal the challenge of an open '
-        'question unattended, or calibrate a sealed challenge that is not '
-        'calibrated, with no change to its seal')
+        'question unattended')
     challenge_parser.add_argument('domain')
     challenge_parser.add_argument('question', help='the question\'s id')
     challenge_parser.add_argument(

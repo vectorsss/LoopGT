@@ -8,8 +8,9 @@ targets, ``domains/<d>/challenges/<question>/calibration.json``, and their
 statements, ``Challenges/<Question>/Calibration.lean``; the proofs are in the
 folder ``Challenges/<Question>/Calibration/``. The owner's pipeline,
 ``auto-challenge``, reviews and seals one, and adds its review,
-``domains/<d>/challenges/<question>_review_agent.md``, or the review of a
-calibration made after the seal, ``<question>/calibration_review_agent.md``.
+``domains/<d>/challenges/<question>_review_agent.md``. The review of a
+calibration made after the seal, ``<question>/calibration_review_agent.md``,
+comes with the owner's ``attest``.
 A path *belongs to challenges* if it is in a domain's ``challenges/``
 directory or is a Lean file in a ``Challenges/`` directory outside every
 claim's folder; a file in ``challenges/<question>/`` belongs to the

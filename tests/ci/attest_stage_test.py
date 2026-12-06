@@ -1,9 +1,10 @@
-"""The gate on the stage of a paper that attests a calibration.
+"""The gate on the owner's stage of a paper that attests a calibration.
 
 As in the incident of 2026-12-05: a challenge sealed without its calibration,
-which a verified claim imports, gets its calibration after its seal. The
-stage merges like any other (``ci.gate.stages``), every check of gate.yml
-reads it, and the claim stays verified in the tree of every stage.
+which a verified claim imports, gets its calibration after its seal, from
+the owner's ``attest`` in a stage of the owner's own work. The stage merges
+like any other (``ci.gate.stages``), every check of gate.yml reads it, and
+the claim stays verified in the tree of every stage.
 """
 
 import contextlib
@@ -38,11 +39,11 @@ _MATERIAL = (_LISTED, f'{lock_fixture.LEAN}/Challenges/WorstRatio/'
 # The checks of gate.yml, in its order.
 _MODULES = (protected, commit_messages, lean_lint, review_gate, source_records,
             run_records, results_index)
-_LATER = '2027-01-01T00:00:00+00:00'
 
 
 class AttestStageTest(lock_fixture.AttestCase):
-    """A paper whose one stage attests the calibration of its challenge."""
+    """A paper whose stage of the owner's own work attests the calibration
+    of its challenge."""
 
     def setUp(self):
         super().setUp()
@@ -68,29 +69,28 @@ class AttestStageTest(lock_fixture.AttestCase):
             for problem in ledger.validate(self.root, result)
         ]
 
-    def _stage(self, line: str, build) -> str:
-        """Merges a branch that ``build`` commits as a stage."""
+    def _stage(self, build) -> str:
+        """Merges a branch that ``build`` commits as a stage of the owner's
+        own work."""
         fake_repo.git(self.root, 'switch', '-q', '-c', 'side')
         build()
         fake_repo.git(self.root, 'switch', '-q', _BRANCH)
         fake_repo.git(self.root, 'merge', '-q', '--no-ff', 'side', '-m',
-                      f'Merge a stage\n\n{stages.TRAILER}: {line}')
+                      f'Merge a stage\n\n{stages.TRAILER}: {stages.MANUAL}')
         fake_repo.git(self.root, 'branch', '-q', '-D', 'side')
         return self._head()
 
-    def _deliver(self, then=None) -> None:
-        """Attests the calibration and commits it as auto-challenge does:
-        the material, the proofs and the records of runs, then the review,
-        the lock and the index."""
-        key, record = self._attest()
+    def _deliver(self) -> None:
+        """Attests the calibration and commits it as the owner does: the
+        material, the proofs and the record of its review run, then the
+        review, the lock and the index."""
+        _, record = self._attest()
         unit_runs.record_runs(self.root, 'domains/toy',
                               [(record['review']['run_id'], None)])
         fake_repo.git(self.root, 'add', *_MATERIAL, 'domains/toy/runs.json',
                       'domains/toy/runs')
         fake_repo.git(self.root, 'commit', '-q', '-m',
                       f'Calibrate {_UNIT} after its seal')
-        if then is not None:
-            then(key)
         ledger.update_index(self.root)
         self._commit(f'Attest the calibration of {_UNIT}')
 
@@ -110,7 +110,7 @@ class AttestStageTest(lock_fixture.AttestCase):
 
     def test_the_stage_passes_every_check(self):
         levels = seal.statement_levels(self.root, 'toy', 'better_bound')
-        self._stage(f'attest {_UNIT}', self._deliver)
+        self._stage(self._deliver)
         self.assertIsNone(seal.uncalibrated(self.root, _UNIT))
         for module in _MODULES:
             with self.subTest(module=module.__name__):
@@ -122,22 +122,8 @@ class AttestStageTest(lock_fixture.AttestCase):
             seal.statement_levels(self.root, 'toy', 'better_bound'), levels)
         self.assertEqual(self._ledger(), [])
 
-    def test_a_revoke_in_the_stage_fails(self):
-
-        def revoke(key: str) -> None:
-            with fake_repo.at(_LATER):
-                seal.revoke(self.root, key, 'Its distinguish is weak.')
-
-        self._stage(f'attest {_UNIT}', lambda: self._deliver(revoke))
-        code, output = self._gate(protected)
-        self.assertEqual(code, 1, output)
-        self.assertIn(
-            f'FAIL: the stage "attest {_UNIT}" appends the revoke record '
-            f'{_UNIT}/revoke/20270101T000000Z: only the owner withdraws a '
-            'record', output)
-
     def test_weakening_the_calibration_in_a_later_stage_fails(self):
-        self._stage(f'attest {_UNIT}', self._deliver)
+        self._stage(self._deliver)
         (key,) = freeze.read_lock(self.root).attestations
 
         def weaken() -> None:
@@ -146,14 +132,14 @@ class AttestStageTest(lock_fixture.AttestCase):
             (self.root / _LISTED).write_text(json.dumps(listed))
             self._commit('Drop a target')
 
-        self._stage(stages.MANUAL, weaken)
+        self._stage(weaken)
         code, output = self._gate(review_gate)
         self.assertEqual(code, 1, output)
-        manual = output.split('Stage "manual"')[1]
+        before, attested, weakened = output.split('Stage "manual"')
         self.assertIn(
             f'FAIL: freeze check: {_LISTED}: MODIFIED (attested by {key})',
-            manual)
-        self.assertNotIn('FAIL', output.split('Stage "manual"')[0])
+            weakened)
+        self.assertNotIn('FAIL', before + attested)
 
 
 if __name__ == '__main__':

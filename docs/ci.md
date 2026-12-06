@@ -197,7 +197,6 @@ nothing, and under the strict rules a commit that has one fails (below,
 | `calibrate` | `<d>` | proofs of the Setup's targets, by a Prover | strict |
 | `survey` | `<d>` | the open questions, by a Researcher | strict |
 | `challenge` | `<d>@<question>` | a challenge, as `auto-challenge` commits and seals it | the owner's, and its shape |
-| `attest` | `<d>@<question>` | the calibration of a sealed challenge, as `auto-challenge` records it after the seal | the owner's, and its shape |
 | `research` | `<d>:<claim>` | a claim and its reviews, in rounds | strict |
 | `solve` | `<d>:<claim>` | one solution of a challenge | strict |
 | `seal` | one or more `<d>:<claim>` | the seals of claims, as `seal-claim` commits them, or of solutions, as `seal-solutions` does, not of both | the owner's, and its shape |
@@ -213,11 +212,7 @@ else:
     open question, no challenge and no claim. The stage of a challenge
     changes the challenge's files, its calibration's material and
     proofs, its review, the domain's record of runs and the published
-    files of its runs, `sealed.lock` and the index. The stage of an
-    attest changes the challenge's `<question>/calibration.json`,
-    `<question>/calibration_review_agent.md`, `Calibration.lean` and the
-    files in `Calibration/`, the domain's record of runs and the published
-    files of its runs, `sealed.lock` and the index, and nothing else. The
+    files of its runs, `sealed.lock` and the index. The
     stage of the index changes the index and records of papers. A stage of
     seals changes `sealed.lock`,
     the index and the `result.json` of the claims it names, which are
@@ -244,18 +239,15 @@ else:
     submodule (below, "Protected files").
 *   Seals. A stage adds no seal but that of a unit it names, a stage of
     seals exactly those of the units it names, and no stage changes or
-    removes a seal that is there; the stage of an attest changes no seal.
+    removes a seal that is there.
 *   Records of evidence (`docs/verification.md`, "Sealed files"). The
     stage of a challenge appends at most one record, of origin `seal`,
-    whose review run is that of the new seal. The stage of an attest
-    appends exactly one, of kind `calibration` and origin `attest`, for
-    the challenge it names, which had no calibration in force at the
-    stage's base. No other stage of a pipeline appends a record, no stage
-    changes or removes one that is there, and the schema never goes
-    down. A `revoke` record appears only in a `manual` stage or in the
-    owner's own pull request without stages, and only there does a record
-    that is in force at a stage's base go out of force by its end (below,
-    "Protected files").
+    whose review run is that of the new seal. No other stage of a pipeline
+    appends a record, no stage changes or removes one that is there, and
+    the schema never goes down. A `revoke` record appears only in a
+    `manual` stage or in the owner's own pull request without stages, and
+    only there does a record that is in force at a stage's base go out of
+    force by its end (below, "Protected files").
 *   Protection. A pipeline's stage changes no file that is protected at
     its base, but `sealed.lock` and the index by the appends above, and
     every file that is protected at its end and was not at its base is a
@@ -357,7 +349,7 @@ and which part a machine checks.
 | the review on record is a maintainer's | a maintainer, and `seal`, which needs that review run's record in `runs/` |
 | only a maintainer seals | the gate: `sealed.lock` is a protected path |
 | a challenge is drafted alone, as new files, for an open question on a sealed or frozen Setup | the gate (above, "Result review") |
-| a challenge's calibration is recorded, at its seal or after it, only from an approving review and an audit that proves it | `seal` and `attest`, run by a maintainer with `auto-challenge` |
+| a challenge's calibration is recorded, at its seal or after it, only from an approving review and an audit that proves it | `seal`, run by a maintainer with `auto-challenge`, and `attest`, run by the owner |
 | a drafted challenge is reviewed and sealed by the owner's pipeline | a maintainer, with `auto-challenge` |
 | a solution is written by `new-solution`, beats the base and is proved | the gate (above, "Solutions") and the Lean job |
 | a merged solution is sealed without a review, after a fresh audit | a maintainer, with `seal-solutions` |
@@ -565,7 +557,7 @@ Lean files, since a seal pins what a file imports and not what its code
 reads while it is elaborated:
 
 *   in every stage of a paper that a pipeline committed, `setup`,
-    `challenge`, `attest`, `seal` and `index`: a Modeler wrote the Setup,
+    `challenge`, `seal` and `index`: a Modeler wrote the Setup,
     its lemmas and a challenge, and a Prover their proofs;
 *   in a challenge's calibration, `Challenges/<Question>/Calibration.lean`
     and the files in `Challenges/<Question>/Calibration/`, on which a

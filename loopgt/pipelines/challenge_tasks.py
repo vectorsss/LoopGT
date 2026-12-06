@@ -2,8 +2,7 @@
 
 The question as the agents read it (``describe_question``), the tasks of the
 Modeler, the Prover and the Setup Reviewer, and the objections that go back
-to the Modeler, in both modes of the pipeline: the draft of a challenge, and
-the calibration of a sealed one (``attest``).
+to the Modeler.
 """
 
 import dataclasses
@@ -14,10 +13,13 @@ from loopgt.core import domains
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.core import solutions
-from loopgt.pipelines import attest
 from loopgt.pipelines import pipeline
 from loopgt.records import frontier
 from loopgt.records import questions
+
+# What the Prover writes in its run's directory about the targets it did
+# not prove.
+PROVER_REPORT_NAME = 'calibration_report.md'
 
 
 @dataclasses.dataclass(frozen=True)
@@ -28,25 +30,18 @@ class Subject:
         root: Repository root.
         unit: The challenge.
         question: The question, as the agents read it.
-        attest: Whether the challenge is sealed, and its calibration alone is
-            written.
         assumed: Whether the challenge is the hypothesis of a reduction.
         kind: The kind of a new challenge.
     """
     root: pathlib.Path
     unit: seal.Unit
     question: str
-    attest: bool = False
     assumed: bool = False
     kind: str = challenges.BOUND
 
     @property
     def review_file(self) -> str:
-        """Where the Setup Reviewer writes its review, from the root: the
-        review of the calibration alone for a sealed challenge."""
-        if self.attest:
-            return challenges.calibration_review_file(self.unit.domain,
-                                                      self.unit.question)
+        """Where the Setup Reviewer writes its review, from the root."""
         return seal.review_file(self.unit)
 
 
@@ -119,8 +114,7 @@ def describe_question(root: pathlib.Path, domain: str, question: str) -> str:
         ([part] if part else []))
 
 
-def _drafter_parts(subject: Subject,
-                   registration: attest.Registration | None) -> list[str]:
+def _drafter_parts(subject: Subject) -> list[str]:
     """What the Modeler is asked to write, before the misreadings."""
     unit = subject.unit
     domain = domains.load(subject.root, unit.domain)
@@ -129,27 +123,6 @@ def _drafter_parts(subject: Subject,
     calibration = challenges.calibration_file(domain, unit.question)
     targets = challenges.calibration_json(unit.domain, unit.question)
     head = [f'Challenge: {unit.name}', subject.question]
-    if subject.attest:
-        parts = head + [
-            'Give this sealed challenge its calibration, as '
-            '`docs/domain_packs.md`, "Calibration of a challenge", and '
-            '`agents/roles/modeler.md`, "Challenges", describe: the targets '
-            f'in {targets} and their statements in {calibration}. The '
-            'challenge is sealed, and other units rest on it: change nothing '
-            f'else, not {json_file} and not {lean_file}.'
-        ]
-        if registration is not None:
-            listed = ', '.join(
-                f'`{name}`' +
-                (' (replaced once)' if name in registration.replaced else '')
-                for name in sorted(registration.targets))
-            parts.append(
-                f'These targets are registered: {listed}. Keep each one, with '
-                'its name, kind and side. A target that a Prover reported '
-                'open may be replaced once, by one of the same name and kind '
-                'on a smaller instance. A target that is dropped, renamed or '
-                'replaced a second time stops the calibration for a person.')
-        return parts
     if subject.assumed:
         return head + [
             'Give this hypothesis its calibration, as `docs/domain_packs.md`, '
@@ -174,34 +147,20 @@ def _drafter_parts(subject: Subject,
     ]
 
 
-def drafter(subject: Subject, misreadings: str,
-            registration: attest.Registration | None, objection: str) -> str:
+def drafter(subject: Subject, misreadings: str, objection: str) -> str:
     """Returns the Modeler's task.
 
     Args:
         subject: The challenge.
         misreadings: The misreadings of the question, as listed.
-        registration: For a sealed challenge, its registered targets.
         objection: What the Modeler answers, or '' for a first draft.
     """
-    parts = _drafter_parts(subject, registration)
-    if subject.attest:
-        parts.append(
-            'Misreadings of the question, listed by an earlier run that did '
-            'not see the challenge. Give each a "distinguish" target whose '
-            '"note" names it. If the challenge\'s definitions, which are '
-            'sealed, cannot tell one apart from the question, state nothing '
-            'in its place: write the misreading, and why, to '
-            f'{attest.UNDISTINGUISHED_NAME} in your run directory '
-            '(`LOOPGT_RUN_DIR`). The calibration then stops, and a person '
-            'decides whether the challenge says what its question asks:\n\n' +
-            misreadings)
-    else:
-        parts.append(
-            'Misreadings of the question, listed by an earlier run that did '
-            'not see the challenge. Give each a "distinguish" target whose '
-            '"note" names it, or say in your report why it cannot be stated '
-            'from the challenge\'s definitions:\n\n' + misreadings)
+    parts = _drafter_parts(subject)
+    parts.append(
+        'Misreadings of the question, listed by an earlier run that did not '
+        'see the challenge. Give each a "distinguish" target whose "note" '
+        'names it, or say in your report why it cannot be stated from the '
+        'challenge\'s definitions:\n\n' + misreadings)
     parts.append('Write no proof: a Prover proves the calibration after you.')
     if objection:
         parts.append(
@@ -215,11 +174,6 @@ def drafter(subject: Subject, misreadings: str,
 def review_objection(subject: Subject) -> str:
     """Returns what the Modeler answers after a review that did not
     approve."""
-    if subject.attest:
-        return ('The Setup Reviewer did not approve the calibration. Resolve '
-                'every item under "Required changes" in '
-                f'{subject.review_file}, each a change of the calibration '
-                'alone. Items under "Suggestions" are optional.')
     return ('The Setup Reviewer did not approve. Resolve every item under '
             f'"Required changes" in {subject.review_file}. Items under '
             '"Suggestions" are optional.')
@@ -244,25 +198,10 @@ def prover(subject: Subject, open_targets: dict[str, str]) -> str:
                       for name, status in open_targets.items()
                       if name in targets)
     folder = challenges.calibration_proof_dir(domain, unit.question)
-    proof = f'{folder}{challenges.CALIBRATION_PROOF}.lean'
-    if subject.attest:
-        false = (
-            'If a target is false, do not prove anything in its place: prove '
-            f'its negation, the theorem `<theorem>{attest.REFUTED_SUFFIX}` of '
-            f'the statement `<statement>{attest.REFUTED_SUFFIX}`, which '
-            f'{attest.refutations_file(domain, unit.question)} states (the '
-            f'pipeline wrote it; change nothing in it), in {proof}. A target '
-            'counts as refuted only if the audit\'s program proves that '
-            'theorem.')
-    else:
-        false = ('If a target is false, do not prove anything in its place: '
-                 'write why, with the counterexample, to '
-                 f'{attest.PROVER_REPORT_NAME} in your run directory '
-                 '(`LOOPGT_RUN_DIR`).')
     return '\n\n'.join([
         f'Challenge: {unit.name}',
         f'Prove the calibration of the challenge {unit.name}: each theorem '
-        f'below, in {proof}, the module '
+        f'below, in {folder}{challenges.CALIBRATION_PROOF}.lean, the module '
         f'{challenges.calibration_proof_module(domain, unit.question)}, in '
         'the namespace '
         f'{challenges.calibration_namespace(unit.domain, unit.question)}. '
@@ -274,13 +213,11 @@ def prover(subject: Subject, open_targets: dict[str, str]) -> str:
         'you do.',
         f'Targets that are not proved yet:\n{lines}',
         'Use the three standard axioms alone: no `sorry`, no new axiom, no '
-        f'native_decide. Check with `python -m loopgt audit {unit.domain}`.',
-        false,
-        f'End {attest.PROVER_REPORT_NAME} in your run directory '
-        '(`LOOPGT_RUN_DIR`) with one line per target above, `TARGET '
-        '<theorem>: proved`, `TARGET <theorem>: refuted` or `TARGET '
-        '<theorem>: open`, and write there what you tried on a target you '
-        'could not prove.',
+        f'native_decide. Check with `python -m loopgt audit {unit.domain}`. '
+        'If a target is false, do not prove anything in its place: write why, '
+        f'with the counterexample, to {PROVER_REPORT_NAME} in your run '
+        'directory (`LOOPGT_RUN_DIR`), and write there too what you tried on '
+        'a target you could not prove.',
         f'Do not commit. {pipeline.UNATTENDED}',
     ])
 
@@ -296,39 +233,23 @@ def audit_table(audit: dict[str, list[str]] | None) -> str:
 
 
 def reviewer(subject: Subject, misreadings: str,
-             audit: dict[str, list[str]] | None,
-             registration: attest.Registration | None) -> str:
+             audit: dict[str, list[str]] | None) -> str:
     """Returns the Setup Reviewer's task.
 
     Args:
         subject: The challenge.
         misreadings: The misreadings of the question, as listed.
         audit: The targets that the audit proves, with their axioms.
-        registration: For a sealed challenge, its registered targets, which
-            show those replaced since.
     """
-    unit = subject.unit
-    if subject.attest:
-        what = (
-            f'Review the calibration of the sealed challenge {unit.name} '
-            '(agents/roles/setup_reviewer.md, "The calibration of a sealed '
-            'challenge"): its statement is sealed and fixed, so judge whether '
-            'the calibration tests it against the question and rules out the '
-            'misreadings below. Write the review to '
-            f'{subject.review_file}.')
-    else:
-        what = (f'Review the challenge {unit.name} of this question: its '
-                'statement against the question, each baseline against the '
-                'source it cites, and its calibration against the '
-                'misreadings below (agents/roles/setup_reviewer.md, '
-                '"Challenges").')
-    parts = [
-        subject.question, what,
+    return '\n\n'.join([
+        subject.question,
+        f'Review the challenge {subject.unit.name} of this question: its '
+        'statement against the question, each baseline against the source it '
+        'cites, and its calibration against the misreadings below '
+        '(agents/roles/setup_reviewer.md, "Challenges").',
         'Misreadings of the question, listed by an earlier run that did not '
         'see the challenge:\n\n' + misreadings,
         'The audit of the calibration, in the work tree you review:\n\n' +
         audit_table(audit),
-        attest.replacements(registration) if subject.attest else '',
-        pipeline.UNATTENDED
-    ]
-    return '\n\n'.join(part for part in parts if part)
+        pipeline.UNATTENDED,
+    ])

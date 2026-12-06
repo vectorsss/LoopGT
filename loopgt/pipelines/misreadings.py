@@ -1,19 +1,17 @@
 """The misreadings of a question, listed before its challenge is written.
 
-Before the Modeler's first draft of a challenge, or of its calibration, and
-before the first review if the challenge exists already, ``auto-challenge``
-(``challenge``) starts a Setup Reviewer run that lists the likely
-misreadings of the question (``agents/prompts/misreadings.md``), from the
-question and its sources alone.
+Before the Modeler's first draft of a challenge, and before the first
+review if the challenge exists already, ``auto-challenge`` (``challenge``)
+starts a Setup Reviewer run that lists the likely misreadings of the
+question (``agents/prompts/misreadings.md``), from the question and its
+sources alone.
 
 If the challenge has files, the run works in a fresh work tree of HEAD
 without them (``seal_solutions.fresh_tree``): without its JSON and Lean
 files, its calibration, the folder ``<question>/``, the calibration's
 proofs and the review of its content (``hidden``). The Lean file of the
-hypothesis of a reduction stays, since its statement is the question. A
-sealed challenge's seal and its records are dropped from that tree's
-``sealed.lock`` (``pipeline.drop_seal``), so that the runner finds the
-protected files as they are there; the tree goes when the run ends.
+hypothesis of a reduction stays, since its statement is the question. The
+tree goes when the run ends.
 
 The list is kept in the run's directory, ``misreadings.json``, with the
 unit, and goes word for word to the Modeler and to every review. The latest
@@ -98,28 +96,20 @@ def hidden(tree: pathlib.Path, unit: seal.Unit,
         {path.relative_to(tree).as_posix() for path in files if path.is_file()})
 
 
-def found(root: pathlib.Path, unit: seal.Unit) -> tuple[str, str] | None:
+def last(root: pathlib.Path, unit: seal.Unit) -> str | None:
     """Returns the latest list of a challenge's misreadings that ``runs/``
-    holds: the name of the directory that keeps it, and the list; None if
-    there is none."""
+    holds, or None."""
     latest = None
     for path in sorted((root / paths.RUNS_DIR).glob(f'*/{RECORD}')):
         record = pipeline.read_json(path)
         if record.get('unit') == unit.name and isinstance(
                 record.get('misreadings'), str):
-            latest = (path.parent.name, record['misreadings'])
+            latest = record['misreadings']
     return latest
 
 
-def last(root: pathlib.Path, unit: seal.Unit) -> str | None:
-    """Returns the latest list of a challenge's misreadings that ``runs/``
-    holds, or None."""
-    latest = found(root, unit)
-    return latest[1] if latest else None
-
-
 def make(context: pipeline.Context, unit: seal.Unit, question: str,
-         assumed: bool, git_runner: delivery.Runner) -> tuple[str, str]:
+         assumed: bool, git_runner: delivery.Runner) -> str:
     """Runs the misreading pass (module docstring) and keeps its list.
 
     Args:
@@ -130,7 +120,7 @@ def make(context: pipeline.Context, unit: seal.Unit, question: str,
         git_runner: Runs git, for the fresh work tree.
 
     Returns:
-        The run, and the list.
+        The list.
 
     Raises:
         PipelineError: If the run failed or was voided.
@@ -146,7 +136,6 @@ def make(context: pipeline.Context, unit: seal.Unit, question: str,
         with seal_solutions.fresh_tree(root, repository) as tree:
             for name in hidden(tree, unit, assumed):
                 (tree / name).unlink()
-            pipeline.drop_seal(tree, unit.name)
             record = pipeline.run_role(dataclasses.replace(context, root=tree),
                                        seal.SETUP_REVIEWER_ROLE, text)
             pipeline.keep_run(tree, root, record.run_id)
@@ -164,4 +153,4 @@ def make(context: pipeline.Context, unit: seal.Unit, question: str,
             'misreadings': listed
         }, indent=2) + '\n',
         encoding='utf-8')
-    return record.run_id, listed
+    return listed

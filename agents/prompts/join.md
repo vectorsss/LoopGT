@@ -119,9 +119,8 @@ bound, or settle its conjecture, and machines check it. A challenge is
 calibrated when it is sealed or frozen, not stale, and exactly one record
 in `sealed.lock` that is in force records its calibration and passes its
 checks, with its review run published (`docs/domain_packs.md`,
-"Calibration of a challenge"); the owner's pipeline adds one to a sealed
-challenge that has none, and no solution of a challenge without one is
-sealed.
+"Calibration of a challenge"); the owner adds one to a sealed challenge
+that has none, and no solution of a challenge without one is sealed.
 
 1.  Read `agents/roles/solver.md`. You play the Solver.
 2.  Choose a value that beats every solution in the challenge's `history`,

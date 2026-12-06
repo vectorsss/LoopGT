@@ -140,14 +140,12 @@ sealed or frozen; do not review it again. Instead:
 The calibration of a sealed challenge. If your task asks you to review the
 calibration of a challenge that is sealed already, the review is of the kind
 `calibration`: its statement is fixed, other units rest on it, and you do not
-review it again. Your task quotes the question, the misreadings, the audit,
-and each target that was replaced since it was registered, beside its
-registered version. Read the question, the challenge's two files and the
-sources of the calibration, then do step 3 for the calibration alone: that
-each target says what its kind requires about the challenge's own
+review it again. Your task quotes the question, and may quote the
+misreadings and the audit. Read the question, the challenge's two files and
+the sources of the calibration, then do step 3 for the calibration alone:
+that each target says what its kind requires about the challenge's own
 definitions, and that each misreading is ruled out by a `distinguish` target
-or cannot be stated from them. A replaced target is a smaller instance of
-the same kind, not a weaker statement. Write the review to
+or cannot be stated from them. Write the review to
 `domains/<domain>/challenges/<question>/calibration_review_agent.md`, in the
 form of step 7 above, with a table of the targets (the target, its kind,
 what it tests, the verdict) in place of the tables of degenerate instances,
@@ -162,8 +160,8 @@ unsealing the challenge. End with one of three verdicts:
 *   `VERDICT: REJECT` if the calibration shows that the statement misreads
     the question: a misreading that its definitions cannot tell apart, a
     target that holds only for the misreading, a known value that the
-    definitions miss. Say what you found. The pipeline then stops, and a
-    person decides whether the challenge is unsealed and stated again.
+    definitions miss. Say what you found. A person then decides whether the
+    challenge is unsealed and stated again.
 
 The hypothesis of a reduction (`docs/domain_packs.md`, "Reductions") is a
 conjecture challenge whose question no register has yet: your task names
@@ -196,8 +194,7 @@ Required changes:
     proof the Setup broke) and `calibration` (a challenge's
     `calibration.json` or `Calibration.lean`). Pipelines tabulate the
     required changes of every round by kind when a unit does not get
-    sealed, and the calibration of a sealed challenge sends back only
-    `calibration` changes, so use exactly these words.
+    sealed, so use exactly these words.
 
 Classifying a finding, so that two reviews of the same files agree:
 
