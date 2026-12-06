@@ -5,8 +5,10 @@ Eight stations stand on a track, from the paper to the seal. Dots, each a
 statement or a claim, ride the track and wait at each station; one goes
 back from the review to the proof once. The agents' loop circles the proof
 and the review; the survey's questions are reviewed and ranked by an agent
-too. The people's loop goes from the seal back to the model, and below the
-track the next survey starts from what is sealed. Green badges mark what a
+too. Below the track a solution goes from the proof to the seal past the
+review, since the audit alone checks it. The people's loop goes from the
+seal back to the model, and lower down the next survey starts from what is
+sealed. Green badges mark what a
 machine checks. The numbers of the records stand
 in a line below the picture, which the page writes (``picture``).
 
@@ -22,7 +24,7 @@ from loopgt.website.markup import el
 from loopgt.website import sketch
 from loopgt.website import wording
 
-_WIDTH, _HEIGHT = 1000, 362
+_WIDTH, _HEIGHT = 1000, 422
 _TOP = 44  # The top of the picture: the people's loop is above it.
 _TRACK = 178
 _FIRST, _STEP = 62, 125  # Where the first station is, and the next ones.
@@ -100,7 +102,7 @@ def _loops(pen: sketch.Pen) -> list[markup.Html]:
         _text(_x(_SURVEY), _TRACK - _RADIUS - 22, wording.LOOP_SURVEY,
               'label label-agent'),
     ]
-    found += _next_survey(pen)
+    found += _solutions(pen) + _next_survey(pen)
     top = 48
     start, end = _x(_SEALED), _x(_MODEL)
     arc = []
@@ -149,11 +151,10 @@ def _mark(pen: sketch.Pen, x: float, sealed: bool) -> list[markup.Html]:
     ]
 
 
-def _next_survey(pen: sketch.Pen) -> list[markup.Html]:
-    """Returns the way back from the seal to the survey, below the words of
-    the stations: the next survey starts from what is sealed."""
-    start, end = _x(_SEALED), _x(_SURVEY)
-    high, low = _TRACK + 122, _TRACK + 150
+def _below(start: float, end: float, high: float,
+           low: float) -> list[tuple[float, float]]:
+    """Returns the points of a bend below the words of the stations, from
+    start to end, at the height high at its ends and low between."""
     arc = []
     for i in range(13):
         t = i / 12
@@ -161,6 +162,29 @@ def _next_survey(pen: sketch.Pen) -> list[markup.Html]:
         arc.append((u**3 * start + 3 * u * u * t * start + 3 * u * t * t * end +
                     t**3 * end, u**3 * high + 3 * u * u * t * low +
                     3 * u * t * t * low + t**3 * high))
+    return arc
+
+
+def _solutions(pen: sketch.Pen) -> list[markup.Html]:
+    """Returns the way of a solution from the proof to the seal, past the
+    review: the audit alone checks it."""
+    start, end = _x(_PROVE), _x(_SEALED)
+    high, low = _TRACK + 122, _TRACK + 146
+    return [
+        _path(pen.through(_below(start, end, high, low), jitter=1, step=40),
+              'loop loop-agent'),
+        _path(pen.head((end, high), (0, -1)), 'head-agent'),
+        _text((start + end) / 2, low + 20, wording.LOOP_SOLUTIONS,
+              'label label-agent'),
+    ]
+
+
+def _next_survey(pen: sketch.Pen) -> list[markup.Html]:
+    """Returns the way back from the seal to the survey, below the way of
+    the solutions: the next survey starts from what is sealed."""
+    start, end = _x(_SEALED), _x(_SURVEY)
+    high, low = _TRACK + 182, _TRACK + 210
+    arc = _below(start, end, high, low)
     return [
         _path(pen.through(arc, jitter=1, step=40), 'loop loop-agent'),
         _path(pen.head((end, high), (0, -1)), 'head-agent'),

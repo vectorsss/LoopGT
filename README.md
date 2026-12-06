@@ -17,7 +17,7 @@ LoopGT is the domain-independent core. Each class of games plugs in as a
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/loop-dark.svg">
-  <img alt="The loop: a paper becomes a model in Lean, its theorems are reproduced, open questions are stated in Lean and calibrated, agents prove and review claims and solutions, and what passes is sealed; people check the model, judge what matters and fetch the papers that agents could not read." src="docs/images/loop-light.svg">
+  <img alt="The loop: a paper becomes a model in Lean, its theorems are reproduced, open questions are stated in Lean and calibrated, Solvers work on each challenge and Lean alone checks their solutions, agents prove and review claims, and what passes is sealed; people check the model, judge what matters and fetch the papers that agents could not read." src="docs/images/loop-light.svg">
 </picture>
 
 Agents propose, machines verify, people judge. Each stage of a paper, and
