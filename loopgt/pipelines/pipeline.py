@@ -98,9 +98,11 @@ class Session:
     docstring, "Sessions").
 
     Attributes:
-        records: The record of each agent run that a pipeline of the command
-            started itself (``run_role``), by its id, in the order they
-            started, as the record was when the run ended.
+        records: The record of each agent run that a pipeline that runs in
+            the session started itself (``run_role``), by its id, in the
+            order they started, as the record was when the run ended. Of
+            the pipelines of ``auto-paper``, ``auto-setup`` and
+            ``auto-challenge`` run in its session.
         moved: Why the command stopped for good, because an agent run moved
             HEAD or the branch (``run_in_place``); '' while none did.
     """
