@@ -1,7 +1,8 @@
 """The unattended commands: ``auto-paper``, ``auto-setup``,
-``auto-challenge``, ``auto-research``, ``blind-review``, ``calibrate``,
-``seal-claim``, ``seal-solutions``, ``redeliver`` and ``record-runs``. The
-operator runs them, never an agent from inside its run (``docs/agents.md``).
+``auto-challenge``, ``auto-research``, ``blind-review``, ``scout``,
+``calibrate``, ``seal-claim``, ``seal-solutions``, ``redeliver`` and
+``record-runs``. The operator runs them, never an agent from inside its run
+(``docs/agents.md``).
 """
 
 import argparse
@@ -25,6 +26,7 @@ from loopgt.pipelines import redelivery
 from loopgt.pipelines import research
 from loopgt.pipelines import research_outcome
 from loopgt.pipelines import revision
+from loopgt.pipelines import scout
 from loopgt.pipelines import seal_claim
 from loopgt.pipelines import seal_solutions
 from loopgt.pipelines import setup
@@ -128,6 +130,7 @@ def _cmd_auto_paper(args: argparse.Namespace, root: pathlib.Path,
                            checkers=args.checkers,
                            max_rounds=args.max_rounds,
                            survey=args.survey,
+                           questions=args.questions,
                            auto_solve=args.auto_solve,
                            solvers=args.solvers,
                            solve_rounds=args.solve_rounds,
@@ -214,6 +217,11 @@ def _add_paper_command(commands) -> None:
         help='survey the open questions again, although the domain has them, '
         'unless this paper merged a survey after its last research or solve '
         'stage (default: only a domain without frontier.md is surveyed)')
+    paper_parser.add_argument(
+        '--questions',
+        help='a short Markdown file of open questions, in the repository, '
+        'that every survey of the paper considers besides the literature; '
+        'scout prints the command with it')
     paper_parser.add_argument(
         '--auto-solve',
         action='store_true',
@@ -348,6 +356,28 @@ def _cmd_blind_review(args: argparse.Namespace, root: pathlib.Path) -> int:
                                         bot=args.bot))
     print(json.dumps(dataclasses.asdict(outcome), indent=2))
     return 0
+
+
+def _cmd_scout(args: argparse.Namespace, root: pathlib.Path) -> int:
+    outcome = scout.scout(
+        root, args.domain, args.questions,
+        scout.ScoutOptions(permission=common.permission_flag(args),
+                           allow_unlocked=args.allow_unlocked,
+                           bot=args.bot))
+    print(json.dumps(dataclasses.asdict(outcome), indent=2))
+    for problem in outcome.problems:
+        print(f'NOT READY: {problem}', file=sys.stderr)
+    if outcome.command:
+        seed = '' if outcome.seed_found else (
+            f', the seed paper first ({outcome.seed}, not there yet)')
+        print(
+            f'Read {outcome.report}, and fetch the texts that it lists under '
+            f'"To fetch by hand"{seed}. Then start the paper:\n'
+            f'  {outcome.command}',
+            file=sys.stderr)
+    if outcome.voided:
+        return common.EXIT_FROZEN_VIOLATION
+    return 1 if outcome.problems else 0
 
 
 def _cmd_calibrate(args: argparse.Namespace, root: pathlib.Path,
@@ -485,6 +515,24 @@ def _add_blind_review_command(commands) -> None:
     blind_parser.set_defaults(run=_cmd_blind_review)
 
 
+def _add_scout_command(commands) -> None:
+    """Adds ``scout``, which prepares the sources of a new paper."""
+    scout_parser = commands.add_parser(
+        'scout',
+        help='have a Reviewer find the papers on a list of open questions, '
+        'choose the seed paper of a new domain and fetch the open texts into '
+        'notes/sources/<domain>/; commits nothing')
+    scout_parser.add_argument('domain', help='the name of the domain to come')
+    scout_parser.add_argument(
+        '--questions',
+        required=True,
+        help='a short Markdown file of open questions, in the repository, '
+        'for example in notes/')
+    common.add_start_flags(scout_parser, 'the Reviewer',
+                           'the Reviewer acts on GitHub as the bot')
+    scout_parser.set_defaults(run=_cmd_scout)
+
+
 def _add_redeliver_command(commands) -> None:
     """Adds ``redeliver``, which rebases and force-pushes an agent branch."""
     redeliver_parser = commands.add_parser(
@@ -555,6 +603,7 @@ def add_commands(commands) -> None:
     _add_challenge_command(commands)
     _add_research_command(commands)
     _add_blind_review_command(commands)
+    _add_scout_command(commands)
 
     calibrate_parser = commands.add_parser(
         'calibrate', help='prove the open calibration targets unattended')

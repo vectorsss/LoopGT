@@ -777,8 +777,9 @@ headless runs of `agy` 1.5.18:
 
 Four commands chain runs without a human, two more finish what one of
 them or a merged pull request started, `auto-paper` runs them all in order
-for one paper (below, "A whole paper"), and `blind-review` starts a single
-run for a second opinion.
+for one paper (below, "A whole paper"), `blind-review` starts a single
+run for a second opinion, and `scout` one that prepares the sources of a
+paper.
 Every agent in them runs headless at `auto` unless `--permission` or
 `LOOPGT_PERMISSION` says otherwise. Each prints progress lines on standard error
 and a JSON outcome on standard output; for `auto-research` it is a list, one
@@ -791,6 +792,7 @@ entry per candidate, and with `--survey` one object.
 | `auto-challenge <d> <question>` | lists the misreadings of an open question, then drafts, calibrates, reviews and seals its challenge, on a sealed or frozen Setup; continues an existing draft from its calibration (`docs/review_modes.md`, "Challenge"). The new hypothesis of a merged reduction it reviews as submitted, giving it only a calibration, and registers its question once it seals it (`docs/review_modes.md`, "Solutions"). It refuses a sealed challenge: one without a calibration in force the owner calibrates with `attest` (`docs/review_modes.md`, "What `attest` requires") | itself, with `--deliver commit` or more: the draft, with the domain's record of runs, then the seal (with `results/README.md` if the seal changes a row, and `frontier.md` and `questions.json` if it registered the question), on a `seal/` branch |
 | `auto-research <d>` | one round of `agents/prompts/research_loop.md`: a Researcher, then a refuter and a Reviewer on its claim (below). `--candidates <n>`: after a final outcome below `SUBSTANTIVE`, a new candidate on a new branch, up to `n` (default 1). `--re-review <claim>`: first a new review of a claim judged under an earlier rubric (`docs/review_modes.md`). `--revise <claim> <review>`: first a revision of an unsealed claim by the required changes in a review file, whatever its last review says (`docs/review_modes.md`). `--survey`: no claim and no review, but a survey of the open questions (below) | on an `agent/` branch per candidate: the Researcher the research, then `auto-research` itself the review, with the record of runs; with `--survey`, the Researcher `frontier.md`, then `auto-research` the record of runs |
 | `blind-review <claim>` | one Reviewer on a claim, at one commit and without its earlier reviews (below) | nothing |
+| `scout <d> --questions <file>` | one Reviewer that searches the literature on your open questions, chooses the seed paper of a new domain, fetches the texts that are open to read into `notes/sources/<d>/` and writes a report there, which ends with the `auto-paper` command to run next (below, "Sources for a paper") | nothing |
 | `calibrate [<d>...]` | one Prover per domain on the open `nonempty` and `calibration` targets, then a report in `runs/calibration_report.md` built from the audit and the run records | the Prover, on an `agent/` branch: one commit per proved target; then `calibrate` the record of runs |
 | `seal-solutions` | after solutions are merged: seals each that is still a draft without a review, after an audit in a fresh work tree of HEAD with no credentials, sets it `verified` and regenerates `results/README.md`; a reduction waits until its hypothesis is sealed; starts no agent (`docs/review_modes.md`, "Solutions") | itself, with `--deliver commit` or more: one commit on a `seal/` branch |
 | `seal-claim <id>` | after an approved claim is merged: seals it from the review run named in `result.json`, audits it and, if it holds, sets `approved` for the grade `SUBSTANTIVE` and `verified` otherwise, and regenerates `results/README.md` (`docs/review_modes.md`) | itself, with `--deliver commit` or more: one commit on a `seal/` branch |
@@ -902,6 +904,54 @@ branch, `main` or the branch of a paper, and takes none of `--candidates`,
     survey's branch.
 *   A run that made no commit is an error, never an interrupted round.
 
+### Sources for a paper
+
+Before a paper there may be nothing but questions. `scout` prepares the
+sources of a paper from a short Markdown file of open questions that you
+write, in the repository, for example in `notes/`:
+
+```bash
+python -m loopgt scout <d> --questions notes/questions_<d>.md
+```
+
+It starts one Reviewer, with the settings of its role, whose task holds the
+questions and the name of the domain to come, and nothing else
+(`agents/prompts/scout.md`, `loopgt/pipelines/scout.py`). The Reviewer's
+role is the independent literature search, and it reads nothing under
+`notes/` but the domain's sources.
+
+*   For each question it searches the literature, and it chooses one seed
+    paper: the paper whose model the domain will formalise, preferably one
+    that defines the model and states, or leads directly to, several of the
+    questions.
+*   It downloads every text that is open to read, from arXiv, the authors'
+    pages or the publishers' open copies, into `notes/sources/<d>/`. A text
+    behind a paywall does not stop it.
+*   It writes a report, `notes/sources/<d>/scout.md`: the seed paper and
+    why; for each question, its papers, and which were fetched under which
+    file name; every text to fetch by hand, with its DOI and where to get
+    it; and the command to run next, with the seed paper as the source:
+
+    ```bash
+    python -m loopgt auto-paper <d> --source notes/sources/<d>/<file> --questions notes/questions_<d>.md
+    ```
+
+*   Nothing is committed or recorded in the repository: `notes/` is not
+    committed, and no PDF enters it. The run stays in `runs/<run id>/` with
+    a copy of the report, as a blind review's does. The command prints the
+    files it fetched, the seed paper's file and whether it is there, and
+    the command to run next.
+*   The command prints `NOT READY:` with each problem and exits with code
+    1, or 3 if the run was voided, when the run fails, is voided, commits,
+    switches branches or changes a file that git sees, or when it wrote no
+    report, or one that lacks one of its four sections or ends with another
+    command. What the Reviewer wrote stays.
+*   A domain whose Setup is sealed or frozen is refused: its paper needs no
+    source.
+
+Fetch the texts that the report lists under "To fetch by hand" into
+`notes/sources/<d>/`, the seed paper first, then run the command.
+
 ### A whole paper
 
 ```bash
@@ -989,6 +1039,15 @@ challenges of the questions it adds follow. Run it once the research of a
 paper is merged: a paper that merged a survey after its last `research` or
 `solve` stage does not survey again, and no survey starts while another
 stage is in progress.
+
+`--questions <file>` hands the survey a short Markdown file of open
+questions, such as the one that `scout` started from. The Researcher of
+every survey of the paper considers them besides the literature, as leads,
+and lists one only if it is open and precise. They end its task, so the
+published `prompt.md` of its run holds them. The review of the survey does
+not see them and ranks the questions as blindly as before. The file lies in
+the repository, and the paper keeps its path, as it keeps `--source`, so a
+later run needs no `--questions`.
 
 `--until <stage>` stops after a stage. What is not merged stays on its
 branch, and the report says why: a challenge not sealed in its rounds, a

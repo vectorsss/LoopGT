@@ -13,10 +13,12 @@ from loopgt.pipelines import blind_review
 from loopgt.pipelines import challenge
 from loopgt.pipelines import interruption
 from loopgt.pipelines import limit_wait
+from loopgt.pipelines import paper
 from loopgt.pipelines import research
 from loopgt.pipelines import research_outcome
 from loopgt.pipelines import seal_solutions
 from loopgt.pipelines import revision
+from loopgt.pipelines import scout
 from loopgt.pipelines import survey
 from tests import fake_repo
 
@@ -432,6 +434,97 @@ class SurveyTest(fake_repo.TestCase):
         with self.assertRaises(SystemExit):
             self._main('--re-review', 'better_bound')
         self.survey.assert_not_called()
+
+
+class ScoutTest(fake_repo.TestCase):
+    """``scout`` prints its outcome and the command to run next."""
+
+    _COMMAND = ('python -m loopgt auto-paper toy --source '
+                'notes/sources/toy/a.pdf --questions notes/q.md')
+
+    def _main(self, *flags: str, **fields) -> tuple[int, str, str, mock.Mock]:
+        values = {
+            'run_id': 'r1',
+            'domain': 'toy',
+            'questions': 'notes/q.md',
+            'report': 'notes/sources/toy/scout.md',
+            'kept': 'runs/r1/scout.md',
+            'fetched': ('notes/sources/toy/a.pdf',),
+            'seed': 'notes/sources/toy/a.pdf',
+            'seed_found': True,
+            'command': self._COMMAND,
+            'problems': (),
+            'voided': False,
+        }
+        outcome = scout.Scout(**{**values, **fields})
+        output, errors = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, {'LOOPGT_ROOT': str(self.root)}), \
+                mock.patch.object(scout, 'scout',
+                                  return_value=outcome) as started, \
+                contextlib.redirect_stdout(output), \
+                contextlib.redirect_stderr(errors):
+            code = cli.main(['scout', 'toy', *flags])
+        return code, output.getvalue(), errors.getvalue(), started
+
+    def test_it_prints_the_outcome_and_the_command_to_run_next(self):
+        code, output, errors, started = self._main('--questions', 'notes/q.md')
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            json.loads(output)['fetched'], ['notes/sources/toy/a.pdf'])
+        self.assertIn(
+            'fetch the texts that it lists under "To fetch by hand". Then '
+            f'start the paper:\n  {self._COMMAND}', errors)
+        started.assert_called_once_with(self.root.resolve(), 'toy',
+                                        'notes/q.md', scout.ScoutOptions())
+
+    def test_it_passes_its_options_on(self):
+        _, _, _, started = self._main('--questions', 'notes/q.md',
+                                      '--unrestricted', '--bot',
+                                      '--allow-unlocked')
+        started.assert_called_once_with(
+            self.root.resolve(), 'toy', 'notes/q.md',
+            scout.ScoutOptions(permission='unrestricted',
+                               allow_unlocked=True,
+                               bot=True))
+
+    def test_a_seed_to_fetch_problems_and_a_voided_run(self):
+        code, _, errors, _ = self._main('--questions', 'q.md', seed_found=False)
+        self.assertEqual(code, 0)
+        self.assertIn('first (notes/sources/toy/a.pdf, not there yet)', errors)
+        code, _, errors, _ = self._main('--questions',
+                                        'q.md',
+                                        problems=('no report',),
+                                        command='')
+        self.assertEqual(code, 1)
+        self.assertEqual(errors, 'NOT READY: no report\n')
+        code, _, _, _ = self._main('--questions',
+                                   'q.md',
+                                   problems=('voided',),
+                                   voided=True)
+        self.assertEqual(code, 3)
+
+    def test_it_needs_its_questions(self):
+        with self.assertRaises(SystemExit):
+            self._main()
+
+
+class AutoPaperQuestionsTest(fake_repo.TestCase):
+    """``auto-paper --questions`` hands the file to the paper."""
+
+    def test_the_file_is_passed_on(self):
+        outcome = paper.PaperOutcome(branch='paper/toy-1',
+                                     complete=True,
+                                     stopped='',
+                                     voided=False,
+                                     merged=(),
+                                     report='A report.')
+        with mock.patch.dict(os.environ, {'LOOPGT_ROOT': str(self.root)}), \
+                mock.patch.object(paper, 'auto_paper',
+                                  return_value=outcome) as started, \
+                contextlib.redirect_stdout(io.StringIO()):
+            code = cli.main(['auto-paper', 'toy', '--questions', 'notes/q.md'])
+        self.assertEqual(code, 0)
+        self.assertEqual(started.call_args.args[2].questions, 'notes/q.md')
 
 
 class BotCommandsTest(fake_repo.TestCase):

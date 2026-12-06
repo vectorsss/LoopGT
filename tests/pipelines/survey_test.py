@@ -218,6 +218,8 @@ class SurveyTest(_SurveyTestCase):
             f'Commit {_FILE}, and {_REGISTER} if you retired a question, and '
             'no other file', task)
         self.assertIn('Develop no claim and start no Reviewer', task)
+        # The owner's questions come with auto-paper --questions only.
+        self.assertNotIn('The owner asks you to consider', task)
 
     def test_head_returns_to_main_and_the_branch_stays(self):
         outcome = self._survey(ScriptedSurveyor(), delivery.NONE)

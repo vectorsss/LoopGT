@@ -144,13 +144,14 @@ python -m loopgt auto-challenge <d> <question>             # unattended challeng
 python -m loopgt calibrate [<d>...]                        # unattended calibration
 python -m loopgt auto-research <d>                         # unattended research rounds
 python -m loopgt blind-review <id>                         # second review, not recorded
+python -m loopgt scout <d> --questions <file>              # sources for a paper, not committed
 python -m loopgt seal-claim <id>                           # seal an approved claim after its merge
 python -m loopgt seal-solutions                            # seal merged solutions the audit proves
 python -m loopgt redeliver <branch>                        # rebase onto main, audit, force-push
 python -m loopgt record-runs <unit> <run>...               # record runs made by hand
 ```
 
-The last ten start agents, seal, force-push or record runs, so the
+The last eleven start agents, seal, force-push or record runs, so the
 operator runs them, never an agent from inside its run (`docs/agents.md`).
 The commands that change `sealed.lock` by hand are the owner's alone:
 `seal`, `unseal`, `attest <d>@<q> --review <run>`, which records the
