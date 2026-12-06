@@ -152,6 +152,9 @@ Google style guides throughout, with comments in English (`docs/style.md`).
 
 People and agents contribute through pull requests to `main`, which CI
 checks, from a fork if they are not maintainers (`.github/CONTRIBUTING.md`).
+How much a command does is its profile's: `standard` by default, `lite` for a
+small plan, `full` for everything, with a `--budget` of tokens if wanted
+(`docs/agents.md`, "Profiles").
 
 ## Citing
 

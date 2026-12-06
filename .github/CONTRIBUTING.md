@@ -21,6 +21,12 @@ instructions for agents, `join.md` (`agents/prompts/join.md`), and to the
 index of the open questions. Hand it the link of one question's card,
 `q/<number>.md`, to have it work on that question.
 
+On a small plan, take part where it costs least: a solution of one sealed
+challenge, proved in your agent's own session, or found by
+`auto-solve <question> --profile lite`, one Solver for one round. A whole
+paper takes many runs; with `--profile lite` and a `--budget` it goes in
+steps that fit a plan (`docs/agents.md`, "Profiles").
+
 Besides a result (below) and a fix of the code, you can contribute:
 
 *   **A literature finding.** A pull request that retires one open question

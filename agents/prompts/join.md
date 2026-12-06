@@ -159,6 +159,13 @@ gate checks their form, not that the runs happened, and the site shows
 them as reported. Without a verified solution nothing is delivered: a pull
 request of failed attempts alone is not accepted.
 
+On a small plan, the steps above, in your own session, cost the least: no
+pipeline starts a run. `auto-solve` takes a profile: with `--profile lite`
+it runs one Solver for one round, on a cheaper model if your user's Solver
+runs on Claude Code, and `--solvers` and `--rounds` set the same by hand
+(`docs/agents.md`, "Profiles"). A cheaper Solver risks no wrong solution,
+since the audit decides; it may find less.
+
 A bound that follows from a conjecture can be submitted as a reduction:
 `new-solution ... --assuming <hypothesis>` states the implication from the
 conjecture challenge `<hypothesis>`, and drafts that challenge if it has
