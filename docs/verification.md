@@ -111,7 +111,8 @@ Two choices of `seal` differ from what one might expect, on purpose:
     and what it imports with what the review run saw, and not a
     challenge's material: it records no calibration then, and the
     challenge stays uncalibrated until `attest` records one, after a review
-    of its material.
+    of its material, unless an attested calibration of the same content
+    already counts, which the seal keeps.
 
 What differs from frozen files is not the protection but the *review
 level*: `human` for frozen specifications, `agent` for sealed ones. The
