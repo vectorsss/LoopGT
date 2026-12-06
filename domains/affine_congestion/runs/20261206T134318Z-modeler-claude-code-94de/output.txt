@@ -1,0 +1,35 @@
+I've made both required changes from the Setup Reviewer. The challenge and its calibration build, but the earlier Prover's `Calibration/Proof.lean` no longer builds and has to be redone. Nothing is committed.
+
+**Required change 1: a named class for `lower`.** `MaxCostStrategySize.lean` now defines `SizeClass s N G := StrategySizeAtMost s G ∧ G.numPlayers = N`, with a docstring. `lower` now uses `(SizeClass s N)` where it had the condition written out inline. The new form says exactly the same thing, so what `lower` means is unchanged. Nothing else in the file changed.
+
+**Required change 2: the targets go through `SizeClass`.** In `Calibration.lean`, these targets now refer to `lower`'s class by its name instead of writing the condition out:
+- `playersFixed` (first conjunct);
+- `sizeOfStrategy` (the `gameTwoLinks` part);
+- `affineLatencies`;
+- `asymmetric`;
+- `parameters` (second and fourth conjuncts).
+
+If `SizeClass` lost `G.numPlayers = N`, the first conjunct of `playersFixed` would become false. That is the gap the reviewer pointed out.
+- In `affineLatencies` and `asymmetric` I kept the existing `StrategySizeAtMost 1` conjunct, so `upper`'s class is still tested too.
+- `lowerBaselineHolds` and `knownSqrtInstance` also wrote the condition out, though the review didn't list them, so I changed them the same way.
+- The module docstring now says that a target refers to a side's class by that side's own predicate.
+
+**Suggestions:**
+- **Applied:**
+  - **Suggestion 2:** the `source` of `upperFloor` in `calibration.json` now says that `privateLinks N` is not in [CK05]. Its ratio of 1 follows from how Section 2 defines the optimum.
+  - **Suggestion 4:** a docstring sentence on `Stmt_lowerBaselineHolds` says the target proves exponent 0 from the trivial ratio 1, not from Gairing et al.'s construction.
+- **Not applied:**
+  - **Suggestion 1** (adding `¬ maxExceeds ck05K2 2`): it would give the Prover a check over every profile of that game, and isn't required.
+  - **Suggestions 3 and 5:** both change the challenge's docstrings, and suggestion 3 rests on a source I didn't reopen this run.
+
+**Checks:**
+- Both `lake build` targets (the challenge and its calibration) succeed.
+- The Lean lint finds nothing in either file.
+- The calibration loader reports nothing missing.
+- `selftest affine_congestion`, `status` and `freeze check` all pass.
+
+**What a person or the next run must decide:**
+- **The broken proof:** the restated conjuncts no longer match the old proof, and `SizeClass` is a plain `def` that its anonymous constructors and `unfold` don't see through. Modelers write no proofs, so the next Prover run has to redo it.
+- **The reviewer's open doubt:** at a fixed strategy size `s`, the price of anarchy may only grow as N^{o(1)}. If so, `upper 0` settles the challenge, and the question's growth toward √N happens only when `s` grows with N. The reviewer only sketched this argument and it is unpublished. A second challenge for that regime, say `s ≈ N^β`, may be worth adding.
+
+My decisions are recorded in `notes/max_cost_strategy_size_modeler_revision.md`.

@@ -1,0 +1,26 @@
+I've approved the challenge `affine_congestion@max_cost_strategy_size` with no required changes. The review is in `domains/affine_congestion/challenges/max_cost_strategy_size_review_agent.md`, and its last line is `VERDICT: APPROVE`. I didn't change any of the four files under review: they still match the digests in `run.json`, and the frozen-files check passes.
+
+**The statement.** The question asks for the price of anarchy as a function of two things: N, the number of players, and s, the most facilities any strategy may contain. One number can't answer that, so the challenge asks how fast the price of anarchy grows with N when s is fixed, measured as a power of N:
+- **`lower c`:** for some fixed s, the price of anarchy is at least N^(c − o(1)) at every N, with c > 0.
+- **`upper c`:** for every fixed s, it is at most N^(c + o(1)), with c < 1/2.
+
+I unfolded both definitions by hand. They say this, the two sides can't contradict each other, and neither can be met by a degenerate case.
+
+**The two published bounds are both right.** I read the cited sources before opening the Lean files:
+- **Lower bound, exponent 0:** Gairing, Lücking, Mavronicolas and Monien (2006), Theorem 3.1. It covers strategies of one facility with latency f(k) = k, and gives Ω(log N / log log N). The construction has exactly N = m users.
+- **Upper bound, exponent 1/2:** Christodoulou and Koutsoupias (STOC 2005), Theorem 5 (Theorem 4 in the authors' version), which gives at most 1 + √(5N/2). The domain's own sealed check already proves the O(√N) bound for every valid game with affine latencies, so the conditions match.
+- **Citation details:** Crossref confirms the DOIs, the page numbers and that the 2004 paper is "reference [10]" of the ACM version. The 2003 technical report confirms "Lemma 5.1"; I didn't read the STOC 2004 text itself.
+
+**The calibration.** Each of the eight misreadings is ruled out by its `distinguish` target, and every target's assumptions can hold. The `known` target rightly fixes a misprint in the source: as printed, the Theorem 6 construction is not an equilibrium. I checked the corrected k = 2 instance by hand.
+
+**Builds and checks.** Both `lake build` targets (the challenge and its calibration) succeed. The domain's selftest passes and `python -m loopgt status` reports the ledger OK.
+
+**Doubt for a human.** The source doesn't say which single number should answer its question. If strategies of fixed size can't give polynomial growth (exponent 0), a solution of `upper 0` settles this challenge. How the answer depends on s, for example when s grows like a power of N, would still be open. You may want a second challenge for that case.
+
+The review's four suggestions are all minor: two docstring wording fixes and two optional calibration additions.
+
+Sources:
+- [Christodoulou & Koutsoupias, STOC 2005, authors' version](https://cgi.di.uoa.gr/~gchristo/p67-christodoulou.pdf)
+- [Gairing et al., Parallel Processing Letters 2006, authors' copy](https://www.csc.liv.ac.uk/~gairing/publications/2006-ppl_restricted.pdf)
+- [ALCOM-FT TR-03-159](https://tildeweb.au.dk/au121/alcom-ft/TR/ALCOMFT-TR-03-159.html)
+- [Crossref record, 10.1145/1060590.1060600](https://api.crossref.org/works/10.1145/1060590.1060600)
