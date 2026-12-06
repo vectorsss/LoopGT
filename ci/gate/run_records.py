@@ -49,7 +49,11 @@ Under the strict rules, no agent writes a record:
     pipeline's review commit (``ci/gate/review_gate.py``). A model's record
     and its published files change only in the last commit of the pull
     request, which changes nothing but these: the pipeline's commit after
-    the agents' commits.
+    the agents' commits. The exception is a solution that the pull request
+    adds, which has no review: its record and the published files of its
+    runs are what its contributor reports, ``auto-solve`` writes them with
+    the solution, in any commit, and the solution's rules admit nothing
+    else (``ci/gate/solution_rules.py``).
 10. No record of a paper changes: ``auto-paper`` writes it in a stage that
     gets the owner's rules, ``index`` (``ci/gate/stages.py``).
 
@@ -78,6 +82,7 @@ from loopgt.records import unit_runs
 from ci.gate import lock_rules
 from ci.gate import maintainers
 from ci.gate import review_gate
+from ci.gate import solution_rules
 from ci.gate import source_records
 from ci.gate import stages
 from ci import git
@@ -353,14 +358,33 @@ def _check_named(root: pathlib.Path, head: str, result_id: str,
             'names')
 
 
-def _check_strict(root: pathlib.Path, commits: Sequence[str],
-                  report: Report) -> None:
-    """Applies rule 6: under the strict rules only the pipeline writes."""
+def new_solutions(root: pathlib.Path, base: str, head: str,
+                  result_ids: Sequence[str]) -> set[str]:
+    """Returns the results that are solutions at the head and not at the
+    base: the solutions that a pull request adds."""
+    return {
+        result_id for result_id in result_ids
+        if solution_rules.solution_at(root, head, result_id) is not None and
+        solution_rules.solution_at(root, base, result_id) is None
+    }
+
+
+def _check_strict(root: pathlib.Path, commits: Sequence[str], report: Report,
+                  reported: set[str]) -> None:
+    """Applies rule 9: under the strict rules only the pipeline writes.
+
+    Args:
+        root: Any directory inside the repository.
+        commits: The pull request's commits, oldest first.
+        report: Where the problems go.
+        reported: The solutions that the pull request adds, whose records
+            are what their contributor reports (module docstring).
+    """
     for index, commit in enumerate(commits):
         changed = git.changed_in_commit(root, commit)
         for path in changed:
             unit = unit_of(path) or published_unit(path)
-            if unit is None:
+            if unit is None or (unit.is_result and unit.name in reported):
                 continue
             if unit.is_result:
                 review = f'{unit.directory}/{review_gate.REVIEW_FILE}'
@@ -415,7 +439,8 @@ def check(root: pathlib.Path,
     for result_id in touched:
         _check_named(root, head, result_id, report)
     if strict:
-        _check_strict(root, git.commits(root, base, head), report)
+        _check_strict(root, git.commits(root, base, head), report,
+                      new_solutions(root, base, head, touched))
     if not report.problems and not report.notes:
         report.notes.append('Every changed record of runs is complete.' if (
             records or published or papers

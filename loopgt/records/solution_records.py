@@ -14,8 +14,11 @@ that the gate can compare each one with what ``files`` writes:
     declared;
 *   ``results/<claim>/claim.md`` and ``summary.md``.
 
-A solution has no review, no ``sources.json`` (its challenge cites the
-baseline) and no record of runs. Its evidence is its own: the proof in
+A solution has no review and no ``sources.json`` (its challenge cites the
+baseline). It may carry what its contributor reports of how it was made,
+which ``auto-solve`` writes and nothing checks: the record of its runs and
+what they searched without success (``loopgt.records.searched``). Its
+evidence is its own: the proof in
 ``Claims/<Claim>/``, or the certificate in ``results/<claim>/``, of which
 ``certificate_text`` writes a first version. ``seal-solutions`` seals it
 after its merge and sets it ``verified``.

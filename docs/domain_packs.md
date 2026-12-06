@@ -377,8 +377,11 @@ results/<claim>/summary.md
     gate compares each file with what it writes (`docs/ci.md`,
     "Solutions"). `declared` in `result.json` names the agent and the
     model; nothing checks them, and the site shows them as declared.
-*   A solution has no review, no `sources.json`, since its challenge cites
-    the baseline, and no record of runs.
+*   A solution has no review and no `sources.json`, since its challenge
+    cites the baseline. It may carry the record of the runs that made it
+    and what they searched without success, as `auto-solve` writes them
+    (`docs/agents.md`, "Solving one challenge"): its contributor's report,
+    which nothing checks.
 *   On a side that takes a certificate, `new-solution ... --certificate`
     writes `results/<claim>/certificate.json` in place of `Proof.lean`: the
     side's certificate type with the value as `data.value`, to which the

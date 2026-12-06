@@ -6,14 +6,24 @@ audit checks (``ci/lean/audit_gate.py``). A pull request that touches
 solutions and no other result follows these rules in place of the review
 rules of ``review_gate``, whoever its author is:
 
-1.  It adds one solution, new at the base: its claim unit, its records and
-    its evidence, and nothing else: no review, no source records, no record
-    of runs. The evidence is the files of its proof's folder, which holds
-    ``Proof.lean``, or for a solution at trust level L4 its certificate,
-    ``results/<claim>/certificate.json``, which names the side's type and
-    the solution's value (``solutions.certificate_problems``); CI runs its
-    checker with the base branch's tools, as for every certificate of a
-    result (``docs/ci.md``). None of the files is a symbolic link or a
+1.  It adds one solution, new at the base with every file of its result:
+    its claim unit, its records and its evidence, and nothing else: no
+    review, no source records. The evidence is the files of its proof's
+    folder, which holds ``Proof.lean``, or for a solution at trust level L4
+    its certificate, ``results/<claim>/certificate.json``, which names the
+    side's type and the solution's value
+    (``solutions.certificate_problems``); CI runs its checker with the base
+    branch's tools, as for every certificate of a result (``docs/ci.md``).
+    It may also carry what its contributor reports of how it was made, as
+    ``auto-solve`` writes it: the record of its runs, ``runs.json``, the
+    published files of those runs, ``runs/<run id>/``, whose form
+    ``run_records`` checks, and what its Solvers searched without success,
+    ``searched.json`` (``loopgt.records.searched``), which has its form, is
+    about its challenge and names only directions of it and runs of its
+    record. Nothing checks that the runs happened or what they say: the
+    site shows them as reported. A record of what was searched comes with
+    nothing else: a pull request of failed attempts alone is not accepted
+    (``searched_problems``). None of the files is a symbolic link or a
     submodule.
 2.  Its claim unit and its records are what ``new-solution`` writes for it:
     the claim unit and the Markdown files byte for byte, and ``result.json``
@@ -64,7 +74,10 @@ from loopgt.core import seal
 from loopgt.core import solutions
 from loopgt.records import ledger
 from loopgt.records import questions
+from loopgt.records import run_files
+from loopgt.records import searched
 from loopgt.records import solution_records
+from loopgt.records import unit_runs
 from ci import git
 
 _LINK = '120000'
@@ -255,6 +268,16 @@ def _load_new(
     return solution, challenge, expected
 
 
+def is_reported(result_id: str, path: str) -> bool:
+    """Whether a path is one of what a solution's contributor reports
+    (rule 1 of the module docstring): its record of runs, the published
+    files of its runs or its record of what was searched."""
+    directory = solution_records.result_dir(result_id)
+    return (path in (f'{directory}/{unit_runs.FILE_NAME}',
+                     searched.path(result_id)) or
+            path.startswith(f'{run_files.directory(directory)}/'))
+
+
 def _check_files(root: pathlib.Path, base: str, head: str,
                  solution: solutions.Solution, expected: dict[str, str],
                  changed: Sequence[str]) -> list[str]:
@@ -269,15 +292,22 @@ def _check_files(root: pathlib.Path, base: str, head: str,
     allowed = set(expected) | set(_assumed_files(root, base, solution))
     problems = [
         f'{path}: a pull request that adds the solution {solution.unit} '
-        'changes nothing but its claim, its records and its evidence'
+        'changes nothing but its claim, its records, its evidence and what '
+        'its contributor reports of its runs'
         for path in changed
         if path not in allowed and path != solution.certificate and
+        not is_reported(solution.claim, path) and
         (solution.certificate or not path.startswith(folder))
     ]
+    at_base = {
+        path for path in expected if git.show(root, base, path) is not None
+    }
+    at_base.update(
+        git.files_at(root, base,
+                     f'{solution_records.result_dir(solution.claim)}/'))
     problems += [
         f'{path}: the solution {solution.unit} exists at the base'
-        for path in expected
-        if git.show(root, base, path) is not None
+        for path in sorted(at_base)
     ]
     if solution.certificate:
         problems += solutions.certificate_problems(root, solution)
@@ -288,6 +318,67 @@ def _check_files(root: pathlib.Path, base: str, head: str,
         for path, mode in _modes(root, head, changed).items()
         if mode in (_LINK, _SUBMODULE)
     ]
+    return problems
+
+
+def _check_searched(root: pathlib.Path, solution: solutions.Solution,
+                    challenge: challenges.Challenge) -> list[str]:
+    """Checks a new solution's record of what was searched (rule 1)."""
+    where = searched.path(solution.claim)
+    if not (root / where).is_file():
+        return []
+    try:
+        entries = searched.parse((root / where).read_text(encoding='utf-8'))
+    except (OSError, UnicodeDecodeError, searched.SearchedError) as error:
+        return [f'{where}: {error}']
+    problems = [f'{where}: {problem}' for problem in searched.problems(entries)]
+    if problems:
+        return problems
+    if challenge.kind == challenges.CONJECTURE:
+        directions = (solutions.PROOF, solutions.REFUTATION)
+    else:
+        directions = tuple(challenge.sides)
+    known = unit_runs.ids(
+        unit_runs.readable(
+            unit_runs.path(root, solution_records.result_dir(solution.claim))))
+    for number, entry in enumerate(entries, 1):
+        if entry['challenge'] != solution.challenge:
+            problems.append(f'{where}: entry {number} is about '
+                            f'{entry["challenge"]}, not about the challenge '
+                            f'of its solution, {solution.challenge}')
+        if entry['side'] not in directions:
+            problems.append(f'{where}: entry {number}: {solution.challenge} '
+                            f'has no direction "{entry["side"]}"')
+        if entry['run_id'] not in known:
+            problems.append(
+                f'{where}: entry {number}: the run {entry["run_id"]} has no '
+                f'entry in the record of runs of {solution.unit}')
+    return problems
+
+
+def searched_problems(root: pathlib.Path, base: str, head: str,
+                      changed: Sequence[str]) -> list[str]:
+    """Refuses a record of what was searched that no new solution brings.
+
+    Args:
+        root: A work tree of the pull request's head commit.
+        base: The commit the pull request started from.
+        head: The pull request's head commit.
+        changed: The paths that the pull request changes.
+
+    Returns:
+        One message per record of what was searched that the pull request
+        adds or changes, but for that of a solution it adds (rule 1).
+    """
+    problems = []
+    for path in filter(searched.is_record, changed):
+        result_id = path.split('/')[1]
+        if (solution_at(root, head, result_id) is None or
+                solution_at(root, base, result_id) is not None):
+            problems.append(
+                f'{path}: what was searched without success comes only with '
+                'the solution that the pull request adds; a pull request of '
+                'failed attempts alone is not accepted')
     return problems
 
 
@@ -351,6 +442,7 @@ def _check_new(root: pathlib.Path, base: str, head: str, result_id: str,
     except ValueError as error:
         return [f'{result_id}: {error}']
     problems = _check_files(root, base, head, solution, expected, changed)
+    problems += _check_searched(root, solution, challenge)
     problems += _check_assumed(root, base, solution)
     problems += solutions.check(root, solution.domain, result_id)
     problems += _check_records(root, solution, expected)
