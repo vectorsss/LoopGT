@@ -1,0 +1,14 @@
+All 12 calibration targets of `affine_congestion@affine_series_parallel_symmetric` are now proved, using only `propext`, `Classical.choice` and `Quot.sound`. Nothing is committed.
+
+**What was wrong.** A `Calibration/Proof.lean` from an earlier prover run was already there. Since then `Stmt_simplePaths` had gained a first conjunct, `LoopGT.Witness family IsSeriesParallelNetworkGame`, which is the fix that earlier run had proposed. The old proof of `simplePaths` no longer matched the statement's shape. That stopped the whole file from building, so all 12 targets showed `build_failed`.
+
+**Fix.** I changed one line in `lean/LoopGT/Domains/AffineCongestion/Challenges/AffineSeriesParallelSymmetric/Calibration/Proof.lean`, in `simplePaths`. It now supplies the witness `⟨twoLink, twoLink_valid, twoLink_sp⟩` for the new conjunct. The other 11 proofs are unchanged and no statement was touched.
+
+**Checks:**
+- **Build:** `lake build …Calibration.Proof` succeeds.
+- **Audit:** `python -m loopgt audit affine_congestion` (the full domain, which includes every target `--only` would check) marks all 12 targets `proved`: `lowerMonotone`, `upperMonotone`, `upperFloor`, `knownFotakis`, `notWheatstone`, `notTooNarrow`, `allPaths`, `disjointParts`, `sumNotMax`, `worstEquilibrium`, `playersFree` and `simplePaths`. The domain's other targets are all `proved` as well.
+- **No `sorry`, axiom or `native_decide`:** none appears in the file.
+- **Lean lint:** the strict rules (`findings` and `refusals` from `ci.gate.lean_lint`) report nothing. The lint's own command needs commits, so I called those two functions directly on the file instead.
+- **Frozen files:** `python -m loopgt freeze check` reports them OK.
+
+None of the targets is of kind `nonempty` or `calibration`, so `domains/affine_congestion/calibration.md` needs no new section. No target was false, so there is no `calibration_report.md`. I recorded these decisions in `notes/affine_series_parallel_symmetric_calibration.md`.
