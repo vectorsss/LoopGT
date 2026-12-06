@@ -216,6 +216,9 @@ class GuardFrozenTest(unittest.TestCase):
         for text in ("bash <<'EOF'\npython -m loopgt levels\nEOF",
                      'echo "$(python -m loopgt levels)"',
                      "python3 - <<'EOF'\nprint('unseal')\nEOF",
+                     "python3 -c \"from loopgt.core import freeze; "
+                     "print(freeze.read_lock('.').attestations['k']['origin'] "
+                     "== 'seal')\"",
                      "python3 -c \"from loopgt.core import seal; "
                      "print(seal.level('.', 'toy'))\"",
                      'git commit -m "Run \\`loopgt unseal\\` with care"',

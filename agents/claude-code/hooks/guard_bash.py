@@ -99,9 +99,10 @@ _PYTHON_INPUT = 'python'
 _ACTION_TEXT = re.compile(r'(freeze(?:\.py)?\s+lock)|\b(unseal)\b|'
                           r'(?:\b|(?<=-m))loopgt\s+(seal|attest|revoke|'
                           r'migrate-seals)(?![\w-])')
-# What Python code names: the package, and a command as a quoted word.
+# What Python code names: the package, and a command as a quoted word that
+# is an argument, as in a command line ``['loopgt', 'unseal', ...]``.
 _CODE_PACKAGE = re.compile(r'\bloopgt\b')
-_CODE_ACTION = re.compile(r'''(['"])(unseal|seal|attest|revoke|'''
+_CODE_ACTION = re.compile(r'''[\[(,]\s*(['"])(unseal|seal|attest|revoke|'''
                           r'''migrate-seals)\1''')
 _CODE_LOCK = re.compile(r'''(['"])freeze\1\s*,\s*(['"])lock\2''')
 
@@ -390,8 +391,8 @@ def _python_input(rest: list[str]) -> str | None:
 def code_actions(code: str) -> set[str]:
     """The commands of the hook's list that Python code runs, as far as its
     text shows them: code that names the package and one of the commands,
-    as a quoted word, as in ``runpy.run_module`` or ``cli.main``, or as a
-    command line."""
+    as a quoted word in a list of arguments, as for ``runpy.run_module`` or
+    ``cli.main``, or as a command line."""
     if not _CODE_PACKAGE.search(code):
         return set()
     found = {match.group(2) for match in _CODE_ACTION.finditer(code)}
