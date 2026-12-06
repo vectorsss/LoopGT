@@ -21,12 +21,15 @@ It loads the modules as data and reads from the declarations they hold:
 
 ## Statements that could hold vacuously
 
-`Holds`, `Bounded`, `Weaker`, `NeverExceeds` and `LowersUpperBound` of
-`LoopGT.Core` say something of every valid instance that satisfies a
-condition. If no valid instance satisfies it, they hold, whatever they say. So
+`Holds`, `Bounded`, `Weaker`, `StrictlyWeaker`, `NeverExceeds` and
+`LowersUpperBound` of `LoopGT.Core` say something of every valid instance that
+satisfies a condition. If no valid instance satisfies it, they hold, whatever
+they say (`StrictlyWeaker F new old` then says no more than `Witness F new`). So
 the statement of a claim that uses one states, as a conjunct beside it, that
 some valid instance satisfies that condition: `Witness F cond ∧ Bounded F cond
-quantity bound`, for the same family and condition, written alike (below).
+quantity bound`, for the same family and condition, written alike (below). The condition of `Weaker F new old` and of `StrictlyWeaker F new old` is
+the baseline `old`: a generalisation of a condition that no valid instance meets
+is no generalisation.
 
 The check reads the statement place by place, with the polarity of each place:
 positive where its holding makes the statement true, negative where it makes the
@@ -46,7 +49,7 @@ the value of a `let` is read where the `let` uses it.
 *   A conjunction at a positive place asserts each of its conjuncts, after
     unfolding definitions at their heads. Each conjunct `Witness F cond` of it
     guards `F` and `cond` everywhere inside that conjunction.
-*   One of those five predicates at a positive place needs a guard of the same
+*   One of those six predicates at a positive place needs a guard of the same
     family and condition; at a negative place it may stand; at a place of both
     it may not. The family and the condition are compared once the metadata and
     the beta-, eta- and `let`-redexes are taken away and the definitions of the
@@ -65,7 +68,7 @@ the value of a `let` is read where the `let` uses it.
     of an axiom of the library, are read at places of both. So a predicate in a
     field of a structure counts wherever the structure stands: a result is
     stated with `∧`, not as a structure.
-*   A partial application of one of those five predicates, a declaration of the
+*   A partial application of one of those six predicates, a declaration of the
     library the check does not know how to read, and a statement too large to
     read within the check's budget count as vacuous. Every step of the reading
     is charged to that budget: taking away metadata and redexes, unfolding a
@@ -73,16 +76,14 @@ the value of a `let` is read where the `let` uses it.
     the domain of a `∀` is a proposition. So is every copy the reading makes of
     a part of the statement or of a declaration, a step for each of its nodes,
     so that the budget bounds the memory the reading takes as well as its time.
-*   `Witness` and the five predicates must be the declarations of `LoopGT.Core`;
+*   `Witness` and the six predicates must be the declarations of `LoopGT.Core`;
     a statement whose modules declare others under those names is a mismatch.
 
 A refutation, the negation of such a statement, passes. The check does not
 judge whether the hypothesis of an implication can hold, or whether the type of
 a bound variable has an element: `False → (Witness F cond ∧ Holds F cond P)` and
 `∀ _ : Empty, Witness F cond ∧ Holds F cond P` pass, as `False → 1 = 2` does.
-Nor does it read the other predicates of the Core through their definitions:
-`StrictlyWeaker F new old` holds where no valid instance satisfies `old`, and
-whether `old` can be met is not checked. That is the review's to judge.
+That is the review's to judge.
 
 This file imports nothing but Lean, so the audited files cannot change how it
 is read: none of their notation, macros or elaborators applies here, and no
@@ -134,7 +135,8 @@ condition: each with the positions of its family and of that condition among its
 the number of its arguments. -/
 def universals : List (Name × Nat × Nat × Nat) :=
   [(`LoopGT.Holds, 0, 1, 3), (`LoopGT.Bounded, 2, 3, 6), (`LoopGT.Weaker, 0, 2, 3),
-   (`LoopGT.NeverExceeds, 1, 2, 5), (`LoopGT.LowersUpperBound, 2, 3, 7)]
+   (`LoopGT.StrictlyWeaker, 0, 2, 3), (`LoopGT.NeverExceeds, 1, 2, 5),
+   (`LoopGT.LowersUpperBound, 2, 3, 7)]
 
 /-- Whether `name` is declared in the library outside its Core: by a Setup, a challenge or a
 claim, which is where a statement could hide a predicate of the Core. -/

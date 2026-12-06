@@ -74,10 +74,13 @@ report it, and the ledger caps the status of `agent`-level results.
     `sorryAx` means unfinished. A custom `axiom` or `native_decide` shows
     up as a forbidden axiom.
 *   A claim's statement must not be able to hold vacuously. `Holds`,
-    `Bounded`, `Weaker`, `NeverExceeds` and `LowersUpperBound` say
-    something of every valid instance that satisfies a condition, and hold
-    whatever they say if none does. So a claim that uses one states beside
-    it, as a conjunct, that some valid instance satisfies that condition:
+    `Bounded`, `Weaker`, `StrictlyWeaker`, `NeverExceeds` and
+    `LowersUpperBound` say something of every valid instance that satisfies
+    a condition, and hold whatever they say if none does (`StrictlyWeaker F
+    new old` then says no more than `Witness F new`). So a claim that
+    uses one states beside it, as a conjunct, that some valid instance
+    satisfies that condition, the baseline `old` for `Weaker F new old` and
+    `StrictlyWeaker F new old`:
     `Witness F cond ∧ Bounded F cond quantity bound`, the same family and
     condition written alike: the program compares them once the definitions
     of the Setup, the challenges and the claim are unfolded, and beta, eta
@@ -107,10 +110,8 @@ report it, and the ledger caps the status of `agent`-level results.
     (`loopgt/core/AuditCheck.lean`). It does not judge whether the
     hypothesis of an implication can hold, or whether a bound variable's
     type has an element: `False → (Witness F cond ∧ Holds F cond P)`
-    passes, as `False → 1 = 2` does. Nor does it read `StrictlyWeaker`
-    through its definition: `StrictlyWeaker F new old` holds where no valid
-    instance satisfies `old`, so whether the baseline `old` can be met is
-    not checked. The review judges hypotheses and baselines
+    passes, as `False → 1 = 2` does. The review judges hypotheses, and
+    whether a baseline states the source's condition
     (`agents/roles/reviewer.md`). Consequences for authors, each shape
     with a form that passes:
     *   a predicate in a field of a structure of the library counts

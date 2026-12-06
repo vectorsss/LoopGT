@@ -14,15 +14,16 @@ For every target ``{theorem, statement}`` of a domain the audit checks that:
    frozen file;
 5. for a claim that is not a solution of a challenge, the statement cannot
    hold vacuously: where it applies ``Holds``, ``Bounded``, ``Weaker``,
-   ``NeverExceeds`` or ``LowersUpperBound`` of ``LoopGT.Core``, which say
-   something of every valid instance satisfying a condition, it states
-   beside it, as a conjunct, ``Witness`` of the same family and condition,
-   in the statement or in a conjunction inside it whose holding makes the
-   statement true (``AuditCheck.lean``, module docstring). Otherwise the
-   target is ``vacuous``. Whether a hypothesis of the statement can hold
-   is the review's to judge. A solution's statement is the
-   challenge's, which its own review judged; a Setup has its ``nonempty``
-   target.
+   ``StrictlyWeaker``, ``NeverExceeds`` or ``LowersUpperBound`` of
+   ``LoopGT.Core``, which say something of every valid instance satisfying
+   a condition, it states beside it, as a conjunct, ``Witness`` of the same
+   family and condition (for ``Weaker`` and ``StrictlyWeaker``, the
+   baseline ``old``), in the statement or in a conjunction inside it whose
+   holding makes the statement true (``AuditCheck.lean``, module
+   docstring). Otherwise the target is ``vacuous``. Whether a hypothesis of
+   the statement can hold is the review's to judge. A solution's statement
+   is the challenge's, which its own review judged; a Setup has its
+   ``nonempty`` target.
 
 Steps 3 to 5 are made by a fixed Lean program, ``AuditCheck.lean`` next to
 this module, and never by a file that the audited modules could change. The
