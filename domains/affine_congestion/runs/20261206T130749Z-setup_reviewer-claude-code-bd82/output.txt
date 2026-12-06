@@ -1,0 +1,19 @@
+I wrote eight likely misreadings of question Q3 to `runs/20261206T130749Z-setup_reviewer-claude-code-bd82/misreadings.md`, most likely first. As instructed, I wrote no review file and committed nothing.
+
+Most of the checks use two small games, and I confirmed their numbers by listing every strategy profile:
+- **G₁:** one player, one facility with latency k. Its ratio is exactly 1, so `maxExceeds G₁ r` holds only for r < 1.
+- **G₃:** three players, three facilities, every latency k, every strategy a single facility, and the players don't all have the same strategies. For the maximum cost its worst ratio is 2 (worst equilibrium 2, best profile 1). For the sum it is 5/3 (5 against 3).
+
+The eight misreadings:
+1. **The number of players left free** (worst case over all N). Every class with s ≥ 1 then has no finite worst case, and Lean's `sSup` of an unbounded set is 0. Tell-apart: with N = 1, no game exceeds ratio 1.
+2. **"At least s" or "exactly s" facilities instead of "at most s".** Tell-apart: the condition must get weaker as s grows, and a strategy of 2 facilities must fail it for s = 1.
+3. **The bound put on the wrong count:** the number of strategies a player has, the total number of facilities, or the facilities a player can use at all; or N read as the number of facilities. G₃ meets the s = 1 bound and has ratio above 3/2, yet each of these readings excludes it.
+4. **Latencies narrowed to the cited s = 1 bounds** (latency k, or no constant term). Tell-apart: the class must contain one-player games with a constant term and with a constant latency.
+5. **Sum cost instead of maximum cost.** Tell-apart: `maxExceeds G₃ (9/5)` holds but `sumExceeds G₃ (9/5)` does not.
+6. **Only symmetric games** (every player may use every link). G₃ is in the s = 1 class and is not symmetric.
+7. **A hand-written "exceeds" that differs from the Setup's:** a weak inequality, a comparison profile that isn't a real profile, or a profile that isn't checked to be an equilibrium. Tell-apart: G₁ must not exceed 1 but must exceed 1/2.
+8. **N = 0 or s = 0 allowed.** With N = 0 no valid game exists, so an upper bound wins by default. With s = 0 every cost is 0, so no game exceeds any ratio. Each class a side uses needs a valid example game.
+
+At the end of the file I explain why three readings are left off the list. "At most N players" and "a size bound only on the strategies actually played" give the same worst case. Mixed equilibria cannot be stated from the Setup, which only has pure ones.
+
+I didn't have the text of the Christodoulou–Koutsoupias paper (STOC 2005), so I took its definitions from the Setup's comments, which quote it, and from the task's quotation. I didn't open the files of this challenge or of the other challenges. I noted these choices in `notes/misreadings_max_cost_strategy_size_decisions.md`, which isn't committed.
