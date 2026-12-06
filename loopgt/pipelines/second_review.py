@@ -24,6 +24,7 @@ on different models approve it with that grade (``docs/review_modes.md``,
 from collections.abc import Mapping
 import dataclasses
 import json
+import os
 import pathlib
 import shutil
 
@@ -46,6 +47,22 @@ SUFFIX = '_SECOND_REVIEWER'
 _AGENT_SETTINGS = ('BACKEND', 'MODEL', 'EFFORT', 'BASE_URL', 'API_KEY',
                    'PROTOCOL', 'AUTH')
 _REVIEWER_SUFFIX = f'_{claim_review.REVIEWER_ROLE.upper()}'
+
+
+@dataclasses.dataclass(frozen=True)
+class Reviewer:
+    """How the second Reviewer runs.
+
+    Attributes:
+        options: Its run flags; the commit is HEAD whatever they say.
+        environ: Environment with the ``LOOPGT_*`` settings, or None for
+            ``os.environ``.
+        executor: Starts the agent; tests replace it.
+    """
+    options: blind_review.BlindReviewOptions = (
+        blind_review.BlindReviewOptions())
+    environ: Mapping[str, str] | None = None
+    executor: runner.Executor = runner.run_subprocess
 
 
 @dataclasses.dataclass(frozen=True)
@@ -140,9 +157,7 @@ def check_settings(root: pathlib.Path, first_run: str,
 def review(root: pathlib.Path,
            result_id: str,
            first_run: str,
-           options: blind_review.BlindReviewOptions,
-           environ: Mapping[str, str],
-           executor: runner.Executor = runner.run_subprocess,
+           reviewer: Reviewer = Reviewer(),
            git_runner: delivery.Runner = delivery.run_subprocess,
            log: pipeline.Log = pipeline.log_to_stderr) -> SecondReview:
     """Has a claim reviewed again, blind, by another model, and keeps the
@@ -152,9 +167,7 @@ def review(root: pathlib.Path,
         root: Repository root, at the commit that the seal will hold.
         result_id: The claim.
         first_run: The review run that the seal rests on.
-        options: The run flags; the commit is HEAD whatever it says.
-        environ: Environment with the ``LOOPGT_*`` settings.
-        executor: Replaces the agent subprocess in tests.
+        reviewer: How the second Reviewer runs.
         git_runner: Replaces git in tests.
         log: Receives progress lines.
 
@@ -166,13 +179,14 @@ def review(root: pathlib.Path,
             came about, or the run's record shows the first review's model.
         Whatever ``blind_review.blind_review`` raises.
     """
+    environ = os.environ if reviewer.environ is None else reviewer.environ
     check_settings(root, first_run, environ)
     found = blind_review.blind_review(root,
                                       result_id,
-                                      dataclasses.replace(options,
+                                      dataclasses.replace(reviewer.options,
                                                           commit='HEAD'),
                                       environ=environ_for(environ),
-                                      executor=executor,
+                                      executor=reviewer.executor,
                                       git_runner=git_runner,
                                       log=log)
     record = _read_run(root, found.run_id)

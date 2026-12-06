@@ -28,10 +28,8 @@ otherwise nothing is sealed, the commit holds the second review alone, and a
 human decides (``docs/review_modes.md``, "Second review").
 """
 
-from collections.abc import Mapping
 import dataclasses
 import json
-import os
 import pathlib
 
 from loopgt.core import certificates
@@ -41,8 +39,6 @@ from loopgt.core import lean_audit
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.launcher import run_record
-from loopgt.launcher import runner
-from loopgt.pipelines import blind_review
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import second_review
@@ -235,16 +231,14 @@ def _review_run(root: pathlib.Path, result_id: str, record: dict) -> str:
 
 
 def seal_claim(
-        root: pathlib.Path,
-        result_id: str,
-        deliver: str = delivery.NONE,
-        build_runner: lean_audit.Runner = lean_audit.run_subprocess,
-        git_runner: delivery.Runner = delivery.run_subprocess,
-        log: pipeline.Log = pipeline.log_to_stderr,
-        review_options: blind_review.BlindReviewOptions = (
-            blind_review.BlindReviewOptions()),
-        environ: Mapping[str, str] | None = None,
-        executor: runner.Executor = runner.run_subprocess) -> SealClaimOutcome:
+    root: pathlib.Path,
+    result_id: str,
+    deliver: str = delivery.NONE,
+    build_runner: lean_audit.Runner = lean_audit.run_subprocess,
+    git_runner: delivery.Runner = delivery.run_subprocess,
+    log: pipeline.Log = pipeline.log_to_stderr,
+    second_reviewer: second_review.Reviewer = second_review.Reviewer()
+) -> SealClaimOutcome:
     """Seals an approved claim after its pull request was merged.
 
     Args:
@@ -254,10 +248,8 @@ def seal_claim(
         build_runner: Replaces Lean in tests.
         git_runner: Replaces git and gh in tests.
         log: Receives progress lines.
-        review_options: The run flags of a second review.
-        environ: Environment with the ``LOOPGT_*`` settings of a second
-            review. Defaults to ``os.environ``.
-        executor: Replaces the second Reviewer's subprocess in tests.
+        second_reviewer: How the second Reviewer of a claim graded
+            ``SUBSTANTIVE`` runs.
 
     Returns:
         The outcome.
@@ -280,15 +272,12 @@ def seal_claim(
     _check_theorem(root, result_id, record)
     review_run = _review_run(root, result_id, record)
     pipeline.check_seal_branch(root, deliver, git_runner)
-    second = None
-    if grade == ledger.SUBSTANTIVE:
-        second = second_review.review(
-            root, result_id, review_run, review_options,
-            os.environ if environ is None else environ, executor, git_runner,
-            log)
-        if not second.agrees:
-            return _disagreement(root, result_id, unit, record, grade, second,
-                                 deliver, git_runner)
+    second = (second_review.review(root, result_id, review_run, second_reviewer,
+                                   git_runner, log)
+              if grade == ledger.SUBSTANTIVE else None)
+    if second is not None and not second.agrees:
+        return _disagreement(root, result_id, unit, record, grade, second,
+                             deliver, git_runner)
     entry = seal.seal(root, unit, review_run, runner=build_runner)
     log(f'{unit}: sealed on review run {review_run}')
     reason = _claim_holds(root, domains.load(root, record['domain']), unit,
@@ -302,15 +291,25 @@ def seal_claim(
         (f' ({reason})' if reason else ''))
     if ledger.update_index(root):
         log(f'regenerated {ledger.INDEX_PATH}')
-    outcome = SealClaimOutcome(
-        unit=unit,
-        review_run=review_run,
-        entry=entry,
-        holds=not reason,
-        reason=reason,
-        significance=grade,
-        status=record['status'],
-        second_review_run=second.run_id if second else None)
+    return _deliver_seal(
+        root,
+        SealClaimOutcome(unit=unit,
+                         review_run=review_run,
+                         entry=entry,
+                         holds=not reason,
+                         reason=reason,
+                         significance=grade,
+                         status=record['status'],
+                         second_review_run=second.run_id if second else None),
+        second, deliver, git_runner)
+
+
+def _deliver_seal(root: pathlib.Path, outcome: SealClaimOutcome,
+                  second: second_review.SecondReview | None, level: str,
+                  git_runner: delivery.Runner) -> SealClaimOutcome:
+    """Commits the seal, the status and the index, with the second review if
+    there is one, in one commit; pushes."""
+    result_id = outcome.unit.split(':', 1)[1]
     message = f'Seal the claim {result_id} after the agent review'
     body = (f'Seals `{outcome.unit}` on review run `{outcome.review_run}`' +
             (f', after the second review `{second.run_id}`' if second else '') +
@@ -323,7 +322,7 @@ def seal_claim(
         ledger.INDEX_PATH, *(second.files if second else ())
     ]
     return dataclasses.replace(outcome,
-                               delivered=_deliver(root, result_id, deliver,
+                               delivered=_deliver(root, result_id, level,
                                                   git_runner, files,
                                                   (message, body)))
 

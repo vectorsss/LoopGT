@@ -31,6 +31,7 @@ from loopgt.pipelines import revision
 from loopgt.pipelines import scout
 from loopgt.pipelines import seal_claim
 from loopgt.pipelines import seal_solutions
+from loopgt.pipelines import second_review
 from loopgt.pipelines import setup
 from loopgt.pipelines import solve
 from loopgt.pipelines import stall
@@ -469,9 +470,10 @@ def _cmd_seal_claim(args: argparse.Namespace, root: pathlib.Path) -> int:
         root,
         args.result,
         args.deliver,
-        review_options=blind_review.BlindReviewOptions(
-            permission=common.permission_flag(args),
-            allow_unlocked=args.allow_unlocked))
+        second_reviewer=second_review.Reviewer(
+            options=blind_review.BlindReviewOptions(
+                permission=common.permission_flag(args),
+                allow_unlocked=args.allow_unlocked)))
     print(json.dumps(dataclasses.asdict(outcome), indent=2))
     if not outcome.holds:
         print(('SEALED, but the status stays'

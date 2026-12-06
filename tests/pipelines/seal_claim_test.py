@@ -81,8 +81,9 @@ class SealClaimTest(fake_repo.TestCase):
             build_runner=fake_repo.lean_from_proved_file,
             git_runner=fake_repo.git_runner,
             log=lambda message: None,
-            environ=_SECOND if environ is None else environ,
-            executor=second or _SecondReviewer())
+            second_reviewer=second_review.Reviewer(
+                environ=_SECOND if environ is None else environ,
+                executor=second or _SecondReviewer()))
 
     def _status(self):
         record = json.loads((self.root / _RESULT / 'result.json').read_text())

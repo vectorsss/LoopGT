@@ -25,6 +25,7 @@ from loopgt.pipelines import paper_record
 from loopgt.pipelines import research
 from loopgt.pipelines import research_outcome
 from loopgt.pipelines import seal_claim
+from loopgt.pipelines import second_review
 from loopgt.records import ledger
 
 RESEARCH = 'research'
@@ -120,12 +121,13 @@ def _seal_stage(paper: Any, claim: str) -> seal_claim.SealClaimOutcome:
         build_runner=paper.build_runner,
         git_runner=paper.git_runner,
         log=paper.log,
-        review_options=blind_review.BlindReviewOptions(
-            permission=options.permission,
-            allow_unlocked=options.allow_unlocked,
-            bot=options.bot),
-        environ=paper.environ,
-        executor=paper.executor)
+        second_reviewer=second_review.Reviewer(
+            options=blind_review.BlindReviewOptions(
+                permission=options.permission,
+                allow_unlocked=options.allow_unlocked,
+                bot=options.bot),
+            environ=paper.environ,
+            executor=paper.executor))
     if outcome.second_review_run:
         paper.record_runs(line, [outcome.second_review_run])
     if not outcome.entry:

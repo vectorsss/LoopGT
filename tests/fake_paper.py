@@ -23,6 +23,7 @@ from loopgt.pipelines import research
 from loopgt.pipelines import research_outcome
 from loopgt.pipelines import seal_claim
 from loopgt.pipelines import seal_solutions
+from loopgt.pipelines import second_review
 from loopgt.pipelines import setup
 from loopgt.pipelines import survey
 from loopgt.records import frontier
@@ -273,12 +274,13 @@ class TestCase(fake_repo.TestCase):
                 build_runner=fake_repo.lean_from_proved_file,
                 git_runner=fake_repo.git_runner,
                 log=_quiet,
-                environ={
-                    **fake_repo.ENVIRON, 'LOOPGT_BACKEND_SECOND_REVIEWER':
-                        'other'
-                },
-                executor=fake_repo.reporting(second_reviewer,
-                                             model='gpt-6-astra'))
+                second_reviewer=second_review.Reviewer(
+                    environ={
+                        **fake_repo.ENVIRON, 'LOOPGT_BACKEND_SECOND_REVIEWER':
+                            'other'
+                    },
+                    executor=fake_repo.reporting(second_reviewer,
+                                                 model='gpt-6-astra')))
             self.assertTrue(outcome.holds, outcome.reason)
 
         return self.stage(f'{stages.TRAILER}: seal toy:{CLAIM}', build, 'seal')
