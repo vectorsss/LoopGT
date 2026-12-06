@@ -11,7 +11,8 @@ One row per domain pack, by name:
 
 *   **Source**: the source of the model, as `setup_review.md` cites it.
 *   **Review level**: who compared the Setup with its source: `human`,
-    `agent` (sealed after an agent review only) or `draft` (nobody yet).
+    `agent` (sealed after an agent review only) or `draft` (nobody yet);
+    `stale` and a reason if a file that its seal rests on changed since.
 *   **Calibration targets proved**: how many of the manifest's targets of
     kind `calibration`, known results of the source, `calibration.md`
     records as proved, out of how many. The audit, which CI runs on every
@@ -41,7 +42,8 @@ and ungraded, by id within a grade. The id links to the result's summary.
     `INCREMENTAL` or `KNOWN`; `-` before the first review.
 *   **Review level**: who compared the specification, the Setup and the
     claim, with its source: `human`, `agent` (sealed after an agent review
-    only) or `draft` (nobody yet).
+    only) or `draft` (nobody yet); `stale` and a reason if a file that a
+    seal of it rests on changed since, which counts as `draft`.
 *   **Trust**: the trust level, `L1` to `L5`
     ([docs/trust_levels.md](../docs/trust_levels.md)).
 
