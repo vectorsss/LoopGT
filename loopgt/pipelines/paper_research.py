@@ -167,6 +167,7 @@ def research_stage(paper: Any) -> None:
         # A claim was merged, and its seal stopped halfway.
         _seal_merged(paper, stage.split(':', 1)[1])
     while len(paper.state.candidates) < paper.options.candidates:
+        paper.check_budget()
         found = paper.state.in_progress
         if found and found.get('stage') != line:
             paper.state.in_progress = None

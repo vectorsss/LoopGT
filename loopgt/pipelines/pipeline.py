@@ -105,9 +105,13 @@ class Session:
             ``auto-challenge`` run in its session.
         moved: Why the command stopped for good, because an agent run moved
             HEAD or the branch (``run_in_place``); '' while none did.
+        paper_runs: The runs that a paper had recorded when the command's
+            first attempt began, or None before: its budget counts the
+            others (``paper``, ``budget``).
     """
     records: dict[str, dict] = dataclasses.field(default_factory=dict)
     moved: str = ''
+    paper_runs: frozenset[str] | None = None
 
     @property
     def run_ids(self) -> list[str]:

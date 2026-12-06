@@ -18,6 +18,7 @@ from loopgt.cli import common
 from loopgt.core import challenges
 from loopgt.pipelines import auto_solve
 from loopgt.pipelines import blind_review
+from loopgt.pipelines import budget
 from loopgt.pipelines import calibration
 from loopgt.pipelines import challenge
 from loopgt.pipelines import delivery
@@ -137,6 +138,7 @@ def _cmd_auto_paper(args: argparse.Namespace, root: pathlib.Path,
                            auto_solve=args.auto_solve,
                            solvers=args.solvers,
                            solve_rounds=args.solve_rounds,
+                           budget=args.budget,
                            skip_build=args.skip_build,
                            permission=common.permission_flag(args),
                            allow_unlocked=args.allow_unlocked,
@@ -158,6 +160,14 @@ def _cmd_auto_paper(args: argparse.Namespace, root: pathlib.Path,
     if outcome.voided:
         return common.EXIT_FROZEN_VIOLATION
     return 0 if outcome.complete else common.EXIT_UNFINISHED
+
+
+def _budget(value: str) -> int:
+    """Reads ``--budget``: tokens, with ``k`` or ``M``."""
+    try:
+        return budget.parse(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from error
 
 
 def _challenges(value: str) -> int | None:
@@ -244,6 +254,13 @@ def _add_paper_command(commands) -> None:
         default=solve.DEFAULT_ROUNDS,
         help='with --auto-solve, how many rounds of Solvers each challenge '
         f'gets (default: {solve.DEFAULT_ROUNDS})')
+    paper_parser.add_argument(
+        '--budget',
+        type=_budget,
+        help='the weighted tokens that the agent runs of this command may '
+        'use, such as 10M: past it the paper stops at the next stage or '
+        'question, and the next run goes on (default: no limit; '
+        'docs/agents.md, "Profiles")')
     paper_parser.add_argument('--skip-build', action='store_true')
     common.add_start_flags(
         paper_parser, 'the agents',
