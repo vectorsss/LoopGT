@@ -1,0 +1,25 @@
+The review is written and asks for one change to the calibration (**VERDICT: REVISE**). The challenge's statement and both baselines are correct.
+
+The review is at `domains/affine_congestion/challenges/max_cost_sqrt_constant_review_agent.md`.
+
+**Statement: correct.**
+- `lower c` means exactly: `c > 1`, and liminf of `PoA(N)/√N` is at least `c`.
+- `upper c` means exactly: `c < √(5/2)`, and limsup of `PoA(N)/√N` is at most `c`.
+- I proved both directions of each equivalence in the review. Games whose best profile costs 0 cause no trouble, because every equilibrium of such a game also costs 0.
+- The Lean file imports only the Setup, and the sides use the predicates and type (`Rat`) the JSON names.
+
+**Baselines: correct.** I checked them against the authors' copy of CK05, which I read in full.
+- **Lower bound 1:** the construction with `N = k² − k + 1` players has ratio exactly `k`. The source builds it only for those `N`; the other `N` need extra players who pay nothing. The source doesn't do that step, but it is elementary and the calibration proves it.
+- **Upper bound √(5/2):** it comes from the last line of the proof, `Max(A) ≤ (1 + √(5N/2)) Max(P)`. The source proves this only for latency `f(k) = k`. I re-derived it for all affine latencies with nonnegative coefficients, and the audit's `errorTerm` proves it too.
+- **Source correction:** the calibration's reading of the source's misprinted group index, `⌈(i−1)/(k−1)⌉` in place of `⌈(i−1)/k⌉`, is right. The printed version gives no equilibrium.
+
+**Calibration:**
+- **All eight misreadings are ruled out.** Three targets do most of the work (`singleInstance`, `fixedN`, `everyN`). Each one states that `lower` or `upper` is equivalent to its intended definition written out in full, so any misreading that changes which constants count fails them.
+- **Required change:** the last conjunct of `Stmt_allGames` holds without its hypothesis `upper c`, because the error term `g` it uses is chosen afresh. I proved this in Lean in `scratch/Vacuity.lean` in the run directory. Its docstring says the opposite ("`upper c` constrains both"). The fix is to drop that conjunct or tie it to `upper`'s own error term, and correct the docstring.
+- **Suggestion:** `errorTerm` never mentions `upper`, so it doesn't rule out misreading 2 by itself; `fixedN` is what does. Its note and docstring should say so.
+
+**Checks:** both `lake build` targets and the calibration proof build. `selftest affine_congestion` passes.
+
+The unit's files and the Setup still match their recorded checksums. My only writes were the review file and the notes and Lean check in the run directory.
+
+I could not read the proceedings version, because the ACM site blocks automated access. Its theorem numbers (5, 6, 7) match the domain's sealed statements, and the authors' numbers (4, 5) match the copy I read.

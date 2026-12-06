@@ -1,0 +1,92 @@
+{
+  "challenge": "affine_congestion@max_cost_sqrt_constant",
+  "targets": [
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.lowerMonotone",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.Stmt_lowerMonotone",
+      "kind": "monotone",
+      "side": "lower"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.upperMonotone",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.Stmt_upperMonotone",
+      "kind": "monotone",
+      "side": "upper"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.upperFloor",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.Stmt_upperFloor",
+      "kind": "floor",
+      "side": "upper",
+      "source": "G. Christodoulou and E. Koutsoupias, The price of anarchy of finite congestion games, STOC 2005, pp. 67-73, 2005, Theorem 6 and its proof (Theorem 5 of the authors' version): for every k >= 2 a game with N = k^2 - k + 1 players, latencies f(k) = k, and a pure Nash equilibrium A with Max(A) = k^2 against a profile P with Max(P) = k, so ratio k = sqrt(N) + O(1) and no constant below 1 is an upper bound; read with A_i = {f_{1,ceil((i-1)/(k-1))}}, since the printed ceil((i-1)/k) gives no equilibrium, https://doi.org/10.1145/1060590.1060600 (authors' version: https://cgi.di.uoa.gr/~gchristo/p67-christodoulou.pdf)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.lowerCeiling",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.Stmt_lowerCeiling",
+      "kind": "ceiling",
+      "side": "lower",
+      "source": "G. Christodoulou and E. Koutsoupias, The price of anarchy of finite congestion games, STOC 2005, pp. 67-73, 2005, Theorem 5 and the last line of its proof (Theorem 4 of the authors' version): Max(A) <= (1 + sqrt(5N/2)) Max(P) for every pure Nash equilibrium A and every profile P, so no constant above sqrt(5/2) is a lower bound, https://doi.org/10.1145/1060590.1060600 (authors' version: https://cgi.di.uoa.gr/~gchristo/p67-christodoulou.pdf)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.lowerBaselineHolds",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.Stmt_lowerBaselineHolds",
+      "kind": "baseline",
+      "side": "lower",
+      "source": "G. Christodoulou and E. Koutsoupias, The price of anarchy of finite congestion games, STOC 2005, pp. 67-73, 2005, Theorem 6 and its proof (Theorem 5 of the authors' version): the game with N = k^2 - k + 1 players and ratio k = sqrt(N) + O(1); the players added for the N strictly between k^2 - k + 1 and k^2 + k + 1, each alone on a facility of latency 0, are not in the source, https://doi.org/10.1145/1060590.1060600 (authors' version: https://cgi.di.uoa.gr/~gchristo/p67-christodoulou.pdf)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.knownCK05K2",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.Stmt_knownCK05K2",
+      "kind": "known",
+      "source": "G. Christodoulou and E. Koutsoupias, The price of anarchy of finite congestion games, STOC 2005, pp. 67-73, 2005, Theorem 6 (Theorem 5 of the authors' version) at k = 2: N = 3 players, Max(A) = k^2 = 4, Max(P) = k = 2, \"the price of anarchy is k\", read with A_i = {f_{1,ceil((i-1)/(k-1))}}, since the printed ceil((i-1)/k) gives no equilibrium, https://doi.org/10.1145/1060590.1060600 (authors' version: https://cgi.di.uoa.gr/~gchristo/p67-christodoulou.pdf)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.singleInstance",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.Stmt_singleInstance",
+      "kind": "distinguish",
+      "note": "misreading 1: the lower side stated through a single instance, exceeds G c := maxExceeds G (c * sqrt(numPlayers)) over all valid games, so that one game with a large ratio at a small N, such as G2 above (11/10) * sqrt 3, raises the asymptotic constant"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.errorTerm",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.Stmt_errorTerm",
+      "kind": "distinguish",
+      "note": "misreading 2: the upper side without the o(1), NeverExceeds (c * sqrt N) for every N >= 1 or every N >= N0 with no error term, in place of limsup PoA(N) / sqrt N <= c; this target tests the relation scaledMaxExceeds and the baseline, and fixedN tests the error term of upper itself"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.fixedN",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.Stmt_fixedN",
+      "kind": "distinguish",
+      "note": "misreading 3: one fixed N, or the unnormalised ratio maxExceeds G r under numPlayers = N, so that the exact value at one small N, or at a finite set of N, counts as a solution"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.realSqrt",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.Stmt_realSqrt",
+      "kind": "distinguish",
+      "note": "misreading 4: the normalisation by Nat.sqrt N, by the square root of the number of facilities or by the square root of the size of a strategy, in place of Real.sqrt of the number of players"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.maxNotSum",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.Stmt_maxNotSum",
+      "kind": "distinguish",
+      "note": "misreading 5: the sum (or average) social cost, sumExceeds, in place of Max(A) against min_P Max(P)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.allGames",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.Stmt_allGames",
+      "kind": "distinguish",
+      "note": "misreading 6: the class restricted to symmetric games, or to latencies f_e(k) = k, b_e = 0 or a_e > 0, in place of every valid game of the Setup with N players"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.someEquilibrium",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.Stmt_someEquilibrium",
+      "kind": "distinguish",
+      "note": "misreading 7: every pure Nash equilibrium (or the best one) in place of some pure Nash equilibrium, the worst case over equilibria"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.everyN",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.Stmt_everyN",
+      "kind": "distinguish",
+      "note": "misreading 8: the lower side along infinitely many N (limsup PoA(N) / sqrt N >= c) or along N = k^2 - k + 1 only, in place of every large N (liminf PoA(N) / sqrt N >= c)"
+    }
+  ]
+}

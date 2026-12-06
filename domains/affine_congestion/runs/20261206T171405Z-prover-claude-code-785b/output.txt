@@ -1,0 +1,25 @@
+All 14 targets now have complete proofs, but the audit passes only 12 of them. It marks `errorTerm` and `fixedN` as `vacuous`, which is a problem in their frozen statements, not in the proofs.
+
+The proofs are in `lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSqrtConstant/Calibration/Proof.lean`. The module builds with no warnings, no `sorry`, no axiom, no `native_decide` and no `set_option`. The repo's Lean lint check finds nothing in the file. No target turned out to be false, and I changed no other Lean or domain file.
+
+**Audit** (`python -m loopgt audit affine_congestion --only <name>`, run once per target; full output in `runs/20261206T171405Z-prover-claude-code-785b/audit.txt`):
+
+| Targets | Status |
+|---|---|
+| lowerMonotone, upperMonotone, upperFloor, lowerCeiling, lowerBaselineHolds, knownCK05K2, singleInstance, realSqrt, maxNotSum, allGames, someEquilibrium, everyN | `proved`, using only `propext`, `Classical.choice`, `Quot.sound` |
+| errorTerm, fixedN | `vacuous` |
+
+**Why two are `vacuous`.** The audit requires any statement that asserts an upper bound over all valid games to also state that such a game exists (a `Witness`). Two statements leave that out:
+- `Stmt_errorTerm` ends with a `NeverExceeds` conjunct and has no `Witness family (fun _ => True)` beside it.
+- `Stmt_fixedN` asserts `upper c` on one side of its `↔`, and `upper` unfolds to a `LowersUpperBound` with no `Witness`.
+
+The audit rejects these on the statement alone, before it checks the proof. The fix belongs in `Calibration.lean`, which this run may not edit. The proposed fix is to add `LoopGT.Witness family (fun _ => True) ∧` to both statements, the same way the AffineSeriesParallelSymmetric calibration already does. Each proof would then need one extra line, `⟨gameConstant, gameConstant_valid, trivial⟩`. The details are in `runs/20261206T171405Z-prover-claude-code-785b/calibration_report.md`.
+
+**How the main targets are proved:**
+- **`upperFloor`:** this uses the domain's existing construction from the paper (Christodoulou–Koutsoupias 2005, Theorem 6). For large `k`, its game with `N = k²−k+1` players makes the error term at least `(1−c)·√N`, which contradicts it being `o(√N)`.
+- **`lowerCeiling`:** the paper's Theorem 5 says no valid game exceeds `1 + √(5N/2)`. Combined with `g = o(√N)`, that rules out any `c > √(5/2)`.
+- **`lowerBaselineHolds`:** for each `N ≥ 1`, I take the paper's construction with `k = Nat.sqrt N` and add players who each sit alone on a zero-cost facility, to reach exactly `N` players. The error term is `g N = Nat.sqrt N − √N`, which is at most 1 in size.
+- **`singleInstance` and `fixedN`:** I change the error term only below `N₀`: to `−c√N` on the lower side and to `1 + √(5N/2) − c√N` on the upper side.
+- **Small games:** the facts about the 3-player and 7-player example games are checked by `decide`. For the 7-player game, a single `decide` over all deviations hit the recursion limit, so the proof first splits each player's strategies with `simp` and then checks each deviation.
+
+I did not change `domains/affine_congestion/calibration.md`, because its sections cover only the domain's own `nonempty` and `calibration` targets, not challenge calibrations. Nothing is committed. My decisions are recorded in `notes/prover_max_cost_sqrt_constant_calibration.md`.
