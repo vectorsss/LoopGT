@@ -1,0 +1,23 @@
+I've corrected the prose of `results/price_of_anarchy` in `claim.md` and `summary.md`. `evidence.md` needed no change because it says nothing about the source. Nothing is committed, the branch is unchanged, and `python -m loopgt freeze check` passes. The result keeps its existing seal; this correction hasn't been reviewed yet.
+
+I checked the recheck's findings against the manuscript in `notes/sources/pollution_shapley/` myself and they hold: the abstract, Remarks 1, 5 and 6, Section 4 and Section 5.
+
+**What was wrong** (`claim.md`, Baseline): the claim said the Parilina–Sedakov–Zaccour paper (EJOR 2017) "studied numerically on a pollution control model, with and without economic interaction". The full text studies that model analytically only. Section 5 says everything is characterized "without specifying the parameter numerical values". It also treats only the case with interaction: a Cournot revenue shared by the players (Section 4, Remark 5). The paragraph now credits each statement to the text it comes from:
+- **Abstract and working-paper page:** what was read when the claim was written.
+- **The working paper's "with and without" wording:** kept, credited to `review_literature.md`, which reports it.
+- **The article itself:** what the recheck found, citing `review_recheck.md` and the paper's section numbers.
+
+**What the recheck settles**, replacing sentences that said the text couldn't be read or that its contents were unknown:
+- **`claim.md`, Baseline:**
+  - "Paywalled … unknown whether it treats binding bounds or gives `q_n`/`r_n`" now says what the paper does:
+    - It assumes interior solutions throughout (Remarks 1 and 6), so no emission bound ever binds.
+    - Its closed form (35) is for its own Cournot model, not `q_n` or `r_n`.
+    - It gives neither `n²/(2n-1)` nor the unbounded worst case for the Petrosjan–Zaccour model.
+  - The "if it gives…" sentences are replaced by the conclusion: part 3 is not a special case of the paper, and parts 1, 2 and 6 are not in it.
+- **`claim.md`, last Baseline item:** "apart from what [PSZ17] may contain" now says the paper contains no such cost ratio either.
+- **`claim.md`, Sources entry:** "abstract only; unverified" now says the accepted manuscript was read in full in the recheck, and that the manuscript doesn't print the volume, issue or pages.
+- **`summary.md`:** "only its abstract could be read, so whether it treats binding emission bounds is unknown" now says the full text assumes interior solutions, treats no binding bounds and gives neither bound.
+
+I deliberately left two things alone in `summary.md`. The "Review record" still lists this paper as unverified, because it records the round-2 review, and `review.md` stays as it is. The "Review level: `draft`" line is outside what the recheck covers.
+
+**Review level:** the claim keeps its existing seal, which this correction doesn't change. The correction itself has no review yet. Per the corrections procedure, a Reviewer in a fresh context now needs to check it and write `results/price_of_anarchy/review_correction.md`. That runs as part of `python -m loopgt correct price_of_anarchy --deliver pr`, which the operator starts, not me. My checkpoint is in `notes/price_of_anarchy_correction.md`.

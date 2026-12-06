@@ -1,0 +1,20 @@
+I approved the correction and wrote the review to `results/price_of_anarchy/review_correction.md`. That is the only file I created or changed, and I committed nothing. Its last line is `VERDICT: APPROVE`.
+
+**What changed:** In `claim.md`, the false sentence about Parilina, Sedakov and Zaccour (EJOR 2017) is gone. It said the paper "studied numerically ... with and without economic interaction". The text that replaces it says what the paper actually contains, with its section, remark, theorem and equation numbers. The "with and without interaction" wording is now credited to the 2016 working paper's online abstract, as `review_literature.md` reports it, and not to the article. The sentences that said the paper couldn't be read or that its contents were unknown are also replaced, in `claim.md` and in `summary.md`.
+
+I checked each new sentence against the PDF itself (`notes/sources/pollution_shapley/parilina-sedakov-2017.pdf`), not just against the recheck:
+
+1. **It fixes what the recheck found:**
+   - The paper's model has the players' revenues interacting (Section 4, Remark 5), and it never treats the case without that interaction.
+   - It computes nothing numerically. Section 5 says everything is characterized "without specifying the parameter numerical values".
+   - It assumes interior solutions throughout (Remarks 1 and 6), so it never treats emission bounds that bind.
+   - Its closed form (35) is for its own model and is neither of the claim's bounds, n²/(2n−1) or (2n²−2n+1)/n².
+
+   `evidence.md` never mentions this paper, so nothing there needed changing.
+2. **Nothing else of substance changed.** Only `claim.md` and `summary.md` are modified, and `python -m loopgt freeze check` reports the frozen files unchanged. The new line "part 3 is not a special case of it…" only says that the two old "if it gives…" conditions turned out false.
+3. **What was wrong is prose alone.** No Lean statement, baseline or bound depends on this paper. The INCREMENTAL grade rests on Petrosjan and Zaccour (2003) and a standard argument. The paper only mattered as an unread source that might have lowered the grade to KNOWN, and its text rules that out.
+
+The review also notes three small things, without asking for changes:
+- **Review record:** the "Review record" section of `summary.md` still lists this paper under unverified sources. I left that out of scope on purpose: the pipeline wrote it, and it accurately records what the round-2 review listed.
+- **Stale review level:** `summary.md` still says the claim is "draft", neither sealed nor frozen, which has been out of date since the seal on 2026-12-05. It has nothing to do with the recheck.
+- **Two nits in `claim.md`:** one line is overlong, and the description of (35) could say it depends on more than the number of players.
