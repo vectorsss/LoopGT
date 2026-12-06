@@ -8,10 +8,15 @@ import unittest
 from loopgt.core import challenges
 from loopgt.core import freeze
 from loopgt.core import seal
+from loopgt.records import paper_runs
+from loopgt.records import searched
+from loopgt.records import unit_runs
 from loopgt.website import build
 from loopgt.website import wording
 from tests import fake_repo
 from tests import website_fixture as fixture
+from tests.records import paper_runs_test
+from tests.records import unit_runs_test
 
 _UNIT = 'toy@toy_tree_games'
 _CHALLENGE_LEAN = 'lean/LoopGT/Domains/Toy/Challenges/ToyTreeGames.lean'
@@ -155,6 +160,7 @@ class ChallengeTest(fixture.SiteTestCase):
                     'uncalibrated': None
                 },
                 'stale': [],
+                'searched': [],
             })
         self.assertEqual(found['Q2']['level'], 'draft')
         self.assertIsNone(found['Q2']['challenge'])
@@ -309,7 +315,8 @@ class ChallengeTest(fixture.SiteTestCase):
             'author': 'Test',
             'declared': {
                 'agent': 'some agent 1.0',
-                'model': 'some-model'
+                'model': 'some-model',
+                'runs': 0
             },
             'assuming': None,
         }])
@@ -323,6 +330,75 @@ class ChallengeTest(fixture.SiteTestCase):
         page = _text(files['questions/toy_tree_games.html'])
         self.assertIn(wording.QUESTION_BOUNDS, page)
         self.assertIn('2026-12-01, lower 7/4:', page)
+
+    def test_what_was_searched_and_reported_runs_are_shown_as_such(self):
+        self._add_challenge(sealed=True)
+        run_id = '20261205T100000Z-solver-claude-code-1a2b'
+        solved = {
+            'id': 'tree_lower_7_over_4',
+            'domain': 'toy',
+            'result_class': 'bound',
+            'claim': 'A lower bound.',
+            'trust_level': 'L1',
+            'status': 'candidate',
+            'solves': {
+                'challenge': _UNIT,
+                'side': 'lower',
+                'value': '7/4'
+            },
+        }
+        lines = [
+            searched.entry(_UNIT, 'lower', run_id, 'n <= 6; exhaustive; none'),
+            searched.entry('toy@other', 'lower', run_id, 'not this one'),
+        ]
+        paper = paper_runs_test.record()
+        paper['searched'] = [
+            searched.entry(_UNIT, 'upper', unit_runs_test.RESEARCH,
+                           'trees of depth 3; by hand; nothing below 2'),
+            lines[0],
+        ]
+        self.commit({
+            'results/tree_lower_7_over_4/result.json':
+                json.dumps(solved),
+            'results/tree_lower_7_over_4/runs.json':
+                unit_runs.dump([unit_runs_test.entry(run_id, round=None)]),
+            'results/tree_lower_7_over_4/searched.json':
+                searched.dump(lines),
+            'domains/toy/paper_runs/toy-1202-1000.json':
+                paper_runs.dump(paper),
+        })
+        files = self._files()
+        entry = json.loads(files['index.json'])['questions'][0]
+        self.assertEqual(entry['challenge']['searched'], [{
+            'side': 'lower',
+            'text': 'n <= 6; exhaustive; none',
+            'run': run_id,
+            'result': 'tree_lower_7_over_4',
+            'paper': None,
+            'verified': False,
+        }, {
+            'side': 'upper',
+            'text': 'trees of depth 3; by hand; nothing below 2',
+            'run': unit_runs_test.RESEARCH,
+            'result': None,
+            'paper': 'paper/toy-1202-1000',
+            'verified': False,
+        }])
+        card = files['q/1.md']
+        self.assertIn(f'\n## {wording.SEARCHED}\n\n{wording.SEARCHED_LEAD}',
+                      card)
+        self.assertIn(
+            f'*   lower: n <= 6; exhaustive; none (run {run_id}, with the '
+            f'solution {wording.pages_url()}results/tree_lower_7_over_4.html'
+            ')\n', card)
+        self.assertIn('in the record of paper/toy-1202-1000)', card)
+        self.assertNotIn('not this one', card)
+        page = _text(files['questions/toy_tree_games.html'])
+        self.assertIn(wording.SEARCHED_BADGE, page)
+        self.assertIn('upper: trees of depth 3; by hand; nothing below 2', page)
+        result = _text(files['results/tree_lower_7_over_4.html'])
+        self.assertIn(wording.RUNS_OF_SOLUTION.split('"', 1)[0].strip(), result)
+        self.assertNotIn(wording.RUNS_OF_RESULT.split(',', 1)[0], result)
 
     def test_a_reduction_is_shown_with_its_hypothesis(self):
         self._add_challenge(sealed=True)

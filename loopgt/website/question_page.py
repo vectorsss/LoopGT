@@ -171,6 +171,31 @@ def _bounds(page: layout.Page, question: models.Question) -> markup.Html | None:
                           el('p', wording.CARD_BOUNDS_LEAD), el('ul', *items))
 
 
+def _searched(page: layout.Page,
+              question: models.Question) -> markup.Html | None:
+    """Returns what Solvers said they searched without success on a
+    question's challenge: reported, not verified."""
+    found = question.challenge.searched if question.challenge else ()
+    if not found:
+        return None
+    items = []
+    for entry in found:
+        shown = ''
+        if entry['result']:
+            result = page.corpus.result(entry['result'])
+            shown = page.result(result) if result else el(
+                'code', entry['result'])
+        line = agents.searched_line(entry, '\0')
+        before, _, after = line.partition('\0')
+        items.append(el('li', before, shown, after))
+    lead = el('p', layout.badge(wording.SEARCHED_BADGE, 'amber'), ' ',
+              wording.SEARCHED_LEAD)
+    return layout.section(wording.SEARCHED,
+                          lead,
+                          el('ul', *items),
+                          anchor='searched')
+
+
 def render(page: layout.Page, model: models.Model,
            question: models.Question) -> str:
     """Returns the page of a question."""
@@ -179,9 +204,9 @@ def render(page: layout.Page, model: models.Model,
     agent = _agent(page, question)
     if agent is not None:
         body = join(body, agent)
-    bounds = _bounds(page, question)
-    if bounds is not None:
-        body = join(body, bounds)
+    for part in (_bounds(page, question), _searched(page, question)):
+        if part is not None:
+            body = join(body, part)
     return page.render(_title(question),
                        _head(page, model, question),
                        el('div',

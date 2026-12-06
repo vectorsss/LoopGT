@@ -107,10 +107,40 @@ def _bound(bound: models.Bound) -> dict:
         'author': bound.author or None,
         'declared': {
             'agent': bound.agent,
-            'model': bound.model
+            'model': bound.model,
+            'runs': bound.runs
         },
         'assuming': bound.assuming or None,
     }
+
+
+def _searched(entry: dict) -> dict:
+    """Returns what a Solver said it searched without success as data."""
+    return {
+        'side': entry['side'],
+        'text': entry['text'],
+        'run': entry['run_id'],
+        'result': entry['result'] or None,
+        'paper': entry['paper'] or None,
+        'verified': False,
+    }
+
+
+def searched_line(entry: dict, result: str) -> str:
+    """Returns what a Solver said it searched without success, in words.
+
+    Args:
+        entry: The entry, with where it is kept (``models.Challenge``).
+        result: How to show the solution that brought it, if one did.
+    """
+    if entry['result']:
+        where = wording.SEARCHED_WITH.format(result=result)
+    else:
+        where = wording.SEARCHED_IN_PAPER.format(paper=entry['paper'])
+    return wording.SEARCHED_LINE.format(side=entry['side'],
+                                        text=entry['text'],
+                                        run_id=entry['run_id'],
+                                        where=where)
 
 
 def bound_line(bound: models.Bound, result: str) -> str:
@@ -126,16 +156,15 @@ def bound_line(bound: models.Bound, result: str) -> str:
     side = f'{bound.side} {bound.value}'.strip()
     if bound.assuming:
         side += wording.BOUND_ASSUMING.format(assuming=bound.assuming)
-    return wording.BOUND_SOLVED.format(day=bound.day or wording.BOUND_UNKNOWN,
-                                       side=side,
-                                       result=result,
-                                       trust_level=bound.trust_level,
-                                       author=bound.author or
-                                       wording.BOUND_UNKNOWN,
-                                       agent=bound.agent or
-                                       wording.BOUND_UNKNOWN,
-                                       model=bound.model or
-                                       wording.BOUND_UNKNOWN)
+    return wording.BOUND_SOLVED.format(
+        day=bound.day or wording.BOUND_UNKNOWN,
+        side=side,
+        result=result,
+        trust_level=bound.trust_level,
+        author=bound.author or wording.BOUND_UNKNOWN,
+        agent=bound.agent or wording.BOUND_UNKNOWN,
+        model=bound.model or wording.BOUND_UNKNOWN) + (
+            wording.BOUND_RUNS.format(runs=bound.runs) if bound.runs else '')
 
 
 def _challenge(page: layout.Page, question: models.Question) -> dict | None:
@@ -171,6 +200,7 @@ def _challenge(page: layout.Page, question: models.Question) -> dict | None:
         },
         'stale':
             list(challenge.stale),
+        'searched': [_searched(entry) for entry in challenge.searched],
     }
 
 
@@ -220,6 +250,13 @@ def _challenge_lines(page: layout.Page, question: models.Question) -> list[str]:
             '*   ' +
             bound_line(bound, _address(layout.result_path(bound.result_id)))
             for bound in challenge.history
+        ]
+    if challenge.searched:
+        lines += ['', f'## {wording.SEARCHED}', '', wording.SEARCHED_LEAD, '']
+        lines += [
+            '*   ' +
+            searched_line(entry, _address(layout.result_path(entry['result'])))
+            for entry in challenge.searched
         ]
     return lines
 
