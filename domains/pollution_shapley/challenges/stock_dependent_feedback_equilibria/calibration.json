@@ -1,0 +1,52 @@
+{
+  "challenge": "pollution_shapley@stock_dependent_feedback_equilibria",
+  "targets": [
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.witness",
+      "statement": "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.Stmt_witness",
+      "kind": "witness"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.feedbackDeviation",
+      "statement": "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.Stmt_feedbackDeviation",
+      "kind": "distinguish",
+      "note": "misreading 1: a deviation evaluated with the other players held at their emission paths along the profile's own stock path (open loop), instead of their strategies phi_j(Y(tau)) reacting to the deviation's stock path Y"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.dependsOnStock",
+      "statement": "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.Stmt_dependsOnStock",
+      "kind": "distinguish",
+      "note": "misreading 2: 'depends on the stock' read as 'not constant as a function on R', which counts a profile changed only at negative stocks or at one stock that a path leaves at once"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.somePlayer",
+      "statement": "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.Stmt_somePlayer",
+      "kind": "distinguish",
+      "note": "misreading 2, third form: every player's strategy required to depend on the stock, instead of some player's"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.allSubgames",
+      "statement": "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.Stmt_allSubgames",
+      "kind": "distinguish",
+      "note": "misreading 3: the equilibrium condition checked only in the initial subgame Gamma(S^0, 0) instead of every subgame Gamma(S, t) with S, t >= 0"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.pathExists",
+      "statement": "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.Stmt_pathExists",
+      "kind": "distinguish",
+      "note": "misreading 4: the trajectory read as any solution, with no solution required to exist (an equilibrium vacuously) or a Filippov solution, instead of an absolutely continuous solution of (1) that must exist"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.admissibleStrategies",
+      "statement": "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.Stmt_admissibleStrategies",
+      "kind": "distinguish",
+      "note": "misreading 5: strategies without the bounds 0 <= phi_i(S) <= e-bar_i at every stock"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.notEveryGame",
+      "statement": "LoopGT.PollutionShapley.Challenges.StockDependentFeedbackEquilibria.Calibration.Stmt_notEveryGame",
+      "kind": "distinguish",
+      "note": "misreading 7, first form: a stock-dependent equilibrium in every valid game (Holds) instead of in some (Witness)"
+    }
+  ]
+}
