@@ -183,7 +183,11 @@ Every run gets a directory `runs/<run_id>/`.
     given this text on its command line. It is given one line: read the
     file and follow it. This is the same for every agent, keeps long
     prompts out of process listings and shell quoting, and leaves an exact
-    record of what the agent was asked.
+    record of what the agent was asked. Before the role file, it tells the
+    agent to read and write only in the work tree it starts in: an agent
+    in a work tree of its own, such as a Solver's or a refuter's, may be
+    told by its own tool where the main checkout is, and its `notes/` and
+    `results/` are not the agent's to read. It is a rule, not a sandbox.
 *   `run.json` is the run record: role, backend, model, protocol, endpoint
     host, permission level, starting git commit, times, exit code, status
     and any frozen-file violations; for a bot run also the bot's login
@@ -1278,7 +1282,10 @@ python -m loopgt blind-review <claim> [--commit <commit>]
 It starts one Reviewer, with the settings of its role, preferably another
 model than the earlier ones (`LOOPGT_MODEL_REVIEWER`). The claim is reviewed at
 `--commit`, by default at its last research commit on HEAD, so run it on the
-claim's branch, or name the commit.
+claim's branch, or name the commit. A commit whose `sealed.lock` this version
+cannot read, as one from before the migration of the seals to schema 2, is
+refused before the run: name a later commit that has the claim as it is,
+such as `--commit HEAD` on `main`.
 
 *   During the run HEAD is detached at that commit in this work tree, which
     must be clean. The claim's review files and `response.md` are not there.

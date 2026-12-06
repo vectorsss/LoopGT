@@ -103,6 +103,7 @@ class RunnerTest(unittest.TestCase):
     def test_compose_prompt_contains_role_and_task(self):
         prompt = runner.compose_prompt(self.root, 'prover', 'Close the sorry.')
         self.assertIn('read AGENTS.md', prompt)
+        self.assertIn(runner.STAY_IN_TREE, prompt)
         self.assertIn('# Role: Prover', prompt)
         self.assertTrue(prompt.endswith('# Task\n\nClose the sorry.\n'))
 

@@ -189,11 +189,23 @@ def compose_prompt(root: pathlib.Path, role: str, task: str) -> str:
     parts = [
         'Before anything else, read AGENTS.md in the repository root and '
         'follow it. Your role for this session is defined below.',
+        STAY_IN_TREE,
         role_file.read_text(encoding='utf-8').strip(),
     ]
     if task.strip():
         parts.append('# Task\n\n' + task.strip())
     return '\n\n'.join(parts) + '\n'
+
+
+# Every run works in one work tree, which may be one of several of the same
+# repository (``git worktree``). An agent may be told where the others are,
+# and the pipelines' own trees are made to keep files out of its sight.
+STAY_IN_TREE = (
+    'Work only in this work tree, the directory you start in, which is the '
+    'repository root. Read and write no file of another work tree or '
+    'checkout of this repository, even if you know its path: `notes/`, '
+    '`runs/`, `results/` and every other path mean the ones here. A file '
+    'that is not here is not yours to read.')
 
 
 def launch_line(run_dir: str) -> str:

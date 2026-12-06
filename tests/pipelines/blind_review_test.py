@@ -470,6 +470,19 @@ class RefusedBlindReviewTest(_BlindTestCase):
         self.review(_Reviewer(), changed, allow_unlocked=True)
         self.assert_as_before()
 
+    def test_commit_whose_lock_this_version_cannot_read(self):
+        # A lock from before the migration of the seals to schema 2.
+        (self.root / 'sealed.lock').write_text('{"units": {}}\n')
+        self.git('add', 'sealed.lock')
+        self.git('commit', '-q', '-m', 'Write a lock of schema 1.')
+        old = self.git('rev-parse', 'HEAD')
+        self.git('revert', '--no-edit', 'HEAD')
+        self.before = self.state()
+        self._assert_refused(pipeline.PipelineError,
+                             'cannot be read by this version.*--commit HEAD',
+                             old)
+        self.assert_as_before()
+
     def test_agent_that_does_not_start(self):
 
         def missing(argv, cwd, env, stdin):
