@@ -642,6 +642,30 @@ class StopTest(PaperTestCase):
             self.run_paper()
 
 
+class BudgetTest(PaperTestCase):
+    """--budget stops a paper between stages, and the next run goes on."""
+
+    def test_a_spent_budget_stops_the_paper_and_the_next_run_goes_on(self):
+        outcome = self.run_paper(until='survey', budget=10)
+        self.assertIn('the budget of 10 tokens is spent', outcome.stopped)
+        self.assertFalse(outcome.complete)
+        # The Setup is merged; the calibration did not start.
+        self.assertEqual(outcome.merged, ('setup toy',))
+        again = self.run_paper(until='survey')
+        self.assertTrue(again.complete, again.stopped)
+        self.assertIn('survey toy', again.merged)
+
+    def test_a_budget_counts_only_the_runs_of_this_command(self):
+        self.run_paper(until='setup')
+        # The Setup's runs came before; this command starts none until the
+        # calibration has spent what it spends.
+        outcome = self.run_paper(until='survey', budget=10**6)
+        self.assertTrue(outcome.complete, outcome.stopped)
+        self.assertTrue(
+            any('of a budget of 1.0M tokens spent' in line
+                for line in self.lines))
+
+
 class ResearchTest(PaperTestCase):
     """Candidates, rounds and the owner's policy on grades."""
 

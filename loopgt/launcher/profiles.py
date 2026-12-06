@@ -55,7 +55,7 @@ PROFILES_FILE = 'agents/profiles.json'
 ENV_NAME = f'{backends.ENV_PREFIX}PROFILE'
 # The flags whose defaults a profile may set.
 OPTIONS = ('until', 'candidates', 'challenges', 'max_rounds', 'solvers',
-           'solve_rounds', 'wait_on_limit')
+           'solve_rounds', 'wait_on_limit', 'budget')
 # A flag that a command names otherwise: auto-solve's --rounds is
 # auto-paper's --solve-rounds.
 ALIASES = {'solve_rounds': ('solve_rounds', 'rounds')}

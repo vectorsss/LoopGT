@@ -108,6 +108,7 @@ from loopgt.core import lean_audit
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.launcher import runner
+from loopgt.pipelines import budget
 from loopgt.pipelines import calibration
 from loopgt.pipelines import challenge
 from loopgt.pipelines import delivery
@@ -165,6 +166,9 @@ class PaperOptions:
         auto_solve: Run Solvers on the sealed challenges (stage 5).
         solvers: How many Solvers run at once, at most.
         solve_rounds: How many rounds of Solvers each challenge gets.
+        budget: The weighted tokens that the agent runs of this command may
+            use (``budget``); past it, the paper stops at the next stage or
+            the next question, and the next run goes on. None for no limit.
         skip_build: Seal without requiring the Lean modules to build.
         permission: Permission level of every agent, or None for the
             environment's.
@@ -184,6 +188,7 @@ class PaperOptions:
     auto_solve: bool = False
     solvers: int = paper_solve.DEFAULT_SOLVERS
     solve_rounds: int = paper_solve.DEFAULT_ROUNDS
+    budget: int | None = None
     skip_build: bool = False
     permission: str | None = None
     allow_unlocked: bool = False
@@ -260,6 +265,30 @@ class _Paper:
         if run_ids:
             self.state.runs.setdefault(line, []).extend(run_ids)
             self.save()
+
+    def check_budget(self) -> None:
+        """Stops the paper once the runs of this command have spent its
+        budget (``budget``); says how much they have spent otherwise.
+
+        Raises:
+            Stop: If they have spent it.
+        """
+        limit = self.options.budget
+        if limit is None:
+            return
+        before = self.session.paper_runs or frozenset()
+        used = budget.spent(self.root, [
+            run for runs in self.state.runs.values()
+            for run in runs if run not in before
+        ])
+        if used >= limit:
+            raise _Stop(f'the budget of {budget.show(limit)} tokens is spent: '
+                        f'the runs of this command used {budget.show(used)}, '
+                        'weighted (docs/agents.md, "Profiles"). Run '
+                        'auto-paper again to go on, with a budget for the '
+                        'next part')
+        self.log(f'{self.domain}: {budget.show(used)} of a budget of '
+                 f'{budget.show(limit)} tokens spent')
 
     def resuming(self, line: str) -> str | None:
         """Returns the branch of the stage in progress if it is ``line``'s
@@ -606,6 +635,7 @@ def _challenge_stage(paper: _Paper) -> None:
             continue
         if options.challenges is not None and len(sealed) >= options.challenges:
             break
+        paper.check_budget()
         line = f'challenge {name}@{question}'
         side = paper.side(line, f'{name}-{question}')
         outcome = challenge.auto_challenge(
@@ -803,6 +833,9 @@ def auto_paper(root: pathlib.Path,
                    paper_record.enter(repository, root, domain),
                    runner_factory,
                    session=pipeline.Session() if session is None else session)
+    if paper.session.paper_runs is None:
+        paper.session.paper_runs = frozenset(
+            run for runs in paper.state.runs.values() for run in runs)
     if options.source:
         paper.state.source = options.source
         paper.save()
@@ -856,6 +889,7 @@ def _run(paper: _Paper) -> str:
               paper_solve.solve_stage, paper_research.research_stage)
     try:
         for stage, name in zip(stages, UNTIL):
+            paper.check_budget()
             stage(paper)
             if name == paper.options.until:
                 break

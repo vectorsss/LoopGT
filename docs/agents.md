@@ -1353,6 +1353,25 @@ neither by `--profile` nor by `LOOPGT_PROFILE`, gets the file's `default`:
 *   The command prints what the profile set. The runs record the model and
     the effort they ran with, as always.
 
+A budget caps one command of `auto-paper` in tokens
+(`loopgt/pipelines/budget.py`):
+
+```bash
+python -m loopgt auto-paper <d> --budget 10M ...
+```
+
+Before each stage, each question of the challenges and of the Solvers, and
+each research candidate, the paper adds up the tokens that the agent runs
+of this command used, in all its attempts. Once they reach the budget, it
+stops there, as at any stop, and the next run of the command goes on, with
+a budget of its own. A run that has started is never cut short, so a stage
+can end above the budget. The count weighs the agents' own counters by
+Anthropic's prices relative to an input token: an input token 1, a token
+written to the cache 1.25, read from it 0.1, an output token 5; Codex's
+cached input counts as read, once. It is a guide to what a plan allows, not
+a meter of it: a counter it does not know, or a run that reports none, counts
+nothing. A profile may set a budget too (`"budget": 10000000`).
+
 Fewer challenges are fewer, not worse: the questions that the survey ranks
 first become challenges, the others stay open in the register for a later
 run (`--challenges all`, or `--profile full`). A cheaper Prover or Solver
@@ -1369,8 +1388,9 @@ On a small plan, the cheapest ways to take part are, from the cheapest:
 3.  Roles on another account: each role's backend is its own
     (`LOOPGT_BACKEND_<ROLE>`), so that, for example, Provers and Solvers run
     on `codex` and the Reviewers on `claude-code`.
-4.  A paper with `--profile lite`, in steps: each run of the command goes on
-    where the last one stopped, and `--wait-on-limit` waits for the limit.
+4.  A paper with `--profile lite` and a `--budget` that fits the plan, in
+    steps: each run of the command goes on where the last one stopped, and
+    `--wait-on-limit` waits for the limit.
 
 ### Usage limits
 

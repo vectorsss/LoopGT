@@ -93,6 +93,7 @@ def solve_stage(paper: Any) -> None:
     for question in _sealed_challenges(paper):
         if question in done:
             continue
+        paper.check_budget()
         paper.home()
         options = paper.options
         outcome = solve.solve(paper.root,
