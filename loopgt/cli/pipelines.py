@@ -25,6 +25,7 @@ from loopgt.pipelines import delivery
 from loopgt.pipelines import limit_wait
 from loopgt.pipelines import paper
 from loopgt.pipelines import pipeline
+from loopgt.pipelines import recheck
 from loopgt.pipelines import redelivery
 from loopgt.pipelines import research
 from loopgt.pipelines import research_outcome
@@ -438,6 +439,45 @@ def _cmd_blind_review(args: argparse.Namespace, root: pathlib.Path) -> int:
     return 0
 
 
+def _cmd_recheck(args: argparse.Namespace, root: pathlib.Path) -> int:
+    outcome = recheck.recheck(
+        root, args.domain,
+        recheck.RecheckOptions(papers=args.papers,
+                               units=tuple(args.unit or ()),
+                               permission=common.permission_flag(args),
+                               allow_unlocked=args.allow_unlocked,
+                               bot=args.bot,
+                               deliver=args.deliver))
+    placement = outcome.placement
+    if placement is not None:
+        for pdf, file in placement.placed:
+            print(f'placed {pdf} as {file}')
+        for pdf in placement.unmatched:
+            print(f'NOT MATCHED: {pdf} shows no source that a unit wants',
+                  file=sys.stderr)
+        for pdf, files in placement.ambiguous:
+            print(f'NOT MATCHED: {pdf} shows more than one: {", ".join(files)}',
+                  file=sys.stderr)
+    missing = sorted({
+        item.file
+        for item in outcome.wanted
+        if not (root / item.file).is_file()
+    })
+    for item in outcome.checked:
+        print(f'{item.unit}: RECHECK {item.verdict} ({item.file})')
+    if outcome.delivered.pull_request:
+        print(f'pull request: {outcome.delivered.pull_request}')
+    if missing:
+        print('Still missing; put each text there, or in a folder for '
+              '--papers, and run recheck again:\n  ' + '\n  '.join(missing),
+              file=sys.stderr)
+    if not outcome.wanted:
+        print(f'{args.domain}: every source was read in full; nothing to '
+              'recheck')
+    return 1 if any(
+        item.verdict == recheck.INCONSISTENT for item in outcome.checked) else 0
+
+
 def _cmd_scout(args: argparse.Namespace, root: pathlib.Path) -> int:
     outcome = scout.scout(
         root, args.domain, args.questions,
@@ -618,6 +658,27 @@ def _add_scout_command(commands) -> None:
     common.add_start_flags(scout_parser, 'the Reviewer',
                            'the Reviewer acts on GitHub as the bot')
     scout_parser.set_defaults(run=_cmd_scout)
+
+    recheck_parser = commands.add_parser(
+        'recheck',
+        help='have the units of a domain whose reviews could not read a '
+        'source in full rechecked against its text, once it is in '
+        'notes/sources/<domain>/')
+    recheck_parser.add_argument('domain')
+    recheck_parser.add_argument(
+        '--papers',
+        help='a folder of PDFs: each one that shows exactly one wanted '
+        'source, by DOI, arXiv id, or title and author, is copied where the '
+        'list puts it (needs pdftotext, from Poppler)')
+    recheck_parser.add_argument(
+        '--unit',
+        action='append',
+        help='recheck only this unit: a result id, or the domain for its '
+        'model; may be given more than once')
+    common.add_pipeline_flags(
+        recheck_parser, 'commit: one commit on a recheck/ branch when on main',
+        'the reviewers act on GitHub as the bot')
+    recheck_parser.set_defaults(run=_cmd_recheck)
 
 
 def _add_redeliver_command(commands) -> None:

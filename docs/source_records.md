@@ -150,6 +150,47 @@ not read in full is in `unverified_sources` also if its record says `full`:
 with an outside contributor, the word of the record's writer is what is not
 trusted. So the check does not compare an entry with `read`.
 
+## Rechecking
+
+What a Reviewer could not read in full stays unverified until someone reads
+it. Once a person has the texts, `recheck` has them read
+(`loopgt/pipelines/recheck.py`):
+
+```bash
+python -m loopgt recheck <d>                         # the list
+python -m loopgt recheck <d> --papers ~/Downloads    # find the files by content
+python -m loopgt recheck <d> --deliver pr            # recheck, in a pull request
+```
+
+1.  It lists, for each result of the domain, the record of each source that
+    its `unverified_sources` names, and the records of the model whose
+    `read` is not `full`. Each has a file in `notes/sources/<d>/`, named by
+    the surnames of its first two authors and its year,
+    `smith-jones-2010.pdf`; a source that two units want has one file.
+2.  With `--papers <dir>`, it reads the first two pages of each PDF in the
+    folder with `pdftotext`, from Poppler (`brew install poppler`,
+    `apt install poppler-utils`), and copies a PDF that shows exactly one
+    wanted source, by its DOI, its arXiv id, or its title with an author's
+    surname, to that source's file. A PDF that shows none, or more than one,
+    is listed and left alone. Without `--papers` it takes the files where
+    the list puts them.
+3.  Each unit with a text there is read, in place, by its reviewing role:
+    the Reviewer for a result, the Setup Reviewer for the model. It checks
+    every statement of the unit that rests on those sources, and writes
+    one file, `results/<id>/review_recheck.md` or
+    `domains/<d>/setup_recheck_agent.md`, with a section "Read in full",
+    one citation per line, that ends with `RECHECK: CONSISTENT` or
+    `RECHECK: INCONSISTENT`. A run that changes any other file, or leaves no
+    such line, is refused.
+4.  A result loses from `unverified_sources` the entries that the recheck
+    read in full, whatever its verdict: they were read. Its run joins the
+    unit's record of runs. `read` stays, since it is what the record's
+    writer read, and nothing sealed changes: an `INCONSISTENT` recheck is
+    for the owner, who decides whether the unit is unsealed and corrected.
+
+The sources of challenges and of surveys have no records yet, so they are not
+rechecked.
+
 ## What is checked, and when
 
 | Check | By |

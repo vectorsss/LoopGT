@@ -146,9 +146,10 @@ def with_profile(argv: Sequence[str], args: argparse.Namespace,
         f'--{flag.replace("_", "-")} {value}'
         for flag, value in options.items()
     ] + [f'{key}={value}' for key, value in sorted(added.items())]
-    print(f'profile {name}: ' + ('; '.join(shown) or 'nothing to set') +
-          ' (what the command line gives or the environment sets stays)',
-          file=sys.stderr)
+    if shown:
+        print(f'profile {name}: ' + '; '.join(shown) +
+              ' (what the command line gives or the environment sets stays)',
+              file=sys.stderr)
     return parsed
 
 
