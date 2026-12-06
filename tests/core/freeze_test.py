@@ -102,6 +102,7 @@ class _LockTestCase(unittest.TestCase):
             2, {
                 'u': {
                     'files': self._digests('a.lean'),
+                    'imports': {},
                     'review': {
                         'file': 'review.md',
                         'sha256': self._sha('review.md')
@@ -150,14 +151,38 @@ class _LockTestCase(unittest.TestCase):
 class LockTest(_LockTestCase):
     """Reading, writing and checking ``sealed.lock``."""
 
-    def test_a_missing_or_legacy_lock(self):
-        self.assertEqual(freeze.read_lock(self.root), freeze.Lock(1, {}, {}))
-        self._write({'units': {'u': {'files': self._digests('a.lean')}}})
-        self.assertEqual(
-            freeze.read_lock(self.root),
-            freeze.Lock(1, {'u': {
-                'files': self._digests('a.lean')
-            }}, {}))
+    def test_a_missing_lock_is_empty_and_one_of_schema_1_unreadable(self):
+        self.assertEqual(freeze.read_lock(self.root), freeze.Lock(2, {}, {}))
+        entry = {'files': self._digests('a.lean'), 'imports': {}}
+        # Schema 1, which the one migration of the seals replaced: no
+        # schema and no records, seals without imports, and the audit of a
+        # calibration inside a seal.
+        for raw in ({
+                'units': {
+                    'u': entry
+                }
+        }, {
+                'schema': 1,
+                'units': {
+                    'u': entry
+                }
+        }, {
+                'schema': 2,
+                'units': {
+                    'u': {
+                        'files': entry['files']
+                    }
+                },
+                'attestations': {}
+        }, {
+                'schema': 2,
+                'units': {
+                    'u': dict(entry, calibration={'u.t': []})
+                },
+                'attestations': {}
+        }):
+            with self.subTest(raw=raw):
+                self._unreadable(raw)
 
     def test_write_lock_round_trip(self):
         freeze.write_lock(self.root, self.lock)
@@ -182,14 +207,16 @@ class LockTest(_LockTestCase):
             'not JSON': '{',
             'not an object': [],
             'an unknown section': {
+                'schema': 2,
                 'units': {},
+                'attestations': {},
                 'extra': {}
             },
             'no units': {
                 'schema': 2,
                 'attestations': {}
             },
-            'attestations in schema 1': {
+            'no schema': {
                 'units': {},
                 'attestations': {}
             },
@@ -209,7 +236,8 @@ class LockTest(_LockTestCase):
             },
             'a schema that is a boolean': {
                 'schema': True,
-                'units': {}
+                'units': {},
+                'attestations': {}
             },
             'a schema that is a float': {
                 'schema': 2.0,
@@ -217,9 +245,11 @@ class LockTest(_LockTestCase):
                 'attestations': {}
             },
             'units that are not objects': {
+                'schema': 2,
                 'units': {
                     'u': []
-                }
+                },
+                'attestations': {}
             },
             'attestations that are not objects': {
                 'schema': 2,
@@ -229,27 +259,37 @@ class LockTest(_LockTestCase):
                 }
             },
             'an entry without files': {
+                'schema': 2,
                 'units': {
-                    'u': {}
-                }
+                    'u': {
+                        'imports': {}
+                    }
+                },
+                'attestations': {}
             },
             'a digest that is not one': {
+                'schema': 2,
                 'units': {
                     'u': {
                         'files': {
                             'a.lean': 'aa'
-                        }
+                        },
+                        'imports': {}
                     }
-                }
+                },
+                'attestations': {}
             },
             'an upper-case digest': {
+                'schema': 2,
                 'units': {
                     'u': {
                         'files': {
                             'a.lean': sha.upper()
-                        }
+                        },
+                        'imports': {}
                     }
-                }
+                },
+                'attestations': {}
             },
         }
         for name, raw in cases.items():
@@ -363,6 +403,11 @@ class LockTest(_LockTestCase):
         cases = {
             'imports that are not digests':
                 dict(entry, imports={'x': 'y'}),
+            'no imports': {
+                name: value
+                for name, value in entry.items()
+                if name != 'imports'
+            },
             'a review that is a list':
                 dict(entry, review=[]),
             'a time that is a number':
@@ -376,15 +421,21 @@ class LockTest(_LockTestCase):
         }
         for name, bad in cases.items():
             with self.subTest(name=name):
-                self._unreadable({'units': {'u': bad}})
+                self._unreadable({
+                    'schema': 2,
+                    'units': {
+                        'u': bad
+                    },
+                    'attestations': {}
+                })
 
     def test_json_that_nests_too_deep_is_unreadable(self):
         # Deeper than json reads: json raises RecursionError.
-        self._unreadable('{"units": {"u": {"files": {}, "x": ' + '[' * 100000 +
-                         ']' * 100000 + '}}}')
+        start = ('{"schema": 2, "attestations": {}, "units": {"u": '
+                 '{"files": {}, "imports": {}, "x": ')
+        self._unreadable(start + '[' * 100000 + ']' * 100000 + '}}}')
         # Deeper than any lock, which json reads.
-        self._unreadable('{"units": {"u": {"files": {}, "x": ' + '[' * 40 +
-                         ']' * 40 + '}}}')
+        self._unreadable(start + '[' * 40 + ']' * 40 + '}}}')
 
     def test_review_and_attested_files_are_protected(self):
         freeze.write_lock(self.root, self.lock)
@@ -560,9 +611,11 @@ class LockTest(_LockTestCase):
             freeze.record_in_force(self.root, self.lock, key, record))
         # Its unit sealed with other content: out of force, whatever the
         # files.
-        other = freeze.Lock(2, {'u': {
-            'files': self._digests('dep.lean')
-        }}, self.lock.attestations)
+        other = freeze.Lock(
+            2, {'u': {
+                'files': self._digests('dep.lean'),
+                'imports': {}
+            }}, self.lock.attestations)
         self.assertFalse(freeze.record_in_force(self.root, other, key, record))
         # Frozen with that content instead: in force.
         (self.root / 'FROZEN').write_text('tool.py\na.lean\n')
@@ -674,10 +727,11 @@ class LockAgainstRefTest(_LockTestCase):
                     'HEAD'
                 ])
 
-    def test_a_lower_schema_is_reported(self):
+    def test_a_lock_of_schema_1_is_reported(self):
+        # As a tool that does not know the records would write it.
         self._write({'units': self.lock.units})
-        self.assertIn('sealed.lock: schema 1 is lower than 2 at revision HEAD',
-                      freeze.check_against_ref(self.root, 'HEAD'))
+        self.assertIn('sealed.lock: unreadable',
+                      ' '.join(freeze.check_against_ref(self.root, 'HEAD')))
 
 
 if __name__ == '__main__':

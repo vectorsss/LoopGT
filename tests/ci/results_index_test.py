@@ -76,7 +76,8 @@ class ResultsIndexTest(git_fixture.GitTestCase):
     def test_seal_makes_a_stale_base_fail_a_maintainer(self):
         self.base = self.commit({'results/r/result.json': _record('rejected')},
                                 'Merge a claim that awaits its seal.')
-        self.commit({'sealed.lock': '{"units": {}}\n'})
+        self.commit(
+            {'sealed.lock': '{"attestations": {}, "schema": 2, "units": {}}\n'})
         report = self._check(strict=False)
         self.assertEqual(len(report.problems), 1)
         self.assertIn('status --write', report.problems[0])

@@ -2,7 +2,7 @@
 files, the audits and checks, the ledger, the site, the scaffolds, the
 review levels, and the seals and their records.
 
-``seal``, ``unseal``, ``attest``, ``revoke`` and ``migrate-seals`` change
+``seal``, ``unseal``, ``attest`` and ``revoke`` change
 ``sealed.lock``. The owner runs them, or a pipeline in its own process,
 never an agent (``AGENTS.md``, rule 1). ``unseal`` and ``revoke`` name the
 seals that the change leaves stale, those that ``seal.stale`` finds fresh
@@ -34,7 +34,6 @@ from loopgt.core import challenges
 from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import lean_audit
-from loopgt.core import migration
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.core import solutions
@@ -501,47 +500,6 @@ def _cmd_revoke(args: argparse.Namespace, root: pathlib.Path) -> int:
     return 0
 
 
-def _cmd_migrate_seals(args: argparse.Namespace, root: pathlib.Path) -> int:
-    # Like loopgt/core/migration.py, transitional: removed in PR C.
-    if migration.resolve(root, args.ref) is None:
-        print(f'error: {args.ref} names no commit here, so the history of the '
-              'seals cannot be compared with it. The owner fetches it first '
-              '(`git fetch origin`), or names another trusted revision with '
-              '--ref.')
-        return 2
-    report = migration.migrate(root,
-                               args.accept,
-                               check_only=args.check,
-                               ref=args.ref)
-    if report.problems:
-        print('REFUSED: nothing changed.')
-    elif args.check:
-        print('Checked: nothing changed.')
-    if report.changed:
-        print(
-            'It would change:' if report.problems or args.check else 'Changed:')
-        for line in report.changed:
-            print(f'  {line}')
-    elif not report.problems:
-        print('Nothing to migrate: every seal records its imports.')
-    if report.history:
-        print('The files each seal imports, against the commit its review run '
-              'started from:')
-        for verdict in report.history:
-            accepted = (' (accepted)'
-                        if verdict.status == migration.DIFFERENT and
-                        verdict.unit in args.accept else '')
-            print(f'  {verdict.unit}\t{verdict.file}\t{verdict.status}'
-                  f'{accepted}\t{verdict.detail}')
-    if report.problems:
-        return common.print_problems(report.problems, '')
-    if report.changed and not args.check:
-        print('Next: `python -m loopgt status --write`, then commit '
-              'sealed.lock, the challenges\' JSON files, their '
-              'calibration.json and results/README.md together.')
-    return 0
-
-
 def _add_challenge_commands(commands) -> None:
     """Adds the scaffolds of challenges and of their solutions."""
     challenge_parser = commands.add_parser(
@@ -700,24 +658,3 @@ def _add_record_commands(commands) -> None:
                                required=True,
                                help='why, in a sentence')
     revoke_parser.set_defaults(run=_cmd_revoke)
-
-    migrate_parser = commands.add_parser(
-        'migrate-seals',
-        help='HUMAN ONLY: move the seals to schema 2, once (transitional)')
-    migrate_parser.add_argument(
-        '--check',
-        action='store_true',
-        help='compute and report, and leave the repository as it was')
-    migrate_parser.add_argument(
-        '--accept',
-        action='append',
-        default=[],
-        metavar='UNIT',
-        help='a unit whose imports may differ from the commit its review '
-        'started from; may be repeated')
-    migrate_parser.add_argument(
-        '--ref',
-        default='origin/main',
-        help='the trusted revision whose history the files that seals import '
-        'are compared with (default: origin/main); fetch it first')
-    migrate_parser.set_defaults(run=_cmd_migrate_seals)

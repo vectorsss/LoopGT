@@ -55,9 +55,8 @@ otherwise the target is a ``statement_mismatch``.
 A challenge (``challenges``) has no theorem of its own: a solution to it is
 a claim. Its calibration is audited here like a Setup's targets, with the
 unit ``<domain>@<question>``: the targets that
-``challenges/<question>/calibration.json`` lists (or a legacy JSON file,
-which is transitional: removed in PR C), each statement in the module
-``Challenges/<Question>/Calibration``, each theorem in
+``challenges/<question>/calibration.json`` lists, each statement in the
+module ``Challenges/<Question>/Calibration``, each theorem in
 ``Challenges/<Question>/Calibration/Proof``, which the audit builds, and
 each checked for vacuity as a claim is. They are not the domain's targets
 (``domains``), so the Setup's calibration never sees them. The audit of a

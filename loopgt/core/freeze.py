@@ -39,13 +39,14 @@ records specifications that were made immutable *without* a human review
     challenge, each about one version of a unit's content. They are only
     ever appended; a ``revoke`` record withdraws one.
 
-A file without ``schema`` is the format of schema 1, which has no
-attestations (transitional: removed in PR C). ``read_lock`` reads both and
-never fails open: JSON that does
-not read or nests too deep, a section it does not know, a section of the
-wrong form, a unit entry or a record whose fields do not have their form
-(``parse_lock``) is an error, never an empty lock. ``write_lock``, the only
-writer of the file, always writes schema 2.
+``read_lock`` reads schema 2 alone and never fails open: JSON that does
+not read or nests too deep, a section it does not know or lacks, a section
+of the wrong form, another schema, a unit entry or a record whose fields
+do not have their form (``parse_lock``) is an error, never an empty lock.
+So is a unit entry without ``imports``, or with the audit of a calibration
+inside it (``calibration``), as seals held before the records of evidence:
+the one migration of the seals to schema 2 moved every such seal.
+``write_lock``, the only writer of the file, writes schema 2.
 
 This module treats sealed files exactly like frozen ones: ``check``
 verifies them and a run must not touch them. So it treats the review file
@@ -88,10 +89,8 @@ LIST_NAME = 'FROZEN'
 LOCK_NAME = 'frozen.lock'
 SEAL_NAME = 'sealed.lock'
 
-# The schema that ``write_lock`` writes, and every schema ``read_lock``
-# reads; schema 1 is transitional: removed in PR C.
+# The schema that ``write_lock`` writes and ``read_lock`` reads.
 SCHEMA = 2
-SCHEMAS = (1, 2)
 # The kind of a record that withdraws another (``attestations``).
 REVOKE = 'revoke'
 
@@ -118,9 +117,10 @@ _ENTRY_FIELDS = {
     'sealed_at': str,
     'review': dict,
     'derived': dict,
-    # A seal's own audit, legacy, transitional: removed in PR C.
-    'calibration': dict,
 }
+# The field in which a seal of schema 1 recorded the audit of a calibration,
+# which schema 2 records apart (``attestations``).
+_SCHEMA_1_AUDIT = 'calibration'
 
 
 @dataclasses.dataclass(frozen=True)
@@ -128,8 +128,7 @@ class Lock:
     """The content of ``sealed.lock``.
 
     Attributes:
-        schema: 1 for the legacy format, which has no attestations
-            (transitional: removed in PR C), or 2.
+        schema: The schema, ``SCHEMA``.
         units: The seal entries, by unit name.
         attestations: The records of evidence, by key.
     """
@@ -309,11 +308,13 @@ def _entry_problem(name: str, entry: dict) -> str | None:
     """Says why the unit entry of a unit in ``sealed.lock`` does not have
     its form, or returns None. Its other fields are the readers' to
     judge."""
-    # Imports are optional, transitional: removed in PR C.
-    for field in ('files', *(('imports',) if 'imports' in entry else ())):
+    for field in ('files', 'imports'):
         if not is_paths(entry.get(field)):
             return (f'the "{field}" of {name} are not an object of '
                     'path -> sha256')
+    if _SCHEMA_1_AUDIT in entry:
+        return (f'{name} records the audit of a calibration in its entry, as '
+                'seals did before the records of evidence')
     for field, form in _ENTRY_FIELDS.items():
         if field in entry and not isinstance(entry[field], form):
             return f'the "{field}" of {name} is not of the type {form.__name__}'
@@ -372,10 +373,11 @@ def parse_lock(text: str | bytes) -> Lock:
     Raises:
         ValueError: If the content is not JSON, nests deeper than any lock
             does, is not an object, has a section this module does not know,
-            has no ``units``, has ``attestations`` without schema 2 or schema
-            2 without them, a section that is not an object of objects, or a
-            schema that is not 1 or 2; if a unit entry has no ``files`` of
-            path -> sha256, or another field of the wrong type; or if a
+            lacks ``schema``, ``units`` or ``attestations``, has a section
+            that is not an object of objects, or a schema that is not 2; if
+            a unit entry has no ``files`` or no ``imports`` of path ->
+            sha256, has another field of the wrong type, or records the
+            audit of a calibration (``calibration``); or if a
             record does not have the form of one: text for ``kind``,
             ``unit`` and ``recorded_at``, and for a ``revoke`` ``revokes``
             and ``reason``, and otherwise ``origin``; path -> sha256 for
@@ -397,19 +399,16 @@ def parse_lock(text: str | bytes) -> Lock:
     if unknown:
         raise ValueError(f'{SEAL_NAME} is unreadable: unknown sections '
                          f'{unknown}')
-    schema = raw.get('schema', 1)
+    missing = sorted(_SECTIONS - set(raw))
+    if missing:
+        raise ValueError(f'{SEAL_NAME} is unreadable: it has no {missing}')
+    schema = raw['schema']
     if (not isinstance(schema, int) or isinstance(schema, bool) or
-            schema not in SCHEMAS):
+            schema != SCHEMA):
         raise ValueError(f'{SEAL_NAME} is unreadable: the schema is '
-                         f'{schema!r}, not one of {SCHEMAS}')
-    if 'units' not in raw:
-        raise ValueError(f'{SEAL_NAME} is unreadable: it has no "units"')
-    if ('attestations' in raw) != (schema == SCHEMA):
-        raise ValueError(f'{SEAL_NAME} is unreadable: "attestations" belong to '
-                         f'schema {SCHEMA}, and schema {SCHEMA} has them')
+                         f'{schema!r}, not {SCHEMA}')
     units = _object_of_objects(raw['units'], 'units')
-    attestations = _object_of_objects(raw.get('attestations', {}),
-                                      'attestations')
+    attestations = _object_of_objects(raw['attestations'], 'attestations')
     for name, entry in units.items():
         problem = _entry_problem(name, entry)
         if problem:
@@ -429,8 +428,7 @@ def read_lock(root: pathlib.Path) -> Lock:
         root: Repository root.
 
     Returns:
-        The lock; schema 1 with nothing in it if the file does not exist
-        (transitional: removed in PR C, with schema 1).
+        The lock; nothing in it if the file does not exist.
 
     Raises:
         ValueError: If the file exists but is not a valid seal file
@@ -438,7 +436,7 @@ def read_lock(root: pathlib.Path) -> Lock:
     """
     path = root / SEAL_NAME
     if not path.is_file():
-        return Lock(1, {}, {})
+        return Lock(SCHEMA, {}, {})
     try:
         text = path.read_bytes()
     except OSError as error:

@@ -284,19 +284,23 @@ class KeptTest(_RulesCase):
         key, _ = self._attest()
         self.base = self._commit('Attest')
         units = self._lock().units
-        # As a tool written before the records would write the lock.
+        # As a tool written before the records would write the lock: in
+        # schema 1, which no longer reads.
         (self.root / freeze.SEAL_NAME).write_text(
             json.dumps({'units': units}, indent=2, sort_keys=True) + '\n')
         for kind in (stages.MANUAL, '', stages.SEAL):
             with self.subTest(kind=kind):
                 found = lock_rules.problems(self.root, self._segment(kind))
                 self.assertTrue(
-                    any(f'changes or removes the record {key}' in problem
+                    any('sealed.lock is unreadable' in problem
                         for problem in found), found)
-                self.assertTrue(
-                    any('lowers the schema of sealed.lock from 2 to 1' in
-                        problem for problem in found), found)
                 fake_repo.git(self.root, 'reset', '-q', '--soft', 'HEAD~1')
+        # Or in schema 2 without them.
+        freeze.write_lock(self.root, freeze.Lock(2, units, {}))
+        found = lock_rules.problems(self.root, self._segment(stages.MANUAL))
+        self.assertTrue(
+            any(f'changes or removes the record {key}' in problem
+                for problem in found), found)
 
     def test_a_changed_record_fails(self):
         key, record = self._attest()
@@ -314,7 +318,8 @@ class KeptTest(_RulesCase):
         ])
 
     def test_a_lock_that_does_not_read_fails(self):
-        (self.root / freeze.SEAL_NAME).write_text('{"units": {"toy": {}}}\n')
+        (self.root / freeze.SEAL_NAME).write_text(
+            '{"attestations": {}, "schema": 2, "units": {"toy": {}}}\n')
         found = lock_rules.problems(self.root, self._segment(stages.MANUAL))
         self.assertEqual(len(found), 1, found)
         self.assertIn('sealed.lock is unreadable: the "files" of toy', found[0])
@@ -334,11 +339,14 @@ class ReadingTest(unittest.TestCase):
         for file in ('/abs/review.md', 'a//b.md',
                      'domains/toy/../../etc/passwd', 'a\\b.md', 5, None):
             text = json.dumps({
+                'attestations': {},
+                'schema': 2,
                 'units': {
                     'toy': {
                         'files': {
                             'x': 'a' * 64
                         },
+                        'imports': {},
                         'review': {
                             'file': file,
                             'sha256': 'b' * 64

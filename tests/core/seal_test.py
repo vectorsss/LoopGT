@@ -414,11 +414,16 @@ class CalibrationSealTest(SealTestCase):
         with self.assertRaisesRegex(seal.SealError, 'has no calibration'):
             self._seal(self._UNIT)
 
-    def test_a_challenge_in_the_legacy_layout_is_refused(self):
-        fake_repo.write_challenge(self.root, legacy=True)
-        with self.assertRaisesRegex(
-                seal.SealError, 'move the calibration to .*/worst_ratio/'
-                'calibration.json'):
+    def test_a_json_file_that_lists_a_calibration_is_refused(self):
+        fake_repo.write_challenge(self.root)
+        file = self.root / 'domains/toy/challenges/worst_ratio.json'
+        file.write_text(
+            json.dumps({
+                **json.loads(file.read_text()), 'calibration':
+                    fake_repo.calibration_record()
+            }))
+        with self.assertRaisesRegex(seal.SealError,
+                                    "unknown keys \\['calibration'\\]"):
             self._seal(self._UNIT)
         self.assertEqual(seal.level(self.root, self._UNIT), seal.DRAFT)
 
@@ -503,7 +508,7 @@ class CalibrationSealTest(SealTestCase):
     def test_a_challenge_sealed_before_calibrations_keeps_its_level(self):
         fake_repo.write_challenge(
             self.root, record=fake_repo.challenge_record(calibrated=False))
-        fake_repo.legacy_seal(self.root, self._UNIT)
+        fake_repo.hand_seal(self.root, self._UNIT)
         self.assertEqual(len(freeze.read_seals(self.root)[self._UNIT]['files']),
                          2)
         self.assertEqual(seal.level(self.root, self._UNIT), seal.AGENT)
@@ -511,30 +516,19 @@ class CalibrationSealTest(SealTestCase):
         self.assertIn('no calibration',
                       seal.uncalibrated(self.root, self._UNIT))
 
-    def test_a_legacy_seal_keeps_the_rule_of_its_layout(self):
-        fake_repo.write_challenge(self.root, legacy=True)
-        entry = fake_repo.legacy_seal(self.root, self._UNIT)
-        self.assertEqual(len(entry['files']), 3)
+    def test_a_migrated_seal_is_calibrated_by_its_record(self):
+        fake_repo.write_challenge(self.root)
+        key, record = fake_repo.migrated_seal(self.root, self._UNIT)
         self.assertEqual(seal.level(self.root, self._UNIT), seal.AGENT)
+        self.assertEqual(seal.stale(self.root, self._UNIT), [])
         self.assertIsNone(seal.uncalibrated(self.root, self._UNIT))
         self.assertEqual(freeze.check(self.root), [])
-        lock = freeze.read_lock(self.root)
-        # A seal that records its imports was made since the records of
-        # evidence, and seal refuses the legacy layout: it is a forgery.
-        forged = {
-            **lock.units[self._UNIT], 'imports':
-                seal.imports(self.root, seal.parse_unit(self._UNIT))
-        }
-        freeze.write_lock(
-            self.root, freeze.Lock(2, {
-                **lock.units, self._UNIT: forged
-            }, {}))
-        self.assertIn('which no seal made since the records of evidence holds',
-                      seal.uncalibrated(self.root, self._UNIT))
-        del lock.units[self._UNIT]['calibration']
-        freeze.write_lock(self.root, lock)
-        self.assertIn('records no audit',
-                      seal.uncalibrated(self.root, self._UNIT))
+        self.assertEqual(
+            attestations.effective(
+                self.root, freeze.read_lock(self.root), self._UNIT,
+                'calibration',
+                attestations.published_reader(self.root, self._UNIT)),
+            (key, record))
 
     def test_only_a_sealed_challenge_is_calibrated(self):
         fake_repo.write_challenge(self.root)
@@ -571,19 +565,20 @@ class SealDerivedTest(fake_repo.TestCase):
         with self.assertRaisesRegex(seal.SealError, 'not calibrated'):
             self._seal()
 
-    def test_a_challenge_in_the_legacy_layout_is_refused(self):
-        root = self.root.parent / f'{self.root.name}-legacy'
+    def test_a_solution_relies_on_the_record_of_a_migrated_seal(self):
+        root = self.root.parent / f'{self.root.name}-migrated'
         root.mkdir()
         self.addCleanup(shutil.rmtree, root)
         fake_repo.make(root)
-        fake_repo.write_solvable(root, legacy=True)
+        fake_repo.write_solvable(root, migrated=True)
         scaffold.new_solution(root, 'worst_ratio', 'lower', '17/12')
         self._prove(root)
-        self.assertIsNone(seal.uncalibrated(root, 'toy@worst_ratio'))
-        with self.assertRaisesRegex(seal.SealError, 'migrate the seals'):
-            seal.seal_derived(root,
-                              self._UNIT,
-                              runner=fake_repo.lean_from_proved_file)
+        [(key, record)] = freeze.read_lock(root).attestations.items()
+        self.assertEqual(record['origin'], 'migrate')
+        entry = seal.seal_derived(root,
+                                  self._UNIT,
+                                  runner=fake_repo.lean_from_proved_file)
+        self.assertEqual(entry['relies_on'], [key])
 
     def test_a_calibration_that_no_longer_holds_is_refused(self):
         self._prove()
@@ -842,9 +837,15 @@ class SealedProtectionTest(SealTestCase):
 
         def self_seal(cwd):
             (cwd / 'sealed.lock').chmod(0o644)
-            units = freeze.read_seals(cwd)
-            units['other'] = {'files': {}}
-            (cwd / 'sealed.lock').write_text(json.dumps({'units': units}))
+            found = freeze.read_lock(cwd)
+            freeze.write_lock(
+                cwd,
+                freeze.Lock(found.schema, {
+                    **found.units, 'other': {
+                        'files': {},
+                        'imports': {}
+                    }
+                }, found.attestations))
 
         record = self._run(self_seal)
         self.assertEqual(record.status, run_record.VOIDED)

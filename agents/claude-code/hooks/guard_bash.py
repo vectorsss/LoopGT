@@ -2,8 +2,8 @@
 
 ``analyse`` splits a command into simple commands, as far as the shell
 shows them, and finds what each writes and which of the hook's commands it
-runs: ``freeze lock``, ``seal``, ``unseal``, ``attest``, ``revoke`` and
-``migrate-seals``. It reads a command where the shell runs one:
+runs: ``freeze lock``, ``seal``, ``unseal``, ``attest`` and ``revoke``. It
+reads a command where the shell runs one:
 
 *   after a reserved word such as ``then``, and behind a command that runs
     another, such as ``timeout 600``, ``uv run`` or ``sudo -u <user>``,
@@ -40,10 +40,8 @@ UNSEAL = 'unseal'
 SEAL = 'seal'
 ATTEST = 'attest'
 REVOKE = 'revoke'
-# Transitional: removed in PR C, with the command.
-MIGRATE = 'migrate-seals'
 # The owner's commands on seals: blocked in every session.
-OWNER_COMMANDS = (UNSEAL, SEAL, ATTEST, REVOKE, MIGRATE)
+OWNER_COMMANDS = (UNSEAL, SEAL, ATTEST, REVOKE)
 
 _OPERATOR_CHARS = frozenset('();<>|&')
 # Redirections that write their target.
@@ -97,13 +95,12 @@ _PYTHON_INPUT = 'python'
 
 # The judgement by text, for a command that cannot be split into words.
 _ACTION_TEXT = re.compile(r'(freeze(?:\.py)?\s+lock)|\b(unseal)\b|'
-                          r'(?:\b|(?<=-m))loopgt\s+(seal|attest|revoke|'
-                          r'migrate-seals)(?![\w-])')
+                          r'(?:\b|(?<=-m))loopgt\s+(seal|attest|revoke)'
+                          r'(?![\w-])')
 # What Python code names: the package, and a command as a quoted word that
 # is an argument, as in a command line ``['loopgt', 'unseal', ...]``.
 _CODE_PACKAGE = re.compile(r'\bloopgt\b')
-_CODE_ACTION = re.compile(r'''[\[(,]\s*(['"])(unseal|seal|attest|revoke|'''
-                          r'''migrate-seals)\1''')
+_CODE_ACTION = re.compile(r'''[\[(,]\s*(['"])(unseal|seal|attest|revoke)\1''')
 _CODE_LOCK = re.compile(r'''(['"])freeze\1\s*,\s*(['"])lock\2''')
 
 

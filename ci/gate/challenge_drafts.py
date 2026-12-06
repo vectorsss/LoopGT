@@ -24,16 +24,13 @@ challenge of that question.
     the challenge's two files, which the base does not have, and may add
     its calibration, both files of it, and the proofs of the calibration.
     In ``challenges/<question>/`` it adds ``calibration.json`` and nothing
-    else, and no review. The JSON file has the form of ``challenges``,
-    without a calibration of its own: a draft that lists one under
-    ``calibration``, as challenges did before ``calibration.json``, is
-    refused, and so is one that has both. It names an open question of the
-    domain's register, and the domain's Setup is sealed or frozen. The Lean
-    file opens the challenge's namespace, and the calibration's file the
-    calibration's. The draft stays at the level ``draft`` until the owner's
-    pipeline seals it, with a calibration that the audit proves
-    (``loopgt.core.seal``). The Lean lint reads the Lean files like any
-    other (``lean_lint``).
+    else, and no review. The JSON file has the form of ``challenges`` and
+    names an open question of the domain's register, and the domain's Setup
+    is sealed or frozen. The Lean file opens the challenge's namespace, and
+    the calibration's file the calibration's. The draft stays at the level
+    ``draft`` until the owner's pipeline seals it, with a calibration that
+    the audit proves (``loopgt.core.seal``). The Lean lint reads the Lean
+    files like any other (``lean_lint``).
 """
 
 from collections.abc import Sequence
@@ -158,22 +155,6 @@ def _unit_files(root: pathlib.Path, domain: domains.Domain, question: str,
     return files
 
 
-def _legacy_problems(root: pathlib.Path, domain: str,
-                     question: str) -> list[str]:
-    """Refuses a draft that lists its calibration in its JSON file, the
-    legacy layout. Transitional: removed in PR C."""
-    if not challenges.legacy_calibration(root, domain, question):
-        return []
-    listed = challenges.calibration_json(domain, question)
-    both = (f', and {listed} too: keep it there alone' if
-            (root / listed).exists() else '')
-    return [
-        f'{challenges.json_file(domain, question)}: a new challenge lists its '
-        f'calibration in {listed}, not under "{challenges.CALIBRATION}" in its '
-        f'JSON file, as challenges did before; this one lists it there{both}'
-    ]
-
-
 def _file_problems(root: pathlib.Path, base: str, domain: domains.Domain,
                    question: str, changed: Sequence[str],
                    files: Sequence[str]) -> list[str]:
@@ -232,6 +213,5 @@ def check_strict(root: pathlib.Path, base: str,
         return [f'{unit}: the domain does not load: {error}']
     files = _unit_files(root, domain, question, changed)
     problems = _file_problems(root, base, domain, question, changed, files)
-    problems += _legacy_problems(root, domain_name, question)
     return problems or _content_problems(root, domain_name, question,
                                          [files[1], *files[3:]])

@@ -68,13 +68,6 @@ proofs are in ``Challenges/<Question>/Calibration/``, which is audited and
 never sealed (``lean_audit``). ``ids`` lists only the JSON files directly in
 ``challenges/``, so nothing in ``<question>/`` is a challenge.
 
-A challenge drafted before this layout listed its targets in its JSON file,
-under ``calibration``. ``load`` still reads that list when
-``calibration.json`` does not exist (``legacy_calibration``), and refuses a
-challenge that has both. This fallback is transitional: removed in PR C,
-once the migration of the seals (``migration``) moved every such list to
-``calibration.json``.
-
 Each target is an object:
 
 *   ``theorem`` and ``statement``: full names in the namespace
@@ -157,10 +150,6 @@ CERTIFIED_PREDICATE = 'RaisesLowerBound'
 _VALUE = re.compile(r'-?(?:0|[1-9][0-9]*)(?:/[1-9][0-9]*)?')
 _CERTIFICATE_TYPE = re.compile(r'[a-z][a-z0-9_]*')
 
-# The key of the calibration in a legacy JSON file (transitional: removed in
-# PR C), and the Lean names below the challenge's own: the namespace and file
-# of the statements, the module of the proofs.
-CALIBRATION = 'calibration'
 # The material of a calibration and its review, in ``<question>/``, and the
 # keys of ``calibration.json``.
 CALIBRATION_JSON = 'calibration.json'
@@ -169,6 +158,8 @@ _CALIBRATION_KEYS = frozenset({'challenge', 'targets'})
 # The review of the challenge itself, next to its JSON file:
 # ``<question>_review_agent.md``.
 REVIEW_SUFFIX = '_review_agent.md'
+# The Lean names below the challenge's own: the namespace and file of the
+# calibration's statements, and the module of its proofs.
 CALIBRATION_LEAN = 'Calibration'
 CALIBRATION_PROOF = 'Proof'
 FLOOR = 'floor'
@@ -254,8 +245,8 @@ class Challenge:
         question: The question's id.
         kind: ``bound`` or ``conjecture``.
         sides: For a bound, its sides by name; empty for a conjecture.
-        calibration: Its calibration, from ``calibration.json`` or a legacy
-            JSON file, or None if it has none.
+        calibration: Its calibration, from ``calibration.json``, or None if
+            it has none.
     """
     domain: str
     question: str
@@ -349,21 +340,6 @@ def calibration_proof_dir(domain: domains.Domain, question: str) -> str:
 def calibration_namespace(domain: str, question: str) -> str:
     """Returns the namespace of a challenge's calibration."""
     return f'{namespace(domain, question)}.{CALIBRATION_LEAN}'
-
-
-def legacy_calibration(root: pathlib.Path, domain: str, question: str) -> bool:
-    """Whether a challenge's JSON file has the key ``calibration``, as far
-    as it can be read: a file that cannot be read has none.
-
-    Such a challenge is in the legacy layout (module docstring), which the
-    migration of the seals ends. Transitional: removed in PR C.
-    """
-    try:
-        raw = json.loads(
-            (root / json_file(domain, question)).read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        return False
-    return isinstance(raw, dict) and CALIBRATION in raw
 
 
 def namespace(domain: str, question: str) -> str:
@@ -579,8 +555,7 @@ def parse(raw, domain: str, question: str) -> Challenge:
         question: The question's id, from the file's name.
 
     Returns:
-        The challenge, with the calibration of a legacy file, which lists
-        it under ``calibration``, and none otherwise.
+        The challenge, without a calibration (``with_calibration``).
 
     Raises:
         ChallengeError: If the content breaks the form of the module
@@ -599,8 +574,7 @@ def parse(raw, domain: str, question: str) -> Challenge:
     if kind not in KINDS:
         raise ChallengeError(
             f'{where}: the kind is "{kind}", not one of {", ".join(KINDS)}')
-    allowed = {'question', 'kind', CALIBRATION
-              } | (set(SIDES) if kind == BOUND else set())
+    allowed = {'question', 'kind'} | (set(SIDES) if kind == BOUND else set())
     unknown = sorted(set(raw) - allowed)
     if unknown:
         raise ChallengeError(f'{where}: unknown keys {unknown} for a {kind}')
@@ -610,11 +584,7 @@ def parse(raw, domain: str, question: str) -> Challenge:
     if kind == BOUND and not sides:
         raise ChallengeError(f'{where}: a bound has a "lower" or an "upper" '
                              'side, or both')
-    calibration = None
-    if CALIBRATION in raw:
-        calibration = _calibration(raw[CALIBRATION], where, domain, question,
-                                   kind, sides)
-    return Challenge(domain, question, kind, sides, calibration)
+    return Challenge(domain, question, kind, sides)
 
 
 def _read_json(root: pathlib.Path, name: str) -> object:
@@ -661,8 +631,7 @@ def load_statement(root: pathlib.Path, domain: str, question: str) -> Challenge:
     """Reads and checks a challenge's JSON file alone.
 
     Returns:
-        The challenge, with the calibration of a legacy JSON file, if it is
-        one (``parse``).
+        The challenge, without a calibration (``parse``).
 
     Raises:
         ChallengeError: If the file is missing or malformed.
@@ -683,17 +652,11 @@ def with_calibration(root: pathlib.Path, challenge: Challenge) -> Challenge:
         if that file does not exist.
 
     Raises:
-        ChallengeError: If ``calibration.json`` is malformed, or exists
-            while the JSON file still lists a calibration.
+        ChallengeError: If ``calibration.json`` is malformed.
     """
     name = calibration_json(challenge.domain, challenge.question)
     if not (root / name).exists():
         return challenge
-    if challenge.calibration is not None:
-        raise ChallengeError(
-            f'{json_file(challenge.domain, challenge.question)} lists a '
-            f'calibration and {name} exists: keep the calibration in '
-            f'{name} alone')
     return dataclasses.replace(challenge,
                                calibration=parse_calibration(
                                    _read_json(root, name), challenge))
@@ -702,9 +665,7 @@ def with_calibration(root: pathlib.Path, challenge: Challenge) -> Challenge:
 def load(root: pathlib.Path, domain: str, question: str) -> Challenge:
     """Reads and checks a challenge and its calibration.
 
-    The calibration comes from ``calibration.json`` if it exists, else from
-    the key ``calibration`` of a legacy JSON file (module docstring;
-    transitional: removed in PR C).
+    The calibration comes from ``calibration.json``, if it exists.
 
     Args:
         root: Repository root.
@@ -715,8 +676,8 @@ def load(root: pathlib.Path, domain: str, question: str) -> Challenge:
         The challenge.
 
     Raises:
-        ChallengeError: If the JSON file is missing or malformed,
-            ``calibration.json`` is malformed, or both list a calibration.
+        ChallengeError: If the JSON file is missing or malformed, or
+            ``calibration.json`` is malformed.
     """
     return with_calibration(root, load_statement(root, domain, question))
 

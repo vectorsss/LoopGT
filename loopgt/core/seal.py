@@ -14,8 +14,8 @@ What a seal guarantees
 2.  For a Setup: the manifest has a non-emptiness target and a calibration
     target, and the checkers pass their valid and forged fixtures. For a
     claim or a challenge: its domain's Setup is already sealed or frozen,
-    and a challenge's JSON file has the form of ``challenges``, in the
-    current layout, with checkers for the certificates it takes.
+    and a challenge's JSON file has the form of ``challenges``, with
+    checkers for the certificates it takes.
 3.  A completed run of the reviewing role reviewed the unit's content and
     recorded, when it started, the digests of the unit's files and of what
     they import (``units.review_scope``), and when it ended, the digest of
@@ -227,12 +227,6 @@ def _require_sealable(root: pathlib.Path, unit: Unit,
             'Seal or freeze the Setup first')
     if unit.kind != CHALLENGE:
         return
-    # The legacy layout, transitional: removed in PR C.
-    if challenges.legacy_calibration(root, unit.domain, unit.question):
-        raise SealError(
-            f'{unit.name}: its JSON file lists its calibration: move the '
-            'calibration to '
-            f'{challenges.calibration_json(unit.domain, unit.question)}')
     try:
         challenge = challenges.load(root, unit.domain, unit.question)
     except challenges.ChallengeError as error:
@@ -518,13 +512,6 @@ def check_attestable(root: pathlib.Path,
         raise SealError(
             f'{unit.name} is at level "{current}": only a sealed challenge is '
             'attested, and a frozen one is calibrated before it is frozen')
-    # Legacy seals, transitional: removed in PR C.
-    if challenges.legacy_calibration(root, unit.domain, unit.question):
-        raise SealError(f'{unit.name}: its JSON file lists its calibration: '
-                        'migrate the seals first')
-    if 'imports' not in found.units[unit.name]:
-        raise SealError(f'the seal of {unit.name} records no imports: migrate '
-                        'the seals first')
     reasons = stale(root, unit.name)
     if reasons:
         raise SealError(f'{unit.name} is stale: {"; ".join(reasons)}')
@@ -726,17 +713,11 @@ def _relied_on(root: pathlib.Path, unit: Unit, found: freeze.Lock,
     challenge, which ``seal_derived`` relies on.
 
     Raises:
-        SealError: If the challenge is a draft, in the legacy layout, stale
-            or not calibrated.
+        SealError: If the challenge is a draft, stale or not calibrated.
     """
     if level(root, challenge) == DRAFT:
         raise SealError(f'{unit.name}: the challenge {challenge} is still '
                         'a draft. Seal or freeze it first')
-    domain, _, question = challenge.partition('@')
-    # The legacy layout, transitional: removed in PR C.
-    if challenges.legacy_calibration(root, domain, question):
-        raise SealError(f'{unit.name}: the challenge {challenge} lists its '
-                        'calibration in its JSON file: migrate the seals first')
     reason = uncalibrated(root, challenge)
     if reason:
         raise SealError(f'{unit.name}: the challenge {challenge} is not '
@@ -877,10 +858,6 @@ def unseal(root: pathlib.Path, unit_name: str) -> list[str]:
     which its calibration rests on (module docstring, "Attested
     evidence").
 
-    While a seal that records no imports rests on the unit's files, the
-    unit is not unsealed: that seal could not tell when they change. This
-    rule is transitional: removed in PR C.
-
     Args:
         root: Repository root.
         unit_name: The sealed unit.
@@ -891,8 +868,7 @@ def unseal(root: pathlib.Path, unit_name: str) -> list[str]:
         are lowered.
 
     Raises:
-        SealError: If the unit is not sealed, or a seal that records no
-            imports rests on its files.
+        SealError: If the unit is not sealed.
     """
     found = _read_lock(root)
     if unit_name not in found.units:
@@ -903,17 +879,7 @@ def unseal(root: pathlib.Path, unit_name: str) -> list[str]:
         for name, entry in sorted(found.units.items())
         if name != unit_name
     }
-    blocking = [
-        name for name, entry in others.items()
-        if 'imports' not in entry and units.rests_on(root, name, files)
-    ]
-    if blocking:
-        raise SealError(
-            f'{unit_name} is not unsealed: {", ".join(blocking)} rest on its '
-            'files and their seals record no imports. Migrate the seals first')
     freeze.write_lock(root, dataclasses.replace(found, units=others))
     return [
-        name for name, entry in others.items()
-        if freeze.is_digests(entry.get('imports')) and files &
-        set(entry['imports'])
+        name for name, entry in others.items() if files & set(entry['imports'])
     ]

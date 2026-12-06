@@ -35,8 +35,11 @@ A record has a key ``<unit>/<kind>/<stamp>``, where ``<stamp>`` is its
 *   ``origin`` says how the record was made: by ``seal.seal`` with the
     unit's seal, from the review of the content and its material together;
     by ``seal.attest`` for a sealed unit, from a review of the material
-    alone; or by the one migration of the seals (``migration``), from a
-    seal that recorded the evidence inside its entry.
+    alone; or by the one migration of the seals to schema 2 of
+    ``sealed.lock``, from a seal of schema 1 that recorded the evidence
+    inside its entry. That migration is done: nothing writes a record of
+    origin ``migrate`` again, and the gate refuses one that a pull request
+    appends, but those it wrote stay valid.
 *   ``migrated_from`` holds the unit's files before that migration, which
     its review run saw: the content, with the JSON file as it was, and
     ``Calibration.lean``. Only a record of origin ``migrate`` has it.
@@ -97,10 +100,10 @@ no Lean:
     published records never change; a run that has them is newer than the
     migration;
 *   for a ``migrate`` record of a calibration, ``migrated_from`` is the
-    seal of a challenge in the legacy layout, whose review saw this
-    calibration: the content with ``Calibration.lean``, at the digest of the
-    record's ``files``, and every content file as it is now but the JSON
-    file, which the migration rewrote;
+    seal of a challenge of schema 1, whose JSON file listed its calibration
+    and whose review saw it: the content with ``Calibration.lean``, at the
+    digest of the record's ``files``, and every content file as it is now
+    but the JSON file, which the migration rewrote;
 *   no other record rests on the same run: one review backs one record. A
     record of origin ``seal`` shares its run with its seal, by design.
 
@@ -113,7 +116,7 @@ The record of a run is read in one of three ways, which the caller chooses:
     ``<unit home>/runs/<run id>/run.json`` (``unit_home``). Every judgment
     that ends up in a committed file or in CI reads runs this way: whether a
     challenge is calibrated, whether a seal is stale, levels, the ledger,
-    the index, the site, the migration and the gate. A record whose run is
+    the index, the site and the gate. A record whose run is
     only on this machine does not count there.
 *   ``local_reader`` reads this machine's ``runs/``: ``seal`` and
     ``attest`` check the record they write against the run they just made.
@@ -318,16 +321,16 @@ def _audit_problems(audit: object, proofs_dir: str,
 
 def _migrated_problems(unit: str, statements: str, record: dict) -> list[str]:
     """Checks that a calibration record of origin ``migrate`` rests on the
-    seal of a challenge in the legacy layout whose review saw this
-    calibration (module docstring)."""
+    seal of a challenge of schema 1 whose review saw this calibration
+    (module docstring)."""
     before = record[_MIGRATED_FROM]
     json_file = challenges.json_file(*challenge_of(unit))
     held = {*record['content'], statements}
     found = []
     if json_file not in before or set(before) != held:
         found.append(f'its {_MIGRATED_FROM} is not the content with '
-                     f'{statements}, as the seal of a challenge in the legacy '
-                     'layout held them')
+                     f'{statements}, as the seal of a challenge of schema 1 '
+                     'held them')
     seen = before.get(statements)
     if seen is None or seen != record['files'].get(statements):
         found.append(f'its {_MIGRATED_FROM} does not hold {statements} as its '

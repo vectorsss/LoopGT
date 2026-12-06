@@ -18,7 +18,7 @@ What is specific to Claude Code:
     the review file of every record in force, such as an attested
     calibration. It also blocks
     `freeze lock` and the owner's commands on seals: `seal`, `unseal`,
-    `attest`, `revoke` and `migrate-seals`, in the forms that
+    `attest` and `revoke`, in the forms that
     `hooks/guard_bash.py` reads: behind wrappers such as `timeout`,
     `uv run` or `sudo -u <user>`, in `bash -c`, `eval`, `watch` and
     `find -exec`, in command substitutions, in the here-document that a

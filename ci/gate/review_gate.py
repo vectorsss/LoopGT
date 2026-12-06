@@ -38,17 +38,15 @@ touched result:
     Every seal that the pull request adds or changes in ``sealed.lock``
     holds, whatever its unit (``seal``): its files are the unit's content as
     it is, and its ``imports`` what that content rests on now
-    (``seal.imports``). Like every seal that ``seal`` makes, it records no
-    audit of a calibration and seals no challenge whose JSON file lists its
-    calibration (transitional: removed in PR C, with that layout). A seal
-    with a review names the unit's review file, with its sha256 and an
-    approving verdict, and a run of the reviewing role whose record the
-    tree publishes (``run_files``): a completed review of the unit's content
-    (``review_kind`` ``content``), a run of its own that no other run
-    started (``parent_run``), that saw the files and the imports that the
-    seal holds and left the review that the seal names (``review_sha256``),
-    as ``seal`` asks of it (``seal.content_review_problems``). A seal
-    without a review is derived (``seal.seal_derived``): its claim is a
+    (``seal.imports``). A seal with a review names the unit's review file,
+    with its sha256 and an approving verdict, and a run of the reviewing
+    role whose record the tree publishes (``run_files``): a completed review
+    of the unit's content (``review_kind`` ``content``), a run of its own
+    that no other run started (``parent_run``), that saw the files and the
+    imports that the seal holds and left the review that the seal names
+    (``review_sha256``), as ``seal`` asks of it
+    (``seal.content_review_problems``). A seal without a review is derived
+    (``seal.seal_derived``): its claim is a
     solution whose files are what ``new-solution`` writes, of a challenge
     that is sealed or frozen, the seal names that challenge, side and value,
     and it relies on the effective calibrations (``attestations.effective``)
@@ -65,14 +63,9 @@ touched result:
     and kind in force and valid; one of origin ``seal`` or ``attest`` is
     about the content of its unit's seal, from its time on, and pins what
     its material imports (``seal_checks``).
-5.  The migration of the seals (``loopgt.core.migration``), transitional:
-    removed in PR C. A seal that changes, and records no ``imports`` at the
-    base, is the one that ``migration.expected`` makes of it from the files
-    of the base and of the pull request, the pull request appends exactly
-    the records of origin ``migrate`` that it makes, and it changes nothing
-    but ``sealed.lock``, the JSON files of the challenges whose calibration
-    it moves, their ``calibration.json`` and the index. No other record of
-    origin ``migrate`` is appended.
+5.  No record of origin ``migrate`` is appended. The one migration of the
+    seals to schema 2 wrote those that exist, which stay valid
+    (``attestations``), and nothing writes one again.
 
 A pull request that touches solutions (``loopgt.core.solutions``) and no
 other result follows the rules of ``solution_rules`` in place of rules 1 to
@@ -650,10 +643,10 @@ def _check_strict_questions(changed: Sequence[str], report: Report) -> None:
             'record of runs and the published files of its runs')
 
 
-def _check_seals(root: pathlib.Path, base: str, changed: Sequence[str],
-                 touched: set[str], report: Report) -> None:
+def _check_seals(root: pathlib.Path, base: str, touched: set[str],
+                 report: Report) -> None:
     """Applies rules 4 and 5 of the module docstring (``seal_checks``)."""
-    found = seal_checks.check(root, base, changed, touched)
+    found = seal_checks.check(root, base, touched)
     report.problems.extend(found.problems)
     report.notes.extend(found.notes)
 
@@ -744,7 +737,7 @@ def check(root: pathlib.Path,
             _check_strict_questions(changed, report)
             report.problems.extend(
                 challenge_drafts.check_strict(root, base, changed))
-        _check_seals(root, base, changed, touched, report)
+        _check_seals(root, base, touched, report)
         return report
     solved = sorted(result_id for result_id in touched
                     if solution_rules.solution_at(root, head, result_id))
@@ -765,7 +758,7 @@ def check(root: pathlib.Path,
                 [path for path in changed if path not in hypotheses],
                 claim_lean, report)
             _check_strict_names(root, base, changed, report)
-        _check_seals(root, base, changed, touched, report)
+        _check_seals(root, base, touched, report)
         return report
     if not _check_linear(root, commits, report, unnamed):
         return report
@@ -780,7 +773,7 @@ def check(root: pathlib.Path,
         _check_strict_names(root, base, changed, report)
         for result_id in sorted(touched):
             _check_final(root, result_id, report)
-    _check_seals(root, base, changed, touched, report)
+    _check_seals(root, base, touched, report)
     return report
 
 

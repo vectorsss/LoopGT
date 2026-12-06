@@ -233,11 +233,14 @@ class LedgerTest(_LedgerTestCase):
     def test_validate_sealed_claim_names_the_sealed_review(self):
         (self.root / 'sealed.lock').write_text(
             json.dumps({
+                'attestations': {},
+                'schema': 2,
                 'units': {
                     'toy:r1': {
                         'files': {
                             'domains/toy/claims/r1.json': '0' * 64
                         },
+                        'imports': {},
                         'review': {
                             'run_id': '20261121T160000Z-reviewer-x-0000'
                         }

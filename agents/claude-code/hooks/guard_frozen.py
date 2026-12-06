@@ -27,14 +27,14 @@ The hook blocks:
     or of a git command that restores, removes or moves paths. Removing or
     moving a directory that holds a protected file counts too;
 *   a Bash command that runs ``freeze lock``, or one of the owner's commands
-    on seals: ``seal``, ``unseal``, ``attest``, ``revoke`` and
-    ``migrate-seals``, in the forms that ``guard_bash`` reads: after a
-    reserved word such as ``then``, behind a command that runs another such
-    as ``timeout 600``, ``uv run`` or ``sudo -u <user>``, in ``bash -c``,
-    ``eval``, ``watch`` and ``find -exec``, in a command substitution, in
-    the here-document or here-string that a shell or Python reads its
-    commands from, and in the ways Python runs the package, ``-m runpy``
-    and code given with ``-c`` included.
+    on seals: ``seal``, ``unseal``, ``attest`` and ``revoke``, in the forms
+    that ``guard_bash`` reads: after a reserved word such as ``then``,
+    behind a command that runs another such as ``timeout 600``, ``uv run``
+    or ``sudo -u <user>``, in ``bash -c``, ``eval``, ``watch`` and
+    ``find -exec``, in a command substitution, in the here-document or
+    here-string that a shell or Python reads its commands from, and in the
+    ways Python runs the package, ``-m runpy`` and code given with ``-c``
+    included.
 
 Only the project's own files count. A path is resolved from the command's
 working directory, following ``cd``, and a path outside the project is never
@@ -98,9 +98,6 @@ _OWNER_COMMANDS = guard_bash.OWNER_COMMANDS
 
 # How ``sealed.lock`` is read: a copy of ``loopgt/core/freeze.py``'s rule.
 _SECTIONS = frozenset({'schema', 'units', 'attestations'})
-# Schema 1, an entry without ``imports`` and the field ``calibration`` of an
-# entry are read as the core reads them (transitional: removed in PR C).
-_SCHEMAS = (1, 2)
 _SCHEMA = 2
 _REVOKE_KIND = 'revoke'
 _SHA256 = re.compile(r'[0-9a-f]{64}')
@@ -113,8 +110,9 @@ _ENTRY_FIELDS = {
     'sealed_at': str,
     'review': dict,
     'derived': dict,
-    'calibration': dict,
 }
+# The field in which a seal of schema 1 recorded the audit of a calibration.
+_SCHEMA_1_AUDIT = 'calibration'
 _IGNORED_NAMES = frozenset({'.DS_Store'})
 _IGNORED_DIRS = frozenset({'__pycache__'})
 # How long the hook waits for git to show a committed lock.
@@ -264,9 +262,11 @@ def _entry_reads(entry: dict) -> bool:
     the seal still protects its files and the review file it names
     (``sealed_protection``), and ``freeze check`` reports the review.
     """
-    for field in ('files', *(('imports',) if 'imports' in entry else ())):
+    for field in ('files', 'imports'):
         if not _is_paths(entry.get(field)):
             return False
+    if _SCHEMA_1_AUDIT in entry:
+        return False
     for field, form in _ENTRY_FIELDS.items():
         if field in entry and not isinstance(entry[field], form):
             return False
@@ -307,10 +307,10 @@ def _parse_lock(text: bytes) -> tuple[dict, dict] | None:
     Returns:
         Its units and its records, or None if the core would refuse it: it
         is not JSON, nests deeper than any lock, has a section the core does
-        not know, a section of the wrong form or a schema the core does not
-        read; a unit entry without ``files`` of path -> sha256 or with
-        another field of the wrong type; or a record without the form of
-        one.
+        not know or lacks one, a section of the wrong form or a schema the
+        core does not read; a unit entry without ``files`` or ``imports`` of
+        path -> sha256, with another field of the wrong type or with the
+        audit of a calibration; or a record without the form of one.
     """
     try:
         raw = json.loads(text)
@@ -318,15 +318,13 @@ def _parse_lock(text: bytes) -> tuple[dict, dict] | None:
         return None
     if not _nests_within(raw, _LOCK_DEPTH):
         return None
-    if not isinstance(raw, dict) or set(raw) - _SECTIONS:
+    if not isinstance(raw, dict) or set(raw) != _SECTIONS:
         return None
-    schema = raw.get('schema', 1)
+    schema = raw['schema']
     if (not isinstance(schema, int) or isinstance(schema, bool) or
-            schema not in _SCHEMAS):
+            schema != _SCHEMA):
         return None
-    if 'units' not in raw or ('attestations' in raw) != (schema == _SCHEMA):
-        return None
-    units, records = raw['units'], raw.get('attestations', {})
+    units, records = raw['units'], raw['attestations']
     if not _is_objects(units) or not _is_objects(records):
         return None
     if not all(_entry_reads(entry) for entry in units.values()):

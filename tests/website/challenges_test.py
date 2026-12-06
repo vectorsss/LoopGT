@@ -221,13 +221,12 @@ class ChallengeTest(fixture.SiteTestCase):
                          ([], None))
         self.assertIn('no calibration of', calibration['uncalibrated'])
 
-    def test_the_legacy_layout_shows_the_list_of_its_seal(self):
+    def test_a_migrated_seal_shows_its_record(self):
         fake_repo.write_challenge(
             self.root,
             question='toy_tree_games',
-            record=fake_repo.challenge_record('toy_tree_games'),
-            legacy=True)
-        fake_repo.legacy_seal(self.root, _UNIT)
+            record=fake_repo.challenge_record('toy_tree_games'))
+        fake_repo.migrated_seal(self.root, _UNIT)
         self.commit({})
         self.assertEqual(
             self._question()['challenge']['calibration'], {
@@ -290,6 +289,7 @@ class ChallengeTest(fixture.SiteTestCase):
             'kind': 'claim',
             'sealed_at': '2026-12-01T10:00:00+00:00',
             'files': {},
+            'imports': {},
             'derived': {}
         }
         self.commit({

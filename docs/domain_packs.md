@@ -264,13 +264,6 @@ anyone solves the challenge, as a Setup's calibration tests the Setup.
 }
 ```
 
-A challenge drafted before this file existed listed its targets in its JSON
-file, under `calibration`. The core still reads that list, and refuses a
-challenge that has both; the one migration of the seals,
-`python -m loopgt migrate-seals`, which only the owner runs, moves every
-such list into `calibration.json` (`docs/review_modes.md`, "Migrating the
-seals").
-
 Each statement is a `Prop` definition in `Calibration.lean`, in the
 namespace `LoopGT.<Name>.Challenges.<Question>.Calibration`, from the
 challenge, the Setup, the Core and libraries; each theorem proves its

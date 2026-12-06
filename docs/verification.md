@@ -21,7 +21,7 @@ review rubric, the curated examples and every reviewed specification.
     if any of them changed (`docs/agents.md`). This works for every agent.
 *   In Claude Code, the optional hook `.claude/hooks/guard_frozen.py`
     blocks writes up front, and the owner's commands on seals: `seal`,
-    `unseal`, `attest`, `revoke` and `migrate-seals`. In a maintainer
+    `unseal`, `attest` and `revoke`. In a maintainer
     session (`AGENTS.md`, rule 1) it lets the frozen files and
     `freeze lock` through, never what `sealed.lock` protects or those
     commands. It copies the core's rule of what `sealed.lock` protects, and
@@ -43,10 +43,13 @@ units that it imports, and of its review; and `attestations`, records of
 evidence about one version of a unit's content, such as the calibration of
 a challenge, which are only appended (`loopgt/core/freeze.py`,
 `loopgt/core/attestations.py`). It is read strictly: a section it does not
-know, a seal without files and digests, a seal or a record whose fields do
-not have their form, a path that is not relative or climbs out of the
-repository, or JSON nested deeper than any lock, makes it unreadable, never
-empty.
+know or lacks, a schema other than 2, a seal without files and digests or
+without its imports, a seal or a record whose fields do not have their
+form, a path that is not relative or climbs out of the repository, or JSON
+nested deeper than any lock, makes it unreadable, never empty. So is the
+form that seals had before the records of evidence, schema 1, which the
+one migration of the seals replaced on `main`: a branch that still holds
+it is started again from `main`.
 
 Three kinds of files are protected exactly like frozen ones:
 

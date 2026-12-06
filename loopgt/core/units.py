@@ -18,10 +18,7 @@ A *unit* is a set of files that is reviewed and made immutable as a whole
 
 Evidence about a unit's content, such as a challenge's calibration, is not
 content: ``attestations`` records it beside the seal, about one version of
-the content. Its files are the unit's *material* (``material_files``). A
-challenge in the legacy layout, whose JSON file lists its calibration,
-keeps ``Calibration.lean`` among its content until the migration of the
-seals (``migration``) moves it out (transitional: removed in PR C).
+the content. Its files are the unit's *material* (``material_files``).
 
 Imports
 =======
@@ -77,8 +74,7 @@ reach a file that its seal does not record, a unit it imports is no longer
 sealed or frozen, or, for a solution, a calibration it relies on is no
 longer effective and no effective record of the same bytes replaced it
 (``attestations.effective_for``), read with the runs that the repository
-publishes (``attestations.published_reader``). A seal made before imports
-were recorded is never stale (transitional: removed in PR C).
+publishes (``attestations.published_reader``).
 
 A result takes the lowest level among its domain's Setup, its claim and
 every unit that the claim's statement file imports, at any depth: Setups,
@@ -211,9 +207,7 @@ def required_files(root: pathlib.Path, unit: Unit) -> list[str]:
         unit: The unit.
 
     Returns:
-        The required paths, whether or not they exist. For a challenge in
-        the legacy layout, ``Calibration.lean`` is one of them (module
-        docstring).
+        The required paths, whether or not they exist.
 
     Raises:
         domains.DomainError: If the unit's domain cannot be loaded.
@@ -227,14 +221,10 @@ def required_files(root: pathlib.Path, unit: Unit) -> list[str]:
             f'{domain.lean_dir}/Statements.lean',
         ]
     if unit.kind == CHALLENGE:
-        found = [
+        return [
             challenges.json_file(unit.domain, unit.question),
             challenges.lean_file(domain, unit.question),
         ]
-        # The legacy layout, transitional: removed in PR C.
-        if challenges.legacy_calibration(root, unit.domain, unit.question):
-            found.append(challenges.calibration_file(domain, unit.question))
-        return found
     return [
         f'{pack}/{domains.CLAIMS_DIR}/{unit.claim}.json',
         f'{domain.lean_dir}/Claims/{camel_case(unit.claim)}.lean',
@@ -653,13 +643,9 @@ def _stale(root: pathlib.Path, unit: Unit, found: freeze.Lock,
            owners: dict[str, str]) -> list[str]:
     """Says why a sealed unit is stale (``stale``)."""
     entry = found.units.get(unit.name)
-    # A seal made before imports were recorded, transitional: removed in
-    # PR C.
-    if entry is None or 'imports' not in entry:
+    if entry is None:
         return []
     recorded = entry['imports']
-    if not freeze.is_digests(recorded):
-        return ['its seal records its imports in another form']
     reasons = []
     for name, sha in sorted(recorded.items()):
         current = freeze.current_digest(root, name)
@@ -709,9 +695,8 @@ def stale(root: pathlib.Path, unit_name: str) -> list[str]:
         that its Lean files reach and its seal does not record, per unit it
         imports that is no longer sealed or frozen, and, for a solution, per
         calibration it relies on that is no longer effective and that no
-        effective record of the same bytes replaced. Nothing if it is fresh,
-        has no seal, or its seal records no imports (transitional: removed
-        in PR C).
+        effective record of the same bytes replaced. Nothing if it is fresh
+        or has no seal.
     """
     try:
         found = freeze.read_lock(root)
@@ -871,43 +856,8 @@ def review_file(unit: Unit) -> str:
 verdict = attestations.verdict
 
 
-def _legacy_uncalibrated(root: pathlib.Path, unit: Unit,
-                         found: str) -> str | None:
-    """The rule for a challenge in the legacy layout: its JSON file lists
-    its calibration, and its seal records the audit. It holds for a seal
-    made before the records of evidence, which records no imports, and for
-    a frozen challenge that has no seal; a seal made since then never holds
-    the legacy layout (``seal``), so one that does is no calibration.
-    Transitional: removed in PR C."""
-    try:
-        entry = freeze.read_seals(root).get(unit.name) or {}
-    except ValueError as error:
-        return str(error)
-    if 'imports' in entry:
-        return (f'{unit.name}: its JSON file lists its calibration, which no '
-                'seal made since the records of evidence holds: move it to '
-                f'{challenges.calibration_json(unit.domain, unit.question)}')
-    try:
-        challenge = challenges.load(root, unit.domain, unit.question)
-    except challenges.ChallengeError as error:
-        return str(error)
-    problems = challenges.calibration_problems(challenge)
-    if problems:
-        return problems[0]
-    if found == HUMAN:
-        return None
-    recorded = entry.get('calibration')
-    if not isinstance(recorded, dict) or set(recorded) != {
-            target.theorem for target in challenge.calibration
-    }:
-        return (f'the seal of {unit.name} records no audit of its '
-                'calibration; it was sealed with the build skipped')
-    return None
-
-
 def _no_record(root: pathlib.Path, unit: Unit) -> str:
-    """Says why a challenge in the current layout has no calibration record
-    in force."""
+    """Says why a challenge has no calibration record in force."""
     try:
         challenge = challenges.load(root, unit.domain, unit.question)
     except challenges.ChallengeError as error:
@@ -929,11 +879,7 @@ def uncalibrated(root: pathlib.Path, unit_name: str) -> str | None:
     machine's (``attestations.published_reader``). A frozen challenge has
     one only while its seal entry exists, as a record of origin ``seal`` or
     ``migrate`` rests on the review that the seal names: it is calibrated
-    before it is frozen, and frozen without being unsealed. A challenge in
-    the legacy layout is calibrated, until it is migrated, if its JSON file
-    lists a calibration of every kind it needs and, if it is sealed, its
-    seal records no imports and the audit of every target (transitional:
-    removed in PR C).
+    before it is frozen, and frozen without being unsealed.
 
     Args:
         root: Repository root.
@@ -948,12 +894,8 @@ def uncalibrated(root: pathlib.Path, unit_name: str) -> str | None:
         return str(error)
     if unit.kind != CHALLENGE:
         return f'{unit_name} is not a challenge'
-    found = level(root, unit_name)
-    if found == DRAFT:
+    if level(root, unit_name) == DRAFT:
         return f'{unit_name} is a draft'
-    # The legacy layout, transitional: removed in PR C.
-    if challenges.legacy_calibration(root, unit.domain, unit.question):
-        return _legacy_uncalibrated(root, unit, found)
     reasons = stale(root, unit_name)
     if reasons:
         return f'{unit_name} is stale: {reasons[0]}'
@@ -979,22 +921,3 @@ def uncalibrated(root: pathlib.Path, unit_name: str) -> str | None:
                 'counts, two count as none')
     return next(
         found_problems[0] for found_problems in problems if found_problems)
-
-
-def rests_on(root: pathlib.Path, unit_name: str, files: set[str]) -> bool:
-    """Whether a unit's content rests on any of some files now, read from
-    its files, not from its seal.
-
-    Returns:
-        True if it imports one of the files or rests on one besides Lean
-        (module docstring, "Imports"), or if that cannot be told.
-    """
-    try:
-        unit = parse_unit(unit_name)
-        lean_files = [
-            file for file in unit_files(root, unit) if file.endswith('.lean')
-        ]
-        reached = set(closure(root, lean_files)) | set(_beside_lean(root, unit))
-    except (SealError, domains.DomainError):
-        return True
-    return bool(reached & files)

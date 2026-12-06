@@ -306,12 +306,14 @@ class AttestRefusalTest(AttestTestCase):
         self._refused('stale: toy, which it imports, is not sealed', record=run)
 
     def test_a_seal_that_records_no_imports(self):
+        # As seals were before the records of evidence: the lock no longer
+        # reads.
         run = self._review()
         lock = freeze.read_lock(self.root)
         del lock.units[_UNIT]['imports']
         freeze.write_lock(self.root, lock)
         self.before = (self.root / 'sealed.lock').read_bytes()
-        self._refused('records no imports', record=run)
+        self._refused('the "imports" of toy@worst_ratio are not', record=run)
 
     def test_a_review_of_the_content(self):
         # Its file is the seal's, which is protected: the run writes none.

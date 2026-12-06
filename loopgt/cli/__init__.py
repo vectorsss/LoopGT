@@ -32,8 +32,6 @@ Commands:
                             record again.
     revoke <key> --reason <text>   HUMAN ONLY. Withdraw a record of evidence;
                             names the seals it leaves stale.
-    migrate-seals [--check] [--accept <unit>]  HUMAN ONLY. Move the seals to
-                            schema 2, once. Transitional.
     auto-setup <domain> ... Model, review and seal a Setup unattended.
     auto-solve <question>   Solvers on a sealed, calibrated challenge; each
                             verified bound a solution's pull request.

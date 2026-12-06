@@ -129,13 +129,14 @@ def _digests(files: dict[str, str], names: tuple[str, ...]) -> dict[str, str]:
 
 
 def lock(*result_ids: str) -> str:
-    """Returns a sealed.lock with the model and some claims, in the format
-    of schema 1, with the digests of their files."""
+    """Returns a sealed.lock with the model and some claims, with the
+    digests of their files and no imports or records."""
     units: dict[str, Any] = {
         'toy': {
             'kind': 'setup',
             'sealed_at': SEALED_AT,
             'files': _digests(_setup_files(), SETUP_FILES),
+            'imports': {},
         }
     }
     for number, result_id in enumerate(result_ids):
@@ -143,6 +144,7 @@ def lock(*result_ids: str) -> str:
             'kind': 'claim',
             'sealed_at': f'2026-11-2{number + 3}T10:00:00+00:00',
             'files': _digests(claim(result_id), claim_files(result_id)),
+            'imports': {},
             'review': {
                 'file': f'results/{result_id}/review.md',
                 'run_id': REVIEW_RUN,
@@ -150,7 +152,7 @@ def lock(*result_ids: str) -> str:
                 'model': 'some-model',
             },
         }
-    return json.dumps({'units': units})
+    return json.dumps({'attestations': {}, 'schema': 2, 'units': units})
 
 
 def record(result_id: str, **fields) -> str:

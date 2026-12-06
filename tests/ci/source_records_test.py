@@ -73,7 +73,8 @@ def _seal(*names):
             'kind': 'setup',
             'files': {
                 'domains/toy/domain.json': lock_fixture.digest(_MANIFEST)
-            }
+            },
+            'imports': {}
         },
         f'toy:{_CLAIM}': {
             'kind': 'claim',
@@ -81,6 +82,7 @@ def _seal(*names):
                 _CLAIM_JSON: lock_fixture.digest('{}'),
                 _CLAIM_LEAN: lock_fixture.digest('def Stmt : Prop := True\n')
             },
+            'imports': {},
             'review': {
                 'file': f'{_RESULT}/review.md',
                 'sha256': hashlib.sha256(_REVIEW.encode()).hexdigest(),
@@ -88,7 +90,13 @@ def _seal(*names):
             }
         },
     }
-    return json.dumps({'units': {name: units[name] for name in names}})
+    return json.dumps({
+        'attestations': {},
+        'schema': 2,
+        'units': {
+            name: units[name] for name in names
+        }
+    })
 
 
 class _TestCase(git_fixture.GitTestCase):
