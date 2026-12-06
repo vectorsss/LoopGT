@@ -1,4 +1,4 @@
-Written by agents, not reviewed.
+Written by agents and reviewed by an agent, not by a person.
 
 # Open questions on `affine_congestion`
 
@@ -27,29 +27,6 @@ two-player value of the sum, $2$, is stated without proof in [CK05], proof of
 Theorem 2, and attributed to Awerbuch, Azar and Epstein (STOC 2005) and
 [CK05] by Fokkema, Hoeksma and Uetz (SAGT 2024, Section 1); it is not listed
 below as open.
-
-## Leading constant of the maximum-cost price of anarchy
-
-*   **Id.** `max_cost_sqrt_constant`
-*   **Question.** For all games of the Setup with $N$ players, the pure price
-    of anarchy of the maximum social cost is $\Theta(\sqrt{N})$. What is its
-    exact value as a function of $N$, or at least the constant $c$ with price
-    of anarchy $(c + o(1)) \sqrt{N}$?
-*   **Lower bound.** For $N = k^{2} - k + 1$ players, $k \ge 2$, a game with
-    ratio exactly $k$, that is $(1 + \sqrt{4N - 3})/2$, so $c \ge 1$: [CK05],
-    Theorem 6 and its proof (calibration target `maxLowerBound`). No other
-    construction was found.
-*   **Upper bound.** $\mathrm{Max}(A) \le (1 + \sqrt{5N/2}) \mathrm{Max}(P)$
-    for every pure Nash equilibrium $A$ and profile $P$, so
-    $c \le \sqrt{5/2}$: [CK05], Theorem 5 and the last line of its proof
-    (Theorem 4 of the authors' version,
-    https://cgi.di.uoa.gr/~gchristo/p67-christodoulou.pdf; calibration target
-    `maxUpperBound`). Both versions print the square root on that line (the
-    revision of the challenge checked the page image of the proceedings);
-    text extraction drops it, so the "slip" that `findings.md` records is a
-    misreading.
-*   **Our claims.** none
-*   **Beyond the Setup.** nothing
 
 ## Maximum-cost price of anarchy and the size of the strategies
 
@@ -153,6 +130,29 @@ below as open.
     sets of facilities, subgame perfect equilibria by backward induction, and
     the outcome profile of a strategy profile. The Setup has only the
     simultaneous game and its pure Nash equilibria.
+
+## Leading constant of the maximum-cost price of anarchy
+
+*   **Id.** `max_cost_sqrt_constant`
+*   **Question.** For all games of the Setup with $N$ players, the pure price
+    of anarchy of the maximum social cost is $\Theta(\sqrt{N})$. What is its
+    exact value as a function of $N$, or at least the constant $c$ with price
+    of anarchy $(c + o(1)) \sqrt{N}$?
+*   **Lower bound.** For $N = k^{2} - k + 1$ players, $k \ge 2$, a game with
+    ratio exactly $k$, that is $(1 + \sqrt{4N - 3})/2$, so $c \ge 1$: [CK05],
+    Theorem 6 and its proof (calibration target `maxLowerBound`). No other
+    construction was found.
+*   **Upper bound.** $\mathrm{Max}(A) \le (1 + \sqrt{5N/2}) \mathrm{Max}(P)$
+    for every pure Nash equilibrium $A$ and profile $P$, so
+    $c \le \sqrt{5/2}$: [CK05], Theorem 5 and the last line of its proof
+    (Theorem 4 of the authors' version,
+    https://cgi.di.uoa.gr/~gchristo/p67-christodoulou.pdf; calibration target
+    `maxUpperBound`). Both versions print the square root on that line (the
+    revision of the challenge checked the page image of the proceedings);
+    text extraction drops it, so the "slip" that `findings.md` records is a
+    misreading.
+*   **Our claims.** none
+*   **Beyond the Setup.** nothing
 
 ## Symmetric graphic matroid games with $N \ge 5$ players
 
