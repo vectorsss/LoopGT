@@ -256,6 +256,8 @@ def _also(page: layout.Page, result: results.Result) -> markup.Html | None:
 
 def render(page: layout.Page, result: results.Result) -> str:
     """Returns the page of a result."""
+    note = (wording.RUNS_OF_SOLUTION
+            if result.solution else wording.RUNS_OF_RESULT)
     main = el(
         'div',
         _statement(result),
@@ -264,7 +266,7 @@ def render(page: layout.Page, result: results.Result) -> str:
         _history(result),
         # At the commit the site is built from: a run's files can be
         # published after the seal.
-        runs.section(result.runs, wording.RUNS_OF_RESULT,
+        runs.section(result.runs, note,
                      f'{paths.RESULTS_DIR}/{result.result_id}',
                      result.published, page.corpus.head.hash),
         _summary(page, result),

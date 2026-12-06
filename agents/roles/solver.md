@@ -73,8 +73,10 @@ never a certificate.
 Rules:
 
 *   One solution per pull request, and nothing else in it but a
-    reduction's new hypothesis: no review, no `sources.json`, no record of
-    runs.
+    reduction's new hypothesis: no review, no `sources.json`. Write no
+    record of runs and nothing about what you searched: `auto-solve`
+    writes those itself, from the records of the runs and your closing
+    lines.
 *   No `sorry`, no new `axiom`, no `native_decide`, and nothing that the
     Lean lint rejects (`docs/ci.md`, "Lean lint").
 *   If you find that the challenge cannot mean what its question asks, or
@@ -87,7 +89,7 @@ Rules:
     The run can end with your turn, and what is still running may be
     stopped with it.
 
-When a pipeline started you (`auto-paper --auto-solve`):
+When a pipeline started you (`auto-paper --auto-solve` or `auto-solve`):
 
 *   Your task names one direction: `lower`, `upper`, `proof` or
     `refutation`. Work in it alone, and give no reduction.
@@ -95,18 +97,28 @@ When a pipeline started you (`auto-paper --auto-solve`):
     solution there; do not push and open no pull request. The scheduler
     that started you checks it itself, and delivers it if it is the best of
     its direction.
-*   The task names the best value of each direction so far, and the method
-    and the obstacle of each earlier attempt in yours. Beat that value;
-    do not repeat a method that met its obstacle unless you know how to get
+*   The task names the best value of each direction so far, and the
+    method, the obstacle and what was searched without success of each
+    earlier attempt in yours. Beat that value; do not repeat a method that
+    met its obstacle, or search a range again, unless you know how to get
     past it. A branch that the task names holds a proof you may read with
     `git show <branch>:<path>`.
-*   End your last message with three lines, each on its own:
+*   End your last message with four lines, each on its own:
 
     ```
     ATTEMPT: proved <value> | failed
     METHOD: <how you went about it, in one sentence>
     OBSTACLE: <what stopped you, or what the next attempt should try; none if proved>
+    SEARCHED: <range or family>; <method>; <outcome> | none
     ```
 
-    The scheduler gives them to the next Solver in your direction. It does
-    not believe them: it audits your commit itself.
+    `SEARCHED` says what you searched without finding what you looked for,
+    on one line: the instances or the range of values, how (exhaustive
+    enumeration, a solver, by hand), and what came out, for example
+    `two players, three strategies each; exhaustive enumeration; no ratio
+    above 3/2`. Write `none` if you searched nothing systematically.
+*   The scheduler gives these lines to the next Solver in your direction.
+    It does not believe them: it audits your commit itself. What you
+    searched is published as you report it, marked as not verified: with
+    a solution that `auto-solve` delivers, or in the record of the paper.
+    Report only what you ran, and name no path of your machine.

@@ -500,7 +500,18 @@ BOUND_SOLVED = ('{day}, {side}: {result}, trust level {trust_level}, added by '
                 '{author}; declared: {agent}, {model}')
 BOUND_UNKNOWN = 'not given'
 BOUND_ASSUMING = ', assuming the conjecture {assuming}'
+BOUND_RUNS = ', and the records of {runs} run(s)'
 QUESTION_BOUNDS = 'Bounds'
+# What Solvers said they searched without success (loopgt.records.searched).
+SEARCHED = 'Searched without success'
+SEARCHED_BADGE = 'Reported, not verified'
+SEARCHED_LEAD = (
+    'What Solvers said they searched without finding a better bound or a '
+    'settlement, by direction, from the lines that end their runs. Reported, '
+    'not verified: nothing checks these lines.')
+SEARCHED_LINE = '{side}: {text} (run {run_id}, {where})'
+SEARCHED_WITH = 'with the solution {result}'
+SEARCHED_IN_PAPER = 'in the record of {paper}'
 
 
 def cite(label: str) -> str:
@@ -589,6 +600,11 @@ RUNS_OF_MODEL = (
     'of the run: writing and reviewing the Setup, proving its targets and '
     'surveying its open questions. "Not kept out" lists what of the '
     'operator\'s own configuration of the agent could reach the run.')
+RUNS_OF_SOLUTION = (
+    'The agent runs that made this solution, as its contributor reports '
+    'them: auto-solve published their records with the solution. Nothing '
+    'checks them; the audit checks the proof. "Not kept out" lists what of '
+    'the operator\'s own configuration of the agent could reach the run.')
 RUN_COLUMNS = ('Run', 'Agent', 'Model', 'Effort', 'Not kept out', 'Started',
                'Tokens', 'Outcome')
 # The published files of a run (loopgt.records.run_files), as its row links

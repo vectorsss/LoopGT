@@ -141,6 +141,7 @@ python -m loopgt levels                                    # review level of eac
 python -m loopgt auto-paper <d> --source <paper>           # one paper, one pull request
 python -m loopgt auto-setup <d> ...                        # unattended Setup review and seal
 python -m loopgt auto-challenge <d> <question>             # unattended challenge review and seal
+python -m loopgt auto-solve <question>                     # Solvers on a challenge; solutions as PRs
 python -m loopgt calibrate [<d>...]                        # unattended calibration
 python -m loopgt auto-research <d>                         # unattended research rounds
 python -m loopgt blind-review <id>                         # second review, not recorded
@@ -151,8 +152,9 @@ python -m loopgt redeliver <branch>                        # rebase onto main, a
 python -m loopgt record-runs <unit> <run>...               # record runs made by hand
 ```
 
-The last eleven start agents, seal, force-push or record runs, so the
+The last twelve start agents, seal, force-push or record runs, so the
 operator runs them, never an agent from inside its run (`docs/agents.md`).
+`auto-solve` seals nothing, so a contributor runs it too, on a fork.
 The commands that change `sealed.lock` by hand are the owner's alone:
 `seal`, `unseal`, `attest <d>@<q> --review <run>`, which records the
 calibration of a sealed challenge, `revoke <key> --reason <text>`, which
@@ -203,7 +205,9 @@ it is acceptable (`docs/ci.md`).
     solution and nothing else, in any number of commits, with no review,
     and the files that `new-solution` wrote unchanged but the proof, and
     the statement of a reduction's new hypothesis (`docs/ci.md`,
-    "Solutions").
+    "Solutions"). It may also carry the record of the runs that made it
+    and what they searched, which `auto-solve` writes: never a pull request
+    of failed attempts alone.
 *   From an agent, a claim keeps one branch and one pull request through
     all of its review rounds, at most five. Each round is two commits: the
     research, with no review file, then its review, with nothing but

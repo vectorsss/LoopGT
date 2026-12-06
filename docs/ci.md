@@ -354,6 +354,7 @@ and which part a machine checks.
 | a challenge's calibration is recorded, at its seal or after it, only from an approving review and an audit that proves it | `seal`, run by a maintainer with `auto-challenge`, and `attest`, run by the owner |
 | a drafted challenge is reviewed and sealed by the owner's pipeline | a maintainer, with `auto-challenge` |
 | a solution is written by `new-solution`, beats the base and is proved | the gate (above, "Solutions") and the Lean job |
+| the records of runs that a solution carries, and what its Solvers searched, are the contributor's report | nobody: the gate checks their form, and the site marks them as reported |
 | a merged solution is sealed without a review, after a fresh audit | a maintainer, with `seal-solutions` |
 
 *   **The review.** The contribution carries the contributor's review,
@@ -751,13 +752,27 @@ A solution of a challenge is checked by machines alone
 and no other result skips the review rules above and follows these
 (`ci/gate/solution_rules.py`), whoever its author is:
 
-1.  It adds one solution, new at the base: its claim, its records and its
-    evidence, and nothing else. The evidence is the files of its proof's
-    folder, `Claims/<Id>/`, which holds `Proof.lean`, or, on a side that
-    takes a certificate, `results/<id>/certificate.json`, which names the
-    side's certificate type and the solution's value. No review, no
-    `sources.json`, no `runs.json`, no symbolic link and no submodule. It
-    has any number of commits.
+1.  It adds one solution, new at the base with every file of its
+    `results/<id>/`: its claim, its records and its evidence, and nothing
+    else. The evidence is the files of its proof's folder, `Claims/<Id>/`,
+    which holds `Proof.lean`, or, on a side that takes a certificate,
+    `results/<id>/certificate.json`, which names the side's certificate
+    type and the solution's value. No review, no `sources.json`, no
+    symbolic link and no submodule. It has any number of commits. It may
+    also carry what its contributor reports of how it was made, as
+    `auto-solve` writes it (`docs/agents.md`, "Solving one challenge"):
+    the record of its runs, `results/<id>/runs.json`, the published files
+    of those runs, `results/<id>/runs/<run id>/`, and what its Solvers
+    searched without success, `results/<id>/searched.json`
+    (`loopgt/records/searched.py`). The records of runs have the form that
+    "Records of runs" (below) asks of every record; `searched.json` has
+    its form, is about the solution's challenge, and names only directions
+    of it and runs that its record of runs has. Nothing checks that the
+    runs happened or what they say, so the site and the index of the
+    questions show them as reported, not verified. A `searched.json` comes
+    with its solution or not at all: a pull request of failed attempts
+    alone, or one that adds what was searched to a result that it does not
+    add as a solution, fails, whoever its author is.
 2.  Its claim and its records are what `new-solution` writes for it: the
     claim's JSON file, its statement file, `claim.md` and `summary.md` byte
     for byte, and `result.json` key for key, but for `declared`, the agent
@@ -874,7 +889,10 @@ and under the strict rules that these records are the pipeline's:
 9.  a result's record and the published files of its runs change only in a
     commit that also changes the result's `review.md`, the review commit,
     and a model's only in the last commit of the pull request, which
-    changes nothing but these;
+    changes nothing but these. A solution that the pull request adds has
+    no review: its record and the published files of its runs, what its
+    contributor reports, may come in any of its commits, and the rules of
+    solutions admit nothing else ("Result review", "Solutions");
 10. no record of a paper changes: `auto-paper` writes it in the `index`
     stage of a paper, which gets the owner's rules and whose shape admits
     it (below, "Stages of a paper").

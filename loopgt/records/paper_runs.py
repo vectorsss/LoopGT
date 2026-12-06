@@ -28,7 +28,9 @@ as hyphens, and merges it with the index (``paper``)::
       ],
       "aside": [{"branch": "seal/...", "unit": "<d>@<question>",
                  "why": "<why>", "review": "<the review on that branch>"}],
-      "questions_not_sealed": ["<question>"]
+      "questions_not_sealed": ["<question>"],
+      "searched": [{"challenge": "<d>@<question>", "side": "upper",
+                    "run_id": "<run id>", "text": "<what was searched>"}]
     }
 
 *   ``source``: the file the Setup was made from, by its name and digest,
@@ -42,6 +44,10 @@ as hyphens, and merges it with the index (``paper``)::
     from its branch: what the paper tried and why it was not kept.
 *   ``aside``: each branch left aside, with the unit it holds and the review
     on it.
+*   ``searched``: what the Solvers of ``--auto-solve`` said they searched
+    without success, reported and not verified
+    (``loopgt.records.searched``). A record without any, or written before
+    ``auto-paper`` kept them, has no such key.
 
 Texts are at most ``MAX_TEXT`` bytes each, and pass ``run_files.sanitize``.
 The gate accepts the record only from a pipeline: in the ``index`` stage of
@@ -57,6 +63,7 @@ from typing import Any
 
 from loopgt.core import paths
 from loopgt.records import run_files
+from loopgt.records import searched
 from loopgt.records import unit_runs
 
 DIR_NAME = 'paper_runs'
@@ -64,7 +71,10 @@ SCHEMA = 1
 BRANCH_PREFIX = 'paper/'
 MAX_TEXT = 64 * 1024
 KEYS = ('schema', 'domain', 'branch', 'source', 'options', 'recorded', 'stages',
-        'runs', 'calibration', 'candidates', 'aside', 'questions_not_sealed')
+        'runs', 'calibration', 'candidates', 'aside', 'questions_not_sealed',
+        'searched')
+# The keys that auto-paper wrote later: a record from before has none.
+_LATER_KEYS = ('searched',)
 # What the paper's last run was asked: not how it delivered, which changes
 # nothing of the paper.
 OPTION_KEYS = ('until', 'candidates', 'challenges', 'allow_open_calibration',
@@ -102,9 +112,14 @@ def is_record(found: str) -> bool:
 
 def dump(record: Mapping[str, Any]) -> str:
     """Returns the text of a record, in the order of ``KEYS``."""
-    return json.dumps({key: record.get(key) for key in KEYS},
-                      indent=2,
-                      ensure_ascii=False) + '\n'
+    return json.dumps(
+        {
+            key: record.get(key)
+            for key in KEYS
+            if key in record or key not in _LATER_KEYS
+        },
+        indent=2,
+        ensure_ascii=False) + '\n'
 
 
 def same(first: Mapping[str, Any], second: Mapping[str, Any]) -> bool:
@@ -223,6 +238,21 @@ def _candidate_problems(record: Mapping[str, Any]) -> list[str]:
     return wrong
 
 
+def _keys_problems(record: Any) -> list[str]:
+    """The record has every key, or every key but the later ones."""
+    if isinstance(record, dict) and set(record) == set(KEYS) - set(_LATER_KEYS):
+        return []
+    return _shape(record, KEYS, 'the record')
+
+
+def _searched_problems(found: Any) -> list[str]:
+    """Checks what Solvers said they searched (``searched``)."""
+    if not isinstance(found, list) or not all(
+            isinstance(entry, dict) for entry in found):
+        return ['searched must be a list of objects']
+    return [f'searched: {problem}' for problem in searched.problems(found)]
+
+
 def problems(record: Any, found: str = '') -> list[str]:
     """Checks the form of a record (module docstring).
 
@@ -234,7 +264,7 @@ def problems(record: Any, found: str = '') -> list[str]:
     Returns:
         One message per problem.
     """
-    wrong = _shape(record, KEYS, 'the record')
+    wrong = _keys_problems(record)
     if wrong:
         return wrong
     if record['schema'] != SCHEMA:
@@ -273,6 +303,7 @@ def problems(record: Any, found: str = '') -> list[str]:
             wrong += found_shape
     if not _strings(record['questions_not_sealed']):
         wrong.append('questions_not_sealed must be a list of questions')
+    wrong += _searched_problems(record.get('searched', []))
     text = dump(record)
     wrong += [
         problem.replace('<record>: ', '')

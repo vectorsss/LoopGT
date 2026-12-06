@@ -1,8 +1,9 @@
 """The unattended commands: ``auto-paper``, ``auto-setup``,
-``auto-challenge``, ``auto-research``, ``blind-review``, ``scout``,
-``calibrate``, ``seal-claim``, ``seal-solutions``, ``redeliver`` and
-``record-runs``. The operator runs them, never an agent from inside its run
-(``docs/agents.md``).
+``auto-challenge``, ``auto-solve``, ``auto-research``, ``blind-review``,
+``scout``, ``calibrate``, ``seal-claim``, ``seal-solutions``, ``redeliver``
+and ``record-runs``. The operator runs them, never an agent from inside its
+run (``docs/agents.md``); ``auto-solve`` is the one that a contributor runs
+too, on a fork.
 """
 
 import argparse
@@ -15,6 +16,7 @@ import sys
 
 from loopgt.cli import common
 from loopgt.core import challenges
+from loopgt.pipelines import auto_solve
 from loopgt.pipelines import blind_review
 from loopgt.pipelines import calibration
 from loopgt.pipelines import challenge
@@ -278,6 +280,64 @@ def _add_challenge_command(commands) -> None:
         'the draft and the seal are still committed and delivered as you')
     _add_wait_flag(challenge_parser)
     challenge_parser.set_defaults(run=_waiting(_cmd_auto_challenge))
+
+
+def _cmd_auto_solve(args: argparse.Namespace, root: pathlib.Path) -> int:
+    outcome = auto_solve.auto_solve(
+        root, args.question,
+        auto_solve.AutoSolveOptions(scheduler=solve.SolveOptions(
+            solvers=args.solvers,
+            rounds=args.rounds,
+            permission=common.permission_flag(args),
+            allow_unlocked=args.allow_unlocked,
+            bot=args.bot),
+                                    deliver=args.deliver))
+    print(json.dumps(dataclasses.asdict(outcome), indent=2))
+    if outcome.crossing:
+        print(f'NOT DELIVERED: {outcome.crossing}', file=sys.stderr)
+    elif not outcome.best:
+        print(
+            f'NO SOLUTION after {outcome.attempts} attempt(s) on '
+            f'{outcome.challenge}. What the Solvers searched stays in '
+            f'{solve.state_path(root, outcome.challenge).relative_to(root)}: '
+            'a pull request of failed attempts alone is not accepted.',
+            file=sys.stderr)
+    return 0 if outcome.best else 1
+
+
+def _add_solve_command(commands) -> None:
+    """Adds ``auto-solve``."""
+    solve_parser = commands.add_parser(
+        'auto-solve',
+        help='run Solvers in parallel on a sealed, calibrated challenge, and '
+        'deliver the best verified solution of each direction as a solution '
+        'pull request, with the records of its runs')
+    solve_parser.add_argument('question', help='the question\'s id')
+    solve_parser.add_argument(
+        '--solvers',
+        type=int,
+        default=solve.DEFAULT_SOLVERS,
+        help='how many Solvers run at once, each in a work tree of its own '
+        f'(default: {solve.DEFAULT_SOLVERS})')
+    solve_parser.add_argument(
+        '--rounds',
+        type=int,
+        default=solve.DEFAULT_ROUNDS,
+        help='how many rounds of Solvers the challenge gets from this commit '
+        'of main, counting those run before (default: '
+        f'{solve.DEFAULT_ROUNDS})')
+    common.add_start_flags(
+        solve_parser, 'the Solvers',
+        'the Solvers act on GitHub as the bot; the solutions are still '
+        'committed and delivered as you')
+    solve_parser.add_argument(
+        '--deliver',
+        choices=delivery.LEVELS,
+        default=delivery.COMMIT,
+        help='none: leave each verified attempt on its Solver\'s branch; '
+        'commit: one branch per solution, from main; push: also push each; '
+        'pr: also open a pull request of each (default: commit)')
+    solve_parser.set_defaults(run=_cmd_auto_solve)
 
 
 def _survey(args: argparse.Namespace, root: pathlib.Path) -> int:
@@ -601,6 +661,7 @@ def add_commands(commands) -> None:
     auto_parser.set_defaults(run=_waiting(_cmd_auto_setup))
 
     _add_challenge_command(commands)
+    _add_solve_command(commands)
     _add_research_command(commands)
     _add_blind_review_command(commands)
     _add_scout_command(commands)

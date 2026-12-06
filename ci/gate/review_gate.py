@@ -77,7 +77,9 @@ touched result:
 A pull request that touches solutions (``loopgt.core.solutions``) and no
 other result follows the rules of ``solution_rules`` in place of rules 1 to
 3 and of the strict shape below: a solution is generated from its challenge
-and checked by machines, so it has no review.
+and checked by machines, so it has no review. What Solvers searched without
+success, ``results/<id>/searched.json``, comes only with the solution that
+a pull request adds (``solution_rules.searched_problems``).
 
 A pull request that touches results must have a linear history, so that the
 order of its commits is well defined. It must not change a domain's open
@@ -734,6 +736,8 @@ def check(root: pathlib.Path,
         if result_id is not None
     }
     _check_questions(root, base, changed, report)
+    report.problems.extend(
+        solution_rules.searched_problems(root, base, head, changed))
     if not touched:
         report.notes.append('This pull request touches no result.')
         if strict:

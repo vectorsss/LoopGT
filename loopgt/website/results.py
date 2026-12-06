@@ -86,6 +86,8 @@ class Result:
             seals recorded, each reason once (``ledger.result_stale``);
             empty if it is not stale. A stale result counts as a draft in
             ``level``.
+        solution: Whether it is a solution of a challenge, whose record of
+            runs is what its contributor reports (``solution_records``).
     """
     record: ledger.Result
     title: str
@@ -102,6 +104,7 @@ class Result:
     runs: tuple[dict, ...] = ()
     published: tuple[tuple[str, tuple[str, ...]], ...] = ()
     stale: tuple[str, ...] = ()
+    solution: bool = False
 
     @property
     def result_id(self) -> str:
@@ -223,10 +226,15 @@ class _Files:
         return None
 
 
+def _raw(root: pathlib.Path, record: ledger.Result) -> dict:
+    """Returns a result's ``result.json`` as it is."""
+    path = root / paths.RESULTS_DIR / record.result_id / ledger.RECORD_NAME
+    return json.loads(path.read_text(encoding='utf-8'))
+
+
 def _title(root: pathlib.Path, record: ledger.Result) -> str:
     """Returns the heading of a result."""
-    path = root / paths.RESULTS_DIR / record.result_id / ledger.RECORD_NAME
-    title = json.loads(path.read_text(encoding='utf-8')).get(TITLE)
+    title = _raw(root, record).get(TITLE)
     if isinstance(title, str) and title.strip():
         return text.one_line(title)
     return record.result_id
@@ -299,4 +307,5 @@ def load(root: pathlib.Path, repository: gitlog.Repository, head: str,
         files_commit=commit,
         runs=unit_runs.readable(unit_runs.path(root, directory)),
         published=published_files(root, directory),
-        stale=tuple(ledger.result_stale(root, manifest.name, result_id)))
+        stale=tuple(ledger.result_stale(root, manifest.name, result_id)),
+        solution=isinstance(_raw(root, record).get('solves'), dict))

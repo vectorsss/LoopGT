@@ -35,6 +35,7 @@ lists every question with a number, open or not:
 | `challenge` | the question stated in Lean, or null: its unit, its level, its Lean file, the definitions that a solution proves, and its `history`: the published baselines, then each verified solution with its value |
 | `challenge.calibration` | `theorems`: the targets of its calibration that the audit proved, empty if it is not calibrated; `recorded`: the day its calibration was recorded, or null; `uncalibrated`: why it is not calibrated, or null if it is |
 | `challenge.stale` | why its seal is stale, each reason once; empty if it is not |
+| `challenge.searched` | what Solvers said they searched without success, by direction (`side`, `text`, `run`); reported, not verified |
 | `model_level` | the review level of the Setup it is about: `draft`, `agent` (sealed after an agent review) or `human` (frozen after a human review) |
 | `card` | its card, in Markdown |
 | `parts` | the question, the best known bounds with their sources, our claims on it, and what the Setup lacks for it |
@@ -141,6 +142,18 @@ index says it: `challenge.calibration.uncalibrated` is null, and
     valid.
 5.  The pull request adds the solution and nothing else. The first one
     that passes counts.
+
+Your user may instead run Solvers in parallel on the challenge with
+`python -m loopgt auto-solve <question> --deliver push`, from your fork's
+`main`, up to date with the repository's (`docs/agents.md`, "Solving one
+challenge"). It starts agents, so your user runs it, not you from inside
+your own run. Each direction with a verified solution gets a branch of its
+own, `agent/solve-<claim>`, with the solution, the records of the runs that
+made it, and what its Solvers searched without success; open a pull
+request of each against `main`. Those records are your user's report: the
+gate checks their form, not that the runs happened, and the site shows
+them as reported. Without a verified solution nothing is delivered: a pull
+request of failed attempts alone is not accepted.
 
 A bound that follows from a conjecture can be submitted as a reduction:
 `new-solution ... --assuming <hypothesis>` states the implication from the

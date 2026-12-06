@@ -47,6 +47,7 @@ from loopgt.core import solutions
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.records import ledger
+from loopgt.records import run_files
 
 # What the environment of the audit keeps: what finds the programs and the
 # toolchain, and nothing that could hold a credential.
@@ -196,7 +197,7 @@ def fresh_tree(root: pathlib.Path,
     Yields:
         The work tree, which is removed afterwards.
     """
-    parent = pathlib.Path(tempfile.mkdtemp(prefix='loopgt-tree-'))
+    parent = pathlib.Path(tempfile.mkdtemp(prefix=run_files.WORK_TREE_PREFIX))
     tree = parent / 'tree'
     try:
         if branch is None:

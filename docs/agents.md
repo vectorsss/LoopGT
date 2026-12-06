@@ -454,6 +454,7 @@ The pipelines write it, without an LLM, from the run records:
 | `auto-challenge` | every run, after each round, and the runs they started, in the domain's record | the draft commit |
 | `calibrate` | each Prover run that committed, and the runs it started | a commit of its own after the Provers' commits |
 | `auto-research --survey` | the survey's run and the runs it started | a commit of its own after the survey's commit |
+| `auto-solve` | the Solvers' runs of each direction and the runs they started, in the record of its solution, as what its contributor reports | the solution's commit |
 
 A pipeline commits the runs that it made itself. Before `auto-setup` and
 `auto-challenge` commit a domain's record, and before `auto-paper` keeps a
@@ -489,7 +490,9 @@ that every run that `result.json` names has an entry, that a new entry
 names the backend, its version, the model and the effort and has its
 published `run.json`, and the form of every published file. Under the
 strict rules a result's record and published files change only in a review
-commit and a model's only in the pull request's last commit.
+commit and a model's only in the pull request's last commit; those of a
+solution that the pull request adds, which has no review, come in any of
+its commits (below, "Solving one challenge").
 
 ### Runs started by hand
 
@@ -777,9 +780,10 @@ headless runs of `agy` 1.5.18:
 
 Four commands chain runs without a human, two more finish what one of
 them or a merged pull request started, `auto-paper` runs them all in order
-for one paper (below, "A whole paper"), `blind-review` starts a single
-run for a second opinion, and `scout` one that prepares the sources of a
-paper.
+for one paper (below, "A whole paper"), `auto-solve` runs a paper's
+Solvers on one challenge, for anyone, a contributor on a fork too (below,
+"Solving one challenge"), `blind-review` starts a single run for a second
+opinion, and `scout` one that prepares the sources of a paper.
 Every agent in them runs headless at `auto` unless `--permission` or
 `LOOPGT_PERMISSION` says otherwise. Each prints progress lines on standard error
 and a JSON outcome on standard output; for `auto-research` it is a list, one
@@ -790,6 +794,7 @@ entry per candidate, and with `--survey` one object.
 | `auto-paper <d> --source <s>` | every command below in order, for one paper: Setup, calibration, survey, a challenge per open question, with `--auto-solve` Solvers on each sealed, calibrated challenge and the seals of their solutions, research candidates with their seals, the index (below, "A whole paper") | each stage as its command commits it, on a branch of its own; `auto-paper` merges each into the paper's branch `paper/<d>-<stamp>` by a merge commit that names the stage |
 | `auto-setup <d> --source <s>` | reviews, revises and seals a Setup; continues an existing pack from its review (`docs/review_modes.md`) | itself, with `--deliver commit` or more: the revision, with the record of runs, then the seal (with `results/README.md` if the seal changes a row), on a `seal/` branch |
 | `auto-challenge <d> <question>` | lists the misreadings of an open question, then drafts, calibrates, reviews and seals its challenge, on a sealed or frozen Setup; continues an existing draft from its calibration (`docs/review_modes.md`, "Challenge"). The new hypothesis of a merged reduction it reviews as submitted, giving it only a calibration, and registers its question once it seals it (`docs/review_modes.md`, "Solutions"). It refuses a sealed challenge: one without a calibration in force the owner calibrates with `attest` (`docs/review_modes.md`, "What `attest` requires") | itself, with `--deliver commit` or more: the draft, with the domain's record of runs, then the seal (with `results/README.md` if the seal changes a row, and `frontier.md` and `questions.json` if it registered the question), on a `seal/` branch |
+| `auto-solve <question>` | the Solvers of a paper's `solve` stage on one sealed or frozen, calibrated challenge, from `main` (below, "Solving one challenge"); seals nothing | itself, with `--deliver commit` (default) or more: one branch per direction with a verified solution, `agent/solve-<claim>`, holding one commit: the solution, the record of its runs and what its Solvers searched without success |
 | `auto-research <d>` | one round of `agents/prompts/research_loop.md`: a Researcher, then a refuter and a Reviewer on its claim (below). `--candidates <n>`: after a final outcome below `SUBSTANTIVE`, a new candidate on a new branch, up to `n` (default 1). `--re-review <claim>`: first a new review of a claim judged under an earlier rubric (`docs/review_modes.md`). `--revise <claim> <review>`: first a revision of an unsealed claim by the required changes in a review file, whatever its last review says (`docs/review_modes.md`). `--survey`: no claim and no review, but a survey of the open questions (below) | on an `agent/` branch per candidate: the Researcher the research, then `auto-research` itself the review, with the record of runs; with `--survey`, the Researcher `frontier.md`, then `auto-research` the record of runs |
 | `blind-review <claim>` | one Reviewer on a claim, at one commit and without its earlier reviews (below) | nothing |
 | `scout <d> --questions <file>` | one Reviewer that searches the literature on your open questions, chooses the seed paper of a new domain, fetches the texts that are open to read into `notes/sources/<d>/` and writes a report there, which ends with the `auto-paper` command to run next (below, "Sources for a paper") | nothing |
@@ -1004,9 +1009,10 @@ model of its own and judges no mathematics:
     packages: freeze protection guards one tree per run. Its run's files are
     copied into `runs/` before the tree goes.
 *   **The brief.** A Solver's task names the best value of each direction so
-    far, and the method and the obstacle of each earlier attempt in its
-    own, from the three lines that end each run (`ATTEMPT:`, `METHOD:`,
-    `OBSTACLE:`).
+    far, and the method, the obstacle and what was searched without
+    success of each earlier attempt in its own, from the four lines that
+    end each run (`ATTEMPT:`, `METHOD:`, `OBSTACLE:`, `SEARCHED:`). The
+    runs that a Solver started are kept with its own.
 *   **Checking.** No Solver's word counts. An attempt holds if its branch
     only adds files, regular ones, that make one solution of that challenge
     and direction; the gate's Lean lint passes on them under the strict
@@ -1030,8 +1036,12 @@ model of its own and judges no mathematics:
     would move the paper's tip from under it. Run the paper again then.
 *   **Attempts.** Every attempt is kept in `runs/solve/<d>@<question>.json`,
     which is not committed; run again, the scheduler goes on from the
-    rounds it ran. The report of the paper lists each solution, and the
-    last obstacle of each direction left without one.
+    rounds it ran. The report of the paper lists each solution, the last
+    obstacle of each direction left without one, and what each Solver said
+    it searched without success, which the record of the paper keeps
+    under `searched` (`loopgt/records/searched.py`). The question's page
+    on the site lists those lines under its challenge as searched without
+    success, reported and not verified.
 
 `--survey` surveys a domain that has its open questions again, so that the
 survey reads the results that the paper merged since the last one; the
@@ -1112,6 +1122,59 @@ command that merges it at the commit it pushed,
 The pull request is yours: only a maintainer's pull request from a
 `paper/` branch is read by stages. `--bot` makes the agents act as the bot,
 as in each command, and never the delivery.
+
+### Solving one challenge
+
+```bash
+python -m loopgt auto-solve <question> --solvers 2 --rounds 2 --deliver pr
+```
+
+runs the scheduler of a paper's `solve` stage (above, "Solvers in
+parallel") on one sealed or frozen, calibrated challenge, outside any
+paper (`loopgt/pipelines/auto_solve.py`). It starts on `main`, up to date
+with the repository's, and needs no maintainer: a contributor runs it on a
+fork, with an agent of their own (`agents/prompts/join.md`, "A
+solution"). So it seals nothing, writes no `LoopGT-Stage:` line and makes
+no merge commit. It starts agents and writes records of runs, so the
+operator runs it, never an agent from inside its run: it refuses to start
+where `LOOPGT_RUN_DIR` is set.
+
+*   **Solutions.** For each direction with a verified attempt, unless the
+    sides cross, it writes the branch of an ordinary solution,
+    `agent/solve-<claim>`, from `main`: one commit with the attempt's
+    files, which `new-solution` wrote and the Solver proved and the
+    scheduler audited. The gate reads it as any solution's pull request
+    (`docs/ci.md`, "Solutions"), and `seal-solutions` seals it after its
+    merge.
+*   **The records of its runs.** The commit also holds the record of the
+    runs that made the solution, `results/<claim>/runs.json`, with their
+    published files, written by the code that writes every pipeline's
+    records (above, "Records of runs"), and what the Solvers searched
+    without success, `results/<claim>/searched.json`. Each run goes with
+    one solution: the one of its direction, and a run in a direction
+    without a solution with the first one delivered. The runs a Solver
+    started come with it. A run that was voided, has not ended, or lacks
+    one of the fields that the gate asks of a new entry is left out, with
+    what it searched, and the outcome names it. A run goes with one
+    solution once: `runs/solve/<d>@<question>.json` names the runs
+    delivered.
+*   **Reported, not checked.** Nobody can see the machine that made these
+    runs. The gate checks their form, not that they happened, and the
+    site marks them: a solution's page says that its runs are as its
+    contributor reports them, the index of the questions counts them under
+    the solution's `declared`, and the question's page lists what was
+    searched under its challenge as reported, not verified.
+*   **No solution, no pull request.** A pull request of failed attempts
+    alone is not accepted. Without a verified attempt nothing is
+    delivered: what the Solvers searched stays in
+    `runs/solve/<d>@<question>.json`, the outcome lists it, and the
+    command exits with 1.
+*   **Delivery.** `--deliver none` leaves each verified attempt on its
+    Solver's branch; `commit` (default) writes the solutions' branches;
+    `push` pushes each; `pr` also opens a pull request of each against
+    `main`, whose description ends with the lines `Question:`, `Agent:`
+    and `Model:` that `agents/prompts/join.md` asks for. HEAD goes back to
+    `main`.
 
 ### The review of a round
 

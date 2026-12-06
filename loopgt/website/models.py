@@ -19,6 +19,11 @@ Lean (``challenges``), and ``draft`` while it has none. A challenge's history
 of bounds lists its baselines, then each solution of it that is verified
 (``solutions``), with the day of its seal.
 
+A challenge also lists what Solvers said they searched without success
+(``loopgt.records.searched``): the entries that its solutions brought along,
+``results/<id>/searched.json``, and those of the records of papers. They are
+reported, never verified, and the site says so.
+
 A challenge's calibration is what its effective record of evidence says
 (``attestations.effective``): the theorems that the audit proved, and the
 day it was recorded, at its seal or after it. A challenge in the legacy
@@ -46,6 +51,7 @@ from loopgt.records import ledger
 from loopgt.records import paper_runs
 from loopgt.records import questions as register_lib
 from loopgt.records import run_files
+from loopgt.records import searched as searched_lib
 from loopgt.records import sources
 from loopgt.records import unit_runs
 from loopgt.website import papers
@@ -125,6 +131,8 @@ class Bound:
         model: The model its contributor declares.
         assuming: For a reduction, the conjecture challenge it assumes; ''
             otherwise.
+        runs: How many runs a solution's record of runs has: what its
+            contributor reports of how it was made, which nothing checks.
     """
     side: str
     value: str = ''
@@ -136,6 +144,7 @@ class Bound:
     agent: str = ''
     model: str = ''
     assuming: str = ''
+    runs: int = 0
 
 
 @dataclasses.dataclass(frozen=True)
@@ -162,6 +171,10 @@ class Challenge:
             known.
         stale: Why its seal is stale, each reason once (``ledger.stale``);
             empty if it is not.
+        searched: What Solvers said they searched without success, each an
+            entry of ``loopgt.records.searched`` with where it is kept:
+            ``result``, the solution that brought it, or ``paper``, the
+            branch of the paper whose record keeps it.
     """
     unit: str
     level: str
@@ -175,6 +188,7 @@ class Challenge:
     uncalibrated: str = ''
     calibrated_on: str = ''
     stale: tuple[str, ...] = ()
+    searched: tuple[dict, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -407,6 +421,7 @@ def _solved(root: pathlib.Path, unit: str,
         if (not isinstance(solves, dict) or solves.get('challenge') != unit or
                 record.get('status') not in _SHOWN):
             continue
+        reported = unit_runs.readable(file.parent / unit_runs.FILE_NAME)
         declared = record.get('declared')
         declared = declared if isinstance(declared, dict) else {}
         entry = seals.get(f'{record.get("domain")}:{record.get("id")}') or {}
@@ -419,8 +434,40 @@ def _solved(root: pathlib.Path, unit: str,
                   author=author(file.relative_to(root).as_posix()),
                   agent=str(declared.get('agent', '')),
                   model=str(declared.get('model', '')),
-                  assuming=str(solves.get('assuming') or '')))
+                  assuming=str(solves.get('assuming') or ''),
+                  runs=len(reported)))
     return sorted(found, key=lambda bound: (bound.day, bound.result_id))
+
+
+def _searched(root: pathlib.Path, domain: str, unit: str) -> tuple[dict, ...]:
+    """Returns what Solvers said they searched without success on a
+    challenge (module docstring), each entry once."""
+    found = []
+    for file in sorted(
+        (root / paths.RESULTS_DIR).glob(f'*/{searched_lib.FILE_NAME}')):
+        try:
+            record = json.loads(
+                (file.parent / ledger.RECORD_NAME).read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        solves = record.get('solves') if isinstance(record, dict) else None
+        if isinstance(solves, dict) and solves.get('challenge') == unit:
+            found += [{
+                **entry, 'result': file.parent.name,
+                'paper': ''
+            } for entry in searched_lib.load(file)]
+    for record in paper_records(root, domain):
+        found += [{
+            **entry, 'result': '',
+            'paper': record['branch']
+        } for entry in record.get('searched', [])]
+    kept, seen = [], set()
+    for entry in found:
+        key = (entry['run_id'], entry['side'], entry['text'])
+        if entry['challenge'] == unit and key not in seen:
+            seen.add(key)
+            kept.append(entry)
+    return tuple(kept)
 
 
 def _no_author(file: str) -> str:
@@ -465,7 +512,8 @@ def _challenge(root: pathlib.Path,
                       lean_file=challenges.lean_file(domain, question),
                       namespace=challenges.namespace(domain.name, question),
                       uncalibrated=reason or '',
-                      stale=tuple(ledger.stale(root, unit)))
+                      stale=tuple(ledger.stale(root, unit)),
+                      searched=_searched(root, domain.name, unit))
     try:
         parsed = challenges.load(root, domain.name, question)
     except challenges.ChallengeError:
