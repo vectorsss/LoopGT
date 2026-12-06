@@ -412,11 +412,12 @@ def task(unit: str, model: bool, items: Sequence[Wanted]) -> str:
         'its bounds and its citations. Search for nothing else and judge '
         'nothing else: the rest of the unit was reviewed.',
         f'Write {out} and no other file. For each source, what the unit says '
-        f'of it and what the text says. Then a section "## {READ_HEADING}" '
-        'with one line per source you read in full, its citation as above. '
-        f'End with the line "{PREFIX} {CONSISTENT}" if the unit says '
-        f'nothing that the texts contradict, else "{PREFIX} {INCONSISTENT}", '
-        'and say what is wrong.',
+        f'of it and what the text says, and, if the unit says anything that '
+        'a text contradicts, what is wrong. Then a section '
+        f'"## {READ_HEADING}" with one line per source you read in full, its '
+        'citation as above. The last line of the file, with nothing after '
+        f'it, is "{PREFIX} {CONSISTENT}" if the unit says nothing that the '
+        f'texts contradict, else "{PREFIX} {INCONSISTENT}".',
         'Nobody is watching this run, so do not ask questions. Commit '
         f'nothing and switch to no other branch. {pipeline.FOREGROUND}'
     ])
