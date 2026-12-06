@@ -1,0 +1,27 @@
+I wrote eight likely misreadings of Q12 (`sequential_poa_n_players`) to `runs/20261206T152545Z-setup_reviewer-claude-code-6335/misreadings.md`. Each comes with a small instance with exact numbers, so the Modeler can turn it into a `distinguish` target. All instances are two-player games with two actions each, and I checked every number by enumerating all strategy profiles of the sequential game.
+
+The misreadings are:
+
+1. **Nash equilibria instead of SPE outcomes.** Using the simultaneous game's pure Nash equilibria (`sumExceeds`) instead of outcomes of subgame perfect equilibria (SPE). In instance A a Nash equilibrium has ratio 3/2, but the only SPE outcome is optimal.
+2. **Non-credible threats.** Requiring optimal play only on the path of play, or letting a strategy pick a set outside the player's own strategy set off the path. In instance B a threat supports an outcome with ratio 2, while the only SPE outcome has ratio 1.
+3. **Myopic or open-loop players.** Each player best-responds to earlier choices without anticipating later players. In instance C greedy play gives ratio 8/5, while the only SPE outcome is optimal.
+4. **Every or best SPE instead of the worst.** In instance D the SPE outcomes cost 3, 3 and 4 against an optimum of 3. Section 7 of the paper notes that its lower-bound instances also have an optimal SPE.
+5. **Strict best responses in the SPE definition.** Then instances A and D have no SPE at all, and every upper bound holds vacuously.
+6. **Optimum over non-profiles, or real division.** The empty assignment costs 0, so a one-player game would exceed every ratio.
+7. **Wrong order of moves or information.** Instance A with the players swapped exceeds ratio 1, while A in the given order does not.
+8. **Wrong family or direction.** No fixed number of players N, a class narrowed to symmetric, network or linear games, or the comparison reversed. No one-player game exceeds 1, while the swapped instance A, which is neither symmetric nor linear, does.
+
+**What I read:** the authors' preprint of Correa, de Jong, de Keijzer and Uetz (2019): Sections 1 and 3, the statements of Theorems 2 and 5, the end of Section 6 and the start of Section 7. I did not read de Jong and Uetz (2019) myself; I only cite it as the main paper summarises it.
+
+**Decisions** (recorded in `notes/decisions.md` in the run directory):
+- Item 1 relies on a tie: the Nash equilibrium in instance A holds only because the Setup's equilibrium inequality is weak. I found no two-player example with two or three actions where a unique SPE outcome is not a Nash equilibrium and costs more than every one.
+- A fixed order of players 0 to N−1 is not listed as a misreading, because relabelling players makes it equal to the worst case over all orders.
+- "Exactly N" versus "at most N" players gives the same worst case, so it appears only inside item 8.
+- I left out "maximum cost instead of sum" to stay within the limit of eight.
+
+As instructed, I wrote no review file and committed nothing. I did not open the challenge's files, `notes/` or other runs. The search scripts are copied to the run's `notes/` folder.
+
+Sources:
+- [Correa et al., authors' preprint](https://wwwhome.ewi.utwente.nl/~uetzm/Preprints/sequentiality-journal-final.pdf)
+- [The published paper (MOR 2019)](https://pubsonline.informs.org/doi/pdf/10.1287/moor.2018.0968)
+- [Copy on dii.uchile.cl](https://www.dii.uchile.cl/~jcorrea/papers/Journals/CJKU2019.pdf)

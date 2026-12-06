@@ -1,0 +1,40 @@
+{
+  "run_id": "20261206T165328Z-setup_reviewer-claude-code-fc0e",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.337",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "8e257b56e2f75489d1e6145279e066f309ffea11",
+  "started": "2026-12-06T16:53:28+00:00",
+  "finished": "2026-12-06T17:00:02+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "affine_congestion@sequential_poa_n_players",
+  "review_kind": "content",
+  "reviewed_files": {
+    "domains/affine_congestion/challenges/sequential_poa_n_players.json": "f0d088ac1a76414114d190dd28811214dcb9c67d059a17ba411f7fb990f901d8",
+    "lean/LoopGT/Domains/AffineCongestion/Challenges/SequentialPoaNPlayers.lean": "c38167978d732908a22e121ce7f813a0a55c7f6477549c71246d322422ac785b",
+    "domains/affine_congestion/challenges/sequential_poa_n_players/calibration.json": "a99b2b7bb4a254307bdffa8ef999da4d7b77f899894b5235700cc611a57d8207",
+    "lean/LoopGT/Domains/AffineCongestion/Challenges/SequentialPoaNPlayers/Calibration.lean": "a5a00f7ac93052547827d2064bfe144664c93fb742c3efba89e7e39aec3bb2af"
+  },
+  "reviewed_imports": {
+    "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+  },
+  "review_sha256": "f5b3c553f782c566228e7f71c459ecc5f1d848602b2a0129632ec831cd298f08",
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 58,
+    "output_tokens": 40434,
+    "cache_read_input_tokens": 2022865,
+    "cache_creation_input_tokens": 114003
+  }
+}

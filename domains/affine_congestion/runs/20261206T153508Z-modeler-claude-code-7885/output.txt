@@ -1,0 +1,36 @@
+I've drafted the challenge `affine_congestion@sequential_poa_n_players` and its calibration. Both Lean modules and the whole domain build, the Lean lint finds nothing, the calibration has every kind it needs, and `selftest`, `freeze check` and `status` pass. Nothing is committed.
+
+## Files written
+- `domains/affine_congestion/challenges/sequential_poa_n_players.json`
+- `lean/LoopGT/Domains/AffineCongestion/Challenges/SequentialPoaNPlayers.lean`
+- `domains/affine_congestion/challenges/sequential_poa_n_players/calibration.json` (14 targets)
+- `lean/LoopGT/Domains/AffineCongestion/Challenges/SequentialPoaNPlayers/Calibration.lean`
+- `notes/sequential_poa_n_players_modeler.md` (the decisions below)
+
+## How the question is stated
+- **The sequential game.** Players move in the order 0, …, N−1. A player's strategy may read only the choices of the players before it, and must pick one of its own strategies after any history of valid choices. A subgame perfect equilibrium must hold at every such history, on the path of play or not, with a weak inequality, as in Correa et al. (2019), Section 3. `seqSumExceeds` reuses the form of the Setup's `sumExceeds` for the sum of costs.
+- **"As a function of N".** A solution is one rational number, so the challenge asks for the exponent γ = limsup log W(N) / log N. Here W(N) is the worst ratio over games with N players, with an error term g = o(log N).
+  - `lower c` means c > 1/2 and W(N) ≥ N^c·e^{g(N)} for infinitely many N.
+  - `upper c` means c < 1 and the bound holds for every valid game.
+- **Baselines, from the papers I opened.** The lower one is 1/2: Correa et al., Mathematics of Operations Research 44(4), 2019, Theorem 5 and the remark after Corollary 1, give √n/(8√6) for n = 6x² players. The upper one is 1: the same paragraph says the ratio is "trivially upper bounded by the number of players, n".
+- **No certificate module.** No direction's answer is a single instance: `lower` needs a family over infinitely many N, and `upper` is a statement about all games.
+
+## Calibration
+- **Required and optional kinds:**
+  - `monotone` on both sides.
+  - `floor` on `upper`: no exponent below 0, from N players each alone on their own facility.
+  - `ceiling` on `lower`: no exponent above 1, from the trivial bound n.
+  - `known`: Example 2 of de Jong and Uetz, Operations Research Letters 47(2), 2019, whose ratio is exactly 3/2.
+- **The eight misreadings.** Each has a `distinguish` target on instances A, A′, B, C and D as given; I re-checked every stated fact by enumerating all strategy profiles.
+- **One addition.** Instance A does not separate the second reading of misreading 1 ("profiles that are both Nash equilibria and SPE outcomes"), because its only SPE outcome is also a Nash equilibrium. I found a new two-player instance E by search and checked it by hand. Its worst SPE outcome costs 9 against an optimum of 7 and is not a Nash equilibrium, while the worst outcome that is both costs 8. It is target `notNashOutcome`.
+- **Not stated.** "Every valid game has a subgame perfect equilibrium", part of misreading 5's text, would need a general backward-induction proof. The instance-level targets on A and D cover the strict-inequality reading. I also left out the optional `baseline` target, which would mean formalising the large construction of Theorem 5.
+
+## What a person must decide
+1. **Exponent rather than function.** `lower` rewards only a polynomial improvement over √N. A bound like √N·log N, which is "asymptotically worse than √n" in the question's own words, would not count.
+2. **"Infinitely many N" on the lower side.** I chose this (a limsup) because the published lower bound holds only for infinitely many N. Requiring every N would ask more than the open question does.
+3. **Fixed order of moves.** The source takes the worst case over all orders. Relabeling the players gives another valid game, so fixing the order loses nothing, but a reviewer should confirm this reading.
+4. **Workload of the `ceiling` target.** It is a general theorem (each player's cost is at most n times its optimal cost), so it is more work for the Prover than the instance targets. It is optional and can be dropped.
+
+Sources:
+- [Correa, de Jong, de Keijzer, Uetz (2019)](https://doi.org/10.1287/moor.2018.0968) ([authors' version](https://wwwhome.ewi.utwente.nl/~uetzm/Preprints/sequentiality-journal-final.pdf), [published PDF](https://www.dii.uchile.cl/~jcorrea/papers/Journals/CJKU2019.pdf))
+- [de Jong and Uetz (2019)](https://doi.org/10.1016/j.orl.2019.01.008) ([preprint](https://wwwhome.ewi.utwente.nl/~uetzm/Preprints/JU2018-2.pdf))

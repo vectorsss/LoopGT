@@ -1,0 +1,26 @@
+**Verdict: APPROVE.** I found nothing that must change. The review is in `domains/affine_congestion/challenges/sequential_poa_n_players_review_agent.md`, and my notes and enumeration script are in the run directory's `notes/`. The four files under review are unchanged; their hashes still match the run record.
+
+**The statement.** The challenge asks for the growth exponent of the worst case W(N), with a small error factor allowed. `lower c` says the exponent is at least c, for some c above 1/2. `upper c` says it is at most c, for some c below 1. I checked that both sides say exactly this in each direction.
+- **Model:** the sequential game, the strategies, the subgame perfect equilibrium and the worst-case relation match Correa, de Jong, de Keijzer and Uetz (2019), Section 3 and equation (2). The equilibrium condition uses a weak inequality, applies at every history on or off the path of play, and only lets a player choose its own options.
+- **Order of moves:** fixing the order 0, …, N−1 loses nothing, because relabelling the players of a valid game gives a valid game.
+- **No trivial solutions:** a game whose optimum costs 0 has every equilibrium outcome cost 0 too, so it cannot give an infinite ratio. Every valid game has an equilibrium, so the upper side cannot hold vacuously.
+
+**Baselines.** I read the cited paper before opening the Lean file.
+- **Lower, 1/2:** the paper's construction has n = 6x² players and ratio √n/(8√6), for infinitely many n.
+- **Upper, 1:** the paper's "trivially upper bounded by the number of players". I re-derived it.
+
+**Calibration.**
+- **Instances:** I re-checked every fact about the eight two-player instances by enumerating all their plays with a script of my own.
+- **Two-player value:** the instance behind the known value 3/2 matches Example 2 of de Jong and Uetz (2019), which I read.
+- **Misreadings:** all eight listed misreadings are ruled out. One half of misreading 3 (players who commit to one action instead of a plan) is not caught by its own target; two other targets catch it, which I checked by hand.
+- **Last round's required change:** the earlier review asked for a target on actions outside a player's options off the path of play. It is now present (`offPathActions`).
+
+**Checks run.** All three `lake build` targets succeed, `python -m loopgt selftest affine_congestion` passes, and `python -m loopgt freeze check` reports the frozen files OK.
+
+**Suggestions, none required:**
+- Make the note of the target for misreading 3 say that the other two targets cover its second half.
+- Say which version of the paper the quote of the open question comes from; its wording differs from the authors' version I read.
+- Update the authors' links, which now permanently redirect to a new address.
+- Optionally add a stronger floor for the upper side. The current one only rules out negative exponents.
+
+**Main open choice.** Asking for the exponent means a growth like √N·log N would answer the paper's open question but would not solve `lower`. The challenge states this openly, and its two baselines are exactly the exponents of the published bounds.

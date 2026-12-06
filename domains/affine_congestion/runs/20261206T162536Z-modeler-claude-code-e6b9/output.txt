@@ -1,0 +1,20 @@
+I've added the calibration target the reviewer required. It isn't proved yet: a Prover still has to add `offPathActions` to `Calibration/Proof.lean`, and the audit will list it as unproved until then.
+
+**The fix.** The reviewer found that the second half of misreading 2 had no test: a strategy that picks a set outside its own strategy set Σ_i at histories off the path of play. The new `distinguish` target `offPathActions` covers it:
+- **Instance:** `gameF`, as the reviewer proposed. Latencies are `f_0(k) = k`, `f_1 = f_2 = 2`; player 0 chooses `{0}` or `{2}`, and player 1 has only `{1}`.
+- **Statement:** `Stmt_offPathActions : family.valid gameF ∧ IsSPEOutcome gameF ![{0}, {1}] ∧ ¬ seqSumExceeds gameF 1`. It is in `Calibration.lean`, and `calibration.json` has a matching entry whose note names this half of misreading 2.
+- **Check:** I enumerated the game myself. The optimum is 3, and under the intended definition the only SPE outcome is `({0}, {1})`, cost 3. If player 1 may answer `{0}` with `{0}` off the path, `({2}, {1})` at cost 4 also becomes an outcome, so the statement fails under the misreading.
+
+Lake builds the challenge, `.Calibration` and the existing `.Calibration.Proof`. The Lean lint finds nothing in either file, and the selftest passes.
+
+**Decisions I made alone** (recorded in `notes/sequential_poa_n_players_modeler_revision.md`):
+- **Extra conjunct:** I added `IsSPEOutcome gameF ![{0}, {1}]` to the statement the review proposed. Without it, a definition under which no SPE exists would also make `¬ seqSumExceeds` true. The misreading keeps this outcome, so it still breaks the statement.
+- **Relabelled target:** the note and docstring of `subgamePerfect` now say "first half", since it only tests the on-path half. Its statement is unchanged, so its existing proof still builds.
+- **Suggestions not taken:**
+  - 1 and 2 (the quote and the redirected links) would change the challenge's own Lean and JSON files, which the objection didn't require.
+  - 3 (a lower-bound floor at exponent 1/2) needs a large Lean construction.
+  - 4: I didn't change the proved statement of `subgamePerfect`; the idea is used in the new target instead.
+
+**For a person to decide:** whether to take up suggestions 1 and 2 when the challenge is next revised.
+
+Nothing is committed.
