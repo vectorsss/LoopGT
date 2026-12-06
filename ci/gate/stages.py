@@ -114,6 +114,9 @@ UNMARKED = 'unmarked'
 INDEX_PATH = f'{paths.RESULTS_DIR}/README.md'
 RECORD_NAME = 'result.json'
 RUNS_NAME = 'runs.json'
+# The second review of a claim graded SUBSTANTIVE
+# (``ledger.SECOND_REVIEW_NAME``).
+SECOND_REVIEW_NAME = 'review_second.md'
 # A unit's published files of runs (``run_files.DIR_NAME``), and a model's
 # records of the papers that auto-paper built (``paper_runs.DIR_NAME``).
 RUN_FILES_NAME = 'runs'
@@ -622,11 +625,22 @@ def _is_paper_record(path: str) -> bool:
 
 
 def _seal_paths(units: tuple[str, ...]) -> Callable[[str], bool]:
-    """What a stage of seals may change (``seal_claim``, ``seal_solutions``)."""
+    """What a stage of seals may change (``seal_claim``, ``seal_solutions``):
+    besides the seals, the index and each claim's ``result.json``, the
+    second review of a claim graded ``SUBSTANTIVE``, with its run in the
+    claim's record of runs and its published files."""
     files = {freeze.SEAL_NAME, INDEX_PATH}
-    files.update(f'{paths.RESULTS_DIR}/{seal.parse_unit(unit).claim}/'
-                 f'{RECORD_NAME}' for unit in units)
-    return files.__contains__
+    folders = []
+    for unit in units:
+        home = f'{paths.RESULTS_DIR}/{seal.parse_unit(unit).claim}'
+        files.update((f'{home}/{RECORD_NAME}', f'{home}/{SECOND_REVIEW_NAME}',
+                      f'{home}/{RUNS_NAME}'))
+        folders.append(f'{home}/{RUN_FILES_NAME}/')
+
+    def allowed(path: str) -> bool:
+        return path in files or path.startswith(tuple(folders))
+
+    return allowed
 
 
 def _seal_problems(root: pathlib.Path, segment: Segment) -> list[str]:

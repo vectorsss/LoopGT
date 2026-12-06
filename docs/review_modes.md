@@ -572,7 +572,7 @@ The owner's policy for approved claims:
 
 | Grade | What happens to the pull request |
 |---|---|
-| `SUBSTANTIVE` | merged, then sealed with `seal-claim`: status `approved` |
+| `SUBSTANTIVE` | merged, then sealed with `seal-claim` after a second review by another model: status `approved` |
 | `INCREMENTAL` | merged, then sealed with `seal-claim`: status `verified` |
 | `KNOWN` | by default closed without merging, after its lesson is recorded |
 
@@ -633,20 +633,23 @@ python -m loopgt seal-claim <claim> --deliver pr
     unless `review.md` and `result.json` both approve and state the same
     grade. If `result.json` does not exist, the claim's pull request is
     probably not merged yet, and `seal-claim` says so;
-2.  runs `seal <domain>:<claim> --review-run <review_run>`, with every
+2.  for the grade `SUBSTANTIVE`, has the claim reviewed a second time, by
+    another model, before anything is sealed (below, "Second review");
+3.  runs `seal <domain>:<claim> --review-run <review_run>`, with every
     check of `seal`. The review run's record must be in `runs/`, so this
     happens on the machine that ran the review. Elsewhere the claim needs
     a new review round;
-3.  audits the claim's theorem against the now sealed statement and
+4.  audits the claim's theorem against the now sealed statement and
     verifies its certificates;
-4.  only if they hold and the claim is not stale, sets the status by the
+5.  only if they hold and the claim is not stale, sets the status by the
     grade: `approved` for `SUBSTANTIVE`, `verified` for `INCREMENTAL` or
     `KNOWN`;
-5.  regenerates the index of the results, `results/README.md`, which agent
+6.  regenerates the index of the results, `results/README.md`, which agent
     pull requests leave alone (`docs/ci.md`);
-6.  with `--deliver commit` or more, commits `sealed.lock`, `result.json`
-    and the index as one commit on a `seal/` branch. That pull request
-    changes a protected path, so the owner approves and merges it.
+7.  with `--deliver commit` or more, commits `sealed.lock`, `result.json`
+    and the index, with the second review and its run if there is one, as
+    one commit on a `seal/` branch. That pull request changes a protected
+    path, so the owner approves and merges it.
 
 By hand, the same steps are:
 
@@ -664,6 +667,57 @@ different roles and that a seal names the same review run.
 `unverified_sources` lists the sources that the Reviewer of record could not
 read in full, whoever else read them: `approved` allows them, `accepted` does
 not. `sources.json` has a record of each (`docs/source_records.md`).
+
+### Second review
+
+A claim graded `SUBSTANTIVE` is the strongest thing that LoopGT approves
+without a human, so two Reviewers on different models approve it before it
+is `approved`. One Reviewer can miss what another catches: a trial of the
+second review on `shapley_side_payments`, the first claim graded
+`SUBSTANTIVE`, agreed with the grade and still asked for two corrections of
+its English text and its source records.
+
+The second Reviewer's settings are its own variables, and only those:
+
+```bash
+export LOOPGT_BACKEND_SECOND_REVIEWER=codex
+export LOOPGT_MODEL_SECOND_REVIEWER=<model>    # optional
+export LOOPGT_EFFORT_SECOND_REVIEWER=high      # optional
+```
+
+`LOOPGT_<NAME>_SECOND_REVIEWER` takes the place of the Reviewer's settings,
+for `BACKEND`, `MODEL`, `EFFORT`, `BASE_URL`, `API_KEY`, `PROTOCOL` and
+`AUTH`, and neither the general variables nor the Reviewer's reach it, so
+that a model meant for the first Reviewer never runs the second.
+`seal-claim` refuses before any run if no backend is set, or if the second
+review could run on the first one's model, and checks the model again in the
+second run's record. Two runs that both name their model are on the same
+model if the names are equal, whatever the backends: the same model through
+another agent is still the same model. If one of them names none, the
+backends decide.
+
+The second review is a blind review at HEAD (`blind-review`,
+`docs/agents.md`): the
+Reviewer sees neither the first review nor the response to it, nor the
+record of runs. Whatever it says, its review is kept as
+`results/<claim>/review_second.md` and its run is added to the result's
+record of runs, with its published files.
+
+*   It approves with the grade `SUBSTANTIVE`: `seal-claim` goes on and
+    seals the claim, which becomes `approved`.
+*   It says anything else: nothing is sealed, the status stays
+    `candidate`, and the commit holds the second review alone. A human
+    decides, for example on a revision round that answers the second
+    review (`auto-research <domain> --revise <claim>
+    results/<claim>/review_second.md`, "A revision the operator asks for"),
+    after which the claim is sealed as usual. In a paper, the stage of the
+    seal stays aside, and the report lists it.
+
+The gate checks the second review of every claim that a pull request
+raises to `approved` (`docs/ci.md`, "Result review"). A claim `approved`
+before the second review existed keeps its status. A claim graded
+`INCREMENTAL` or `KNOWN` gets no second review, and a claim that a human
+accepts needs none.
 
 ### A new review under the current rubric
 

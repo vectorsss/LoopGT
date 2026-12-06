@@ -151,6 +151,10 @@ from loopgt.records import sources
 
 RECORD_NAME = 'result.json'
 SUMMARY_NAME = 'summary.md'
+# The second review of a claim graded SUBSTANTIVE, by another model, which
+# ``seal-claim`` asks for before the status ``approved``
+# (``loopgt.pipelines.second_review``).
+SECOND_REVIEW_NAME = 'review_second.md'
 INDEX_NAME = 'README.md'
 # The index of the results, from the repository root (module docstring).
 INDEX_PATH = f'{paths.RESULTS_DIR}/{INDEX_NAME}'

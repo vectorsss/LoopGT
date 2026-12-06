@@ -68,6 +68,45 @@ def gate(root: pathlib.Path, base: str, head: str, branch: str,
     return problems
 
 
+# What starts the task of a blind review, which a second review is.
+_BLIND = 'This is a blind review'
+# The second Reviewer's backend, and the model it reports.
+_SECOND = {**fake_repo.ENVIRON, 'LOOPGT_BACKEND_SECOND_REVIEWER': 'other'}
+_SECOND_MODEL = 'gpt-6-astra'
+
+
+class _SecondReviewer:
+    """Plays the second Reviewer of a claim graded SUBSTANTIVE.
+
+    Attributes:
+        calls: How many times it ran.
+    """
+
+    def __init__(self, verdict='APPROVE'):
+        self._verdict = verdict
+        self.calls = 0
+
+    def __call__(self, argv, cwd, env, stdin):
+        del argv, env, stdin  # Unused.
+        self.calls += 1
+        (cwd / 'results' / CLAIM / 'review.md').write_text(
+            f'Second.\n\nSIGNIFICANCE: SUBSTANTIVE\nVERDICT: {self._verdict}\n')
+        return 0
+
+
+def executor_of(agents):
+    """Runs the agents of a paper, each reporting its model as Claude Code
+    does; the second Reviewer reports another model."""
+    usual = fake_repo.reporting(agents)
+    second = fake_repo.reporting(agents, model=_SECOND_MODEL)
+
+    def executor(argv, cwd, env, stdin):
+        prompt = (cwd / env['LOOPGT_RUN_DIR'] / 'prompt.md').read_text()
+        return (second if _BLIND in prompt else usual)(argv, cwd, env, stdin)
+
+    return executor
+
+
 class Agents:
     """Plays every agent of a paper.
 
@@ -94,12 +133,15 @@ class Agents:
         self.researcher = researcher or fake_research.ScriptedResearcher(
             reviews=[('APPROVE', 'INCREMENTAL')], namespaced=True)
         self.solver = solver
+        self.second_reviewer = _SecondReviewer()
         self.roles = []
 
     def __call__(self, argv, cwd, env, stdin):
         role = env['LOOPGT_ROLE']
         self.roles.append(role)
         prompt = (cwd / env['LOOPGT_RUN_DIR'] / 'prompt.md').read_text()
+        if role == 'reviewer' and _BLIND in prompt:
+            return self.second_reviewer(argv, cwd, env, stdin)
         if role in ('modeler', 'setup_reviewer'):
             agent = (self.setup if seal.level(cwd, 'toy') == seal.DRAFT else
                      self.challenge)
@@ -123,6 +165,10 @@ class PaperTestCase(fake_repo.TestCase):
     def setUp(self):
         super().setUp()
         fake_repo.report_as_claude_code(self.root)
+        table_file = self.root / 'agents' / 'backends.json'
+        table = json.loads(table_file.read_text())
+        table['backends']['other'] = table['backends']['fake']
+        table_file.write_text(json.dumps(table))
         # The stand-in for Lean proves what this file lists; the claim's
         # theorem is there already, the Setup's own targets come from the
         # Prover.
@@ -145,8 +191,8 @@ class PaperTestCase(fake_repo.TestCase):
         return paper.auto_paper(self.root,
                                 'toy',
                                 paper.PaperOptions(**options),
-                                environ=fake_repo.ENVIRON,
-                                executor=fake_repo.reporting(self.agents),
+                                environ=_SECOND,
+                                executor=executor_of(self.agents),
                                 build_runner=fake_repo.lean_from_proved_file,
                                 git_runner=git_runner,
                                 gate=gate,
@@ -606,9 +652,25 @@ class ResearchTest(PaperTestCase):
                                                         namespaced=True))
         outcome = self.run_paper()
         self.assertTrue(outcome.complete, outcome.stopped)
-        # Two reviews of the claim; the survey's review is not one.
+        # Two reviews of the claim; the survey's review is not one. Then a
+        # second review, by another model, before the seal.
         self.assertEqual(len(self.agents.researcher.reviews), 2)
+        self.assertEqual(self.agents.second_reviewer.calls, 1)
         self.assertEqual(self.status(), 'approved')
+        self.assertIn('VERDICT: APPROVE', (self.root / 'results' / CLAIM /
+                                           'review_second.md').read_text())
+
+    def test_a_second_review_that_does_not_agree_leaves_the_seal_aside(self):
+        self.agents = Agents(researcher=fake_research.ScriptedResearcher(
+            reviews=[('APPROVE', 'SUBSTANTIVE')], namespaced=True))
+        self.agents.second_reviewer = _SecondReviewer('REVISE')
+        outcome = self.run_paper()
+        self.assertTrue(outcome.complete, outcome.stopped)
+        self.assertIn(f'research toy:{CLAIM}', outcome.merged)
+        self.assertNotIn(f'seal toy:{CLAIM}', outcome.merged)
+        self.assertEqual(self.status(), 'candidate')
+        state = paper_record.load_state(self.root, outcome.branch, 'toy')
+        self.assertIn('a human decides', state.left[-1]['why'])
 
     def test_a_known_claim_stays_aside_and_the_next_researcher_knows(self):
         known = fake_research.ScriptedResearcher(reviews=[('APPROVE', 'KNOWN')],
