@@ -323,7 +323,7 @@ def module_file(module: str) -> str:
 def _read_imports(path: pathlib.Path, name: str) -> list[str]:
     """Reads the imports of a Lean file (``module_imports``)."""
     try:
-        text = path.read_text(encoding='utf-8')
+        text = lean_imports.read(path)
     except UnicodeDecodeError as error:
         raise ImportsUnreadable(f'{name} is not UTF-8 text') from error
     except OSError:

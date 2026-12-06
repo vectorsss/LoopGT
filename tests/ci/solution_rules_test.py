@@ -519,11 +519,16 @@ class ReductionTest(_SolutionTestCase):
                               '17/12',
                               assuming='big_conjecture')
         lean = self.root / _HYPOTHESIS_LEAN
-        lean.write_text(lean.read_text().replace(
-            'namespace LoopGT.Toy.Challenges.BigConjecture\n', ''))
-        self._assert_problem(
-            self._check(), 'its definitions are in the '
-            'namespace LoopGT.Toy.Challenges.BigConjecture')
+        text = lean.read_text()
+        opening = 'namespace LoopGT.Toy.Challenges.BigConjecture\n'
+        # Gone, or in a line comment, which Lean runs past a carriage return
+        # that stands alone.
+        for changed in ('', f'-- \r{opening}'):
+            with self.subTest(changed=changed):
+                lean.write_text(text.replace(opening, changed))
+                self._assert_problem(
+                    self._check(), 'its definitions are in the '
+                    'namespace LoopGT.Toy.Challenges.BigConjecture')
 
     def test_another_challenge_file_fails(self):
         scaffold.new_solution(self.root,

@@ -131,7 +131,8 @@ def _content_problems(root: pathlib.Path, domain: str, question: str,
     spaces = (challenges.namespace(domain, question),
               challenges.calibration_namespace(domain, question))
     for lean_file, namespace in zip(lean_files, spaces):
-        text = (root / lean_file).read_text(encoding='utf-8', errors='replace')
+        # As Lean reads it: a carriage return alone ends no line.
+        text = (root / lean_file).read_bytes().decode('utf-8', 'replace')
         if not re.search(rf'^namespace {re.escape(namespace)}\s*$', text, re.M):
             problems.append(f'{lean_file}: its definitions are in the '
                             f'namespace {namespace}, which it opens with '

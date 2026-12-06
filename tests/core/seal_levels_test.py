@@ -613,6 +613,19 @@ class WholeCommentTest(fake_repo.TestCase):
                     fake_repo.review(self.root, self._CHALLENGE)
 
 
+class CarriageReturnTest(WholeCommentTest):
+    """A carriage return that stands alone stays in a line comment, which
+    Lean and Lake run to the next line break: the import behind that is
+    read, and a module of no unit there is refused as any other. Read as a
+    text file of Python, the comment would end at the carriage return, and
+    the seals would pin the sealed Setup instead."""
+
+    _HEADERS = ('public import -- the bound \r LoopGT.Domains.Toy.Setup\n'
+                'LoopGT.Lemmas.Bound',
+                'import all -- the bound \r LoopGT.Domains.Toy.Setup\n'
+                '  LoopGT.Lemmas.Bound')
+
+
 class SiteTest(website_fixture.SiteTestCase):
     """The site shows the level of the result, as levels and the ledger do."""
 

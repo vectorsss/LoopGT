@@ -30,6 +30,22 @@ Where Lean cannot go on, at a block comment that does not end or at a tab,
 this module does not guess what Lean reads: in the header, and after any
 ``import``, such a file is ``Unreadable``.
 
+Files
+=====
+
+``read`` gives the text of a file as Lean reads it: its bytes decoded as
+UTF-8, every line end as it is. Lean drops a carriage return before a line
+break and keeps one that stands alone, which this module skips as
+whitespace, so both read the same header. A text file of Python would
+turn a carriage return that stands alone into a line break, which ends a
+line comment that Lean reads on to the next line break: of
+``public import -- a <CR> LoopGT.A <LF> LoopGT.B``, Lean imports
+``LoopGT.B``, and the text file says ``LoopGT.A``. So whatever reads the
+imports of a file reads it with ``read``.
+
+A file is a *module* if its first token, past whitespace and comments, is
+``module`` (``is_module``).
+
 Names
 =====
 
@@ -59,9 +75,11 @@ its kin in every pull request, and code that runs in the Lean files that
 agents write: under the strict rules, in every stage that a pipeline
 commits and in every calibration (``ci/gate/lean_lint.py``).
 
-This module reads text only. ``units`` turns modules into files and units.
+This module reads text and files. ``units`` turns modules into files and
+units.
 """
 
+import pathlib
 import re
 import typing
 
@@ -141,9 +159,13 @@ def _opens_block(text: str, position: int) -> bool:
         ('/--', '/-!'), position)
 
 
-def _skip(text: str, position: int) -> int:
+def skip(text: str, position: int) -> int:
     """Skips the whitespace and comments that Lean skips between tokens
     (module docstring).
+
+    Args:
+        text: The text.
+        position: Where to start.
 
     Returns:
         Where the next token starts, or a doc comment, which is a command;
@@ -168,7 +190,7 @@ def _skip(text: str, position: int) -> int:
 
 
 def _stuck(text: str, position: int) -> str:
-    """Says why Lean cannot go on where ``_skip`` stopped, or ''."""
+    """Says why Lean cannot go on where ``skip`` stopped, or ''."""
     if _opens_block(text, position):
         return 'a comment that does not end'
     if text.startswith(_TAB, position):
@@ -215,10 +237,10 @@ def _imported(text: str, position: int) -> tuple[int, str, bool]:
     Returns:
         Where the name starts, and ``_name`` there.
     """
-    position = _skip(text, position)
+    position = skip(text, position)
     name, plain = _name(text, position)
     if name == ALL and plain:
-        position = _skip(text, position + len(ALL))
+        position = skip(text, position + len(ALL))
     return (position, *_name(text, position))
 
 
@@ -231,7 +253,7 @@ def _next(text: str, position: int) -> tuple[int, str]:
     Raises:
         Unreadable: If Lean cannot go on there (``_stuck``).
     """
-    position = _skip(text, position)
+    position = skip(text, position)
     stuck = _stuck(text, position)
     if stuck:
         raise Unreadable(f'has {stuck} in its header, where Lean stops '
@@ -271,6 +293,37 @@ def header_imports(text: str) -> list[str]:
                              'file than the name seems to say')
         found.append(name)
         position, token = _next(text, start + len(name))
+
+
+def is_module(text: str) -> bool:
+    """Whether a Lean file is a module (module docstring, "Files").
+
+    Args:
+        text: The file's text.
+
+    Returns:
+        True if its first token, past whitespace and comments, is
+        ``module``, followed by whitespace, a comment or the end of the
+        text.
+    """
+    return _name(text, skip(text, 0)) == (MODULE, True)
+
+
+def read(path: pathlib.Path) -> str:
+    """Returns the text of a Lean file as Lean reads it (module docstring,
+    "Files").
+
+    Args:
+        path: The file.
+
+    Returns:
+        Its bytes decoded as UTF-8, every line end as it is.
+
+    Raises:
+        OSError: If the file cannot be read.
+        UnicodeDecodeError: If it is not UTF-8 text.
+    """
+    return path.read_bytes().decode('utf-8')
 
 
 def scanned_imports(text: str) -> list[Scanned]:

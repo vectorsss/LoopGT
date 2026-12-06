@@ -1,8 +1,10 @@
 """Tests for the reader of Lean imports, and against Lean's own parser.
 
 The second part runs Lean's parser of headers (``Lean.Parser.parseHeader``,
-the one that ``lean`` imports by) on many headers and compares it with the
-reader. It is skipped where the repository's toolchain is not installed.
+the one that ``lean`` imports by) on many files and compares it with the
+reader, which reads the same files as the core does
+(``seal.module_imports``). It is skipped where the repository's toolchain
+is not installed.
 """
 
 import json
@@ -15,6 +17,7 @@ import tempfile
 import unittest
 
 from loopgt.core import lean_imports
+from loopgt.core import seal
 
 _REPOSITORY = pathlib.Path(__file__).resolve().parents[2]
 _LIBRARY = 'LoopGT'
@@ -143,11 +146,66 @@ class ScanTest(unittest.TestCase):
         ])
 
 
-# The pieces of the headers that the comparison with Lean puts together.
-_SPACES = (' ', '\n', '\r\n', '\r', '  \n ', '\t')
+class FileTest(unittest.TestCase):
+    """A file, read as Lean reads it: every line end as it is."""
+
+    # Lean and Lake run a line comment to the next line break, so the
+    # carriage return alone stays in it: the file imports LoopGT.B.
+    _HIDING = (b'module\n\npublic import -- a bound \r LoopGT.A\n'
+               b'LoopGT.B\n')
+
+    def _write(self, data: bytes) -> pathlib.Path:
+        # pylint: disable-next=consider-using-with
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        path = pathlib.Path(directory.name) / 'File.lean'
+        path.write_bytes(data)
+        return path
+
+    def test_line_ends_are_kept(self):
+        path = self._write(b'module\r\n-- a\rb\nimport LoopGT.A\r\n')
+        self.assertEqual(lean_imports.read(path),
+                         'module\r\n-- a\rb\nimport LoopGT.A\r\n')
+        self.assertEqual(seal.module_imports(path), ['LoopGT.A'])
+
+    def test_a_carriage_return_alone_stays_in_a_line_comment(self):
+        path = self._write(self._HIDING)
+        self.assertEqual(seal.module_imports(path), ['LoopGT.B'])
+        self.assertEqual(seal.closure(path.parent, [path.name]),
+                         ['lean/LoopGT/B.lean'])
+
+    def test_a_file_that_is_not_utf_8_is_not_read(self):
+        with self.assertRaises(UnicodeDecodeError):
+            lean_imports.read(self._write(b'module\n\xff\n'))
+
+
+class ModuleTest(unittest.TestCase):
+    """Whether a file is a module: its first token is ``module``."""
+
+    def test_a_module(self):
+        for text in ('module\n', 'module', '/- a -/ -- b\n\nmodule\nimport A\n',
+                     '/-/-/module--c\n', '\r\nmodule/- -/'):
+            with self.subTest(text=text):
+                self.assertTrue(lean_imports.is_module(text))
+
+    def test_no_module(self):
+        for text in ('', 'import A\nmodule\n', 'module.x\n', "module'\n",
+                     'moduleé\n', '/-! Docs. -/\nmodule\n', '/- open\nmodule',
+                     '\tmodule\n', '\x0cmodule\n', '\ufeffmodule\n',
+                     'prelude\nmodule\n', '«module»\n'):
+            with self.subTest(text=text):
+                self.assertFalse(lean_imports.is_module(text))
+
+
+# The pieces of the headers that the comparison with Lean puts together:
+# line ends of every kind, a carriage return alone in a line comment, which
+# Lean does not end there, form feeds, which are no whitespace for Lean, and
+# tabs, which are an error.
+_SPACES = (' ', '\n', '\r\n', '\r', '  \n ', '\x0c', '\t')
 _COMMENTS = ('/- c -/', '/-/-/', '/-x-/', '/-/ c -/', '/- /- n -/ -/',
              '-- line\n', '/-- doc -/', '/-! mod -/', '/-', '/-/', '/--/',
-             '/-\t-/', '/-\n-/')
+             '/-\t-/', '/-\n-/', '-- a\r LoopGT.Z\n', '-- c\r', '-- d\r\n',
+             '/- \r\x0c -/')
 _NAMES = ('LoopGT.A', 'LoopGT.B.C', 'Mathlib', 'A.B', '«LoopGT».A',
           'LoopGT.«A.B»', 'LoopGT.A℘', 'LoopGT.A!', 'LoopGT.A.', "A'", '_x',
           'all', 'import', 'module', 'LoopGT.Aα')
@@ -195,7 +253,8 @@ def _header(rng: random.Random) -> str:
 
 # What stands between two tokens of a header that Lean reads.
 _GAPS = (' ', '\n', '\r\n', ' \n  ', '/- c -/', '/-/-/', '/-x-/', '/-/ c -/',
-         '/- /- n -/ -/', '-- line\n', '/-\t-/', '/-\n-/')
+         '/- /- n -/ -/', '-- line\n', '/-\t-/', '/-\n-/', '-- a\r LoopGT.Z\n',
+         '-- c\r\n', '/- \r\x0c\t -/')
 _PLAIN = ('LoopGT.A', 'LoopGT.B.C', 'Mathlib', 'A.B', "A'", '_x', 'LoopGT.A1')
 
 
@@ -239,6 +298,13 @@ def _cases() -> list[str]:
         'module\nimport all LoopGT.X\n',
         'import LoopGT.X/-/-/import LoopGT.Y\n',
         'module\r\nimport LoopGT.X\r\n',
+        'module\n\npublic import -- the bound \r LoopGT.X\nLoopGT.Y\n',
+        'module\npublic import LoopGT.X -- c \r public import LoopGT.Z\n'
+        'public import LoopGT.Y\n',
+        'module\r\n-- a\r\nimport LoopGT.X\r\n',
+        'module\nimport LoopGT.X\x0cimport LoopGT.Y\n',
+        'module\n/- \x0c\r -/ import LoopGT.X\n',
+        'module\n\rimport LoopGT.X\n',
     ]
     found += [_readable(rng) for _ in range(300)]
     found += [_header(rng) for _ in range(400)]
@@ -283,8 +349,23 @@ def main (files : List String) : IO Unit := do
 '''
 
 
+def _readings(path: pathlib.Path) -> tuple[list[str] | None, ...]:
+    """Reads a file's imports as the core reads the file: its header alone
+    (``lean_imports.header_imports``), and what ``seal.module_imports``
+    trusts; None where it is unreadable."""
+    try:
+        header = lean_imports.header_imports(lean_imports.read(path))
+    except lean_imports.Unreadable:
+        header = None
+    try:
+        trusted = seal.module_imports(path)
+    except seal.ImportsUnreadable:
+        trusted = None
+    return header, trusted
+
+
 class LeanParserTest(unittest.TestCase):
-    """The reader against Lean's own parser of headers.
+    """The reader against Lean's own parser of headers, on the same files.
 
     Wherever Lean parses a whole file without an error and the reader reads
     it, they read the same imports. Where only the header parses, the file
@@ -293,10 +374,12 @@ class LeanParserTest(unittest.TestCase):
     the reader finds the file unreadable it trusts nothing in it.
     """
 
-    def test_the_reader_reads_what_lean_reads(self):
+    def _read(self, cases: list[str]) -> tuple[list[dict], list[tuple]]:
+        """Writes each case to a file and reads it with Lean's parser and
+        with the core (``_readings``), or skips the test where the
+        repository's toolchain is not installed."""
         if shutil.which('lean') is None:
             raise unittest.SkipTest('Lean is not installed')
-        cases = _cases()
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
             shutil.copy(_REPOSITORY / 'lean-toolchain', root / 'lean-toolchain')
@@ -322,25 +405,30 @@ class LeanParserTest(unittest.TestCase):
                                   text=True,
                                   timeout=_TIMEOUT_SECONDS,
                                   check=False)
+            readings = [_readings(root / name) for name in names]
         self.assertEqual(done.returncode, 0, done.stderr)
-        verdicts = [json.loads(line) for line in done.stdout.splitlines()]
+        return [json.loads(line) for line in done.stdout.splitlines()], readings
+
+    def test_the_reader_reads_what_lean_reads(self):
+        cases = _cases()
+        verdicts, readings = self._read(cases)
         self.assertEqual(len(verdicts), len(cases))
-        compared = 0
-        for text, verdict in zip(cases, verdicts):
-            try:
-                found = lean_imports.header_imports(text)
-            except lean_imports.Unreadable:
-                continue
+        compared = {'header': 0, 'trusted': 0}
+        for text, verdict, found in zip(cases, verdicts, readings):
             if verdict['error']:
                 continue
-            with self.subTest(text=text):
-                if verdict['parses']:
-                    compared += 1
-                    self.assertEqual(found, verdict['imports'])
-                else:
-                    self.assertLessEqual(set(verdict['imports']), set(found))
+            for kind, imports in zip(compared, found):
+                if imports is None:
+                    continue
+                with self.subTest(text=text, kind=kind):
+                    if verdict['parses']:
+                        compared[kind] += 1
+                        self.assertEqual(imports, verdict['imports'])
+                    else:
+                        self.assertLessEqual(set(verdict['imports']),
+                                             set(imports))
         # Enough files that Lean parses are compared.
-        self.assertGreater(compared, 300)
+        self.assertGreater(min(compared.values()), 300, compared)
 
 
 if __name__ == '__main__':

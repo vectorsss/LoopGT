@@ -555,6 +555,15 @@ class ChallengeDraftTest(_DraftTestCase):
         self._assert_problem(self._check(strict=True),
                              f'namespace {_CHALLENGE_NAMESPACE}')
 
+    def test_a_namespace_in_a_line_comment_is_no_namespace(self):
+        # Lean runs a line comment to the next line break, past a carriage
+        # return that stands alone: this file opens LoopGT.Toy.Elsewhere.
+        self.commit(
+            _challenge(namespace=f'LoopGT.Toy.Elsewhere -- \rnamespace '
+                       f'{_CHALLENGE_NAMESPACE}'))
+        self._assert_problem(self._check(strict=True),
+                             f'namespace {_CHALLENGE_NAMESPACE}')
+
     def test_a_claim_that_changes_a_challenge_fails(self):
         self.commit({**_research(), **_challenge()})
         self.commit(_reviewed())

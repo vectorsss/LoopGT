@@ -334,7 +334,8 @@ def _check_assumed(root: pathlib.Path, base: str,
             f'{solution.assumed}: "{solution.assuming}" is a question of a '
             'register; draft its challenge in a pull request of its own')
     namespace = challenges.namespace(solution.domain, solution.assuming)
-    text = (root / files[1]).read_text(encoding='utf-8', errors='replace')
+    # As Lean reads it: a carriage return alone ends no line.
+    text = (root / files[1]).read_bytes().decode('utf-8', 'replace')
     if f'\nnamespace {namespace}\n' not in f'\n{text}':
         problems.append(f'{files[1]}: its definitions are in the namespace '
                         f'{namespace}, which it opens with `namespace '
