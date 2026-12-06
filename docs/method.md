@@ -52,8 +52,9 @@ of each: agents propose, machines verify, people judge.
     audit allows only Lean's three standard axioms, and it runs on every change
     of the repository.
 *   **No empty claims.** Some statements hold of themselves when no instance
-    meets their conditions. A claim that uses one must also show that an
-    instance exists, or the audit reports it as vacuous.
+    meets their conditions. A claim that uses one must also show, beside it,
+    that an instance exists, or the audit reports it as vacuous. Whether the
+    claim's own hypotheses can hold, the review judges.
 *   **A solution's statement.** A solution keeps the statement of its challenge
     word for word; only its proof is new.
 *   **The seals.** A sealed or frozen file that changes is noticed in every run

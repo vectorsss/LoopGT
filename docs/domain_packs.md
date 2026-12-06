@@ -267,6 +267,15 @@ The kinds:
 | `ceiling` | optional, on a `lower` side | `∀ c ≥ c₁, ¬ lower c` |
 | `baseline` | optional, on a `lower` side | the published bound holds in the challenge's terms |
 
+The audit does not judge whether a target's hypotheses can hold
+(`docs/verification.md`), so the reviewer does: every hypothesis must be
+able to hold, and no target may assume the answer to the question on other
+instances than its own, such as "the conjecture holds for every other
+instance", which would show nothing about the definitions. A target states
+the fact about its own instance, if need be through a definition that the
+challenge's Lean file names and `stmt` uses. Targets about what `stmt`
+implies, and about its negation, are fine.
+
 `seal` refuses a challenge without the kinds it needs, and audits every
 target of its calibration before it seals: the seal records each theorem
 with its axioms (`docs/review_modes.md`, "What `seal` requires"). A

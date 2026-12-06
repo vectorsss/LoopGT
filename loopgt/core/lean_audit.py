@@ -16,8 +16,11 @@ For every target ``{theorem, statement}`` of a domain the audit checks that:
    hold vacuously: where it applies ``Holds``, ``Bounded``, ``Weaker``,
    ``NeverExceeds`` or ``LowersUpperBound`` of ``LoopGT.Core``, which say
    something of every valid instance satisfying a condition, it states
-   beside it, as a conjunct, ``Witness`` of the same family and condition.
-   Otherwise the target is ``vacuous``. A solution's statement is the
+   beside it, as a conjunct, ``Witness`` of the same family and condition,
+   in the statement or in a conjunction inside it whose holding makes the
+   statement true (``AuditCheck.lean``, module docstring). Otherwise the
+   target is ``vacuous``. Whether a hypothesis of the statement can hold
+   is the review's to judge. A solution's statement is the
    challenge's, which its own review judged; a Setup has its ``nonempty``
    target.
 
@@ -68,7 +71,9 @@ the kernel, in a sandbox. Moving to Comparator is planned
 from collections.abc import Callable, Sequence
 import dataclasses
 import json
+import os
 import pathlib
+import signal
 import subprocess
 
 from loopgt.core import challenges
@@ -138,14 +143,20 @@ class TargetResult:
 
 
 def run_subprocess(command: Sequence[str],
-                   cwd: pathlib.Path) -> tuple[int, str]:
+                   cwd: pathlib.Path,
+                   timeout: float = _TIMEOUT_SECONDS) -> tuple[int, str]:
     """Default runner: executes ``command`` in ``cwd``.
+
+    The command runs in a session of its own. If it runs longer than
+    ``timeout`` seconds, it is killed with every process it started, and it
+    fails: the target it was run for fails, and the audit goes on.
 
     Args:
         command: Program and arguments.
         cwd: Working directory. Lake runs at the repository root, where
             ``lakefile.toml`` and ``lean-toolchain`` live; elan picks the
             toolchain from the working directory.
+        timeout: Seconds the command may run.
 
     Returns:
         The exit code and the combined stdout and stderr.
@@ -154,17 +165,28 @@ def run_subprocess(command: Sequence[str],
         LeanNotFoundError: If the program is not installed.
     """
     try:
-        completed = subprocess.run(command,
+        # pylint: disable-next=consider-using-with
+        process = subprocess.Popen(command,
                                    cwd=cwd,
-                                   capture_output=True,
+                                   stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT,
                                    text=True,
-                                   timeout=_TIMEOUT_SECONDS,
-                                   check=False)
+                                   start_new_session=True)
     except FileNotFoundError as error:
         raise LeanNotFoundError(
             f'`{command[0]}` not found. Install Lean with elan: '
             'https://lean-lang.org/install/') from error
-    return completed.returncode, completed.stdout + completed.stderr
+    try:
+        output, _ = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        process.communicate()
+        return 1, (f'`{" ".join(command[:4])}` did not finish within '
+                   f'{timeout:g} s')
+    return process.returncode, output
 
 
 def approved_literature_axioms(root: pathlib.Path) -> frozenset[str]:
