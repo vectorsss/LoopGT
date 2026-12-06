@@ -1,0 +1,23 @@
+I reviewed the eight open questions in `domains/affine_congestion/frontier.md` and kept all eight. The review is in `domains/affine_congestion/frontier_review_agent.md`, the only file I wrote in the work tree; nothing is committed.
+
+- **The two new questions pass the checks.**
+  - `sequential_poa_n_players`: Correa, de Jong, de Keijzer and Uetz (Math. Oper. Res. 2019) pose it directly. I confirmed in their text the √N/(8√6) lower bound (Theorem 5 and the remark after it), the trivial upper bound N, and 7/5 for two players (Theorem 2). I also checked that the upper-bound argument holds. Kolev's thesis gives above 2.55 for four players, as the survey says.
+  - `max_cost_series_parallel_symmetric`: in the Hao–Michini 2021 preprint I confirmed that their Theorem 3 bound works out to 6 for affine latencies, and that Theorem 4 keeps the number of players N. Our claim `symmetric_max_cost_exact` gives the upper bound (5N+1)/(2N+2) for this class.
+- **The six registered questions stay.** I found no published answer to any of them. Each section notes what the next survey could fix:
+  - the lower bound in `sequential_poa_n_players` extends from infinitely many N to every N;
+  - say "approached" rather than "equal to" in `graphic_matroid_symmetric_n_players`;
+  - state the padding argument in `max_cost_sqrt_constant`;
+  - narrow the wording of `k_uniform_symmetric`;
+  - an unsettled point in `max_cost_strategy_size` for single-facility strategies with b_e > 0.
+- **Retirement is right.** The survey marked `max_cost_symmetric_n_players` as answered by `symmetric_max_cost_exact`, and that claim does prove the exact value for every N.
+- **My order, most important first:**
+  1. `max_cost_strategy_size`
+  2. `sequential_poa_n_players`
+  3. `affine_series_parallel_symmetric`
+  4. `graphic_matroid_symmetric_n_players`
+  5. `paving_matroid_symmetric`
+  6. `max_cost_sqrt_constant`
+  7. `k_uniform_symmetric`
+  8. `max_cost_series_parallel_symmetric`
+
+I could not open several of the sources cited, including the Math. Program. series-parallel paper, Fotakis (SAGT 2008), Fokkema–Hoeksma–Uetz, de Jong et al., and Bilò et al., whose open copy refused the download. Where a bound rests on one of them, I relied on later papers that quote it and on the earlier challenge reviews, which read them. The review lists all of these.
