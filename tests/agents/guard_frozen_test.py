@@ -165,6 +165,69 @@ class GuardFrozenTest(unittest.TestCase):
         self._assert_bash(2, 'timeout 5 rm -f domains/toy/domain.json',
                           'nice -n 5 python -m loopgt freeze lock')
 
+    def test_the_commands_are_blocked_where_other_commands_run_them(self):
+        # Read in the process, as the hook reads them: command
+        # substitutions, here-documents and here-strings that a shell or
+        # Python runs, Python's other ways to run the package, commands that
+        # run a command, and option values that look like a command.
+        forms = (
+            'echo `python3 -m loopgt {}`',
+            'x=`loopgt {}`',
+            'echo "$(python3 -m loopgt {})"',
+            'echo "`loopgt {}`"',
+            "bash <<'EOF'\npython3 -m loopgt {}\nEOF",
+            "sh -s <<'EOF'\nloopgt {}\nEOF",
+            'bash -x <<< "loopgt {}"',
+            'cat <<EOF > notes/x.md\n$(loopgt {})\nEOF',
+            'python3 -m runpy loopgt {}',
+            'find . -maxdepth 0 -exec python3 -m loopgt {} \\;',
+            "find . -execdir sh -c 'loopgt {}' \\;",
+            "watch -n 5 'python3 -m loopgt {}'",
+            'uv run --python python3.12 python -m loopgt {}',
+            'conda run -n python311 python -m loopgt {}',
+            'sudo -u git python3 -m loopgt {}',
+            'flock /tmp/python.lock python3 -m loopgt {}',
+        )
+        for maintainer in (False, True):
+            for command in _COMMANDS:
+                for form in forms:
+                    text = form.format(command)
+                    with self.subTest(command=text, maintainer=maintainer):
+                        self.assertIsNotNone(
+                            guard_frozen.judge_bash(text, self.root, self.root,
+                                                    maintainer))
+        # Python code that names the package and a command runs it.
+        for code in ("import runpy, sys; sys.argv[1:] = ['unseal', 'toy']; "
+                     "runpy.run_module('loopgt', run_name='__main__')",
+                     "from loopgt import cli; cli.main(['freeze', 'lock'])",
+                     "import os; os.system('python3 -m loopgt seal toy')"):
+            for text in (f'python3 -c "{code}"',
+                         f"python3 - <<'EOF'\n{code}\nEOF",
+                         f"python3 <<'EOF'\n{code}\nEOF"):
+                with self.subTest(command=text):
+                    self.assertIsNotNone(
+                        guard_frozen.judge_bash(text, self.root, self.root,
+                                                False))
+        # And the hook itself, as Claude Code starts it, reads its sibling.
+        self._assert_bash(2, 'echo `python3 -m loopgt unseal toy`')
+
+    def test_what_runs_no_command_of_the_list_passes(self):
+        self._assert_bash(0, "cat <<'EOF' > notes/x.md\nloopgt unseal toy\nEOF")
+        for text in ("bash <<'EOF'\npython -m loopgt levels\nEOF",
+                     'echo "$(python -m loopgt levels)"',
+                     "python3 - <<'EOF'\nprint('unseal')\nEOF",
+                     "python3 -c \"from loopgt.core import seal; "
+                     "print(seal.level('.', 'toy'))\"",
+                     'git commit -m "Run \\`loopgt unseal\\` with care"',
+                     "git commit -m 'Run `loopgt unseal` with care'",
+                     "find . -name '*.lean' -exec grep -l unseal {} +",
+                     "watch -n 5 'python -m loopgt levels'",
+                     'sudo -u git git status', 'bash script.sh <<< "unseal"',
+                     "bash -c 'cat' <<'EOF'\nloopgt unseal toy\nEOF"):
+            with self.subTest(command=text):
+                self.assertIsNone(
+                    guard_frozen.judge_bash(text, self.root, self.root, False))
+
     def test_commands_that_only_look_like_them_pass(self):
         self._assert_bash(0, 'python -m loopgt seal-claim better_bound',
                           'python -m loopgt seal-solutions --deliver pr',

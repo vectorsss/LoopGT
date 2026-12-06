@@ -18,8 +18,13 @@ What is specific to Claude Code:
     the review file of every record in force, such as an attested
     calibration. It also blocks
     `freeze lock` and the owner's commands on seals: `seal`, `unseal`,
-    `attest`, `revoke` and `migrate-seals`, behind wrappers such as
-    `timeout` or `uv run` and however Python runs the package. It reads a
+    `attest`, `revoke` and `migrate-seals`, in the forms that
+    `hooks/guard_bash.py` reads: behind wrappers such as `timeout`,
+    `uv run` or `sudo -u <user>`, in `bash -c`, `eval`, `watch` and
+    `find -exec`, in command substitutions, in the here-document that a
+    shell or Python reads its commands from, and in the ways Python runs
+    the package, `-m runpy` and `-c` included; a form it does not read
+    runs unseen, as any script can. It reads a
     Bash command's words, so reading or naming a protected file passes. If
     `sealed.lock` is missing or does not parse, for example during a
     merge, it protects what the committed `sealed.lock` protects and

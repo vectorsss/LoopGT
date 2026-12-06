@@ -28,19 +28,23 @@ The hook blocks:
     moving a directory that holds a protected file counts too;
 *   a Bash command that runs ``freeze lock``, or one of the owner's commands
     on seals: ``seal``, ``unseal``, ``attest``, ``revoke`` and
-    ``migrate-seals``, wherever the shell runs a command: after a reserved
-    word such as ``then``, behind a command that runs another such as
-    ``timeout 600`` or ``uv run``, and however Python runs the package
-    (``_action``).
+    ``migrate-seals``, in the forms that ``guard_bash`` reads: after a
+    reserved word such as ``then``, behind a command that runs another such
+    as ``timeout 600``, ``uv run`` or ``sudo -u <user>``, in ``bash -c``,
+    ``eval``, ``watch`` and ``find -exec``, in a command substitution, in
+    the here-document or here-string that a shell or Python reads its
+    commands from, and in the ways Python runs the package, ``-m runpy``
+    and code given with ``-c`` included.
 
 Only the project's own files count. A path is resolved from the command's
 working directory, following ``cd``, and a path outside the project is never
 protected. A command that only names a protected path passes, such as
 ``cat``, ``grep`` or a commit message, and so does the text of a
-here-document. A command that this hook cannot split into words, such as one
-with an unbalanced quote, is judged by its text: blocked if it names a
-protected path and has a write-like operation anywhere, or if it names one
-of the commands above.
+here-document that no shell or Python runs. A command that this hook cannot
+split into words, such as one with an unbalanced quote, is judged by its
+text: blocked if it names a protected path and has a write-like operation
+anywhere, or if it names one of the commands above. A form that it does not
+read runs unseen, as any script can.
 
 Maintainer sessions: Claude Code that the owner started with
 ``LOOPGT_MAINTAINER=1``, outside an agent run (neither ``LOOPGT_ROLE`` nor
@@ -53,8 +57,9 @@ the variable to an agent (``loopgt/launcher/agent_env.py``).
 
 The hook is a convenience: a script can write any file. The checks that
 count are ``freeze check`` in every run and audit, and CI
-(``docs/verification.md``). It is standalone (standard library only) so that
-it works before the ``loopgt`` package is importable.
+(``docs/verification.md``). It is standalone (standard library only, with
+its sibling ``guard_bash.py``) so that it works before the ``loopgt``
+package is importable.
 """
 
 from collections.abc import Callable, Mapping
@@ -64,10 +69,13 @@ import json
 import os
 import pathlib
 import re
-import shlex
 import subprocess
 import sys
-from typing import NamedTuple
+
+# Its sibling, wherever Python is started from and however it loads this
+# file: the hook is installed as a folder (``agents/claude-code/install.sh``).
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import guard_bash  # pylint: disable=wrong-import-position
 
 _BLOCK = 2
 _ALLOW = 0
@@ -85,15 +93,8 @@ _SEAL_LOCK = 'sealed.lock'
 _ALWAYS = (_FROZEN_LOCK, _SEAL_LOCK, '.claude/hooks/', '.claude/settings.json')
 
 # The commands this hook stops, by the words that run them.
-LOCK = 'freeze lock'
-UNSEAL = 'unseal'
-SEAL = 'seal'
-ATTEST = 'attest'
-REVOKE = 'revoke'
-# Transitional: removed in PR C, with the command.
-MIGRATE = 'migrate-seals'
-# The owner's commands on seals: blocked in every session.
-_OWNER_COMMANDS = (UNSEAL, SEAL, ATTEST, REVOKE, MIGRATE)
+LOCK = guard_bash.LOCK
+_OWNER_COMMANDS = guard_bash.OWNER_COMMANDS
 
 # How ``sealed.lock`` is read: a copy of ``loopgt/core/freeze.py``'s rule.
 _SECTIONS = frozenset({'schema', 'units', 'attestations'})
@@ -122,60 +123,10 @@ _GIT_SECONDS = 10
 _HISTORY = 20
 
 _GLOB_CHARS = frozenset('*?[')
-_OPERATOR_CHARS = frozenset('();<>|&')
-# Redirections that write their target.
-_WRITE_REDIRECTIONS = frozenset({'>', '>>', '>|', '&>', '&>>', '<>'})
-# Words of the shell after which a command starts, and commands that run a
-# command among their operands, after options, values and durations.
-_RESERVED = frozenset(
-    {'!', '{', 'then', 'do', 'else', 'elif', 'if', 'while', 'until', 'coproc'})
-_PREFIXES = frozenset({
-    'sudo', 'doas', 'env', 'command', 'builtin', 'nohup', 'time', 'exec',
-    'nice', 'ionice', 'chrt', 'taskset', 'xargs', 'timeout', 'gtimeout',
-    'stdbuf', 'caffeinate', 'flock', 'watch', 'uv', 'uvx', 'poetry', 'pipenv',
-    'pdm', 'hatch', 'rye', 'pixi', 'conda', 'mamba', 'micromamba'
-})
-# How many words a prefix may take before its command.
-_PREFIX_REACH = 8
-_ASSIGNMENT = re.compile(r'[A-Za-z_][A-Za-z0-9_]*=')
-_PACKAGE = 'loopgt'
-_FREEZE_SCRIPT = 'freeze.py'
-# Python's options that take a value.
-_PYTHON_VALUES = frozenset('WX')
-# Commands that change every file below each operand.
-_REMOVING = frozenset(
-    {'rm', 'rmdir', 'unlink', 'shred', 'chmod', 'chown', 'chgrp'})
-# Commands that write each operand.
-_WRITING = frozenset({'truncate', 'touch', 'tee'})
-# Commands that write their last operand, or into it if it is a directory.
-_COPYING = frozenset({'mv', 'cp', 'install', 'ln', 'rsync'})
-# Commands that write their operands when given an in-place option.
-_EDITING = frozenset({'sed', 'gsed', 'perl'})
-# git commands that write the paths they name.
-_GIT_WRITING = frozenset({'checkout', 'restore', 'reset', 'rm', 'mv', 'clean'})
-_SHELLS = frozenset({'sh', 'bash', 'zsh', 'dash', 'ksh'})
-_HEREDOC = re.compile(r"(?<!<)<<-?(?!<)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
-_MAX_DEPTH = 3
-
 # The judgement by text, for a command that cannot be split into words.
-_ACTION_TEXT = re.compile(r'(freeze(?:\.py)?\s+lock)|\b(unseal)\b|'
-                          r'(?:\b|(?<=-m))loopgt\s+(seal|attest|revoke|'
-                          r'migrate-seals)(?![\w-])')
 _WRITE_TEXT = re.compile(
     r'(>|>>|\btee\b|\bsed\s+-i|\bperl\s+-pi|\bmv\b|\bcp\b|\brm\b'
     r'|\btruncate\b|\bchmod\b|git\s+(checkout|restore|reset|apply))')
-
-
-class _Analysis(NamedTuple):
-    """What a Bash command does, as far as the shell shows it."""
-
-    # Paths written, relative to the project root (None: outside it), each
-    # with whether every file below it is written too.
-    writes: list[tuple[str | None, bool]]
-    # The commands this hook stops that it runs: LOCK, UNSEAL and the like.
-    actions: set[str]
-    # Simple commands that write a path this hook cannot resolve.
-    vague: list[str]
 
 
 def is_maintainer(environ: Mapping[str, str]) -> bool:
@@ -562,19 +513,6 @@ def protected(root: pathlib.Path, maintainer: bool) -> list[str]:
     return entries
 
 
-def _relative(path: str, cwd: pathlib.Path, root: pathlib.Path) -> str | None:
-    """Returns ``path`` relative to the root, or None if it is outside."""
-    candidate = pathlib.Path(os.path.expanduser(path))
-    if not candidate.is_absolute():
-        candidate = cwd / candidate
-    try:
-        relative = pathlib.Path(os.path.realpath(candidate)).relative_to(root)
-    except ValueError:
-        return None
-    text = relative.as_posix()
-    return '' if text == '.' else text
-
-
 def _literal_prefix(pattern: str) -> str:
     return re.split(r'[*?\[]', pattern, maxsplit=1)[0]
 
@@ -613,281 +551,6 @@ def _mentions(text: str, entry: str) -> bool:
     return bool(needle) and needle in text
 
 
-def _without_heredocs(command: str) -> str:
-    """Drops the bodies of here-documents: input, not commands."""
-    kept, awaited = [], []
-    for line in command.split('\n'):
-        if awaited:
-            if line.strip() == awaited[0]:
-                awaited.pop(0)
-            continue
-        kept.append(line)
-        awaited.extend(match.group(2) for match in _HEREDOC.finditer(line))
-    return '\n'.join(kept)
-
-
-def _simple_commands(command: str) -> list[tuple[list[str], list[str]]] | None:
-    """Splits a command into simple commands.
-
-    Returns:
-        For each simple command, its words and the targets of the
-        redirections that write; None if the command cannot be split.
-    """
-    text = _without_heredocs(command).replace('\\\n', ' ').replace('\n', ';')
-    lexer = shlex.shlex(text, posix=True, punctuation_chars=True)
-    lexer.whitespace_split = True
-    # A comment then reads as words of a command that writes nothing; as a
-    # comment it would run to the end of the whole command.
-    lexer.commenters = ''
-    try:
-        tokens = list(lexer)
-    except ValueError:
-        return None
-    commands, words, targets = [], [], []
-    expected = None
-    for token in tokens:
-        if expected is not None:
-            if expected:
-                targets.append(token)
-            expected = None
-        elif token and set(token) <= _OPERATOR_CHARS:
-            if '>' in token or '<' in token:
-                expected = token in _WRITE_REDIRECTIONS
-            else:
-                if words or targets:
-                    commands.append((words, targets))
-                words, targets = [], []
-        else:
-            words.append(token)
-    if words or targets:
-        commands.append((words, targets))
-    return commands
-
-
-def _judged(word: str) -> bool:
-    """Whether a word names a command that this hook judges."""
-    name = os.path.basename(word)
-    return not word.startswith('-') and (
-        name.startswith(('python', 'pypy')) or
-        name in (_PACKAGE, _FREEZE_SCRIPT, 'git', 'eval') or name
-        in _REMOVING | _WRITING | _COPYING | _EDITING | _SHELLS | _PREFIXES)
-
-
-def _argv(words: list[str]) -> list[str]:
-    """Returns the command that a simple command runs, without assignments,
-    reserved words and prefixes such as ``sudo`` or ``nice -n 5``."""
-    argv = list(words)
-    while argv:
-        if _ASSIGNMENT.match(argv[0]) or argv[0] in _RESERVED:
-            argv.pop(0)
-        elif argv[0] == 'function':
-            del argv[:2]
-        elif os.path.basename(argv[0]) in _PREFIXES:
-            argv.pop(0)
-            found = next(
-                (index for index, word in enumerate(argv[:_PREFIX_REACH])
-                 if _judged(word)), None)
-            if found is not None:
-                del argv[:found]
-            else:
-                while argv and argv[0].startswith('-'):
-                    argv.pop(0)
-        else:
-            break
-    return argv
-
-
-def _operands(words: list[str]) -> list[str]:
-    """The words that are not options, ``--`` ending the options."""
-    operands, options = [], True
-    for word in words:
-        if options and word == '--':
-            options = False
-        elif not (options and word.startswith('-') and word != '-'):
-            operands.append(word)
-    return operands
-
-
-def _in_place(words: list[str]) -> bool:
-    return any(
-        word.startswith('--in-place') or
-        (word.startswith('-') and not word.startswith('--') and 'i' in word[1:])
-        for word in words)
-
-
-def _script_words(script: str, rest: list[str]) -> list[str] | None:
-    """The words of the package's command line when Python runs
-    ``freeze.py``, the package's folder or its ``__main__.py``, or None."""
-    path = script.rstrip('/')
-    name = os.path.basename(path)
-    if name == _FREEZE_SCRIPT:
-        return ['freeze', *rest]
-    if name == _PACKAGE or (name == '__main__.py' and os.path.basename(
-            os.path.dirname(path)) == _PACKAGE):
-        return rest
-    return None
-
-
-def _python_words(rest: list[str]) -> list[str] | None:
-    """The words of the package's command line that Python runs, or None:
-    options read as Python reads them, ``-m`` and the values of ``-W`` and
-    ``-X`` in their word or the next, then the script (``_script_words``)."""
-    index = 0
-    while index < len(rest):
-        word = rest[index]
-        index += 1
-        if word == '--':
-            return (_script_words(rest[index], rest[index + 1:])
-                    if index < len(rest) else None)
-        if not word.startswith('-') or word == '-':
-            return _script_words(word, rest[index:])
-        if word.startswith('--'):
-            index += 1 if word == '--check-hash-based-pycs' else 0
-            continue
-        for position, flag in enumerate(word[1:], 2):
-            if flag == 'c':
-                return None
-            if flag != 'm' and flag not in _PYTHON_VALUES:
-                continue
-            value = word[position:]
-            if not value:
-                value = rest[index] if index < len(rest) else ''
-                index += 1
-            if flag != 'm':
-                break
-            if value.split('.')[0] != _PACKAGE:
-                return None
-            return (['freeze']
-                    if value.endswith('.freeze') else []) + rest[index:]
-    return None
-
-
-def _action(argv: list[str]) -> str | None:
-    """Returns the command of this hook's list that a command runs, if any:
-    ``LOCK`` or one of the owner's commands on seals."""
-    name = os.path.basename(argv[0])
-    rest = argv[1:]
-    if name.startswith(('python', 'pypy')):
-        words = _python_words(rest)
-        if words is None:
-            return None
-    elif name == _PACKAGE:
-        words = rest
-    elif name == _FREEZE_SCRIPT:
-        words = ['freeze'] + rest
-    else:
-        return None
-    operands = _operands(words)
-    if operands[:2] == ['freeze', 'lock']:
-        return LOCK
-    if operands[:1] and operands[0] in _OWNER_COMMANDS:
-        return operands[0]
-    return None
-
-
-def _writes(argv: list[str], cwd: pathlib.Path) -> list[tuple[str, bool]]:
-    """The paths a simple command writes, each with whether it is recursive."""
-    name = os.path.basename(argv[0])
-    operands = _operands(argv[1:])
-    if name in _REMOVING:
-        return [(word, True) for word in operands]
-    if name in _WRITING or (name in _EDITING and _in_place(argv[1:])):
-        return [(word, False) for word in operands]
-    if name in _COPYING and operands:
-        *sources, destination = operands
-        found = [(word, True) for word in sources] if name == 'mv' else []
-        target = pathlib.Path(os.path.expanduser(destination))
-        if sources and (cwd / target).is_dir():
-            found += [(os.path.join(destination,
-                                    os.path.basename(source.rstrip('/'))), True)
-                      for source in sources]
-        else:
-            found.append((destination, False))
-        return found
-    if name == 'git':
-        directory, rest = '', argv[1:]
-        while rest and rest[0].startswith('-'):
-            option = rest.pop(0)
-            if option in ('-C', '-c') and rest:
-                value = rest.pop(0)
-                if option == '-C':
-                    directory = os.path.join(directory, value)
-        if rest and rest[0] in _GIT_WRITING:
-            return [(os.path.join(directory, word), True)
-                    for word in _operands(rest[1:])]
-    return []
-
-
-def _nested(argv: list[str]) -> str | None:
-    """The command that ``bash -c`` or ``eval`` runs, if this is one."""
-    name = os.path.basename(argv[0])
-    if name == 'eval':
-        return ' '.join(argv[1:])
-    if name in _SHELLS:
-        for index, word in enumerate(argv[1:-1], 1):
-            if word.startswith('-') and 'c' in word[1:]:
-                return argv[index + 1]
-    return None
-
-
-def _text_actions(text: str) -> set[str]:
-    """The commands of this hook's list that a text names."""
-    found = set()
-    for match in _ACTION_TEXT.finditer(text):
-        found.add(LOCK if match.group(1) else match.group(2) or match.group(3))
-    return found
-
-
-def _add_nested(analysis: _Analysis, nested: str | None, cwd: pathlib.Path,
-                root: pathlib.Path, depth: int) -> None:
-    """Adds what a command run by ``bash -c`` or ``eval`` does."""
-    if nested is None:
-        return
-    inner = _analyse(nested, cwd, root, depth +
-                     1) if depth < _MAX_DEPTH else None
-    if inner is None:
-        analysis.vague.append(nested)
-        analysis.actions.update(_text_actions(nested))
-    else:
-        analysis.writes.extend(inner.writes)
-        analysis.actions.update(inner.actions)
-        analysis.vague.extend(inner.vague)
-
-
-def _analyse(command: str,
-             cwd: pathlib.Path,
-             root: pathlib.Path,
-             depth: int = 0) -> _Analysis | None:
-    """Returns what a command does, or None if it cannot be split."""
-    commands = _simple_commands(command)
-    if commands is None:
-        return None
-    analysis = _Analysis([], set(), [])
-    for words, redirected in commands:
-        argv = _argv(words)
-        targets = [(target, False) for target in redirected]
-        if argv:
-            if os.path.basename(argv[0]) in ('cd', 'pushd'):
-                operands = _operands(argv[1:])
-                cwd = pathlib.Path(
-                    os.path.realpath(
-                        cwd /
-                        os.path.expanduser(operands[0] if operands else '~')))
-                continue
-            action = _action(argv)
-            if action:
-                analysis.actions.add(action)
-            _add_nested(analysis, _nested(argv), cwd, root, depth)
-            targets += _writes(argv, cwd)
-        for target, recursive in targets:
-            if '$' in target or '`' in target:
-                analysis.vague.append(' '.join(words + redirected))
-            else:
-                analysis.writes.append((_relative(target, cwd,
-                                                  root), recursive))
-    return analysis
-
-
 def _write_message(maintainer: bool) -> str:
     if maintainer:
         return ('BLOCKED: this writes a file that sealed.lock protects (a '
@@ -924,7 +587,7 @@ def _blocking_action(actions: set[str], maintainer: bool) -> str | None:
 def _judge_text(command: str, entries: list[str],
                 maintainer: bool) -> str | None:
     """Judges a command that cannot be split, by its text alone."""
-    message = _blocking_action(_text_actions(command), maintainer)
+    message = _blocking_action(guard_bash.text_actions(command), maintainer)
     if message:
         return message
     if _WRITE_TEXT.search(command) and any(
@@ -937,7 +600,7 @@ def judge_bash(command: str, cwd: pathlib.Path, root: pathlib.Path,
                maintainer: bool) -> str | None:
     """Returns the message that blocks a Bash command, or None."""
     entries = protected(root, maintainer)
-    analysis = _analyse(command, cwd, root)
+    analysis = guard_bash.analyse(command, cwd, root)
     if analysis is None:
         return _judge_text(command, entries, maintainer)
     message = _blocking_action(analysis.actions, maintainer)
@@ -957,7 +620,7 @@ def judge_bash(command: str, cwd: pathlib.Path, root: pathlib.Path,
 def judge_file(path: str, cwd: pathlib.Path, root: pathlib.Path,
                maintainer: bool) -> str | None:
     """Returns the message that blocks a file tool on a path, or None."""
-    relative = _relative(path, cwd, root)
+    relative = guard_bash.relative(path, cwd, root)
     if relative is not None and any(
             _matches(relative, entry) for entry in protected(root, maintainer)):
         return _write_message(maintainer)
