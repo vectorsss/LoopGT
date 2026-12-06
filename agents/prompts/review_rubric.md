@@ -4,6 +4,11 @@ A review makes two separate judgements. Soundness gives the verdict and
 decides whether the claim may be sealed. Significance gives a grade and
 decides how far the status of the result can go.
 
+The reviewer argues against the claim: a claim is unsound, known or
+overstated until the reviewer has tried to show it and failed. Where the
+evidence leaves a review between two verdicts or two grades, it gives the
+stricter one and says what would settle it.
+
 ## A. Soundness: the verdict
 
 1.  **Verified.** The Lean audit reports `proved` (L1, or L3 with registry
