@@ -7,6 +7,7 @@ import unittest
 from unittest import mock
 
 from loopgt.pipelines import delivery
+from loopgt.pipelines import paper_record
 from loopgt.pipelines import recheck
 from loopgt.records import sources
 from tests import fake_repo
@@ -42,11 +43,10 @@ _SMITH_FILE = 'notes/sources/toy/smith-jones-2010.pdf'
 _LEE_FILE = 'notes/sources/toy/lee-2012.pdf'
 
 
-def _recheck_text(verdict='CONSISTENT', read=(_SMITH_ENTRY,)):
+def _recheck_text(verdict='CONSISTENT', read='1', finding=None):
+    finding = finding or ('NONE' if verdict == 'CONSISTENT' else 'WORDING')
     return ('The claim says Smith proves 2; the text, Theorem 1, proves 2.\n\n'
-            '## Read in full\n\n' +
-            ''.join(f'*   {entry}\n' for entry in read) +
-            f'\nRECHECK: {verdict}\n')
+            f'READ: {read}\nFINDING: {finding}\nRECHECK: {verdict}\n')
 
 
 class _Reviewer:
@@ -57,25 +57,61 @@ class _Reviewer:
         prompts: Its prompts.
     """
 
-    def __init__(self, text=None, during=None):
+    def __init__(self, text=None, during=None, texts=None, roles=None):
+        """Writes ``text`` on every call, or the next of ``texts``; only
+        for the roles in ``roles``, if given."""
+        self._texts = list(texts or ())
         self._text = _recheck_text() if text is None else text
         self._during = during
+        self._roles = roles
         self.calls = []
         self.prompts = []
 
     def __call__(self, argv, cwd, env, stdin):
         del argv, stdin  # Unused.
-        self.calls.append(env['LOOPGT_ROLE'])
+        role = env['LOOPGT_ROLE']
+        self.calls.append(role)
         self.prompts.append(
             (cwd / env['LOOPGT_RUN_DIR'] / 'prompt.md').read_text())
-        if self._text:
+        text = self._texts.pop(0) if self._texts else self._text
+        if text and (self._roles is None or role in self._roles):
             out = _RESULT + '/review_recheck.md'
-            if env['LOOPGT_ROLE'] == 'setup_reviewer':
+            if role == 'setup_reviewer':
                 out = _CHALLENGE_DIR + '/recheck_review_agent.md'
-            (cwd / out).write_text(self._text)
+            (cwd / out).write_text(text)
         if self._during:
             self._during(cwd)
         return 0
+
+
+class EndingTest(unittest.TestCase):
+    """The three last lines of a recheck."""
+
+    def test_the_numbers_the_finding_and_the_verdict(self):
+        found = recheck.ending(
+            'Text.\n\nREAD: 2, 1\nFINDING: WORDING\n'
+            'RECHECK: INCONSISTENT\n', 2)
+        self.assertEqual((found.read, found.finding, found.verdict),
+                         ((1, 2), 'WORDING', 'INCONSISTENT'))
+
+    def test_none_read(self):
+        found = recheck.ending(
+            'READ: none\nFINDING: NONE\n'
+            'RECHECK: CONSISTENT', 1)
+        self.assertEqual(found.read, ())
+
+    def test_what_is_refused(self):
+        for text in (
+                'READ: 3\nFINDING: NONE\nRECHECK: CONSISTENT',
+                'READ: 1\nFINDING: WORDING\nRECHECK: CONSISTENT',
+                'READ: 1\nFINDING: NONE\nRECHECK: INCONSISTENT',
+                'READ: 1\nRECHECK: CONSISTENT',
+                'READ: 1\nFINDING: NONE\nRECHECK: CONSISTENT\nThanks.',
+                'READ: Smith\nFINDING: NONE\nRECHECK: CONSISTENT',
+        ):
+            with self.subTest(text=text):
+                with self.assertRaises(ValueError):
+                    recheck.ending(text, 2)
 
 
 class FileNameTest(unittest.TestCase):
@@ -203,17 +239,27 @@ class RecheckTest(fake_repo.TestCase):
         def edit(root):
             (root / _RESULT / 'claim.md').write_text('Changed.\n')
 
-        with self.assertRaisesRegex(recheck.RecheckError, 'claim.md'):
-            self._recheck(_Reviewer(during=edit))
+        outcome = self._recheck(_Reviewer(during=edit))
+        self.assertEqual(outcome.checked, ())
+        self.assertEqual(len(outcome.refused), 1)
+        unit, why = outcome.refused[0]
+        self.assertEqual(unit, 'better_bound')
+        self.assertIn('claim.md', why)
         self.assertEqual(self._unverified(), [_SMITH_ENTRY, _LEE_ENTRY])
 
-    def test_the_task_puts_the_verdict_last(self):
-        agent = _Reviewer()
-        (self.root / _SMITH_FILE).parent.mkdir(parents=True)
-        (self.root / _SMITH_FILE).write_text('text')
-        self._recheck(agent)
-        self.assertIn('The last line of the file, with nothing after it, is',
-                      ' '.join(agent.prompts[0].split()))
+    def test_the_task_numbers_the_sources_and_gives_the_end(self):
+        agent = _Reviewer(_recheck_text(read='2'))
+        for file in (_SMITH_FILE, _LEE_FILE):
+            (self.root / file).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / file).write_text('text')
+        outcome = self._recheck(agent)
+        prompt = ' '.join(agent.prompts[0].split())
+        self.assertIn(f'[1] {_SMITH_ENTRY}', prompt)
+        self.assertIn(f'[2] {_LEE_ENTRY}', prompt)
+        self.assertIn('The file ends with these three lines', prompt)
+        # Only the second was read in full.
+        self.assertEqual(outcome.checked[0].read, (_LEE_ENTRY,))
+        self.assertEqual(self._unverified(), [_SMITH_ENTRY])
 
     def test_a_recheck_that_replaces_a_committed_one(self):
         # A unit rechecked before: its recheck is a tracked file, which the
@@ -226,11 +272,75 @@ class RecheckTest(fake_repo.TestCase):
         outcome = self._recheck(_Reviewer(_recheck_text('INCONSISTENT')))
         self.assertEqual(outcome.checked[0].verdict, 'INCONSISTENT')
 
-    def test_a_recheck_without_its_last_line_is_refused(self):
+    def test_a_committed_recheck_is_not_taken_for_a_new_one(self):
+        (self.root / _RESULT / 'review_recheck.md').write_text(_recheck_text())
+        fake_repo.git(self.root, 'add', '-A')
+        fake_repo.git(self.root, 'commit', '-q', '-m', 'An earlier recheck.')
         (self.root / _SMITH_FILE).parent.mkdir(parents=True)
         (self.root / _SMITH_FILE).write_text('text')
-        with self.assertRaisesRegex(recheck.RecheckError, 'RECHECK'):
-            self._recheck(_Reviewer('No verdict.\n'))
+        # The run writes nothing where it should.
+        outcome = self._recheck(_Reviewer(''))
+        self.assertEqual(outcome.checked, ())
+        self.assertIn('left no', outcome.refused[0][1])
+
+    def test_a_recheck_that_ends_wrongly_is_mended_once(self):
+        (self.root / _SMITH_FILE).parent.mkdir(parents=True)
+        (self.root / _SMITH_FILE).write_text('text')
+        agent = _Reviewer(
+            texts=['Fine.\n\nRECHECK: CONSISTENT\n',
+                   _recheck_text()])
+        outcome = self._recheck(agent, deliver=delivery.COMMIT)
+        self.assertEqual(agent.calls, ['reviewer', 'reviewer'])
+        self.assertIn('does not end as it must', agent.prompts[1])
+        (checked,) = outcome.checked
+        self.assertEqual(len(checked.run_ids), 2)
+        self.assertEqual(self._unverified(), [_LEE_ENTRY])
+        runs = json.loads((self.root / _RESULT / 'runs.json').read_text())
+        self.assertEqual([run['run_id'] for run in runs['runs']],
+                         list(checked.run_ids))
+
+    def test_a_recheck_that_stays_wrong_is_refused(self):
+        (self.root / _SMITH_FILE).parent.mkdir(parents=True)
+        (self.root / _SMITH_FILE).write_text('text')
+        agent = _Reviewer('No verdict.\n')
+        outcome = self._recheck(agent)
+        self.assertEqual(agent.calls, ['reviewer', 'reviewer'])
+        self.assertIn('does not end as it must', outcome.refused[0][1])
+
+    def test_a_refused_unit_does_not_stop_the_others(self):
+        self._challenge()
+        (self.root / _LEE_FILE).parent.mkdir(parents=True)
+        (self.root / _LEE_FILE).write_text('text')
+        # The Setup Reviewer leaves nothing; the Reviewer its recheck.
+        agent = _Reviewer(roles=('reviewer',))
+        outcome = self._recheck(agent,
+                                units=('toy@worst_ratio', 'better_bound'),
+                                deliver=delivery.COMMIT)
+        self.assertEqual([item.unit for item in outcome.checked],
+                         ['better_bound'])
+        self.assertEqual([unit for unit, _ in outcome.refused],
+                         ['toy@worst_ratio'])
+        self.assertEqual(len(outcome.delivered), 1)
+
+    def test_a_kept_recheck_starts_no_agent(self):
+        (self.root / _SMITH_FILE).parent.mkdir(parents=True)
+        (self.root / _SMITH_FILE).write_text('text')
+        first = self._recheck(_Reviewer()).checked[0]
+        # As after a delivery that failed: the work tree is made clean again.
+        fake_repo.git(self.root, 'checkout', '-q', '--', '.')
+        fake_repo.git(self.root, 'clean', '-q', '-fd', 'results')
+        agent = _Reviewer()
+        again = self._recheck(agent, deliver=delivery.COMMIT).checked[0]
+        self.assertEqual(agent.calls, [])
+        self.assertTrue(again.reused)
+        self.assertEqual(again.run_ids, first.run_ids)
+        self.assertEqual(self._unverified(), [_LEE_ENTRY])
+        # A text that changed asks for a new run.
+        fake_repo.git(self.root, 'reset', '-q', '--hard', 'main')
+        (self.root / _SMITH_FILE).write_text('another text')
+        agent = _Reviewer()
+        self._recheck(agent)
+        self.assertEqual(agent.calls, ['reviewer'])
 
     def test_papers_are_found_by_what_they_show(self):
         papers = self.root.parent / f'{self.root.name}-papers'
@@ -279,7 +389,7 @@ class RecheckTest(fake_repo.TestCase):
         self._challenge()
         (self.root / _LEE_FILE).parent.mkdir(parents=True)
         (self.root / _LEE_FILE).write_text('text')
-        agent = _Reviewer(_recheck_text(read=(_LEE_ENTRY,)))
+        agent = _Reviewer()
         outcome = self._recheck(agent,
                                 units=('toy@worst_ratio', 'better_bound'),
                                 deliver=delivery.COMMIT)
@@ -306,23 +416,32 @@ class RecheckTest(fake_repo.TestCase):
         self.assertIn(f'{_CHALLENGE_DIR}/unverified.json', second)
         self.assertTrue(all(path.startswith('domains/') for path in second))
 
-    def test_a_read_list_whose_items_run_on_matches_its_sources(self):
-        (self.root / _SMITH_FILE).parent.mkdir(parents=True)
-        (self.root / _SMITH_FILE).write_text('text')
-        # As a reviewer wrapped it: the citation on two lines.
-        text = ('Fine.\n\n## Read in full\n\n*   A. Smith and B. Jones, '
-                '"Bounds on Ratios",\n    DOI 10.1000/smith.2010\n\n'
-                'RECHECK: CONSISTENT\n')
-        agent = _Reviewer(text)
-        outcome = self._recheck(agent)
-        self.assertEqual(outcome.checked[0].read, (_SMITH_ENTRY,))
-        # The task names each source by its entry, which matches its record.
-        self.assertIn(_SMITH_ENTRY, ' '.join(agent.prompts[0].split()))
-
     def test_without_pdftotext(self):
         with mock.patch.object(recheck.shutil, 'which', return_value=None):
             with self.assertRaisesRegex(recheck.RecheckError, 'poppler'):
                 recheck.pdf_text(self.root / 'x.pdf')
+
+
+class TextsNeededTest(fake_repo.TestCase):
+    """The report lists the texts that no agent read in full."""
+
+    def test_each_text_with_its_file_and_the_command(self):
+        fake_repo.write_domain(self.root)
+        fake_repo.write_sources(self.root / 'domains' / 'toy',
+                                fake_repo.source(read='abstract', uses=None))
+        fake_repo.init_git(self.root)
+        fake_repo.git(self.root, 'switch', '-q', '-c', 'paper/toy-1201-0000')
+        needs = paper_record.report(
+            self.root, delivery.Repository(self.root, fake_repo.git_runner),
+            paper_record.State('paper/toy-1201-0000',
+                               'toy')).split('## Needs a person')[1]
+        self.assertIn('Texts that no agent could read in full', needs)
+        self.assertIn(
+            '`python -m loopgt recheck toy --papers <folder> '
+            '--deliver pr`', needs)
+        self.assertIn('`notes/sources/toy/smith-2010.pdf`: A. Smith, "A bound"',
+                      needs)
+        self.assertIn('(for `toy`)', needs)
 
 
 if __name__ == '__main__':

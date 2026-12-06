@@ -682,6 +682,16 @@ claim's statement file `Claims/<Id>.lean` or a file in its folder
 5.  No record of origin `migrate` is appended. The one migration of the
     seals to schema 2 wrote those that exist, which stay valid, and nothing
     writes one again.
+6.  A correction takes the place of rule 2 for a result whose claim is
+    sealed or frozen, whose prose alone, `claim.md` and `evidence.md`, the
+    pull request changes (`summary.md` is bookkeeping, and source records
+    only grow), and whose `review.md` it leaves as it is
+    (`docs/review_modes.md`, "Corrections"); rule 2 holds for any other
+    change. A later commit changes `results/<id>/review_correction.md`,
+    which ends with `VERDICT: APPROVE`. The pull request adds to `results/<id>/runs.json` a
+    completed Reviewer run, published with the result, whose prompt asked
+    for that file. Under the strict rules the review commit of a round may
+    change `review_correction.md` in place of `review.md`.
 
 A pull request that touches results needs a linear history, so that the
 order of its commits is defined. It must not change a

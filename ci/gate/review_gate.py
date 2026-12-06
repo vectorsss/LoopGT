@@ -74,6 +74,15 @@ touched result:
 5.  No record of origin ``migrate`` is appended. The one migration of the
     seals to schema 2 wrote those that exist, which stay valid
     (``attestations``), and nothing writes one again.
+6.  A correction (``loopgt.pipelines.correct``) takes the place of rule 2
+    for a result whose claim is sealed or frozen, whose prose alone,
+    ``claim.md`` and ``evidence.md``, the pull request changes, and whose
+    ``review.md`` it leaves as it is (``corrections``). A later commit
+    changes ``results/<id>/review_correction.md``, which ends
+    with ``VERDICT: APPROVE``. The pull request adds to the result's record
+    of runs a completed run of the Reviewer whose published prompt asked
+    for that file. The seal, ``review.md`` and the claim's statement stay
+    as they are.
 
 A pull request that touches solutions (``loopgt.core.solutions``) and no
 other result follows the rules of ``solution_rules`` in place of rules 1 to
@@ -155,6 +164,7 @@ from loopgt.records import scaffold
 from loopgt.records import sources
 from loopgt.records import unit_runs
 from ci.gate import challenge_drafts
+from ci.gate import corrections
 from ci.gate import maintainers
 from ci.gate import seal_checks
 from ci.gate import solution_rules
@@ -377,9 +387,12 @@ def collect_changes(root: pathlib.Path, commits: Sequence[str],
     return changes
 
 
-def _check_result(root: pathlib.Path, result_id: str, changes: Sequence[Change],
-                  report: Report) -> None:
-    """Applies rules 1 to 3 of the module docstring to one result."""
+def _check_result(root: pathlib.Path,
+                  result_id: str,
+                  changes: Sequence[Change],
+                  report: Report,
+                  base: str | None = None) -> None:
+    """Applies rules 1 to 3 and 6 of the module docstring to one result."""
     result_dir = root / paths.RESULTS_DIR / result_id
     review_path = f'{paths.RESULTS_DIR}/{result_id}/{REVIEW_FILE}'
     claim_paths = [
@@ -408,7 +421,19 @@ def _check_result(root: pathlib.Path, result_id: str, changes: Sequence[Change],
     reviews = [change for change in changes if change.path == review_path]
     if reviewed:
         last = max(reviewed, key=lambda change: change.index)
-        if not reviews or max(change.index for change in reviews) <= last.index:
+        if (not reviews and base is not None and corrections.is_correction(
+                result_id, [change.path for change in reviewed]) and
+                corrections.settled(root, result_id)):
+            report.problems.extend(
+                corrections.problems(
+                    root, base, result_id,
+                    [(change.index, change.path) for change in reviewed], [
+                        change.index
+                        for change in changes
+                        if change.path.endswith(f'/{corrections.FILE}')
+                    ]))
+        elif not reviews or max(
+                change.index for change in reviews) <= last.index:
             report.problems.append(
                 f'{result_id}: {review_path} must be changed in a later '
                 f'commit than the last change to the result it reviews '
@@ -574,11 +599,13 @@ def _check_strict_shape(commits: Sequence[str], changes: Sequence[Change],
                 f'{sources.FILE_NAME}: {change.path}')
     for index in range(1, count, 2):
         if not any(change.index == index and change.path.endswith(
-                f'/{REVIEW_FILE}') and change.kind == REVIEW
+            (f'/{REVIEW_FILE}',
+             f'/{corrections.FILE}')) and change.kind == REVIEW
                    for change in changes):
             report.problems.append(
                 f'the review commit of round {index // 2 + 1} '
-                f'({commits[index][:12]}) does not change any {REVIEW_FILE}')
+                f'({commits[index][:12]}) does not change any {REVIEW_FILE}, '
+                f'or a {corrections.FILE} (rule 6)')
 
 
 def _check_strict_lean(changed: Sequence[str], claim_lean: dict[str, str],
@@ -803,7 +830,7 @@ def _check_changes(root: pathlib.Path, revisions: tuple[str, str],
     if added is not None:
         report.problems.extend(added.problems)
         own = [change for change in own if change.path not in added.paths]
-    _check_result(root, result_id, own, report)
+    _check_result(root, result_id, own, report, revisions[0])
 
 
 def check(root: pathlib.Path,

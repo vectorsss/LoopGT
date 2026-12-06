@@ -17,7 +17,7 @@ LoopGT is the domain-independent core. Each class of games plugs in as a
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/loop-dark.svg">
-  <img alt="The loop: a paper, yours or one that scout finds, becomes a model in Lean, its theorems are reproduced, open questions are stated in Lean and calibrated, Solvers work on each challenge, also anyone with auto-solve, and solutions skip the review, agents prove and review claims, and what passes is sealed; people check the model, judge what matters and fetch the papers that agents could not read, which are rechecked." src="docs/images/loop-light.svg">
+  <img alt="The loop: a paper, yours or one that scout finds, becomes a model in Lean, its theorems are reproduced, open questions are stated in Lean and calibrated, Solvers work on each challenge, also anyone with auto-solve, and solutions skip the review, agents prove and review claims, and what passes is sealed; people check the model and judge what matters, and later, beside the seal, what is sealed is rechecked against the papers that people fetch." src="docs/images/loop-light.svg">
 </picture>
 
 Agents propose, machines verify, people judge. Each stage of a paper, and
@@ -25,7 +25,7 @@ who does its work:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/roles-dark.svg">
-  <img alt="Who does what: the seven stages of a paper in columns, and in rows the agents who propose, the machines that verify and the people who judge, with auto-solve beside the claims and a recheck of the papers that people fetch beside the review." src="docs/images/roles-light.svg">
+  <img alt="Who does what: the seven stages of a paper in columns, and in rows the agents who propose, the machines that verify and the people who judge, with auto-solve beside the claims, and a last column that comes later: the recheck against the papers that people fetch, and the correction of prose that a paper contradicts." src="docs/images/roles-light.svg">
 </picture>
 
 The method explains each stage (`docs/method.md`). Both pictures are drawn

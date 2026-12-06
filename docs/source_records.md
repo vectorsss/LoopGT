@@ -195,20 +195,42 @@ python -m loopgt recheck <d> --deliver pr            # recheck, in a pull reques
     challenge. It checks every statement of the unit that rests on those
     sources, a challenge's baselines among them, and writes one file,
     `results/<id>/review_recheck.md`, `domains/<d>/setup_recheck_agent.md`
-    or `domains/<d>/challenges/<question>/recheck_review_agent.md`, with a
-    section "Read in full",
-    one citation per line, that ends with `RECHECK: CONSISTENT` or
-    `RECHECK: INCONSISTENT`. A run that changes any other file, or leaves no
-    such line, is refused.
+    or `domains/<d>/challenges/<question>/recheck_review_agent.md`. The task
+    numbers the sources, and the file ends with three lines:
+
+    ```
+    READ: 1, 2
+    FINDING: NONE | WORDING | CONTENT
+    RECHECK: CONSISTENT | INCONSISTENT
+    ```
+
+    `READ` gives the numbers of the sources read in full. `FINDING` says
+    what a text contradicts: nothing; prose alone, which no Lean statement
+    or definition, no baseline or bound and not the grade rests on; or
+    more. `CONSISTENT` goes with `NONE`. A run that changes any other file
+    is refused; a file that ends otherwise gets one short run of the same
+    role that mends its end alone, from what the file says.
 4.  A result, or a challenge, loses from its list the entries that the
-    recheck read in full, whatever its verdict: they were read. Its run
-    joins the unit's record of runs. `read` stays, since it is what the
-    record's writer read, and nothing sealed changes: an `INCONSISTENT`
-    recheck is for the owner, who decides whether the unit is unsealed and
-    corrected.
-5.  With `--deliver`, the rechecks of results go into one pull request and
+    recheck read in full, whatever its verdict: they were read. Its runs
+    join the unit's record of runs. `read` stays, since it is what the
+    record's writer read, and nothing sealed changes. An `INCONSISTENT`
+    recheck is for the owner. A result whose finding is `WORDING` can have
+    its prose corrected without unsealing it, `correct <id>`
+    (`docs/review_modes.md`, "Corrections"); otherwise the owner decides
+    whether the unit is unsealed and revised.
+5.  One unit at a time: a unit whose recheck is refused is reported, and
+    the others go on and are delivered. Each recheck that passes is kept
+    with its run, `runs/<run id>/recheck.json`, under a digest of its task,
+    the texts and the unit's files. Run again in the same work tree, once
+    it is clean, `recheck` takes the kept recheck of a unit whose digest
+    has not changed, and starts no agent for it.
+6.  With `--deliver`, the rechecks of results go into one pull request and
     those of the model and the challenges into another, since a pull
     request that touches a result changes no challenge.
+
+The report of a paper (`auto-paper`) lists, under "Needs a person", the
+texts that no agent could read in full, each with its file, and the
+`recheck` command that has them read.
 
 The sources of surveys have no records, so they are not rechecked: a survey
 only lists the open questions, and each challenge takes its baselines from

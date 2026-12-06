@@ -4,8 +4,10 @@ below the loop (``loop_figure``).
 
 Agents propose in the top row, machines verify in the middle one, people
 judge in the bottom one. Solid arrows carry the work on; dashed ones are a
-person's check, which raises a review level to human. The words stand in
-``wording``; this module only places them.
+person's check, which raises a review level to human, or the texts a person
+fetches. The last column comes later, after the seal: the recheck against
+those texts, and the correction of prose that they contradict. The words
+stand in ``wording``; this module only places them.
 """
 
 from loopgt.website import markup
@@ -16,7 +18,10 @@ from loopgt.website import wording
 _LABEL = 92  # The width of the column of the rows' names.
 _COLUMN, _GAP = 150, 16
 _LEFT = _LABEL + 10
-_WIDTH = _LEFT + 7 * _COLUMN + 6 * _GAP + 6
+_COLUMNS = 8
+# Room right of the last column for the way of the fetched texts.
+_RIGHT = 22
+_WIDTH = _LEFT + _COLUMNS * _COLUMN + (_COLUMNS - 1) * _GAP + _RIGHT
 _BOX = 78  # The height of a box.
 _TOP = 40  # Above it: the outer loop and its words.
 _STAGES = 34  # The height of the row of the stages' names.
@@ -45,22 +50,24 @@ _BOXES = {
     'solver': (_AGENTS, 4, 1),
     'solution_audit': (_MACHINES, 4, 0),
     'review': (_AGENTS, 5, 0),
-    'recheck': (_AGENTS, 5, 1),
-    'fetch': (_PEOPLE, 5, 0),
     'sealed': (_MACHINES, 6, 0),
     'judge': (_PEOPLE, 6, 0),
+    'recheck': (_AGENTS, 7, 0),
+    'correct': (_AGENTS, 7, 1),
+    'fetch': (_PEOPLE, 7, 0),
 }
 # The work, from box to box; then what a person does: the checks, and the
-# papers fetched for a recheck.
+# texts fetched for a recheck, whose way goes round the correction.
 _FLOW = (('modeler', 'setup_reviewer'), ('setup_reviewer', 'setup_sealed'),
          ('setup_sealed', 'prover'), ('prover', 'audit'), ('audit', 'survey'),
          ('survey', 'survey_reviewer'), ('survey_reviewer', 'challenge'),
          ('challenge', 'challenge_reviewer'), ('challenge_reviewer',
                                                'challenge_sealed'),
-         ('challenge_sealed', 'claim'), ('challenge_sealed',
-                                         'solver'), ('claim', 'review'),
-         ('review', 'sealed'), ('solver', 'solution_audit'), ('solution_audit',
-                                                              'sealed'))
+         ('challenge_sealed', 'claim'), ('challenge_sealed', 'solver'),
+         ('claim', 'review'), ('review', 'sealed'), ('solver',
+                                                     'solution_audit'),
+         ('solution_audit', 'sealed'), ('sealed', 'recheck'), ('recheck',
+                                                               'correct'))
 _CHECKS = (('freeze', 'setup_sealed'), ('challenge_review', 'challenge_sealed'),
            ('fetch', 'recheck'), ('judge', 'sealed'))
 
@@ -105,7 +112,12 @@ def _side(name: str, side: str) -> sketch.Point:
 def _route(start: str, end: str) -> list[sketch.Point]:
     """Returns the way from one box to another: straight down or up in one
     column, otherwise out to the right, along the gap and in from the
-    left."""
+    left; the fetched texts go up the right edge to the recheck."""
+    if (start, end) == ('fetch', 'recheck'):
+        # Up the right edge, past the correction below the recheck.
+        out, into = _side(start, 'right'), _side(end, 'right')
+        edge = out[0] + _RIGHT / 2
+        return [out, (edge, out[1]), (edge, into[1]), into]
     (sx, sy), (ex, ey) = _box(start), _box(end)
     if abs(sx - ex) < 1:
         if ey > sy:

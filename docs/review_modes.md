@@ -792,6 +792,46 @@ round did not rewrite and a `research_run` that is not the round's. If the
 round changed another claim, no Reviewer starts. An interrupted revision is
 continued like any interrupted round, without `--revise`.
 
+### Corrections
+
+A recheck (`docs/source_records.md`, "Rechecking") can find that a sealed
+or frozen result says something of a source that the source's text
+contradicts. Unsealing it for a full round of research and review costs a
+round for what is often one sentence. When what is wrong is prose alone,
+which no Lean statement or definition, no baseline or bound and not the
+grade rests on, correct the prose instead:
+
+```bash
+python -m loopgt correct <claim> --deliver pr
+```
+
+It takes a result whose claim is sealed or frozen and whose recheck,
+`results/<id>/review_recheck.md`, ends with `RECHECK: INCONSISTENT` and a
+finding other than `CONTENT` (a recheck made before findings were asked for
+has none). The Researcher changes `claim.md`, `evidence.md` and
+`summary.md` so that they say what the texts say: what the recheck found
+wrong, and what it settles, such as a sentence that says a source could not
+be read, and nothing else. Then a
+Reviewer, in a fresh context, gets the recheck and the change, and checks
+three things: the change corrects what the recheck found, as the texts say;
+it changes nothing else of substance; and what was wrong is prose alone. It
+writes `results/<id>/review_correction.md`, ending with `VERDICT: APPROVE`,
+`REVISE` or `REJECT`. `REVISE` goes back to the Researcher once; `REJECT`,
+or `REVISE` again, stops, and the owner decides whether the result is
+unsealed and revised in full.
+
+The pull request has two commits, the correction and then its review with
+the record of runs. The seal, `review.md` and the claim's statement stay as
+they are. The gate takes a change to the prose of a sealed result in this
+form alone (`docs/ci.md`, rule 6): `claim.md` or `evidence.md` changed, then
+`review_correction.md` with `VERDICT: APPROVE`, left by a completed
+Reviewer run that the pull request records and that was asked for it.
+
+When what a text contradicts is more than prose (`FINDING: CONTENT`), or the
+review of a correction says `REJECT`, the result needs the owner: unsealed,
+it goes through a revision and a full review (above), and a claim graded
+`SUBSTANTIVE` through a second review again.
+
 ### Who runs `seal`
 
 Not the agent that is being judged. An agent started with `run` that seals,
