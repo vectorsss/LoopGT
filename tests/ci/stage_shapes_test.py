@@ -18,6 +18,7 @@ from loopgt.records import ledger
 from loopgt.records import paper_runs
 from loopgt.records import questions
 from loopgt.records import run_files
+from loopgt.records import sources
 from loopgt.records import unit_runs
 from ci.gate import protected
 from ci.gate import stages
@@ -356,6 +357,8 @@ class ShapeTest(_ShapeTestCase):
         self.assertEqual(stages.INDEX_PATH, ledger.INDEX_PATH)
         self.assertEqual(stages.RECORD_NAME, ledger.RECORD_NAME)
         self.assertEqual(stages.RUNS_NAME, unit_runs.FILE_NAME)
+        self.assertEqual(stages.SOURCES_NAME, sources.FILE_NAME)
+        self.assertEqual(stages.UNVERIFIED_NAME, sources.UNVERIFIED_NAME)
         self.assertEqual(stages.SECOND_REVIEW_NAME, ledger.SECOND_REVIEW_NAME)
         self.assertEqual(stages.RUN_FILES_NAME, run_files.DIR_NAME)
         self.assertEqual(stages.PAPER_RUNS_NAME, paper_runs.DIR_NAME)

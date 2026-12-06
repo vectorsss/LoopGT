@@ -114,6 +114,10 @@ UNMARKED = 'unmarked'
 INDEX_PATH = f'{paths.RESULTS_DIR}/README.md'
 RECORD_NAME = 'result.json'
 RUNS_NAME = 'runs.json'
+# A challenge's records of its sources and of those its review could not
+# read in full (``sources.FILE_NAME``, ``sources.UNVERIFIED_NAME``).
+SOURCES_NAME = 'sources.json'
+UNVERIFIED_NAME = 'unverified.json'
 # The second review of a claim graded SUBSTANTIVE
 # (``ledger.SECOND_REVIEW_NAME``).
 SECOND_REVIEW_NAME = 'review_second.md'
@@ -592,6 +596,9 @@ def _challenge_paths(root: pathlib.Path, segment: Segment, unit: seal.Unit,
         challenges.json_file(unit.domain, unit.question),
         challenges.calibration_json(unit.domain, unit.question),
         f'{pack}{challenges.DIR}/{unit.question}/{CERTIFICATE_DECLARATION}',
+        # The records of its sources, and those its review could not read.
+        f'{pack}{challenges.DIR}/{unit.question}/{SOURCES_NAME}',
+        f'{pack}{challenges.DIR}/{unit.question}/{UNVERIFIED_NAME}',
         seal.review_file(unit),
         f'{pack}{RUNS_NAME}',
         freeze.SEAL_NAME,

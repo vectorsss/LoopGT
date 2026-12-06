@@ -20,6 +20,7 @@ from loopgt.pipelines import auto_solve
 from loopgt.pipelines import blind_review
 from loopgt.pipelines import budget
 from loopgt.pipelines import calibration
+from loopgt.pipelines import challenge_sources
 from loopgt.pipelines import challenge
 from loopgt.pipelines import delivery
 from loopgt.pipelines import estimate
@@ -454,6 +455,22 @@ def _cmd_blind_review(args: argparse.Namespace, root: pathlib.Path) -> int:
     return 0
 
 
+def _cmd_challenge_sources(args: argparse.Namespace, root: pathlib.Path) -> int:
+    outcome = challenge_sources.challenge_sources(
+        root, args.domain, tuple(args.question),
+        challenge_sources.ChallengeSourcesOptions(
+            permission=common.permission_flag(args),
+            allow_unlocked=args.allow_unlocked,
+            bot=args.bot,
+            deliver=args.deliver))
+    for item in outcome.written:
+        print(f'{args.domain}@{item.question}: {item.records} records, '
+              f'{item.unverified} not read in full ({item.run_id})')
+    if outcome.delivered.pull_request:
+        print(f'pull request: {outcome.delivered.pull_request}')
+    return 0
+
+
 def _cmd_recheck(args: argparse.Namespace, root: pathlib.Path) -> int:
     outcome = recheck.recheck(
         root, args.domain,
@@ -480,8 +497,9 @@ def _cmd_recheck(args: argparse.Namespace, root: pathlib.Path) -> int:
     })
     for item in outcome.checked:
         print(f'{item.unit}: RECHECK {item.verdict} ({item.file})')
-    if outcome.delivered.pull_request:
-        print(f'pull request: {outcome.delivered.pull_request}')
+    for delivered in outcome.delivered:
+        if delivered.pull_request:
+            print(f'pull request: {delivered.pull_request}')
     if missing:
         print('Still missing; put each text there, or in a folder for '
               '--papers, and run recheck again:\n  ' + '\n  '.join(missing),
@@ -694,6 +712,20 @@ def _add_scout_command(commands) -> None:
         recheck_parser, 'commit: one commit on a recheck/ branch when on main',
         'the reviewers act on GitHub as the bot')
     recheck_parser.set_defaults(run=_cmd_recheck)
+
+    sources_parser = commands.add_parser(
+        'challenge-sources',
+        help='write the records of the sources of sealed challenges that have '
+        'none, from their files and reviews, so that recheck can read them')
+    sources_parser.add_argument('domain')
+    sources_parser.add_argument(
+        'question',
+        nargs='*',
+        help='the challenges (default: every sealed one without records)')
+    common.add_pipeline_flags(
+        sources_parser, 'commit: one commit on a records/ branch when on main',
+        'the Setup Reviewer acts on GitHub as the bot')
+    sources_parser.set_defaults(run=_cmd_challenge_sources)
 
 
 def _add_redeliver_command(commands) -> None:

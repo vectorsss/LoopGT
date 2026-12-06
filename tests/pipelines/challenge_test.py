@@ -14,6 +14,7 @@ from loopgt.records import frontier
 from loopgt.records import ledger
 from loopgt.records import questions
 from loopgt.records import scaffold
+from loopgt.records import sources
 from ci.gate import review_gate
 from tests import fake_repo
 
@@ -545,6 +546,32 @@ class AutoChallengeDeliveryTest(_ChallengeTestCase):
             fake_repo.git(self.root, 'log', '-1', '--format=%s', sealing),
             'Seal the challenge worst_ratio')
         self.assertEqual(fake_repo.git(self.root, 'status', '--porcelain'), '')
+
+    def test_the_records_and_the_unverified_sources_are_committed(self):
+        folder = 'domains/toy/challenges/worst_ratio'
+        lee = ('C. Lee, "Efficient Fixed Points", arXiv:1201.00001 (2012).')
+
+        def model(root):
+            fake_repo.write_challenge(root)
+            (root / folder).mkdir(parents=True, exist_ok=True)
+            (root / folder / 'sources.json').write_text('{"sources": []}\n')
+
+        def review(root):
+            (root / _REVIEW).write_text('Review.\n\n## Unverified sources\n\n'
+                                        f'*   {lee}\n\nVERDICT: APPROVE\n')
+
+        outcome = self._auto_challenge(ScriptedAgents([''],
+                                                      modeler_action=model,
+                                                      reviewer_action=review),
+                                       deliver=delivery.COMMIT)
+        draft, sealing = outcome.delivered.commits
+        self.assertIn(f'{folder}/sources.json', self._files(draft))
+        self.assertEqual(
+            sorted(self._files(sealing)),
+            sorted([_REVIEW, 'sealed.lock', f'{folder}/unverified.json']))
+        self.assertEqual(
+            sources.read_unverified(
+                (self.root / folder / 'unverified.json').read_text()), [lee])
 
     def test_a_seal_that_raises_a_result_commits_the_index(self):
         # A claim may rest on a draft challenge: its seal records the

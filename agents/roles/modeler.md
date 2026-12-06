@@ -91,6 +91,12 @@ only its files, scaffolded with
     target may assume the answer to the question on other instances than
     its own: state the fact about its instance, if need be through a
     definition that the challenge's Lean file names and `stmt` uses.
+*   The records of its sources,
+    `domains/<d>/challenges/<question>/sources.json`: one record per source
+    that a baseline, a citation or a calibration target cites, in the
+    format of `docs/source_records.md` for a model, without `uses`. `read`
+    says how far you read the text yourself; one you could not read in
+    full is checked again once a person has it (`recheck`).
 
 Certificate module. If the answer of a direction is an instance, a lower
 bound that an instance attains or a counterexample to the conjecture, also

@@ -29,6 +29,11 @@ domains/<name>/
                        the review of a calibration recorded after the seal
   challenges/<question>/certificate.json
                        optional: the declaration of its certificate module
+  challenges/<question>/sources.json
+                       the sources that it cites, as records
+  challenges/<question>/unverified.json
+                       those its review could not read in full
+                       (docs/source_records.md)
   checkers.py          only if asked: certificate checkers (CHECKERS dict)
   fixtures/valid/      with checkers: certificates they must accept
   fixtures/forged/     with checkers: certificates they must reject

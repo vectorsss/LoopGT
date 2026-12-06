@@ -135,7 +135,13 @@ sealed or frozen; do not review it again. Instead:
     records. Its required changes have the kind `statement` (the Lean file
     or the JSON file), `calibration` (the targets in `calibration.json` or
     their statements in `Calibration.lean`, and nothing else) or `wording`
-    (a citation or a docstring).
+    (a citation or a docstring, or a record of
+    `<question>/sources.json`). Before the verdict, it has a section
+    **Unverified sources**: one item per source of the challenge whose
+    text you could not read in full, its citation first with its DOI or
+    arXiv id, as in a review of a result (`agents/roles/reviewer.md`), or
+    "none". `auto-challenge` keeps that list beside the challenge, and
+    `recheck` has those sources read once a person has the texts.
 
 The calibration of a sealed challenge. If your task asks you to review the
 calibration of a challenge that is sealed already, the review is of the kind

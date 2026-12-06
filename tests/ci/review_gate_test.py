@@ -614,6 +614,24 @@ class CalibrationDraftTest(_DraftTestCase):
                     'drafts the challenge toy@worst_ratio changes nothing but')
                 self.git('reset', '-q', '--hard', self.base)
 
+    def test_a_draft_may_add_the_records_of_its_sources(self):
+        path = 'domains/toy/challenges/worst_ratio/sources.json'
+        self.commit({**_challenge(), path: '{"sources": []}\n'})
+        self.assertEqual(self._check(strict=True).problems, [])
+
+    def test_a_draft_adds_no_list_of_unverified_sources(self):
+        path = 'domains/toy/challenges/worst_ratio/unverified.json'
+        self.commit({**_challenge(), path: '{"unverified_sources": []}\n'})
+        self._assert_problem(
+            self._check(strict=True), f'{path}: a pull request that '
+            'drafts the challenge toy@worst_ratio changes nothing but')
+
+    def test_the_records_of_a_challenge_of_the_base_stay(self):
+        path = 'domains/toy/challenges/worst_ratio/sources.json'
+        self.base = self.commit({**_challenge(), path: '{"sources": []}\n'})
+        self.commit({path: '{"sources": [{"title": "x"}]}\n'})
+        self._assert_problem(self._check(strict=True), 'exists at the base')
+
     def test_the_folder_of_another_question_is_another_challenge(self):
         other = 'domains/toy/challenges/second_one/calibration.json'
         self.commit({**_challenge(), other: '{}\n'})
