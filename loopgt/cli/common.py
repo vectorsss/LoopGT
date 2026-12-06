@@ -6,6 +6,7 @@ import argparse
 from collections.abc import Sequence
 
 from loopgt.launcher import backends
+from loopgt.launcher import profiles
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 
@@ -48,6 +49,12 @@ def add_start_flags(parser: argparse.ArgumentParser, who: str,
                     bot: str) -> None:
     """Adds the flags of a command that starts agents unattended."""
     add_permission_flags(parser, pipeline.DEFAULT_PERMISSION, who)
+    parser.add_argument(
+        '--profile',
+        help='a profile of agents/profiles.json: lite for a small plan, '
+        'standard, or full for everything; defaults of flags and agent '
+        f'settings (default: {profiles.ENV_NAME}, else the file\'s default; '
+        'docs/agents.md, "Profiles")')
     parser.add_argument('--bot', action='store_true', help=bot)
     parser.add_argument('--allow-unlocked', action='store_true')
 
