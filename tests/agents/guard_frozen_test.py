@@ -385,8 +385,14 @@ class SealedFilesTest(fake_repo.TestCase):
 
     def _attest(self) -> str:
         """Withdraws the calibration that the seal recorded and attests a new
-        one, from a review of the calibration alone; returns its key."""
+        one, from a review of the calibration alone; returns its key.
+
+        Its statements change by a comment: a revoke lasts, so the bytes that
+        it withdrew are recorded again only on the owner's explicit request.
+        """
         seal.revoke(self.root, self._key(), 'Attested again.')
+        statements = self.root / self.materials[1]
+        statements.write_text(statements.read_text() + '-- Attested again.\n')
         run = fake_repo.review(self.root,
                                'toy@worst_ratio',
                                review_kind='calibration')
