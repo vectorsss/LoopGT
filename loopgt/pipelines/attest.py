@@ -119,8 +119,7 @@ def problem(root: pathlib.Path, unit: seal.Unit) -> str | None:
     if seal.level(root, unit.name) == seal.HUMAN:
         return ('it is frozen, and a challenge is calibrated before it is '
                 'frozen: the owner takes it out of FROZEN first')
-    # Transitional, like the legacy layout and seals without imports: both
-    # go once the seals are migrated.
+    # Legacy layout and seals without imports, transitional: removed in PR C.
     if challenges.legacy_calibration(root, unit.domain, unit.question):
         return ('its JSON file lists its calibration: the owner migrates the '
                 'seals first (python -m loopgt migrate-seals)')

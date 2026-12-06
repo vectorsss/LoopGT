@@ -424,6 +424,7 @@ def _cmd_revoke(args: argparse.Namespace, root: pathlib.Path) -> int:
 
 
 def _cmd_migrate_seals(args: argparse.Namespace, root: pathlib.Path) -> int:
+    # Like loopgt/core/migration.py, transitional: removed in PR C.
     if migration.resolve(root, args.ref) is None:
         print(f'error: {args.ref} names no commit here, so the history of the '
               'seals cannot be compared with it. The owner fetches it first '

@@ -90,16 +90,15 @@ UNSEAL = 'unseal'
 SEAL = 'seal'
 ATTEST = 'attest'
 REVOKE = 'revoke'
-# Transitional, like the command: it goes once the seals are migrated.
+# Transitional: removed in PR C, with the command.
 MIGRATE = 'migrate-seals'
 # The owner's commands on seals: blocked in every session.
 _OWNER_COMMANDS = (UNSEAL, SEAL, ATTEST, REVOKE, MIGRATE)
 
 # How ``sealed.lock`` is read: a copy of ``loopgt/core/freeze.py``'s rule.
 _SECTIONS = frozenset({'schema', 'units', 'attestations'})
-# Transitional: schema 1, an entry without ``imports`` and the field
-# ``calibration`` of an entry are read until the seals are migrated, as the
-# core reads them.
+# Schema 1, an entry without ``imports`` and the field ``calibration`` of an
+# entry are read as the core reads them (transitional: removed in PR C).
 _SCHEMAS = (1, 2)
 _SCHEMA = 2
 _REVOKE_KIND = 'revoke'
