@@ -527,9 +527,10 @@ def material_imports(root: pathlib.Path, unit: Unit) -> dict[str, str]:
                     {unit.name} if level(root, owner) == DRAFT)
     if drafts:
         raise SealError(
-            f'{unit.name}: its calibration imports {", ".join(drafts)}, '
-            'which is not sealed or frozen. A record of evidence rests only on '
-            'units whose files are protected: seal or freeze it first')
+            f'{unit.name}: its calibration imports {", ".join(drafts)}, which '
+            f'{"is" if len(drafts) == 1 else "are"} not sealed or frozen. A '
+            'record of evidence rests only on units whose files are protected: '
+            'seal or freeze it first')
     return pinned
 
 
