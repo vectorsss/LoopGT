@@ -1,0 +1,15 @@
+I read both texts in full, and neither contradicts anything the unit says about them. The result is `READ: 1, 2`, `FINDING: NONE`, `RECHECK: CONSISTENT`, written to `results/shapley_side_payments/review_recheck.md`, the only file I changed in the repository.
+
+**[1] Benchekroun and Taherkhani (2014, journal version)**
+- **Interior only.** The text assumes `π/(γ(ρ+δ)) ≤ ē_i` for all `i` at its (11), and the inequality is not strict. With equal damages this is the claim's `InteriorEmissions` condition, equality included, exactly as the unit says of the working paper.
+- **Everything rests on that.** All value functions, the Shapley value and the IDP come from first-order conditions "for an interior solution" (Appendix A). The section on quadratic damages makes the same restriction.
+- **IDP.** The paper only looks at how the IDP changes with the damage parameters (Propositions 7a, 7b and 10). It never discusses whether the IDP itself can be negative, never computes side payments, and never compares the Shapley value with a player's own cooperative cost.
+- **Source record.** Authors, title and DOI match. The PDF is the online-first version (© 2013), so it doesn't print volume or pages; the record's 4(1), 32-57 can't be checked from it, but nothing contradicts it.
+
+**[2] Petrosyan and Zaccour (2018, Handbook chapter)**
+- **Source record.** Correct: chapter 13, pages 595-632, 2018, with the DOI and authors as recorded.
+- **What the chapter covers.** It is a survey of time consistency, IDPs and the Shapley value. Its pollution example in Section 5.3 is a different setup from the 2003 paper's model. It has three players, different damages per player, a benefit function, and no upper bound on emissions. It computes no side payments and treats no binding bounds.
+- **The previous review's guess.** That review thought the chapter "may" say IDPs can be negative. It doesn't. That was a guess about a source the reviewer couldn't read, not a claim about it, so it isn't a contradiction.
+- **One side remark, not a finding.** Section 7.1 of the chapter requires the IDP to be nonnegative, which is useful context for part 5 of the claim (some games with five or more players have a negative IDP at the start). A later revision could cite it.
+
+Neither text affects the novelty discussion or the grade. I committed nothing.
