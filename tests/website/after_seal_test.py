@@ -1,5 +1,5 @@
 """Tests of what the site shows of a sealed result's recheck and
-correction."""
+correction, and of the recheck of a model and of a challenge."""
 
 import json
 import re
@@ -8,6 +8,7 @@ import unittest
 from loopgt.website import build
 from loopgt.website import history
 from loopgt.website import wording
+from tests import fake_repo
 from tests import website_fixture as fixture
 
 _RESULT = 'results/better_bound.html'
@@ -85,6 +86,54 @@ class AfterSealTest(fixture.SiteTestCase):
         # No approved correction: the files are the sealed ones.
         self.assertIn(wording.FILES_SEALED, text)
         self.assertNotIn(wording.corrected(wording.FILE_CLAIM), text)
+
+
+class UnitRecheckTest(fixture.SiteTestCase):
+    """The recheck of a model and of a challenge."""
+
+    _ENDING = 'READ: 1, 2\nFINDING: NONE\nRECHECK: CONSISTENT'
+
+    def _shown(self, page: str, file: str, day: str) -> None:
+        """Checks that a page shows the recheck in ``file`` of that day."""
+        text = _text(page)
+        outcome = wording.rechecked('CONSISTENT', 'NONE')
+        self.assertIn(
+            f'{outcome}; read in full: 2 texts, {day} · '
+            f'{wording.FILE_RECHECK}', text)
+        self.assertIn(wording.file_url(self.corpus().head.hash, file), page)
+
+    def test_the_recheck_of_a_model_shows_on_its_page(self):
+        page = 'models/toy.html'
+        self.assertNotIn(f'{wording.RECHECK}:',
+                         _text(build.files(self.corpus())[page]))
+        file = 'domains/toy/setup_recheck_agent.md'
+        self.commit({file: f'# Recheck\n\nIt reads.\n\n{self._ENDING}\n'})
+        found = self.corpus().model('toy').recheck
+        self.assertEqual((found.file, found.verdict, found.finding, found.read),
+                         (file, 'CONSISTENT', 'NONE', 2))
+        self.assertRegex(found.on, r'^\d{4}-\d{2}-\d{2}$')
+        self._shown(build.files(self.corpus())[page], file, found.on)
+
+    def test_the_recheck_of_a_challenge_shows_on_its_question(self):
+        fake_repo.write_challenge(
+            self.root,
+            question='toy_tree_games',
+            record=fake_repo.challenge_record('toy_tree_games'))
+        self.commit({})
+        page = 'questions/toy_tree_games.html'
+        self.assertNotIn(wording.FILE_RECHECK,
+                         _text(build.files(self.corpus())[page]))
+        file = ('domains/toy/challenges/toy_tree_games/'
+                'recheck_review_agent.md')
+        self.commit({file: f'It reads.\n\n{self._ENDING}\n'})
+        question = [
+            found for found in self.corpus().model('toy').questions
+            if found.question_id == 'toy_tree_games'
+        ][0]
+        found = question.challenge.recheck
+        self.assertEqual((found.file, found.verdict, found.read),
+                         (file, 'CONSISTENT', 2))
+        self._shown(build.files(self.corpus())[page], file, found.on)
 
 
 if __name__ == '__main__':

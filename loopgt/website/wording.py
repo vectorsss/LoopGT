@@ -593,6 +593,7 @@ FILE_RESPONSE = 'Response to the reviews'
 FILE_RECHECK = 'The last recheck'
 FILE_CORRECTION = 'The review of the last correction'
 RECHECK = 'Recheck'
+RECHECK_READ = '; read in full: {read}'
 CORRECTION = 'Correction'
 
 

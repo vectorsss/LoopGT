@@ -34,6 +34,11 @@ def _head(page: layout.Page, model: models.Model) -> markup.Html:
               el('p', join(*tags, sep=' ')),
               el('p', wording.stale(model.stale), class_='note')
               if model.stale else None,
+              el('p',
+                 wording.RECHECK,
+                 ': ',
+                 layout.recheck(page, model.recheck),
+                 class_='note') if model.recheck else None,
               class_='head')
 
 

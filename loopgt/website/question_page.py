@@ -101,6 +101,8 @@ def _facts(page: layout.Page, model: models.Model,
         (wording.QUESTION_MODEL,
          page.link(model.title, layout.model_path(model.name))),
         (wording.QUESTION_CHALLENGE, _challenge(page, question)),
+        (wording.RECHECK, layout.recheck(page, question.challenge.recheck)
+         if question.challenge else None),
         (wording.QUESTION_CITE,
          wording.cite(question.label) if question.label else None),
     )

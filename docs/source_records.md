@@ -237,7 +237,9 @@ texts that no agent could read in full, each with its file, and the
 `recheck` command that has them read. A result's page on the site shows its
 last recheck, with its verdict and finding, in its history and beside its
 seal, and marks each source that a recheck read in full, whatever its
-record's `read` says of whoever wrote it.
+record's `read` says of whoever wrote it. A model's page, and the page of
+the question of a challenge, show their last recheck too: its verdict and
+finding, how many texts it read in full, its day and its file.
 
 The sources of surveys have no records, so they are not rechecked: a survey
 only lists the open questions, and each challenge takes its baselines from
