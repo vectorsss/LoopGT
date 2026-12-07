@@ -94,11 +94,36 @@
       "doi": "10.1007/s13235-013-0085-8",
       "arxiv": null,
       "links": [
-        "https://econpapers.repec.org/RePEc:spr:dyngam:v:4:y:2014:i:1:p:32-57",
-        "http://www.cireqmontreal.com/wp-content/uploads/cahiers/03-2013-cah.pdf"
+        "https://doi.org/10.1007/s13235-013-0085-8",
+        "https://econpapers.repec.org/RePEc:spr:dyngam:v:4:y:2014:i:1:p:32-57"
       ],
       "read": "abstract",
-      "note": "Journal version: abstract only (EconPapers). The working paper, CIREQ Cahier 03-2013 (second link), was read in full by the Reviewer: the model of [PZ03] with damages pi_i S, interior emissions assumed ((11)), sensitivity of the Shapley value and its IDP to pi_i; no binding bound, no comparison with own cooperative cost, no sign of the IDP. The journal version might differ.",
+      "note": "Journal version only; the working paper has its own record (CIREQ Cahier 03-2013). The Researcher of the operator's revision round (run 20261207T063648Z-researcher-claude-code-058c) read the abstract on the Springer page and on EconPapers and checked the metadata (authors, title, 4(1), 32-57, 2014) on Crossref; the journal text was not read by the Researcher, so it is listed in unverified_sources. The recheck run 20261206T195306Z-reviewer-claude-code-1566 (review_recheck.md) reports reading a copy of the journal article in full and finding the interior assumption at its (11); that is its reading, which this record does not rely on.",
+      "full_names": [
+        "Hassan Benchekroun",
+        "Farnaz Taherkhani"
+      ],
+      "uses": []
+    },
+    {
+      "authors": [
+        "H. Benchekroun",
+        "F. Taherkhani"
+      ],
+      "title": "Adaptation and the Allocation of Pollution Reduction Costs",
+      "venue": "CIREQ working paper, Cahier 03-2013, Université de Montréal",
+      "year": 2013,
+      "doi": null,
+      "arxiv": null,
+      "links": [
+        "https://cireqmontreal.com/wp-content/uploads/cahiers/03-2013-cah.pdf"
+      ],
+      "read": "full",
+      "note": "Working paper, May 2013, 37 pages; the journal version has its own record. Read by the Researcher of the operator's revision round (run 20261207T063648Z-researcher-claude-code-058c) from the CIREQ PDF: Sections 1 and 2 in full (model of [PZ03] with damages pi_i S, (1) to (3); value functions (7) to (10); the assumption, introduced by 'We shall focus on interior solutions', pi/(gamma(rho+delta)) <= ebar_i for all i with pi = sum of pi_j, (8) and (11), non-strict; Shapley value (13), (14); IDP (15)), the statements of Sections 3 to 6, the conclusion, and Appendix A (first-order conditions 'for an interior solution'); the remaining appendices (proofs of comparative statics) searched for interior, binding, transfer and negative. Cited as the closest follow-up of [PZ03] found: it computes no side payment, does not compare the Shapley value with own cooperative cost, and studies only derivatives of the IDP in the damage parameters (Sections 4 and 6), not its sign. The Reviewer of round 1 also read this text in full.",
+      "full_names": [
+        "Hassan Benchekroun",
+        "Farnaz Taherkhani"
+      ],
       "uses": []
     },
     {

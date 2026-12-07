@@ -1,0 +1,17 @@
+I approved `shapley_side_payments` and graded it SUBSTANTIVE, with no required changes. The review is in `results/shapley_side_payments/review.md` and my literature search in `review_literature.md`. Those are the only files I wrote in the work tree; `review_refutation.md` was already modified when I started, and I didn't touch it. My scratch files are in the run directory, and nothing is committed.
+
+- **Lean audit:** the theorem is `proved`, using only the three standard axioms, and the frozen files are unchanged. The claim's Lean files and proof have not changed since the round that was last approved.
+- **Earlier required changes:** both changes from the second review are done.
+  - The text now treats `ē_i = n a` correctly: a player can sit at its lower emission bound while no side payment is needed. I confirmed this on the claim's example `ē = (2, 3)` by brute force.
+  - The 2013 working paper now has its own source record.
+- **Refutation:** I rechecked every instance the Explorer gave with my own exact brute-force script. All matched, including the `-2/15` value for 5 players and `-215/432` for 6. I also ran 400 random games of my own, up to 8 players, with positive initial stocks and later times, and found no counterexample.
+- **Hypotheses:** every hypothesis holds in a named game. Existing domain lemmas supply the equilibrium and the cooperative optimum, so no part of the theorem is true only because nothing satisfies it.
+- **Sources:** I read the Luqman et al. 2018 paper and the 2013 Benchekroun–Taherkhani working paper myself. The working paper's assumption (11) is non-strict, as the record says. The negative quantities in that paper are derivatives of the payment schedule, not the schedule itself. All six source records I could check are right.
+- **Grade:** no source I found computes the Shapley value, the side payments or the sign of the payment schedule when an emission bound binds. The case where no bound binds is correctly labelled a corollary of Petrosjan–Zaccour (2003). Confidence is medium, because I couldn't read three texts, which are listed under Unverified sources:
+  - Petrosjan–Zaccour (2003) itself: paywalled, and not in this work tree.
+  - The 2014 journal version of Benchekroun–Taherkhani: paywalled.
+  - The 2018 Handbook chapter: behind a login.
+
+Two points went under Suggestions, not required changes:
+- `summary.md` still says the Setup is at level `agent`, but `loopgt levels` reports `human`. This understates rather than overclaims, and the sealed sibling claims carry the same stale line from when they were drafted.
+- The 5-player negative payment needs a nearly zero initial pollution stock (`π S^0 < (2/15) γ a²`). For 6 or more players the claim's example holds even when every player emits.

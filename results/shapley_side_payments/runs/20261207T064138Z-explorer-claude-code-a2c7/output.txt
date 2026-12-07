@@ -1,0 +1,26 @@
+I couldn't refute the claim: every check, all in exact arithmetic, agreed with what `claim.md` states.
+
+1. **Parts 1 to 4 hold in 7,254 games.** I computed the Shapley value by brute force over every coalition, straight from the model rather than from the claim's formula. In every game it matched "own cooperative cost + τ_i", the τ_i summed to 0, and the IDP matched part 2. The direction of payments in part 3 and the "no payment needed" condition in part 4 also held. The games were grids for n ≤ 4, including points at and on both sides of every kink, and 3,000 random games with n ≤ 6 and random parameters. The cases n = 1, ē_i = 0, a or n·a, ties and negative stocks are all covered. The claimed shape of D_n holds exactly for n = 2 to 8.
+
+2. **Part 5's line between n ≤ 4 and n ≥ 5 is exact.** I minimised the worst-case IDP piece by piece.
+   - For n = 2, 3 and 4 the minimum is exactly 0, so the IDP is never negative.
+   - For n = 5 the minimum is −2/15 at x = 7/3, which is the claim's own witness.
+   - At the n ≥ 6 witness x = (n−1)/2 the IDP is negative, checked up to n = 1000. That check uses the claim's formula, which the brute force confirmed only up to n = 12.
+   - The n = 6 example gives −215/432, as stated.
+
+   This minimisation relies on parts 1 and 2 as tested, so it is evidence, not a proof.
+
+3. **The hypotheses are met by concrete games.** The smallest is n = 1, with ρ = δ = γ = π = 1, ē = (0) and S⁰ = 0. The claim's examples check out exactly: τ = (3/4, −3/4) for ē = (0, 2), and τ = (0, 0) for ē = (2, 3). The domain has no checker, so I saved no certificate.
+
+The report ends with `HYPOTHESES: satisfied` and `REFUTATION: none`. "None" means I found no counterexample, not that the claim is true. All of this is trust level L5.
+
+The report is the only file I changed in the work tree. Git lists it as modified because a report from an earlier round sits in the last commit; I did not read that one. The scripts and their outputs are in the run directory and were not committed.
+
+Files are in `results/shapley_side_payments/`:
+- `review_refutation.md`
+
+Files are in `runs/20261207T064138Z-explorer-claude-code-a2c7/`:
+- `scripts/refute.py`
+- `scripts/idp_sign.py`
+- `refute_out.txt`
+- `idp_sign_out.txt`

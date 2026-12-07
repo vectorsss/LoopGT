@@ -1,0 +1,33 @@
+{
+  "run_id": "20261207T063648Z-researcher-claude-code-058c",
+  "status": "completed",
+  "role": "researcher",
+  "backend": "claude-code",
+  "backend_version": "2.1.337",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": "discoveryloop4gametheory[bot]",
+  "base_commit": "4625c1bf3e0df5940702ce265f6d9f85d3b2cdc0",
+  "started": "2026-12-07T06:36:48+00:00",
+  "finished": "2026-12-07T06:41:37+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": null,
+  "review_kind": null,
+  "reviewed_files": null,
+  "reviewed_imports": null,
+  "review_sha256": null,
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 82,
+    "output_tokens": 28940,
+    "cache_read_input_tokens": 3335273,
+    "cache_creation_input_tokens": 107111
+  }
+}

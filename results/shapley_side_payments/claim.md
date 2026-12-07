@@ -54,7 +54,13 @@ domain, proved outside this theorem). Moreover:
     decreasing on `[1, n]` with slope at most `-n/2`, and equal to `-n(8n - 7)/12` on `[n, ∞)`.
     For `n = 1`, `τ = 0`, so part 3 holds trivially whatever `D_1` is.)
 4.  **When no payment is needed.** `τ_i = 0` for every `i` if and only if every `ē_i ≤ a`, or every
-    `ē_i ≥ n a` (`InteriorEmissions`), or all `ē_i` are equal.
+    `ē_i ≥ n a` (`InteriorEmissions`), or all `ē_i` are equal. The inequalities are not strict.
+    `InteriorEmissions` says that the unconstrained optimum of every coalition is feasible. It
+    does not say that every emission is strictly inside its bounds: a player with `ē_i = n a`
+    emits `e^I_i = 0` in the grand coalition's optimum, at its lower bound, which is active there.
+    Example: `n = 2`, `a = 1`, `ē = (2, 3)`. The capacities differ and are not all at most `a`,
+    and the cooperative emissions are `(0, 1)`, so player `0`'s lower bound is active. Yet every
+    `ē_i ≥ n a = 2`, so `τ = (0, 0)`.
 5.  **Sign of the IDP.** In every valid game with `n ≤ 4`, `β_i(t) ≥ 0` for every `i` and
     `t ≥ 0` (and every optimal `eI`). For every `n ≥ 5` some valid `n`-player game has a player
     with `β_i(0) < 0` (in the proof: `ρ = δ = γ = 1`, `π = 2`, so `a = 1`, `S^0 = 0`,
@@ -65,9 +71,14 @@ Also: some valid game has `τ ≠ 0` (`n = 2`, `ρ = δ = γ = 1`, `π = 2`, `ē
 `τ = (3/4, -3/4)`), and some valid game has `n ≤ 4`, so that neither `Holds` is vacuous.
 
 So the Shapley value of [PZ03] is self-financing, with each player bearing exactly its own
-cooperative cost, in three cases only: when no player emits at the Nash equilibrium, when no
-bound binds in any coalition's optimum, and in the symmetric game. In every other game it needs a
-constant stream of transfers, and these run from players with smaller maximal emissions `ē` to
+cooperative cost, in three cases only:
+*   when no player emits at the Nash equilibrium (every `ē_i ≤ a`);
+*   when the unconstrained optimum of every coalition is feasible (every `ē_i ≥ n a`). At
+    equality, `ē_i = n a`, player `i` emits zero under cooperation, at an active lower bound, as
+    in the example `ē = (2, 3)` of part 4;
+*   in the symmetric game (all `ē_i` equal).
+
+In every other game it needs a constant stream of transfers, and these run from players with smaller maximal emissions `ē` to
 players with larger ones: those that cooperation asks to abate more are compensated by those that
 abate less. When the payments are large enough, an IDP flow becomes negative: the player is paid
 more, at that instant, than it bears. This happens for some game exactly when `n ≥ 5`.
@@ -118,21 +129,35 @@ part 5, `D_n ≤ 0`, so `β_i(t) ≥ γ a² (min(x_i, n)²/2 + (1 - 1/n) D_n(x_i
     `γ/2 (3a)² + π S^I(t)`, so in the interior case no side payment is needed. [PZ03] does not
     remark on this. Its introduction names "how to design transfer mechanisms" as the issue that
     the Shapley allocation addresses, but it computes no transfer. Part 4's case
-    `InteriorEmissions` is therefore a short corollary of [PZ03]; the rest of the claim concerns
-    the games in which a bound binds, which no source found treats
+    `InteriorEmissions` (every `ē_i ≥ n a`, equality included) is therefore a short corollary of
+    [PZ03]. The rest of the claim concerns the games outside it, in which the unconstrained optimum
+    of some coalition is infeasible and a bound cuts it off. No source found treats them
     (`domains/pollution_shapley/frontier.md`).
 *   [LPHBA18] apply the model of [PZ03] to CO2 emissions and restate its closed forms. I read
     Sections 2 and 4.1 (model and IDP): the IDP (35) is the interior formula with `n² π²`, and no
     binding bound, transfer or sign of the IDP is discussed there.
-*   [BT14] Benchekroun and Taherkhani (2014) allocate the cost of pollution reduction by a
-    time-consistent Shapley value and study how it changes when countries adapt, that is, when
-    their damages change; the Reviewer of round 1 names it the closest follow-up that uses the
-    Shapley value of [PZ03] and its IDP in closed form. I read only its abstract (EconPapers),
-    which mentions no binding bound, no side payment and no IDP. The Reviewer of round 1 read its working paper (CIREQ Cahier 03-2013) in full and
-    reports that it assumes interior emissions, computes no side payment and does not discuss the
-    sign of the IDP. Whether the journal version goes further is unknown (it is in
-    `unverified_sources`); if it treated binding bounds or compared the Shapley value with own
-    cooperative cost, parts 1 to 4 could be partly known.
+*   [BT13] and [BT14], two versions of one work by Benchekroun and Taherkhani. They allocate the
+    cost of pollution reduction by a time-consistent Shapley value and study how it changes when
+    countries adapt, that is, when their damages change. The Reviewer of round 1 names this work
+    the closest follow-up that uses the Shapley value of [PZ03] and its IDP. Each version has its
+    own record in `sources.json`.
+    *   [BT13], the working paper, CIREQ Cahier 03-2013 (May 2013). I read it in this round. Its
+        model is that of [PZ03] with damages `π_i S` ((1) to (3)). After the interior cooperative
+        and Nash solutions it says "We shall focus on interior solutions and therefore assume that"
+        `π/(γ(ρ+δ)) ≤ ē_i` for all `i`, with `π = Σ_j π_j` ((8), (11)). With common damages this
+        is `InteriorEmissions`, equality included. Its value functions, Shapley value ((13), (14))
+        and IDP ((15)) are derived under (11), and Appendix A starts from the first-order
+        conditions "for an interior solution". It computes no side payment and does not compare
+        the Shapley value with a player's own cooperative cost. Of the IDP it studies only the
+        derivatives in the damage parameters (Sections 4 and 6), not the sign of the IDP itself. The
+        interior restriction that this baseline relies on is the working paper's.
+    *   [BT14], the journal article. I read only its abstract (Springer, EconPapers), which
+        mentions no binding bound, no side payment and no IDP. I did not read its text. It is in
+        `unverified_sources`, and nothing in this claim rests on what the journal text contains.
+        If it treated binding bounds or compared the Shapley value with own cooperative cost, parts
+        1 to 4 could be partly known. The recheck of this unit (`review_recheck.md`, run
+        `20261206T195306Z-reviewer-claude-code-1566`) reports that it read a copy of the journal
+        article and found the same assumption at its (11). That is the recheck's reading, not mine.
 *   The sealed claim `minimax_shapley_shift` compares two Shapley values of this model. This claim
     compares the Shapley value with the outcome without transfers. The two are different
     questions, but they share the cut-game step.
@@ -150,6 +175,9 @@ part 5, `D_n ≤ 0`, so `β_i(t) ≥ γ a² (min(x_i, n)²/2 + (1 - 1/n) D_n(x_i
     of pollution reduction: a dynamic cooperative game approach*, Economic Research-Ekonomska
     Istraživanja 31(1) (2018) 1717-1736, https://doi.org/10.1080/1331677X.2018.1515642
     (open copy https://hrcak.srce.hr/file/316734; Sections 2 and 4.1 read).
+*   [BT13] H. Benchekroun and F. Taherkhani, *Adaptation and the Allocation of Pollution Reduction
+    Costs*, Cahier 03-2013, CIREQ, Université de Montréal (2013),
+    https://cireqmontreal.com/wp-content/uploads/cahiers/03-2013-cah.pdf (working paper; read).
 *   [BT14] H. Benchekroun and F. Taherkhani, *Adaptation and the Allocation of Pollution Reduction
     Costs*, Dynamic Games and Applications 4(1) (2014) 32-57,
-    https://doi.org/10.1007/s13235-013-0085-8 (abstract read; journal text not read).
+    https://doi.org/10.1007/s13235-013-0085-8 (journal version; abstract read, text not read).
