@@ -1,0 +1,7 @@
+{
+  "theorem": "LoopGT.AffineCongestion.PavingMatroidSymmetricUpper11Over5.solution",
+  "statement": "LoopGT.AffineCongestion.PavingMatroidSymmetricUpper11Over5.Stmt_solution",
+  "challenge": "paving_matroid_symmetric",
+  "side": "upper",
+  "value": "11/5"
+}
