@@ -1,0 +1,12 @@
+I wrote `domains/pollution_shapley/challenges/convex_game_binding_emissions/sources.json` with two records. The pipeline's own check of the challenge's two files passes: both records are well formed, and each entry of `unverified.json` has a matching record. No other file was changed, nothing was committed, and the branch is unchanged.
+
+| Source | Cited by | `read` | What the note records |
+|---|---|---|---|
+| Petrosjan & Zaccour (2003), JEDC 27(3) 381–398, DOI 10.1016/S0165-1889(01)00053-7 | the challenge's docstring (Section 5, Proposition 2 and (18), Section 5.6) and its calibration (Section 3, Steps 1–4; (6), (11)–(13); Section 5.5) | `none` | The challenge's review (run `…-bf71`) had no copy of the paper. It relied on the sealed Setup, the domain's record, `findings.md` and `setup_review.md`. It did not check the quoted Proposition 2 or where the Shapley remark sits in Section 5.6. Bibliographic data and full names come from the domain's record. |
+| Shapley, "Cores of convex games", IJGT 1, 11–26, DOI 10.1007/BF01753431 | the challenge's docstring only, for "the Shapley value is in the core", which is not part of `stmt` | `none` | The review did not read it. The challenge cites it as "1971/72" and the paper by Petrosjan and Zaccour as "1972". The record gives the year as 1971. |
+
+- **Shapley DOI and link not opened:** I took both from the challenge and its review, because the task said to search for nothing. The record's note says so. `docs/source_records.md` normally requires opening every DOI and link before it is written down, so these two may be worth confirming.
+- **Shapley year:** the record says 1971 because the field must be one number. The note gives both years from the citations.
+- **No calibration review:** the challenge has none, and both notes say so.
+
+`unverified.json` is unchanged. Both of its entries now have a record whose `read` is not "full", with the same authors, title, DOI and year (the year as noted above for Shapley).

@@ -371,7 +371,10 @@ def _moved(repository: delivery.Repository, start: _Start,
         names = {
             line.split()[0].removeprefix('refs/heads/') for line in changed
         }
-        return f'ended with other branches: {", ".join(sorted(names))}'
+        return (f'ended with other branches: {", ".join(sorted(names))}. '
+                'Work trees of one clone share their branches: if another '
+                'pipeline ran in this clone meanwhile, run again once it '
+                'has stopped')
     return None
 
 

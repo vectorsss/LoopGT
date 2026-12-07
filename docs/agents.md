@@ -1310,6 +1310,11 @@ such as `--commit HEAD` on `main`.
     earlier review back leaves no blind review: the command says why and
     exits with code 2. The work tree is put back all the same; what the
     Reviewer changed is kept in the run directory, under `changed/`.
+*   The work trees of one clone share their branches, so a branch that
+    another command makes or moves meanwhile, in another work tree of the
+    same clone, counts as the Reviewer's and leaves no blind review either.
+    Run `blind-review`, and `seal-claim`, which starts one for a claim
+    graded `SUBSTANTIVE`, while no other pipeline runs in the clone.
 *   If the command itself is killed, HEAD stays detached:
     `git switch -f <branch>` returns to the branch.
 
