@@ -1,0 +1,27 @@
+{
+  "sources": [
+    {
+      "authors": ["L. Petrosjan", "G. Zaccour"],
+      "title": "Time-consistent Shapley value allocation of pollution cost reduction",
+      "venue": "Journal of Economic Dynamics and Control 27(3), pages 381-398",
+      "year": 2003,
+      "doi": "10.1016/S0165-1889(01)00053-7",
+      "arxiv": null,
+      "links": ["https://doi.org/10.1016/S0165-1889(01)00053-7"],
+      "read": "none",
+      "note": "The source of the sealed Setup, cited by the challenge's docstring for Section 5 (0 <= e_i <= e-bar_i, (6) to (15), (7)), Proposition 2, (18), and its Appendix proof, and Section 5.6, and by its calibration for Section 3, Steps 1 to 4, Section 5, (6), (11) to (13), Section 5.5 and Proposition 2, (18). The challenge's review (run 20261207T065740Z-setup_reviewer-claude-code-bf71) had no copy of the text: it relied on the sealed Setup, the domain's record (the published version, read in full by the Modeler), findings.md and setup_review.md, recomputed the closed-form values the calibration cites, and left unchecked the quotation of Proposition 2 in the docstring and whether the remark citing Shapley (1972) stands before or after Proposition 2 in Section 5.6. It lists the paper as unverified. Bibliographic data and full names as in the domain's record. The challenge has no calibration review.",
+      "full_names": ["Leon Petrosjan", "Georges Zaccour"]
+    },
+    {
+      "authors": ["L. S. Shapley"],
+      "title": "Cores of convex games",
+      "venue": "International Journal of Game Theory 1, pages 11-26",
+      "year": 1971,
+      "doi": "10.1007/BF01753431",
+      "arxiv": null,
+      "links": ["https://doi.org/10.1007/BF01753431"],
+      "read": "none",
+      "note": "Cited by the challenge's docstring only as the source that [PZ03], Section 5.6, gives for the consequence of convexity that the Shapley value is in the core, which is not part of stmt. The challenge cites it as International Journal of Game Theory 1 (1971/72) 11-26, [PZ03] as Shapley (1972); the year here is the first of the volume's. The challenge's review (run 20261207T065740Z-setup_reviewer-claude-code-bf71) did not read it and lists it as unverified; the DOI and link are those the challenge and its review give, not opened by this run. The challenge has no calibration review."
+    }
+  ]
+}
