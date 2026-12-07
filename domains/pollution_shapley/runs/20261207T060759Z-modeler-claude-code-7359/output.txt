@@ -1,0 +1,19 @@
+I wrote the missing calibration for `pollution_shapley@convex_game_binding_emissions`, which resolves the objection. The challenge module, its calibration and the domain module all build. The Lean lint finds nothing in either file, the calibration check reports no problems, and selftest, `status` and `freeze check` pass. Nothing is committed, and no proofs are written: a Prover still has to prove every target.
+
+**What the calibration contains**
+- `domains/pollution_shapley/challenges/convex_game_binding_emissions/calibration.json`: one `witness` target and eight `distinguish` targets, one per listed misreading. Each `note` names its misreading.
+- `lean/LoopGT/Domains/PollutionShapley/Challenges/ConvexGameBindingEmissions/Calibration.lean`: the statements, on four small games: `G(3/4,3/4)`, `G(1/4,1)`, `G(1/4,1,2)` and the interior game `G(1,1)`. I recomputed every value with exact fractions from the domain's formula for the characteristic function (`charFun_eq`), and all of them match the misreading list.
+
+**One change outside the calibration.** In the challenge's Lean file I gave names to the two parts of `stmt`:
+- `IsBinding G := ¬ G.InteriorEmissions`, the class of games the question covers;
+- `IsConvexAtEquilibrium G`, what the question asks of each game: an equilibrium exists, and the game is convex for costs at every equilibrium and every `S, t ≥ 0`.
+
+`stmt` unfolds to exactly what it said before. I made the change because the challenge is not sealed, and without these names misreadings 3, 4 and 7 could not be stated as targets that are actually false under the misreading. The role instructions allow this. The earlier approving review was written before this edit, so the review at sealing has to look at it.
+
+**What a person should know or decide**
+1. **Some targets are weaker than others.** Targets 3, 4 and 7 are false under their misreading. Targets 1 and 2 check values that the misread formulas do not give. Targets 5, 6 and 8 only say what `stmt` implies. All the small games in the calibration turn out to be convex, so these three stay true under their misreadings. Under the misreading they could no longer be proved just by unfolding the definitions: 5 would need its two-player game shown convex directly, and 6 and 8 would need the open question answered. No calibration can do better without assuming the answer.
+2. **No certificate module.** A counterexample to the conjecture would be an explicit game, so one would fit. This round said to change only what the objection requires, so I left it out. It can be added later in a pull request of its own.
+3. **No `challenges/convex_game_binding_emissions/sources.json`.** It wasn't part of the objection, and the only source cited, the Petrosjan–Zaccour 2003 paper, is already in the domain's `sources.json`.
+4. **No `known` target.** As far as I can tell, the source gives no worked example where an emission bound binds.
+
+These decisions are recorded in `notes/convex_game_binding_emissions_calibration.md`.

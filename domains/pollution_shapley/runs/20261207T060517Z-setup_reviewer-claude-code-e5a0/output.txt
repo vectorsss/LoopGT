@@ -1,0 +1,25 @@
+I wrote the list of likely misreadings of Q8 to `runs/20261207T060517Z-setup_reviewer-claude-code-e5a0/misreadings.md`. As the task asked, I wrote no review file, committed nothing and changed nothing else in the repository.
+
+I worked from the Setup and its closed-form lemmas, not from the paper itself. I didn't open the challenge's draft files or `notes/`. I worked out every number below with exact fractions in a small script and checked several by hand.
+
+All the instances set ρ = δ = γ = π = 1 and evaluate at S = 0, t = 0. Three games are used throughout:
+- **G₂:** two players, ē = (3/4, 3/4).
+- **H₂:** two players, ē = (1/4, 1).
+- **G₃:** three players, ē = (1/4, 1, 2).
+
+All three are valid games in which an emission bound binds. Each misreading below comes with a fact that tells it apart from the question:
+
+1. **Using the paper's formulas (6), (12) and (13) for v.** They ignore the bound e ≥ 0, so convexity follows from the algebra of Proposition 2 and the question becomes trivially true. On G₂ the Setup gives v({0,1}) = 9/16, while (6) gives 1/2.
+2. **Using formula (11) for the Nash emissions without the cut at 0, or leaving the equilibrium unconstrained.** A negative emission makes the coalition's value `sInf ∅ = 0`. On H₂ the real equilibrium has e₀ = 0 and v({0}) = 9/32; formula (11) gives e₀ = −1/4 and v({0}) = 1/4.
+3. **Treating "v no longer depends on K only through |K|" as an extra condition.** That would drop symmetric games, yet G₂ is in the family and has v({0}) = v({1}) = 3/8.
+4. **Rewriting "the interior condition fails" by hand with the wrong threshold, quantifier or inequality.** G₂ and H₂ must be in the family; G(1, 1), with two players, satisfies the interior condition and must not be.
+5. **Restricting to three players**, because Section 5.5 fixes n = 3. The family must admit H₂ and G₂, which have two.
+6. **Weakening convexity to disjoint coalitions only.** The statement must imply, on G₃, the overlapping pair K = {0,1}, M = {1,2}: 113/32 ≤ 129/32.
+7. **Writing the inequality the payoff way round (≥).** On G₂, v({0,1}) + v(∅) = 9/16 < 3/4 = v({0}) + v({1}).
+8. **Saying "for some game" or "for some S, t" instead of "for every".** A one-player game is convex trivially, so that version proves nothing.
+
+At the end of the file I also note two choices that cannot change the answer, so they need no test:
+- **Which S and t:** S adds |K|·π·S/(ρ+δ) to v, which cancels in the inequality, and t does not appear at all.
+- **"Some" versus "every" equilibrium:** the constant Nash equilibrium is unique, so the two readings are the same.
+
+The task said to record decisions in `notes/`, but the misreadings instructions say not to read that folder and to write nothing else into the repository. I followed the misreadings instructions, so nothing went into `notes/`.

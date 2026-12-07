@@ -1,0 +1,25 @@
+All nine calibration targets for `pollution_shapley@convex_game_binding_emissions` are now proved. The audit (`python -m loopgt audit pollution_shapley`, exit code 0) reports each one as `proved`, using only `propext`, `Classical.choice` and `Quot.sound`:
+
+```
+witness             proved
+constrainedValue    proved
+clippedEquilibrium  proved
+symmetricBinding    proved
+bindingThreshold    proved
+twoPlayers          proved
+overlappingPairs    proved
+costDirection       proved
+everyGame           proved
+```
+
+The proofs are in the new file `lean/LoopGT/Domains/PollutionShapley/Challenges/ConvexGameBindingEmissions/Calibration/Proof.lean`. It builds cleanly and the strict Lean lint finds nothing. It has no `sorry`, no new axiom and no `native_decide`, and `freeze check` passes.
+
+How the proofs work:
+- **Validity and `IsBinding`:** every field of `Valid` for the four games is a numerical check. The games are in or out of `IsBinding` by direct evaluation at player 0, or for all players in the case of `interiorGame`.
+- **Values at equilibrium:** each game is valid, so its only constant feedback Nash equilibrium is `nashEmissions`, by the domain's `isConstantFNE_iff`. The domain's `charFun_eq` then turns `v` into a finite sum that `norm_num` evaluates. In `symmetricGame` there are four possible coalitions and I handle each one, which gives `v(K) = 3k/8 − 3k(k−1)/32 + kS/2` with `k = |K|`. That yields the 9/16 and 3/8 values; in `asymmetricGame` the same lemmas give `eN 0 = 0` and the 9/32 value.
+- **`costDirection`:** this needs `symmetricGame` to be convex at every `S, t ≥ 0`. It follows because `v` depends only on `|K|` and is concave in it, while `|K ∪ M| + |K ∩ M| = |K| + |M|`, with the union at least as large as either set and the intersection no larger. `nlinarith` closes it.
+- **`twoPlayers`, `overlappingPairs`, `everyGame`:** these follow directly from the definitions of `stmt` / `Holds` and `IsConvexAtEquilibrium`.
+
+None of the targets looked false, so I wrote no `calibration_report.md`. I didn't change `domains/pollution_shapley/calibration.md`: none of the other challenge calibrations has a section there, and the task said to change no other file. That decision is recorded in `notes/convex_game_binding_emissions_calibration.md`, and the full audit output is saved as `audit.json` in the run directory. Nothing is committed.
+
+The modification to `ConvexGameBindingEmissions.lean` that `git status` shows was already there when the run started; I didn't touch that file.

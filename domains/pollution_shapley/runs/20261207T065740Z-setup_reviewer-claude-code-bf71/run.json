@@ -1,0 +1,40 @@
+{
+  "run_id": "20261207T065740Z-setup_reviewer-claude-code-bf71",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.337",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "d77f6ddb46e33bc95426eb12b268442919404480",
+  "started": "2026-12-07T06:57:40+00:00",
+  "finished": "2026-12-07T07:01:22+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "pollution_shapley@convex_game_binding_emissions",
+  "review_kind": "content",
+  "reviewed_files": {
+    "domains/pollution_shapley/challenges/convex_game_binding_emissions.json": "fa42ed0835c331e1439fb0bc9353747e7320d3569fac56658a75da29f53939fc",
+    "lean/LoopGT/Domains/PollutionShapley/Challenges/ConvexGameBindingEmissions.lean": "9060aa6a8e5422dbe7a82c04d14c7c0e3b373aeb82a7aec02d052dcc5cdd281b",
+    "domains/pollution_shapley/challenges/convex_game_binding_emissions/calibration.json": "23c4dab5547d73dac7818c94b7d28b7f3308a2abc281199eaa565892cef563ba",
+    "lean/LoopGT/Domains/PollutionShapley/Challenges/ConvexGameBindingEmissions/Calibration.lean": "614a3001e94dfc3efd2ae44cc09b12ea662e162d37f775cc9f7f3e4dc40a350d"
+  },
+  "reviewed_imports": {
+    "lean/LoopGT/Domains/PollutionShapley/Setup.lean": "9ccbe22bc9e05d63e111fe732d38a7eed8ef48488fe932a2db490a27bf8e0973"
+  },
+  "review_sha256": "940aa91f971d3546fed17a8b819876ec7d24247fe1fbfd7941114c77d9aa83b2",
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 52,
+    "output_tokens": 22063,
+    "cache_read_input_tokens": 1612928,
+    "cache_creation_input_tokens": 83198
+  }
+}

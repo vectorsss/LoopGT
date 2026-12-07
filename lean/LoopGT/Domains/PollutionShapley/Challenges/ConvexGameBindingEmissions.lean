@@ -42,7 +42,9 @@ bound binds").
 ## The statement
 
 `stmt` is the calibration target `Stmt_convexGame` with the condition `InteriorEmissions`
-replaced by its negation, built from the Setup alone:
+replaced by its negation, built from the Setup alone. Its two parts are named, so that the
+calibration can test each: the class of games, `IsBinding`, and what is asked of each game,
+`IsConvexAtEquilibrium`.
 
 * `Witness`: some valid game violates `InteriorEmissions`, so that the `Holds` part is not
   vacuous (`AGENTS.md`, rule 2). Any valid game with `ē_i = 0` for some player `i` is one.
@@ -75,15 +77,29 @@ namespace LoopGT.PollutionShapley.Challenges.ConvexGameBindingEmissions
 
 open LoopGT.PollutionShapley
 
+/-- The class of games of the question: `InteriorEmissions` fails, so that
+`ē_i < n π / (γ (ρ + δ))` for some player `i` and the bound `e_i ≥ 0` binds in the optimum of
+some coalition. It is the negation of the Setup's `Game.InteriorEmissions` and nothing more: it
+admits games of any number of players, symmetric ones, and games in which no Nash emission is
+at its bound. -/
+def IsBinding (G : Game) : Prop :=
+  ¬ G.InteriorEmissions
+
+/-- What the question asks of one game: it has a constant feedback Nash equilibrium `eN`, and
+for every such `eN` the cooperative game `Γ(S, t)` built on `eN` is convex for costs,
+`v(K ∪ M) + v(K ∩ M) ≤ v(K) + v(M)` for all coalitions `K` and `M` (`Game.IsConvexGame`), in
+every subgame with `S ≥ 0` and `t ≥ 0`. -/
+def IsConvexAtEquilibrium (G : Game) : Prop :=
+  (∃ eN, G.IsConstantFNE eN) ∧
+    ∀ eN, G.IsConstantFNE eN → ∀ S t, 0 ≤ S → 0 ≤ t → G.IsConvexGame eN S t
+
 /-- The conjecture: [PZ03], Proposition 2, (18), holds in the games in which an emission bound
-binds. Some valid game violates `InteriorEmissions`; and every valid game that violates it has a
-constant feedback Nash equilibrium `eN`, and for every such `eN` the cooperative game `Γ(S, t)`
-built on `eN` is convex for costs, `v(K ∪ M) + v(K ∩ M) ≤ v(K) + v(M)` for all coalitions `K` and
-`M`, in every subgame with `S ≥ 0` and `t ≥ 0`. -/
+binds. Some valid game violates `InteriorEmissions` (`IsBinding`); and every valid game that
+violates it has a constant feedback Nash equilibrium `eN`, and for every such `eN` the
+cooperative game `Γ(S, t)` built on `eN` is convex for costs, `v(K ∪ M) + v(K ∩ M) ≤ v(K) + v(M)`
+for all coalitions `K` and `M`, in every subgame with `S ≥ 0` and `t ≥ 0`
+(`IsConvexAtEquilibrium`). -/
 def stmt : Prop :=
-  LoopGT.Witness family (fun G => ¬ G.InteriorEmissions) ∧
-    LoopGT.Holds family (fun G => ¬ G.InteriorEmissions) (fun G =>
-      (∃ eN, G.IsConstantFNE eN) ∧
-        ∀ eN, G.IsConstantFNE eN → ∀ S t, 0 ≤ S → 0 ≤ t → G.IsConvexGame eN S t)
+  LoopGT.Witness family IsBinding ∧ LoopGT.Holds family IsBinding IsConvexAtEquilibrium
 
 end LoopGT.PollutionShapley.Challenges.ConvexGameBindingEmissions

@@ -713,6 +713,90 @@
         "cache_creation_input_tokens": 47750
       },
       "outcome": "completed"
+    },
+    {
+      "run_id": "20261207T060517Z-setup_reviewer-claude-code-e5a0",
+      "role": "setup_reviewer",
+      "round": 1,
+      "backend": "claude-code",
+      "backend_version": "2.1.337",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "d77f6ddb46e33bc95426eb12b268442919404480",
+      "started": "2026-12-07T06:05:17+00:00",
+      "finished": "2026-12-07T06:07:59+00:00",
+      "tokens": {
+        "input_tokens": 24,
+        "output_tokens": 16883,
+        "cache_read_input_tokens": 580843,
+        "cache_creation_input_tokens": 62469
+      },
+      "outcome": "completed"
+    },
+    {
+      "run_id": "20261207T060759Z-modeler-claude-code-7359",
+      "role": "modeler",
+      "round": 1,
+      "backend": "claude-code",
+      "backend_version": "2.1.337",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "d77f6ddb46e33bc95426eb12b268442919404480",
+      "started": "2026-12-07T06:07:59+00:00",
+      "finished": "2026-12-07T06:14:12+00:00",
+      "tokens": {
+        "input_tokens": 48,
+        "output_tokens": 35653,
+        "cache_read_input_tokens": 1906639,
+        "cache_creation_input_tokens": 98181
+      },
+      "outcome": "completed"
+    },
+    {
+      "run_id": "20261207T061425Z-prover-claude-code-9a8d",
+      "role": "prover",
+      "round": 1,
+      "backend": "claude-code",
+      "backend_version": "2.1.337",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "d77f6ddb46e33bc95426eb12b268442919404480",
+      "started": "2026-12-07T06:14:25+00:00",
+      "finished": "2026-12-07T06:55:56+00:00",
+      "tokens": {
+        "input_tokens": 52,
+        "output_tokens": 13684,
+        "cache_read_input_tokens": 1578437,
+        "cache_creation_input_tokens": 70634
+      },
+      "outcome": "completed"
+    },
+    {
+      "run_id": "20261207T065740Z-setup_reviewer-claude-code-bf71",
+      "role": "setup_reviewer",
+      "round": 1,
+      "backend": "claude-code",
+      "backend_version": "2.1.337",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "d77f6ddb46e33bc95426eb12b268442919404480",
+      "started": "2026-12-07T06:57:40+00:00",
+      "finished": "2026-12-07T07:01:22+00:00",
+      "tokens": {
+        "input_tokens": 52,
+        "output_tokens": 22063,
+        "cache_read_input_tokens": 1612928,
+        "cache_creation_input_tokens": 83198
+      },
+      "outcome": "completed"
     }
   ]
 }

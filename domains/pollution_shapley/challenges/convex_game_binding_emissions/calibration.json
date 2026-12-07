@@ -1,0 +1,58 @@
+{
+  "challenge": "pollution_shapley@convex_game_binding_emissions",
+  "targets": [
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.ConvexGameBindingEmissions.Calibration.witness",
+      "statement": "LoopGT.PollutionShapley.Challenges.ConvexGameBindingEmissions.Calibration.Stmt_witness",
+      "kind": "witness"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.ConvexGameBindingEmissions.Calibration.constrainedValue",
+      "statement": "LoopGT.PollutionShapley.Challenges.ConvexGameBindingEmissions.Calibration.Stmt_constrainedValue",
+      "kind": "distinguish",
+      "note": "misreading 1: the characteristic function taken from the closed forms (6), (12), (13) of [PZ03], which ignore the bound e_i >= 0, instead of the Setup's charFun, the minimal cost over admissible emissions"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.ConvexGameBindingEmissions.Calibration.clippedEquilibrium",
+      "statement": "LoopGT.PollutionShapley.Challenges.ConvexGameBindingEmissions.Calibration.Stmt_clippedEquilibrium",
+      "kind": "distinguish",
+      "note": "misreading 2: the Nash emission written as (11), e-bar_i - pi/(gamma(rho+delta)), without the cut at 0, or eN left unconstrained instead of IsConstantFNE"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.ConvexGameBindingEmissions.Calibration.symmetricBinding",
+      "statement": "LoopGT.PollutionShapley.Challenges.ConvexGameBindingEmissions.Calibration.Stmt_symmetricBinding",
+      "kind": "distinguish",
+      "note": "misreading 3: the gloss \"v no longer depends on K only through |K|\" (or unequal bounds) made a hypothesis, which leaves out the symmetric games in which a bound binds"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.ConvexGameBindingEmissions.Calibration.bindingThreshold",
+      "statement": "LoopGT.PollutionShapley.Challenges.ConvexGameBindingEmissions.Calibration.Stmt_bindingThreshold",
+      "kind": "distinguish",
+      "note": "misreading 4: the negation of InteriorEmissions rewritten with a wrong threshold (the Nash bound binds), quantifier (every bound binds) or a weak inequality"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.ConvexGameBindingEmissions.Calibration.twoPlayers",
+      "statement": "LoopGT.PollutionShapley.Challenges.ConvexGameBindingEmissions.Calibration.Stmt_twoPlayers",
+      "kind": "distinguish",
+      "note": "misreading 5: the family restricted to three players, as in [PZ03], Section 5.5, or to n >= 3"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.ConvexGameBindingEmissions.Calibration.overlappingPairs",
+      "statement": "LoopGT.PollutionShapley.Challenges.ConvexGameBindingEmissions.Calibration.Stmt_overlappingPairs",
+      "kind": "distinguish",
+      "note": "misreading 6: convexity weakened to subadditivity v(K u M) <= v(K) + v(M) on disjoint pairs only"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.ConvexGameBindingEmissions.Calibration.costDirection",
+      "statement": "LoopGT.PollutionShapley.Challenges.ConvexGameBindingEmissions.Calibration.Stmt_costDirection",
+      "kind": "distinguish",
+      "note": "misreading 7: the inequality in the direction for payoffs, v(K u M) + v(K n M) >= v(K) + v(M), although v is a cost"
+    },
+    {
+      "theorem": "LoopGT.PollutionShapley.Challenges.ConvexGameBindingEmissions.Calibration.everyGame",
+      "statement": "LoopGT.PollutionShapley.Challenges.ConvexGameBindingEmissions.Calibration.Stmt_everyGame",
+      "kind": "distinguish",
+      "note": "misreading 8: the question stated for some game or some (S, t) (Witness or exists) instead of for every valid game in which InteriorEmissions fails and every S, t >= 0"
+    }
+  ]
+}
