@@ -1,0 +1,7 @@
+{
+  "theorem": "LoopGT.AffineCongestion.MaxCostSeriesParallelSymmetricUpper2.solution",
+  "statement": "LoopGT.AffineCongestion.MaxCostSeriesParallelSymmetricUpper2.Stmt_solution",
+  "challenge": "max_cost_series_parallel_symmetric",
+  "side": "upper",
+  "value": "2"
+}
