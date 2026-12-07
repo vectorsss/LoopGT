@@ -1,0 +1,6 @@
+{
+  "unverified_sources": [
+    "L. Petrosjan and G. Zaccour, *Time-consistent Shapley value allocation of pollution cost reduction*, Journal of Economic Dynamics and Control 27(3) (2003) 381-398, DOI 10.1016/S0165-1889(01)00053-7: no copy in this work tree; I relied on the sealed Setup, the domain's record (read in full by the Modeler) and `findings.md` / `setup_review.md`. Unchecked: the quotation of Proposition 2 in the challenge's docstring, and whether the remark citing Shapley (1972) stands before or after Proposition 2 in Section 5.6 (the docstring says before, the question says Section 5.6 \"concludes from Proposition 2\").",
+    "L. S. Shapley, *Cores of convex games*, International Journal of Game Theory 1 (1971/72) 11-26, DOI 10.1007/BF01753431: not read; cited only for the consequence (Shapley value in the core), which is not part of `stmt`."
+  ]
+}

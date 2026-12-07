@@ -1,0 +1,18 @@
+I approved the challenge `pollution_shapley@convex_game_binding_emissions` with no required changes. The review is in `domains/pollution_shapley/challenges/convex_game_binding_emissions_review_agent.md` and ends with `VERDICT: APPROVE`.
+
+**The statement says what the question asks.** `stmt` is the domain's already-sealed Proposition 2 statement (`Stmt_convexGame`) with "interior emissions" replaced by its exact negation. It covers every valid game with any number of players and adds no extra hypothesis. It is taken at the unique constant Nash equilibrium. It uses the Setup's own cost function, the one that respects the bound `e ≥ 0`. The inequality runs in the direction for costs, over all pairs of coalitions and every `S, t ≥ 0`. It is a conjecture, so there are no published bounds to check.
+
+**The calibration covers all eight misreadings.** I recomputed every number in the targets and in the misreading list by hand; all agree.
+- **Misreadings 3, 4, 5 and 7** would make a proved target false: wrong family gloss, wrong rewrite of the condition, two-player games dropped, payoff direction.
+- **Misreadings 1 and 2** (formulas that ignore the bound, equilibrium without the cut at 0) are pinned by the exact values `9/16` and `9/32`. The target `overlappingPairs` links those values to the challenge's own property.
+- **Misreadings 6 and 8** (overlapping pairs dropped, "some game" instead of "every game") are weaker. The targets stay true under them, but proving them would then require answering the open question. No test can do better until someone finds a game that is not convex.
+
+**Builds:** both `lake build` targets succeed and the domain selftest passes. I changed none of the four files under review.
+
+**Two suggestions, not required:**
+- The calibration's docstring could also say that target 5 is false under its misreading.
+- The challenge could get its own `sources.json` with its two citations.
+
+**Sources I could not read:** there is no copy of Petrosjan and Zaccour (2003), the model's source paper, in this work tree, and I did not read Shapley (1971/72). Both are listed under "Unverified sources" in the review. One detail that only the paper can settle: the docstring places the Shapley (1972) remark *before* Proposition 2 in Section 5.6, while the question says that section concludes it *from* Proposition 2.
+
+My notes are in `runs/20261207T065740Z-setup_reviewer-claude-code-bf71/notes_question.md`.
