@@ -1,0 +1,84 @@
+{
+  "challenge": "affine_congestion@max_cost_series_parallel_symmetric",
+  "targets": [
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.lowerMonotone",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.Stmt_lowerMonotone",
+      "kind": "monotone",
+      "side": "lower"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.upperMonotone",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.Stmt_upperMonotone",
+      "kind": "monotone",
+      "side": "upper"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.upperFloor",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.Stmt_upperFloor",
+      "kind": "floor",
+      "side": "upper",
+      "source": "The games twoPairsN m of Calibration.lean, built for this calibration by the construction in the proof of Theorem 4 of B. Hao and C. Michini, Inefficiency of pure Nash equilibria in series-parallel network congestion games, preprint, Optimization Online, November 2021, https://optimization-online.org/2021/11/8685/ (read: https://optimization-online.org/wp-content/uploads/2021/11/8685-1.pdf): for N = 2(m + 1) players, two parallel links with latencies k and N (all players on the link k form a pure Nash equilibrium of total cost N^2; the even split costs 3N^2/4), composed in series twice, with the players of the split rotated between the copies; every player then costs 4(m + 1) at the equilibrium and 3(m + 1) at the split profile, so each game attains 4/3, with arbitrarily many players. Values checked by exhaustive enumeration for m = 0 and m = 1; the target playersInLimit states them for every m. The floor excludes every c < 4/3, since maxExceeds is strict and these games attain 4/3 without exceeding it"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.knownSeriesCopies",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.Stmt_knownSeriesCopies",
+      "kind": "known",
+      "source": "B. Hao and C. Michini, Inefficiency of pure Nash equilibria in series-parallel network congestion games, preprint, Optimization Online, November 2021, https://optimization-online.org/2021/11/8685/ (read: https://optimization-online.org/wp-content/uploads/2021/11/8685-1.pdf), Theorem 4 and its proof in Section 4 (from an N-player game with a pure Nash equilibrium P_f and a profile P_o, the series composition of N copies with the players rotated between the copies gives a pure Nash equilibrium P_f' and a profile P_o' with max(P_f') = tot(P_f) and max(P_o') = tot(P_o)), applied to the two-link game twoLink (latencies k and 2, N = 2), which gives twoPairs, with Max 4 = Sum 4 and Max 3 = Sum 3; Theorem 1.5 of the later version, ACM Transactions on Economics and Computation 12(3), 2024, https://doi.org/10.1145/3665590"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.maxNotSum",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.Stmt_maxNotSum",
+      "kind": "distinguish",
+      "note": "misreading 1: the sum (or average) social cost, sumExceeds, or the predicate of affine_series_parallel_symmetric, instead of the maximum social cost maxExceeds"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.notTooNarrow",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.Stmt_notTooNarrow",
+      "kind": "distinguish",
+      "note": "misreading 2: a family too narrow, parallel links, extension-parallel networks, or networks without the series composition of two networks that both have parallel edges, on which the value would be 1 for every N"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.allPaths",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.Stmt_allPaths",
+      "kind": "distinguish",
+      "note": "misreading 3: any nonempty set of (s, t)-paths of a series-parallel network, or any symmetric strategy set of paths, instead of the set of all (s, t)-paths"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.oneFacilityPerEdge",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.Stmt_oneFacilityPerEdge",
+      "kind": "distinguish",
+      "note": "misreading 4: facilities attached to the edges by a map that need not be one-to-one, so that a facility can sit on several edges"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.symmetricStrategies",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.Stmt_symmetricStrategies",
+      "kind": "distinguish",
+      "note": "misreading 5: players with different strategy sets instead of all players sharing the set of all (s, t)-paths of one network"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.worstEquilibrium",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.Stmt_worstEquilibrium",
+      "kind": "distinguish",
+      "note": "misreading 6: the ratio at the best equilibrium, or required of every equilibrium (a price of stability), instead of at the worst pure Nash equilibrium"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.playersInLimit",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.Stmt_playersInLimit",
+      "kind": "distinguish",
+      "note": "misreading 7: the number of players not fixed, a single worst case over all N or the supremum over all N stated for the limit N -> infinity (the instances: one player never exceeds 1, a two-player game that exceeds 1 is outside the class with at least 3 players, and games with arbitrarily many players exceed every value below 4/3)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.limitForm",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.Stmt_limitForm",
+      "kind": "distinguish",
+      "note": "misreading 7: the number of players not fixed (the form of the sides: lower for every M over the games with at least M players, upper for some M)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.parallelEdges",
+      "statement": "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.Stmt_parallelEdges",
+      "kind": "distinguish",
+      "note": "misreading 8: networks as simple graphs, without parallel edges, which excludes the parallel composition of two single edges"
+    }
+  ]
+}

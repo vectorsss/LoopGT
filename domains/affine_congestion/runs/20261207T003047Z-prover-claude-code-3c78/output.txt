@@ -1,0 +1,18 @@
+All 13 calibration targets of `affine_congestion@max_cost_series_parallel_symmetric` are now proved. The domain audit says `proved` for every one, using only `propext`, `Classical.choice` and `Quot.sound`.
+
+**What was wrong:** the earlier proofs were complete, but the Modeler then changed the challenge's `upper`. It now carries `Witness family (seriesParallelWithAtLeast M)` inside its `∃ M`, which fixes the `vacuous` result on `limitForm`. That change broke the build, and two proofs needed small updates:
+
+- **`upperFloor`:** it now skips the new `Witness` part when unpacking `upper c`.
+- **`limitForm`:** going left to right it drops the `Witness`. Going right to left it supplies one for each `M` from the games `twoPairsN M`, the same way `playersInLimit` does.
+
+**Checks:**
+- The calibration's `Proof` module builds with no `sorry` and no warnings.
+- The Lean lint reports nothing on `Calibration/Proof.lean`.
+- The full `python -m loopgt audit affine_congestion` says `proved` for all 13 targets. I also ran it with `--only` on the two changed theorems:
+
+```
+limitForm   → "status": "proved", axioms: propext, Classical.choice, Quot.sound
+upperFloor  → "status": "proved", axioms: propext, Classical.choice, Quot.sound
+```
+
+**Files:** the only Lean file I changed is `lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSeriesParallelSymmetric/Calibration/Proof.lean`. I left `domains/affine_congestion/calibration.md` alone, because the task forbids changing files outside the calibration's folder and none of these targets is a `nonempty` or `calibration` target. I wrote the report to `runs/20261207T003047Z-prover-claude-code-3c78/calibration_report.md` and added a follow-up to `notes/max_cost_series_parallel_symmetric_modeler_revision.md`. Nothing was committed, as instructed.

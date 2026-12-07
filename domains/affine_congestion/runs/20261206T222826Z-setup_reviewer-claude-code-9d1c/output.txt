@@ -1,0 +1,22 @@
+I've written eight likely misreadings of Q13 to `runs/20261206T222826Z-setup_reviewer-claude-code-9d1c/misreadings.md`, most likely first. Each one comes with a small instance using exact numbers. I wrote no review file, changed nothing in the repository and committed nothing.
+
+**Sources.** I read the cited Hao–Michini preprint (optimization-online 2021/11/8685), pages 1–8. Those pages contain the definitions and Theorems 1–4. The journal version (ACM TEAC, doi 10.1145/3665590) refused access with HTTP 403, so I did not read it. I did not open the challenge's files, `notes/` or other runs.
+
+**Three test games**, all with 2 players. I checked every one by trying all strategy profiles:
+- **I1:** two pairs of parallel edges joined in series, with latencies 2, k, 2, k. The worst equilibrium's maximum cost is 4/3 times the optimum. Another equilibrium has ratio 1.
+- **I2:** the same network with latencies k+2, 2k, k+2, 2k. The maximum-cost ratio is 6/5, but the sum-cost ratio is 1.
+- **I3:** two parallel edges with latencies k and 2. The sum-cost ratio is 4/3, but every profile has the same maximum cost.
+
+**The misreadings:**
+1. **Sum or average cost instead of maximum cost.** I2 and I3 separate the two in both directions.
+2. **Too narrow a network class**, such as parallel links or extension-parallel networks only. On those classes every equilibrium already minimises the maximum cost (Epstein et al., as cited in the preprint), so the answer would be 1. I1 must be in the class.
+3. **Any subset of the s–t paths as the strategy set.** The 4-facility game with strategies {{0,2},{0,3},{1,2}} must be excluded.
+4. **Letting one facility sit on several edges.** The 3-facility game with strategies {{0,1},{1,2},{0,2}} must be excluded.
+5. **Players with different strategy sets.** Every game in the class must be symmetric.
+6. **Best equilibrium, or every equilibrium, instead of the worst one.** I1's second equilibrium already achieves the optimum, so this reading fails on it.
+7. **Not fixing the number of players N, or using the supremum over all N for "the limit".** With N = 1 no game exceeds ratio 1, while I1 (N = 2) does.
+8. **Simple graphs that rule out parallel edges.** Last because subdividing an edge gives an equivalent game, so the answer probably doesn't change; the class itself still does.
+
+I checked the exclusion claims in items 3 and 4 by listing every series-parallel network on 3 and 4 edges.
+
+I dropped one candidate: measuring the optimum only over the profiles that minimise the sum cost. A small search found no instance where this changes the result, so I had no fact to give for it. I also listed no Lean pitfalls (division by zero and the like), because the Setup's maximum-cost predicate (`maxExceeds`) uses no division and its standing assumptions exclude games with no players. These decisions are recorded in `notes/decisions.md` in the run directory, and the search scripts are in `scripts/` there.

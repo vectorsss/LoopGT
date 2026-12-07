@@ -1,0 +1,26 @@
+I've approved the challenge `affine_congestion@max_cost_series_parallel_symmetric`, with no required changes. The review is in `domains/affine_congestion/challenges/max_cost_series_parallel_symmetric_review_agent.md`, and I didn't modify any file of the unit.
+
+**Statement.** The challenge says what the question asks: the worst-equilibrium price of anarchy of the maximum cost, over games whose facilities are exactly the edges of a series-parallel network, one per edge, where every player may use every s-t path. It answers only the "in the limit N → ∞" part of the question, which the Lean file says openly and explains. I accepted that and listed it under Open choices; the "as a function of N" part has no challenge.
+
+**Baselines.** I read the cited sources myself and both values are right:
+- **Lower bound, 27/19:** Hao–Michini (Mathematical Programming 2024) prove the sum-cost bound 27/19 − ε. Theorem 4 of their 2021 preprint carries it over to the maximum cost with the same number of players, so it holds in the limit.
+- **Upper bound, 5/2:** Christodoulou–Koutsoupias (STOC 2005) prove it for every symmetric game, so for every N. I found nothing better for series-parallel networks; Hao–Michini's own max-cost bound works out to 6 for affine delays.
+
+**Calibration.** Each of the eight listed misreadings is ruled out by a target that tells it apart. I checked every instance value by exhaustive enumeration, and checked by enumerating every possible series-parallel network that the two networks claimed to be outside the class really are.
+
+**Checks.** The challenge, its calibration and the calibration proof all build, the domain selftest and `status` pass, and the four unit files still match the digests in the run record.
+
+**Suggestions (not required):**
+- Cite a published source for the two-link starting instance behind the 4/3 floor. Lean already proves its values.
+- Note that the 2024 journal title says "network structure", not "graph structure" as in the linked manuscript.
+- Consider a separate challenge for the per-N part of the question.
+
+**Doubt for a human:** I couldn't open the STOC proceedings: ACM returned 403, and a second download attempt was blocked by the permission classifier. So "Theorem 7, p. 71" is unchecked. The authors' version, which the citation also names, has the same result as Theorem 6, and the 5/2 value is the same either way.
+
+My notes, enumeration script and downloaded sources are in `runs/20261207T005115Z-setup_reviewer-claude-code-ab7e/`.
+
+Sources:
+- [Hao & Michini, MP 2024 (DOI)](https://doi.org/10.1007/s10107-022-01803-w)
+- [Hao & Michini preprint 8108](https://optimization-online.org/wp-content/uploads/2020/11/8108.pdf)
+- [Hao & Michini, TEAC 2024 (Unpaywall)](https://unpaywall.org/10.1145%2F3665590)
+- [UW thesis PDF](https://asset.library.wisc.edu/1711.dl/GUF563T3UB3SN8I/R/file-ca830.pdf)
