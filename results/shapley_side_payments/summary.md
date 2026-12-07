@@ -8,8 +8,13 @@ payment `τ_i = γ a²/ρ · (D_n(ē_i/a) - mean_j D_n(ē_j/a))`. The payments s
 an explicit function that is `0` on `[0, 1]`, strictly decreasing on `[1, n]` and constant on
 `[n, ∞)`; for `n = 1` the payment is `0` whatever `D_1` is. Along the cooperative stock the IDP is the player's instantaneous cooperative cost plus
 the constant flow `ρ τ_i`. A player with a larger maximal emission `ē_i` never pays more. No side
-payment is needed exactly when every `ē_i ≤ a`, or every `ē_i ≥ n a` (no bound binds), or all
-`ē_i` are equal. With at most four players the IDP is never negative; for every `n ≥ 5` some game
+payment is needed exactly when every `ē_i ≤ a` (no player emits at the Nash equilibrium), or every
+`ē_i ≥ n a` (the unconstrained optimum of every coalition is feasible, including a zero cooperative
+emission at equality), or all `ē_i` are equal. The inequalities are not strict, and the second
+case does not mean that every emission is strictly inside its bounds. A player with `ē_i = n a`
+emits zero in the grand coalition's optimum, where its lower bound is active. For example, with
+`n = 2`, `a = 1` and `ē = (2, 3)`, the cooperative emissions are `(0, 1)`, so player `0`'s lower
+bound is active, and the capacities differ; yet every `ē_i ≥ 2`, and no side payment is needed. With at most four players the IDP is never negative; for every `n ≥ 5` some game
 has a player whose IDP is negative at the start. Stock-dependent feedback equilibria, if any exist
 (the open challenge `stock_dependent_feedback_equilibria`), are not covered.
 
@@ -25,8 +30,9 @@ has a player whose IDP is negative at the start. Stock-dependent feedback equili
 **Why it matters.** Petrosjan and Zaccour present the Shapley value, paid out by a time-consistent
 IDP, as the answer to "how to design transfer mechanisms" that make cooperation worth joining. In
 the interior case they solve, the answer turns out to need no transfer at all: their IDP equals
-each player's own cooperative cost. The claim shows that this is special. Once an emission bound
-binds unevenly, the Shapley value requires a constant stream of payments. The payments always run
+each player's own cooperative cost. The claim shows that this is special. Outside three cases
+(every `ē_i ≤ a`; every `ē_i ≥ n a`, where the unconstrained optimum of every coalition is
+feasible; all `ē_i` equal), the Shapley value requires a constant stream of payments. The payments always run
 from the players with small maximal emissions to those with large ones, and they are given in
 closed form. With five or more players they can be large enough to make an IDP flow negative, so
 the scheme pays a player more than its whole instantaneous cost. The threshold `n = 5` is exact,
