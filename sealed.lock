@@ -1205,6 +1205,34 @@
       ],
       "sealed_at": "2026-12-07T07:07:25+00:00"
     },
+    "affine_congestion:paving_matroid_symmetric_upper_11_over_5": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "affine_congestion@paving_matroid_symmetric",
+        "side": "upper",
+        "theorem": "LoopGT.AffineCongestion.PavingMatroidSymmetricUpper11Over5.solution",
+        "value": "11/5"
+      },
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/claims/paving_matroid_symmetric_upper_11_over_5.json": "ef2da8951dbcad39c6bfd48f589c0f873659e687f78057a0eeefdb6b154ecb73",
+        "lean/LoopGT/Domains/AffineCongestion/Claims/PavingMatroidSymmetricUpper11Over5.lean": "b624b0a060e9929328efab3401238efa0da7136f5615678b7720ae8b62f26b2e"
+      },
+      "imports": {
+        "domains/affine_congestion/challenges/paving_matroid_symmetric.json": "4657b02a6901135fd47794e3df98d88c2f853dcb415f24a9160511ee8f67d277",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/PavingMatroidSymmetric.lean": "eaf8f3853395eacf8bcff1cc7e056cc070c3559723974d7ab74197118915c570",
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "affine_congestion@paving_matroid_symmetric/calibration/20261206T211737Z"
+      ],
+      "sealed_at": "2026-12-07T07:13:04+00:00"
+    },
     "affine_congestion:symmetric_max_cost_exact": {
       "domain": "affine_congestion",
       "files": {
