@@ -251,6 +251,16 @@ class ProblemsTest(unittest.TestCase):
         record['uses'][0].update(role='model', place='Section 2')
         self.assertEqual(_problems(record), [])
 
+    def test_a_source_that_contains_the_result_says_which_part(self):
+        record = fake_repo.source(uses=[{
+            'role': 'contains_result',
+            'place': 'Section 5.6',
+            'value': None
+        }])
+        self.assertEqual(sources.empty_fields(record), ['uses.value'])
+        record['uses'][0]['value'] = 'the interior case with three players'
+        self.assertEqual(_problems(record), [])
+
     def test_a_doi_and_an_arxiv_id_are_optional(self):
         self.assertEqual(sources.empty_fields(fake_repo.source()), [])
 

@@ -101,6 +101,8 @@ READ = (FULL, ABSTRACT, QUOTED, NONE)
 UPPER_BOUND = 'upper_bound'
 LOWER_BOUND = 'lower_bound'
 POSES_QUESTION = 'poses_question'
+# It already contains the result, or the part of it that ``value`` says.
+CONTAINS_RESULT = 'contains_result'
 # What a source is to a result.
 ROLES = (
     'model',  # The source of the model.
@@ -108,9 +110,12 @@ ROLES = (
     LOWER_BOUND,
     POSES_QUESTION,
     'construction',  # A construction that the result uses.
-    'contains_result',  # It already contains the result.
+    CONTAINS_RESULT,
 )
 _BOUNDS = frozenset({UPPER_BOUND, LOWER_BOUND})
+# The roles whose use needs a value: a bound, and which part of the result a
+# source already contains.
+_VALUED = _BOUNDS | {CONTAINS_RESULT}
 
 ANSWERED_FULL = 'full'
 ANSWERED_PART = 'part'
@@ -351,13 +356,14 @@ def empty_fields(record: Record) -> list[str]:
 
     Returns:
         The names of the empty ones; ``uses.place`` and ``uses.value`` for a
-        use without a place, or of a bound without a value.
+        use without a place, or of a bound or a ``contains_result`` without
+        a value.
     """
     found = [field for field in _REQUIRED if _is_empty(record.get(field))]
     for use in record.get(_USES) or []:
         if _is_empty(use.get('place')):
             found.append(f'{_USES}.place')
-        if use.get('role') in _BOUNDS and _is_empty(use.get('value')):
+        if use.get('role') in _VALUED and _is_empty(use.get('value')):
             found.append(f'{_USES}.value')
     return list(dict.fromkeys(found))
 
