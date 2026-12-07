@@ -15,7 +15,10 @@ python -m loopgt challenge-sources <d> <question> ...   # these
 
 For each, one run of the Setup Reviewer, in place, reads the challenge, its
 calibration and its reviews, and writes the two files from what they cite
-and what the reviews say they read: no search and no review. ``read`` in a
+and what the reviews say they read: no search and no review. A challenge
+sealed again from a draft older than its records has the list, from its
+last review, and no records: the run writes the records and leaves the list
+as it is, which the gate keeps as the base has it. ``read`` in a
 record says how far the review read the text, the only reader of record a
 sealed challenge has. A run that changes another file, or leaves records
 that do not have their form (``sources.problems``) or a list with an entry
@@ -72,11 +75,14 @@ class Written:
         run_id: The run that wrote them.
         records: How many sources it recorded.
         unverified: How many of them its review could not read in full.
+        kept: Whether the list of unverified sources was there before and
+            stayed as it was.
     """
     question: str
     run_id: str
     records: int
     unverified: int
+    kept: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
@@ -102,9 +108,28 @@ def missing(root: pathlib.Path, domain: str) -> list[str]:
     ]
 
 
-def task(domain: str, question: str) -> str:
-    """The Setup Reviewer's task for one challenge."""
+def task(domain: str, question: str, listed: bool = False) -> str:
+    """The Setup Reviewer's task for one challenge.
+
+    Args:
+        domain: The domain.
+        question: The challenge's question.
+        listed: Whether the challenge has its list of unverified sources,
+            which then stays as it is.
+    """
     folder = f'{paths.DOMAINS_DIR}/{domain}/{challenges.DIR}/{question}'
+    unverified = sources.unverified_path(domain, question)
+    if listed:
+        last = (f'{unverified} lists, from the last review, the sources that '
+                'it could not read in full. Leave it as it is: give each of '
+                'its entries a record whose "read" is not "full", with the '
+                'same authors, title and year.')
+    else:
+        last = (f'Write {unverified}: '
+                f'{{"{sources.UNVERIFIED_KEY}": [...]}}, one citation per '
+                'source whose "read" is not "full": authors, title, venue, '
+                'year and its DOI or arXiv id, as in "unverified_sources" of '
+                'a result.')
     return '\n\n'.join([
         f'This run writes the records of the sources of the sealed challenge '
         f'{domain}@{question}, which it has not got. Read its JSON file, '
@@ -119,11 +144,7 @@ def task(domain: str, question: str) -> str:
         '"read" says how far the reviews say they read the text: "full" only '
         'if they say they read it in full; "abstract", "quoted" or "none" '
         'if they say they could not, or say nothing of it. Say in "note" '
-        'which version they read and what they say of it.',
-        f'Write {sources.unverified_path(domain, question)}: '
-        f'{{"{sources.UNVERIFIED_KEY}": [...]}}, one citation per source '
-        'whose "read" is not "full": authors, title, venue, year and its DOI '
-        'or arXiv id, as in "unverified_sources" of a result.',
+        'which version they read and what they say of it.', last,
         'Change no other file. Nobody is watching this run, so do not ask '
         'questions. Commit nothing and switch to no other branch. '
         f'{pipeline.FOREGROUND}'
@@ -157,14 +178,15 @@ def _write(context: pipeline.Context, repository: delivery.Repository,
            domain: str, question: str) -> Written:
     """Has one challenge's records written, in place, and checks them."""
     root = context.root
-    wanted = {
-        sources.challenge_path(domain, question),
-        sources.unverified_path(domain, question)
-    }
+    unverified = sources.unverified_path(domain, question)
+    kept = (root / unverified).is_file()
+    wanted = {sources.challenge_path(domain, question)}
+    if not kept:
+        wanted.add(unverified)
     before = set(repository.changed_paths())
     record = pipeline.run_in_place(context, repository,
                                    seal.SETUP_REVIEWER_ROLE,
-                                   task(domain, question))
+                                   task(domain, question, listed=kept))
     extra = sorted(set(repository.changed_paths()) - before - wanted)
     if extra or record.status != 'completed':
         raise ChallengeSourcesError(
@@ -172,10 +194,10 @@ def _write(context: pipeline.Context, repository: delivery.Repository,
             (f'changed {", ".join(extra)}'
              if extra else f'ended with status "{record.status}"') +
             f'; its files are in {paths.RUNS_DIR}/{record.run_id}/')
-    count, unverified = _check(root, domain, question)
-    context.log(f'{domain}@{question}: {count} records, {unverified} '
-                f'unverified, by {record.run_id}')
-    return Written(question, record.run_id, count, unverified)
+    count, listed = _check(root, domain, question)
+    context.log(f'{domain}@{question}: {count} records, {listed} '
+                f'unverified{" (kept)" if kept else ""}, by {record.run_id}')
+    return Written(question, record.run_id, count, listed, kept)
 
 
 def challenge_sources(
@@ -247,10 +269,11 @@ def _record_runs(root: pathlib.Path, domain: str,
     """Adds the runs to the domain's record of runs and returns the paths to
     commit."""
     home = f'{paths.DOMAINS_DIR}/{domain}'
-    files = [
-        path for item in written
-        for path in (sources.challenge_path(domain, item.question),
-                     sources.unverified_path(domain, item.question))
+    files = [sources.challenge_path(domain, item.question) for item in written]
+    files += [
+        sources.unverified_path(domain, item.question)
+        for item in written
+        if not item.kept
     ]
     if unit_runs.record_runs(root, home,
                              [(item.run_id, None) for item in written]):

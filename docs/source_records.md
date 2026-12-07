@@ -28,7 +28,11 @@ before challenges had records gets both files from
 `python -m loopgt challenge-sources <d> [<question>...]`: one run of the
 Setup Reviewer per challenge writes them from the challenge, its calibration
 and its reviews, without a search, and `read` there says how far the reviews
-read the text. Under the strict rules a draft of a challenge may add its
+read the text. The Modeler of `auto-challenge` writes the records when it
+drafts a challenge, and in a revision round of a draft that has none, so a
+draft older than records gets them before its seal. One sealed with its list
+and without records gets them from `challenge-sources` too, and the list
+stays as it is. Under the strict rules a draft of a challenge may add its
 `sources.json`, never the list, and no pull request changes either file of a
 challenge that the base has (`ci/gate/challenge_drafts.py`).
 

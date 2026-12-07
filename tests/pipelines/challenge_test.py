@@ -249,6 +249,12 @@ class AutoChallengeTest(_ChallengeTestCase):
         self.assertIn('revision round', agents.tasks[3])
         self.assertIn(_REVIEW, agents.tasks[3])
         self.assertIn(_MISREADING, agents.tasks[3])
+        # The draft has no records of its sources, so the revision asks for
+        # them too, though the objection does not.
+        records = sources.challenge_path('toy', 'worst_ratio')
+        self.assertIn(records, agents.tasks[1])
+        self.assertIn(f'write {records}, which the challenge has not got yet',
+                      agents.tasks[3])
 
     def test_a_malformed_draft_goes_back_before_any_review(self):
         agents = ScriptedAgents(['APPROVE'], records=[_no_link()])

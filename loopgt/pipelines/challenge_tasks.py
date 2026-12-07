@@ -17,6 +17,7 @@ from loopgt.pipelines import pipeline
 from loopgt.records import frontier
 from loopgt.records import lean_certificates
 from loopgt.records import questions
+from loopgt.records import sources
 
 # What the Prover writes in its run's directory about the targets it did
 # not prove.
@@ -132,9 +133,11 @@ def _drafter_parts(subject: Subject) -> list[str]:
             f'statements in {calibration}. Its statement stays as it was '
             f'submitted: change nothing in {json_file} or {lean_file}.'
         ]
+    records = sources.challenge_path(unit.domain, unit.question)
     return head + [
         f'Draft the challenge of this open question: {json_file}, '
-        f'{lean_file} and its calibration, {targets} and {calibration}, as '
+        f'{lean_file}, its calibration, {targets} and {calibration}, and the '
+        f'records of its sources, {records}, as '
         '`docs/domain_packs.md`, "Challenges" and "Calibration of a '
         'challenge", and `agents/roles/modeler.md`, "Challenges", describe. '
         'If they do not exist, scaffold them with `python -m loopgt '
@@ -176,10 +179,15 @@ def drafter(subject: Subject, misreadings: str, objection: str) -> str:
         'challenge\'s definitions:\n\n' + misreadings)
     parts.append('Write no proof: a Prover proves the calibration after you.')
     if objection:
+        records = sources.challenge_path(subject.unit.domain,
+                                         subject.unit.question)
+        unrecorded = (not subject.assumed and
+                      not (subject.root / records).is_file())
         parts.append(
             'This is a revision round. Resolve the following, and say in your '
-            'report how. Change only what the objection requires:\n' +
-            objection)
+            'report how. Change only what the objection requires' +
+            (f', and write {records}, which the challenge has not got yet'
+             if unrecorded else '') + ':\n' + objection)
     parts.append(f'Do not commit. {pipeline.UNATTENDED}')
     return '\n\n'.join(parts)
 

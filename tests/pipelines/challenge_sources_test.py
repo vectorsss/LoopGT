@@ -35,7 +35,7 @@ class _Writer:
 
     def __init__(self, records=(_LEE,), listed=(_ENTRY,), during=None):
         self._records = list(records)
-        self._listed = list(listed)
+        self._listed = None if listed is None else list(listed)
         self._during = during
         self.prompts = []
 
@@ -47,8 +47,9 @@ class _Writer:
         folder.mkdir(parents=True, exist_ok=True)
         (folder / 'sources.json').write_text(
             json.dumps({'sources': self._records}, indent=2))
-        (folder / 'unverified.json').write_text(
-            sources.render_unverified(self._listed))
+        if self._listed is not None:
+            (folder / 'unverified.json').write_text(
+                sources.render_unverified(self._listed))
         if self._during:
             self._during(cwd)
         return 0
@@ -111,6 +112,45 @@ class ChallengeSourcesTest(fake_repo.TestCase):
         with self.assertRaisesRegex(challenge_sources.ChallengeSourcesError,
                                     'worst_ratio.json'):
             self._run(_Writer(during=edit))
+
+    def _commit_list(self, listed):
+        """Commits a list of unverified sources without records, as a seal
+        of a draft older than its records leaves it."""
+        folder = self.root / _FOLDER
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / 'unverified.json').write_text(
+            sources.render_unverified(listed))
+        fake_repo.git(self.root, 'add', '-A')
+        fake_repo.git(self.root, 'commit', '-q', '-m', 'List.')
+
+    def test_a_list_without_records_is_kept_and_gets_them(self):
+        self._commit_list([_ENTRY])
+        self.assertEqual(challenge_sources.missing(self.root, 'toy'),
+                         ['worst_ratio'])
+        agent = _Writer(listed=None)
+        outcome = self._run(agent, deliver=delivery.COMMIT)
+        (written,) = outcome.written
+        self.assertEqual((written.records, written.unverified, written.kept),
+                         (1, 1, True))
+        self.assertIn('Leave it as it is', agent.prompts[0])
+        self.assertNotIn('Write domains/toy/challenges/worst_ratio/unverified',
+                         agent.prompts[0])
+        files = fake_repo.git(self.root, 'show', '--name-only', '--format=',
+                              outcome.delivered.commits[0]).split()
+        self.assertIn(f'{_FOLDER}/sources.json', files)
+        self.assertNotIn(f'{_FOLDER}/unverified.json', files)
+
+    def test_a_run_that_changes_the_kept_list_is_refused(self):
+        self._commit_list([_ENTRY])
+        with self.assertRaisesRegex(challenge_sources.ChallengeSourcesError,
+                                    'changed .*unverified.json'):
+            self._run(_Writer(listed=()))
+
+    def test_a_kept_entry_without_a_record_is_refused(self):
+        self._commit_list([_ENTRY, 'Someone, "Else" (1999).'])
+        with self.assertRaisesRegex(challenge_sources.ChallengeSourcesError,
+                                    'no record for the unverified source'):
+            self._run(_Writer(listed=None))
 
     def test_a_challenge_with_records_is_not_written_again(self):
         folder = self.root / _FOLDER
