@@ -1,0 +1,7 @@
+{
+  "theorem": "LoopGT.AffineCongestion.AffineSeriesParallelSymmetricLower287Over200.solution",
+  "statement": "LoopGT.AffineCongestion.AffineSeriesParallelSymmetricLower287Over200.Stmt_solution",
+  "challenge": "affine_series_parallel_symmetric",
+  "side": "lower",
+  "value": "287/200"
+}
