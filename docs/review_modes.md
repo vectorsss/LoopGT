@@ -825,7 +825,9 @@ the record of runs. The seal, `review.md` and the claim's statement stay as
 they are. The gate takes a change to the prose of a sealed result in this
 form alone (`docs/ci.md`, rule 6): `claim.md` or `evidence.md` changed, then
 `review_correction.md` with `VERDICT: APPROVE`, left by a completed
-Reviewer run that the pull request records and that was asked for it.
+Reviewer run that the pull request records and that was asked for it. The
+result's page on the site then links `claim.md` and `evidence.md` as they
+are now, beside the sealed ones, and says when the correction was reviewed.
 
 When what a text contradicts is more than prose (`FINDING: CONTENT`), or the
 review of a correction says `REJECT`, the result needs the owner: unsealed,

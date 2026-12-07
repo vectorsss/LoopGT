@@ -238,7 +238,7 @@ def _load(root: pathlib.Path, repository: gitlog.Repository) -> Corpus:
     for result in _load_results(root, repository, head, manifests, seals):
         all_results.append(
             dataclasses.replace(result, entries=_aged(result.entries, ages)))
-        events += [e for e in result.events if e.kind != history.CHANGED]
+        events += [e for e in result.events if e.kind not in history.AFTER_SEAL]
     table = papers_lib.table(
         entry for unit in (*all_models, *all_results) for entry in unit.entries)
     return Corpus(head=head,

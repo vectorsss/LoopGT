@@ -1,0 +1,91 @@
+"""Tests of what the site shows of a sealed result's recheck and
+correction."""
+
+import json
+import re
+import unittest
+
+from loopgt.website import build
+from loopgt.website import history
+from loopgt.website import wording
+from tests import website_fixture as fixture
+
+_RESULT = 'results/better_bound.html'
+
+
+def _text(page: str) -> str:
+    """Returns the text of a page, without its markup."""
+    return ' '.join(re.sub(r'<[^>]*>', ' ', page).split())
+
+
+class AfterSealTest(fixture.SiteTestCase):
+    """A recheck and a correction of a sealed result."""
+
+    _RUN = '20261207T085859Z-reviewer-claude-code-64f7'
+    _OLDER = 'É. Épsilon, An older result'
+
+    def _recheck(self, ending: str) -> str:
+        result = 'results/better_bound'
+        record = json.loads((self.root / result / 'result.json').read_text())
+        record['unverified_sources'] = []
+        return self.commit({
+            f'{result}/result.json':
+                json.dumps(record, indent=2),
+            f'{result}/review_recheck.md':
+                f'# Recheck\n\nIt reads the text.\n\n{ending}\n',
+            f'{result}/runs/{self._RUN}/prompt.md':
+                f'Recheck.\n\n[1] {self._OLDER}\n    Its text: notes/x.pdf\n',
+        })
+
+    def test_a_recheck_and_a_correction_show_on_the_page(self):
+        result = 'results/better_bound'
+        self._recheck('READ: 1\nFINDING: WORDING\nRECHECK: INCONSISTENT')
+        self.commit({f'{result}/claim.md': 'The corrected claim.\n'})
+        self.commit({
+            f'{result}/review_correction.md':
+                'It corrects.\n\nVERDICT: APPROVE\n'
+        })
+        found = self.corpus()
+        shown = found.result('better_bound')
+        rechecked = shown.last(history.RECHECKED)
+        self.assertEqual(
+            (rechecked.verdict, rechecked.grade, rechecked.details),
+            ('INCONSISTENT', 'WORDING', (self._OLDER,)))
+        self.assertEqual(shown.last(history.CORRECTED).verdict, 'APPROVE')
+        # Only the result's own page tells what happened after the seal.
+        self.assertFalse([
+            event for event in found.events if event.kind in history.AFTER_SEAL
+        ])
+        page = build.files(self.corpus())[_RESULT]
+        text = _text(page)
+        outcome = wording.rechecked('INCONSISTENT', 'WORDING')
+        self.assertIn(wording.EVENT_RECHECKED.format(outcome=outcome), text)
+        self.assertIn('Read in full: 1 text.', text)
+        self.assertIn(f'{wording.RECHECK} {outcome}', text)
+        self.assertIn(f'{wording.CORRECTION} approved', text)
+        self.assertIn(wording.READ_IN_RECHECK, text)
+        self.assertIn(wording.FILES_CORRECTED, text)
+        # The corrected claim as it is now, and as it was sealed.
+        claim = f'{result}/claim.md'
+        self.assertIn(wording.file_url(found.head.hash, claim), page)
+        self.assertIn(wording.file_url(shown.sealed.commit, claim), page)
+        self.assertIn(wording.corrected(wording.FILE_CLAIM), text)
+        self.assertIn(wording.as_sealed(wording.FILE_CLAIM), text)
+
+    def test_an_older_recheck_ends_with_its_verdict(self):
+        self._recheck('RECHECK: CONSISTENT')
+        shown = self.corpus().result('better_bound')
+        rechecked = shown.last(history.RECHECKED)
+        self.assertEqual(
+            (rechecked.verdict, rechecked.grade, rechecked.details),
+            ('CONSISTENT', None, ()))
+        text = _text(build.files(self.corpus())[_RESULT])
+        self.assertNotIn('Read in full:', text)
+        self.assertNotIn(wording.READ_IN_RECHECK, text)
+        # No approved correction: the files are the sealed ones.
+        self.assertIn(wording.FILES_SEALED, text)
+        self.assertNotIn(wording.corrected(wording.FILE_CLAIM), text)
+
+
+if __name__ == '__main__':
+    unittest.main()

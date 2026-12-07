@@ -20,6 +20,8 @@ from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import paths
 from loopgt.core import seal
+from loopgt.pipelines import correct
+from loopgt.pipelines import recheck
 from loopgt.pipelines import stall
 from loopgt.records import frontier
 from loopgt.records import ledger
@@ -35,6 +37,10 @@ REVISED = 'revised'
 REVIEWED = 'reviewed'
 SEALED = 'sealed'
 CHANGED = 'changed'
+RECHECKED = 'rechecked'
+CORRECTED = 'corrected'
+# What happens to a result after its seal, which only its own page shows.
+AFTER_SEAL = frozenset({CHANGED, RECHECKED, CORRECTED})
 REPRODUCED = 'reproduced'
 SURVEYED = 'surveyed'
 FINDINGS = 'findings'
@@ -47,6 +53,10 @@ _VERDICT = 'VERDICT:'
 _SIGNIFICANCE = 'SIGNIFICANCE:'
 # The file types of a claim that a review judges or that change with it.
 _REVIEW_FILES = re.compile(r'review(?:_[a-z_]+)?\.md')
+# A source as a recheck's task numbers it (``recheck.task``).
+_NUMBERED = re.compile(r'^\[(\d+)\] (.+)$', re.M)
+_PROMPT = re.compile(
+    rf'{run_files.DIR_NAME}/[^/]+/{re.escape(run_files.PROMPT_NAME)}')
 
 
 @dataclasses.dataclass(frozen=True)
@@ -79,8 +89,9 @@ class Event:
         number: The number of the review round, from 1, or a count.
         total: The number of statements, of ``REPRODUCED``.
         verdict: The verdict of a review.
-        grade: The grade of a review.
-        details: The titles of a review's required changes, or files.
+        grade: The grade of a review, or the finding of a recheck.
+        details: The titles of a review's required changes, the files that
+            changed, or the sources that a recheck read in full.
     """
     kind: str
     unit: str
@@ -119,6 +130,26 @@ def outcome(review: str) -> tuple[str | None, str | None]:
     if len(lines) > 1 and lines[-2].startswith(_SIGNIFICANCE):
         grade = lines[-2][len(_SIGNIFICANCE):].strip()
     return lines[-1][len(_VERDICT):].strip(), grade
+
+
+def recheck_outcome(
+        text: str) -> tuple[str | None, str | None, tuple[int, ...]]:
+    """Returns the verdict, the finding and the numbers of the sources read in
+    full at the end of a recheck (``recheck.ending``). A recheck made before
+    rechecks had all three lines ends with its verdict alone."""
+    verdict = finding = None
+    read: tuple[int, ...] = ()
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    for line in lines[-3:]:
+        if line.startswith(recheck.PREFIX):
+            verdict = line[len(recheck.PREFIX):].strip() or None
+        elif line.startswith(recheck.FINDING):
+            finding = line[len(recheck.FINDING):].strip() or None
+        elif line.startswith(recheck.READ):
+            read = tuple(
+                int(number)
+                for number in re.findall(r'\d+', line[len(recheck.READ):]))
+    return verdict, finding, read
 
 
 def utc(time: str) -> str:
@@ -264,13 +295,44 @@ class _ResultHistory:
 
     def _add_change(self, commit: gitlog.Commit, own: Iterable[str]) -> None:
         files = tuple(sorted(own))
-        if files:
+        if recheck.RESULT_FILE in files:
+            verdict, finding, read = recheck_outcome(
+                self._show(commit, recheck.RESULT_FILE))
+            self.events.append(
+                Event(RECHECKED,
+                      self._id,
+                      commit.when,
+                      commit.hash,
+                      verdict=verdict,
+                      grade=finding,
+                      details=self._read(commit, files, read)))
+        elif correct.REVIEW_FILE in files:
+            self.events.append(
+                Event(CORRECTED,
+                      self._id,
+                      commit.when,
+                      commit.hash,
+                      verdict=outcome(self._show(commit,
+                                                 correct.REVIEW_FILE))[0]))
+        elif files:
             self.events.append(
                 Event(CHANGED,
                       self._id,
                       commit.when,
                       commit.hash,
                       details=files))
+
+    def _read(self, commit: gitlog.Commit, files: Sequence[str],
+              read: Sequence[int]) -> tuple[str, ...]:
+        """The citations of the sources that a recheck read in full, from
+        the numbered list of its task, which the commit publishes."""
+        numbered: dict[int, str] = {}
+        for name in files:
+            if _PROMPT.fullmatch(name):
+                numbered.update((int(number), citation.strip())
+                                for number, citation in _NUMBERED.findall(
+                                    self._show(commit, name)))
+        return tuple(numbered[number] for number in read if number in numbered)
 
 
 def _is_bookkeeping(name: str) -> bool:

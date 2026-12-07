@@ -3,6 +3,10 @@
 A result is its record, its source records, its ``summary.md``, its history
 and the files that the page links to. The files are those of the sealed
 commit, or of the commit that the site is built from if it is not sealed.
+A sealed result whose prose a reviewed correction changed
+(``loopgt.pipelines.correct``) links its corrected files as they are now,
+beside the sealed ones, and its last recheck and correction at the commit
+that the site is built from.
 """
 
 import dataclasses
@@ -13,6 +17,8 @@ import re
 from loopgt.core import domains
 from loopgt.core import paths
 from loopgt.core import seal
+from loopgt.pipelines import correct
+from loopgt.pipelines import recheck
 from loopgt.records import ledger
 from loopgt.records import run_files
 from loopgt.records import scaffold
@@ -88,6 +94,8 @@ class Result:
             ``level``.
         solution: Whether it is a solution of a challenge, whose record of
             runs is what its contributor reports (``solution_records``).
+        checks: Its last recheck and the review of its last correction,
+            at the commit that the site is built from.
     """
     record: ledger.Result
     title: str
@@ -105,6 +113,7 @@ class Result:
     published: tuple[tuple[str, tuple[str, ...]], ...] = ()
     stale: tuple[str, ...] = ()
     solution: bool = False
+    checks: tuple[File, ...] = ()
 
     @property
     def result_id(self) -> str:
@@ -130,6 +139,19 @@ class Result:
     def rounds(self) -> int:
         """How many review rounds it had."""
         return sum(event.kind == history.REVIEWED for event in self.events)
+
+    def last(self, kind: str) -> history.Event | None:
+        """Its last event of a kind, if it has one."""
+        return next(
+            (event for event in reversed(self.events) if event.kind == kind),
+            None)
+
+    @property
+    def rechecked(self) -> tuple[str, ...]:
+        """The citations of the sources that its rechecks read in full."""
+        return tuple(citation for event in self.events
+                     if event.kind == history.RECHECKED
+                     for citation in event.details)
 
     @property
     def date(self) -> str:
@@ -250,6 +272,45 @@ def _statement(manifest: domains.Domain, record: ledger.Result,
     return statement_source(content, names[0].rsplit('.', 1)[-1])
 
 
+def _prose(at: _Files, now: _Files, directory: str,
+           corrected: bool) -> list[File | None]:
+    """The claim and its evidence: as sealed, and also as they are now if an
+    approved correction changed them."""
+    files: list[File | None] = []
+    for label, name in ((wording.FILE_CLAIM, _CLAIM), (wording.FILE_EVIDENCE,
+                                                       _EVIDENCE)):
+        path = f'{directory}/{name}'
+        if corrected and now.content(path) != at.content(path):
+            files += [
+                now.file(wording.corrected(label), path),
+                at.file(wording.as_sealed(label), path)
+            ]
+        else:
+            files.append(at.file(label, path))
+    return files
+
+
+def _checks(now: _Files, directory: str) -> tuple[File, ...]:
+    """The last recheck and the review of the last correction, as they are
+    now."""
+    found = (now.file(wording.FILE_RECHECK,
+                      f'{directory}/{recheck.RESULT_FILE}'),
+             now.file(wording.FILE_CORRECTION,
+                      f'{directory}/{correct.REVIEW_FILE}'))
+    return tuple(file for file in found if file is not None)
+
+
+def _entries(root: pathlib.Path, directory: str,
+             result_id: str) -> tuple[papers.Entry, ...]:
+    """The source records of a result, as entries with no age yet."""
+    records = root / directory / sources.FILE_NAME
+    return tuple(
+        papers.Entry(found, result_id, True, position)
+        for position, found in enumerate(
+            sources.parse(records.read_text(
+                encoding='utf-8')) if records.is_file() else ()))
+
+
 def load(root: pathlib.Path, repository: gitlog.Repository, head: str,
          manifest: domains.Domain, record: ledger.Result,
          sealed: history.Seal | None) -> Result:
@@ -274,38 +335,36 @@ def load(root: pathlib.Path, repository: gitlog.Repository, head: str,
     own = claim_paths(manifest, result_id)
     commit = sealed.commit if sealed else head
     at = _Files(repository, commit, root, sealed is not None)
+    now = _Files(repository, head, root, False)
+    events = tuple(history.of_result(repository, result_id, own, sealed))
     files = [
         at.file(wording.FILE_STATEMENT, own[2]),
         at.proof(manifest, record, own[3]),
-        at.file(wording.FILE_CLAIM, f'{directory}/{_CLAIM}'),
-        at.file(wording.FILE_EVIDENCE, f'{directory}/{_EVIDENCE}'),
+        *_prose(
+            at, now, directory, sealed is not None and
+            any(event.kind == history.CORRECTED and
+                event.verdict == seal.APPROVE for event in events)),
         at.file(wording.FILE_RESPONSE, f'{directory}/{_RESPONSE}'),
     ]
     summary = root / directory / ledger.SUMMARY_NAME
-    records = root / directory / sources.FILE_NAME
-    entries = [
-        papers.Entry(found, result_id, True, position)
-        for position, found in enumerate(
-            sources.parse(records.read_text(
-                encoding='utf-8')) if records.is_file() else ())
-    ]
-    return Result(
-        record=record,
-        title=_title(root, record),
-        level=seal.result_level(root, manifest.name, result_id),
-        sealed=sealed,
-        events=tuple(history.of_result(repository, result_id, own, sealed)),
-        entries=tuple(entries),
-        summary=(summary.read_text(
-            encoding='utf-8') if summary.is_file() else ''),
-        statement=_statement(manifest, record, at.content(own[2])),
-        files=tuple(file for file in files if file is not None),
-        review=at.file(wording.FULL_REVIEW,
-                       f'{directory}/{seal.CLAIM_REVIEW_FILE}'),
-        literature=at.file(wording.LITERATURE_SEARCH,
-                           f'{directory}/{_LITERATURE}'),
-        files_commit=commit,
-        runs=unit_runs.readable(unit_runs.path(root, directory)),
-        published=published_files(root, directory),
-        stale=tuple(ledger.result_stale(root, manifest.name, result_id)),
-        solution=isinstance(_raw(root, record).get('solves'), dict))
+    return Result(record=record,
+                  title=_title(root, record),
+                  level=seal.result_level(root, manifest.name, result_id),
+                  sealed=sealed,
+                  events=events,
+                  entries=_entries(root, directory, result_id),
+                  summary=(summary.read_text(
+                      encoding='utf-8') if summary.is_file() else ''),
+                  statement=_statement(manifest, record, at.content(own[2])),
+                  files=tuple(file for file in files if file is not None),
+                  review=at.file(wording.FULL_REVIEW,
+                                 f'{directory}/{seal.CLAIM_REVIEW_FILE}'),
+                  literature=at.file(wording.LITERATURE_SEARCH,
+                                     f'{directory}/{_LITERATURE}'),
+                  files_commit=commit,
+                  runs=unit_runs.readable(unit_runs.path(root, directory)),
+                  published=published_files(root, directory),
+                  stale=tuple(
+                      ledger.result_stale(root, manifest.name, result_id)),
+                  solution=isinstance(_raw(root, record).get('solves'), dict),
+                  checks=_checks(now, directory))

@@ -2,6 +2,7 @@
 
 from loopgt.core import paths
 from loopgt.records import ledger
+from loopgt.records import sources
 from loopgt.website import history
 from loopgt.website import layout
 from loopgt.website import markup
@@ -74,7 +75,7 @@ def _literature(page: layout.Page, result: results.Result) -> markup.Html:
         record = entry.record
         place = join(
             page.link(paper.label, layout.paper_path(paper), title=paper.title),
-            page.unread(record.get('read'), ' '))
+            page.unread(record.get('read'), ' '), _rechecked(result, record))
         uses = record.get('uses') or ()
         for use in uses:
             label = relations.label(use)
@@ -99,6 +100,15 @@ def _literature(page: layout.Page, result: results.Result) -> markup.Html:
     return layout.section(
         wording.LITERATURE, el('p', wording.LITERATURE_NOTE, class_='note'),
         layout.table((wording.ROLE, wording.SOURCE, wording.GIVES), rows))
+
+
+def _rechecked(result: results.Result, record: dict) -> markup.Html | None:
+    """Returns the badge of a source that a recheck read in full, though its
+    record says that whoever wrote it did not."""
+    if record.get('read') == sources.FULL or not any(
+            sources.matches(citation, record) for citation in result.rechecked):
+        return None
+    return join(' ', layout.badge(wording.READ_IN_RECHECK, 'green'))
 
 
 def _review(result: results.Result) -> markup.Html | None:
@@ -137,6 +147,17 @@ def event_text(event: history.Event) -> markup.Html:
     if event.kind == history.CHANGED:
         files = text.listing(event.details)
         return markup.escape(wording.EVENT_AFTER.format(files=files))
+    if event.kind == history.RECHECKED:
+        said = wording.EVENT_RECHECKED.format(
+            outcome=wording.rechecked(event.verdict, event.grade))
+        if event.details:
+            said += wording.EVENT_READ.format(
+                read=text.count(len(event.details), 'text'))
+        return markup.escape(said)
+    if event.kind == history.CORRECTED:
+        return markup.escape(
+            wording.EVENT_CORRECTED.format(
+                outcome=wording.reviewed(event.verdict, None)))
     role = wording.ROLE_RESEARCHER
     if event.kind == history.REVIEWED:
         role = wording.ROLE_REVIEWER
@@ -199,10 +220,29 @@ def _verification(page: layout.Page, result: results.Result) -> markup.Html:
          join(wording.LEVELS[model.level], ', ', page.model(model.name))
          if model else None),
         (wording.SEALED_AT, sealed),
+        (wording.RECHECK, _check(result, history.RECHECKED)),
+        (wording.CORRECTION, _check(result, history.CORRECTED)),
     ]
     return layout.section(wording.VERIFICATION,
                           layout.definitions(rows),
                           class_='side boxed')
+
+
+def _check(result: results.Result, kind: str) -> markup.Html | None:
+    """Returns the outcome of a result's last recheck or correction, with
+    its date and a link to its file."""
+    event = result.last(kind)
+    if event is None:
+        return None
+    if kind == history.RECHECKED:
+        said = wording.rechecked(event.verdict, event.grade)
+        label = wording.FILE_RECHECK
+    else:
+        said = wording.reviewed(event.verdict, None)
+        label = wording.FILE_CORRECTION
+    found = [file for file in result.checks if file.label == label]
+    return join(said, ', ', event.at[:10],
+                *((' · ', _file_link(found[0])) if found else ()))
 
 
 def _who(result: results.Result) -> markup.Html:
@@ -230,6 +270,9 @@ def _who(result: results.Result) -> markup.Html:
 
 def _files(result: results.Result) -> markup.Html:
     note = wording.FILES_SEALED if result.sealed else wording.FILES_BUILT
+    if result.sealed and any(
+            file.commit != result.files_commit for file in result.files):
+        note = wording.FILES_CORRECTED
     return layout.section(
         wording.FILES,
         el('ul',
