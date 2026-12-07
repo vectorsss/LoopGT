@@ -234,7 +234,10 @@ python -m loopgt recheck <d> --deliver pr            # recheck, in a pull reques
 
 The report of a paper (`auto-paper`) lists, under "Needs a person", the
 texts that no agent could read in full, each with its file, and the
-`recheck` command that has them read.
+`recheck` command that has them read. A result's page on the site shows its
+last recheck, with its verdict and finding, in its history and beside its
+seal, and marks each source that a recheck read in full, whatever its
+record's `read` says of whoever wrote it.
 
 The sources of surveys have no records, so they are not rechecked: a survey
 only lists the open questions, and each challenge takes its baselines from

@@ -186,6 +186,7 @@ READ = {
     sources.NONE: 'Not read',
 }
 NOT_READ_IN_FULL = 'Not read in full'
+READ_IN_RECHECK = 'Read in full in a recheck'
 
 
 def read(value: str | None) -> str:
@@ -580,12 +581,46 @@ UNREAD_SOURCES = 'Sources the reviewer could not read in full'
 NOT_RECORDED = 'Not recorded'
 FILES = 'Files'
 FILES_SEALED = 'Every link points at the sealed commit.'
+FILES_CORRECTED = (
+    'Every link points at the sealed commit, but those of the corrected '
+    'files, which point at the commit that this site was built from.')
 FILES_BUILT = 'Every link points at the commit that this site was built from.'
 FILE_STATEMENT = 'Statement'
 FILE_PROOF = 'Proof'
 FILE_CLAIM = 'Claim'
 FILE_EVIDENCE = 'Evidence'
 FILE_RESPONSE = 'Response to the reviews'
+FILE_RECHECK = 'The last recheck'
+FILE_CORRECTION = 'The review of the last correction'
+RECHECK = 'Recheck'
+CORRECTION = 'Correction'
+
+
+def corrected(label: str) -> str:
+    """Returns the name of a file that a correction changed, as it is now."""
+    return f'{label}, corrected after the seal'
+
+
+def as_sealed(label: str) -> str:
+    """Returns the name of a file as it was sealed."""
+    return f'{label}, as sealed'
+
+
+_FINDINGS = {
+    'NONE': 'nothing contradicted',
+    'WORDING': 'prose contradicted',
+    'CONTENT': 'content contradicted',
+}
+
+
+def rechecked(verdict: str | None, finding: str | None) -> str:
+    """Returns the outcome of a recheck against texts that its review could
+    not read in full."""
+    said = (verdict or 'no verdict').lower()
+    found = _FINDINGS.get(finding or '')
+    return f'{said}, {found}' if found else said
+
+
 ALSO_ON_MODEL = 'Also on this model'
 
 # The runs that made a result or a model (website/runs.py).
@@ -700,6 +735,10 @@ EVENT_PROPOSED = 'Claim proposed.'
 EVENT_REVISED = 'Claim revised.'
 EVENT_SEALED = 'Sealed. The statement cannot change any more.'
 EVENT_AFTER = 'After the seal, changed: {files}.'
+EVENT_RECHECKED = ('Rechecked against texts that its review could not read in '
+                   'full: {outcome}.')
+EVENT_READ = ' Read in full: {read}.'
+EVENT_CORRECTED = 'Correction of its prose reviewed: {outcome}.'
 ROLE_RESEARCHER = 'Researcher'
 ROLE_REVIEWER = 'Reviewer'
 _VERDICTS = {
