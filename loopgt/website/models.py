@@ -29,6 +29,11 @@ A challenge's calibration is what its effective record of evidence says
 day it was recorded, at its seal or after it. A unit whose seal rests on
 files that changed is stale (``seal.stale``): it keeps its level, and the
 site says why it is stale beside it.
+
+A model and a challenge show their last recheck against the full texts of
+their sources (``loopgt.pipelines.recheck``), if they have one: its verdict,
+its finding and how many texts it read in full, from the end of its file,
+and the day of the commit that last changed the file.
 """
 
 from collections.abc import Callable
@@ -43,6 +48,7 @@ from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import paths
 from loopgt.core import seal
+from loopgt.pipelines import recheck as recheck_lib
 from loopgt.records import frontier
 from loopgt.records import ledger
 from loopgt.records import paper_runs
@@ -145,6 +151,25 @@ class Bound:
 
 
 @dataclasses.dataclass(frozen=True)
+class Recheck:
+    """The last recheck of a model or a challenge (module docstring).
+
+    Attributes:
+        file: Its file, from the root.
+        verdict: ``CONSISTENT`` or ``INCONSISTENT``; None if it has none.
+        finding: What a text contradicts; None if it does not say.
+        read: How many sources it read in full.
+        on: The day of the last commit that changed it, ``YYYY-MM-DD``; ''
+            if the history does not change it.
+    """
+    file: str
+    verdict: str | None
+    finding: str | None
+    read: int = 0
+    on: str = ''
+
+
+@dataclasses.dataclass(frozen=True)
 class Challenge:
     """The challenge of a question: the question stated in Lean.
 
@@ -172,6 +197,7 @@ class Challenge:
             entry of ``loopgt.records.searched`` with where it is kept:
             ``result``, the solution that brought it, or ``paper``, the
             branch of the paper whose record keeps it.
+        recheck: Its last recheck, or None if it has none.
     """
     unit: str
     level: str
@@ -186,6 +212,7 @@ class Challenge:
     calibrated_on: str = ''
     stale: tuple[str, ...] = ()
     searched: tuple[dict, ...] = ()
+    recheck: Recheck | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -247,6 +274,7 @@ class Model:
             (``paper_runs``) that have their form, the newest first.
         stale: Why the seal of its Setup is stale, each reason once
             (``ledger.stale``); empty if it is not.
+        recheck: Its last recheck, or None if it has none.
     """
     name: str
     title: str
@@ -262,6 +290,7 @@ class Model:
     published: tuple[tuple[str, tuple[str, ...]], ...] = ()
     papers: tuple[dict, ...] = ()
     stale: tuple[str, ...] = ()
+    recheck: Recheck | None = None
 
     @property
     def calibration(self) -> tuple[Target, ...]:
@@ -473,6 +502,47 @@ def _no_author(file: str) -> str:
     return ''
 
 
+def _no_history(file: str) -> str:
+    """Knows no commit: when a file last changed, with no history at hand."""
+    del file  # Unused.
+    return ''
+
+
+def recheck_outcome(
+        content: str) -> tuple[str | None, str | None, tuple[int, ...]]:
+    """Returns the verdict, the finding and the numbers of the sources read in
+    full at the end of a recheck (``recheck_lib.ending``). A recheck made
+    before rechecks had all three lines ends with its verdict alone."""
+    verdict = finding = None
+    read: tuple[int, ...] = ()
+    lines = [line.strip() for line in content.splitlines() if line.strip()]
+    for line in lines[-3:]:
+        if line.startswith(recheck_lib.PREFIX):
+            verdict = line[len(recheck_lib.PREFIX):].strip() or None
+        elif line.startswith(recheck_lib.FINDING):
+            finding = line[len(recheck_lib.FINDING):].strip() or None
+        elif line.startswith(recheck_lib.READ):
+            read = tuple(
+                int(number)
+                for number in re.findall(r'\d+', line[len(recheck_lib.READ):]))
+    return verdict, finding, read
+
+
+def _recheck(root: pathlib.Path, kind: str, unit: str,
+             changed: Callable[[str], str]) -> Recheck | None:
+    """Reads the last recheck of a model or a challenge, if it has one."""
+    file = recheck_lib.out_file(kind, unit)
+    found = root / file
+    if not found.is_file():
+        return None
+    verdict, finding, read = recheck_outcome(found.read_text(encoding='utf-8'))
+    return Recheck(file=file,
+                   verdict=verdict,
+                   finding=finding,
+                   read=len(read),
+                   on=changed(file)[:10])
+
+
 def _calibration(root: pathlib.Path,
                  parsed: challenges.Challenge) -> tuple[tuple[str, ...], str]:
     """Returns what a calibrated challenge's calibration says (module
@@ -496,7 +566,8 @@ def _calibration(root: pathlib.Path,
 def _challenge(root: pathlib.Path,
                domain: domains.Domain,
                question: str,
-               author: Callable[[str], str] = _no_author) -> Challenge:
+               author: Callable[[str], str] = _no_author,
+               changed: Callable[[str], str] = _no_history) -> Challenge:
     """Reads the challenge of a question, which has its JSON file."""
     unit = f'{domain.name}@{question}'
     reason = seal.uncalibrated(root, unit)
@@ -506,7 +577,9 @@ def _challenge(root: pathlib.Path,
                       namespace=challenges.namespace(domain.name, question),
                       uncalibrated=reason or '',
                       stale=tuple(ledger.stale(root, unit)),
-                      searched=_searched(root, domain.name, unit))
+                      searched=_searched(root, domain.name, unit),
+                      recheck=_recheck(root, recheck_lib.CHALLENGE, unit,
+                                       changed))
     try:
         parsed = challenges.load(root, domain.name, question)
     except challenges.ChallengeError:
@@ -533,7 +606,8 @@ def with_challenges(
         root: pathlib.Path,
         domain: domains.Domain,
         found: tuple[Question, ...],
-        author: Callable[[str], str] = _no_author) -> tuple[Question, ...]:
+        author: Callable[[str], str] = _no_author,
+        changed: Callable[[str], str] = _no_history) -> tuple[Question, ...]:
     """Gives each question with a challenge its challenge.
 
     Args:
@@ -541,6 +615,8 @@ def with_challenges(
         domain: The questions' domain.
         found: The questions.
         author: Returns who added a file of the repository, or ''.
+        changed: Returns when the last commit that changed a file of the
+            repository was written, ``YYYY-MM-DDTHH:MM:SSZ``, or ''.
 
     Returns:
         The questions, each with the challenge of its id if the domain has
@@ -550,7 +626,7 @@ def with_challenges(
     return tuple(
         dataclasses.replace(question,
                             challenge=_challenge(root, domain, question.
-                                                 question_id, author)
+                                                 question_id, author, changed)
                            ) if question.question_id in ids else question
         for question in found)
 
@@ -580,7 +656,8 @@ def paper_records(root: pathlib.Path, name: str) -> tuple[dict, ...]:
 
 def load(root: pathlib.Path,
          name: str,
-         author: Callable[[str], str] = _no_author) -> Model:
+         author: Callable[[str], str] = _no_author,
+         changed: Callable[[str], str] = _no_history) -> Model:
     """Reads a model.
 
     Args:
@@ -588,6 +665,9 @@ def load(root: pathlib.Path,
         name: The domain's name.
         author: Returns who added a file of the repository, or ''; the
             history of a challenge's bounds names who added each solution.
+        changed: Returns when the last commit that changed a file of the
+            repository was written, ``YYYY-MM-DDTHH:MM:SSZ``, or ''; a
+            recheck is dated by it.
 
     Returns:
         The model. Its entries have no age yet.
@@ -626,15 +706,17 @@ def load(root: pathlib.Path,
                  lean_dir=domain.lean_dir,
                  targets=tuple(targets),
                  kinds=parse_findings(_read(root, name, ledger.FINDINGS_NAME)),
-                 questions=with_challenges(root, domain, questions, author),
+                 questions=with_challenges(root, domain, questions, author,
+                                           changed),
                  about=about,
                  entries=tuple(entries),
                  runs=unit_runs.readable(
                      unit_runs.path(root, f'{paths.DOMAINS_DIR}/{name}')),
                  retired=with_challenges(root, domain, retired(register),
-                                         author),
+                                         author, changed),
                  published=tuple(
                      (run_id, tuple(names))
                      for run_id, names in run_files.published(
                          root, f'{paths.DOMAINS_DIR}/{name}').items()),
-                 papers=paper_records(root, name))
+                 papers=paper_records(root, name),
+                 recheck=_recheck(root, recheck_lib.MODEL, name, changed))

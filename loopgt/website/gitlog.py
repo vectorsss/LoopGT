@@ -141,6 +141,13 @@ class Repository:
                           '--', path).splitlines()
         return names[0].strip() if names else ''
 
+    def last_change(self, path: str) -> str:
+        """Returns when the last commit that changed a file was written, in
+        the form of ``stamp``, or '' if the history does not change it."""
+        found = self._run('log', '-1', '--no-merges', '--format=%at', '--',
+                          path).strip()
+        return stamp(int(found)) if found else ''
+
     def show(self, revision: str, path: str) -> str | None:
         """Returns a file's text at a revision, or None if it is absent."""
         if self._blobs is None:

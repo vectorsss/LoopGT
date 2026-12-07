@@ -132,26 +132,6 @@ def outcome(review: str) -> tuple[str | None, str | None]:
     return lines[-1][len(_VERDICT):].strip(), grade
 
 
-def recheck_outcome(
-        text: str) -> tuple[str | None, str | None, tuple[int, ...]]:
-    """Returns the verdict, the finding and the numbers of the sources read in
-    full at the end of a recheck (``recheck.ending``). A recheck made before
-    rechecks had all three lines ends with its verdict alone."""
-    verdict = finding = None
-    read: tuple[int, ...] = ()
-    lines = [line.strip() for line in text.splitlines() if line.strip()]
-    for line in lines[-3:]:
-        if line.startswith(recheck.PREFIX):
-            verdict = line[len(recheck.PREFIX):].strip() or None
-        elif line.startswith(recheck.FINDING):
-            finding = line[len(recheck.FINDING):].strip() or None
-        elif line.startswith(recheck.READ):
-            read = tuple(
-                int(number)
-                for number in re.findall(r'\d+', line[len(recheck.READ):]))
-    return verdict, finding, read
-
-
 def utc(time: str) -> str:
     """Returns the time in a seal in the form of this module."""
     return re.sub(r'(\.\d+)?\+00:00$', 'Z', time)
@@ -296,7 +276,7 @@ class _ResultHistory:
     def _add_change(self, commit: gitlog.Commit, own: Iterable[str]) -> None:
         files = tuple(sorted(own))
         if recheck.RESULT_FILE in files:
-            verdict, finding, read = recheck_outcome(
+            verdict, finding, read = models.recheck_outcome(
                 self._show(commit, recheck.RESULT_FILE))
             self.events.append(
                 Event(RECHECKED,

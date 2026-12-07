@@ -17,6 +17,7 @@ from loopgt.website.markup import join
 from loopgt.website import models
 from loopgt.website import papers
 from loopgt.website import results
+from loopgt.website import text
 from loopgt.website import wording
 from loopgt.website import wordmark
 
@@ -177,6 +178,22 @@ def table(head: Sequence[object], rows: Iterable[markup.Html]) -> markup.Html:
                  el('thead', el('tr', *(el('th', cell) for cell in head))),
                  el('tbody', *rows)),
               class_='scroll stack' if stacked else 'scroll')
+
+
+def recheck(page: 'Page', found: models.Recheck | None) -> markup.Html | None:
+    """Returns the outcome of the last recheck of a model or a challenge, how
+    many texts it read in full, its day and a link to its file; None if it
+    has none."""
+    if found is None:
+        return None
+    said = wording.rechecked(found.verdict, found.finding)
+    if found.read:
+        said += wording.RECHECK_READ.format(read=text.count(found.read, 'text'))
+    return join(
+        said, f', {found.on}' if found.on else None, ' · ',
+        el('a',
+           wording.FILE_RECHECK,
+           href=wording.file_url(page.corpus.head.hash, found.file)))
 
 
 def definitions(rows: Iterable[tuple[object, object]],

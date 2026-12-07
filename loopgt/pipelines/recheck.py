@@ -517,7 +517,7 @@ def citation(item: Wanted) -> str:
     return ', '.join(part for part in parts if part)
 
 
-def _out(kind: str, unit: str) -> str:
+def out_file(kind: str, unit: str) -> str:
     """Where the recheck of a unit goes, from the repository root."""
     if kind == MODEL:
         return f'{paths.DOMAINS_DIR}/{unit}/{MODEL_FILE}'
@@ -548,7 +548,7 @@ def task(unit: str, kind: str, items: Sequence[Wanted]) -> str:
                  'its targets take from the literature)')
     else:
         where = f'{paths.RESULTS_DIR}/{unit}'
-    out = _out(kind, unit)
+    out = out_file(kind, unit)
     listed = '\n'.join(f'[{number}] {citation(item)}\n    Its text: {item.file}'
                        for number, item in enumerate(items, 1))
     return '\n\n'.join([
@@ -677,7 +677,7 @@ def _check_unit(context: pipeline.Context, repository: delivery.Repository,
     """Has one unit rechecked, in place, and checks what the runs left
     (module docstring, steps 3 and 5)."""
     root, kind = context.root, items[0].kind
-    out = _out(kind, unit)
+    out = out_file(kind, unit)
     text = task(unit, kind, items)
     key = _key(root, kind, unit, text, items)
     kept = _kept(root, key, out)
