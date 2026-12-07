@@ -1,0 +1,22 @@
+I approved `shapley_side_payments` and graded it SUBSTANTIVE, with no required changes. The review is in `results/shapley_side_payments/review.md` and my literature search, written before I read any of the Researcher's files, is in `review_literature.md`.
+
+**Soundness**
+- **Audit:** `python -m loopgt audit pollution_shapley` exits 0. All 38 targets are `proved`, including `shapleySidePayments`, using only the standard axioms. `freeze check` reports the frozen files unchanged. There are no certificates for `verify` to check.
+- **Statement:** the review sets out what the Lean statement says, and the claim's text says no more than that. Every hypothesis can be met by a named game, so nothing holds vacuously.
+- **Earlier required changes:** the two wording changes that the last review asked for are made correctly.
+  - The text no longer calls the stock-dependent-equilibrium challenge open. It now names the sealed solution and says what that solution leaves unsettled.
+  - The summary gives the Setup's level as `human`.
+- **Refutation report:** it found no counterexample. I recomputed each of its instances exactly, by brute force over all coalitions, and all match.
+- **Cases it did not cover:** I also ran 260 random games up to 11 players and the edge cases of the strict ordering clause. I scanned the four-player case near the point where the claim's lower bound vanishes; the IDP's minimum there is exactly 0. I also checked a positive initial stock in the five-player example. No failures. The script and its output are in my run directory under `scratch/`.
+
+**Significance**
+The strongest baseline is the 2003 Petrosjan–Zaccour paper, whose formulas cover only the case where no emission bound binds, as do the follow-ups I found. The claim goes beyond them in three ways:
+- a closed form of the Shapley value in every valid game, as each player's own cooperative cost plus a constant transfer;
+- an exact condition for when no transfer is needed;
+- an exact threshold: the IDP is never negative with up to four players, and can be negative for every five or more.
+
+The strongest case for a lower grade is that the computation is mechanical. A 2007 tutorial by Zaccour already notes that IDPs can be negative in general, and the five-player example needs an almost-zero initial stock. It does not settle the grade, because no source gives these results for this model, and from six players up the negative IDP holds by a wide margin. My confidence is medium because of four sources I could not read in full: the 2003 paper, the journal version of Benchekroun–Taherkhani, the 2018 Handbook chapter, and the 2026 Xu–Tur paper. I listed all four under Unverified sources and added a source record for Xu–Tur.
+
+**Suggestions, none required:** cite Zaccour's 2007 tutorial for the general point about negative IDPs. In the summary, state that the −215/432 example is at zero initial stock, and call `convex_game_binding_emissions` a draft challenge, not an open one.
+
+**Path mistake, now fixed:** my first write of `review_literature.md` went to a wrong path outside the work tree. I moved the file into `results/shapley_side_payments/` and deleted only the empty folders that write had created. The work tree now differs only in the review files (`review.md`, `review_literature.md`) and the Explorer's `review_refutation.md`, which was already modified before I started. I committed nothing.

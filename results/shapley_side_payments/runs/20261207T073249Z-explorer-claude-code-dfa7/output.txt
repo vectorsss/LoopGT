@@ -1,0 +1,15 @@
+I found no counterexample to `shapley_side_payments`. Every check ran in exact rational arithmetic and none failed. The report ends with `HYPOTHESES: satisfied` and `REFUTATION: none`, which means I found nothing, not that the claim is proved.
+
+1. **Parts 1 to 4 held in every game I tested.** I computed each Shapley value by brute force over every coalition, starting from the model's raw parameters rather than the claim's formula. That covered:
+   - every grid profile with up to 3 players, 12,719 in all, including one player, all-zero capacities, ties and the kink points;
+   - 1,001 sorted profiles with 4 players;
+   - 800 random games with 1 to 7 players, random rational parameters and some negative stocks.
+
+   The side payment formula, the IDP formula, the payment direction (weak and strict) and the "when no payment is needed" condition matched every time. So did the stated shape of `D_n`, on a separate grid for 2 to 12 players.
+2. **The sign of the IDP behaves as part 5 says.** I minimised the lowest possible IDP exactly with sympy. For 2, 3 and 4 players the minimum is exactly 0, at `x = 0`, so `β ≥ 0` holds there. For 5 players it is −2/15 at `x = 7/3`, which is the claim's own witness. For the 6-player example in the claim, brute force gives −215/432, as stated. For 6 to 40 players, the claimed witness `x = (n−1)/2` gives a negative IDP, under the claim's bound `(n−1)(5−n)/8` every time.
+3. **Some things were not tested.** The step that reduces emission paths to constant emissions is my own argument, not a test. Arbitrary games with 8 or more players were too costly to brute-force, and the part 5 witness was checked only up to 40 players. The domain has no certificate checker, so there is no certificate.
+
+The only file changed in the work tree is the report; the scripts (`refute.py`, `part5.py`, `dshape.py`) are in the run directory with the commands to rerun them, and nothing is committed.
+
+Files are in `runs/20261207T073249Z-explorer-claude-code-dfa7/scripts/`:
+- `results/shapley_side_payments/review_refutation.md`
