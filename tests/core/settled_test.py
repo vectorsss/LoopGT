@@ -1,11 +1,11 @@
-"""Tests for loopgt.pipelines.settled."""
+"""Tests for loopgt.core.settled."""
 
 import fractions
 import unittest
 from unittest import mock
 
 from loopgt.core import seal
-from loopgt.pipelines import settled
+from loopgt.core import settled
 from loopgt.records import scaffold
 from tests import fake_repo
 
@@ -75,8 +75,9 @@ class SettledTest(fake_repo.TestCase):
         self._solve('RaisesLowerBoundInLimit', ('lower', '17/12', _LOWER),
                     ('upper', '17/12', _UPPER))
         # Of the solutions that close the gap, the one sealed last.
-        self.assertEqual(settled.settled(self.root, 'toy'),
-                         [settled.Settled('toy', 'worst_ratio', _UPPER)])
+        self.assertEqual(
+            settled.settled(self.root, 'toy'),
+            [settled.Settled('toy', 'worst_ratio', _UPPER, (_LOWER, _UPPER))])
         self.assertEqual(settled.settled(self.root, 'toy', ['other']), [])
 
     def test_bounds_that_do_not_meet_settle_nothing(self):
@@ -98,8 +99,9 @@ class SettledTest(fake_repo.TestCase):
     def test_a_rational_baseline_meets_a_solution(self):
         self._solve('RaisesLowerBoundInLimit', ('upper', '17/12', _UPPER),
                     baseline='def lowerBaseline : ℝ := 17 / 12\n')
-        self.assertEqual(settled.settled(self.root, 'toy'),
-                         [settled.Settled('toy', 'worst_ratio', _UPPER)])
+        self.assertEqual(
+            settled.settled(self.root, 'toy'),
+            [settled.Settled('toy', 'worst_ratio', _UPPER, (_UPPER,))])
 
     def test_a_proved_conjecture_is_settled(self):
         fake_repo.write_solvable(self.root, kind='conjecture')
@@ -110,9 +112,10 @@ class SettledTest(fake_repo.TestCase):
         seal.seal_derived(self.root,
                           'toy:worst_ratio_proof',
                           runner=fake_repo.lean_from_proved_file)
-        self.assertEqual(
-            settled.settled(self.root, 'toy'),
-            [settled.Settled('toy', 'worst_ratio', 'worst_ratio_proof')])
+        self.assertEqual(settled.settled(self.root, 'toy'), [
+            settled.Settled('toy', 'worst_ratio', 'worst_ratio_proof',
+                            ('worst_ratio_proof',))
+        ])
 
     def test_a_challenge_that_is_a_draft_is_not_settled(self):
         self._solve('RaisesLowerBoundInLimit', ('upper', '17/12', _UPPER),

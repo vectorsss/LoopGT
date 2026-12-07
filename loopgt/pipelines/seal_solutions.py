@@ -51,10 +51,10 @@ from loopgt.core import freeze
 from loopgt.core import lean_audit
 from loopgt.core import paths
 from loopgt.core import seal
+from loopgt.core import settled
 from loopgt.core import solutions
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
-from loopgt.pipelines import settled
 from loopgt.records import frontier
 from loopgt.records import ledger
 from loopgt.records import questions

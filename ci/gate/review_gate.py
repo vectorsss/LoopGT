@@ -104,7 +104,9 @@ seals settle, and changes nothing else of them
 
 Any pull request that changes a register keeps every id and number it held:
 it may add questions, change titles and retire questions, and the ids and
-numbers stay unique across all domains (``questions``). Every question of a
+numbers stay unique across all domains (``questions``). A question that it
+answers by a solution is one that solution settles
+(``retirements.answer_problems``). Every question of a
 ``frontier.md`` it changes must be open in the register, and every open one
 listed. Under the strict rules, such a pull request changes nothing but one
 domain's ``frontier.md``, its register, its record of runs and the agent's
@@ -746,6 +748,8 @@ def _check_questions(root: pathlib.Path, base: str, changed: Sequence[str],
         found = (questions.changes(before, after) + questions.problems(after) +
                  questions.mismatches(text, after, complete=True))
         report.problems.extend(f'{name}: {problem}' for problem in found)
+        report.problems.extend(
+            retirements.answer_problems(root, domain, before, after))
     report.problems.extend(questions.collisions(registers))
 
 

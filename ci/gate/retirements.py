@@ -1,7 +1,7 @@
 """Open questions that the seals of solutions retire (``seal_solutions``).
 
 ``seal-solutions`` retires each open question that the solutions it seals
-settle (``loopgt.pipelines.settled``): the register,
+settle (``loopgt.core.settled``): the register,
 ``domains/<d>/questions.json``, marks it ``answered`` by one of them, and its
 section leaves ``domains/<d>/frontier.md``
 (``loopgt.records.questions.retire``). A pull
@@ -11,16 +11,20 @@ that changes only solutions that its base has, which is what
 ``seal-solutions`` delivers, alone or as a paper's stage of seals, may
 change them so, and in no other way.
 
-Whether a solution settles its challenge is the pipeline's to say. The gate
-checks that each change is a retirement: a question that was open is now
-answered by a solution of its challenge that the pull request seals, and
-nothing else of its record changed; the sections of those questions leave
-the list, and nothing else of it changes.
+Such a pull request changes the open questions only by retirements: a
+question that was open is now answered by a solution of its challenge that
+the pull request seals, and nothing else of its record changed; the sections
+of those questions leave the list, and nothing else of it changes
+(``problems``). And in any pull request, a question that it answers by a
+solution is one that the sealed solutions of its challenge settle, and the
+solution closes its gap (``answer_problems``, ``loopgt.core.settled``).
 """
 
 from collections.abc import Sequence
 import pathlib
 
+from loopgt.core import settled
+from loopgt.core import solutions as solutions_lib
 from loopgt.records import frontier
 from loopgt.records import questions
 from ci.gate import solution_rules
@@ -121,6 +125,51 @@ def _retired(before: dict[str, dict] | None, after: dict[str, dict] | None,
             return None
         retired.append(question)
     return retired
+
+
+def answer_problems(root: pathlib.Path, domain: str, before: dict[str, dict],
+                    after: dict[str, dict]) -> list[str]:
+    """Checks the questions that a change of a register answers by a
+    solution: the solution closes its question's gap (module docstring).
+
+    A question answered by another result, a claim that a review approved,
+    is the review's to judge.
+
+    Args:
+        root: A work tree of the change's head.
+        domain: The register's domain.
+        before: The register before the change.
+        after: The register after it.
+
+    Returns:
+        One message per such question whose solution does not close its gap.
+    """
+    found = []
+    for question, record in after.items():
+        claim = record.get('answered_by')
+        if (record.get('status') != questions.ANSWERED or
+            (before.get(question) or {}).get('status') == questions.ANSWERED or
+                not isinstance(claim, str) or
+                not _is_solution(root, domain, claim)):
+            continue
+        closing = [
+            item.closing for item in settled.settled(root, domain, [question])
+        ]
+        if not closing or claim not in closing[0]:
+            found.append(
+                f'{questions.path(domain)}: {question} is answered by the '
+                f'solution {claim}, which does not close the gap of its '
+                'challenge: the sealed solutions do not settle it '
+                '(loopgt/core/settled.py)')
+    return found
+
+
+def _is_solution(root: pathlib.Path, domain: str, claim: str) -> bool:
+    """Whether a claim of a domain is a solution of a challenge."""
+    try:
+        return solutions_lib.load(root, domain, claim) is not None
+    except (OSError, ValueError):
+        return False
 
 
 def _register(root: pathlib.Path, revision: str,

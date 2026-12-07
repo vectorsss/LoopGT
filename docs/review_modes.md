@@ -487,7 +487,7 @@ which, for every solution that is still a draft and `candidate`:
     calibration records it relied on;
 3.  sets it `verified` and regenerates `results/README.md`;
 4.  retires each open question that the sealed solutions settle
-    (`loopgt/pipelines/settled.py`): a conjecture that one proves or refutes, or
+    (`loopgt/core/settled.py`): a conjecture that one proves or refutes, or
     a bound whose best lower and upper bounds meet, each the best of the
     side's baseline, when its challenge's Lean file defines it as a
     rational number, and of the sealed solutions of that side. A lower side

@@ -18,13 +18,16 @@ the quotient of two: ``1``, ``27 / 19``. Any other value, such as
 ``Real.sqrt (5 / 2)``, is not read, and that side meets the other only
 through a solution.
 
-The solution that settles it is the one that closed the gap: for a bound,
-of the solutions whose value is the best of its side, the one sealed last;
-for a conjecture, the proof or the refutation sealed first. A reduction
-counts on neither side: it holds only under its hypothesis.
+The solutions that close the gap are, for a bound, those whose value is
+the best of its side, and for a conjecture, its proofs or its refutations.
+The one that settles the question is, of those, for a bound the one sealed
+last, and for a conjecture the one sealed first. A reduction counts on
+neither side: it holds only under its hypothesis.
 
 ``seal_solutions`` retires each settled question that is still open in its
-register (``questions.retire``).
+register (``loopgt.records.questions.retire``), as answered by the solution
+that settles it, and the result review accepts a question answered by a
+solution only if that solution closes its gap (``ci/gate/retirements.py``).
 """
 
 from collections.abc import Collection
@@ -55,10 +58,13 @@ class Settled:
         domain: The domain.
         question: The question's id.
         claim: The solution that settles it, its claim's name.
+        closing: The solutions that close its gap, ``claim`` among them, in
+            the order of their seals.
     """
     domain: str
     question: str
     claim: str
+    closing: tuple[str, ...] = ()
 
 
 def baselines(text: str) -> dict[str, fractions.Fraction]:
@@ -94,24 +100,23 @@ def _sealed_solutions(
     return found
 
 
-def _settling(challenge: challenges.Challenge, lean_text: str,
-              found: list[solutions.Solution],
-              sealed_at: dict[str, str]) -> str | None:
-    """Returns the claim that settles a challenge (module docstring), or
-    None if it is not settled."""
+def _closing(challenge: challenges.Challenge, lean_text: str,
+             found: list[solutions.Solution],
+             sealed_at: dict[str, str]) -> list[str]:
+    """Returns the solutions that close a challenge's gap (module docstring),
+    in the order of their seals; none if it is not settled."""
 
     def when(solution: solutions.Solution) -> tuple[str, str]:
         return (sealed_at.get(solution.unit, ''), solution.claim)
 
     if challenge.kind == challenges.CONJECTURE:
-        sides = {solution.side for solution in found}
-        if len(sides) != 1:
-            return None
-        return min(found, key=when).claim
+        if len({solution.side for solution in found}) != 1:
+            return []
+        return [solution.claim for solution in sorted(found, key=when)]
     lower = challenge.sides.get(challenges.LOWER)
     if lower is None or challenges.UPPER not in challenge.sides or (
             lower.predicate == _STRICT_LOWER):
-        return None
+        return []
     known = baselines(lean_text)
     best = {}
     for side, pick in ((challenges.LOWER, max), (challenges.UPPER, min)):
@@ -120,12 +125,13 @@ def _settling(challenge: challenges.Challenge, lean_text: str,
         ]
         values += [known[side]] if side in known else []
         if not values:
-            return None
+            return []
         best[side] = pick(values)
     if best[challenges.LOWER] != best[challenges.UPPER]:
-        return None
-    closing = [s for s in found if s.value == best.get(s.side)]
-    return max(closing, key=when).claim if closing else None
+        return []
+    return [
+        s.claim for s in sorted(found, key=when) if s.value == best.get(s.side)
+    ]
 
 
 def settled(root: pathlib.Path,
@@ -163,8 +169,10 @@ def settled(root: pathlib.Path,
                 encoding='utf-8')
         except (challenges.ChallengeError, OSError):
             continue
-        claim = _settling(challenge, lean_text,
-                          _sealed_solutions(root, challenge), sealed_at)
-        if claim is not None:
-            found.append(Settled(domain, question, claim))
+        closing = _closing(challenge, lean_text,
+                           _sealed_solutions(root, challenge), sealed_at)
+        if closing:
+            first = challenge.kind == challenges.CONJECTURE
+            claim = closing[0] if first else closing[-1]
+            found.append(Settled(domain, question, claim, tuple(closing)))
     return found

@@ -716,7 +716,11 @@ questions; it never removes a question, changes its id, number or day, or
 opens it again. Ids and numbers stay unique across all domains, every
 question of a `frontier.md` is open in its register, and every open one is
 listed (`loopgt/records/questions.py`). A question retired as `known` names
-its source with a link: a DOI, an arXiv id or a web address.
+its source with a link: a DOI, an arXiv id or a web address. A question
+that it answers by a solution is one that the sealed solutions of its
+challenge settle, and that solution closes its gap
+(`loopgt/core/settled.py`, `ci/gate/retirements.py`); a question answered
+by another result is its review's to judge.
 
 Under the strict rules, a pull request that changes open questions changes
 those of one domain and nothing but its `frontier.md`, its `questions.json`,

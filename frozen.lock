@@ -24,6 +24,7 @@
   "loopgt/core/paths.py": "74b3076400bffae337629487af887de68ce2c05dee66ab46207338f0e327918f",
   "loopgt/core/review_runs.py": "730c86edfcdb2cdfdc2386fe15bffdf03662c32a600d82f4c58cb1a6151b774e",
   "loopgt/core/seal.py": "4094c816f62af571e8490990810533508dd524aa52f05ef264cb5e2cb3dff84b",
+  "loopgt/core/settled.py": "d722b925e99fbc600dc03197cdd4960f144767cb3bb98dd15aa65877356323f0",
   "loopgt/core/solutions.py": "7880c636aee8d9b44a6b94a24eeb1164a7eebfa3e37e629575811b3a4548ece6",
   "loopgt/core/units.py": "fcef9f44c801b897ab8c2242cda619387ae4a975b1622ea4fbbd4b78a6693116",
   "registry/literature_axioms.json": "3e2693cac2add438c33f97d8e6537f43dcc506d0e85883b2f48e6188cf4773af"
