@@ -1,0 +1,7 @@
+{
+  "theorem": "LoopGT.AffineCongestion.KUniformSymmetricUpper250Over179.solution",
+  "statement": "LoopGT.AffineCongestion.KUniformSymmetricUpper250Over179.Stmt_solution",
+  "challenge": "k_uniform_symmetric",
+  "side": "upper",
+  "value": "250/179"
+}
