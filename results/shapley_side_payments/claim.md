@@ -13,8 +13,12 @@ The objects, all from the Setup:
 
 *   `eN`: a constant feedback Nash equilibrium (`Game.IsConstantFNE`), the noncooperative benchmark
     of [PZ03]. In every valid game it exists and is unique among the strategies constant in the
-    stock. Stock-dependent feedback equilibria (the open challenge
-    `stock_dependent_feedback_equilibria`) are not covered.
+    stock. Feedback equilibria that depend on the stock are outside this theorem's scope. They
+    exist: the sealed solution `stock_dependent_feedback_equilibria_proof` of the challenge
+    `stock_dependent_feedback_equilibria` proves that some valid game has a feedback Nash
+    equilibrium in locally Lipschitz stationary strategies that depends on the nonnegative stock.
+    That statement says nothing about the characteristic function, the Shapley value or the IDP
+    built on such an equilibrium, and this claim does not either.
 *   `φ_i(S, t)`: the Shapley value of [PZ03] on the characteristic function built on `eN`
     (`Game.shapley eN`).
 *   `W_i(e; S, t)`: the cost of player `i` alone in `Γ(S, t)` under the profile `e`

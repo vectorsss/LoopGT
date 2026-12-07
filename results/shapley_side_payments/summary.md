@@ -15,8 +15,11 @@ case does not mean that every emission is strictly inside its bounds. A player w
 emits zero in the grand coalition's optimum, where its lower bound is active. For example, with
 `n = 2`, `a = 1` and `ē = (2, 3)`, the cooperative emissions are `(0, 1)`, so player `0`'s lower
 bound is active, and the capacities differ; yet every `ē_i ≥ 2`, and no side payment is needed. With at most four players the IDP is never negative; for every `n ≥ 5` some game
-has a player whose IDP is negative at the start. Stock-dependent feedback equilibria, if any exist
-(the open challenge `stock_dependent_feedback_equilibria`), are not covered.
+has a player whose IDP is negative at the start. Feedback equilibria that depend on the stock are
+outside the theorem's scope. Some valid game has one, in locally Lipschitz stationary strategies,
+by the sealed solution `stock_dependent_feedback_equilibria_proof` of the challenge
+`stock_dependent_feedback_equilibria`; the Shapley value and the IDP built on such an equilibrium
+are not settled by that solution or by this claim.
 
 **Trust level.** L1: `shapleySidePayments` is proved in Lean against the sealed Setup.
 
@@ -25,7 +28,7 @@ has a player whose IDP is negative at the start. Stock-dependent feedback equili
 `Classical.choice`, `Quot.sound`.
 
 **Review level.** `draft`: the claim unit is neither sealed nor frozen. The Setup is at level
-`agent`.
+`human` (`python -m loopgt levels`: `pollution_shapley human`).
 
 **Why it matters.** Petrosjan and Zaccour present the Shapley value, paid out by a time-consistent
 IDP, as the answer to "how to design transfer mechanisms" that make cooperation worth joining. In
