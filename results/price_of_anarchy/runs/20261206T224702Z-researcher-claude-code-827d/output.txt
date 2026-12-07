@@ -1,0 +1,16 @@
+I made the one change the correction review required. The result's review level is unchanged: the claim is sealed and graded `INCREMENTAL` at `verified`, and this round changes only prose. Nothing is committed, the branch is unchanged, and `freeze check` reports the frozen files unchanged.
+
+**The required fix.** In `results/price_of_anarchy/claim.md`, I deleted the end of the [PSZ17] Baseline item: "its own price of anarchy grows without bound only as its demand intercept falls to the bound of its Remark 6, where the Nash profit tends to zero."
+- That clause came from the recheck, but the reviewer showed that the paper's own formula (35) contradicts it. Its price of anarchy also grows without bound in the number of players. And for horizons longer than one period it stays finite at that bound.
+- I deleted the clause rather than replace it with the reviewer's suggested wording. The new wording would rest on the reviewer's own derivation from (35), not on anything the recheck settles.
+- The item now ends: "…whose continuous-time game is not an instance of its theorems. So part 3 is not a special case of it, and parts 1, 2 and 6 are not in it."
+- No sentence in `claim.md`, `evidence.md` or `summary.md` now says what the review's "done when" condition rules out.
+
+**The optional suggestions:**
+- **Long line in `summary.md`:** I rewrapped it. Only the line breaks changed.
+- **"Unverified sources" entry under "Review record":** I left it. `auto-research` writes that section, and it is a true record of round 2.
+- **"Review level: `draft`" in `summary.md`:** I left it too. It is out of date for a sealed result, but it says nothing about a source, so it is outside this correction.
+
+All the corrections so far touch only `claim.md` and `summary.md`. `evidence.md` does not mention [PSZ17], so it needed no change. I wrote a checkpoint to `notes/price_of_anarchy_correction.md` (not committed).
+
+The next step is a fresh review of the correction. As a Researcher I don't start that review or seal anything myself.
