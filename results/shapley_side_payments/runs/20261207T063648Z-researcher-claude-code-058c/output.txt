@@ -1,0 +1,23 @@
+I made the two changes the second review required of `shapley_side_payments` and committed them as `74668e6`. Nothing is left uncommitted, and I started no Reviewer, as an unattended round requires. The Lean statement, the proofs and `evidence.md` are unchanged.
+
+**Change 1: the equality case of `InteriorEmissions`**
+- `claim.md` and `summary.md` no longer say that `ē_i ≥ n a` means "no bound binds". They now say that every coalition's unconstrained optimum is feasible, and that a player with `ē_i = n a` emits zero under cooperation, at an active lower bound. The inequalities stay non-strict.
+- Both files work the example `n = 2`, `a = 1`, `ē = (2, 3)`. The cooperative emissions are `(0, 1)`, so player 0's lower bound is active, and both transfers are zero. I checked this against the formula: `D_2(x) = -3/2` for every `x ≥ 2`.
+- The three-case paragraph in `claim.md` is now a list with accurate descriptions of each case.
+- `summary.md` said "once an emission bound binds unevenly, payments are needed". The example contradicts that, so I replaced it with the exact three-case condition.
+
+**Change 2: separate records for the two Benchekroun–Taherkhani texts**
+- **New 2013 working-paper record:** CIREQ Cahier 03-2013, no DOI, with the working-paper URL. I downloaded and read it myself. Its condition (11) is `π/(γ(ρ+δ)) ≤ ē_i` with `π = Σπ_j`. The inequality is not strict, so with common damages it is exactly `InteriorEmissions`, equality included. I read it from an image of the page, because the text extraction dropped the Greek letters.
+- **2014 journal record:** DOI `10.1007/s13235-013-0085-8`, abstract only. I opened the Springer page, EconPapers and the Crossref metadata.
+- **Baseline in `claim.md`:** it now credits the interior assumption to the working paper. It says I did not read the journal text and that nothing in the claim rests on it.
+
+**Decisions I made without anyone to ask** (also recorded in `notes/checkpoint_shapley_side_payments.md`):
+- I put the journal article back in `unverified_sources`, because I couldn't read it myself. An earlier recheck run (`20261206T195306Z-reviewer-claude-code-1566`) reports reading a copy of it in full. I mention that report in `claim.md` and in the journal record's note as that run's reading, not mine, and nothing in the claim depends on it.
+- I acted on none of the review's suggestions, because this round makes only the quoted changes. As a result, `summary.md` still says the Setup is at review level `agent`, but `python -m loopgt levels` now reports `human`.
+
+**Checks**
+- `python -m loopgt freeze check` passes.
+- `python -m loopgt status` reports one problem: `runs.json` has no entry for this run. That is expected, because the pipeline adds the entry in the review commit and agents may not write `runs.json`.
+- I did not rerun the Lean audit, since no Lean file changed. The second review's audit had all 38 targets proved.
+
+**Review level:** the claim is a `draft`; it is neither sealed nor frozen. When this run ends, `auto-research` starts the Reviewer, records its verdict and commits the review.

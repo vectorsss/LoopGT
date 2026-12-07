@@ -8,12 +8,14 @@
   "status": "candidate",
   "lean_theorem": "LoopGT.PollutionShapley.ShapleySidePayments.shapleySidePayments",
   "certificates": [],
-  "review_verdict": null,
-  "review_significance": null,
+  "review_verdict": "APPROVE",
+  "review_significance": "SUBSTANTIVE",
   "human_signoff": null,
   "research_run": "20261207T063648Z-researcher-claude-code-058c",
-  "review_run": null,
+  "review_run": "20261207T064501Z-reviewer-claude-code-7bfc",
   "unverified_sources": [
-    "H. Benchekroun and F. Taherkhani, \"Adaptation and the Allocation of Pollution Reduction Costs\", Dynamic Games and Applications 4(1) (2014) 32-57, DOI 10.1007/s13235-013-0085-8."
+    "L. Petrosjan and G. Zaccour, \"Time-consistent Shapley value allocation of pollution cost reduction\", Journal of Economic Dynamics and Control 27(3) (2003) 381-398, DOI 10.1016/S0165-1889(01)00053-7.",
+    "H. Benchekroun and F. Taherkhani, \"Adaptation and the Allocation of Pollution Reduction Costs\", Dynamic Games and Applications 4(1) (2014) 32-57, DOI 10.1007/s13235-013-0085-8.",
+    "L. A. Petrosyan and G. Zaccour, \"Cooperative Differential Games with Transferable Payoffs\", in Handbook of Dynamic Game Theory (2018), DOI 10.1007/978-3-319-44374-4_12."
   ]
 }

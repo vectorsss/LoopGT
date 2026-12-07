@@ -51,9 +51,10 @@ open challenge `convex_game_binding_emissions`.
 
 Written by `auto-research` from the review and the record of its run. The reasons are in [review.md](review.md).
 
-*   Round 2: `SIGNIFICANCE: SUBSTANTIVE`, `VERDICT: APPROVE`.
-*   Review run: `20261205T033114Z-reviewer-claude-code-2c54` (backend `claude-code`, model `claude-opus-5-5`).
-*   Refutation run: `20261205T032719Z-explorer-claude-code-6d3b` (backend `claude-code`, model `claude-opus-5-5`): `HYPOTHESES: satisfied`, `REFUTATION: none`, in [review_refutation.md](review_refutation.md).
+*   Round 1: `SIGNIFICANCE: SUBSTANTIVE`, `VERDICT: APPROVE`.
+*   Review run: `20261207T064501Z-reviewer-claude-code-7bfc` (backend `claude-code`, model `claude-opus-5-5`).
+*   Refutation run: `20261207T064138Z-explorer-claude-code-a2c7` (backend `claude-code`, model `claude-opus-5-5`): `HYPOTHESES: satisfied`, `REFUTATION: none`, in [review_refutation.md](review_refutation.md).
 *   Unverified sources:
+    *   L. Petrosjan and G. Zaccour, "Time-consistent Shapley value allocation of pollution cost reduction", Journal of Economic Dynamics and Control 27(3) (2003) 381-398, DOI 10.1016/S0165-1889(01)00053-7.
     *   H. Benchekroun and F. Taherkhani, "Adaptation and the Allocation of Pollution Reduction Costs", Dynamic Games and Applications 4(1) (2014) 32-57, DOI 10.1007/s13235-013-0085-8.
     *   L. A. Petrosyan and G. Zaccour, "Cooperative Differential Games with Transferable Payoffs", in Handbook of Dynamic Game Theory (2018), DOI 10.1007/978-3-319-44374-4_12.
