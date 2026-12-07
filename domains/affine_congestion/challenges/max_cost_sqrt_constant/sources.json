@@ -1,0 +1,16 @@
+{
+  "sources": [
+    {
+      "authors": ["G. Christodoulou", "E. Koutsoupias"],
+      "title": "The Price of Anarchy of Finite Congestion Games",
+      "venue": "Proceedings of the 37th Annual ACM Symposium on Theory of Computing (STOC 2005), pages 67-73",
+      "year": 2005,
+      "doi": "10.1145/1060590.1060600",
+      "arxiv": null,
+      "links": ["https://cgi.di.uoa.gr/~gchristo/p67-christodoulou.pdf", "https://doi.org/10.1145/1060590.1060600"],
+      "read": "full",
+      "note": "The only source of the challenge. Cited by both baselines (lower 1: Theorem 6 of the proceedings and its proof, N = k^2 - k + 1 players and ratio k = sqrt(N) + O(1); upper sqrt(5/2): Theorem 5 of the proceedings and the last line of its proof, Max(A) <= (1 + sqrt(5N/2)) Max(P)), by the challenge's docstrings, and by the calibration targets upperFloor, lowerCeiling, lowerBaselineHolds and knownCK05K2, with Theorem 1 (maxNotSum) and Theorem 7 (allGames) in Calibration.lean. The challenge's review (run 20261206T185314Z-setup_reviewer-claude-code-f7e8) read the proceedings text in full, and also the 11-page authors' version at the first link (dated November 2004, which numbers the same results Theorem 4, upper, and Theorem 5, lower) for its theorem numbers; it says the DOI resolves to the ACM Digital Library page. It found both baselines right, noted that the upper bound's proof is written for f_e(k) = k and carries over to affine latencies, that the printed ceil((i-1)/k) in the lower bound's construction must be read as ceil((i-1)/(k-1)), and that the padding to every N is not in the source; it suggested calling the linked text the authors' version or preprint rather than their full version. There is no calibration review. Title, venue, year and full names are as in the domain's record of the same paper (domains/affine_congestion/sources.json); this run opened no link.",
+      "full_names": ["George Christodoulou", "Elias Koutsoupias"]
+    }
+  ]
+}

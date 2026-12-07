@@ -1,0 +1,12 @@
+I wrote the two source-record files for the sealed challenge `affine_congestion@max_cost_sqrt_constant`, and `python -m loopgt status` accepts them (exit 0). Nothing else changed and nothing was committed.
+
+**`domains/affine_congestion/challenges/max_cost_sqrt_constant/sources.json`** has one record, because everything the challenge cites comes from one paper: G. Christodoulou and E. Koutsoupias, *The Price of Anarchy of Finite Congestion Games*, STOC 2005, pp. 67–73, DOI `10.1145/1060590.1060600`.
+- **What cites it:** both baselines (lower bound 1 from Theorem 6, upper bound √(5/2) from Theorem 5), the challenge's docstrings, and the calibration targets, including Theorems 1 and 7 in `Calibration.lean`.
+- **`read`: `"full"`.** The challenge's review (run `20261206T185314Z-…-f7e8`) says it read the proceedings text in full. It also read the authors' 11-page version for its theorem numbering (Theorems 4 and 5 there).
+- **Links:** the authors' PDF first, then the DOI.
+- **`note`:** says which versions the review read and what it found. It found both baselines right. It also noted that the misprinted ⌈(i−1)/k⌉ has to be read as ⌈(i−1)/(k−1)⌉, and that extending the lower bound to every number of players adds a step the source does not write.
+- There is no calibration review, and the note says so.
+
+**`domains/affine_congestion/challenges/max_cost_sqrt_constant/unverified.json`** is `{"unverified_sources": []}`, since the only source was read in full.
+
+The task said not to search, so I opened no link. Title, venue, year and the authors' full names are copied from the domain's existing record of the same paper in `domains/affine_congestion/sources.json`, and the note says this. Neither the review nor this run checked the full names against the text or Crossref.

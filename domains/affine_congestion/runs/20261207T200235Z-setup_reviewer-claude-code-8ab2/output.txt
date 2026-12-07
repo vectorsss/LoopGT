@@ -1,0 +1,19 @@
+I wrote both files for `affine_congestion@affine_series_parallel_symmetric`. `python -m loopgt status` exits 0 and reports no problem with them, and no other file changed.
+
+**`sources.json`** has two records:
+
+1. **B. Hao and C. Michini, *The price of anarchy in series-parallel network congestion games*, Mathematical Programming 203 (2024), pp. 499–529, DOI 10.1007/s10107-022-01803-w.**
+   - **What cites it:** both baselines (Theorems 1 and 2), the model, and the calibration targets built on Example 1 and Fig. 1.
+   - **Links:** the Optimization Online preprint first, then the DOI.
+   - **`read`: `"abstract"`.** The review didn't read the paper in full. It read the 30 September 2021 preprint except the rest of Section 3 and Section 4, which hold the proof of the upper bound 2. It never opened the journal version, so one record covers both, with the DOI.
+   - **`note`:** explains this, and says the review judged the baselines, the model and Example 1 right.
+   - **Other fields:** the full names come from the Crossref record of the DOI. Crossref dates the article 2022, the year it appeared online; I kept 2024, the year of volume 203 that the challenge cites, and the note says so.
+   - There is no calibration review for this challenge.
+
+2. **D. Fotakis, *Congestion Games with Linearly Independent Paths: Convergence Time and Price of Anarchy*, SAGT 2008, LNCS, Springer, pp. 33–45, DOI 10.1007/978-3-540-79309-0_5.**
+   - **What cites it:** the challenge's docstring and the calibration, for the 15/11 instance and the value 4/3 on extension-parallel networks.
+   - **`read`: `"quoted"`.** Both values are known only as Hao and Michini report them.
+   - **Where the details come from:** neither the challenge nor its review gives a title or DOI. I took the title from `frontier.md`, recalled the DOI, and confirmed both on that DOI's Crossref record. That was one lookup by DOI, not a literature search.
+   - **Left out:** I omitted the LNCS volume number because Crossref doesn't give it.
+
+**`unverified.json`** lists both sources, since neither was read in full. Each entry gives the citation with its DOI and says what is still unchecked. For Hao and Michini, that is the proof of the upper bound 2 and whether the journal keeps the preprint's numbering.

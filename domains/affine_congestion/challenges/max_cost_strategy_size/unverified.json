@@ -1,0 +1,7 @@
+{
+  "unverified_sources": [
+    "G. Christodoulou and E. Koutsoupias, *The price of anarchy of finite congestion games*, Proceedings of the 37th Annual ACM Symposium on Theory of Computing (STOC 2005), pp. 67-73, 2005, DOI 10.1145/1060590.1060600. The challenge's review read Sections 1 to 3 of the authors' version (https://cgi.di.uoa.gr/~gchristo/p67-christodoulou.pdf), which hold the question, the model and the results that the challenge cites as Theorems 5 and 6 (Theorems 4 and 5 there); it did not read the proceedings, whose numbering the challenge cites, or the rest of the authors' version.",
+    "M. Gairing, T. Lücking, M. Mavronicolas and B. Monien, *The price of anarchy for restricted parallel links*, Parallel Processing Letters 16(1), pp. 117-131, 2006, DOI 10.1142/S0129626406002514. The challenge's review read Sections 1 to 3 of the authors' copy (https://www.csc.liv.ac.uk/~gairing/publications/2006-ppl_restricted.pdf), which hold Theorem 3.1, the source of the lower baseline 0, and the statement of Theorem 4.2; not the rest of the text, nor the published version.",
+    "M. Gairing, T. Lücking, M. Mavronicolas and B. Monien, *Computing Nash equilibria for scheduling on restricted parallel links*, Proceedings of the 36th Annual ACM Symposium on Theory of Computing (STOC 2004), pp. 613-622, 2004, DOI 10.1145/1007352.1007446. Not read; the challenge's review read only its technical report ALCOM-FT TR-03-159 (December 2003), where the construction that the lower baseline cites is Lemma 5.1."
+  ]
+}

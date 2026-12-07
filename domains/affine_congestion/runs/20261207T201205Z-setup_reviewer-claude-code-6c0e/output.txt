@@ -1,0 +1,15 @@
+I wrote the source records for `affine_congestion@sequential_poa_n_players`. `python -m loopgt status` passes, and the records checker finds no problems in either record. I committed nothing and changed no other file.
+
+The challenge cites only two sources, in its baselines, docstrings and calibration targets. The challenge has no calibration review, so the "read" levels come from its content review.
+
+**`domains/affine_congestion/challenges/sequential_poa_n_players/sources.json`**
+1. **Correa, de Jong, de Keijzer and Uetz**, *The Inefficiency of Nash and Subgame Perfect Equilibria for Network Routing*, Mathematics of Operations Research 44(4), pp. 1286–1303, 2019, DOI 10.1287/moor.2018.0968. Both baselines, the model, and the `upperFloor` and `lowerCeiling` targets cite it.
+2. **de Jong and Uetz**, *The sequential price of anarchy for affine congestion games with few players*, Operations Research Letters 47(2), pp. 133–139, 2019, DOI 10.1016/j.orl.2019.01.008. The model and the `knownTwoPlayers` target (Example 2) cite it.
+
+- **"read" is `abstract` for both.** The review read several sections of each authors' version but says it did not read either in full. "Abstract" undersells that, but the task allows only `abstract`, `quoted` or `none` for anything not read in full; the `k_uniform_symmetric` records use the same convention. Each `note` says exactly which sections the review read and what it found: both baselines and the known target right.
+- **Links:** the authors' addresses the challenge cites redirect permanently to `marcuetz.personalweb.utwente.nl`, so I listed the new address first, then the DOI. The notes give the old addresses.
+- **Checks I ran:** both DOIs match their Crossref records for title, volume, issue, pages, year and full names. Both PDFs download, and the Elsevier DOI resolves. The INFORMS DOI goes to its page, which refused the automated request (HTTP 403).
+
+**`domains/affine_congestion/challenges/sequential_poa_n_players/unverified.json`** lists both sources, because neither was read in full. Each entry gives the citation with its DOI first, then what was and wasn't read. Both entries say that the baselines and the known target rest on parts the review did read.
+
+The JSON uses the same one-line lists as the neighbouring challenges' `sources.json` files. That is not byte-identical to the checker's own output, which puts each list item on its own line. The existing `k_uniform_symmetric/sources.json` is not identical to it either.

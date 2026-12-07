@@ -1,0 +1,6 @@
+{
+  "unverified_sources": [
+    "B. Hao and C. Michini, *The price of anarchy in series-parallel network congestion games*, Mathematical Programming 203 (2024), pp. 499-529, DOI 10.1007/s10107-022-01803-w. The challenge's review read the preprint of 30 September 2021 (https://optimization-online.org/wp-content/uploads/2020/11/8108.pdf) in part: Sections 1, 2, 5 and 6, Example 1 and Section 3 up to Corollary 4, which hold both baselines, the model and the calibration's Example 1; not the rest of Section 3 or Section 4, the proof of the upper bound 2 (Theorem 1), and not the journal version, so whether the journal keeps the preprint's numbering is unverified.",
+    "D. Fotakis, *Congestion games with linearly independent paths: convergence time and price of anarchy*, Algorithmic Game Theory (SAGT 2008), LNCS, Springer, pp. 33-45, DOI 10.1007/978-3-540-79309-0_5. Not read; the challenge cites it for the instance of PoA 15/11 and the value 4/3 on extension-parallel networks only as quoted by Hao and Michini."
+  ]
+}

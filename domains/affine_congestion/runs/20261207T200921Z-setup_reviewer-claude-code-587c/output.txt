@@ -1,0 +1,21 @@
+I wrote both files for the sealed challenge `affine_congestion@max_cost_strategy_size`. `python -m loopgt status` reports "ledger OK", and no other file changed.
+
+**`domains/affine_congestion/challenges/max_cost_strategy_size/sources.json`** has three records:
+
+| Source | Cited by | `read` |
+|---|---|---|
+| Christodoulou & Koutsoupias, STOC 2005, DOI 10.1145/1060590.1060600 | the question (§1.2), the upper baseline (Thm 5), `upperFloor`, `knownSqrtInstance` | `abstract` |
+| Gairing, Lücking, Mavronicolas & Monien, Parallel Processing Letters 16(1) 2006, DOI 10.1142/S0129626406002514 | the lower baseline (Thm 3.1), the docstring (Thm 4.2), `lowerBaselineHolds` | `abstract` |
+| Gairing, Lücking, Mavronicolas & Monien, STOC 2004, DOI 10.1145/1007352.1007446 | the lower baseline (Lemma 5.1, reference [10] of the STOC 2005 paper) | `none` |
+
+- **STOC 2005 paper:** the review read only Sections 1 to 3 of the authors' version, not the proceedings text whose theorem numbers the challenge cites.
+- **2006 journal paper:** the review read only Sections 1 to 3 of the authors' copy, plus the statement of Theorem 4.2.
+- **STOC 2004 paper:** the review says it did not read this text. It read the paper's technical report, TR-03-159, instead.
+
+For the two papers marked `abstract`, the review read more than the abstract, but it never says it read the whole text. The task allows `full` only in that case, so `abstract` is the closest value. Sibling challenges' records use `abstract` the same way, and each record's `note` says what was actually read.
+
+Titles, pages, years and full names come from the Crossref records of the three DOIs, which I opened. I also opened every link, and each one resolves. There is no `calibration_review_agent.md` for this challenge, and each `note` says so.
+
+**`.../max_cost_strategy_size/unverified.json`** lists all three sources, since none was read in full. Each entry gives the authors, title, venue, year and DOI, and says what the review read.
+
+I committed nothing.

@@ -1,0 +1,28 @@
+{
+  "sources": [
+    {
+      "authors": ["B. Hao", "C. Michini"],
+      "title": "Price of Anarchy in Paving Matroid Congestion Games",
+      "venue": "ACM Transactions on Economics and Computation 14(3), pages 1-25",
+      "year": 2026,
+      "doi": "10.1145/3787968",
+      "arxiv": null,
+      "links": ["https://optimization-online.org/wp-content/uploads/2023/11/TEAC_Matroid.pdf", "https://doi.org/10.1145/3787968"],
+      "read": "abstract",
+      "note": "Cited by both baselines (Theorem 1.1 and Section 4 for the lower bound 13/9, an instance with N = 6 players, PNE cost 26, optimum 18; Theorem 1.3 and Section 5 for the upper bound 17/7), by the challenge's docstring for the model of Section 2 and the conjecture of Remark 2 and Section 6, and by the calibration's Stmt_upperFloor and Stmt_knownHMFig1 (Remark 1 and Fig. 1: two players, PNE f of cost 11, state q of cost 8). The challenge's review (Setup Reviewer, 2026-12-07) read the manuscript submitted to the journal at the first link, whose numbering the challenge cites: Sections 1 to 4 (with Lemma 3.4, Remark 1 and Fig. 1, rendered from the PDF, and the proof of Theorem 1.1), the statements of Section 5 (Theorem 5.1, Remark 2) and Section 6. It found both baselines, the model and Fig. 1 right, checking the Section 4 instance (282 bases, PNE 26, optimum 18) and Fig. 1 (optimum 8, worst PNE 11) by brute force. It did not read the proof of Theorem 1.3 in Section 5, nor the published article, whose volume, issue, pages and year it checked against Crossref only; so read is not full, though it was more than the abstract. Its doubt for a human: the citations are checked against the manuscript's numbering only. The challenge has no calibration review. Title, volume, issue, pages, year and full names are those of the DOI's Crossref record, which this run opened; the DOI resolves to the ACM Digital Library.",
+      "full_names": ["Bainian Hao", "Carla Michini"]
+    },
+    {
+      "authors": ["B. Hao", "C. Michini"],
+      "title": "Price of Anarchy in Paving Matroid Congestion Games",
+      "venue": "Algorithmic Game Theory (SAGT 2024), Lecture Notes in Computer Science 15156, Springer, pages 353-370",
+      "year": 2024,
+      "doi": "10.1007/978-3-031-71033-9_20",
+      "arxiv": null,
+      "links": ["https://doi.org/10.1007/978-3-031-71033-9_20"],
+      "read": "none",
+      "note": "The conference version, cited by both baselines and by the challenge's docstring only as the conference version of the journal article; no baseline value, theorem number or calibration target rests on it. Neither the challenge's files nor its review read it. The review checked its Crossref record (Algorithmic Game Theory, LNCS, pages 353-370, 2024) and noted that the record gives no LNCS volume, so the number 15156 is not confirmed by it. Title, pages, year and full names are those of the DOI's Crossref record, which this run opened; the DOI resolves to Springer Link. The volume 15156 is that of the same book (ISBN 978-3-031-71033-9) in the record of Fokkema, Hoeksma and Uetz, chapter 21, of the challenge graphic_matroid_symmetric_n_players, which was read in the published version.",
+      "full_names": ["Bainian Hao", "Carla Michini"]
+    }
+  ]
+}

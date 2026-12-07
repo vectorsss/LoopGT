@@ -1,0 +1,6 @@
+{
+  "unverified_sources": [
+    "J. Correa, J. de Jong, B. de Keijzer and M. Uetz, *The inefficiency of Nash and subgame perfect equilibria for network routing*, Mathematics of Operations Research 44(4) (2019), pp. 1286-1303, DOI 10.1287/moor.2018.0968. The challenge's review read the authors' version (https://marcuetz.personalweb.utwente.nl/Preprints/sequentiality-journal-final.pdf) in part: Sections 1 and 3, Section 6 (Theorem 5, the start of 6.1 to 6.3, Corollary 1 and the paragraph after it) and Section 7; not the rest of the text, nor the published version. Both baselines, the lower bound sqrt(n)/(8 sqrt 6) and the trivial upper bound n, rest on the parts it read.",
+    "J. de Jong and M. Uetz, *The sequential price of anarchy for affine congestion games with few players*, Operations Research Letters 47(2) (2019), pp. 133-139, DOI 10.1016/j.orl.2019.01.008. The challenge's review read the authors' version (https://marcuetz.personalweb.utwente.nl/Preprints/JU2018-2.pdf) in part: the abstract, Section 3, Theorem 1, Example 2 and the statement of Theorem 8; not the rest of the text, the proof of Theorem 8 or the published version. The calibration's known target rests on Example 2, which it read and checked."
+  ]
+}
