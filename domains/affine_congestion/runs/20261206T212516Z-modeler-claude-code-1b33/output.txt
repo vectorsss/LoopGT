@@ -1,0 +1,28 @@
+The missing calibration for `affine_congestion@k_uniform_symmetric` now exists, which was the objection in this round. I wrote two new files and changed nothing else. The challenge's own JSON and Lean files are untouched (the challenge is still a draft, not sealed), and nothing is committed.
+
+Both Lean modules build: the calibration, and the domain module `LoopGT.Domains.AffineCongestion`. The calibration file passes the Lean lint. The repository's calibration validator reports no problems with the 13 targets. `selftest affine_congestion`, `status` and `freeze check` all pass. No proofs are written yet; a Prover still has to prove every target.
+
+## Files written
+- `domains/affine_congestion/challenges/k_uniform_symmetric/calibration.json`
+- `lean/LoopGT/Domains/AffineCongestion/Challenges/KUniformSymmetric/Calibration.lean`
+- `notes/k_uniform_symmetric_calibration.md`: the decisions I made without asking.
+
+## The targets
+- **Monotone:** `lowerMonotone` and `upperMonotone`, one for each side.
+- **Floor:** `upperFloor` says no value below 8/7 is an upper bound. It rests on de Jong, Klimm and Uetz (SAGT 2016), Example 1 and Fig. 1: three players, seven resources, k = 4, a Nash equilibrium costing 16 against an optimum of 14. I opened the DOI and read the paper. Every number checks by brute force over all 42,875 profiles.
+- **Known:** `knownJKUEx1` restates that same example in the challenge's terms.
+- **Misreadings:** every misreading on the list has its own target: `allKSets`, `oneK`, `playersFree`, `kFree`, `affineLatencies`, `sumNotMax`, `worstEquilibrium`, `strictRatio`. Each target's `note` names its misreading. The small games behind them were also checked by brute force.
+- **Extra target for misreading 8:** `lowerBaselineSup` checks that the lower baseline really is a supremum, not 0, which is what the reals give the supremum of a set that is not bounded above. It states:
+  - equation (12) of de Jong, Kern, Steenhuisen and Uetz gives 415/307 at α = 7/3, β = 5/2;
+  - the lower baseline is at least 415/307;
+  - the lower baseline is below the upper baseline, 1.4131.
+
+  `kFree` also includes `¬ lower (4/3)`, so the known answer for k = 1 cannot win the lower side.
+
+## Open choices
+- **Floor value:** the floor is 8/7 rather than 4/3. The only instance of this class that a source gives with its value is Example 1. The two-player game used for 4/3 has no cited source, so it appears only in the misreading targets.
+- **What the known target leaves out:** it does not state that 16 is the worst equilibrium or that 14 is the optimum. Brute force confirms both, but I left them out so the Prover has less to prove.
+- **Hardest target to prove:** proving `lowerBaseline < upperBaseline` means showing a two-variable inequality: the ratio of equation (12) stays at most about 1.41 for all α, β > 1. The numerical maximum is about 1.35188, so it is true with room to spare.
+
+## What a human must decide
+Whether a floor of 8/7 is strong enough, or whether the owner wants a cited 4/3 instance for k = 1 (Lücking et al. or Fotakis). That would need a source with an explicit instance, which I did not open.

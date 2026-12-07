@@ -1,5 +1,689 @@
 {
   "attestations": {
+    "affine_congestion@affine_series_parallel_symmetric/calibration/20261206T152257Z": {
+      "audit": {
+        "proofs": {
+          "lean/LoopGT/Domains/AffineCongestion/Challenges/AffineSeriesParallelSymmetric/Calibration/Proof.lean": "6b202db88bb4980982edb26d841ebaaedc780ee4c2297067ed422525924ef341"
+        },
+        "proved": {
+          "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.allPaths": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.disjointParts": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.knownFotakis": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.lowerMonotone": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.notTooNarrow": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.notWheatstone": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.playersFree": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.simplePaths": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.sumNotMax": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.upperFloor": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.upperMonotone": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.AffineSeriesParallelSymmetric.Calibration.worstEquilibrium": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ]
+        }
+      },
+      "content": {
+        "domains/affine_congestion/challenges/affine_series_parallel_symmetric.json": "f629d0559e6f1e8f99b7f72ea14dce9908e00c47e831d2b9ad5012ebdf100e3d",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/AffineSeriesParallelSymmetric.lean": "03d58b8c9e21c1e2f7fd3954b3b13aa5f738691ec1ebbb3b2b60ed3b4ea1aadb"
+      },
+      "files": {
+        "domains/affine_congestion/challenges/affine_series_parallel_symmetric/calibration.json": "54302d4e2fad0f5a8346d33b72951c837fb26b975d7bba220418d22a6f2ee644",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/AffineSeriesParallelSymmetric/Calibration.lean": "bd6a1d0e28dd4d5fd709679776a30d0d750008fa6d85b49e8d66246131c14ce3"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "calibration",
+      "origin": "seal",
+      "recorded_at": "2026-12-06T15:22:57+00:00",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/affine_congestion/challenges/affine_series_parallel_symmetric_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261206T151536Z-setup_reviewer-claude-code-b619",
+        "sha256": "da99ceaa060be82be60d39b5561a4636d6937ad47a05c2e93f01c7c0f83758e2"
+      },
+      "unit": "affine_congestion@affine_series_parallel_symmetric"
+    },
+    "affine_congestion@k_uniform_symmetric/calibration/20261206T222524Z": {
+      "audit": {
+        "proofs": {
+          "lean/LoopGT/Domains/AffineCongestion/Challenges/KUniformSymmetric/Calibration/Proof.lean": "a4b8e742781db0aa7a0e45a8497f7b7c073e2a71429d96ce5861788b44ba60e5"
+        },
+        "proved": {
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.affineLatencies": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.allKSets": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.kFree": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.knownJKUEx1": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.lowerBaselineSup": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.lowerMonotone": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.oneK": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.playersFree": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.strictRatio": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.sumNotMax": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.upperFloor": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.upperMonotone": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.KUniformSymmetric.Calibration.worstEquilibrium": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ]
+        }
+      },
+      "content": {
+        "domains/affine_congestion/challenges/k_uniform_symmetric.json": "73e7a9584ff4a495a2bf82e27e834d9c28ada01142a4c4dd925acb5381ab1286",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/KUniformSymmetric.lean": "ed6e2ed2aebe5f16aaecbfb5373f07f492bbdc22bb46211a5efdda1776c0051c"
+      },
+      "files": {
+        "domains/affine_congestion/challenges/k_uniform_symmetric/calibration.json": "9789ee31f7860fb836bf08ba54b75a91604936e57996f3f53ef8cc5d8fee5c34",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/KUniformSymmetric/Calibration.lean": "fd6ed5d78bc4a0fc26f07772d2c1ffea8a86d9769d3e5214b76fb40bcab15e3e"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "calibration",
+      "origin": "seal",
+      "recorded_at": "2026-12-06T22:25:24+00:00",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/affine_congestion/challenges/k_uniform_symmetric_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261206T221939Z-setup_reviewer-claude-code-44af",
+        "sha256": "863654a3ceebf1ac6b75453c0cff39b12b6bdc2e894f22f4a88885e424efa09e"
+      },
+      "unit": "affine_congestion@k_uniform_symmetric"
+    },
+    "affine_congestion@max_cost_series_parallel_symmetric/calibration/20261207T005825Z": {
+      "audit": {
+        "proofs": {
+          "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSeriesParallelSymmetric/Calibration/Proof.lean": "d828e6480419f2ea3a49de9c3dc1c10d8b44a0d6c520c098b337a192e74054b3"
+        },
+        "proved": {
+          "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.allPaths": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.knownSeriesCopies": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.limitForm": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.lowerMonotone": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.maxNotSum": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.notTooNarrow": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.oneFacilityPerEdge": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.parallelEdges": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.playersInLimit": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.symmetricStrategies": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.upperFloor": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.upperMonotone": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSeriesParallelSymmetric.Calibration.worstEquilibrium": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ]
+        }
+      },
+      "content": {
+        "domains/affine_congestion/challenges/max_cost_series_parallel_symmetric.json": "0d0cfce43992f8488ee247ea7d5f074fe9ab1a447845558c7964b50e1b41f7ca",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSeriesParallelSymmetric.lean": "6ff2f07b8451cf20343a8f65d5c50f7725f4bac96292b08cf40afcd64e303882"
+      },
+      "files": {
+        "domains/affine_congestion/challenges/max_cost_series_parallel_symmetric/calibration.json": "bdb2eb77c2b1bf5298f127f729ea4a2ec52dbcb31bfbe6c0da99bed84437e2d0",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSeriesParallelSymmetric/Calibration.lean": "740f0841835bd06bbcfeca1c75dc9f1a720cf079ba59c9faaa86ce984897ad2f"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "calibration",
+      "origin": "seal",
+      "recorded_at": "2026-12-07T00:58:25+00:00",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/affine_congestion/challenges/max_cost_series_parallel_symmetric_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261207T005115Z-setup_reviewer-claude-code-ab7e",
+        "sha256": "8cca36a98cad82bb1c72a298ed5cc65bf6dc21c62a5454f90a86fce705b6b687"
+      },
+      "unit": "affine_congestion@max_cost_series_parallel_symmetric"
+    },
+    "affine_congestion@max_cost_sqrt_constant/calibration/20261206T190223Z": {
+      "audit": {
+        "proofs": {
+          "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSqrtConstant/Calibration/Proof.lean": "8d301d24be64893c44e231b17e4750d7ba1167301ea0ad8f07155212a24e43aa"
+        },
+        "proved": {
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.allGames": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.errorTerm": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.everyN": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.fixedN": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.knownCK05K2": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.lowerBaselineHolds": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.lowerCeiling": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.lowerMonotone": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.maxNotSum": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.realSqrt": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.singleInstance": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.someEquilibrium": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.upperFloor": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.upperMonotone": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ]
+        }
+      },
+      "content": {
+        "domains/affine_congestion/challenges/max_cost_sqrt_constant.json": "9743793b4b0a6bfe764f3a58aff7749bed2ac08f647041951ad8c2195f1086d0",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSqrtConstant.lean": "ea500e997f16f3b2bec05b3765cb79708f9218b778a501410861445817f50531"
+      },
+      "files": {
+        "domains/affine_congestion/challenges/max_cost_sqrt_constant/calibration.json": "41b4dfcf729d24a981ad1ee8fd147a3af9f09a17b3ed42c22dde02b3f5f3247c",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSqrtConstant/Calibration.lean": "17b4971dfbae5edd30b5cb88113920e54bb8671aac74e74bff1a38dab892c8d9"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "calibration",
+      "origin": "seal",
+      "recorded_at": "2026-12-06T19:02:23+00:00",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/affine_congestion/challenges/max_cost_sqrt_constant_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261206T185314Z-setup_reviewer-claude-code-f7e8",
+        "sha256": "4ceaa93424cbb1b648682663c1b5168c0bb4d61e5f34974217583f43201805e2"
+      },
+      "unit": "affine_congestion@max_cost_sqrt_constant"
+    },
+    "affine_congestion@max_cost_strategy_size/calibration/20261206T140823Z": {
+      "audit": {
+        "proofs": {
+          "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostStrategySize/Calibration/Proof.lean": "ee3a34da36f4041a469edaeb3083a57a21bfa333b46c16dcca7227397239af59"
+        },
+        "proved": {
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.affineLatencies": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.asymmetric": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.exceedsRelation": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.knownSqrtInstance": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.lowerBaselineHolds": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.lowerMonotone": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.maxNotSum": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.parameters": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.playersFixed": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.sizeAtMost": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.sizeOfStrategy": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.upperFloor": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.upperMonotone": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ]
+        }
+      },
+      "content": {
+        "domains/affine_congestion/challenges/max_cost_strategy_size.json": "526c3a4f96f905ac3d1ea39c730462d7612589954227476b3bc114df63e348c2",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostStrategySize.lean": "82550e3b50afde302a1a6de2bea5a6e99682cb14d7c7939ff0dd7d7bbe606652"
+      },
+      "files": {
+        "domains/affine_congestion/challenges/max_cost_strategy_size/calibration.json": "b5493a0583fd726b4b2220397a4f2ec0e890fbfdf693f46c34ac5bbc5f080283",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostStrategySize/Calibration.lean": "21431be74e2d38bc8cd403d6006dd1469412e10b79f00ebe3360e918d22d4d56"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "calibration",
+      "origin": "seal",
+      "recorded_at": "2026-12-06T14:08:23+00:00",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/affine_congestion/challenges/max_cost_strategy_size_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261206T135945Z-setup_reviewer-claude-code-178e",
+        "sha256": "9e7c42478b850f01cf27ab3ee6cad5abc31f51fef4ce5e54dbada97c25ef5f7f"
+      },
+      "unit": "affine_congestion@max_cost_strategy_size"
+    },
+    "affine_congestion@paving_matroid_symmetric/calibration/20261206T211737Z": {
+      "audit": {
+        "proofs": {
+          "lean/LoopGT/Domains/AffineCongestion/Challenges/PavingMatroidSymmetric/Calibration/Proof.lean": "6713690650666654d5fcb176588b41b47e47a171b0ddff8b2323670f9b1dacd8"
+        },
+        "proved": {
+          "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.basesNotIndep": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.exactlyBases": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.knownHMFig1": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.lowerMonotone": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.notOnlyUniform": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.playersFree": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.strictRatio": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.sumNotMax": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.symmetric": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.upperFloor": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.upperMonotone": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.PavingMatroidSymmetric.Calibration.worstEquilibrium": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ]
+        }
+      },
+      "content": {
+        "domains/affine_congestion/challenges/paving_matroid_symmetric.json": "4657b02a6901135fd47794e3df98d88c2f853dcb415f24a9160511ee8f67d277",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/PavingMatroidSymmetric.lean": "eaf8f3853395eacf8bcff1cc7e056cc070c3559723974d7ab74197118915c570"
+      },
+      "files": {
+        "domains/affine_congestion/challenges/paving_matroid_symmetric/calibration.json": "250e55a912a9b1dc95b116c93a7623a8da06263e8896e4006d82f8629a73d10b",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/PavingMatroidSymmetric/Calibration.lean": "0d82d922466aa77acf757ff7ef5b97fe96e262be9a7be4207d7c644963244f48"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "calibration",
+      "origin": "seal",
+      "recorded_at": "2026-12-06T21:17:37+00:00",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/affine_congestion/challenges/paving_matroid_symmetric_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261206T211123Z-setup_reviewer-claude-code-dfdb",
+        "sha256": "e3c89343035ea6dd5da79bd81f5589226e5815daa9ef493dfcff16a6a363506c"
+      },
+      "unit": "affine_congestion@paving_matroid_symmetric"
+    },
+    "affine_congestion@sequential_poa_n_players/calibration/20261206T170002Z": {
+      "audit": {
+        "proofs": {
+          "lean/LoopGT/Domains/AffineCongestion/Challenges/SequentialPoaNPlayers/Calibration/Proof.lean": "25355f9977c2dcf70fa3c13ff13c0a04d8e545a8174d0e81b8b94acb5214eb05"
+        },
+        "proved": {
+          "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.anticipation": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.familyOfGames": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.knownTwoPlayers": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.lowerCeiling": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.lowerMonotone": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.nashNotSequential": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.notNashOutcome": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.offPathActions": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.orderOfMoves": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.profileOptimum": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.subgamePerfect": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.upperFloor": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.upperMonotone": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.weakInequality": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.AffineCongestion.Challenges.SequentialPoaNPlayers.Calibration.worstEquilibrium": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ]
+        }
+      },
+      "content": {
+        "domains/affine_congestion/challenges/sequential_poa_n_players.json": "f0d088ac1a76414114d190dd28811214dcb9c67d059a17ba411f7fb990f901d8",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/SequentialPoaNPlayers.lean": "c38167978d732908a22e121ce7f813a0a55c7f6477549c71246d322422ac785b"
+      },
+      "files": {
+        "domains/affine_congestion/challenges/sequential_poa_n_players/calibration.json": "a99b2b7bb4a254307bdffa8ef999da4d7b77f899894b5235700cc611a57d8207",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/SequentialPoaNPlayers/Calibration.lean": "a5a00f7ac93052547827d2064bfe144664c93fb742c3efba89e7e39aec3bb2af"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "calibration",
+      "origin": "seal",
+      "recorded_at": "2026-12-06T17:00:02+00:00",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/affine_congestion/challenges/sequential_poa_n_players_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261206T165328Z-setup_reviewer-claude-code-fc0e",
+        "sha256": "f5b3c553f782c566228e7f71c459ecc5f1d848602b2a0129632ec831cd298f08"
+      },
+      "unit": "affine_congestion@sequential_poa_n_players"
+    },
     "pollution_shapley@convex_game_binding_emissions/calibration/20261207T070122Z": {
       "audit": {
         "proofs": {
@@ -325,6 +1009,230 @@
       },
       "sealed_at": "2026-12-02T06:47:35+00:00"
     },
+    "affine_congestion:affine_series_parallel_symmetric_lower_287_over_200": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "affine_congestion@affine_series_parallel_symmetric",
+        "side": "lower",
+        "theorem": "LoopGT.AffineCongestion.AffineSeriesParallelSymmetricLower287Over200.solution",
+        "value": "287/200"
+      },
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/claims/affine_series_parallel_symmetric_lower_287_over_200.json": "720b0995b6250cb5f8766b2205e50932f2e6b23b332b2754414df7c33119050a",
+        "lean/LoopGT/Domains/AffineCongestion/Claims/AffineSeriesParallelSymmetricLower287Over200.lean": "cf0a14e90badcbf62840e5d16b19abf359579d78c6a151e639aec779b2010363"
+      },
+      "imports": {
+        "domains/affine_congestion/challenges/affine_series_parallel_symmetric.json": "f629d0559e6f1e8f99b7f72ea14dce9908e00c47e831d2b9ad5012ebdf100e3d",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/AffineSeriesParallelSymmetric.lean": "03d58b8c9e21c1e2f7fd3954b3b13aa5f738691ec1ebbb3b2b60ed3b4ea1aadb",
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "affine_congestion@affine_series_parallel_symmetric/calibration/20261206T152257Z"
+      ],
+      "sealed_at": "2026-12-07T02:07:21+00:00"
+    },
+    "affine_congestion:k_uniform_symmetric_upper_250_over_179": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "affine_congestion@k_uniform_symmetric",
+        "side": "upper",
+        "theorem": "LoopGT.AffineCongestion.KUniformSymmetricUpper250Over179.solution",
+        "value": "250/179"
+      },
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/claims/k_uniform_symmetric_upper_250_over_179.json": "158399f5c6af665e0247675ecca4b1ac800f9eb424c842e10ca1aae3ef0a7f9d",
+        "lean/LoopGT/Domains/AffineCongestion/Claims/KUniformSymmetricUpper250Over179.lean": "a82a899f71a88aed363738918d54ac3241021b11d9f8d25ab84c95d40783f62a"
+      },
+      "imports": {
+        "domains/affine_congestion/challenges/k_uniform_symmetric.json": "73e7a9584ff4a495a2bf82e27e834d9c28ada01142a4c4dd925acb5381ab1286",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/KUniformSymmetric.lean": "ed6e2ed2aebe5f16aaecbfb5373f07f492bbdc22bb46211a5efdda1776c0051c",
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "affine_congestion@k_uniform_symmetric/calibration/20261206T222524Z"
+      ],
+      "sealed_at": "2026-12-07T04:19:16+00:00"
+    },
+    "affine_congestion:max_cost_series_parallel_symmetric_lower_57453_over_40000": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "affine_congestion@max_cost_series_parallel_symmetric",
+        "side": "lower",
+        "theorem": "LoopGT.AffineCongestion.MaxCostSeriesParallelSymmetricLower57453Over40000.solution",
+        "value": "57453/40000"
+      },
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/claims/max_cost_series_parallel_symmetric_lower_57453_over_40000.json": "f62b27e6edf10499c000be72c0f7c5ec2aa6c520c8f4a1932cfab9cf7a7ca772",
+        "lean/LoopGT/Domains/AffineCongestion/Claims/MaxCostSeriesParallelSymmetricLower57453Over40000.lean": "7ea0f864cec568eb65c32b1155fe89f0a7533569d2d98cd1bf409fcf5d3d39d9"
+      },
+      "imports": {
+        "domains/affine_congestion/challenges/max_cost_series_parallel_symmetric.json": "0d0cfce43992f8488ee247ea7d5f074fe9ab1a447845558c7964b50e1b41f7ca",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSeriesParallelSymmetric.lean": "6ff2f07b8451cf20343a8f65d5c50f7725f4bac96292b08cf40afcd64e303882",
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "affine_congestion@max_cost_series_parallel_symmetric/calibration/20261207T005825Z"
+      ],
+      "sealed_at": "2026-12-07T04:58:47+00:00"
+    },
+    "affine_congestion:max_cost_series_parallel_symmetric_upper_2": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "affine_congestion@max_cost_series_parallel_symmetric",
+        "side": "upper",
+        "theorem": "LoopGT.AffineCongestion.MaxCostSeriesParallelSymmetricUpper2.solution",
+        "value": "2"
+      },
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/claims/max_cost_series_parallel_symmetric_upper_2.json": "487d8b7bbf946d7e445a7b1fc0fe7bbfd824c360b50abde5f2a41c2a9f4224c7",
+        "lean/LoopGT/Domains/AffineCongestion/Claims/MaxCostSeriesParallelSymmetricUpper2.lean": "614f79e0c36845bade47d1ef077bb25da42a69344f8232af314c5f7c60c3c175"
+      },
+      "imports": {
+        "domains/affine_congestion/challenges/max_cost_series_parallel_symmetric.json": "0d0cfce43992f8488ee247ea7d5f074fe9ab1a447845558c7964b50e1b41f7ca",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSeriesParallelSymmetric.lean": "6ff2f07b8451cf20343a8f65d5c50f7725f4bac96292b08cf40afcd64e303882",
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "affine_congestion@max_cost_series_parallel_symmetric/calibration/20261207T005825Z"
+      ],
+      "sealed_at": "2026-12-07T05:03:41+00:00"
+    },
+    "affine_congestion:max_cost_sqrt_constant_upper_1": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "affine_congestion@max_cost_sqrt_constant",
+        "side": "upper",
+        "theorem": "LoopGT.AffineCongestion.MaxCostSqrtConstantUpper1.solution",
+        "value": "1"
+      },
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/claims/max_cost_sqrt_constant_upper_1.json": "ae27825eed5bc1b6dcedb33ae57081dca0868a86ddf802f325c906950605acb1",
+        "lean/LoopGT/Domains/AffineCongestion/Claims/MaxCostSqrtConstantUpper1.lean": "7a87f0c66267c28d55125cdaafee0af2bb1dfd8cf09dc4c91a12b5825e24779e"
+      },
+      "imports": {
+        "domains/affine_congestion/challenges/max_cost_sqrt_constant.json": "9743793b4b0a6bfe764f3a58aff7749bed2ac08f647041951ad8c2195f1086d0",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSqrtConstant.lean": "ea500e997f16f3b2bec05b3765cb79708f9218b778a501410861445817f50531",
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "affine_congestion@max_cost_sqrt_constant/calibration/20261206T190223Z"
+      ],
+      "sealed_at": "2026-12-07T05:14:53+00:00"
+    },
+    "affine_congestion:max_cost_strategy_size_upper_0": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "affine_congestion@max_cost_strategy_size",
+        "side": "upper",
+        "theorem": "LoopGT.AffineCongestion.MaxCostStrategySizeUpper0.solution",
+        "value": "0"
+      },
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/claims/max_cost_strategy_size_upper_0.json": "930e5402467c9fbba97bed7ef10b6c0ea087297fb3173cf2e12bf07961e8661e",
+        "lean/LoopGT/Domains/AffineCongestion/Claims/MaxCostStrategySizeUpper0.lean": "e497393548d0ac0d63e187d40f5dd644d6c52295a5df479d9ba5464fe05527e0"
+      },
+      "imports": {
+        "domains/affine_congestion/challenges/max_cost_strategy_size.json": "526c3a4f96f905ac3d1ea39c730462d7612589954227476b3bc114df63e348c2",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostStrategySize.lean": "82550e3b50afde302a1a6de2bea5a6e99682cb14d7c7939ff0dd7d7bbe606652",
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "affine_congestion@max_cost_strategy_size/calibration/20261206T140823Z"
+      ],
+      "sealed_at": "2026-12-07T05:30:54+00:00"
+    },
+    "affine_congestion:paving_matroid_symmetric_lower_158_over_107": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "affine_congestion@paving_matroid_symmetric",
+        "side": "lower",
+        "theorem": "LoopGT.AffineCongestion.PavingMatroidSymmetricLower158Over107.solution",
+        "value": "158/107"
+      },
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/claims/paving_matroid_symmetric_lower_158_over_107.json": "93efac210bf419599b5b9336768ee516df2f7d2ab5a4ea453f828c41f0f6c80c",
+        "lean/LoopGT/Domains/AffineCongestion/Claims/PavingMatroidSymmetricLower158Over107.lean": "be6e796c4f76c0c496a0aff26529fff208becf52aa628e57637d366e94438399"
+      },
+      "imports": {
+        "domains/affine_congestion/challenges/paving_matroid_symmetric.json": "4657b02a6901135fd47794e3df98d88c2f853dcb415f24a9160511ee8f67d277",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/PavingMatroidSymmetric.lean": "eaf8f3853395eacf8bcff1cc7e056cc070c3559723974d7ab74197118915c570",
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "affine_congestion@paving_matroid_symmetric/calibration/20261206T211737Z"
+      ],
+      "sealed_at": "2026-12-07T07:07:25+00:00"
+    },
+    "affine_congestion:paving_matroid_symmetric_upper_11_over_5": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "affine_congestion@paving_matroid_symmetric",
+        "side": "upper",
+        "theorem": "LoopGT.AffineCongestion.PavingMatroidSymmetricUpper11Over5.solution",
+        "value": "11/5"
+      },
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/claims/paving_matroid_symmetric_upper_11_over_5.json": "ef2da8951dbcad39c6bfd48f589c0f873659e687f78057a0eeefdb6b154ecb73",
+        "lean/LoopGT/Domains/AffineCongestion/Claims/PavingMatroidSymmetricUpper11Over5.lean": "b624b0a060e9929328efab3401238efa0da7136f5615678b7720ae8b62f26b2e"
+      },
+      "imports": {
+        "domains/affine_congestion/challenges/paving_matroid_symmetric.json": "4657b02a6901135fd47794e3df98d88c2f853dcb415f24a9160511ee8f67d277",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/PavingMatroidSymmetric.lean": "eaf8f3853395eacf8bcff1cc7e056cc070c3559723974d7ab74197118915c570",
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "affine_congestion@paving_matroid_symmetric/calibration/20261206T211737Z"
+      ],
+      "sealed_at": "2026-12-07T07:13:04+00:00"
+    },
     "affine_congestion:symmetric_max_cost_exact": {
       "domain": "affine_congestion",
       "files": {
@@ -344,6 +1252,146 @@
         "sha256": "22ef4526f903d0bb9a76ffe0c8f8f8b1a841a3b8933ff2cb5c642a2c98503cf4"
       },
       "sealed_at": "2026-12-02T16:15:43+00:00"
+    },
+    "affine_congestion@affine_series_parallel_symmetric": {
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/challenges/affine_series_parallel_symmetric.json": "f629d0559e6f1e8f99b7f72ea14dce9908e00c47e831d2b9ad5012ebdf100e3d",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/AffineSeriesParallelSymmetric.lean": "03d58b8c9e21c1e2f7fd3954b3b13aa5f738691ec1ebbb3b2b60ed3b4ea1aadb"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "challenge",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/affine_congestion/challenges/affine_series_parallel_symmetric_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261206T151536Z-setup_reviewer-claude-code-b619",
+        "sha256": "da99ceaa060be82be60d39b5561a4636d6937ad47a05c2e93f01c7c0f83758e2"
+      },
+      "sealed_at": "2026-12-06T15:22:57+00:00"
+    },
+    "affine_congestion@k_uniform_symmetric": {
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/challenges/k_uniform_symmetric.json": "73e7a9584ff4a495a2bf82e27e834d9c28ada01142a4c4dd925acb5381ab1286",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/KUniformSymmetric.lean": "ed6e2ed2aebe5f16aaecbfb5373f07f492bbdc22bb46211a5efdda1776c0051c"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "challenge",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/affine_congestion/challenges/k_uniform_symmetric_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261206T221939Z-setup_reviewer-claude-code-44af",
+        "sha256": "863654a3ceebf1ac6b75453c0cff39b12b6bdc2e894f22f4a88885e424efa09e"
+      },
+      "sealed_at": "2026-12-06T22:25:24+00:00"
+    },
+    "affine_congestion@max_cost_series_parallel_symmetric": {
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/challenges/max_cost_series_parallel_symmetric.json": "0d0cfce43992f8488ee247ea7d5f074fe9ab1a447845558c7964b50e1b41f7ca",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSeriesParallelSymmetric.lean": "6ff2f07b8451cf20343a8f65d5c50f7725f4bac96292b08cf40afcd64e303882"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "challenge",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/affine_congestion/challenges/max_cost_series_parallel_symmetric_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261207T005115Z-setup_reviewer-claude-code-ab7e",
+        "sha256": "8cca36a98cad82bb1c72a298ed5cc65bf6dc21c62a5454f90a86fce705b6b687"
+      },
+      "sealed_at": "2026-12-07T00:58:25+00:00"
+    },
+    "affine_congestion@max_cost_sqrt_constant": {
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/challenges/max_cost_sqrt_constant.json": "9743793b4b0a6bfe764f3a58aff7749bed2ac08f647041951ad8c2195f1086d0",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSqrtConstant.lean": "ea500e997f16f3b2bec05b3765cb79708f9218b778a501410861445817f50531"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "challenge",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/affine_congestion/challenges/max_cost_sqrt_constant_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261206T185314Z-setup_reviewer-claude-code-f7e8",
+        "sha256": "4ceaa93424cbb1b648682663c1b5168c0bb4d61e5f34974217583f43201805e2"
+      },
+      "sealed_at": "2026-12-06T19:02:23+00:00"
+    },
+    "affine_congestion@max_cost_strategy_size": {
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/challenges/max_cost_strategy_size.json": "526c3a4f96f905ac3d1ea39c730462d7612589954227476b3bc114df63e348c2",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostStrategySize.lean": "82550e3b50afde302a1a6de2bea5a6e99682cb14d7c7939ff0dd7d7bbe606652"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "challenge",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/affine_congestion/challenges/max_cost_strategy_size_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261206T135945Z-setup_reviewer-claude-code-178e",
+        "sha256": "9e7c42478b850f01cf27ab3ee6cad5abc31f51fef4ce5e54dbada97c25ef5f7f"
+      },
+      "sealed_at": "2026-12-06T14:08:23+00:00"
+    },
+    "affine_congestion@paving_matroid_symmetric": {
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/challenges/paving_matroid_symmetric.json": "4657b02a6901135fd47794e3df98d88c2f853dcb415f24a9160511ee8f67d277",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/PavingMatroidSymmetric.lean": "eaf8f3853395eacf8bcff1cc7e056cc070c3559723974d7ab74197118915c570"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "challenge",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/affine_congestion/challenges/paving_matroid_symmetric_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261206T211123Z-setup_reviewer-claude-code-dfdb",
+        "sha256": "e3c89343035ea6dd5da79bd81f5589226e5815daa9ef493dfcff16a6a363506c"
+      },
+      "sealed_at": "2026-12-06T21:17:37+00:00"
+    },
+    "affine_congestion@sequential_poa_n_players": {
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/challenges/sequential_poa_n_players.json": "f0d088ac1a76414114d190dd28811214dcb9c67d059a17ba411f7fb990f901d8",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/SequentialPoaNPlayers.lean": "c38167978d732908a22e121ce7f813a0a55c7f6477549c71246d322422ac785b"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "challenge",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/affine_congestion/challenges/sequential_poa_n_players_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261206T165328Z-setup_reviewer-claude-code-fc0e",
+        "sha256": "f5b3c553f782c566228e7f71c459ecc5f1d848602b2a0129632ec831cd298f08"
+      },
+      "sealed_at": "2026-12-06T17:00:02+00:00"
     },
     "pollution_shapley": {
       "domain": "pollution_shapley",

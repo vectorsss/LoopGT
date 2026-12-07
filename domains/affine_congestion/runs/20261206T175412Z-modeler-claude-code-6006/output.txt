@@ -1,0 +1,16 @@
+I fixed both targets the Prover flagged as `vacuous` (`errorTerm` and `fixedN`). The targets themselves were true, but each statement was missing the `Witness` conjunct that the audit requires (`AGENTS.md`, rule 2). The fix is in the statements only.
+
+**File changed:** only `lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSqrtConstant/Calibration.lean`. I left the sealed challenge, `calibration.json` and the other 12 targets alone.
+
+- **`Stmt_errorTerm`:** I added the conjunct `LoopGT.Witness family (fun _ => True)` just before the last conjunct, `NeverExceeds family (fun _ => True) …`.
+- **`Stmt_fixedN`:** it is now `LoopGT.Witness family (fun _ => True) ∧ ∀ (N₀ : ℕ) (c : Rat), (upper c ↔ …)`. This puts the guard in front of the `LowersUpperBound` inside `upper`, the same form as `Stmt_simplePaths` in `AffineSeriesParallelSymmetric`.
+- I added a sentence to each docstring saying why the `Witness` conjunct is there. The note on each target, which names its misreading, still holds.
+
+**Checks:**
+- The challenge module, its `Calibration` module and `LoopGT.Domains.AffineCongestion` all build.
+- I ran the audit's own vacuity check (`AuditCheck.lean --claim`) on throwaway `sorry` theorems of the two new statements. Both came back `checked`, not `vacuous`. I deleted the throwaway files afterwards.
+- The Lean lint finds nothing, `selftest affine_congestion` passes and `freeze check` reports the frozen files unchanged.
+
+**What's left:** `Calibration/Proof.lean` no longer builds. As expected, it fails only at `errorTerm` and `fixedN`, because their statements changed. I write no proofs, so this goes back to the Prover. Each proof needs the one extra conjunct `⟨gameConstant, gameConstant_valid, trivial⟩`, as their report already says.
+
+**Open choices / for a human to decide:** none. I recorded the decision in `notes/max_cost_sqrt_constant_calibration.md`. Nothing is committed.

@@ -1,0 +1,26 @@
+{
+  "id": "affine_series_parallel_symmetric_lower_287_over_200",
+  "title": "Q4: a lower bound above the published one: 287/200",
+  "domain": "affine_congestion",
+  "result_class": "bound",
+  "claim": "Solves the challenge affine_congestion@affine_series_parallel_symmetric of Q4: a lower bound above the published one: 287/200.",
+  "trust_level": "L1",
+  "status": "verified",
+  "lean_theorem": "LoopGT.AffineCongestion.AffineSeriesParallelSymmetricLower287Over200.solution",
+  "certificates": [],
+  "review_verdict": null,
+  "review_significance": null,
+  "human_signoff": null,
+  "research_run": null,
+  "review_run": null,
+  "unverified_sources": [],
+  "solves": {
+    "challenge": "affine_congestion@affine_series_parallel_symmetric",
+    "side": "lower",
+    "value": "287/200"
+  },
+  "declared": {
+    "agent": "Claude Code 2.1.337",
+    "model": "claude-opus-5-5"
+  }
+}

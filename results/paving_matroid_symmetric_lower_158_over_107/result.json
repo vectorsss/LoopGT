@@ -1,0 +1,26 @@
+{
+  "id": "paving_matroid_symmetric_lower_158_over_107",
+  "title": "Q6: a lower bound above the published one: 158/107",
+  "domain": "affine_congestion",
+  "result_class": "bound",
+  "claim": "Solves the challenge affine_congestion@paving_matroid_symmetric of Q6: a lower bound above the published one: 158/107.",
+  "trust_level": "L1",
+  "status": "verified",
+  "lean_theorem": "LoopGT.AffineCongestion.PavingMatroidSymmetricLower158Over107.solution",
+  "certificates": [],
+  "review_verdict": null,
+  "review_significance": null,
+  "human_signoff": null,
+  "research_run": null,
+  "review_run": null,
+  "unverified_sources": [],
+  "solves": {
+    "challenge": "affine_congestion@paving_matroid_symmetric",
+    "side": "lower",
+    "value": "158/107"
+  },
+  "declared": {
+    "agent": "Claude Code",
+    "model": "claude-opus-5-5"
+  }
+}

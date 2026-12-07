@@ -1,0 +1,7 @@
+{
+  "theorem": "LoopGT.AffineCongestion.MaxCostSeriesParallelSymmetricLower57453Over40000.solution",
+  "statement": "LoopGT.AffineCongestion.MaxCostSeriesParallelSymmetricLower57453Over40000.Stmt_solution",
+  "challenge": "max_cost_series_parallel_symmetric",
+  "side": "lower",
+  "value": "57453/40000"
+}

@@ -1,0 +1,7 @@
+{
+  "theorem": "LoopGT.AffineCongestion.PavingMatroidSymmetricLower158Over107.solution",
+  "statement": "LoopGT.AffineCongestion.PavingMatroidSymmetricLower158Over107.Stmt_solution",
+  "challenge": "paving_matroid_symmetric",
+  "side": "lower",
+  "value": "158/107"
+}

@@ -1,0 +1,19 @@
+All 13 calibration targets of `affine_congestion@max_cost_strategy_size` are now proved. The audit reports each one as `proved`, resting only on `propext`, `Classical.choice` and `Quot.sound`. Nothing was committed.
+
+**Why the build had failed:** a proof file from an earlier run was already there. Since then, the challenge has gained a named definition, `SizeClass s N`, for the class used by `lower`. It now requires two things: every strategy has at most `s` facilities, and the game has exactly `N` players. The proofs of four targets (`knownSqrtInstance`, `sizeOfStrategy`, `affineLatencies` and `asymmetric`) only showed the player count, so they no longer matched.
+
+**What I changed:** in `lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostStrategySize/Calibration/Proof.lean`, those four proofs now also show the size condition. That is the only file I edited. No `Stmt_*` statement and no other file changed, and no `sorry`, `axiom` or `native_decide` was added.
+
+**Checks:**
+- `lake build LoopGT.Domains.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.Proof` succeeds.
+- `python -m loopgt audit affine_congestion` reports all 13 targets as `proved`. The run of the targeted form the role asks for, `--only …Calibration.parameters`, gave:
+  ```
+  "theorem": "LoopGT.AffineCongestion.Challenges.MaxCostStrategySize.Calibration.parameters",
+  "status": "proved",
+  "axioms": ["propext", "Classical.choice", "Quot.sound"],
+  "literature_axioms": [], "log": ""
+  ```
+- The strict Lean lint's checks (`findings` and `refusals` from `ci/gate/lean_lint.py`) report nothing for the file. I called them directly, because the full lint command needs two commits to compare.
+- `python -m loopgt freeze check` reports that the frozen files are unchanged.
+
+None of the targets turned out false, so there is no `calibration_report.md`. I left `domains/affine_congestion/calibration.md` alone, because its sections are for the Setup's own targets, not a challenge's calibration. The decision is recorded in `notes/prover_max_cost_strategy_size_calibration.md`, and the full audit output is in the run directory as `audit_full.txt`.

@@ -1,0 +1,18 @@
+I proved `offPathActions`, the one calibration target still open for `affine_congestion@sequential_poa_n_players`. The statement is true. The full domain audit passes: all 50 theorems are proved.
+
+**What I changed:** only `lean/LoopGT/Domains/AffineCongestion/Challenges/SequentialPoaNPlayers/Calibration/Proof.lean`, by adding these theorems:
+- **`slope_F`, `intercept_F` and `gameF_valid`:** the coefficients of instance F (the game the target is about) as natural numbers, and the fact that the game is valid.
+- **`gameF_spe`:** `({0}, {1})` is the outcome of a subgame perfect equilibrium. Player 1 has only the strategy `{1}`, and player 0 then pays 1 on `{0}` against 2 on `{2}`.
+- **`gameF_not_one`:** the game's ratio does not exceed 1. Every strategy profile costs at least 3. `({2}, {1})` can't be an equilibrium outcome, because player 0 would switch to `{0}`, so every equilibrium outcome costs at most 3.
+- **`offPathActions`:** combines the three facts above.
+
+No statement was changed, and the file has no `sorry`, no new axiom and no `native_decide`.
+
+**Checks:**
+- `lake build` of the proof module succeeds.
+- `python -m loopgt audit affine_congestion --only …offPathActions` gives `proved`, using only `propext`, `Classical.choice` and `Quot.sound`.
+- The Lean lint finds nothing in the file, and `freeze check` reports the frozen files unchanged.
+
+**Decision:** I left `domains/affine_congestion/calibration.md` unchanged. The role instructions ask for a section there, but this task says to change no file outside the calibration folder. The previous calibration run made the same call.
+
+Nothing is committed. The report is `calibration_report.md` in the run directory, and I added a short section to `notes/sequential_poa_n_players_calibration.md`.

@@ -1,0 +1,14 @@
+{
+  "question": "sequential_poa_n_players",
+  "kind": "bound",
+  "lower": {
+    "predicate": "RaisesLowerBoundInLimit",
+    "type": "Rat",
+    "baseline": "J. Correa, J. de Jong, B. de Keijzer and M. Uetz, The Inefficiency of Nash and Subgame Perfect Equilibria for Network Routing, Mathematics of Operations Research 44(4), pp. 1286-1303, 2019, Theorem 5 and the paragraph after Corollary 1 at the end of Section 6 (the instances Γ_x with p = x√x and n = 6x^2 players, x >= 4 a square, have SPoA >= x/8 = √n/(8√6), so SPoA >= Ω(√n): the exponent of N is at least 1/2), https://doi.org/10.1287/moor.2018.0968 (authors' version: https://wwwhome.ewi.utwente.nl/~uetzm/Preprints/sequentiality-journal-final.pdf)"
+  },
+  "upper": {
+    "predicate": "LowersUpperBound",
+    "type": "Rat",
+    "baseline": "J. Correa, J. de Jong, B. de Keijzer and M. Uetz, The Inefficiency of Nash and Subgame Perfect Equilibria for Network Routing, Mathematics of Operations Research 44(4), pp. 1286-1303, 2019, end of Section 6 (\"it is trivially upper bounded by the number of players, n\", for nonnegative affine cost functions; also Section 1: \"the only known upper bound on the SPoA for an arbitrary number of players is -trivially- the number of players, n\"): the exponent of N is at most 1, https://doi.org/10.1287/moor.2018.0968 (authors' version: https://wwwhome.ewi.utwente.nl/~uetzm/Preprints/sequentiality-journal-final.pdf)"
+  }
+}

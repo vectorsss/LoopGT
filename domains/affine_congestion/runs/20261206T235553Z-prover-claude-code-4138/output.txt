@@ -1,0 +1,29 @@
+I proved all 13 calibration theorems, but only 12 pass the audit. `limitForm` is proved in Lean and still comes back `vacuous`, because its frozen statement can never pass the audit, whatever the proof.
+
+The proofs are in `lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSeriesParallelSymmetric/Calibration/Proof.lean`. That module builds with no `sorry`, no warnings and no `native_decide`. The repository's Lean lint reports nothing for the file, and `freeze check` passes. No other file was changed. Nothing was committed.
+
+**Audit** (`python -m loopgt audit affine_congestion --only <full theorem name>`, one run per target):
+
+| Target | Status |
+|---|---|
+| `lowerMonotone`, `upperMonotone`, `upperFloor`, `knownSeriesCopies`, `maxNotSum`, `notTooNarrow`, `allPaths`, `oneFacilityPerEdge`, `symmetricStrategies`, `worstEquilibrium`, `playersInLimit`, `parallelEdges` | `proved`, using only `propext`, `Classical.choice`, `Quot.sound` |
+| `limitForm` | `vacuous`: "LoopGT.LowersUpperBound holds vacuously where no valid instance satisfies its condition, and no conjunct LoopGT.Witness … beside it" |
+
+**Why `limitForm` fails:**
+- Its `↔` puts `upper c` where its holding makes the statement true. The audit then requires a `Witness` beside the `LowersUpperBound` inside `upper`, with the same condition.
+- That condition is `seriesParallelWithAtLeast M`, and `M` is bound by the `∃ M` inside `upper`.
+- The audit never matches a `Witness` outside that binder to a condition that uses `M`. So no conjunct added outside `upper` can satisfy it.
+- The sibling challenges pass because their `upper` has a fixed condition, which a top-level `Witness` covers.
+
+I did not work around it or change the challenge. One fix is to put `LoopGT.Witness family (seriesParallelWithAtLeast M) ∧` inside the `∃ M` of `upper`. That doesn't change what `upper` means, since `twoPairsN M` is always a witness. `limitForm`'s right-hand side then needs the same conjunct. The other fix is to state only the `upper c → …` direction in `limitForm`. I couldn't test either fix through the audit, because both change files the pipeline restores.
+
+**How the proofs work:**
+- The two-player games are checked exhaustively by `decide` over their profiles, using natural-number costs.
+- The `twoPairsN m` family is proved by hand for every `m`. It gives equilibrium cost 4(m+1) against 3(m+1) for the comparison profile, so the ratio 4/3 is reached with arbitrarily many players.
+- The lemmas for showing a path family is not series-parallel are copied from the `affine_series_parallel_symmetric` calibration rather than imported.
+
+I left `domains/affine_congestion/calibration.md` alone. It only holds the Setup's `nonempty`/`calibration` targets, and the task said to change no other file.
+
+Files are in the run directory `runs/20261206T235553Z-prover-claude-code-4138/` and in `notes/`:
+- calibration_report.md
+- max_cost_series_parallel_symmetric_calibration.md

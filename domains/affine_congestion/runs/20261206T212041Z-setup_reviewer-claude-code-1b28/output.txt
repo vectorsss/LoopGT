@@ -1,0 +1,24 @@
+I wrote eight misreadings of `affine_congestion@k_uniform_symmetric` to `runs/20261206T212041Z-setup_reviewer-claude-code-1b28/misreadings.md`, most likely first.
+
+I could not read the full text of the de Jong, Kern, Steenhuisen and Uetz paper. Springer requires a login, the Twente portal's PDF refused access, and the thesis page needs JavaScript. I used its abstract from the [Twente portal](https://research.utwente.nl/en/publications/the-asymptotic-price-of-anarchy-for-k-uniform-congestion-games) (which says the 1.35188 bound holds only "for all instances with sufficiently many players" and the 1.4131 bound "for all instances"), the question, `frontier.md`, the Setup and the Core. The one value taken from a passage I did not read is the 1.35189 asymptotic upper bound in item 3, quoted from `frontier.md`.
+
+Most items are told apart by one of two small games, whose numbers I checked by brute force under the Setup's definitions:
+
+- **G1:** 2 players, 2 facilities, k = 1, latencies `f₀(x) = x` and `f₁(x) = 2`.
+  - The worst equilibrium costs 4 in total and the optimum costs 3.
+  - So `sumExceeds G1 1` holds but `sumExceeds G1 (4/3)` does not.
+  - `maxExceeds G1 1` does not hold.
+  - It also has an equilibrium that costs 3, the same as the optimum, and no strict equilibrium.
+- **G2:** the same game with k = 2, made by adding a third facility that costs nothing. `sumExceeds G2 1` holds.
+
+The misreadings:
+1. Some sets of exactly k facilities, or "at most / at least k", in place of all k-subsets (`powersetCard k univ`).
+2. A separate k for each player (`∀ i, ∃ k` in place of `∃ k, ∀ i`), which breaks symmetry.
+3. Only many players: taking the asymptotic upper bound 1.35189 as a bound for every N, which would assume the answer to the open question. The upper baseline valid for every N is 28/13, or 1.4131 if the sketch is accepted. Any rational standing in for "≈ 1.35188" needs a check of which side of the true constant it lies on.
+4. A fixed k (for example k = 1, whose answer 4/3 is known) in place of the supremum over all k.
+5. Linear latencies only, positive slopes only, or the same latency on every facility (reading "uniform" as identical resources).
+6. Maximum social cost in place of sum.
+7. The best equilibrium or strict equilibria in place of the worst pure Nash equilibrium with weak inequality.
+8. A home-made ratio, `sSup`, or non-strict comparison in place of `sumExceeds`, caught by a game where every cost is 0 and by `sumExceeds G1 (4/3)` being false.
+
+As the task said, I wrote no review file and committed nothing. I recorded the decisions in `notes.md` in the run directory rather than in `notes/`, because the misreadings prompt says to write nothing else into the repository. The three challenge files showing as deleted in `git status` were already deleted when this run started.

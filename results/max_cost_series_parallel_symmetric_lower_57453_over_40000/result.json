@@ -1,0 +1,26 @@
+{
+  "id": "max_cost_series_parallel_symmetric_lower_57453_over_40000",
+  "title": "Q13: a lower bound above the published one: 57453/40000",
+  "domain": "affine_congestion",
+  "result_class": "bound",
+  "claim": "Solves the challenge affine_congestion@max_cost_series_parallel_symmetric of Q13: a lower bound above the published one: 57453/40000.",
+  "trust_level": "L1",
+  "status": "verified",
+  "lean_theorem": "LoopGT.AffineCongestion.MaxCostSeriesParallelSymmetricLower57453Over40000.solution",
+  "certificates": [],
+  "review_verdict": null,
+  "review_significance": null,
+  "human_signoff": null,
+  "research_run": null,
+  "review_run": null,
+  "unverified_sources": [],
+  "solves": {
+    "challenge": "affine_congestion@max_cost_series_parallel_symmetric",
+    "side": "lower",
+    "value": "57453/40000"
+  },
+  "declared": {
+    "agent": "Claude Code",
+    "model": "claude-opus-5-5"
+  }
+}

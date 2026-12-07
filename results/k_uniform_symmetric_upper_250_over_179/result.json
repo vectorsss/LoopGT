@@ -1,0 +1,26 @@
+{
+  "id": "k_uniform_symmetric_upper_250_over_179",
+  "title": "Q7: an upper bound below the published one: 250/179",
+  "domain": "affine_congestion",
+  "result_class": "bound",
+  "claim": "Solves the challenge affine_congestion@k_uniform_symmetric of Q7: an upper bound below the published one: 250/179.",
+  "trust_level": "L1",
+  "status": "verified",
+  "lean_theorem": "LoopGT.AffineCongestion.KUniformSymmetricUpper250Over179.solution",
+  "certificates": [],
+  "review_verdict": null,
+  "review_significance": null,
+  "human_signoff": null,
+  "research_run": null,
+  "review_run": null,
+  "unverified_sources": [],
+  "solves": {
+    "challenge": "affine_congestion@k_uniform_symmetric",
+    "side": "upper",
+    "value": "250/179"
+  },
+  "declared": {
+    "agent": "Claude Code",
+    "model": "claude-opus-5-5"
+  }
+}

@@ -1,0 +1,29 @@
+I proved all 13 calibration targets of `affine_congestion@max_cost_strategy_size`, and none of them turned out to be false. `python -m loopgt audit affine_congestion` reports every target as `proved`, using only `propext`, `Classical.choice` and `Quot.sound`. The new file builds with no warnings, the repository's Lean lint (`ci/gate/lean_lint.py`) finds nothing in it, and `freeze check` passes. I did not commit, as the task asked.
+
+The audit result for the 13 targets:
+```
+proved ...Calibration.lowerMonotone        ['propext', 'Classical.choice', 'Quot.sound']
+proved ...Calibration.upperMonotone        (same)
+proved ...Calibration.upperFloor           (same)
+proved ...Calibration.lowerBaselineHolds   (same)
+proved ...Calibration.knownSqrtInstance    (same)
+proved ...Calibration.playersFixed         (same)
+proved ...Calibration.sizeAtMost           (same)
+proved ...Calibration.sizeOfStrategy       (same)
+proved ...Calibration.affineLatencies      (same)
+proved ...Calibration.maxNotSum            (same)
+proved ...Calibration.asymmetric           (same)
+proved ...Calibration.exceedsRelation      (same)
+proved ...Calibration.parameters           (same)
+```
+
+The only new file is `lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostStrategySize/Calibration/Proof.lean`, with all the helper lemmas inside it. The main ideas:
+
+- **Monotone targets:** a valid game has at least one player, so the threshold `N^r * e^{g N}` grows with `r`. Costs are never negative, so a lower threshold is easier to exceed.
+- **`upperFloor`:** the game where each of `N` players has its own link always has ratio 1. Since `g N = o(log N)`, a large `N` makes `N^c * e^{g N}` fall below 1 for any `c < 0`, so no negative exponent can be an upper bound.
+- **`lowerBaselineHolds`:** the same game works here, because `N^b * e^{-1}` is below 1 for every `b < 0`.
+- **One-player targets (`playersFixed`, `exceedsRelation`):** in a valid one-player game the equilibrium costs at most any other profile, so `maxExceeds G t` forces `t < 1`.
+- **`parameters` with strategy size 0:** every strategy is empty, so every cost is 0 and the strict inequality in `maxExceeds` can never hold.
+- **The concrete games (`gameG3`, `ck05K2`, `gameG1`):** with latency `f(k) = k`, a player's cost is a whole number. Equilibria and costs are then checked mechanically with `decide`. For `¬ sumExceeds gameG3 (9/5)`, all 8 profiles are checked: every equilibrium has total cost at most 5 and every profile at least 3.
+
+I did not add a section to `domains/affine_congestion/calibration.md`. That file covers the Setup's own targets, and the task says to change nothing outside `Calibration/` for a challenge. I recorded this decision in `notes/max_cost_strategy_size_calibration.md`.

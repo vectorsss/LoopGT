@@ -1,0 +1,14 @@
+{
+  "question": "max_cost_series_parallel_symmetric",
+  "kind": "bound",
+  "lower": {
+    "predicate": "RaisesLowerBoundInLimit",
+    "type": "Rat",
+    "baseline": "B. Hao and C. Michini, Inefficiency of pure Nash equilibria in series-parallel network congestion games, preprint, Optimization Online, November 2021, Theorem 4 and its proof in Section 4 (on every class of networks closed under series composition the worst-case PoA of the maximum social cost is at least that of the total social cost; the construction keeps the number N of players), https://optimization-online.org/2021/11/8685/ (read: https://optimization-online.org/wp-content/uploads/2021/11/8685-1.pdf; Theorem 1.5 of the later version, B. Hao and C. Michini, Inefficiency of pure Nash equilibria in network congestion games: the impact of symmetry and graph structure, https://optimization-online.org/wp-content/uploads/2023/02/B.-Hao-and-C.-Michini-Inefficiency-of-pure-Nash-equilibria-in-network-congestion-games-the-impact-of-symmetry-and-graph-structure.pdf, published in ACM Transactions on Economics and Computation 12(3), 2024, https://doi.org/10.1145/3665590), combined with B. Hao and C. Michini, The price of anarchy in series-parallel network congestion games, Mathematical Programming 203, pp. 499-529, 2024, Theorem 2 and its proof in Section 5 (the PoA of the total cost of symmetric series-parallel network congestion games with affine delays is at least 27/19 - epsilon, where epsilon -> 0 as N -> infinity; numbering of the preprint of 30 September 2021, https://optimization-online.org/wp-content/uploads/2020/11/8108.pdf), https://doi.org/10.1007/s10107-022-01803-w"
+  },
+  "upper": {
+    "predicate": "LowersUpperBound",
+    "type": "Rat",
+    "baseline": "G. Christodoulou and E. Koutsoupias, The price of anarchy of finite congestion games, Proceedings of the 37th Annual ACM Symposium on Theory of Computing (STOC 2005), pp. 67-73, 2005, Theorem 7, page 71 (the pure price of anarchy of symmetric linear congestion games for the maximum social cost is at most 5/2, for every number of players, so also for all large N on series-parallel networks; Theorem 6 of the authors' version, https://cgi.di.uoa.gr/~gchristo/p67-christodoulou.pdf), https://doi.org/10.1145/1060590.1060600"
+  }
+}

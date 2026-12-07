@@ -1,0 +1,26 @@
+My verdict on `affine_congestion@sequential_poa_n_players` is **REVISE**, with one required change to the calibration. The statement itself and both baselines are right.
+
+The review is in `domains/affine_congestion/challenges/sequential_poa_n_players_review_agent.md`. My notes, the text of both papers and the enumeration scripts are in the run directory's `notes/`. I did not change any of the four files under review.
+
+**What is right**
+- **Model:** the sequential game, the strategies, subgame perfect equilibrium and the worst-case relation all match Correa, de Jong, de Keijzer and Uetz (2019), Section 3 and equation (2). The comparison is a weak inequality, the condition applies on and off the path of play, and every strategy must choose one of the player's own options at every history.
+- **What it measures:** the challenge asks for the growth exponent of the worst case W(N), with a small error allowed. `lower c` says the exponent is at least c, for some c above 1/2. `upper c` says it is at most c, for some c below 1.
+- **Baselines:** 1/2 and 1 are exactly what Section 6 gives: the √n/(8√6) construction (n = 6x²) and the trivial bound of n, which I re-derived.
+- **Degenerate games:** no game with a zero optimum has a costly equilibrium outcome, so a solution cannot win trivially.
+- **Calibration facts:** I re-derived every claim about the seven two-player instances by checking every possible play, written independently. The `knownTwoPlayers` instance matches de Jong and Uetz (2019), Example 2, which I read.
+- **Builds:** both `lake build` commands succeed and `selftest affine_congestion` passes.
+
+**Required change**
+Misreading 2 has a second half that no target catches: a strategy may pick a set of facilities the player is not allowed, at histories off the path of play. Under that reading all seven instances give exactly the same equilibrium outcomes, so every target still holds.
+- I found a small game that tells the two readings apart: slopes `1,0,0`, intercepts `0,2,2`, player 0 chooses `{0}` or `{2}`, player 1 has only `{1}`.
+- Under the correct definition its only equilibrium outcome is the optimum, of cost 3. Under the misreading, a threat makes `({2},{1})`, of cost 4, an outcome as well.
+- The fix is a new distinguish target stating `¬ seqSumExceeds gameF 1` for this game. The review spells out the condition for when it is done.
+
+The review also lists four suggestions, none required:
+- The quote of the open question differs from the authors' version I read.
+- The authors' links now permanently redirect to a new address.
+- The upper side's floor sits at exponent 0, well below the published 1/2.
+- `subgamePerfect` could also assert that the optimum is an equilibrium outcome.
+
+**Open choices**
+The review also records the choices the source leaves open. The main one: stating the question as a polynomial exponent means a bound like √N·log N would not solve the lower side.

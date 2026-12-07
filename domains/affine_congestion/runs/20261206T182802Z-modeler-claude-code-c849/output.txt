@@ -1,0 +1,26 @@
+I fixed the one required change from the Setup Reviewer: the last part of `Stmt_allGames` no longer holds without its hypothesis. The change is in the statement only, so `Calibration/Proof.lean` now fails to build at `allGames` (around line 569) until a Prover updates that one proof. Nothing is committed.
+
+**Files changed**
+- `lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSqrtConstant/Calibration.lean`
+- `domains/affine_congestion/challenges/max_cost_sqrt_constant/calibration.json` (one note only)
+
+**Required change 1: `Stmt_allGames`.** I took the reviewer's second option. The old version let `g` be picked separately for each of the two games, so it could be proved for any `c` without using `upper c`. The new version reads:
+
+`∀ c, upper c → ∃ g, IsLittleOSqrt g ∧ (∀ G, family.valid G → ¬ scaledMaxExceeds g G c) ∧ ¬ scaledMaxExceeds g gameG3 c ∧ ¬ scaledMaxExceeds g gameConstant c`
+
+- **It needs its hypothesis now:** one `g` has to cover every valid game. For `c < 1` no such `g` exists, by the same construction from [CK05] that `Stmt_upperFloor` uses.
+- **It catches the symmetric-only misreading:** under that reading `upper (1/2)` would hold, but the conclusion would be false.
+- **Docstring:** it no longer says that `upper c` "constrains both". It explains the above and points to `Stmt_fixedN` for the class of games `upper` covers, and to `Stmt_singleInstance` for `lower`.
+
+**Optional suggestions.**
+- I took Suggestion 1, which only touches wording: the docstring of `Stmt_errorTerm` and its note in `calibration.json` now say that this target tests the relation and the baseline, and that `Stmt_fixedN` tests the error term of `upper`.
+- I did not take Suggestions 2 and 3. Both edit docstrings in the challenge's own Lean file, which the reviewer approved, and the task said to change only what the objection requires.
+
+**Checks**
+- The challenge module and its `Calibration` module both build.
+- I ran the audit's vacuity check on a throwaway `sorry` theorem of the new `Stmt_allGames`. It came back `checked`, not `vacuous`, and I deleted the scratch files afterwards.
+- The Lean lint finds nothing, `selftest affine_congestion` passes, and `freeze check` reports the frozen files unchanged.
+
+**For the Prover:** the fix in `Proof.lean` is one line, from `⟨g, hg, -, hnever⟩`: `⟨g, hg, fun G hG => hnever G hG trivial, hnever _ gameG3_valid trivial, hnever _ gameConstant_valid trivial⟩`.
+
+**Open choices / for a human to decide:** none. I recorded the decisions in `notes/max_cost_sqrt_constant_calibration.md`.

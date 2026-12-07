@@ -1,0 +1,21 @@
+I wrote eight misreadings of `max_cost_sqrt_constant` to `runs/20261206T170341Z-setup_reviewer-claude-code-0516/misreadings.md`, most likely first. As the task asked, I wrote no review file.
+
+Most of the items are tested on two small games from Christodoulou and Koutsoupias, *The price of anarchy of finite congestion games* (STOC 2005), the source of the √N lower bound. In both, every latency is f(k) = k:
+- **3 players:** the worst equilibrium has max cost 4 against an optimum of 2, so a ratio of 2.
+- **7 players:** max cost 9 against 3, so a ratio of 3.
+
+The misreadings:
+1. **Lower bound from a single game.** The 3-player game already has a ratio above 1.1·√3, so a statement that one game is enough would "raise" the constant above the known lower bound of 1 without telling us anything about large N.
+2. **Upper bound with no o(1) slack.** Requiring "ratio ≤ c√N for every N" is false for c = 1 at N = 3 (2 > √3), even though c = 1 is still possible. The paper's own bound, 1 + √(5N/2), also fails to prove c ≤ √(5/2) unless an ε slack is allowed.
+3. **A fixed N, or the ratio without dividing by √N.** Then pinning down the value at one small N would count as answering a question about the constant.
+4. **Wrong square root or wrong count.** For example `Nat.sqrt` (which gives `Nat.sqrt 3 = 1`), or the square root of the number of facilities instead of the number of players.
+5. **Sum cost instead of max cost.** The sum ratio never exceeds 5/2, but the 7-player game has a max ratio of 3.
+6. **Restricting to symmetric games or to particular latencies.** Symmetric games never exceed 5/2; the 7-player game is not symmetric and exceeds it.
+7. **"Every equilibrium" instead of "some equilibrium".** In the 3-player game the optimal profile is itself an equilibrium, with ratio 1.
+8. **Lower bound along only some N rather than every large N.** No single game can tell these apart, so the form of the statement has to be checked directly. Proving the known bound of 1 for every large N also needs a padding step: adding a player who uses a zero-cost facility of their own.
+
+Two judgment calls, both recorded in `decisions.md` in the run directory:
+- **Grouping in the paper's construction.** The extracted text of the paper's lower-bound proof appears to give the wrong grouping of players. I used groups of k − 1 players, the only reading under which the profile is an equilibrium.
+- **Where I recorded decisions.** I put them in the run directory rather than `notes/`, because the misreadings instructions say to write nothing else into the repository.
+
+I didn't open the challenge's files, its earlier reviews, `notes/` or other runs. I downloaded the authors' copy of the paper to `/tmp`, outside the repository, and committed nothing.

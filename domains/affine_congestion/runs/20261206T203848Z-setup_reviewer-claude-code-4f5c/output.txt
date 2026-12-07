@@ -1,0 +1,15 @@
+I've written eight likely misreadings of question Q6 to `runs/20261206T203848Z-setup_reviewer-claude-code-4f5c/misreadings.md`. No review file was written and nothing was committed.
+
+I couldn't read the Hao–Michini paper: both DOIs are behind a sign-in or return 403, and I found no preprint. The list therefore rests on the question as `domains/affine_congestion/frontier.md` states it, whose author read the paper in full, and on standard matroid definitions. I recorded this decision in `notes/misreadings_paving_matroid_symmetric.md`. A human could leave the manuscript in `notes/sources/` to check two items against the paper: the definition of paving (item 1) and the 6-player instance (item 8).
+
+Most of the checks use one small game: 2 players, 2 facilities, strategies `{{0},{1}}`, latencies `f₀(k) = k` and `f₁(k) = 2`. Its optimum costs 3 and its worst weak equilibrium costs 4, so `sumExceeds G r` holds exactly when `r < 4/3`.
+
+The misreadings, most likely first:
+1. **Uniform matroids only.** Paving is read as "circuits strictly larger than the rank", which admits only uniform matroids. The bases `{{0,2},{1,2}}` on 3 facilities form a paving matroid that is not uniform, so the right condition must admit them.
+2. **Any equal-size strategies.** The strategy set is only required to be a subset of the bases, or the basis exchange axiom is left out. `{{0,1},{2,3}}` is not the basis set of any matroid, so it must be rejected.
+3. **Symmetry dropped.** Each player gets their own paving matroid; the 2-player game with strategies `{{0}}` and `{{1}}` shows the difference.
+4. **Independent or spanning sets instead of bases.** For the rank-1 matroid on 2 elements, `{∅,{0},{1}}` and `{{0},{1},{0,1}}` must be rejected.
+5. **Wrong equilibrium notion.** Taking the best equilibrium, every equilibrium, or strict equilibria: the small game exceeds 1 only under some weak equilibrium.
+6. **Maximum cost instead of sum cost.** In the small game, `sumExceeds G 1` holds but `maxExceeds G 1` fails.
+7. **Wrong comparison at the edges.** A weak inequality, or a ratio with `/` and `sSup`, gives wrong values at the boundary. Exact facts: `sumExceeds G (4/3)` is false, `sumExceeds G (4/3 − 1/100)` is true, and a game whose optimum costs 0 exceeds no `r ≥ 0`.
+8. **Fixed number of players.** The condition must admit both N = 2 and N = 6, since the 13/9 lower bound comes from a 6-player instance.

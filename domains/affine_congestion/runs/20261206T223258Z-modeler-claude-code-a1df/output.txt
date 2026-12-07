@@ -1,0 +1,40 @@
+I've drafted the challenge `affine_congestion@max_cost_series_parallel_symmetric` and its calibration. Both Lean modules build, the Lean lint finds nothing, and the frozen-file check passes. Nothing is committed and no proofs are written.
+
+The full unit suite ran 2054 tests with 1 failure, and it is unrelated to these files. The failing test, `auto_solve_test …test_it_refuses_an_agent_run_and_another_branch`, fails only because this agent run sets `LOOPGT_RUN_DIR`; with that unset, its module passes all 9 tests. The selftest passes, `status` exits cleanly, `levels` shows the challenge as `draft`, and the calibration has every target kind it needs.
+
+**Only the limit part of the question is stated.** The challenge asks for `limsup_{N→∞} PoA(N)` of the maximum social cost on series-parallel network games:
+- **`lower c`:** for every `M`, every `b < c` is exceeded by a valid game with at least `M` players, and `c > 27/19`.
+- **`upper c`:** for some `M`, no valid game with at least `M` players exceeds `c`, and `c < 5/2`.
+
+The "as a function of N" part is not stated. A function of `N` has no single rational value, and no published bound on it depends on `N` in a form a parameter could improve: the lower bound is a limit, and the upper bound is 5/2 for every `N`. The docstring says this, and records `PoA(1) = 1`.
+
+**Baselines (I opened every source):**
+- **Lower, 27/19:** Hao and Michini, 2021 preprint (Optimization Online 8685), Theorem 4. It turns a total-cost instance into a max-cost instance with the same ratio and the same `N`. Combined with Hao and Michini, Math. Prog. 2024, Theorem 2 (27/19 − ε as `N → ∞`).
+- **Upper, 5/2:** Christodoulou and Koutsoupias (STOC 2005), Theorem 7, which covers all symmetric games. Hao and Michini's own max-cost bound (Theorem 3) works out to 6 for affine delays, so it is weaker. I also checked their 2023 version and found nothing stronger.
+
+**Other choices:**
+- The series-parallel definitions are copied word for word from the sealed challenge `affine_series_parallel_symmetric`, because a challenge may import only the Setup, the Core and libraries.
+- There is no certificate module: no direction is solved by a single instance.
+
+**Calibration (13 targets):**
+- **`monotone`:** one target on each side.
+- **`floor` on the upper side, at 4/3:** a single game can't serve as the floor of a side stated for all large `N`. So it uses a family I built after the construction in Hao and Michini's Theorem 4: `2(m+1)` players on `(0‖1)∘(2‖3)`, where every game attains 4/3.
+- **`known`:** Theorem 4's construction applied to the two-link game gives I1.
+- **`distinguish`:** one target per misreading 1–6 and 8, and two for misreading 7 (the instances, and the form of the two sides).
+
+Every value was checked by exhaustive enumeration; the family was checked for `m = 0` and `m = 1`. The script is `scripts/enum.py` in the run directory.
+
+**For a human to decide:**
+1. Is a separate per-`N` challenge wanted, for example fixed `N = 2` or `N = 3`?
+2. The floor family was built for this calibration, not taken from a paper; the reviewer should accept or reject that source.
+3. Misreading 7's half that says a side's condition must contain `numPlayers = N` applies only to a per-`N` side, which this challenge does not have.
+
+My decisions are recorded in `notes/max_cost_series_parallel_symmetric_modeler.md`.
+
+Files are in `domains/affine_congestion/challenges/`:
+- max_cost_series_parallel_symmetric.json
+- max_cost_series_parallel_symmetric/calibration.json
+
+And in `lean/LoopGT/Domains/AffineCongestion/Challenges/`:
+- MaxCostSeriesParallelSymmetric.lean
+- MaxCostSeriesParallelSymmetric/Calibration.lean

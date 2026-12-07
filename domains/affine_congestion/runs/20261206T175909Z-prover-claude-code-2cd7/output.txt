@@ -1,0 +1,31 @@
+All 14 calibration targets for `affine_congestion@max_cost_sqrt_constant` are now proved, using only the three standard axioms. None of the targets turned out to be false, so there is no `calibration_report.md`.
+
+**What I changed:** `Calibration/Proof.lean` already held a complete attempt from an earlier run, but it failed to build on two theorems. `Stmt_errorTerm` and `Stmt_fixedN` now include a conjunct saying some valid game exists (`Witness family (fun _ => True)`), and the old proofs didn't cover it. I supplied it with the one-player game `gameConstant`. I also wrapped two lines that went over Mathlib's 100-character limit. Nothing else in the proofs changed.
+
+**Checks:**
+- `lake build LoopGT.Domains.AffineCongestion.Challenges.MaxCostSqrtConstant.Calibration.Proof` succeeds.
+- The file has no `sorry`, `axiom` or `native_decide`.
+- The Lean lint (`ci/gate/lean_lint.py`'s `findings` and `refusals`) finds nothing in the file.
+- `python -m loopgt freeze check` reports frozen files OK.
+- I ran `python -m loopgt audit affine_congestion --only Calibration.<name>` once for each target, because `--only MaxCostSqrtConstant.Calibration` matched nothing. The results are saved in the run directory as `audit.txt`:
+
+```
+...Calibration.lowerMonotone      proved  propext,Classical.choice,Quot.sound
+...Calibration.upperMonotone      proved  propext,Classical.choice,Quot.sound
+...Calibration.upperFloor         proved  propext,Classical.choice,Quot.sound
+...Calibration.lowerCeiling       proved  propext,Classical.choice,Quot.sound
+...Calibration.lowerBaselineHolds proved  propext,Classical.choice,Quot.sound
+...Calibration.knownCK05K2        proved  propext,Classical.choice,Quot.sound
+...Calibration.singleInstance     proved  propext,Classical.choice,Quot.sound
+...Calibration.errorTerm          proved  propext,Classical.choice,Quot.sound
+...Calibration.fixedN             proved  propext,Classical.choice,Quot.sound
+...Calibration.realSqrt           proved  propext,Classical.choice,Quot.sound
+...Calibration.maxNotSum          proved  propext,Classical.choice,Quot.sound
+...Calibration.allGames           proved  propext,Classical.choice,Quot.sound
+...Calibration.someEquilibrium    proved  propext,Classical.choice,Quot.sound
+...Calibration.everyN             proved  propext,Classical.choice,Quot.sound
+```
+
+**Decision:** I did not edit `domains/affine_congestion/calibration.md`. Its sections are for the Setup's `nonempty` and `calibration` targets, and this task forbids changing files outside the `Calibration/` folder. I recorded this in `notes/max_cost_sqrt_constant_calibration.md`.
+
+Nothing is committed.
