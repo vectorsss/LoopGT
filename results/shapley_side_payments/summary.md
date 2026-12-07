@@ -15,8 +15,11 @@ case does not mean that every emission is strictly inside its bounds. A player w
 emits zero in the grand coalition's optimum, where its lower bound is active. For example, with
 `n = 2`, `a = 1` and `ē = (2, 3)`, the cooperative emissions are `(0, 1)`, so player `0`'s lower
 bound is active, and the capacities differ; yet every `ē_i ≥ 2`, and no side payment is needed. With at most four players the IDP is never negative; for every `n ≥ 5` some game
-has a player whose IDP is negative at the start. Stock-dependent feedback equilibria, if any exist
-(the open challenge `stock_dependent_feedback_equilibria`), are not covered.
+has a player whose IDP is negative at the start. Feedback equilibria that depend on the stock are
+outside the theorem's scope. Some valid game has one, in locally Lipschitz stationary strategies,
+by the sealed solution `stock_dependent_feedback_equilibria_proof` of the challenge
+`stock_dependent_feedback_equilibria`; the Shapley value and the IDP built on such an equilibrium
+are not settled by that solution or by this claim.
 
 **Trust level.** L1: `shapleySidePayments` is proved in Lean against the sealed Setup.
 
@@ -25,7 +28,7 @@ has a player whose IDP is negative at the start. Stock-dependent feedback equili
 `Classical.choice`, `Quot.sound`.
 
 **Review level.** `draft`: the claim unit is neither sealed nor frozen. The Setup is at level
-`agent`.
+`human` (`python -m loopgt levels`: `pollution_shapley human`).
 
 **Why it matters.** Petrosjan and Zaccour present the Shapley value, paid out by a time-consistent
 IDP, as the answer to "how to design transfer mechanisms" that make cooperation worth joining. In
@@ -52,9 +55,10 @@ open challenge `convex_game_binding_emissions`.
 Written by `auto-research` from the review and the record of its run. The reasons are in [review.md](review.md).
 
 *   Round 1: `SIGNIFICANCE: SUBSTANTIVE`, `VERDICT: APPROVE`.
-*   Review run: `20261207T064501Z-reviewer-claude-code-7bfc` (backend `claude-code`, model `claude-opus-5-5`).
-*   Refutation run: `20261207T064138Z-explorer-claude-code-a2c7` (backend `claude-code`, model `claude-opus-5-5`): `HYPOTHESES: satisfied`, `REFUTATION: none`, in [review_refutation.md](review_refutation.md).
+*   Review run: `20261207T073706Z-reviewer-claude-code-1795` (backend `claude-code`, model `claude-opus-5-5`).
+*   Refutation run: `20261207T073249Z-explorer-claude-code-dfa7` (backend `claude-code`, model `claude-opus-5-5`): `HYPOTHESES: satisfied`, `REFUTATION: none`, in [review_refutation.md](review_refutation.md).
 *   Unverified sources:
     *   L. Petrosjan and G. Zaccour, "Time-consistent Shapley value allocation of pollution cost reduction", Journal of Economic Dynamics and Control 27(3) (2003) 381-398, DOI 10.1016/S0165-1889(01)00053-7.
     *   H. Benchekroun and F. Taherkhani, "Adaptation and the Allocation of Pollution Reduction Costs", Dynamic Games and Applications 4(1) (2014) 32-57, DOI 10.1007/s13235-013-0085-8.
     *   L. A. Petrosyan and G. Zaccour, "Cooperative Differential Games with Transferable Payoffs", in Handbook of Dynamic Game Theory (2018), DOI 10.1007/978-3-319-44374-4_12.
+    *   F. Xu and A. Tur, "A Cooperative Pollution Control Differential Game with Randomly Switching Payoffs", Games 17(3) (2026) 28, DOI 10.3390/g17030028.

@@ -1,0 +1,20 @@
+I made both wording changes the review asked for and committed them on `agent/revise-shapley-side-payments-1207-0731` as `9b8e4fb`. Nothing is left uncommitted.
+
+1. **Stock-dependent equilibria.** `claim.md` and `summary.md` no longer call `stock_dependent_feedback_equilibria` an open challenge or say "if any exist." Both now say three things:
+   - Such equilibria are outside this theorem's scope.
+   - Their existence is proved by the sealed solution `stock_dependent_feedback_equilibria_proof`: some valid game has a stationary equilibrium, in locally Lipschitz strategies, that depends on the nonnegative stock.
+   - Neither that solution nor this claim says anything about the Shapley value or the per-period payout to each player (the IDP) built on such an equilibrium.
+
+   I checked the challenge's Lean statement and `sealed.lock` before writing this.
+2. **Setup level.** `summary.md` now gives the Setup as `human` and the claim as `draft`, which is what `python -m loopgt levels` reports.
+
+Other changes:
+- **`response.md`:** rewritten. It quotes each required change with its "Done when", says what I did, and names review run `20261207T071906Z-reviewer-codex-2ea8`.
+- **`result.json`:** `research_run` is now this run's id, and the three review fields are null because the last review judged an earlier version.
+- **Unchanged:** the Lean files, `evidence.md` and `sources.json`. The status stays `candidate`.
+
+**Review level:** the claim is `draft` (neither sealed nor frozen) and the Setup is `human`. It has no review yet for this round: auto-research starts the Reviewer and commits the review.
+
+**Checks:** `freeze check` passes. `status` reports one expected gap: `runs.json` has no entry yet for this run, which the pipeline adds when it records the run. I didn't rerun the Lean audit, since no Lean file changed.
+
+My decisions are recorded in `notes/checkpoint_shapley_side_payments.md`, which is not committed.

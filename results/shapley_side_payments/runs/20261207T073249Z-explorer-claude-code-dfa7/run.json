@@ -1,0 +1,33 @@
+{
+  "run_id": "20261207T073249Z-explorer-claude-code-dfa7",
+  "status": "completed",
+  "role": "explorer",
+  "backend": "claude-code",
+  "backend_version": "2.1.337",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": "discoveryloop4gametheory[bot]",
+  "base_commit": "9b8e4fba6f4a9fe7f24f3aaec5f9a55c77d76f89",
+  "started": "2026-12-07T07:32:49+00:00",
+  "finished": "2026-12-07T07:37:06+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": null,
+  "review_kind": null,
+  "reviewed_files": null,
+  "reviewed_imports": null,
+  "review_sha256": null,
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 28,
+    "output_tokens": 18954,
+    "cache_read_input_tokens": 674476,
+    "cache_creation_input_tokens": 54892
+  }
+}

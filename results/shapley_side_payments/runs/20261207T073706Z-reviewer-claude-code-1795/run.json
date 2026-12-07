@@ -1,0 +1,40 @@
+{
+  "run_id": "20261207T073706Z-reviewer-claude-code-1795",
+  "status": "completed",
+  "role": "reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.337",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": "discoveryloop4gametheory[bot]",
+  "base_commit": "9b8e4fba6f4a9fe7f24f3aaec5f9a55c77d76f89",
+  "started": "2026-12-07T07:37:06+00:00",
+  "finished": "2026-12-07T07:49:43+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "pollution_shapley:shapley_side_payments",
+  "review_kind": "content",
+  "reviewed_files": {
+    "domains/pollution_shapley/claims/shapley_side_payments.json": "df13c61d7bbacaf970587e7bf6401949ee047d5a357ce93c37f21b3925f82011",
+    "lean/LoopGT/Domains/PollutionShapley/Claims/ShapleySidePayments.lean": "31e722d547d0ff84f372b918a48ec8041c2cbd7af85ad7fb2185c6230d64e728"
+  },
+  "reviewed_imports": {
+    "lean/LoopGT/Domains/PollutionShapley/Challenges/MinimaxCharacteristicFunction.lean": "152cc16503570efb49e3f37793bbcc8f8ba1ddae12b225655af8cdcfd516df23",
+    "lean/LoopGT/Domains/PollutionShapley/Claims/MinimaxShapleyShift.lean": "240941d58f1571aa15ede95055e54f5f484a4e0ef797401dec0db3c292f38786",
+    "lean/LoopGT/Domains/PollutionShapley/Setup.lean": "9ccbe22bc9e05d63e111fe732d38a7eed8ef48488fe932a2db490a27bf8e0973"
+  },
+  "review_sha256": "17630408d93e0e6b4b24269f43c1b422774e2b9b12df427c2d288dd93e1cb116",
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 272988,
+    "output_tokens": 68315,
+    "cache_read_input_tokens": 4712713,
+    "cache_creation_input_tokens": 236567
+  }
+}

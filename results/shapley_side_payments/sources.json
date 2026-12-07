@@ -143,6 +143,24 @@
       "read": "none",
       "note": "Survey chapter by the authors of [PZ03] on time consistency, IDPs and the Shapley value in cooperative differential games; not read. It may restate the pollution example of [PZ03] and may remark on transfers or on the sign of IDPs; unlikely to treat binding emission bounds.",
       "uses": []
+    },
+    {
+      "authors": [
+        "F. Xu",
+        "A. Tur"
+      ],
+      "title": "A Cooperative Pollution Control Differential Game with Randomly Switching Payoffs",
+      "venue": "Games 17(3), article 28",
+      "year": 2026,
+      "doi": "10.3390/g17030028",
+      "arxiv": null,
+      "links": [
+        "https://doi.org/10.3390/g17030028",
+        "https://ideas.repec.org/a/gam/jgames/v17y2026i3p28-d1954736.html"
+      ],
+      "read": "abstract",
+      "note": "Abstract read on IDEAS/RePEc; MDPI refused the full text (403). Cooperative pollution-control differential game with a one-time random increase of the damage weight; under emission caps the characteristic function uses a worst-case benchmark for outsiders, not the Nash-based one of [PZ03]; a Shapley payment schedule along the stochastic path. Might treat binding caps or the sign of the payments in that model.",
+      "uses": []
     }
   ]
 }

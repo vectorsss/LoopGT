@@ -1,290 +1,320 @@
 # Review: `shapley_side_payments`
 
-Reviewer run `20261207T064501Z-reviewer-claude-code-7bfc`. This is the review of the operator's
-revision round, which answers the blind second review `20261206T144542Z-reviewer-codex-57f9`. The
-unit reviewed:
+Reviewer run `20261207T073706Z-reviewer-claude-code-1795`. This is the review of the operator's
+revision round, research run `20261207T073145Z-researcher-claude-code-0935`. That round answers the
+review of run `20261207T071906Z-reviewer-codex-2ea8` (`SUBSTANTIVE`, `REVISE`, two wording changes).
+The unit reviewed:
 
 *   `domains/pollution_shapley/claims/shapley_side_payments.json`;
 *   `lean/LoopGT/Domains/PollutionShapley/Claims/ShapleySidePayments.lean`;
 
-both at commit `74668e6`. `git log` shows that neither file, nor the proof folder
-`Claims/ShapleySidePayments/`, has changed since `5983ce6`, the round that the review of round 2
-approved.
+both at commit `9b8e4fb`. `git log` shows that neither file, nor the proof folder
+`Claims/ShapleySidePayments/`, has changed since `5983ce6`. The last round changed only `claim.md`,
+`summary.md`, `result.json` and `response.md` (`git diff 70e09cd 9b8e4fb --stat`).
 
 ## How I worked
 
-1.  I read `claim.md`, the claim unit, the sealed `Setup.lean` and the definition of
-    `nashThreshold` in `MinimaxShapleyShift.lean`.
-2.  I did my own literature search and wrote `review_literature.md`.
-3.  Only then did I read the rest of `results/shapley_side_payments/`: the previous `review.md`,
-    `response.md`, `summary.md`, `result.json`, `sources.json`, `evidence.md` and the Explorer's
-    `review_refutation.md` of this round.
+1.  I read `claim.md`, the claim unit's JSON and its statement file, nothing else of the result.
+2.  I did my own literature search and wrote `review_literature.md`. I replaced the previous
+    Reviewer's file of that name. I did not open `domains/pollution_shapley/frontier.md`, then or
+    later.
+3.  Then I read the rest of `results/shapley_side_payments/`: `response.md`, the previous
+    `review.md`, `summary.md`, `result.json`, `sources.json`, `evidence.md` and the Explorer's
+    `review_refutation.md` of this round. I also read the sealed `Setup.lean`.
+4.  `response.md` answers a review that is not on this branch. That review's files are in this
+    work tree, under `runs/20261207T071906Z-reviewer-codex-2ea8/`, so I read its `review.md`
+    there. I also read its extracted texts of [BT13], [LPHBA18] and Zaccour's tutorial
+    (G-2007-92).
 
-I did not open `domains/pollution_shapley/frontier.md`. Nobody was watching the run, so I made
-every decision below myself.
+Nobody was watching the run, so I made every decision below myself. One slip, now corrected: my
+first write of `review_literature.md` used a wrong absolute path, outside this work tree. I moved
+the file into `results/shapley_side_payments/` and removed the empty directories that the write
+had created. No other file outside the work tree was touched.
 
 ## Earlier required changes
 
-`response.md` answers the blind second review, which is not on this branch. I checked the two
-required changes that it quotes, each against its "Done when".
+These are the two required changes of the review `20261207T071906Z-reviewer-codex-2ea8`, which
+`response.md` quotes. I checked each against its "Done when".
 
-1.  **[wording] The equality cases of `InteriorEmissions`.** Done.
-    *   `claim.md`, part 4, says that the inequalities are not strict. It says that
-        `InteriorEmissions` means the unconstrained optimum of every coalition is feasible, not
-        that every emission is strictly inside its bounds.
-    *   It works the example `n = 2`, `a = 1`, `ē = (2, 3)`: cooperative emissions `(0, 1)`,
-        player `0`'s lower bound active, `τ = (0, 0)`. The three-case list after the Statement
-        and the Baseline ("equality included") say the same.
-    *   `summary.md` (Statement, and Why it matters) gives the same classification and the same
-        example. Neither file equates `ē_i ≥ n a` with strictly interior emissions. A grep for
-        "bind" and "interior" in `claim.md`, `summary.md`, `result.json` and `evidence.md` found
-        no remaining place that does.
-    *   I checked the example by brute force: `τ = (0, 0)` (below).
-2.  **[wording] A separate record for the working paper of Benchekroun and Taherkhani.** Done.
-    *   `sources.json` has a 2013 record, CIREQ Cahier 03-2013, with a null DOI and the CIREQ
-        URL.
-    *   The 2014 record names the journal article alone, with DOI `10.1007/s13235-013-0085-8`,
-        `read: abstract`, and puts it in `unverified_sources`.
-    *   The Baseline of `claim.md` attributes the interior restriction, with its quotation and
-        (11), to [BT13]. It says that the journal text was not read.
-    *   I read the working paper myself (below), and the attribution is right.
+1.  **[wording] Stop calling the stock-dependent-equilibrium challenge open.** Done.
+    *   `claim.md` (the bullet on `eN`) and `summary.md` (end of Statement) no longer say "open
+        challenge" or "if any exist".
+    *   Both now say three things:
+        *   stock-dependent feedback equilibria are outside this theorem's scope;
+        *   the sealed solution `stock_dependent_feedback_equilibria_proof` proves that some valid
+            game has one, in locally Lipschitz stationary strategies, depending on the
+            nonnegative stock;
+        *   neither that solution nor this claim settles the characteristic function, the Shapley
+            value or the IDP built on such an equilibrium.
+    *   I checked those three statements against the challenge's `stmt`, which is
+        `Witness family (fun G => ∃ φ, IsStationaryFNE G φ ∧ DependsOnStock G φ)`, with
+        `DependsOnStock` requiring `0 ≤ S`, `0 ≤ S'`. `sealed.lock` has the entry
+        `pollution_shapley:stock_dependent_feedback_equilibria_proof`, and my audit proves the
+        challenge's calibration. Accurate.
+2.  **[wording] Give the Setup's review level correctly in the summary.** Done.
+    *   `summary.md` says that the claim is `draft` and the Setup `human`.
+    *   `python -m loopgt levels`, run in this review, prints `pollution_shapley human` and
+        `pollution_shapley:shapley_side_payments draft`.
+
+The changes of earlier rounds (the equality cases of `InteriorEmissions`, the separate record of
+[BT13]) are still in place. `claim.md` part 4, the three-case list, `summary.md` and the records
+in `sources.json` all still carry them.
 
 ## Soundness
 
 ### Verification
 
 *   `python -m loopgt audit pollution_shapley`, run in this review from the repository root,
-    exits 0. `LoopGT.PollutionShapley.ShapleySidePayments.shapleySidePayments` is `proved`.
-    *   Axioms: `propext`, `Classical.choice`, `Quot.sound`. No literature axioms.
-    *   All 38 targets of the domain are `proved`.
-    *   The audit warns only that the unit is a draft.
-*   `python -m loopgt freeze check`: frozen files OK.
-*   The claim has no certificates and the domain has no checker, so there is nothing for
-    `verify`. The trust level is L1, as `result.json` says. The one example outside the theorem,
-    `n = 6` with `-215/432`, is labelled L5 where it is stated.
+    exits 0.
+    *   All 38 targets are `proved`.
+    *   `LoopGT.PollutionShapley.ShapleySidePayments.shapleySidePayments` is `proved`. Its axioms
+        are `propext`, `Classical.choice` and `Quot.sound`, with no literature axioms.
+    *   The only warning is that this unit is a draft.
+*   `python -m loopgt freeze check`: "frozen files OK".
+*   No certificates are cited, and the domain has no checker, so `verify` has nothing to check.
+    The trust level is L1. The one example outside the theorem (`n = 6`, `-215/432`) is labelled
+    L5 where `claim.md` states it.
 
 ### My reading of the Lean statement
 
-`Stmt_shapleySidePayments`, from the Lean files alone. `family` is the Setup's games with
-`Game.Valid`:
+`Stmt_shapleySidePayments`, read from the Lean files alone.
+
+`family` is the Setup's `Game` with `Game.Valid`:
 
 *   `n ≥ 1`;
 *   `ρ, δ, γ, π > 0`;
 *   `ē_i ≥ 0`;
 *   `S^0 ≥ 0`.
 
-`a = nashThreshold G = π/(γ(ρ+δ))` and `x_i = ē_i/a`. `transfer G i` is
-`γa²/ρ · (D_n(x_i) - (Σ_j D_n(x_j))/n)`, with `D_n` as defined in the file, where Lean's `1/0 = 0`
-applies for `n = 1`. `coopEmission G i = max(0, ē_i - n a)`. The statement is a conjunction of
-six parts.
+The notation:
 
-1.  **Some valid game has `τ_i ≠ 0` for some `i`** (`Witness`).
-2.  **Some valid game exists** (`Witness … True`).
-3.  **For every valid game** (`Holds … True`):
-    *   some `eN` satisfies `IsConstantFNE`;
+*   `a = nashThreshold G = π/(γ(ρ+δ))` and `x_i = ē_i/a`.
+*   `kink x k = x²/2 - max(x-k, 0)²/2`.
+*   `transferIndex n x = (Σ_{k∈[1,n)} kink x k)/(n-1) - (n/2) max(x-1, 0) - min(x, n)²/2`. For
+    `n = 1` the sum is empty and Lean's division by `0` gives `0`.
+*   `transfer G i = γa²/ρ · (D_n(x_i) - (Σ_j D_n(x_j))/n)`.
+*   `coopEmission G i = max(0, ē_i - n a)`.
+
+The statement is a conjunction of six parts.
+
+1.  **`Witness family (∃ i, τ_i ≠ 0)`:** some valid game has a nonzero transfer.
+2.  **`Witness family True`:** some valid game exists.
+3.  **`Holds family True (…)`.** In every valid game all of the following hold:
+    *   there is an `eN` with `IsConstantFNE eN`. That is, the constant profile is admissible,
+        and for every `S ≥ 0`, `t ≥ 0` no admissible path of player `i` lowers `playerCost i`
+        while the others emit `eN`;
     *   `Σ_i τ_i = 0`;
-    *   for every `eN` with `IsConstantFNE`:
-        *   for all real `S`, `t` (negative values too), every profile `e` with
-            `IsCooperativeOptimal e S t` and every `i`: `shapley eN i S t = playerCost i e S t +
-            τ_i`;
-        *   for every `eI` with `IsCooperativeOptimal eI S^0 0`, every `i` and every real
-            `t ≥ 0`: `idp eN eI i t = γ/2 (coopEmission i - ē_i)² + π · coopStock eI t + ρ τ_i`;
+    *   for every `eN` with `IsConstantFNE eN`:
+        *   for all real `S` and `t` (negative too), every `e` with
+            `IsCooperativeOptimal e S t` (admissible and minimising the grand coalition's
+            discounted cost) and every `i`: `shapley eN i S t = playerCost i e S t + τ_i`.
+            `shapley` is the Setup's weighted sum over coalitions of `charFun`. `charFun` gives a
+            singleton its Nash cost and any other coalition `K` the infimum of `K`'s cost over
+            admissible paths with the outsiders at `eN`.
+        *   for every `eI` with `IsCooperativeOptimal eI S^0 0`, every `i` and every `t ≥ 0`:
+            `idp eN eI i t = γ/2 (coopEmission i - ē_i)² + π · coopStock eI t + ρ τ_i`. Here
+            `idp` is `ρ φ_i(S^I(t), t) - derivWithin (φ_i(S^I(·), ·)) (Ici 0) t`.
     *   for all `i, j`: `ē_i ≤ ē_j → τ_j ≤ τ_i`;
     *   for all `i, j`: `ē_i < ē_j → ē_i < n a → a < ē_j → τ_j < τ_i`;
     *   `(∀ i, τ_i = 0) ↔ (∀ i, ē_i ≤ a) ∨ InteriorEmissions ∨ (∀ i j, ē_i = ē_j)`.
-        `InteriorEmissions` is `∀ i, nπ/(γ(ρ+δ)) ≤ ē_i`.
-4.  **Some valid game has `n ≤ 4`** (`Witness`).
-5.  **For every valid game with `n ≤ 4`** (`Holds`): for every `eN` with `IsConstantFNE`, every
-    `eI` with `IsCooperativeOptimal eI S^0 0`, every `i` and every `t ≥ 0`, `0 ≤ idp eN eI i t`.
-6.  **For every natural `n ≥ 5`**, some valid game satisfies all of the following
-    (`Witness`):
-    *   `numPlayers = n`;
-    *   some `eN` satisfies `IsConstantFNE`;
-    *   some `eI` satisfies `IsCooperativeOptimal eI S^0 0`;
-    *   some `i` has `idp eN eI i 0 < 0`.
+        `InteriorEmissions` is `∀ i, n π/(γ(ρ+δ)) ≤ ē_i`, that is `∀ i, ē_i ≥ n a`, non-strict.
+4.  **`Witness family (n ≤ 4)`.**
+5.  **`Holds family (n ≤ 4) (…)`.** In every valid game with `n ≤ 4`: for every `eN` with
+    `IsConstantFNE`, every `eI` with `IsCooperativeOptimal eI S^0 0`, every `i` and every
+    `t ≥ 0`, `0 ≤ idp eN eI i t`.
+6.  **For every natural `n ≥ 5`, a `Witness`:** some valid game has `numPlayers = n`, an `eN`
+    with `IsConstantFNE`, an `eI` with `IsCooperativeOptimal eI S^0 0`, and some `i` with
+    `idp eN eI i 0 < 0`.
 
-The Setup's definitions behind it:
+How this compares with the text:
 
-*   `shapley` uses `charFun`: singletons at their Nash cost, other coalitions at the infimum of
-    their total cost with outsiders fixed at `eN`, and the weights `(n-k)!(k-1)!/n!`.
-*   `playerCost` is the discounted cost of `{i}` alone under the profile.
-*   `idp` is `ρ φ_i(S^I(t), t) - d/dt φ_i(S^I(t), t)`, the derivative taken within `[0, ∞)`.
-
-The comparison with the text:
-
-*   Parts 1 to 5 of `claim.md`, the docstring of the claim file, `summary.md` and the `claim`
-    field of `result.json` say exactly this.
-*   Uniqueness of `eN`, which the text states, is not in the statement. The text attributes it
-    to the domain lemma `isConstantFNE_iff` (`Lemmas/Value.lean:97`), outside this theorem, and
-    says so.
-*   The text's gloss, "positive `τ_i`: player `i` pays", matches part 3 of the statement:
-    `φ_i - W_i = τ_i`, and `φ` is an allocated cost.
-*   "Players with smaller `ē` pay players with larger ones" follows from the monotonicity in
-    part 3.
-*   The text's description of `D_n`'s shape for `n ≥ 2` is not in the Lean statement. My exact
-    check (below) confirms it for `n = 2..8`. It is used only to explain part 3, which the
-    statement proves.
+*   Parts 1 to 5 of `claim.md`, the docstring, `summary.md` and the `claim` of `result.json` say
+    exactly this.
+*   The text adds two things that are not in the statement, and it names their sources:
+    *   the uniqueness of `eN` (the domain lemma `isConstantFNE_iff`, `Lemmas/Value.lean:97`,
+        which states `IsConstantFNE eN ↔ eN = nashEmissions`);
+    *   the shape of `D_n` for `n ≥ 2`, which only explains part 3.
+*   I checked the shape of `D_n` by hand. On `[n, ∞)`, `g(x, k) = kx - k²/2`. That gives
+    `D_n = xn/2 - n(2n-1)/12 - (n/2)(x-1) - n²/2 = -n(8n-7)/12`. On `[0, 1]` every term
+    cancels to `0`.
+*   The gloss "positive `τ_i`: player `i` pays" is the sign of `φ_i - W_i` for an allocated cost.
 
 I found no place where the text claims more than the statement.
 
 ### Faithfulness
 
-*   The statement is about the sealed Setup's own objects, with no added hypothesis. The
-    restriction to equilibria constant in the stock is the Setup's (`IsConstantFNE`). The first
-    paragraph and the summary name it, and they point to the open challenge for stock-dependent
-    equilibria.
-*   No Core predicate expresses the equalities of parts 1 and 2, so `Holds` is the right form.
-*   Rule 2 holds: each `Holds` has a `Witness` beside it for the same condition (`True`, and
-    `n ≤ 4`).
+*   The statement is about the sealed Setup's own objects, with no added hypothesis.
+*   The restriction to equilibria constant in the stock is the Setup's `IsConstantFNE`. It is
+    named in the first paragraph of `claim.md` and in the summary's first sentence.
+*   No Core predicate expresses the identities of parts 1 and 2, so `Holds` is the right form.
+    Each `Holds` has its `Witness` for the same condition (`True`, `n ≤ 4`), as rule 2 asks, and
+    the audit reports no `vacuous`.
+*   This is not a generalisation, so `Weaker` and `StrictlyWeaker` do not apply.
 
 ### Hypotheses
 
 Every hypothesis can hold, and every bound type has an element.
 
-*   A valid game: `n = 2`, `ρ = δ = γ = 1`, `π = 2`, `ē = (0, 2)`, `S^0 = 0`.
-*   `IsConstantFNE` holds for `eN_i = max(0, ē_i - a)` (`isConstantFNE_iff`).
-*   `IsCooperativeOptimal` holds for the constant profile `max(0, ē_i - n a)` in every subgame
-    (`Lemmas/Cooperative.lean:32`). So the hypotheses of parts 1, 2 and 5 are satisfiable, and
-    none of the equalities holds vacuously.
-*   The hypotheses of part 3's strict clause hold in the `τ ≠ 0` witness: `ē_0 = 0 < ē_1 = 2`,
-    `0 < 2a = 2` and `2 > a = 1`.
-*   Every disjunct of part 4 can hold: `ē = (0, 0)`; `ē = (2, 3)` with `a = 1`; equal `ē`.
+*   **A valid game:** `n = 2`, `ρ = δ = γ = 1`, `π = 2` (so `a = 1`), `ē = (0, 2)`, `S^0 = 0`.
+*   **`IsConstantFNE`** holds for `eN_i = max(0, ē_i - a)` (`isConstantFNE_iff`).
+*   **`IsCooperativeOptimal e S t`** holds, in every subgame, for the constant profile
+    `max(0, ē_i - n a)`. The proof proves this, and the audit checks the proof.
+*   **The strict clause of part 3** holds in the game `ē = (0, 2)`: `0 < 2`, `0 < 2a`, `2 > a`.
+*   **Each disjunct of part 4** can hold: `ē = (0, 0)`; `ē = (2, 3)` with `a = 1`; equal `ē`.
+*   **Part 5** holds for any valid game with `n ≤ 4`.
 
 ### The Explorer's refutation attempt, checked
 
-The Explorer (run `20261207T064138Z-explorer-claude-code-a2c7`) reports `HYPOTHESES: satisfied`,
-`REFUTATION: none`. Its 7254 games and its piecewise minimisation reached the boundary cases:
-
-*   `n = 1`;
-*   `ē_i ∈ {0, a, n a}` exactly;
-*   ties at every kink, and points `±1/12` beside the kinks;
-*   all `ē` equal;
-*   negative `S` in part 1.
-
-I rechecked every instance it gives with my own script,
-`runs/20261207T064501Z-reviewer-claude-code-7bfc/scratch/check.py`.
+The Explorer of this round (run `20261207T073249Z-explorer-claude-code-dfa7`) reports
+`HYPOTHESES: satisfied` and `REFUTATION: none`. It found no counterexample, so there is none to
+confirm. I recomputed every instance it gives with my own script,
+`runs/20261207T073706Z-reviewer-claude-code-1795/scratch/check.py`; its output is in
+`check_out.txt` there.
 
 How the script works:
 
-*   It uses exact rational arithmetic and a brute-force Shapley value over all `2^n`
-    coalitions, from the Setup's definitions.
-*   Coalition members emit `max(0, ē_l - |K| a)`, and singletons and outsiders emit
-    `max(0, ē_l - a)`.
-*   The IDP is `ρ φ_i(S) - (φ_i(S+1) - φ_i(S)) · Ṡ^I`. This uses only that `φ` is affine in `S`,
-    not the claim's formula.
+*   It uses exact rationals.
+*   Coalition values come from the raw parameters `(ρ, δ, γ, π, ē, S)`. Members of `K` emit
+    `clip(ē_l - |K|a)`, and singletons and outsiders emit `clip(ē_l - a)`. With constant
+    emissions `c`, a player's cost is `γ/(2ρ)(c_i - ē_i)² + πS/(ρ+δ) + πΣc/(ρ(ρ+δ))`.
+*   The Shapley value is brute force over all `2^n` coalitions with the Setup's weights.
+*   The IDP at a point `s` of the cooperative path is `ρ φ_i(s) - φ_i' · (Σ e^I - δ s)`. The slope
+    `φ_i'` is taken from the brute-force `φ_i` at `S = 0` and `S = 1`.
+*   It uses neither `D_n` nor the claim's formula for `φ`.
 
-Results:
+The Explorer's instances, all confirmed:
 
-*   `n = 2`, `ρ = δ = γ = 1`, `π = 2`, `ē = (0, 2)`: `φ(0) = (3/4, 5/4)`, `W = (0, 2)`,
-    `τ = (3/4, -3/4)`. Confirmed.
-*   Part 4's example, `ē = (2, 3)`, `a = 1`: `τ = (0, 0)`. Confirmed.
-*   `n = 5`, `ē = (7/3, 0, 0, 0, 0)`, `S^0 = 0`: `β_0(0) = -2/15`. Confirmed.
-*   `n = 6`, `ē = (3, 7/6, …, 7/6)`: `β_0(0) = -215/432`. Confirmed.
-*   `ē = ((n-1)/2, 0, …)`: `-5/6, -13/7, -203/64, -43/9` for `n = 6..9`. Confirmed.
-*   400 random games of my own (seed 71207):
-    *   `n = 1..8`, with games of 7 and 8 players, which the Explorer's random sample did not
-        reach;
-    *   random rational `ρ, δ, γ, π`, and `x_i` on a `1/6` grid that includes `0`, `1`, `n` and
-        ties;
-    *   `S ∈ [-20/7, 40/7]`.
+*   `n = 2`, `ē = (0, 2)`, `a = 1`: `τ = (3/4, -3/4)`.
+*   Part 4's example, `ē = (2, 3)`: `e^I = (0, 1)`, `τ = (0, 0)`.
+*   `n = 5`, `ē = (7/3, 0, 0, 0, 0)`, `S^0 = 0`: `β_0(0) = -2/15`.
+*   `n = 6`, `ē = (3, 7/6, …, 7/6)`: `β_0(0) = -215/432`.
+*   The witnesses `ē = ((n-1)/2, 0, …)` give `-5/6, -13/7, -203/64, -43/9, -267/40` for
+    `n = 6..10`. Each is below the claim's bound `(n-1)(5-n)/8`.
 
-    Every part was checked: part 1, `Σ τ = 0`, part 2 at `S^0 = |S|`, both clauses of part 3,
-    both directions of part 4, and nonnegativity for `n ≤ 4`. There were 0 failures.
+The Explorer did not cover four kinds of case: `n ≥ 8` with arbitrary capacities, the edges of
+part 3's strict clause, the point where part 5's `n = 4` bound vanishes, and `S^0 > 0` in part 5.
+I tried all four.
 
-I also tried cases that the report did not.
+*   **`n ≥ 8`.** 260 random games, `n ∈ {1, …, 11}`, about half of them with `n ≥ 8`. The
+    parameters `ρ, δ, γ, π` are random rationals, and `ē_i` are random multiples of `a/6`. Ties
+    were forced in 30% of games, all-interior profiles in 15%, and all `ē_i ≤ a` in 10%. `S^0` is
+    random, and a random `S` (negative too) was used for `n ≤ 9`. I checked parts 1 to 4 and
+    part 5 for `n ≤ 4`. The IDP was checked at `S^0` and at a later point of the path. There
+    were 0 failures.
+*   **The edges of part 3's strict clause.**
+    *   With `ē_i = n a < ē_j` (`ē = (3, 4, 5)`, `n = 3`), `τ = 0`.
+    *   With `ē_i < ē_j = a` (`ē = (0, 1/2, 1)`), `τ = 0`.
 
-*   **A positive initial stock for part 5.** In the `n = 5` witness, `β_0(0)` is `-1/30` at
-    `S^0 = 1/20`, `0` at `S^0 = 1/15` and `1/105` at `S^0 = 1/14`. So the negative IDP for
-    `n = 5` survives only for a small initial stock, `π S^0 < (2/15) γ a²`. This agrees with
-    part 2, where `π S^I(t)` enters additively. The claim asserts only that some game exists,
-    and it names `S^0 = 0`, so nothing is overstated.
-*   **Later times.** Along the path from `S^0 = 0`, `S^I(t)` increases, and `β_0` rises: it is
-    `-17/150` at `S^I = 1/100`. The infimum over `t` is at `t = 0`, as part 5 states it.
-*   **Five players who all emit.** On a coarse grid, `x_0 ∈ [1, 5]` with the other four players
-    at a common `x ∈ [7/6, 19/6]`, the minimum of `β_0(0)` is `+73/360`. That grid excludes
-    other `x_j` just above `1`. Since `D_5` is continuous with `D_5(1) = 0`, the witness's value
-    `-2/15` is approached as those `x_j` tend to `1` from above. So for `n = 5` a negative IDP is
-    possible with every player emitting, but only barely. The claim asserts this for nothing
-    beyond its `n = 6` example, so this too is not an overstatement.
+    So the strict clause would be false without either hypothesis, and the claim states both.
+*   **Mixtures across the plateaus.** These have nonzero `τ`, and the right-hand side of part 4 is
+    false for them, as it must be.
+    *   `ē = (1, 3, 3)`, `n = 3`: `τ = (17/6, -17/12, -17/12)`.
+    *   `ē = (1, 2)`, `n = 2`: `τ = (3/4, -3/4)`.
+*   **`n = 1`.** With `ē = 7`, `τ = 0` and `β = 1/2`. With `ē = 0`, `β = 0`. Lean's `1/0 = 0`
+    convention does no harm.
+*   **Part 5 at `n = 4`.** The sketch's lower bound `(x-3)²/8` vanishes at `x = 3`, so I looked
+    there. `ē = (3, 0, 0, 0)` and `(3, 1, 1, 1)` both give `β_0(0) = 7/8 > 0`: the bound is not
+    tight there. A scan of `x_0 ∈ [0, 4]` in steps of `1/48`, with the others at `0`, `1/2` or
+    `1`, gives a minimum of `β_0(0) = 0`, at `x_0 = 0`. This agrees with the claim's "`≥ 0` with
+    equality at `x = 0`".
+*   **`S^0 > 0` for the `n = 5` witness.** At `S^0 = 1/20`, `β_0(0) = -1/30`. In general it is
+    `-2/15 + π S^0/(γa²)`. So the `n = 5` witness needs a nearly clean initial stock.
+    *   The claim names `S^0 = 0`, so this is not an overstatement.
+    *   The previous review's check of `ē = (7/3, 101/100 × 4)`, from run `codex-2ea8`, gives
+        `β_0(0) = -33997/300000`, and I confirm that value. So at `n = 5` the effect survives
+        players who all emit, though only barely.
 
-No counterexample survives, from the Explorer or from me. The Lean proof covers what sampling
-cannot: real parameters, optimal profiles that differ from the constant one on null sets, and
-every `t ≥ 0`.
+No counterexample was found. The Lean proof covers what sampling cannot: real parameters, every
+`t ≥ 0`, and optimal profiles that differ from the constant one on a null set.
 
 ### Honest labelling
 
 *   **Title.** "Side payments of the Petrosjan-Zaccour Shapley value when emission bounds bind"
-    names the subject. The theorem holds in every valid game, binding or not, and the text says
-    so ("whether or not an emission bound binds"). After this round's change, the text no
-    longer suggests that `τ ≠ 0` whenever some bound binds, which the example `(2, 3)` refutes.
-*   **Assumptions.** Every assumption is named where the result is stated: `Game.Valid`, the
-    constant FNE, and the convention `n ≥ 2` for the shape of `D_n`.
-*   **Trust level.** L1 for the theorem. L5 for the one numerical example, labelled where it is
-    stated.
+    names the subject. The theorem holds in every valid game, and the summary says "whether or
+    not an emission bound binds". The text does not suggest that `τ ≠ 0` whenever a bound binds:
+    the worked example `(2, 3)` says the opposite.
+*   **Assumptions.** Each assumption is named where the result is stated:
+    *   `Game.Valid`;
+    *   the constant FNE, with the scope note on stock-dependent equilibria;
+    *   `n ≥ 2` for the shape of `D_n`;
+    *   `S^0 = 0` in the part 5 witness and in the L5 example of `claim.md`.
+*   **Trust level.** L1 for the theorem. The one numerical example is labelled L5.
 *   **Known results.** The interior case of part 4 is credited to [PZ03] (15) as a short
-    corollary, which it is. That a negative IDP is a general concern is acknowledged without a
-    citation, because the Researcher read none of those papers. That is honest.
-*   **Review level.** `summary.md` still says "The Setup is at level `agent`", but
-    `python -m loopgt levels` reports `pollution_shapley human`. This understates and does not
-    overclaim. The sealed siblings `price_of_anarchy` and `minimax_shapley_shift` carry the same
-    stale line, so it is a snapshot from drafting time and not a label of this claim's
-    soundness. I list it under Suggestions, not as a required change.
+    corollary, which it is. `claim.md` says that negative IDPs are a known general concern, and
+    it says it cites no source for that because it read none. That is honest. A readable source
+    for it exists, though: Zaccour's tutorial, G-2007-92, Section 6.1. It is a suggestion below.
+    Part 5 does not follow from it, so citing it is not a required change.
+*   **Review level.** `draft` for the claim and `human` for the Setup. Both are correct.
 
-### What the result does with its sources
+### Source records
 
-*   No record has an `improved_to` or `answered` use. The claim does not say that it improves a
-    published bound or answers a posed question; it says only that no source treats the
-    binding case. So no such use is missing.
-*   `result.json`'s title is the one discussed above and claims no more than the theorem.
+I checked each record in `sources.json` against Crossref metadata, fetched in this run, and
+against the texts I could read (table below).
+
+*   The DOIs resolve to the texts named, with the right authors, titles, venues, volumes, pages
+    and years.
+*   For [BT14], Crossref's `issued` date is 2013-07-09 (online first). The record's 2014 is the
+    year of the issue 4(1), which is acceptable.
+*   For [BT13] and [LPHBA18] I read the texts that the previous Reviewer extracted, in this work
+    tree. The quoted passages are there: [BT13] "We shall focus on interior solutions" and its
+    (11), Appendix A "for an interior solution"; [LPHBA18] (35).
+*   The arXiv record 2504.12059 matches the arXiv API: authors, title, and v1 of 16 April 2025.
+
+No record has an `improved_to` or `answered` use. The claim does not say that it improves a
+published bound or answers a posed question; it says that no source found treats the binding case.
+So none is missing. The title of `result.json` claims no more than the theorem.
 
 ## Significance
 
-*   **Novelty (criterion 4).** I found nothing close enough to supersede the claim
-    (`review_literature.md`). The strongest baseline is [PZ03] itself: its interior closed forms
-    and (15), whose IDP equals each player's own cooperative flow cost. I read that only
-    through its restatements in [LPHBA18] (35) and [BT13] (9) to (11). Those restatements, and
-    the 2013 working paper of Benchekroun and Taherkhani, which I read, all assume interior
-    emissions ("We shall focus on interior solutions", (11), non-strict). None computes the
-    Shapley value when a bound binds, a side payment relative to own cooperative cost, or the
-    sign of the IDP. The working paper's negative quantities are derivatives of the IDP in the
-    damage parameters, not the IDP. The general IDP literature (Petrosyan; Yeung's
-    irrational-behaviour-proof condition) knows that IDPs can be negative, but gives no result
-    for this model and no threshold in `n`.
-*   **Meaningful (criterion 5).** The region outside the three zero-transfer cases is open and
-    natural: a few large emitters and some small ones, with `ē_i < n a`, which grows with `n`.
-    The negative IDP needs a small initial stock, `π S^0 < (2/15) γa²` for the `n = 5`
-    witness. That narrows part 5's practical reach, but the threshold `n = 5` is exact and holds
-    in an open set of games.
-*   **Not a standard trick (criterion 6).** Each step is standard:
-    *   the linear-state reduction;
-    *   an additive game with size-dependent terms;
-    *   a cut game;
-    *   an Abel summation.
+*   **Novelty (criterion 4).** The strongest baseline is [PZ03] Section 5, with its interior
+    closed forms and (15). The same interior restriction, non-strict, is in [BT13] (11) and in the
+    restatement [LPHBA18] (35). Iljina and Kozlovskaya (CGTM 3, 2010), on the same game, derive the
+    Nash strategy from an unconstrained first-order condition (read through a subagent from an OCR
+    copy).
+    *   None of these computes the Shapley value when a bound binds, compares it with own
+        cooperative cost, or studies the sign of the IDP of this model.
+    *   Zaccour's tutorial (G-2007-92, Section 6.1) says in general that IDP values "are not
+        constrained to be nonnegative" and "one cannot exclude a priori" negative payments. It
+        does not show that they occur in [PZ03]'s own model.
+    *   Xu and Tur (Games 17(3) 28, 2026) is the newest neighbour (abstract only). It has emission
+        caps, but in another model: a random switch in the damage weight, with a worst-case
+        characteristic function. It cannot give this claim's Nash-based Shapley value.
+    *   The claim therefore extends a published closed form, [PZ03] (15), to the region that the
+        source's own constraints `0 ≤ e_i ≤ ē_i` allow but its formulas exclude. There the
+        conclusion differs: transfers are needed, and for `n ≥ 5` the IDP can be negative.
+*   **Meaningful (criterion 5).** The new region is the asymmetric one: some `ē_i < n a` with
+    capacities not all equal. That is the natural case for countries of different sizes, and it
+    widens with `n`. The `iff` of part 4 and the direction of transfers hold throughout it. Part 5
+    is sharp at `n = 5`, but at `n = 5` it needs a nearly clean initial stock and small players.
+    For `n ≥ 6` the margin is large, and it does not need players that emit nothing.
+*   **Not a standard trick (criterion 6).** Each step is standard: the linear-state reduction,
+    the clipping of a separable quadratic, Shapley values of a size-dependent additive game and of
+    a cut game, and an Abel summation. The rubric's corollary clause is about "closed forms that
+    the source prints, over a region that the Setup assumes", and that does not apply here. The
+    source prints no closed form outside the interior region, and the Setup does not assume that
+    region.
 
-    The conclusions are not printed closed forms over a region the Setup assumes. They are a
-    complete characterisation of when [PZ03]'s allocation needs transfers, their direction, and
-    an exact threshold `n = 5` for a qualitative change, found by a piecewise optimisation.
-    These change what a modeller concludes at instances people use: [PZ03]'s case suggests that
-    the Shapley IDP is just each player's own cost.
+**Strongest reason for a lower grade that I considered.** This is a long but mechanical Shapley
+computation in a separable LQ game, like the two sealed siblings that were graded `INCREMENTAL`.
+The direction of the transfers is what intuition guesses. Negative IDPs are a known general
+possibility (Zaccour 2007). And the exact threshold `n = 5` rests on a witness that is fragile
+in `S^0`.
 
-**Strongest reason for a lower grade that I considered.** The two sealed siblings,
-`minimax_shapley_shift` and `price_of_anarchy`, were graded `INCREMENTAL` for a linear-state
-reduction followed by a short computation, and this claim is one more Shapley computation in an
-LQ game that separates. The direction of the transfers is what intuition guesses. The negative
-IDP for `n = 5` needs a nearly clean initial stock. **Why it fails.**
+**Why it fails.**
 
-*   The claim is not one closed form in a corner. It gives the full Shapley allocation in every
-    valid game, as own cost plus an explicit transfer, and an exact "if and only if" for
-    self-financing.
-*   The threshold `n = 5` cannot be guessed without the computation.
-*   For `n ≥ 6` the negative IDP holds with every player emitting, at a positive margin
-    (`-215/432`).
+*   The claim is not one quantity in a corner. It gives the whole Shapley allocation of
+    [PZ03]'s model in every valid game, as own cost plus an explicit transfer.
+*   It characterises exactly when [PZ03]'s allocation is self-financing. [PZ03] presents that
+    allocation as its answer to "how to design transfer mechanisms" and never notices that, in the
+    case it solves, no transfer is made.
+*   It turns a generic "cannot exclude a priori" into a sharp statement for this model. The IDP
+    is nonnegative for every game with `n ≤ 4`, and negative in some game for every `n ≥ 5`. For
+    `n ≥ 6` the negative IDP is robust: `-215/432 γa²` with every player emitting.
+*   No search, mine or the earlier ones, found these conclusions.
 
-This is between `SUBSTANTIVE` and `INCREMENTAL` only if one discounts the characterisation and
-the threshold as "small gain". I do not. My confidence is medium, because I could not read the
-texts of [PZ03], the journal version [BT14] or the 2018 Handbook chapter (below). Reading the
-Handbook chapter would settle the remaining doubt, whether a general remark there already gives
-the self-financing characterisation.
+**Confidence.** Medium. I could not read [PZ03], the journal text of [BT14], the 2018 Handbook
+chapter or the full text of Xu and Tur (below). If the Handbook chapter or [BT14] treated binding
+bounds, the grade could fall to `INCREMENTAL`; reading them would settle it.
 
 ## Required changes
 
@@ -294,67 +324,93 @@ none
 
 | Source | Text read | Record |
 |---|---|---|
-| [PZ03] L. Petrosjan, G. Zaccour, "Time-consistent Shapley value allocation of pollution cost reduction", JEDC 27(3) (2003) 381-398, DOI 10.1016/S0165-1889(01)00053-7 | no: full text paywalled, and `notes/sources/` is not in this work tree. IDEAS/RePEc metadata read: "Petrosjan, Leon", "Zaccour, Georges", JEDC 27(3), 381-398, 2003. The DOI resolves to Elsevier's record of PII S0165188901000537 | right as far as checked: authors, title, venue, pages, year, DOI. The `uses`, Section 5 and Section 5.6 (15), I could not check against the text; [LPHBA18] (35) and [BT13] (9) to (11) restate them consistently |
-| [LPHBA18] M. Luqman, S. Peng, S. Huang, A. Bibi, N. Ahmad, "Cost allocation for the problem of pollution reduction: a dynamic cooperative game approach", Econ. Research-Ekonomska Istraživanja 31(1) (2018) 1717-1736, DOI 10.1080/1331677X.2018.1515642 | yes: https://hrcak.srce.hr/file/316734, text extracted. Title page, Section 2 (`0 ≤ z_i ≤ z̄_i`, (2)), Section 4.1 with (35) `p y^I(t) + n²p²/(2c(ρ+δ)²)`, and a search of the whole text for interior, corner, binding, negative and side payment | right |
-| Y. Wu, A. Tur, P. Ye, "Sustainable cooperation on the hybrid pollution-control game with heterogeneous players", arXiv:2504.12059 (2025) | abstract page, through a fetch agent | right: full names, v1 of 16 April 2025, math.OC, no journal reference; `read: abstract` |
-| [BT14] H. Benchekroun, F. Taherkhani, "Adaptation and the Allocation of Pollution Reduction Costs", Dynamic Games and Applications 4(1) (2014) 32-57, DOI 10.1007/s13235-013-0085-8 | no: paywalled; EconPapers page and abstract read | right: authors, title, journal, 4(1), 32-57, 2014, DOI; `read: abstract`; the note does not rely on the journal text |
-| [BT13] H. Benchekroun, F. Taherkhani, "Adaptation and the Allocation of Pollution Reduction Costs", CIREQ Cahier 03-2013 (May 2013) | yes: the CIREQ PDF, 37 pages, text extracted. Page 6 (PDF page 9) rendered as an image: (7) to (11), "We shall focus on interior solutions", (11) `π/(γ(ρ+δ)) ≤ ē_i`, non-strict, `π = Σ π_i` (8). Appendix A, "for an interior solution". The negative quantities of Sections 4 and 6 and of Appendix F are derivatives of the IDP | right |
-| L. A. Petrosyan, G. Zaccour, "Cooperative Differential Games with Transferable Payoffs", Handbook of Dynamic Game Theory (2018), DOI 10.1007/978-3-319-44374-4_12 | no: the Springer page redirects to a login; EconPapers metadata and abstract read (Chapter 13, pp. 595-632, Springer) | right: `read: none`, the note is accurate |
+| [PZ03] L. Petrosjan, G. Zaccour, "Time-consistent Shapley value allocation of pollution cost reduction", JEDC 27(3) (2003) 381-398, DOI 10.1016/S0165-1889(01)00053-7 | no: paywalled, and `notes/sources/` is absent from this work tree. Crossref metadata read; Section 6.1.1 of Zaccour's tutorial summarises the paper | right: authors, title, venue, volume, issue, pages, year and DOI match Crossref. The `uses` (Section 5; Section 5.6, (15)) I could not check against the text. [LPHBA18] (35) and [BT13] (7) to (11) restate them consistently |
+| [LPHBA18] M. Luqman, S. Peng, S. Huang, A. Bibi, N. Ahmad, "Cost allocation for the problem of pollution reduction: a dynamic cooperative game approach", Econ. Research-Ekonomska Istraživanja 31(1) (2018) 1717-1736, DOI 10.1080/1331677X.2018.1515642 | yes: the text that the previous Reviewer extracted from the Hrcak copy, in `runs/20261207T071906Z-reviewer-codex-2ea8/l18.txt`, searched for (35), interior, corner, negative and side payment. Crossref metadata matches | right |
+| Y. Wu, A. Tur, P. Ye, "Sustainable cooperation on the hybrid pollution-control game with heterogeneous players", arXiv:2504.12059 (2025) | abstract, through the arXiv API | right: authors, title, v1 of 16 April 2025; `read: abstract` |
+| [BT14] H. Benchekroun, F. Taherkhani, "Adaptation and the Allocation of Pollution Reduction Costs", Dynamic Games and Applications 4(1) (2014) 32-57, DOI 10.1007/s13235-013-0085-8 | no: paywalled; Crossref metadata and the EconPapers record read | right: authors, title, 4(1), 32-57 and DOI match. Crossref dates it 2013-07-09, online first, and the issue year 2014 is right; `read: abstract` |
+| [BT13] H. Benchekroun, F. Taherkhani, "Adaptation and the Allocation of Pollution Reduction Costs", CIREQ Cahier 03-2013 (2013) | yes, in part: the extracted text in `runs/20261207T071906Z-reviewer-codex-2ea8/bt13.txt`, the title page, "We shall focus on interior solutions" before (11), and Appendix A, "for an interior solution" | right |
+| L. A. Petrosyan, G. Zaccour, "Cooperative Differential Games with Transferable Payoffs", Handbook of Dynamic Game Theory (2018) 595-632, DOI 10.1007/978-3-319-44374-4_12 | no: Crossref metadata only | right: authors, title, book, pages and year match Crossref; `read: none` |
 
 ## Suggestions
 
-*   Update the review-level sentence of `summary.md`: `python -m loopgt levels` reports the
-    Setup `pollution_shapley` at `human`, not `agent`.
-*   State in part 5 or the summary that the `n = 5` witness is negative only for a small initial
-    stock. In units of the witness, `β_0(0) = -2/15 + π S^0/(γa²)`, so it needs
-    `π S^0 < (2/15) γa²`. For `n = 5` with every player emitting, the IDP can be negative only
-    as the small players' `ē_j` tend to `a` from above. A reader would otherwise take part 5 to
-    be robust at `n = 5`.
+*   Cite Zaccour's tutorial for the general point that IDPs may be negative. It is G. Zaccour,
+    "Time Consistency in Cooperative Differential Games: A Tutorial", Les Cahiers du GERAD
+    G-2007-92 (2007), Section 6.1, https://www.gerad.ca/papers/G-2007-92.pdf. Its words are "the
+    values of βi(t) … are not constrained to be nonnegative … one cannot exclude a priori that some
+    players may have to pay at some instants of time". Its Section 6.1.1 restates [PZ03]'s IDP.
+    Citing it would replace the uncited sentence in `claim.md` and put part 5 in context: the
+    general possibility is known, and the threshold for this model is new.
+*   In `summary.md`, "Why it matters", the `-215/432 γa²` example is at `S^0 = 0`. Say so, as
+    `claim.md` does. Also say that the `n = 5` witness needs `π S^0 < (2/15) γa²`.
+*   `summary.md` calls `convex_game_binding_emissions` "the open challenge". `python -m loopgt
+    levels` reports it at `draft`, not sealed, so "the draft challenge" would be more exact.
 *   Put the `n = 6` example, with every player emitting, into Lean as a second witness, so that
-    the sentence becomes L1.
-*   A sharper follow-up: the exact minimum of `β_i(0)/(γa²)` as a function of `n` (`-2/15`,
-    `-11/12`, `-113/56`, `-55/16` for `n = 5..8`) and its order of growth.
+    it becomes L1.
+*   A follow-up claim: the exact minimum of `β_i(0)/(γa²)` as a function of `n`. The Explorer's
+    values are `-2/15, -11/12, -113/56, -55/16` for `n = 5..8`. The claim could also give the order
+    of growth of that minimum.
 
 ## Unverified sources
 
 *   L. Petrosjan and G. Zaccour, "Time-consistent Shapley value allocation of pollution cost reduction", Journal of Economic Dynamics and Control 27(3) (2003) 381-398, DOI 10.1016/S0165-1889(01)00053-7.
-    *   The full text is paywalled, and the copy that earlier rounds read is not in this work
-        tree. I read only the IDEAS metadata.
-    *   I rely on its restatements in [LPHBA18] (35) and in the working paper [BT13] (7) to
-        (11), both read, for "interior closed forms only" and for (15).
+    *   The text is paywalled, and the human's copy (`notes/sources/pz2003.pdf`, named in the
+        record) is not in this work tree. I read Crossref metadata and the summary in Zaccour's
+        2007 tutorial, Section 6.1.1.
     *   If [PZ03] treated binding bounds, or remarked that its IDP equals own cooperative cost
-        and that transfers are needed otherwise, the grade could fall. Confidence that it does
-        not: high. Both restatements and every earlier review that read it agree.
+        and that transfers are needed otherwise, the grade could fall.
+    *   Confidence that it does not: high. [BT13] and [LPHBA18], both read, restate its formulas
+        as interior, and the record says that a reader of the full text found no side payment
+        and no sign of the IDP.
 *   H. Benchekroun and F. Taherkhani, "Adaptation and the Allocation of Pollution Reduction Costs", Dynamic Games and Applications 4(1) (2014) 32-57, DOI 10.1007/s13235-013-0085-8.
-    *   The journal text is paywalled. I read the EconPapers abstract and the working paper
-        (CIREQ Cahier 03-2013, which has its own record).
+    *   The journal text is paywalled. I read Crossref and EconPapers metadata, and the working
+        paper [BT13] in part.
     *   If the journal version, unlike the working paper, treated binding bounds or compared the
-        Shapley value with own cooperative cost, parts 1 to 4 could be partly known. Confidence
-        that it does not: high. The abstract matches the working paper's, and the recheck run
-        `20261206T195306Z-reviewer-claude-code-1566` reports the same (11) in the journal text.
+        Shapley value with own cooperative cost, parts 1 to 4 could be partly known.
+    *   Confidence that it does not: high. Its abstract matches the working paper's, and the
+        recheck run `20261206T195306Z-reviewer-claude-code-1566` reports the same assumption
+        (11) in the journal text.
 *   L. A. Petrosyan and G. Zaccour, "Cooperative Differential Games with Transferable Payoffs", in Handbook of Dynamic Game Theory (2018), DOI 10.1007/978-3-319-44374-4_12.
-    *   Unread: the Springer page requires a login. EconPapers gives its abstract and keywords:
-        time consistency, IDP, Shapley value, core.
-    *   It may restate [PZ03]'s example, remark that the interior Shapley IDP equals own cost
-        (part 4's interior case, already labelled a corollary), or remark that IDPs can be
-        negative in general. Neither would give the closed form outside the interior case, the
-        characterisation or the threshold `n = 5`. Confidence that it does not treat binding
-        emission bounds: medium-high.
+    *   Not read; I have only its Crossref metadata.
+    *   It may restate [PZ03]'s example and the general remark that IDPs can be negative, as the
+        2007 tutorial does.
+    *   Confidence that it does not give the closed form at binding bounds, the self-financing
+        characterisation or the threshold `n = 5`: medium-high.
+*   F. Xu and A. Tur, "A Cooperative Pollution Control Differential Game with Randomly Switching Payoffs", Games 17(3) (2026) 28, DOI 10.3390/g17030028.
+    *   MDPI refused the fetch (403). I read the abstract on IDEAS/RePEc.
+    *   It is another model: a one-time random switch in the damage weight, emission caps, and a
+        characteristic function with a worst-case benchmark for outsiders, not [PZ03]'s Nash one.
+        It derives a Shapley payment schedule.
+    *   It could contain Shapley payments at binding caps, or a remark on their sign. With a
+        different characteristic function it cannot give this claim's formulas.
+    *   Confidence that it does not anticipate parts 1 to 5: high.
 
 ## Source records
 
-none
+```json
+[
+  {"authors": ["F. Xu", "A. Tur"],
+   "title": "A Cooperative Pollution Control Differential Game with Randomly Switching Payoffs",
+   "venue": "Games 17(3), article 28", "year": 2026,
+   "doi": "10.3390/g17030028", "arxiv": null,
+   "links": ["https://doi.org/10.3390/g17030028",
+             "https://ideas.repec.org/a/gam/jgames/v17y2026i3p28-d1954736.html"],
+   "read": "abstract",
+   "note": "Abstract read on IDEAS/RePEc; MDPI refused the full text (403). Cooperative pollution-control differential game with a one-time random increase of the damage weight; under emission caps the characteristic function uses a worst-case benchmark for outsiders, not the Nash-based one of [PZ03]; a Shapley payment schedule along the stochastic path. Might treat binding caps or the sign of the payments in that model.",
+   "uses": []}
+]
+```
 
 **Strongest reason to reject that I considered.** A counterexample to part 4's "only if", or to
-part 5's dichotomy at `n = 4` and `n = 5`, or a vacuous hypothesis that empties parts 1 and 2.
+the sign dichotomy of part 5 at `n = 4` and `n = 5`. Or an `IsCooperativeOptimal` that no
+profile satisfies, which would make parts 1 and 2 vacuous. **Why it fails.**
 
-*   The Explorer's 7254 games and my 400 games of my own, up to `n = 8` and including
-    `S^0 > 0` and later times, found no counterexample.
-*   The hypotheses of every part hold in named instances, with existence lemmas of the domain
-    for the equilibrium and the cooperative optimum.
-*   The Lean audit proves the statement with standard axioms only.
-*   Both required changes of the second review are made, and the records I could check are
-    right.
+*   The Explorer's grid and random games found no counterexample, and neither did my 260 random
+    games up to `n = 11` and my targeted edge cases.
+*   The `n = 4` scan bottoms out at `0`, and the `n = 5` witness gives `-2/15` exactly.
+*   The constant clipped profile satisfies the optimality hypothesis in every subgame.
+*   The audit proves the statement with standard axioms only.
+*   Both required changes of the last review are made, and the records are right as far as I
+    could check them.
 
 SIGNIFICANCE: SUBSTANTIVE
 VERDICT: APPROVE
