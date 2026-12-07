@@ -5,7 +5,7 @@
   "result_class": "bound",
   "claim": "Solves the challenge affine_congestion@max_cost_strategy_size of Q3: an upper bound below the published one: 0.",
   "trust_level": "L1",
-  "status": "candidate",
+  "status": "verified",
   "lean_theorem": "LoopGT.AffineCongestion.MaxCostStrategySizeUpper0.solution",
   "certificates": [],
   "review_verdict": null,

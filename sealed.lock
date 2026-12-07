@@ -1149,6 +1149,34 @@
       ],
       "sealed_at": "2026-12-07T05:14:53+00:00"
     },
+    "affine_congestion:max_cost_strategy_size_upper_0": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "affine_congestion@max_cost_strategy_size",
+        "side": "upper",
+        "theorem": "LoopGT.AffineCongestion.MaxCostStrategySizeUpper0.solution",
+        "value": "0"
+      },
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/claims/max_cost_strategy_size_upper_0.json": "930e5402467c9fbba97bed7ef10b6c0ea087297fb3173cf2e12bf07961e8661e",
+        "lean/LoopGT/Domains/AffineCongestion/Claims/MaxCostStrategySizeUpper0.lean": "e497393548d0ac0d63e187d40f5dd644d6c52295a5df479d9ba5464fe05527e0"
+      },
+      "imports": {
+        "domains/affine_congestion/challenges/max_cost_strategy_size.json": "526c3a4f96f905ac3d1ea39c730462d7612589954227476b3bc114df63e348c2",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostStrategySize.lean": "82550e3b50afde302a1a6de2bea5a6e99682cb14d7c7939ff0dd7d7bbe606652",
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "affine_congestion@max_cost_strategy_size/calibration/20261206T140823Z"
+      ],
+      "sealed_at": "2026-12-07T05:30:54+00:00"
+    },
     "affine_congestion:symmetric_max_cost_exact": {
       "domain": "affine_congestion",
       "files": {
