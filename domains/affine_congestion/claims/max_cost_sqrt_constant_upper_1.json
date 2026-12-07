@@ -1,0 +1,7 @@
+{
+  "theorem": "LoopGT.AffineCongestion.MaxCostSqrtConstantUpper1.solution",
+  "statement": "LoopGT.AffineCongestion.MaxCostSqrtConstantUpper1.Stmt_solution",
+  "challenge": "max_cost_sqrt_constant",
+  "side": "upper",
+  "value": "1"
+}
