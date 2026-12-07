@@ -1093,6 +1093,34 @@
       ],
       "sealed_at": "2026-12-07T04:58:47+00:00"
     },
+    "affine_congestion:max_cost_series_parallel_symmetric_upper_2": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "affine_congestion@max_cost_series_parallel_symmetric",
+        "side": "upper",
+        "theorem": "LoopGT.AffineCongestion.MaxCostSeriesParallelSymmetricUpper2.solution",
+        "value": "2"
+      },
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/claims/max_cost_series_parallel_symmetric_upper_2.json": "487d8b7bbf946d7e445a7b1fc0fe7bbfd824c360b50abde5f2a41c2a9f4224c7",
+        "lean/LoopGT/Domains/AffineCongestion/Claims/MaxCostSeriesParallelSymmetricUpper2.lean": "614f79e0c36845bade47d1ef077bb25da42a69344f8232af314c5f7c60c3c175"
+      },
+      "imports": {
+        "domains/affine_congestion/challenges/max_cost_series_parallel_symmetric.json": "0d0cfce43992f8488ee247ea7d5f074fe9ab1a447845558c7964b50e1b41f7ca",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSeriesParallelSymmetric.lean": "6ff2f07b8451cf20343a8f65d5c50f7725f4bac96292b08cf40afcd64e303882",
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "affine_congestion@max_cost_series_parallel_symmetric/calibration/20261207T005825Z"
+      ],
+      "sealed_at": "2026-12-07T05:03:41+00:00"
+    },
     "affine_congestion:symmetric_max_cost_exact": {
       "domain": "affine_congestion",
       "files": {
