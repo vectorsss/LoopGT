@@ -302,7 +302,9 @@ theorem limitNotAttained : Stmt_limitNotAttained := by
 theorem notRefutedByUpperBound : Stmt_notRefutedByUpperBound := by
   intro hs
   by_contra hc
-  exact hs fun N hN => ⟨(limitNotAttained.2 N (by omega)).2, not_not.1 fun h => hc ⟨N, hN, h⟩⟩
+  have h1 := limitNotAttained.2
+  exact hs fun N hN =>
+    ⟨(h1 N (by omega)).1, (h1 N (by omega)).2, not_not.1 fun h => hc ⟨N, hN, h⟩⟩
 
 theorem graphicNotMatroid : Stmt_graphicNotMatroid := by
   refine ⟨fun _ _ => rfl, ?_, fun _ _ => rfl, ?_, triangleGame_graphicWithPlayers 2⟩
@@ -381,7 +383,7 @@ theorem affineLatencies : Stmt_affineLatencies :=
     triangle_sumExceeds_one⟩
 
 theorem valueAndRange : Stmt_valueAndRange := by
-  refine ⟨?_, ?_, fun h => (h 5 le_rfl).2, fun h => (h 6 (by norm_num)).2⟩ <;>
+  refine ⟨?_, ?_, fun h => (h 5 le_rfl).2.2, fun h => (h 6 (by norm_num)).2.2⟩ <;>
     · unfold symmetricValue
       norm_num
 

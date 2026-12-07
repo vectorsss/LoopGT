@@ -83,10 +83,12 @@ Two remarks on what the targets cannot do:
   conjecture, which nobody can prove. It also completes `Stmt_valueAndRange`, which shows only
   `stmt → ExceedsInLimit …`: a variant of `stmt` that implies the sum limit without being implied
   by it (strict or every-equilibrium relations in place of `sumExceeds`, or a linear restriction
-  written into `stmt`) fails this target. `stmt` stands only under `¬`, to the left of an
-  implication, which the vacuity check of the audit allows (`docs/verification.md`); an
-  equivalence with `stmt` would not pass it, since `stmt` would stand where its holding makes the
-  target true and its `NeverExceeds` has no `Witness` beside it.
+  written into `stmt`) fails this target. In `¬ stmt → …`, `stmt` stands under a `¬` on the left
+  of an implication, two flips, so at a positive place, where its holding makes the target true;
+  the vacuity check of the audit (`docs/verification.md`) accepts it there because `stmt` states
+  `Witness family (graphicWithPlayers N)` beside its `NeverExceeds`, under its own `∀ N`. No
+  conjunct outside `stmt` could guard it, since a `Witness` guards only a predicate of the same
+  binder.
 -/
 
 @[expose] public section

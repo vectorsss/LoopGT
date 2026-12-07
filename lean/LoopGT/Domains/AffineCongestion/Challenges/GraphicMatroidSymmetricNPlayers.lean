@@ -87,7 +87,8 @@ a solution proves `stmt`, the answer yes, or `¬ stmt`, the answer no for some `
 
 ## The statement
 
-`stmt` says, for every `N ≥ 5`, that `PoA_graphic(N) = (5N - 2) / (2N + 1)`, in two parts:
+`stmt` says, for every `N ≥ 5`, that `PoA_graphic(N) = (5N - 2) / (2N + 1)`, in two parts,
+beside the conjunct `Witness`, a valid graphic matroid game with `N` players:
 
 * `NeverExceeds`: no valid graphic matroid game with `N` players has a value above
   `(5N - 2) / (2N + 1)`, that is `PoA_graphic(N) ≤ (5N - 2) / (2N + 1)`. It follows from
@@ -98,8 +99,12 @@ a solution proves `stmt`, the answer yes, or `¬ stmt`, the answer no for some `
   in the limit because [FHU24], Theorem 4, rules out a game that attains it. This part is the open
   one.
 
-The `ExceedsInLimit` part, at the value `0`, gives a valid game of the class with `N` players, so
-the `NeverExceeds` part is not vacuous when `stmt` holds. Given [CK05], Theorem 3, `¬ stmt`
+The conjunct `Witness family (graphicWithPlayers N)`, for the same `N`, says that the class has a
+valid game, so that the `NeverExceeds` part is not vacuous (`AGENTS.md`, rule 2). It adds nothing
+to the two parts, since the `ExceedsInLimit` part, at the value `0`, gives such a game too, but
+the audit asks for it beside the `NeverExceeds`, under the same `∀ N`, both in a solution that
+proves `stmt` and in a calibration target where `stmt` stands at a positive place, such as
+`¬ stmt → …`. Given [CK05], Theorem 3, `¬ stmt`
 says that for some `N ≥ 5` some value below `(5N - 2) / (2N + 1)` is an upper bound on
 `PoA_graphic(N)`.
 
@@ -147,13 +152,15 @@ def graphicWithPlayers (N : ℕ) (G : Game) : Prop :=
 
 /-- The conjecture: for every number of players `N ≥ 5`, the pure price of anarchy of the sum
 social cost of symmetric graphic matroid congestion games with `N` players and affine latencies is
-`(5N - 2) / (2N + 1)`. No valid such game, pure Nash equilibrium `A` and profile `P` have
+`(5N - 2) / (2N + 1)`. Some valid such game exists (so that the upper bound is not vacuous), no
+valid such game, pure Nash equilibrium `A` and profile `P` have
 `Sum(A) > (5N - 2) / (2N + 1) * Sum(P)` (the upper bound of [CK05], Theorem 3), and for every
 `b < (5N - 2) / (2N + 1)` some valid such game has a pure Nash equilibrium `A` and a profile `P`
 with `Sum(A) > b * Sum(P)` (open for `N ≥ 5`: [FHU24], Section 5; [HM26], Section 6). -/
 def stmt : Prop :=
   ∀ N : ℕ, 5 ≤ N →
-    LoopGT.NeverExceeds family (graphicWithPlayers N) sumExceeds (symmetricValue N) ∧
+    LoopGT.Witness family (graphicWithPlayers N) ∧
+      LoopGT.NeverExceeds family (graphicWithPlayers N) sumExceeds (symmetricValue N) ∧
       LoopGT.ExceedsInLimit family (graphicWithPlayers N) sumExceeds (symmetricValue N)
 
 end LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers

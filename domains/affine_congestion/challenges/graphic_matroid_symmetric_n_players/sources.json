@@ -1,0 +1,40 @@
+{
+  "sources": [
+    {
+      "authors": ["G. Christodoulou", "E. Koutsoupias"],
+      "title": "The Price of Anarchy of Finite Congestion Games",
+      "venue": "Proceedings of the 37th Annual ACM Symposium on Theory of Computing (STOC 2005), pages 67-73",
+      "year": 2005,
+      "doi": "10.1145/1060590.1060600",
+      "arxiv": null,
+      "links": ["https://doi.org/10.1145/1060590.1060600"],
+      "read": "quoted",
+      "note": "Cited by the challenge for the value (5N - 2)/(2N + 1) and the upper bound of Theorem 3 (the Setup's sealed Stmt_symmetricSumUpperBound), and by the calibration's Stmt_limitNotAttained. The proceedings text was not read in this run: the DOI resolves to the ACM Digital Library, which refuses automated access; title, venue, pages and names are those of the DOI's Crossref record. The upper bound was read as Fokkema, Hoeksma and Uetz (SAGT 2024), Section 3, Theorem 1 [5], and Hao and Michini (TEAC 2026), Section 6 [11], report it. The copy on the first author's page, https://cgi.di.uoa.gr/~gchristo/p67-christodoulou.pdf, was opened and is another version (11 pages): there Theorem 3 is the lower bound, and Section 3.2 states the upper bound (5N - 2)/(2N + 1) for symmetric games and leaves its proof for the full version. The domain's record says the proceedings version was read in full for the Setup.",
+      "full_names": ["George Christodoulou", "Elias Koutsoupias"]
+    },
+    {
+      "authors": ["W. Fokkema", "R. Hoeksma", "M. Uetz"],
+      "title": "Price of Anarchy for Graphic Matroid Congestion Games",
+      "venue": "Algorithmic Game Theory (SAGT 2024), Lecture Notes in Computer Science 15156, Springer, pages 371-388",
+      "year": 2024,
+      "doi": "10.1007/978-3-031-71033-9_21",
+      "arxiv": null,
+      "links": ["https://ris.utwente.nl/ws/files/461199951/978-3-031-71033-9_21.pdf", "https://doi.org/10.1007/978-3-031-71033-9_21"],
+      "read": "full",
+      "note": "The published version, read in the open copy of the University of Twente repository (18 pages, LNCS 15156, pp. 371-388). Cited by the challenge for the model (Section 2), Theorems 3 to 6, the lower bounds of Instance 5 and the open case N >= 5 (Section 5), and by the calibration's Stmt_knownFig1 for Instance 1 and Fig. 1 (OPT 8, NE 12, ratio 12/8); the graph of Fig. 1 was checked against fig1Ends of Calibration.lean.",
+      "full_names": ["Wouter Fokkema", "Ruben Hoeksma", "Marc Uetz"]
+    },
+    {
+      "authors": ["B. Hao", "C. Michini"],
+      "title": "Price of Anarchy in Paving Matroid Congestion Games",
+      "venue": "ACM Transactions on Economics and Computation 14(3), pages 1-25",
+      "year": 2026,
+      "doi": "10.1145/3787968",
+      "arxiv": null,
+      "links": ["https://optimization-online.org/wp-content/uploads/2023/11/TEAC_Matroid.pdf", "https://doi.org/10.1145/3787968"],
+      "read": "full",
+      "note": "Cited by the challenge for the open question of Section 6 (Conclusion). Read in the journal manuscript of Optimization Online (acmart, 21 pages, dated January 2025), not in the published version, which the ACM Digital Library refuses to automated access; volume, issue, pages and names are those of the DOI's Crossref record. The quoted sentence of Section 6 was found in the manuscript word for word, and nothing else in it concerns graphic matroids but the same remark in the introduction.",
+      "full_names": ["Bainian Hao", "Carla Michini"]
+    }
+  ]
+}

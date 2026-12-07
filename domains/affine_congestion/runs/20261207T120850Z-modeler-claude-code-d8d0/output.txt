@@ -1,0 +1,24 @@
+I fixed the challenge so the audit no longer reports `notRefutedByUpperBound` as `vacuous`, and wrote the challenge's `sources.json`. Nothing is committed. One thing is left for the Prover: their proof file `Calibration/Proof.lean` no longer builds at two places, because the shape of `stmt` changed.
+
+**The cause and the fix.** The Prover's diagnosis was right. The problem was in the challenge's `stmt`, not in the target: its `NeverExceeds` part had no `Witness` beside it under its own `∀ N`. No target outside `stmt` could fix that, and a solution proving `stmt` would also have been flagged `vacuous`. I took the Prover's fix 1 rather than dropping the target. `stmt` now reads `∀ N, 5 ≤ N → Witness family (graphicWithPlayers N) ∧ NeverExceeds … ∧ ExceedsInLimit …`, the same form the sibling challenge `max_cost_series_parallel_symmetric` uses. The meaning is unchanged, since the `ExceedsInLimit` part already implies such a game exists.
+
+**Files changed:**
+- `GraphicMatroidSymmetricNPlayers.lean`: `stmt`, its docstring, and the module docstring's section on the statement.
+- `GraphicMatroidSymmetricNPlayers/Calibration.lean`: only the module docstring's wrong claim that `¬ stmt → …` puts `stmt` where the audit allows it. No calibration statement changed, and neither did `calibration.json` or the challenge's JSON file.
+- New: `domains/affine_congestion/challenges/graphic_matroid_symmetric_n_players/sources.json`, with three records. I opened every DOI and link and checked the bibliographic data against Crossref.
+  - **FHU24:** read in full in the open Twente copy. All quoted passages check out, and Fig. 1 matches `fig1Ends`.
+  - **HM26:** read in the Optimization Online journal manuscript, not the published version. The Section 6 sentence is there word for word.
+  - **CK05:** marked `quoted`, because I couldn't read the proceedings text. The ACM page refuses automated access, and the copy on the author's page is a different version: there Theorem 3 is the lower bound and the upper-bound proof is left for a full version. I know the upper bound only from how FHU24 and HM26 report it.
+
+**Checks:**
+- **Audit:** I ran the audit's vacuity check on throwaway `sorry` theorems, since deleted. It reports `checked` for `Stmt_notRefutedByUpperBound`, `Stmt_valueAndRange`, `Stmt_limitNotAttained` and for `stmt` itself.
+- **Builds:** the challenge module, its calibration module and `LoopGT.Domains.AffineCongestion` all build.
+- **Other checks:** the Lean lint is clean on both changed files, the source records validate, and `status`, `selftest` and `freeze check` pass.
+
+**What breaks in `Calibration/Proof.lean`:** `notRefutedByUpperBound` (line 305) needs the new `witness N _` component, and `valueAndRange` (line 384) needs `.2.2` where it now has `.2`. I write no proofs, so the Prover has to redo these two.
+
+**For a human to decide:**
+- Whether a person should check CK05's proceedings text for the exact wording of Theorem 3 that the challenge's docstring quotes.
+- The open point from earlier rounds: no true statement can rule out a range of `N` that starts before 5, because the cases `N = 2, 3, 4` are true.
+
+The decision is recorded in `notes/graphic_matroid_symmetric_n_players_calibration.md`.

@@ -1,0 +1,15 @@
+I approved the challenge `affine_congestion@graphic_matroid_symmetric_n_players`, with no required changes. The review is in `domains/affine_congestion/challenges/graphic_matroid_symmetric_n_players_review_agent.md` and ends with `VERDICT: APPROVE`.
+
+- **Statement:** It matches the question. The class is games with exactly N players whose strategies are exactly the spanning trees of one graph (parallel edges allowed). Latencies are affine, and the quantity is the price of anarchy of the sum social cost (worst pure Nash equilibrium). The value `(5N-2)/(2N+1)` is computed in ℝ and must be reached in the limit for every N ≥ 5. "In the limit" rather than "attained" is right: Fokkema, Hoeksma and Uetz (Theorem 4) show no finite graph attains the value. The upper bound and the existence of a valid game are already proved, so `stmt` comes down to the open part. It is a conjecture, so there are no baselines to check.
+- **Calibration:** All 11 targets say what their kind requires, and each of the 8 misreadings has a target that rules it out. The target added after the previous review (`notRefutedByUpperBound`, `¬ stmt → …`) is there. It rules out the "attained" misreading and any version of `stmt` that uses a stronger relation than the sum price of anarchy.
+- **Checks I ran:**
+  - I read the Fokkema, Hoeksma and Uetz paper in full and compared the Fig. 1 graph with the rendered figure.
+  - I matched the Hao and Michini Section 6 quotation word for word.
+  - I enumerated the triangle and Fig. 1 games myself: the optimum is 3 and 8, the worst equilibrium 4 and 12, and Fig. 1 has 36 spanning trees.
+  - The three source records match Crossref.
+  - `lake build` of the challenge, its calibration and the calibration proofs passed, and so did `loopgt status` and `freeze check`.
+- **Suggestions (not required):**
+  - The docstring quotes Christodoulou–Koutsoupias "Theorem 3" word for word, but nobody has read the STOC proceedings text. In the authors' own 11-page copy, Theorem 3 is the lower bound. The upper bound itself is proved in Lean, so only the theorem number and the wording are unchecked. This paper is listed under "Unverified sources".
+  - One sentence in a docstring would say which two targets together fix that `stmt` uses the sum social cost.
+
+I did not modify any file of the unit. My notes are in the run directory, and the decision is also recorded in `notes/graphic_matroid_symmetric_n_players_setup_review.md`.

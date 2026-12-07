@@ -1,0 +1,27 @@
+I could not close `notRefutedByUpperBound`, and no proof can: as frozen, the statement fails the audit's vacuity check whatever proof it has.
+
+The proof is already in `Calibration/Proof.lean`. It builds and uses only the three standard axioms (`propext`, `Classical.choice`, `Quot.sound`). The audit still rejects it:
+
+`python -m loopgt audit affine_congestion --only notRefutedByUpperBound`:
+```
+"theorem": "...Calibration.notRefutedByUpperBound",
+"status": "vacuous",
+"log": "LoopGT.NeverExceeds holds vacuously where no valid instance satisfies its condition, and no conjunct LoopGT.Witness of the same family and condition beside it shows one that does, where its holding could make the statement true"
+```
+
+**Why:** the statement is `¬ stmt → ∃ N, 5 ≤ N ∧ ¬ ExceedsInLimit …`.
+- In the audit's reading, both `¬` and the left side of an implication flip a place from positive to negative. `stmt` sits under a `¬` that is itself on the left of `→`, so the two flips cancel and `stmt` counts as positive.
+- `stmt` contains a `NeverExceeds` with no `Witness` beside it. A `Witness` only guards a predicate written with the same bound variable, so the guard has to be inside `stmt`'s own `∀ N`. Nothing a calibration statement adds outside `stmt` can supply it.
+- The docstring in `Calibration.lean` says the audit allows this placement; it does not.
+- The equivalent forms (`(∀ N ≥ 5, ExceedsInLimit …) → stmt`, or an `↔`) also put `stmt` at a positive place. The `↔` form is what made `limitNotAttained` vacuous in the previous round.
+
+The challenge is still a draft, so there are two fixes for the Modeler:
+1. **Recommended:** add `Witness family (graphicWithPlayers N)` as a conjunct inside `stmt`'s body. This changes nothing mathematically, since `ExceedsInLimit` already produces an instance. The existing proof would then only need a `witness N _` component.
+2. Drop the target. `limitNotAttained` already rules out this misreading for the definitions, but not for `stmt` itself.
+
+As the rules require, I proved nothing in its place and changed no Lean file, JSON file or `calibration.md`. The whole-domain audit also ran, but its output was cut off before this challenge's lines, so I reran it for this target only. I wrote:
+- `runs/20261207T114528Z-prover-claude-code-2be1/calibration_report.md`, with the full explanation and both fixes.
+- The initial audit output, saved next to it as `audit_initial.txt`.
+- A new section at the end of `notes/graphic_matroid_symmetric_n_players_calibration.md` recording the decision.
+
+Nothing is committed.
