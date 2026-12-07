@@ -5,7 +5,7 @@
   "result_class": "bound",
   "claim": "Solves the challenge affine_congestion@k_uniform_symmetric of Q7: an upper bound below the published one: 250/179.",
   "trust_level": "L1",
-  "status": "candidate",
+  "status": "verified",
   "lean_theorem": "LoopGT.AffineCongestion.KUniformSymmetricUpper250Over179.solution",
   "certificates": [],
   "review_verdict": null,
