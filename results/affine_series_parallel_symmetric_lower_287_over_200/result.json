@@ -5,7 +5,7 @@
   "result_class": "bound",
   "claim": "Solves the challenge affine_congestion@affine_series_parallel_symmetric of Q4: a lower bound above the published one: 287/200.",
   "trust_level": "L1",
-  "status": "candidate",
+  "status": "verified",
   "lean_theorem": "LoopGT.AffineCongestion.AffineSeriesParallelSymmetricLower287Over200.solution",
   "certificates": [],
   "review_verdict": null,
