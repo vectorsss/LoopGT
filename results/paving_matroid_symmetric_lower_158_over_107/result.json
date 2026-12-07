@@ -5,7 +5,7 @@
   "result_class": "bound",
   "claim": "Solves the challenge affine_congestion@paving_matroid_symmetric of Q6: a lower bound above the published one: 158/107.",
   "trust_level": "L1",
-  "status": "candidate",
+  "status": "verified",
   "lean_theorem": "LoopGT.AffineCongestion.PavingMatroidSymmetricLower158Over107.solution",
   "certificates": [],
   "review_verdict": null,
