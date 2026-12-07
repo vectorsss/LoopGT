@@ -1,0 +1,44 @@
+{
+  "run_id": "20261207T082412Z-reviewer-codex-43ef",
+  "status": "completed",
+  "role": "reviewer",
+  "backend": "codex",
+  "backend_version": "0.172.0",
+  "model": "gpt-6-astra",
+  "reported_model": "gpt-6-astra",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "a44f5c6e856d37a0c96a4b3b6b1044329d93e896",
+  "started": "2026-12-07T08:24:12+00:00",
+  "finished": "2026-12-07T08:36:54+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "pollution_shapley:shapley_side_payments",
+  "review_kind": "content",
+  "reviewed_files": {
+    "domains/pollution_shapley/claims/shapley_side_payments.json": "df13c61d7bbacaf970587e7bf6401949ee047d5a357ce93c37f21b3925f82011",
+    "lean/LoopGT/Domains/PollutionShapley/Claims/ShapleySidePayments.lean": "31e722d547d0ff84f372b918a48ec8041c2cbd7af85ad7fb2185c6230d64e728"
+  },
+  "reviewed_imports": {
+    "lean/LoopGT/Domains/PollutionShapley/Challenges/MinimaxCharacteristicFunction.lean": "152cc16503570efb49e3f37793bbcc8f8ba1ddae12b225655af8cdcfd516df23",
+    "lean/LoopGT/Domains/PollutionShapley/Claims/MinimaxShapleyShift.lean": "240941d58f1571aa15ede95055e54f5f484a4e0ef797401dec0db3c292f38786",
+    "lean/LoopGT/Domains/PollutionShapley/Setup.lean": "9ccbe22bc9e05d63e111fe732d38a7eed8ef48488fe932a2db490a27bf8e0973"
+  },
+  "review_sha256": "96d35f186f65cdb8cdf2e3f82f0f7f50be376aa17f8cbaea675a5ec26e78f300",
+  "frozen_violations": [],
+  "user_config_loaded": [
+    "instructions",
+    "skills"
+  ],
+  "token_usage": {
+    "input_tokens": 4404298,
+    "cached_input_tokens": 4150912,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 16243,
+    "reasoning_output_tokens": 3054
+  }
+}
