@@ -1121,6 +1121,34 @@
       ],
       "sealed_at": "2026-12-07T05:03:41+00:00"
     },
+    "affine_congestion:max_cost_sqrt_constant_upper_1": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "affine_congestion@max_cost_sqrt_constant",
+        "side": "upper",
+        "theorem": "LoopGT.AffineCongestion.MaxCostSqrtConstantUpper1.solution",
+        "value": "1"
+      },
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/claims/max_cost_sqrt_constant_upper_1.json": "ae27825eed5bc1b6dcedb33ae57081dca0868a86ddf802f325c906950605acb1",
+        "lean/LoopGT/Domains/AffineCongestion/Claims/MaxCostSqrtConstantUpper1.lean": "7a87f0c66267c28d55125cdaafee0af2bb1dfd8cf09dc4c91a12b5825e24779e"
+      },
+      "imports": {
+        "domains/affine_congestion/challenges/max_cost_sqrt_constant.json": "9743793b4b0a6bfe764f3a58aff7749bed2ac08f647041951ad8c2195f1086d0",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSqrtConstant.lean": "ea500e997f16f3b2bec05b3765cb79708f9218b778a501410861445817f50531",
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "affine_congestion@max_cost_sqrt_constant/calibration/20261206T190223Z"
+      ],
+      "sealed_at": "2026-12-07T05:14:53+00:00"
+    },
     "affine_congestion:symmetric_max_cost_exact": {
       "domain": "affine_congestion",
       "files": {
