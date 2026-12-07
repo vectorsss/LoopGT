@@ -5,7 +5,7 @@
   "result_class": "bound",
   "claim": "Solves the challenge affine_congestion@max_cost_series_parallel_symmetric of Q13: an upper bound below the published one: 2.",
   "trust_level": "L1",
-  "status": "candidate",
+  "status": "verified",
   "lean_theorem": "LoopGT.AffineCongestion.MaxCostSeriesParallelSymmetricUpper2.solution",
   "certificates": [],
   "review_verdict": null,
