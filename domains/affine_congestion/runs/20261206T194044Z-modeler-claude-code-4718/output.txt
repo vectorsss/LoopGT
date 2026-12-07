@@ -1,0 +1,31 @@
+I fixed `limitNotAttained`. The target was true, but the way it was written made the audit call it `vacuous`. I changed only that statement and its docstrings, and the existing proof of it no longer fits, so a Prover has to redo it.
+
+## What was wrong
+The definitions were fine; the target's wording was the problem. Its second half was `stmt ↔ ∀ N, 5 ≤ N → ExceedsInLimit …`. In the "←" direction, `stmt` sits where its holding makes the target true. `stmt` unfolds to a `NeverExceeds` with no `Witness` beside it, so the audit's vacuity check (`AuditCheck.lean`), which only looks at the shape of the statement, flags any proof of the target. The Prover's report showed this.
+
+## The fix
+I took the Prover's suggestion and replaced the `↔` with:
+
+```lean
+∀ N : ℕ, 1 ≤ N →
+  LoopGT.Witness family (graphicWithPlayers N) ∧
+    LoopGT.NeverExceeds family (graphicWithPlayers N) sumExceeds (symmetricValue N)
+```
+
+It says the same thing. Together with the definition of `stmt`, it shows that the upper-bound half of `stmt` is already true and backed by a real game, so `stmt` amounts to its in-the-limit half. An "attained" reading of the question would not have that property. The first half of the target is unchanged: for every N ≥ 1, no game reaches (5N − 2)/(2N + 1) exactly.
+
+## Files
+- **Changed:** `lean/LoopGT/Domains/AffineCongestion/Challenges/GraphicMatroidSymmetricNPlayers/Calibration.lean`. This covers `Stmt_limitNotAttained` and its docstring, plus the module docstring's note on misreading 1, which now also says why the target doesn't mention `stmt` directly.
+- **Unchanged:** the challenge's Lean and JSON files, `calibration.json` (its note for this target still fits), and every other target.
+- **Added:** a decision note at `notes/graphic_matroid_symmetric_n_players_calibration.md`.
+
+## Checks
+- `lake build` of the challenge and of its Calibration module both succeed.
+- I ran `AuditCheck.lean --claim` on a stand-in theorem of the new statement, proved with `sorry`, in a scratch module. It came back `checked`, not `vacuous`. I deleted the scratch module and its build output afterwards.
+- The Lean lint finds nothing in the changed file. `selftest affine_congestion` and `freeze check` pass.
+
+## Open items
+- **Proof needs redoing:** the Prover's `limitNotAttained` in `Calibration/Proof.lean` no longer matches the statement. It is a short adjustment, roughly `⟨h1, fun N hN => ⟨witness N hN, fun G hG hc hex => h1 N hN ⟨G, hG, hc, hex⟩⟩⟩`. I wrote no proof, as the role requires.
+- **Same shape in `stmt`:** `stmt` itself has the same `NeverExceeds`-without-`Witness` shape. This only matters for calibration targets that put `stmt` where its holding makes them true, because solutions are exempt from this audit check. `valueAndRange` only uses `stmt` as an assumption, so the check accepts it as is. Whether to restate the challenge is the owner's decision.
+
+Nothing was committed.

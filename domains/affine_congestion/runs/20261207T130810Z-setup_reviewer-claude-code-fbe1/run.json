@@ -1,0 +1,40 @@
+{
+  "run_id": "20261207T130810Z-setup_reviewer-claude-code-fbe1",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.337",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "691711fe9423d26fca89d60a62fc17d333fd0ea3",
+  "started": "2026-12-07T13:08:10+00:00",
+  "finished": "2026-12-07T13:13:03+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "affine_congestion@graphic_matroid_symmetric_n_players",
+  "review_kind": "content",
+  "reviewed_files": {
+    "domains/affine_congestion/challenges/graphic_matroid_symmetric_n_players.json": "328628ddfff38d44de5518230535fe5419195eabced25d03cb16b4462c3ebd48",
+    "lean/LoopGT/Domains/AffineCongestion/Challenges/GraphicMatroidSymmetricNPlayers.lean": "ed7d61e24d82d8308181f2d0bae2a81947857787df2d3030b107ec0ff44031d4",
+    "domains/affine_congestion/challenges/graphic_matroid_symmetric_n_players/calibration.json": "36efec12d68cb9556bcec024e867a74d4c8ee95de1efbe71d7d723b1bb730211",
+    "lean/LoopGT/Domains/AffineCongestion/Challenges/GraphicMatroidSymmetricNPlayers/Calibration.lean": "9fb38bb7c62c9e4323d5847f2691f67585cceff74b9990bb7589fe2c75696fcd"
+  },
+  "reviewed_imports": {
+    "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+  },
+  "review_sha256": "21bd27a50d01d10fcc929abd743f86d05cd321f06438780d3a1c548a0c16875f",
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 52,
+    "output_tokens": 29616,
+    "cache_read_input_tokens": 1971275,
+    "cache_creation_input_tokens": 114706
+  }
+}

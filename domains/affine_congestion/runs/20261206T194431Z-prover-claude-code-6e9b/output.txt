@@ -1,0 +1,19 @@
+All ten calibration targets of `affine_congestion@graphic_matroid_symmetric_n_players` are now proved and pass the audit. Nothing is committed.
+
+**What was broken.** An earlier prover run had already proved all ten targets. Since then the statement of `limitNotAttained` was changed: the part that read `stmt ↔ …` now reads `∀ N ≥ 1, Witness … ∧ NeverExceeds …`. The old proof no longer matched it, so the whole module failed to build and all ten targets showed `build_failed`.
+
+**The fix.** I changed one proof in `lean/LoopGT/Domains/AffineCongestion/Challenges/GraphicMatroidSymmetricNPlayers/Calibration/Proof.lean`; no statement changed. The new proof of `limitNotAttained` has three parts:
+- The first part is unchanged: the domain's upper bound for symmetric games (`symmetricSumUpperBound`, [CK05] Theorem 3) applies because a graphic matroid game is symmetric.
+- `Witness` comes from the `witness` target.
+- `NeverExceeds` follows from the first part.
+
+**Checks:**
+- **Build:** `lake build LoopGT.Domains.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.Proof` succeeds.
+- **Full audit:** `python -m loopgt audit affine_congestion` took 12.8 min and exited 0. All 74 targets of the domain are `proved`, and none is flagged `vacuous` any more, which the earlier run's version of `limitNotAttained` was.
+- **This challenge's ten targets:** `witness`, `knownFig1`, `limitNotAttained`, `graphicNotMatroid`, `exactlySpanningTrees`, `exactlyNPlayers`, `oneGraph`, `worstNashSum`, `affineLatencies` and `valueAndRange` each audit `proved` with only `propext`, `Classical.choice` and `Quot.sound`. I also audited each with `--only`, with the same result. There are no literature axioms, no `sorry`, no new axiom and no `native_decide`.
+- **Lean lint:** the strict rules of `ci/gate/lean_lint.py` (its `refusals` and `findings` checks) find nothing in the proof file.
+- **Frozen files:** `python -m loopgt freeze check` reports them unchanged.
+
+No target is false, so there is no `calibration_report.md`. As in the earlier run, I left `domains/affine_congestion/calibration.md` alone, because the task forbids changing files outside the calibration folder. I added this decision to `notes/prover_graphic_matroid_symmetric_n_players_calibration.md`.
+
+The audit output is in `runs/20261206T194431Z-prover-claude-code-6e9b/`: `audit.txt` for the ten single-target audits and `audit_full.json` for the full audit.

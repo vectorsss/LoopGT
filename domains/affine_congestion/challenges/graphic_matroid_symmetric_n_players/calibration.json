@@ -1,0 +1,70 @@
+{
+  "challenge": "affine_congestion@graphic_matroid_symmetric_n_players",
+  "targets": [
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.witness",
+      "statement": "LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.Stmt_witness",
+      "kind": "witness"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.knownFig1",
+      "statement": "LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.Stmt_knownFig1",
+      "kind": "known",
+      "source": "W. Fokkema, R. Hoeksma and M. Uetz, Price of anarchy for graphic matroid congestion games, SAGT 2024, LNCS 15156, pp. 371-388, Section 2, Instance 1 and Fig. 1 (five vertices, eight unit-cost edges, N = 2 players; OPT costs 4 per player, total 8; the NE costs 6 per player, total 12; \"the PoA for N = 2 players is at least 12/8 = 1.5\"), https://doi.org/10.1007/978-3-031-71033-9_21 (open copy: https://ris.utwente.nl/ws/files/461199951/978-3-031-71033-9_21.pdf)"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.limitNotAttained",
+      "statement": "LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.Stmt_limitNotAttained",
+      "kind": "distinguish",
+      "note": "misreading 1: the value (5N - 2)/(2N + 1) stated as attained by some graphic game (Exceeds at the value) instead of reached in the limit (ExceedsInLimit), which [CK05], Theorem 3, refutes for every N"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.notRefutedByUpperBound",
+      "statement": "LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.Stmt_notRefutedByUpperBound",
+      "kind": "distinguish",
+      "note": "misreading 1, on stmt itself: the value (5N - 2)/(2N + 1) stated as attained (Exceeds at the value) instead of reached in the limit (ExceedsInLimit); not stmt must give some N >= 5 at which the limit fails, whereas under the attained reading not stmt follows from [CK05], Theorem 3, alone"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.graphicNotMatroid",
+      "statement": "LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.Stmt_graphicNotMatroid",
+      "kind": "distinguish",
+      "note": "misreading 2: the class widened from graphic matroids to all symmetric matroid games (bases of an arbitrary matroid, such as U(2,4)) or to all symmetric games"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.exactlySpanningTrees",
+      "statement": "LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.Stmt_exactlySpanningTrees",
+      "kind": "distinguish",
+      "note": "misreading 3: the strategy set a nonempty subset of the spanning trees, the connected spanning subgraphs, or edge sets that contain a spanning tree, instead of exactly the spanning trees"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.exactlyNPlayers",
+      "statement": "LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.Stmt_exactlyNPlayers",
+      "kind": "distinguish",
+      "note": "misreading 4: the number of players at least N, at most N, or a free parameter, instead of exactly N"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.oneGraph",
+      "statement": "LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.Stmt_oneGraph",
+      "kind": "distinguish",
+      "note": "misreading 5: spanning trees of a different graph for each player (asymmetric graphic matroid games), or symmetry dropped"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.worstNashSum",
+      "statement": "LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.Stmt_worstNashSum",
+      "kind": "distinguish",
+      "note": "misreading 6: the maximum social cost, the best equilibrium or every equilibrium (price of stability), or strict Nash equilibria, instead of the worst pure Nash equilibrium of the sum social cost"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.affineLatencies",
+      "statement": "LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.Stmt_affineLatencies",
+      "kind": "distinguish",
+      "note": "misreading 7: the latencies restricted to linear ones (intercept 0) instead of affine a_e k + b_e with a_e, b_e >= 0"
+    },
+    {
+      "theorem": "LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.valueAndRange",
+      "statement": "LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.Stmt_valueAndRange",
+      "kind": "distinguish",
+      "note": "misreading 8: the value computed in N or misparenthesised, \"for some N >= 5\" instead of \"for every\", or a range of N that starts after 5"
+    }
+  ]
+}

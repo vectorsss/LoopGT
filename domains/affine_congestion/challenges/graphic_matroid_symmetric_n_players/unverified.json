@@ -1,0 +1,5 @@
+{
+  "unverified_sources": [
+    "G. Christodoulou and E. Koutsoupias, *The price of anarchy of finite congestion games*, STOC 2005, pp. 67-73, DOI 10.1145/1060590.1060600. I could not read the proceedings version, only the author's 11-page copy. The challenge cites it for the upper bound `(5N - 2)/(2N + 1)` as \"Theorem 3\". Lean proves that bound in the domain (`Stmt_symmetricSumUpperBound`), so only the theorem number and the quoted wording are unverified."
+  ]
+}

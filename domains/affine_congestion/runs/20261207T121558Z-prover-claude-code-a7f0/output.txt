@@ -1,0 +1,33 @@
+All 11 calibration targets of `affine_congestion@graphic_matroid_symmetric_n_players` are now proved. The audit passes each one using only the three standard axioms (`propext`, `Classical.choice`, `Quot.sound`). There is no `sorry`, no new axiom and no `native_decide`.
+
+**Why everything showed `build_failed`:** the challenge's `stmt` gained a new first part, `Witness family (graphicWithPlayers N)`. This is the fix the previous run suggested for the "vacuous" result on `notRefutedByUpperBound`. Two proofs in `Calibration/Proof.lean` still expected the old two-part `stmt`. Because one file failed to compile, all eleven targets were marked failed.
+
+**What I changed** (that file only, 4 lines):
+- **`notRefutedByUpperBound`:** now also supplies the new `Witness` part, taken from `limitNotAttained`.
+- **`valueAndRange`:** now reaches the in-the-limit part one step further into `stmt` (`.2.2` instead of `.2`).
+
+**Checks:**
+- **Build:** `lake build …GraphicMatroidSymmetricNPlayers.Calibration.Proof` succeeds.
+- **Lint:** the strict Lean lint finds nothing.
+- **Frozen files:** `freeze check` reports them unchanged.
+- **Audit:** `python -m loopgt audit affine_congestion` lists `proved` for all 11 targets of this challenge. `notRefutedByUpperBound`, which was `vacuous` before, now passes too. The full output is in `runs/20261207T121558Z-prover-claude-code-a7f0/audit.txt`. My first audit run was stopped by a time limit before it printed anything; the second one completed.
+
+```
+witness                 proved
+knownFig1               proved
+limitNotAttained        proved
+notRefutedByUpperBound  proved
+graphicNotMatroid       proved
+exactlySpanningTrees    proved
+exactlyNPlayers         proved
+oneGraph                proved
+worstNashSum            proved
+affineLatencies         proved
+valueAndRange           proved
+```
+
+**Decisions** (recorded in `notes/prover_graphic_matroid_symmetric_n_players_calibration.md`):
+- I did not add a section to `domains/affine_congestion/calibration.md`. No other challenge's calibration has one there, and the task says to change no file outside the calibration folder.
+- No target turned out false, so I wrote no `calibration_report.md`.
+
+Nothing is committed. The other uncommitted changes in the working tree were already there before this run.
