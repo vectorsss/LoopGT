@@ -635,13 +635,19 @@ def _seal_paths(units: tuple[str, ...]) -> Callable[[str], bool]:
     """What a stage of seals may change (``seal_claim``, ``seal_solutions``):
     besides the seals, the index and each claim's ``result.json``, the
     second review of a claim graded ``SUBSTANTIVE``, with its run in the
-    claim's record of runs and its published files."""
+    claim's record of runs and its published files, and the register and
+    the list of questions of its domain, where ``seal_solutions`` retires
+    what a solution settles, and the result review checks how
+    (``retirements``)."""
     files = {freeze.SEAL_NAME, INDEX_PATH}
     folders = []
     for unit in units:
-        home = f'{paths.RESULTS_DIR}/{seal.parse_unit(unit).claim}'
+        parsed = seal.parse_unit(unit)
+        home = f'{paths.RESULTS_DIR}/{parsed.claim}'
+        pack = f'{paths.DOMAINS_DIR}/{parsed.domain}'
         files.update((f'{home}/{RECORD_NAME}', f'{home}/{SECOND_REVIEW_NAME}',
-                      f'{home}/{RUNS_NAME}'))
+                      f'{home}/{RUNS_NAME}', f'{pack}/{REGISTER_NAME}',
+                      f'{pack}/{FRONTIER_NAME}'))
         folders.append(f'{home}/{RUN_FILES_NAME}/')
 
     def allowed(path: str) -> bool:

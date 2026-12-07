@@ -191,6 +191,12 @@ class ShapeTest(_ShapeTestCase):
             self._refused('seal toy:one', 'results/two/result.json',
                           'results/one/review.md'),
             ['results/one/review.md', 'results/two/result.json'])
+        # Where seal-solutions retires questions; the result review checks
+        # how (``retirements``).
+        self.assertEqual(
+            self._refused('seal toy:one', _FRONTIER, _REGISTER,
+                          'domains/other/questions.json'),
+            ['domains/other/questions.json'])
         self.assertEqual(self._refused('index', 'results/README.md'), [])
         self.assertEqual(self._refused('index', 'sealed.lock'), ['sealed.lock'])
         # The index stage of a paper also records the paper.

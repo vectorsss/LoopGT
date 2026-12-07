@@ -485,7 +485,17 @@ which, for every solution that is still a draft and `candidate`:
     certificate, the checker of the side's type accepts it. The seal
     records what the solution imports, and under `relies_on` the
     calibration records it relied on;
-3.  sets it `verified` and regenerates `results/README.md`.
+3.  sets it `verified` and regenerates `results/README.md`;
+4.  retires each open question that the sealed solutions settle
+    (`loopgt/pipelines/settled.py`): a conjecture that one proves or refutes, or
+    a bound whose best lower and upper bounds meet, each the best of the
+    side's baseline, when its challenge's Lean file defines it as a
+    rational number, and of the sealed solutions of that side. A lower side
+    stated with `RaisesLowerBound` never meets the upper one. The register
+    marks the question `answered` by the solution that closed the gap, and
+    its section leaves `frontier.md`; it keeps its number, its page and its
+    challenge. Run on every solution, it also retires a question that
+    solutions settled before; run on some, only those of their challenges.
 
 A solution that fails stays a draft, and the outcome says why.
 `auto-paper --auto-solve` does the same for each solution that its Solvers
