@@ -1037,6 +1037,34 @@
       ],
       "sealed_at": "2026-12-07T02:07:21+00:00"
     },
+    "affine_congestion:k_uniform_symmetric_upper_250_over_179": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "affine_congestion@k_uniform_symmetric",
+        "side": "upper",
+        "theorem": "LoopGT.AffineCongestion.KUniformSymmetricUpper250Over179.solution",
+        "value": "250/179"
+      },
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/claims/k_uniform_symmetric_upper_250_over_179.json": "158399f5c6af665e0247675ecca4b1ac800f9eb424c842e10ca1aae3ef0a7f9d",
+        "lean/LoopGT/Domains/AffineCongestion/Claims/KUniformSymmetricUpper250Over179.lean": "a82a899f71a88aed363738918d54ac3241021b11d9f8d25ab84c95d40783f62a"
+      },
+      "imports": {
+        "domains/affine_congestion/challenges/k_uniform_symmetric.json": "73e7a9584ff4a495a2bf82e27e834d9c28ada01142a4c4dd925acb5381ab1286",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/KUniformSymmetric.lean": "ed6e2ed2aebe5f16aaecbfb5373f07f492bbdc22bb46211a5efdda1776c0051c",
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "affine_congestion@k_uniform_symmetric/calibration/20261206T222524Z"
+      ],
+      "sealed_at": "2026-12-07T04:19:16+00:00"
+    },
     "affine_congestion:symmetric_max_cost_exact": {
       "domain": "affine_congestion",
       "files": {
