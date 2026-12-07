@@ -1,0 +1,27 @@
+The definition of `upper` was wrong, not the `limitForm` target. I fixed it by moving the `Witness` guard inside `upper`, and the vacuity check now passes. The Prover's existing `Calibration/Proof.lean` no longer builds, though: it needs new proofs of `upperFloor` and `limitForm`.
+
+**The cause.** `upper c` was `∃ M, LowersUpperBound family (seriesParallelWithAtLeast M) …` with no `Witness` beside it. The audit only accepts a `Witness` that names the same `M`, and no guard written outside `upper` can do that. So any statement asserting `upper c` was flagged as vacuous. That covered the right-to-left half of `limitForm`, and also every solution of the upper side, since a solution's statement is `upper c` itself. As drafted, the upper side could never have been solved.
+
+**The fix.** I applied the Prover's first suggested repair, in `lean/LoopGT/Domains/AffineCongestion/Challenges/MaxCostSeriesParallelSymmetric.lean`:
+```lean
+def upper (c : Rat) : Prop :=
+  ∃ M : ℕ, LoopGT.Witness family (seriesParallelWithAtLeast M) ∧
+    LoopGT.LowersUpperBound family (seriesParallelWithAtLeast M) maxExceeds (c : ℝ)
+      upperBaseline
+```
+- **Meaning unchanged:** the guard is true for every `M`, because the games `twoPairsN` provide a valid instance (the target `playersInLimit` states this).
+- **`Stmt_limitForm` unchanged:** its right side contains no `LowersUpperBound`, so it needs no guard of its own, and the equivalence is still true. I only added a sentence to its docstring.
+- **Nothing else changed:** the challenge JSON, `calibration.json` and the other targets are as they were.
+
+**Checks run:**
+- Both `lake build` targets (the challenge and its calibration) succeed.
+- I ran the audit's vacuity check on throwaway `sorry` theorems: `Stmt_limitForm`, `Stmt_upperFloor` and a sample solution `upper (3/2)` all come back `checked`. As a control, the old form of `upper` still comes back `vacuous`. I deleted the throwaway module afterwards.
+- The Lean lint reports nothing on either changed file, and `selftest affine_congestion` passes.
+
+**What's left for the Prover:** the build errors in `Proof.lean` are at lines 675 and 728–730. I didn't touch that file because proofs aren't the Modeler's to write. The repair is small: going left to right, the proofs drop the new conjunct; going right to left, `limitForm` supplies it from `twoPairsN M`, as `playersInLimit` already does.
+
+**Other notes:**
+- No certificate module was added, same as in the first draft.
+- No choice in this round is left open for a human.
+- The diagnosis and decision are recorded in `notes/max_cost_series_parallel_symmetric_modeler_revision.md`.
+- Nothing was committed.
