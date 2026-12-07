@@ -1,0 +1,26 @@
+{
+  "id": "max_cost_strategy_size_upper_0",
+  "title": "Q3: an upper bound below the published one: 0",
+  "domain": "affine_congestion",
+  "result_class": "bound",
+  "claim": "Solves the challenge affine_congestion@max_cost_strategy_size of Q3: an upper bound below the published one: 0.",
+  "trust_level": "L1",
+  "status": "candidate",
+  "lean_theorem": "LoopGT.AffineCongestion.MaxCostStrategySizeUpper0.solution",
+  "certificates": [],
+  "review_verdict": null,
+  "review_significance": null,
+  "human_signoff": null,
+  "research_run": null,
+  "review_run": null,
+  "unverified_sources": [],
+  "solves": {
+    "challenge": "affine_congestion@max_cost_strategy_size",
+    "side": "upper",
+    "value": "0"
+  },
+  "declared": {
+    "agent": "Claude Code 2.1.337",
+    "model": "claude-opus-5-5"
+  }
+}

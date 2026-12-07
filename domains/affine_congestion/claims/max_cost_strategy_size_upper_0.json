@@ -1,0 +1,7 @@
+{
+  "theorem": "LoopGT.AffineCongestion.MaxCostStrategySizeUpper0.solution",
+  "statement": "LoopGT.AffineCongestion.MaxCostStrategySizeUpper0.Stmt_solution",
+  "challenge": "max_cost_strategy_size",
+  "side": "upper",
+  "value": "0"
+}
