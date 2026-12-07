@@ -1009,6 +1009,34 @@
       },
       "sealed_at": "2026-12-02T06:47:35+00:00"
     },
+    "affine_congestion:affine_series_parallel_symmetric_lower_287_over_200": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "affine_congestion@affine_series_parallel_symmetric",
+        "side": "lower",
+        "theorem": "LoopGT.AffineCongestion.AffineSeriesParallelSymmetricLower287Over200.solution",
+        "value": "287/200"
+      },
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/claims/affine_series_parallel_symmetric_lower_287_over_200.json": "720b0995b6250cb5f8766b2205e50932f2e6b23b332b2754414df7c33119050a",
+        "lean/LoopGT/Domains/AffineCongestion/Claims/AffineSeriesParallelSymmetricLower287Over200.lean": "cf0a14e90badcbf62840e5d16b19abf359579d78c6a151e639aec779b2010363"
+      },
+      "imports": {
+        "domains/affine_congestion/challenges/affine_series_parallel_symmetric.json": "f629d0559e6f1e8f99b7f72ea14dce9908e00c47e831d2b9ad5012ebdf100e3d",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/AffineSeriesParallelSymmetric.lean": "03d58b8c9e21c1e2f7fd3954b3b13aa5f738691ec1ebbb3b2b60ed3b4ea1aadb",
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "affine_congestion@affine_series_parallel_symmetric/calibration/20261206T152257Z"
+      ],
+      "sealed_at": "2026-12-07T02:07:21+00:00"
+    },
     "affine_congestion:symmetric_max_cost_exact": {
       "domain": "affine_congestion",
       "files": {
