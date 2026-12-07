@@ -461,6 +461,28 @@
       },
       "sealed_at": "2026-12-05T02:34:47+00:00"
     },
+    "pollution_shapley:shapley_side_payments": {
+      "domain": "pollution_shapley",
+      "files": {
+        "domains/pollution_shapley/claims/shapley_side_payments.json": "df13c61d7bbacaf970587e7bf6401949ee047d5a357ce93c37f21b3925f82011",
+        "lean/LoopGT/Domains/PollutionShapley/Claims/ShapleySidePayments.lean": "31e722d547d0ff84f372b918a48ec8041c2cbd7af85ad7fb2185c6230d64e728"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/PollutionShapley/Challenges/MinimaxCharacteristicFunction.lean": "152cc16503570efb49e3f37793bbcc8f8ba1ddae12b225655af8cdcfd516df23",
+        "lean/LoopGT/Domains/PollutionShapley/Claims/MinimaxShapleyShift.lean": "240941d58f1571aa15ede95055e54f5f484a4e0ef797401dec0db3c292f38786",
+        "lean/LoopGT/Domains/PollutionShapley/Setup.lean": "9ccbe22bc9e05d63e111fe732d38a7eed8ef48488fe932a2db490a27bf8e0973"
+      },
+      "kind": "claim",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "results/shapley_side_payments/review.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261207T073706Z-reviewer-claude-code-1795",
+        "sha256": "17630408d93e0e6b4b24269f43c1b422774e2b9b12df427c2d288dd93e1cb116"
+      },
+      "sealed_at": "2026-12-07T08:36:55+00:00"
+    },
     "pollution_shapley:stock_dependent_feedback_equilibria_proof": {
       "derived": {
         "axioms": [
