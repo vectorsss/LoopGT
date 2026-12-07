@@ -1,0 +1,2351 @@
+{
+  "schema": 1,
+  "domain": "affine_congestion",
+  "branch": "paper/affine-congestion-1206-1248",
+  "source": null,
+  "options": {
+    "until": "solve",
+    "candidates": 1,
+    "challenges": null,
+    "allow_open_calibration": false,
+    "checkers": false,
+    "max_rounds": 3,
+    "bot": false,
+    "auto_solve": true,
+    "solvers": 2,
+    "solve_rounds": 2,
+    "survey": true
+  },
+  "recorded": "2026-12-07T07:21:39+00:00",
+  "stages": [
+    {
+      "line": "survey affine_congestion",
+      "merged": true,
+      "runs": [
+        "20261206T125427Z-researcher-claude-code-87fb",
+        "20261206T130132Z-reviewer-claude-code-d571"
+      ]
+    },
+    {
+      "line": "challenge affine_congestion@max_cost_strategy_size",
+      "merged": true,
+      "runs": [
+        "20261206T130749Z-setup_reviewer-claude-code-bd82",
+        "20261206T131133Z-modeler-claude-code-f853",
+        "20261206T131933Z-prover-claude-code-e5eb",
+        "20261206T133544Z-setup_reviewer-claude-code-1e68",
+        "20261206T134318Z-modeler-claude-code-94de",
+        "20261206T134750Z-prover-claude-code-2d80",
+        "20261206T135945Z-setup_reviewer-claude-code-178e"
+      ]
+    },
+    {
+      "line": "challenge affine_congestion@affine_series_parallel_symmetric",
+      "merged": true,
+      "runs": [
+        "20261206T141107Z-setup_reviewer-claude-code-560d",
+        "20261206T141627Z-modeler-claude-code-bba5",
+        "20261206T142618Z-prover-claude-code-3c39",
+        "20261206T145011Z-modeler-claude-code-80d0",
+        "20261206T150014Z-prover-claude-code-f03e",
+        "20261206T151536Z-setup_reviewer-claude-code-b619"
+      ]
+    },
+    {
+      "line": "challenge affine_congestion@sequential_poa_n_players",
+      "merged": true,
+      "runs": [
+        "20261206T152545Z-setup_reviewer-claude-code-6335",
+        "20261206T153508Z-modeler-claude-code-7885",
+        "20261206T154607Z-prover-claude-code-1ccf",
+        "20261206T161822Z-setup_reviewer-claude-code-b219",
+        "20261206T162536Z-modeler-claude-code-e6b9",
+        "20261206T163037Z-prover-claude-code-0604",
+        "20261206T165328Z-setup_reviewer-claude-code-fc0e"
+      ]
+    },
+    {
+      "line": "challenge affine_congestion@max_cost_sqrt_constant",
+      "merged": true,
+      "runs": [
+        "20261206T170341Z-setup_reviewer-claude-code-0516",
+        "20261206T170718Z-modeler-claude-code-83e5",
+        "20261206T171405Z-prover-claude-code-785b",
+        "20261206T175412Z-modeler-claude-code-6006",
+        "20261206T175909Z-prover-claude-code-2cd7",
+        "20261206T182042Z-setup_reviewer-claude-code-b65b",
+        "20261206T182802Z-modeler-claude-code-c849",
+        "20261206T183252Z-prover-claude-code-6479",
+        "20261206T185314Z-setup_reviewer-claude-code-f7e8"
+      ]
+    },
+    {
+      "line": "challenge affine_congestion@paving_matroid_symmetric",
+      "merged": true,
+      "runs": [
+        "20261206T203848Z-setup_reviewer-claude-code-4f5c",
+        "20261206T204112Z-modeler-claude-code-4334",
+        "20261206T204718Z-prover-claude-code-cfb6",
+        "20261206T211123Z-setup_reviewer-claude-code-dfdb"
+      ]
+    },
+    {
+      "line": "challenge affine_congestion@k_uniform_symmetric",
+      "merged": true,
+      "runs": [
+        "20261206T212041Z-setup_reviewer-claude-code-1b28",
+        "20261206T212516Z-modeler-claude-code-1b33",
+        "20261206T213040Z-prover-claude-code-f7ce",
+        "20261206T221939Z-setup_reviewer-claude-code-44af"
+      ]
+    },
+    {
+      "line": "challenge affine_congestion@max_cost_series_parallel_symmetric",
+      "merged": true,
+      "runs": [
+        "20261206T222826Z-setup_reviewer-claude-code-9d1c",
+        "20261206T223258Z-modeler-claude-code-a1df",
+        "20261206T235553Z-prover-claude-code-4138",
+        "20261207T002600Z-modeler-claude-code-e9cb",
+        "20261207T003047Z-prover-claude-code-3c78",
+        "20261207T005115Z-setup_reviewer-claude-code-ab7e"
+      ]
+    },
+    {
+      "line": "solve affine_congestion:affine_series_parallel_symmetric_lower_287_over_200",
+      "merged": true,
+      "runs": [
+        "20261207T012743Z-solver-claude-code-1673"
+      ]
+    },
+    {
+      "line": "seal affine_congestion:affine_series_parallel_symmetric_lower_287_over_200",
+      "merged": true,
+      "runs": []
+    },
+    {
+      "line": "solve affine_congestion:k_uniform_symmetric_upper_250_over_179",
+      "merged": true,
+      "runs": [
+        "20261207T031149Z-solver-claude-code-58e5"
+      ]
+    },
+    {
+      "line": "seal affine_congestion:k_uniform_symmetric_upper_250_over_179",
+      "merged": true,
+      "runs": []
+    },
+    {
+      "line": "solve affine_congestion:max_cost_series_parallel_symmetric_lower_57453_over_40000",
+      "merged": true,
+      "runs": [
+        "20261207T043352Z-solver-claude-code-e3d0"
+      ]
+    },
+    {
+      "line": "seal affine_congestion:max_cost_series_parallel_symmetric_lower_57453_over_40000",
+      "merged": true,
+      "runs": []
+    },
+    {
+      "line": "solve affine_congestion:max_cost_series_parallel_symmetric_upper_2",
+      "merged": true,
+      "runs": [
+        "20261207T043352Z-solver-claude-code-57dc"
+      ]
+    },
+    {
+      "line": "seal affine_congestion:max_cost_series_parallel_symmetric_upper_2",
+      "merged": true,
+      "runs": []
+    },
+    {
+      "line": "solve affine_congestion:max_cost_sqrt_constant_upper_1",
+      "merged": true,
+      "runs": [
+        "20261207T050433Z-solver-claude-code-0523"
+      ]
+    },
+    {
+      "line": "seal affine_congestion:max_cost_sqrt_constant_upper_1",
+      "merged": true,
+      "runs": []
+    },
+    {
+      "line": "solve affine_congestion:max_cost_strategy_size_upper_0",
+      "merged": true,
+      "runs": [
+        "20261207T051548Z-solver-claude-code-ce55"
+      ]
+    },
+    {
+      "line": "seal affine_congestion:max_cost_strategy_size_upper_0",
+      "merged": true,
+      "runs": []
+    },
+    {
+      "line": "solve affine_congestion:paving_matroid_symmetric_lower_158_over_107",
+      "merged": true,
+      "runs": [
+        "20261207T061510Z-solver-claude-code-be1b"
+      ]
+    },
+    {
+      "line": "seal affine_congestion:paving_matroid_symmetric_lower_158_over_107",
+      "merged": true,
+      "runs": []
+    },
+    {
+      "line": "solve affine_congestion:paving_matroid_symmetric_upper_11_over_5",
+      "merged": true,
+      "runs": [
+        "20261207T061510Z-solver-claude-code-91d5"
+      ]
+    },
+    {
+      "line": "seal affine_congestion:paving_matroid_symmetric_upper_11_over_5",
+      "merged": true,
+      "runs": []
+    },
+    {
+      "line": "challenge affine_congestion@graphic_matroid_symmetric_n_players",
+      "merged": false,
+      "runs": [
+        "20261206T190542Z-setup_reviewer-claude-code-43a7",
+        "20261206T190942Z-modeler-claude-code-3165",
+        "20261206T191547Z-prover-claude-code-82ae",
+        "20261206T194044Z-modeler-claude-code-4718",
+        "20261206T194431Z-prover-claude-code-6e9b",
+        "20261206T200340Z-setup_reviewer-claude-code-41b6",
+        "20261206T201001Z-modeler-claude-code-6656",
+        "20261206T201341Z-prover-claude-code-7dd6"
+      ]
+    },
+    {
+      "line": "solve affine_congestion@affine_series_parallel_symmetric",
+      "merged": false,
+      "runs": [
+        "20261207T010116Z-solver-claude-code-25ac",
+        "20261207T010116Z-solver-claude-code-2d3c",
+        "20261207T012743Z-solver-claude-code-82c6"
+      ]
+    },
+    {
+      "line": "solve affine_congestion@k_uniform_symmetric",
+      "merged": false,
+      "runs": [
+        "20261207T020757Z-solver-claude-code-45b5",
+        "20261207T020757Z-solver-claude-code-74f3",
+        "20261207T031149Z-solver-claude-code-9e8a"
+      ]
+    },
+    {
+      "line": "solve affine_congestion@max_cost_series_parallel_symmetric",
+      "merged": false,
+      "runs": [
+        "20261207T041956Z-solver-claude-code-d720",
+        "20261207T041956Z-solver-claude-code-b582"
+      ]
+    },
+    {
+      "line": "solve affine_congestion@max_cost_sqrt_constant",
+      "merged": false,
+      "runs": [
+        "20261207T050433Z-solver-claude-code-ecb0",
+        "20261207T051012Z-solver-claude-code-102a",
+        "20261207T051012Z-solver-claude-code-fa23"
+      ]
+    },
+    {
+      "line": "solve affine_congestion@max_cost_strategy_size",
+      "merged": false,
+      "runs": [
+        "20261207T051548Z-solver-claude-code-6a52",
+        "20261207T052503Z-solver-claude-code-c645",
+        "20261207T052503Z-solver-claude-code-2375"
+      ]
+    },
+    {
+      "line": "solve affine_congestion@paving_matroid_symmetric",
+      "merged": false,
+      "runs": [
+        "20261207T053158Z-solver-claude-code-8dab",
+        "20261207T053158Z-solver-claude-code-b564"
+      ]
+    },
+    {
+      "line": "solve affine_congestion@sequential_poa_n_players",
+      "merged": false,
+      "runs": [
+        "20261207T071421Z-solver-claude-code-17ac",
+        "20261207T071421Z-solver-claude-code-e832",
+        "20261207T071749Z-solver-claude-code-bd49",
+        "20261207T071749Z-solver-claude-code-97dd"
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "stage": "survey affine_congestion",
+      "entry": {
+        "run_id": "20261206T125427Z-researcher-claude-code-87fb",
+        "role": "researcher",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "28004c16cabfbfa919058ece6dff641e1f5cbf16",
+        "started": "2026-12-06T12:54:27+00:00",
+        "finished": "2026-12-06T13:01:31+00:00",
+        "tokens": {
+          "input_tokens": 381779,
+          "output_tokens": 56617,
+          "cache_read_input_tokens": 5244489,
+          "cache_creation_input_tokens": 261518
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "survey affine_congestion",
+      "entry": {
+        "run_id": "20261206T130132Z-reviewer-claude-code-d571",
+        "role": "reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "28004c16cabfbfa919058ece6dff641e1f5cbf16",
+        "started": "2026-12-06T13:01:32+00:00",
+        "finished": "2026-12-06T13:07:39+00:00",
+        "tokens": {
+          "input_tokens": 622656,
+          "output_tokens": 59199,
+          "cache_read_input_tokens": 3183223,
+          "cache_creation_input_tokens": 336014
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@max_cost_strategy_size",
+      "entry": {
+        "run_id": "20261206T130749Z-setup_reviewer-claude-code-bd82",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "1662264f205f86edf1ac8256bd38aceaacb0f3a7",
+        "started": "2026-12-06T13:07:49+00:00",
+        "finished": "2026-12-06T13:11:33+00:00",
+        "tokens": {
+          "input_tokens": 22,
+          "output_tokens": 22482,
+          "cache_read_input_tokens": 476680,
+          "cache_creation_input_tokens": 55157
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@max_cost_strategy_size",
+      "entry": {
+        "run_id": "20261206T131133Z-modeler-claude-code-f853",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "1662264f205f86edf1ac8256bd38aceaacb0f3a7",
+        "started": "2026-12-06T13:11:33+00:00",
+        "finished": "2026-12-06T13:19:17+00:00",
+        "tokens": {
+          "input_tokens": 58,
+          "output_tokens": 37722,
+          "cache_read_input_tokens": 2051064,
+          "cache_creation_input_tokens": 95974
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@max_cost_strategy_size",
+      "entry": {
+        "run_id": "20261206T131933Z-prover-claude-code-e5eb",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "1662264f205f86edf1ac8256bd38aceaacb0f3a7",
+        "started": "2026-12-06T13:19:33+00:00",
+        "finished": "2026-12-06T13:33:25+00:00",
+        "tokens": {
+          "input_tokens": 60,
+          "output_tokens": 36760,
+          "cache_read_input_tokens": 2233608,
+          "cache_creation_input_tokens": 94678
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@max_cost_strategy_size",
+      "entry": {
+        "run_id": "20261206T133544Z-setup_reviewer-claude-code-1e68",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "1662264f205f86edf1ac8256bd38aceaacb0f3a7",
+        "started": "2026-12-06T13:35:44+00:00",
+        "finished": "2026-12-06T13:43:18+00:00",
+        "tokens": {
+          "input_tokens": 237562,
+          "output_tokens": 57247,
+          "cache_read_input_tokens": 3293161,
+          "cache_creation_input_tokens": 257884
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@max_cost_strategy_size",
+      "entry": {
+        "run_id": "20261206T134318Z-modeler-claude-code-94de",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "1662264f205f86edf1ac8256bd38aceaacb0f3a7",
+        "started": "2026-12-06T13:43:18+00:00",
+        "finished": "2026-12-06T13:45:58+00:00",
+        "tokens": {
+          "input_tokens": 40,
+          "output_tokens": 15025,
+          "cache_read_input_tokens": 1135956,
+          "cache_creation_input_tokens": 65700
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@max_cost_strategy_size",
+      "entry": {
+        "run_id": "20261206T134750Z-prover-claude-code-2d80",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "1662264f205f86edf1ac8256bd38aceaacb0f3a7",
+        "started": "2026-12-06T13:47:50+00:00",
+        "finished": "2026-12-06T13:57:27+00:00",
+        "tokens": {
+          "input_tokens": 38,
+          "output_tokens": 7511,
+          "cache_read_input_tokens": 987553,
+          "cache_creation_input_tokens": 57815
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@max_cost_strategy_size",
+      "entry": {
+        "run_id": "20261206T135945Z-setup_reviewer-claude-code-178e",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "1662264f205f86edf1ac8256bd38aceaacb0f3a7",
+        "started": "2026-12-06T13:59:45+00:00",
+        "finished": "2026-12-06T14:08:23+00:00",
+        "tokens": {
+          "input_tokens": 52376,
+          "output_tokens": 50975,
+          "cache_read_input_tokens": 3289147,
+          "cache_creation_input_tokens": 134519
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@affine_series_parallel_symmetric",
+      "entry": {
+        "run_id": "20261206T141107Z-setup_reviewer-claude-code-560d",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "ce5e9ccffe280cca18320e704f7e0c91aebdcef3",
+        "started": "2026-12-06T14:11:07+00:00",
+        "finished": "2026-12-06T14:16:27+00:00",
+        "tokens": {
+          "input_tokens": 72647,
+          "output_tokens": 31092,
+          "cache_read_input_tokens": 1046489,
+          "cache_creation_input_tokens": 141542
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@affine_series_parallel_symmetric",
+      "entry": {
+        "run_id": "20261206T141627Z-modeler-claude-code-bba5",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "ce5e9ccffe280cca18320e704f7e0c91aebdcef3",
+        "started": "2026-12-06T14:16:27+00:00",
+        "finished": "2026-12-06T14:26:02+00:00",
+        "tokens": {
+          "input_tokens": 54,
+          "output_tokens": 33884,
+          "cache_read_input_tokens": 2110616,
+          "cache_creation_input_tokens": 98982
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@affine_series_parallel_symmetric",
+      "entry": {
+        "run_id": "20261206T142618Z-prover-claude-code-3c39",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "ce5e9ccffe280cca18320e704f7e0c91aebdcef3",
+        "started": "2026-12-06T14:26:18+00:00",
+        "finished": "2026-12-06T14:47:51+00:00",
+        "tokens": {
+          "input_tokens": 78,
+          "output_tokens": 51019,
+          "cache_read_input_tokens": 4166241,
+          "cache_creation_input_tokens": 134759
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@affine_series_parallel_symmetric",
+      "entry": {
+        "run_id": "20261206T145011Z-modeler-claude-code-80d0",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "ce5e9ccffe280cca18320e704f7e0c91aebdcef3",
+        "started": "2026-12-06T14:50:11+00:00",
+        "finished": "2026-12-06T14:58:23+00:00",
+        "tokens": {
+          "input_tokens": 34,
+          "output_tokens": 7626,
+          "cache_read_input_tokens": 773588,
+          "cache_creation_input_tokens": 48297
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@affine_series_parallel_symmetric",
+      "entry": {
+        "run_id": "20261206T150014Z-prover-claude-code-f03e",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "ce5e9ccffe280cca18320e704f7e0c91aebdcef3",
+        "started": "2026-12-06T15:00:14+00:00",
+        "finished": "2026-12-06T15:13:23+00:00",
+        "tokens": {
+          "input_tokens": 36,
+          "output_tokens": 5389,
+          "cache_read_input_tokens": 928554,
+          "cache_creation_input_tokens": 58702
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@affine_series_parallel_symmetric",
+      "entry": {
+        "run_id": "20261206T151536Z-setup_reviewer-claude-code-b619",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "ce5e9ccffe280cca18320e704f7e0c91aebdcef3",
+        "started": "2026-12-06T15:15:36+00:00",
+        "finished": "2026-12-06T15:22:57+00:00",
+        "tokens": {
+          "input_tokens": 60,
+          "output_tokens": 30864,
+          "cache_read_input_tokens": 2009570,
+          "cache_creation_input_tokens": 104699
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@sequential_poa_n_players",
+      "entry": {
+        "run_id": "20261206T152545Z-setup_reviewer-claude-code-6335",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "8e257b56e2f75489d1e6145279e066f309ffea11",
+        "started": "2026-12-06T15:25:45+00:00",
+        "finished": "2026-12-06T15:35:08+00:00",
+        "tokens": {
+          "input_tokens": 165359,
+          "output_tokens": 34922,
+          "cache_read_input_tokens": 1410241,
+          "cache_creation_input_tokens": 143314
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@sequential_poa_n_players",
+      "entry": {
+        "run_id": "20261206T153508Z-modeler-claude-code-7885",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "8e257b56e2f75489d1e6145279e066f309ffea11",
+        "started": "2026-12-06T15:35:08+00:00",
+        "finished": "2026-12-06T15:45:48+00:00",
+        "tokens": {
+          "input_tokens": 29945,
+          "output_tokens": 55859,
+          "cache_read_input_tokens": 5460111,
+          "cache_creation_input_tokens": 148608
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@sequential_poa_n_players",
+      "entry": {
+        "run_id": "20261206T154607Z-prover-claude-code-1ccf",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "8e257b56e2f75489d1e6145279e066f309ffea11",
+        "started": "2026-12-06T15:46:07+00:00",
+        "finished": "2026-12-06T16:16:03+00:00",
+        "tokens": {
+          "input_tokens": 70,
+          "output_tokens": 59418,
+          "cache_read_input_tokens": 3119028,
+          "cache_creation_input_tokens": 126561
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@sequential_poa_n_players",
+      "entry": {
+        "run_id": "20261206T161822Z-setup_reviewer-claude-code-b219",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "8e257b56e2f75489d1e6145279e066f309ffea11",
+        "started": "2026-12-06T16:18:22+00:00",
+        "finished": "2026-12-06T16:25:36+00:00",
+        "tokens": {
+          "input_tokens": 74940,
+          "output_tokens": 44476,
+          "cache_read_input_tokens": 2298439,
+          "cache_creation_input_tokens": 155552
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@sequential_poa_n_players",
+      "entry": {
+        "run_id": "20261206T162536Z-modeler-claude-code-e6b9",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "8e257b56e2f75489d1e6145279e066f309ffea11",
+        "started": "2026-12-06T16:25:36+00:00",
+        "finished": "2026-12-06T16:27:29+00:00",
+        "tokens": {
+          "input_tokens": 38,
+          "output_tokens": 9058,
+          "cache_read_input_tokens": 939573,
+          "cache_creation_input_tokens": 55268
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@sequential_poa_n_players",
+      "entry": {
+        "run_id": "20261206T163037Z-prover-claude-code-0604",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "8e257b56e2f75489d1e6145279e066f309ffea11",
+        "started": "2026-12-06T16:30:37+00:00",
+        "finished": "2026-12-06T16:50:26+00:00",
+        "tokens": {
+          "input_tokens": 34,
+          "output_tokens": 6833,
+          "cache_read_input_tokens": 746885,
+          "cache_creation_input_tokens": 53281
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@sequential_poa_n_players",
+      "entry": {
+        "run_id": "20261206T165328Z-setup_reviewer-claude-code-fc0e",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "8e257b56e2f75489d1e6145279e066f309ffea11",
+        "started": "2026-12-06T16:53:28+00:00",
+        "finished": "2026-12-06T17:00:02+00:00",
+        "tokens": {
+          "input_tokens": 58,
+          "output_tokens": 40434,
+          "cache_read_input_tokens": 2022865,
+          "cache_creation_input_tokens": 114003
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@max_cost_sqrt_constant",
+      "entry": {
+        "run_id": "20261206T170341Z-setup_reviewer-claude-code-0516",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "a8c27fc135ee29b26127e1d4b2cc48a01d96860f",
+        "started": "2026-12-06T17:03:41+00:00",
+        "finished": "2026-12-06T17:07:18+00:00",
+        "tokens": {
+          "input_tokens": 28,
+          "output_tokens": 22092,
+          "cache_read_input_tokens": 657005,
+          "cache_creation_input_tokens": 58164
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@max_cost_sqrt_constant",
+      "entry": {
+        "run_id": "20261206T170718Z-modeler-claude-code-83e5",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "a8c27fc135ee29b26127e1d4b2cc48a01d96860f",
+        "started": "2026-12-06T17:07:18+00:00",
+        "finished": "2026-12-06T17:13:47+00:00",
+        "tokens": {
+          "input_tokens": 40,
+          "output_tokens": 41993,
+          "cache_read_input_tokens": 1506018,
+          "cache_creation_input_tokens": 102919
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@max_cost_sqrt_constant",
+      "entry": {
+        "run_id": "20261206T171405Z-prover-claude-code-785b",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "a8c27fc135ee29b26127e1d4b2cc48a01d96860f",
+        "started": "2026-12-06T17:14:05+00:00",
+        "finished": "2026-12-06T17:51:42+00:00",
+        "tokens": {
+          "input_tokens": 106,
+          "output_tokens": 57171,
+          "cache_read_input_tokens": 5790796,
+          "cache_creation_input_tokens": 147310
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@max_cost_sqrt_constant",
+      "entry": {
+        "run_id": "20261206T175412Z-modeler-claude-code-6006",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "a8c27fc135ee29b26127e1d4b2cc48a01d96860f",
+        "started": "2026-12-06T17:54:12+00:00",
+        "finished": "2026-12-06T17:56:59+00:00",
+        "tokens": {
+          "input_tokens": 34,
+          "output_tokens": 9718,
+          "cache_read_input_tokens": 782942,
+          "cache_creation_input_tokens": 49242
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@max_cost_sqrt_constant",
+      "entry": {
+        "run_id": "20261206T175909Z-prover-claude-code-2cd7",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "a8c27fc135ee29b26127e1d4b2cc48a01d96860f",
+        "started": "2026-12-06T17:59:09+00:00",
+        "finished": "2026-12-06T18:18:20+00:00",
+        "tokens": {
+          "input_tokens": 56,
+          "output_tokens": 8358,
+          "cache_read_input_tokens": 1576130,
+          "cache_creation_input_tokens": 60882
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@max_cost_sqrt_constant",
+      "entry": {
+        "run_id": "20261206T182042Z-setup_reviewer-claude-code-b65b",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "a8c27fc135ee29b26127e1d4b2cc48a01d96860f",
+        "started": "2026-12-06T18:20:42+00:00",
+        "finished": "2026-12-06T18:28:02+00:00",
+        "tokens": {
+          "input_tokens": 58,
+          "output_tokens": 41824,
+          "cache_read_input_tokens": 2131521,
+          "cache_creation_input_tokens": 113598
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@max_cost_sqrt_constant",
+      "entry": {
+        "run_id": "20261206T182802Z-modeler-claude-code-c849",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "a8c27fc135ee29b26127e1d4b2cc48a01d96860f",
+        "started": "2026-12-06T18:28:02+00:00",
+        "finished": "2026-12-06T18:30:43+00:00",
+        "tokens": {
+          "input_tokens": 48,
+          "output_tokens": 12957,
+          "cache_read_input_tokens": 1360570,
+          "cache_creation_input_tokens": 63533
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@max_cost_sqrt_constant",
+      "entry": {
+        "run_id": "20261206T183252Z-prover-claude-code-6479",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "a8c27fc135ee29b26127e1d4b2cc48a01d96860f",
+        "started": "2026-12-06T18:32:52+00:00",
+        "finished": "2026-12-06T18:50:50+00:00",
+        "tokens": {
+          "input_tokens": 54,
+          "output_tokens": 6531,
+          "cache_read_input_tokens": 1408043,
+          "cache_creation_input_tokens": 61001
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@max_cost_sqrt_constant",
+      "entry": {
+        "run_id": "20261206T185314Z-setup_reviewer-claude-code-f7e8",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "a8c27fc135ee29b26127e1d4b2cc48a01d96860f",
+        "started": "2026-12-06T18:53:14+00:00",
+        "finished": "2026-12-06T19:02:23+00:00",
+        "tokens": {
+          "input_tokens": 68,
+          "output_tokens": 43669,
+          "cache_read_input_tokens": 2287743,
+          "cache_creation_input_tokens": 114079
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@graphic_matroid_symmetric_n_players",
+      "entry": {
+        "run_id": "20261206T190542Z-setup_reviewer-claude-code-43a7",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "4114b2de7f161de020c174c930c42abb683fdf0d",
+        "started": "2026-12-06T19:05:42+00:00",
+        "finished": "2026-12-06T19:09:42+00:00",
+        "tokens": {
+          "input_tokens": 40,
+          "output_tokens": 24881,
+          "cache_read_input_tokens": 555216,
+          "cache_creation_input_tokens": 102277
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@graphic_matroid_symmetric_n_players",
+      "entry": {
+        "run_id": "20261206T190942Z-modeler-claude-code-3165",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "4114b2de7f161de020c174c930c42abb683fdf0d",
+        "started": "2026-12-06T19:09:42+00:00",
+        "finished": "2026-12-06T19:15:33+00:00",
+        "tokens": {
+          "input_tokens": 142540,
+          "output_tokens": 36601,
+          "cache_read_input_tokens": 2466154,
+          "cache_creation_input_tokens": 161788
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@graphic_matroid_symmetric_n_players",
+      "entry": {
+        "run_id": "20261206T191547Z-prover-claude-code-82ae",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "4114b2de7f161de020c174c930c42abb683fdf0d",
+        "started": "2026-12-06T19:15:47+00:00",
+        "finished": "2026-12-06T19:38:56+00:00",
+        "tokens": {
+          "input_tokens": 88,
+          "output_tokens": 55078,
+          "cache_read_input_tokens": 4220784,
+          "cache_creation_input_tokens": 127831
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@graphic_matroid_symmetric_n_players",
+      "entry": {
+        "run_id": "20261206T194044Z-modeler-claude-code-4718",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "4114b2de7f161de020c174c930c42abb683fdf0d",
+        "started": "2026-12-06T19:40:44+00:00",
+        "finished": "2026-12-06T19:42:37+00:00",
+        "tokens": {
+          "input_tokens": 34,
+          "output_tokens": 8821,
+          "cache_read_input_tokens": 870355,
+          "cache_creation_input_tokens": 54760
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@graphic_matroid_symmetric_n_players",
+      "entry": {
+        "run_id": "20261206T194431Z-prover-claude-code-6e9b",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "4114b2de7f161de020c174c930c42abb683fdf0d",
+        "started": "2026-12-06T19:44:31+00:00",
+        "finished": "2026-12-06T20:01:51+00:00",
+        "tokens": {
+          "input_tokens": 54,
+          "output_tokens": 8220,
+          "cache_read_input_tokens": 1191151,
+          "cache_creation_input_tokens": 48437
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@graphic_matroid_symmetric_n_players",
+      "entry": {
+        "run_id": "20261206T200340Z-setup_reviewer-claude-code-41b6",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "4114b2de7f161de020c174c930c42abb683fdf0d",
+        "started": "2026-12-06T20:03:40+00:00",
+        "finished": "2026-12-06T20:10:01+00:00",
+        "tokens": {
+          "input_tokens": 146201,
+          "output_tokens": 40559,
+          "cache_read_input_tokens": 2518497,
+          "cache_creation_input_tokens": 174979
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@graphic_matroid_symmetric_n_players",
+      "entry": {
+        "run_id": "20261206T201001Z-modeler-claude-code-6656",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "4114b2de7f161de020c174c930c42abb683fdf0d",
+        "started": "2026-12-06T20:10:01+00:00",
+        "finished": "2026-12-06T20:11:42+00:00",
+        "tokens": {
+          "input_tokens": 34,
+          "output_tokens": 7928,
+          "cache_read_input_tokens": 835746,
+          "cache_creation_input_tokens": 56064
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@graphic_matroid_symmetric_n_players",
+      "entry": {
+        "run_id": "20261206T201341Z-prover-claude-code-7dd6",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "4114b2de7f161de020c174c930c42abb683fdf0d",
+        "started": "2026-12-06T20:13:41+00:00",
+        "finished": "2026-12-06T20:36:59+00:00",
+        "tokens": {
+          "input_tokens": 56,
+          "output_tokens": 15223,
+          "cache_read_input_tokens": 1338118,
+          "cache_creation_input_tokens": 62387
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@paving_matroid_symmetric",
+      "entry": {
+        "run_id": "20261206T203848Z-setup_reviewer-claude-code-4f5c",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "4114b2de7f161de020c174c930c42abb683fdf0d",
+        "started": "2026-12-06T20:38:48+00:00",
+        "finished": "2026-12-06T20:41:12+00:00",
+        "tokens": {
+          "input_tokens": 28,
+          "output_tokens": 15342,
+          "cache_read_input_tokens": 315124,
+          "cache_creation_input_tokens": 56919
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@paving_matroid_symmetric",
+      "entry": {
+        "run_id": "20261206T204112Z-modeler-claude-code-4334",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "4114b2de7f161de020c174c930c42abb683fdf0d",
+        "started": "2026-12-06T20:41:12+00:00",
+        "finished": "2026-12-06T20:47:03+00:00",
+        "tokens": {
+          "input_tokens": 72,
+          "output_tokens": 34773,
+          "cache_read_input_tokens": 3222089,
+          "cache_creation_input_tokens": 121954
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@paving_matroid_symmetric",
+      "entry": {
+        "run_id": "20261206T204718Z-prover-claude-code-cfb6",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "4114b2de7f161de020c174c930c42abb683fdf0d",
+        "started": "2026-12-06T20:47:18+00:00",
+        "finished": "2026-12-06T21:09:12+00:00",
+        "tokens": {
+          "input_tokens": 58,
+          "output_tokens": 36270,
+          "cache_read_input_tokens": 2265290,
+          "cache_creation_input_tokens": 99404
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@paving_matroid_symmetric",
+      "entry": {
+        "run_id": "20261206T211123Z-setup_reviewer-claude-code-dfdb",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "4114b2de7f161de020c174c930c42abb683fdf0d",
+        "started": "2026-12-06T21:11:23+00:00",
+        "finished": "2026-12-06T21:17:37+00:00",
+        "tokens": {
+          "input_tokens": 16307,
+          "output_tokens": 24477,
+          "cache_read_input_tokens": 1728700,
+          "cache_creation_input_tokens": 104660
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@k_uniform_symmetric",
+      "entry": {
+        "run_id": "20261206T212041Z-setup_reviewer-claude-code-1b28",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "fa7963c5c85af9b21497bc26f66ae7d5cccae679",
+        "started": "2026-12-06T21:20:41+00:00",
+        "finished": "2026-12-06T21:25:16+00:00",
+        "tokens": {
+          "input_tokens": 14651,
+          "output_tokens": 27473,
+          "cache_read_input_tokens": 1118602,
+          "cache_creation_input_tokens": 83895
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@k_uniform_symmetric",
+      "entry": {
+        "run_id": "20261206T212516Z-modeler-claude-code-1b33",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "fa7963c5c85af9b21497bc26f66ae7d5cccae679",
+        "started": "2026-12-06T21:25:16+00:00",
+        "finished": "2026-12-06T21:30:22+00:00",
+        "tokens": {
+          "input_tokens": 48,
+          "output_tokens": 32016,
+          "cache_read_input_tokens": 1760426,
+          "cache_creation_input_tokens": 96852
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@k_uniform_symmetric",
+      "entry": {
+        "run_id": "20261206T213040Z-prover-claude-code-f7ce",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "fa7963c5c85af9b21497bc26f66ae7d5cccae679",
+        "started": "2026-12-06T21:30:40+00:00",
+        "finished": "2026-12-06T22:17:14+00:00",
+        "tokens": {
+          "input_tokens": 86,
+          "output_tokens": 28592,
+          "cache_read_input_tokens": 3337014,
+          "cache_creation_input_tokens": 97142
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@k_uniform_symmetric",
+      "entry": {
+        "run_id": "20261206T221939Z-setup_reviewer-claude-code-44af",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "fa7963c5c85af9b21497bc26f66ae7d5cccae679",
+        "started": "2026-12-06T22:19:39+00:00",
+        "finished": "2026-12-06T22:25:24+00:00",
+        "tokens": {
+          "input_tokens": 14784,
+          "output_tokens": 33145,
+          "cache_read_input_tokens": 2590569,
+          "cache_creation_input_tokens": 121773
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@max_cost_series_parallel_symmetric",
+      "entry": {
+        "run_id": "20261206T222826Z-setup_reviewer-claude-code-9d1c",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "03ef3a39d6159f89218626d2aa6eb5fc4977f074",
+        "started": "2026-12-06T22:28:26+00:00",
+        "finished": "2026-12-06T22:32:58+00:00",
+        "tokens": {
+          "input_tokens": 74767,
+          "output_tokens": 34199,
+          "cache_read_input_tokens": 1103053,
+          "cache_creation_input_tokens": 130490
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@max_cost_series_parallel_symmetric",
+      "entry": {
+        "run_id": "20261206T223258Z-modeler-claude-code-a1df",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "03ef3a39d6159f89218626d2aa6eb5fc4977f074",
+        "started": "2026-12-06T22:32:58+00:00",
+        "finished": "2026-12-06T23:55:37+00:00",
+        "tokens": {
+          "input_tokens": 144,
+          "output_tokens": 60668,
+          "cache_read_input_tokens": 9125335,
+          "cache_creation_input_tokens": 172215
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@max_cost_series_parallel_symmetric",
+      "entry": {
+        "run_id": "20261206T235553Z-prover-claude-code-4138",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "03ef3a39d6159f89218626d2aa6eb5fc4977f074",
+        "started": "2026-12-06T23:55:53+00:00",
+        "finished": "2026-12-07T00:23:49+00:00",
+        "tokens": {
+          "input_tokens": 102,
+          "output_tokens": 49384,
+          "cache_read_input_tokens": 5258850,
+          "cache_creation_input_tokens": 136831
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@max_cost_series_parallel_symmetric",
+      "entry": {
+        "run_id": "20261207T002600Z-modeler-claude-code-e9cb",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "03ef3a39d6159f89218626d2aa6eb5fc4977f074",
+        "started": "2026-12-07T00:26:00+00:00",
+        "finished": "2026-12-07T00:28:56+00:00",
+        "tokens": {
+          "input_tokens": 50,
+          "output_tokens": 11256,
+          "cache_read_input_tokens": 1402408,
+          "cache_creation_input_tokens": 63523
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@max_cost_series_parallel_symmetric",
+      "entry": {
+        "run_id": "20261207T003047Z-prover-claude-code-3c78",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "03ef3a39d6159f89218626d2aa6eb5fc4977f074",
+        "started": "2026-12-07T00:30:47+00:00",
+        "finished": "2026-12-07T00:49:06+00:00",
+        "tokens": {
+          "input_tokens": 34,
+          "output_tokens": 5781,
+          "cache_read_input_tokens": 590033,
+          "cache_creation_input_tokens": 37943
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge affine_congestion@max_cost_series_parallel_symmetric",
+      "entry": {
+        "run_id": "20261207T005115Z-setup_reviewer-claude-code-ab7e",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "03ef3a39d6159f89218626d2aa6eb5fc4977f074",
+        "started": "2026-12-07T00:51:15+00:00",
+        "finished": "2026-12-07T00:58:25+00:00",
+        "tokens": {
+          "input_tokens": 17646,
+          "output_tokens": 41201,
+          "cache_read_input_tokens": 3573762,
+          "cache_creation_input_tokens": 135948
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion@affine_series_parallel_symmetric",
+      "entry": {
+        "run_id": "20261207T010116Z-solver-claude-code-25ac",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "c4d3cf5ec67a9488fbfcbc3c5f096c6ecb472431",
+        "started": "2026-12-07T01:01:16+00:00",
+        "finished": "2026-12-07T01:27:42+00:00",
+        "tokens": {
+          "input_tokens": 89444,
+          "output_tokens": 80216,
+          "cache_read_input_tokens": 4927822,
+          "cache_creation_input_tokens": 193937
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion@affine_series_parallel_symmetric",
+      "entry": {
+        "run_id": "20261207T010116Z-solver-claude-code-2d3c",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "c4d3cf5ec67a9488fbfcbc3c5f096c6ecb472431",
+        "started": "2026-12-07T01:01:16+00:00",
+        "finished": "2026-12-07T01:03:18+00:00",
+        "tokens": {
+          "input_tokens": 89804,
+          "output_tokens": 12131,
+          "cache_read_input_tokens": 651365,
+          "cache_creation_input_tokens": 90690
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion@affine_series_parallel_symmetric",
+      "entry": {
+        "run_id": "20261207T012743Z-solver-claude-code-82c6",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "c4d3cf5ec67a9488fbfcbc3c5f096c6ecb472431",
+        "started": "2026-12-07T01:27:43+00:00",
+        "finished": "2026-12-07T01:31:40+00:00",
+        "tokens": {
+          "input_tokens": 72618,
+          "output_tokens": 24815,
+          "cache_read_input_tokens": 474464,
+          "cache_creation_input_tokens": 105755
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion:affine_series_parallel_symmetric_lower_287_over_200",
+      "entry": {
+        "run_id": "20261207T012743Z-solver-claude-code-1673",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "c4d3cf5ec67a9488fbfcbc3c5f096c6ecb472431",
+        "started": "2026-12-07T01:27:43+00:00",
+        "finished": "2026-12-07T02:03:01+00:00",
+        "tokens": {
+          "input_tokens": 146,
+          "output_tokens": 162253,
+          "cache_read_input_tokens": 11932656,
+          "cache_creation_input_tokens": 246563
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion@k_uniform_symmetric",
+      "entry": {
+        "run_id": "20261207T020757Z-solver-claude-code-45b5",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "e04955e43ccd6b448c00470c89e80c2c5e3014a8",
+        "started": "2026-12-07T02:07:57+00:00",
+        "finished": "2026-12-07T02:40:59+00:00",
+        "tokens": {
+          "input_tokens": 74773,
+          "output_tokens": 46598,
+          "cache_read_input_tokens": 4899558,
+          "cache_creation_input_tokens": 160713
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion@k_uniform_symmetric",
+      "entry": {
+        "run_id": "20261207T020757Z-solver-claude-code-74f3",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "e04955e43ccd6b448c00470c89e80c2c5e3014a8",
+        "started": "2026-12-07T02:07:57+00:00",
+        "finished": "2026-12-07T03:10:39+00:00",
+        "tokens": {
+          "input_tokens": 20915,
+          "output_tokens": 376164,
+          "cache_read_input_tokens": 15234590,
+          "cache_creation_input_tokens": 533825
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion@k_uniform_symmetric",
+      "entry": {
+        "run_id": "20261207T031149Z-solver-claude-code-9e8a",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "e04955e43ccd6b448c00470c89e80c2c5e3014a8",
+        "started": "2026-12-07T03:11:49+00:00",
+        "finished": "2026-12-07T04:13:56+00:00",
+        "tokens": {
+          "input_tokens": 54,
+          "output_tokens": 31018,
+          "cache_read_input_tokens": 1624333,
+          "cache_creation_input_tokens": 72309
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion:k_uniform_symmetric_upper_250_over_179",
+      "entry": {
+        "run_id": "20261207T031149Z-solver-claude-code-58e5",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "e04955e43ccd6b448c00470c89e80c2c5e3014a8",
+        "started": "2026-12-07T03:11:49+00:00",
+        "finished": "2026-12-07T03:35:00+00:00",
+        "tokens": {
+          "input_tokens": 94,
+          "output_tokens": 46587,
+          "cache_read_input_tokens": 5013466,
+          "cache_creation_input_tokens": 138519
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion@max_cost_series_parallel_symmetric",
+      "entry": {
+        "run_id": "20261207T041956Z-solver-claude-code-d720",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "fcd5515e40f702c08dd75a5a1a82bf08bee52b55",
+        "started": "2026-12-07T04:19:56+00:00",
+        "finished": "2026-12-07T04:27:25+00:00",
+        "tokens": {
+          "input_tokens": 70,
+          "output_tokens": 28400,
+          "cache_read_input_tokens": 2725210,
+          "cache_creation_input_tokens": 93619
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion@max_cost_series_parallel_symmetric",
+      "entry": {
+        "run_id": "20261207T041956Z-solver-claude-code-b582",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "fcd5515e40f702c08dd75a5a1a82bf08bee52b55",
+        "started": "2026-12-07T04:19:56+00:00",
+        "finished": "2026-12-07T04:32:57+00:00",
+        "tokens": {
+          "input_tokens": 72552,
+          "output_tokens": 81165,
+          "cache_read_input_tokens": 695960,
+          "cache_creation_input_tokens": 181672
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion:max_cost_series_parallel_symmetric_lower_57453_over_40000",
+      "entry": {
+        "run_id": "20261207T043352Z-solver-claude-code-e3d0",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "fcd5515e40f702c08dd75a5a1a82bf08bee52b55",
+        "started": "2026-12-07T04:33:52+00:00",
+        "finished": "2026-12-07T04:52:26+00:00",
+        "tokens": {
+          "input_tokens": 104,
+          "output_tokens": 33145,
+          "cache_read_input_tokens": 3995214,
+          "cache_creation_input_tokens": 91938
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion:max_cost_series_parallel_symmetric_upper_2",
+      "entry": {
+        "run_id": "20261207T043352Z-solver-claude-code-57dc",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "fcd5515e40f702c08dd75a5a1a82bf08bee52b55",
+        "started": "2026-12-07T04:33:52+00:00",
+        "finished": "2026-12-07T04:47:23+00:00",
+        "tokens": {
+          "input_tokens": 58,
+          "output_tokens": 74491,
+          "cache_read_input_tokens": 2724270,
+          "cache_creation_input_tokens": 125225
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion@max_cost_sqrt_constant",
+      "entry": {
+        "run_id": "20261207T050433Z-solver-claude-code-ecb0",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "055f5731e948c2494b36a437423a9e16034fd7e6",
+        "started": "2026-12-07T05:04:33+00:00",
+        "finished": "2026-12-07T05:07:48+00:00",
+        "tokens": {
+          "input_tokens": 16,
+          "output_tokens": 20099,
+          "cache_read_input_tokens": 315959,
+          "cache_creation_input_tokens": 50567
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion@max_cost_sqrt_constant",
+      "entry": {
+        "run_id": "20261207T051012Z-solver-claude-code-102a",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "055f5731e948c2494b36a437423a9e16034fd7e6",
+        "started": "2026-12-07T05:10:12+00:00",
+        "finished": "2026-12-07T05:10:45+00:00",
+        "tokens": {
+          "input_tokens": 12,
+          "output_tokens": 2627,
+          "cache_read_input_tokens": 185611,
+          "cache_creation_input_tokens": 31625
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion@max_cost_sqrt_constant",
+      "entry": {
+        "run_id": "20261207T051012Z-solver-claude-code-fa23",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "055f5731e948c2494b36a437423a9e16034fd7e6",
+        "started": "2026-12-07T05:10:12+00:00",
+        "finished": "2026-12-07T05:10:36+00:00",
+        "tokens": {
+          "input_tokens": 10,
+          "output_tokens": 2020,
+          "cache_read_input_tokens": 153599,
+          "cache_creation_input_tokens": 32262
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion:max_cost_sqrt_constant_upper_1",
+      "entry": {
+        "run_id": "20261207T050433Z-solver-claude-code-0523",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "055f5731e948c2494b36a437423a9e16034fd7e6",
+        "started": "2026-12-07T05:04:33+00:00",
+        "finished": "2026-12-07T05:09:25+00:00",
+        "tokens": {
+          "input_tokens": 50,
+          "output_tokens": 25210,
+          "cache_read_input_tokens": 1733088,
+          "cache_creation_input_tokens": 79392
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion@max_cost_strategy_size",
+      "entry": {
+        "run_id": "20261207T051548Z-solver-claude-code-6a52",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "45031d2aa9ad1b922a1140e1c6a95271362ec7bf",
+        "started": "2026-12-07T05:15:48+00:00",
+        "finished": "2026-12-07T05:17:56+00:00",
+        "tokens": {
+          "input_tokens": 20,
+          "output_tokens": 13359,
+          "cache_read_input_tokens": 408492,
+          "cache_creation_input_tokens": 43611
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion@max_cost_strategy_size",
+      "entry": {
+        "run_id": "20261207T052503Z-solver-claude-code-c645",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "45031d2aa9ad1b922a1140e1c6a95271362ec7bf",
+        "started": "2026-12-07T05:25:03+00:00",
+        "finished": "2026-12-07T05:26:40+00:00",
+        "tokens": {
+          "input_tokens": 22,
+          "output_tokens": 6082,
+          "cache_read_input_tokens": 434507,
+          "cache_creation_input_tokens": 38098
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion@max_cost_strategy_size",
+      "entry": {
+        "run_id": "20261207T052503Z-solver-claude-code-2375",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "45031d2aa9ad1b922a1140e1c6a95271362ec7bf",
+        "started": "2026-12-07T05:25:03+00:00",
+        "finished": "2026-12-07T05:25:32+00:00",
+        "tokens": {
+          "input_tokens": 12,
+          "output_tokens": 2345,
+          "cache_read_input_tokens": 199482,
+          "cache_creation_input_tokens": 33983
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion:max_cost_strategy_size_upper_0",
+      "entry": {
+        "run_id": "20261207T051548Z-solver-claude-code-ce55",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "45031d2aa9ad1b922a1140e1c6a95271362ec7bf",
+        "started": "2026-12-07T05:15:48+00:00",
+        "finished": "2026-12-07T05:24:11+00:00",
+        "tokens": {
+          "input_tokens": 54,
+          "output_tokens": 45991,
+          "cache_read_input_tokens": 2326002,
+          "cache_creation_input_tokens": 104775
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion@paving_matroid_symmetric",
+      "entry": {
+        "run_id": "20261207T053158Z-solver-claude-code-8dab",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "0e7ed62d241a7465283a86d738a43cde75a35d58",
+        "started": "2026-12-07T05:31:58+00:00",
+        "finished": "2026-12-07T06:12:41+00:00",
+        "tokens": {
+          "input_tokens": 100,
+          "output_tokens": 41615,
+          "cache_read_input_tokens": 4207127,
+          "cache_creation_input_tokens": 106102
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion@paving_matroid_symmetric",
+      "entry": {
+        "run_id": "20261207T053158Z-solver-claude-code-b564",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "0e7ed62d241a7465283a86d738a43cde75a35d58",
+        "started": "2026-12-07T05:31:58+00:00",
+        "finished": "2026-12-07T05:55:45+00:00",
+        "tokens": {
+          "input_tokens": 75530,
+          "output_tokens": 102665,
+          "cache_read_input_tokens": 9991119,
+          "cache_creation_input_tokens": 242592
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion:paving_matroid_symmetric_lower_158_over_107",
+      "entry": {
+        "run_id": "20261207T061510Z-solver-claude-code-be1b",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "0e7ed62d241a7465283a86d738a43cde75a35d58",
+        "started": "2026-12-07T06:15:10+00:00",
+        "finished": "2026-12-07T07:00:47+00:00",
+        "tokens": {
+          "input_tokens": 17214,
+          "output_tokens": 148355,
+          "cache_read_input_tokens": 13176661,
+          "cache_creation_input_tokens": 229874
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion:paving_matroid_symmetric_upper_11_over_5",
+      "entry": {
+        "run_id": "20261207T061510Z-solver-claude-code-91d5",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "0e7ed62d241a7465283a86d738a43cde75a35d58",
+        "started": "2026-12-07T06:15:10+00:00",
+        "finished": "2026-12-07T06:39:19+00:00",
+        "tokens": {
+          "input_tokens": 88,
+          "output_tokens": 111930,
+          "cache_read_input_tokens": 5755514,
+          "cache_creation_input_tokens": 188902
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion@sequential_poa_n_players",
+      "entry": {
+        "run_id": "20261207T071421Z-solver-claude-code-17ac",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "fe8ba0cf6ede97fb1254f60aaefcc2b25e8cb001",
+        "started": "2026-12-07T07:14:21+00:00",
+        "finished": "2026-12-07T07:17:48+00:00",
+        "tokens": {
+          "input_tokens": 28856,
+          "output_tokens": 20037,
+          "cache_read_input_tokens": 380721,
+          "cache_creation_input_tokens": 56848
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion@sequential_poa_n_players",
+      "entry": {
+        "run_id": "20261207T071421Z-solver-claude-code-e832",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "fe8ba0cf6ede97fb1254f60aaefcc2b25e8cb001",
+        "started": "2026-12-07T07:14:21+00:00",
+        "finished": "2026-12-07T07:16:21+00:00",
+        "tokens": {
+          "input_tokens": 12,
+          "output_tokens": 11674,
+          "cache_read_input_tokens": 195598,
+          "cache_creation_input_tokens": 43676
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion@sequential_poa_n_players",
+      "entry": {
+        "run_id": "20261207T071749Z-solver-claude-code-bd49",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "fe8ba0cf6ede97fb1254f60aaefcc2b25e8cb001",
+        "started": "2026-12-07T07:17:49+00:00",
+        "finished": "2026-12-07T07:21:35+00:00",
+        "tokens": {
+          "input_tokens": 14936,
+          "output_tokens": 20950,
+          "cache_read_input_tokens": 388409,
+          "cache_creation_input_tokens": 50457
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve affine_congestion@sequential_poa_n_players",
+      "entry": {
+        "run_id": "20261207T071749Z-solver-claude-code-97dd",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.337",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "fe8ba0cf6ede97fb1254f60aaefcc2b25e8cb001",
+        "started": "2026-12-07T07:17:49+00:00",
+        "finished": "2026-12-07T07:19:46+00:00",
+        "tokens": {
+          "input_tokens": 12,
+          "output_tokens": 11870,
+          "cache_read_input_tokens": 189736,
+          "cache_creation_input_tokens": 42141
+        },
+        "outcome": "completed"
+      }
+    }
+  ],
+  "calibration": {
+    "proved": [
+      "LoopGT.AffineCongestion.SymmetricMaxCostExact.symmetricMaxCostExact",
+      "LoopGT.AffineCongestion.familyNonempty",
+      "LoopGT.AffineCongestion.maxLowerBound",
+      "LoopGT.AffineCongestion.maxUpperBound",
+      "LoopGT.AffineCongestion.sumLowerBound",
+      "LoopGT.AffineCongestion.sumUpperBound",
+      "LoopGT.AffineCongestion.symmetricMaxLowerBound",
+      "LoopGT.AffineCongestion.symmetricMaxUpperBound",
+      "LoopGT.AffineCongestion.symmetricSumLowerBound",
+      "LoopGT.AffineCongestion.symmetricSumUpperBound"
+    ]
+  },
+  "candidates": [],
+  "aside": [
+    {
+      "branch": "seal/affine-congestion-graphic-matroid-symmetric-n-players-1206-1905",
+      "unit": "affine_congestion@graphic_matroid_symmetric_n_players",
+      "why": "the challenge affine_congestion@graphic_matroid_symmetric_n_players is not sealed after 3 round(s): A Prover could not prove these targets: `LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.notRefutedByUpperBound` (vacuous). A false target means that the definitions or the target are wrong: find which, and fix it. A target that is true but too hard to prove wants one of the same kind on a smaller instance. The Prover's report:\n\n# Calibration report: affine_congestion@graphic_matroid_symmetric_n_players\n\n## `notRefutedByUpperBound` (distinguish): proved, but the audit reports `vacuous`\n\nThe target is true. Its proof is in `Calibration/Proof.lean`:\n\n```lean\ntheorem notRefutedByUpperBound : Stmt_notRefutedByUpperBound := by\n  intro hs\n  by_contra hc\n  exact hs fun N hN => ⟨(limitNotAttained.2 N (by omega)).2, not_not.1 fun h => hc ⟨N, hN, h⟩⟩\n```\n\nThe module builds with no warning. The theorem depends on `propext`,\n`Classical.choice` and `Quot.sound` only (checked with `#print axioms` in a\nscratch file I then deleted).\n\n`python -m loopgt audit affine_congestion --only notRefutedByUpperBound`:\n\n```json\n{\n  \"theorem\": \"LoopGT.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration.notRefutedByUpperBound\",\n  \"status\": \"vacuous\",\n  \"axioms\": [],\n  \"literature_axioms\": [],\n  \"log\": \"LoopGT.NeverExceeds holds vacuously where no valid instance satisfies its condition, and no conjunct LoopGT.Witness of the same family and condition beside it shows one that does, where its holding could make the statement true\"\n}\n```\n\n(The earlier `statement_mismatch` came from the missing theorem.)\n\n### Why: the statement, not the proof\n\n`Stmt_notRefutedByUpperBound` is `¬ stmt → ∃ N, 5 ≤ N ∧ ¬ ExceedsInLimit …`.\n`stmt` sits under `¬` and on the left of `→`. Each of these flips polarity once\nin the check (`loopgt/core/AuditCheck.lean`, module docstring), so together\nthey put `stmt` at a **positive** place: `¬ A → B` is `A ∨ B`, and `stmt`\nholding makes the target true. Unfolded, `stmt` contains\n`NeverExceeds family (graphicWithPlayers N) sumExceeds (symmetricValue N)`, a\npositive predicate with no `Witness` guard. The docstring of `Calibration.lean`\nsays \"`stmt` stands only under `¬`, to the left of an implication, which the\nvacuity check of the audit allows\". That is wrong. The check allows one flip,\nnot two.\n\nNo conjunct added outside `stmt` can fix this. `N` is bound inside `stmt`, and\n\"a `Witness` whose family or condition mentions the variable of one binder\nnever guards a predicate whose family or condition mentions the variable of\nanother\". The other forms of the same fact also put `stmt` at a positive place,\nfor example `(∀ N, 5 ≤ N → ExceedsInLimit …) → stmt` or an `↔`. And a target\nwhere `stmt` sits only at negative places (`stmt → …`) cannot detect the\nattained misreading, since under that reading `stmt` is false and every such\nimplication holds.\n\n### Possible fixes (for the Modeler; outside this run's files)\n\n1.  Put the guard inside `stmt`, as Hard rule 2 asks of `NeverExceeds`\n    elsewhere:\n    `∀ N, 5 ≤ N → Witness family (graphicWithPlayers N) ∧ NeverExceeds … ∧ ExceedsInLimit …`.\n    The guard then mentions the same bound `N` and sits in the same positive\n    conjunction, so the target should pass as stated. In the proofs,\n    `notRefutedByUpperBound` would add `witness N (by omega)` to its tuple and\n    `valueAndRange` would use `.2.2` in place of `.2`. I have not run this\n    through the audit: it means changing the challenge file, which this run\n    may not touch.\n2.  Drop the target and rely on `limitNotAttained`. That target already shows,\n    with its `Witness`, that the `NeverExceeds` part holds for every `N ≥ 1`,\n    and that the attained form fails.\n\nEither way the docstring of `Calibration.lean` should change.",
+      "review": "# Review of the challenge `affine_congestion@graphic_matroid_symmetric_n_players`\n\nReviewer: Setup Reviewer, run `20261206T200340Z-setup_reviewer-claude-code-41b6`, a fresh\ncontext. This review covers the content and the calibration together.\n\nUnit reviewed:\n\n*   `domains/affine_congestion/challenges/graphic_matroid_symmetric_n_players.json`\n*   `lean/LoopGT/Domains/AffineCongestion/Challenges/GraphicMatroidSymmetricNPlayers.lean`\n*   `domains/affine_congestion/challenges/graphic_matroid_symmetric_n_players/calibration.json`\n*   `lean/LoopGT/Domains/AffineCongestion/Challenges/GraphicMatroidSymmetricNPlayers/Calibration.lean`\n\nThe sealed Setup `lean/LoopGT/Domains/AffineCongestion/Setup.lean` is not reviewed again.\n\n## What I read\n\n*   The question, in the task and in `domains/affine_congestion/frontier.md`, section \"Symmetric\n    graphic matroid games with N ≥ 5 players\". I read it first and wrote down what a faithful\n    statement must say before I opened the Lean file.\n*   [FHU24] W. Fokkema, R. Hoeksma and M. Uetz, *Price of anarchy for graphic matroid congestion\n    games*, SAGT 2024, LNCS 15156, pp. 371-388, https://doi.org/10.1007/978-3-031-71033-9_21.\n    I read the open copy https://ris.utwente.nl/ws/files/461199951/978-3-031-71033-9_21.pdf in\n    full (text extracted locally). I also rendered page 374 to compare Fig. 1 with `fig1Ends`.\n    Checked: Section 2 (the model, the PoA definition and Instance 1), Theorems 1 to 6, the\n    closing remark of Section 4.4 (1.428, …, 2.105) and Section 5.\n*   [HM26] B. Hao and C. Michini, *Price of anarchy in paving matroid congestion games*, in the\n    manuscript at https://optimization-online.org/wp-content/uploads/2023/11/TEAC_Matroid.pdf.\n    I checked the sentence the challenge quotes, in its Conclusion: \"For graphic matroids and\n    𝑁 = 2, 3, 4 or infinity with affine delay functions, the PoA can be as large as the\n    worst-case PoA of symmetric congestion games [16], which is equal to (5N−2)/(2N+1) [11].\n    However, for arbitrary 𝑁 or different delay functions we don't know whether the worst-case\n    PoA of symmetric congestion games can be achieved by symmetric matroid congestion games.\"\n    The quote is verbatim. The text extraction lost the section number; the challenge calls it\n    Section 6.\n*   [CK05], Theorem 3, as the sealed calibration target `Stmt_symmetricSumUpperBound` of\n    `Statements.lean` states it: for every `N ≥ 1`, a witness and `NeverExceeds` of the symmetric\n    games with `N` players at `(5N - 2)/(2N + 1)`, with `sumExceeds`.\n*   `lean/LoopGT/Core.lean` (`Exceeds`, `ExceedsInLimit`, `NeverExceeds`, `Witness`), the Setup,\n    `docs/domain_packs.md` (\"Challenges\", \"Calibration of a challenge\") and\n    `docs/verification.md` (the vacuity rule of the audit). I also looked at\n    `Calibration/Proof.lean`, only to see how the targets are proved, not to judge it.\n\nBuilds, at the repository root:\n\n*   `lake build LoopGT.Domains.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers`:\n    Build completed successfully.\n*   `lake build LoopGT.Domains.AffineCongestion.Challenges.GraphicMatroidSymmetricNPlayers.Calibration`:\n    Build completed successfully.\n\nThe task's audit reports all ten calibration theorems as proved from `propext`,\n`Classical.choice` and `Quot.sound`.\n\n## What a faithful statement must say (notes made before reading the Lean file)\n\n*   The class has, for each `N`, the valid games of the Setup that have exactly `N` players. Its\n    facilities are the edges of one graph (a multigraph, since [FHU24] uses parallel edges in\n    Fig. 1 and in the fence of Instance 2), and every player's strategy set is exactly the set\n    of spanning trees of that graph. The latencies are the Setup's affine `a_e k + b_e` with\n    `a_e, b_e ≥ 0`, as the question and [HM26] say. [FHU24] uses linear latencies, a subclass.\n*   The quantity is the pure price of anarchy of the sum social cost: the supremum over the class\n    of the cost of the worst pure Nash equilibrium (weak inequality) divided by the optimum. In\n    the Core this is `sumExceeds`, with a strict comparison `r * Sum(P) < Sum(A)`.\n*   The question asks whether this supremum equals `(5N - 2)/(2N + 1)` for every `N ≥ 5`.\n    [CK05], Theorem 3, gives `≤` for all symmetric games, and [FHU24], Theorem 4, says no finite\n    graph attains the value. So \"equal\" means the value is reached in the limit\n    (`ExceedsInLimit`), not attained (`Exceeds`). It is a yes-or-no question for all `N ≥ 5`\n    together, so it is a conjecture with no sides and no baseline.\n*   Instances the class must not contain: no players, a player with no strategy (a disconnected\n    graph, or the graph on `0` vertices), strategy sets that differ between players, strategy\n    sets that are only part of the spanning trees or larger than them, and negative\n    coefficients. `Valid` excludes the first two and the last. `IsGraphicMatroidGame` must\n    exclude the other two.\n\n## Sides and baselines\n\n| Side | Value in the Lean file | Value in the source | Verdict |\n|---|---|---|---|\n| conjecture `stmt` (no side) | `symmetricValue N = (5 * (N : ℝ) - 2) / (2 * (N : ℝ) + 1)`, for every `N ≥ 5`, `NeverExceeds ∧ ExceedsInLimit` with `sumExceeds` | `(5N − 2)/(2N + 1)`: [CK05], Theorem 3 (upper bound for symmetric games); [FHU24], Theorems 3 and 5 (reached in the limit for `N = 2, 3, 4`), Theorem 4 (never attained), Section 5 (open for `N ≥ 5`) | right |\n| baselines | none (the JSON file has `\"kind\": \"conjecture\"` and no side) | none, since a conjecture has no baseline | right |\n\n## Definitions and statements\n\n| Definition | Source reference | Verdict | Note |\n|---|---|---|---|\n| `adjacent ends T x y` | \"graph G(V, E)\", undirected ([FHU24], §2) | right | Either direction of an edge of `T` counts. |\n| `IsSpanningTree ends T` | \"each player must choose a spanning tree in G\" ([FHU24], §2) | right | `T.card + 1 = m` and every two vertices are joined in `T`. A connected multigraph on `m` vertices with `m - 1` edges (distinct facilities) is a tree. A loop, or two parallel edges in `T`, would leave too few edges to connect `m` vertices. `m = 0` has no tree, and `Valid` then fails. With `m = 1` the only tree is `∅`, a harmless game. |\n| `IsGraphicMatroidGame G` | \"symmetric graphic matroid congestion games … resources are edges in a graph … each player must choose a spanning tree\" ([FHU24], §2); the question | right | One `ends` for every player, and `∀ i T, T ∈ G.strategies i ↔ IsSpanningTree ends T`. So the game is symmetric, every strategy is exactly a spanning tree, and every facility is an edge. Multigraphs and loops are allowed (Open choices). |\n| `symmetricValue N` | [CK05], Theorems 3 and 4; the question | right | Computed in ℝ with the casts in the right place. `calibration` checks `23/11` and `38/17`. |\n| `graphicWithPlayers N G` | \"with exactly N players\" | right | `IsGraphicMatroidGame G ∧ G.numPlayers = N`. |\n| `stmt` | the question; [CK05], Theorem 3; [FHU24], Theorem 4 and Section 5 | right | `∀ N, 5 ≤ N → NeverExceeds … ∧ ExceedsInLimit …` over `family`, so the games are valid. The quantity is the Setup's `sumExceeds` (worst pure Nash equilibrium of the sum, weak NE inequality). The `NeverExceeds` half follows from [CK05] and makes `stmt` the equality. `ExceedsInLimit` is the open half. The value is reached in the limit, as [FHU24], Theorem 4, requires. |\n| Imports | `docs/domain_packs.md`, \"Challenges\" | right | The challenge imports only the Setup (which imports Mathlib and the Core). `Calibration.lean` imports only the challenge. |\n| Module docstring | [FHU24], [HM26], [CK05] | right | The quotes of [FHU24] (Theorems 3 to 6 and Section 5) and of [HM26] agree with the texts I read. The identity `(5N − 2)(2N + 3) − 5N(2N + 1) = 6(N − 1)` is right. |\n\n`sumExceeds` gets weaker as `r` decreases on valid games, since `Sum(P) ≥ 0` there. A solution\ncannot satisfy the statement trivially. The class is not empty for any `N ≥ 1` (`witness`).\n`¬ stmt` is not refutable from [CK05] alone, since the `NeverExceeds` half holds. And\n`ExceedsInLimit` at a value `b > 0` needs a game with an equilibrium of positive cost.\n\n## Calibration targets\n\n| Target | Kind | What it tests | Verdict |\n|---|---|---|---|\n| `witness` | witness | For every `N ≥ 1`, `graphicWithPlayers N` has a valid game, `triangleGame N`. This covers every `N ≥ 5` that `stmt` quantifies over. | right |\n| `knownFig1` | known | [FHU24], Instance 1 (Fig. 1): it is valid and in `graphicWithPlayers 2`, and `sumExceeds` holds at every `r < 3/2`. I checked `fig1Ends` against the rendered figure: vertices left 0, top left 1, bottom left 2, top right 3, bottom right 4; the edges `01, 02, 13, 24`; the diagonals `14, 23`; the parallel pair `34, 34`. The optimum `({e0,e2,e5,e7}, {e1,e3,e4,e6})` and the equilibrium `({e0,e1,e2,e4}, {e0,e1,e3,e5})` are the orange and blue trees of the figure. The source says \"at least 12/8 = 1.5\", and the target states exactly that lower bound. The equilibrium property is checked against every spanning tree of a multigraph, as `IsSpanningTree` defines it. | right |\n| `limitNotAttained` | distinguish (misreading 1) | For `N ≥ 1`, the attained form `Exceeds … (symmetricValue N)` is false, and the class has a valid game on which `NeverExceeds` holds. It states facts about `graphicWithPlayers` and `symmetricValue` only. If `stmt` were written with `Exceeds` at the value, the target would still hold, so it does not rule out misreading 1 in `stmt` (Required change 1). | revise |\n| `graphicNotMatroid` | distinguish (misreading 2) | `U(2,4)` and `pairGame` are symmetric and not graphic. The triangle game is in the class. A matroid-wide or all-symmetric reading of `IsGraphicMatroidGame` would admit them. | right |\n| `exactlySpanningTrees` | distinguish (misreading 3) | The triangle's trees are exactly its three pairs of edges. Neither the connected-subgraph game nor the two-tree subset `pairGame` is graphic. | right |\n| `exactlyNPlayers` | distinguish (misreading 4) | At `N = 5` the class has 5 players, not 4 or 6. This rules out \"at least\", \"at most\" and a free count. | right |\n| `oneGraph` | distinguish (misreading 5) | In `asymmetricGame`, each player's strategies are the spanning trees of its own graph, and the game is not in the class. | right |\n| `worstNashSum` | distinguish (misreading 6) | `triangleGame 2`, in the class, satisfies `sumExceeds` at `1` and not `maxExceeds` at `1`. It has an equilibrium at the optimum, so the every-equilibrium reading fails, and it has no strict equilibrium. I checked the description of the game: `A = ({e0,e2},{e0,e2})` with sum `4` against the optimum `3`. The target tests the Setup's relations on a game of the class. That `stmt` uses `sumExceeds` is tied to `stmt` only in the direction `stmt → …` (`valueAndRange`); Required change 1 adds the other direction. | right |\n| `affineLatencies` | distinguish (misreading 7) | `triangleGame 2` has intercept `2` on `e1` and is valid, in the class, and exceeds `1`. A linear restriction placed in `graphicWithPlayers` would fail this target. | right |\n| `valueAndRange` | distinguish (misreading 8) | `symmetricValue 5 = 23/11` (natural division gives `2`) and `symmetricValue 8 = 38/17`. `stmt` implies its `ExceedsInLimit` instance at `N = 5` and at `N = 6` separately, which rules out \"for some `N`\" and a range that starts after 5. A range that starts before 5 adds only true instances (`N = 2, 3, 4`, [FHU24]), so no target can exclude it. I checked by reading that `stmt` has `5 ≤ N`. | right |\n\nHypotheses: no target has a hypothesis that cannot hold. The only implications are\n`stmt → …` in `valueAndRange`, which is about what `stmt` implies and is allowed. Every bound\nvariable ranges over `ℕ` or `ℝ`. No target assumes the answer to the question on another\ninstance.\n\n## Required changes\n\n1.  [calibration] Add a `distinguish` target saying that `¬ stmt` refutes the in-the-limit part\n    for some `N ≥ 5`.\n    `Stmt_limitNotAttained` is stated only about `graphicWithPlayers` and `symmetricValue`. If\n    `stmt` were written in the attained form, `∀ N, 5 ≤ N → Exceeds family (graphicWithPlayers N)\n    sumExceeds (symmetricValue N)`, the target would still be provable. So it does not rule out\n    misreading 1 in `stmt`, and the calibration has no other target that does.\n\n    `Calibration.lean` says that \"no target can show that the attained reading is false while\n    `stmt` is open\", and that an equivalence with `stmt` would be reported `vacuous`. Both are\n    true. Still, the following statement can be proved and passes the audit:\n\n        def Stmt_notRefutedByUpperBound : Prop :=\n          ¬ stmt → ∃ N : ℕ, 5 ≤ N ∧\n            ¬ LoopGT.ExceedsInLimit family (graphicWithPlayers N) sumExceeds (symmetricValue N)\n\n    *   `stmt` appears only under `¬` to the left of an implication, which the vacuity check\n        allows (`docs/verification.md`).\n    *   It follows from the `NeverExceeds` half of `Stmt_limitNotAttained`.\n    *   Under the attained misreading, `¬ stmt` is provable from [CK05], so the target would\n        amount to the negation of the open conjecture, which no one can prove today.\n    *   It also completes `valueAndRange`, which shows only `stmt → ExceedsInLimit …`. Some\n        variants of `stmt` imply the sum limit, so they pass `valueAndRange`, but the sum limit\n        does not imply them. This target rules those variants out: a strict-equilibrium or\n        every-equilibrium relation in place of `sumExceeds`, or a linear restriction added in\n        `stmt` rather than in `graphicWithPlayers`.\n\n    Its `note` names misreading 1. The docstring's remark on misreading 1 is then updated to\n    match.\n    Done when: `calibration.json` lists a target of kind `distinguish` whose `note` names\n    misreading 1, and whose statement in `Calibration.lean` is\n    `¬ stmt → ∃ N : ℕ, 5 ≤ N ∧ ¬ LoopGT.ExceedsInLimit family (graphicWithPlayers N) sumExceeds\n    (symmetricValue N)` (up to the names of bound variables). Its theorem is proved in\n    `Calibration/Proof.lean` from the three standard axioms, and the audit does not report it\n    `vacuous`.\n\n## Suggestions\n\n1.  `domains/affine_congestion/sources.json` has no records for [FHU24] and [HM26]. This is\n    outside the unit. A later pull request could add them, with the open copies named above, so\n    that `python -m loopgt status` checks their form.\n2.  `knownFig1` defines the strategies of `fig1Game` through `IsSpanningTree`, so its\n    `graphicWithPlayers 2` part holds by construction. A conjunct giving the number of spanning\n    trees of `fig1Ends` (the docstring says 36) would test `IsSpanningTree` on the multigraph\n    directly, independent of the equilibrium check.\n3.  The module docstring of the challenge could say in one sentence that a construction with\n    linear latencies is enough for `stmt` at an `N`, while `¬ stmt` must also hold against\n    affine instances.\n\n## Open choices\n\n*   **Affine versus linear latencies.** [FHU24] uses linear costs `w_e n_e`. The question and\n    [HM26] say affine. The challenge takes the Setup's affine class, as the question says.\n    Linear games are in the class, and [CK05], Theorem 3, bounds the affine class too.\n*   **Multigraphs and loops.** The graph is a map `ends : Fin numFacilities → Fin m × Fin m`, so\n    parallel edges are allowed, as [FHU24] needs. Loops are allowed too: a loop lies in no\n    spanning tree, so it is an unused facility. Facilities are all edges.\n*   **Disconnected graphs.** A disconnected graph has no spanning tree, so `Valid`\n    (`strategies_nonempty`) excludes it. Its spanning forests are the spanning trees of a\n    connected graph obtained by gluing the components, so allowing them would not change the\n    class of values.\n*   **One statement for all `N ≥ 5`.** The question says \"for every N ≥ 5\", so `stmt`\n    quantifies over all `N` at once. A result for a single `N` is progress, but it is not a\n    solution.\n*   **Limit, not attainment, and the `NeverExceeds` half.** These follow [FHU24], Theorem 4,\n    and [CK05], Theorem 3, as described above.\n\n## Doubts for a human\n\nnone\n\nVERDICT: REVISE"
+    }
+  ],
+  "questions_not_sealed": [
+    "graphic_matroid_symmetric_n_players"
+  ],
+  "searched": [
+    {
+      "challenge": "affine_congestion@affine_series_parallel_symmetric",
+      "side": "lower",
+      "run_id": "20261207T010116Z-solver-claude-code-25ac",
+      "text": "Hao–Michini instances N≤9 (all m from N/3 to N−2), exact optimum by convex-flow recursion, LP over coefficients for N≤6, best 1.4003; Fotakis network with 3 players and three stages of two links plus bypass with 4 players, exact MILP, optima 15/11 and 1.3458; random SP networks up to 21 edges with 3–5 players and recursive gadget designs up to 7 players and 200 edges, simulated annealing or random"
+    },
+    {
+      "challenge": "affine_congestion@affine_series_parallel_symmetric",
+      "side": "lower",
+      "run_id": "20261207T012743Z-solver-claude-code-1673",
+      "text": "Hao–Michini instances with true optimum by convex-flow recursion up to 800 players; exact computation; ratio tends to 27/19 from below (1.4208 at 800 players), so that construction alone cannot beat the baseline"
+    },
+    {
+      "challenge": "affine_congestion@k_uniform_symmetric",
+      "side": "lower",
+      "run_id": "20261207T020757Z-solver-claude-code-45b5",
+      "text": "symmetric k-uniform affine games with N=2..13 players; linear programs over resource types with fixed cost limits (two groups for all splits with N=5..13 and limit ratios 1..3 or 1..4, three to four groups near the N=9 optimum and on a coarse grid for N=6..11, every player its own limit on a grid for N=5,6); no ratio above 415/307 at N=9 or 39/29 at N=5,6"
+    },
+    {
+      "challenge": "affine_congestion@k_uniform_symmetric",
+      "side": "upper",
+      "run_id": "20261207T020757Z-solver-claude-code-74f3",
+      "text": "the per-level weights for credit factors below 29/100, with the 3/5 split and nearby values; numerical grid search in Python, exact rational check of the table at 29/100; a real-valued relaxation does not even reach 29/100, while restricting loads to integers gives about 0.2832 (bound about 1.395), not formalised"
+    },
+    {
+      "challenge": "affine_congestion@k_uniform_symmetric",
+      "side": "lower",
+      "run_id": "20261207T031149Z-solver-claude-code-9e8a",
+      "text": "symmetric k-uniform affine games; exact linear programs over cost limits per player or per group (one common limit for N=2..39; each player its own limit on grids for N=2..4 and by local search for N=7,8; two groups at every split for N=9..17 and 20 with the limit ratio from 1.2 to 3.5; three groups with distinct limits on a grid for N=8..11; four groups near the N=16 optimum; chained limits 1,2,4"
+    },
+    {
+      "challenge": "affine_congestion@k_uniform_symmetric",
+      "side": "upper",
+      "run_id": "20261207T031149Z-solver-claude-code-58e5",
+      "text": "credit factors 0.27 to 0.29 with split 0.5 to 0.7, low-to-high player ratio 0 to 50; linear programs over sampled loads and ratios in Python; smallest feasible credit factor about 0.2822, none below it"
+    },
+    {
+      "challenge": "affine_congestion@max_cost_series_parallel_symmetric",
+      "side": "lower",
+      "run_id": "20261207T041956Z-solver-claude-code-d720",
+      "text": "chain networks of the same shape (innermost load k0, y0 players on the inner edge, number of levels of each load 1 to 6), scaled up to about 6800 levels; random local search; ratio levels off near 1.4363, and an instance with 4029 players at 7181/5000 failed to reduce under decide +kernel"
+    },
+    {
+      "challenge": "affine_congestion@max_cost_series_parallel_symmetric",
+      "side": "lower",
+      "run_id": "20261207T043352Z-solver-claude-code-e3d0",
+      "text": "chain networks of this shape (innermost load k0, y0, number of levels of each load 0 to 9) up to about 107000 players; coordinate local search in floating point; ratio converges near 1.43634 (1.4363332 at 107227 players); uniform slope multipliers above 1 on the new edges and intercepts on the new edges (fractions 0.001 to 0.05 of the cost) only lowered the ratio; dynamic programming over the prof"
+    },
+    {
+      "challenge": "affine_congestion@max_cost_series_parallel_symmetric",
+      "side": "upper",
+      "run_id": "20261207T043352Z-solver-claude-code-57dc",
+      "text": "per-edge coefficients (p, α, β) of this flow-lemma method, loads 0..59; linear programming with bisection on the ratio; no ratio below 2"
+    },
+    {
+      "challenge": "affine_congestion@max_cost_sqrt_constant",
+      "side": "lower",
+      "run_id": "20261207T050433Z-solver-claude-code-ecb0",
+      "text": "integer loads 0 ≤ x, y < 400; exhaustive numerical check of x ≤ y + √(y(x²−xy+y²−y)) and x²−xy+y²−y ≥ 0; no violation"
+    },
+    {
+      "challenge": "affine_congestion@paving_matroid_symmetric",
+      "side": "lower",
+      "run_id": "20261207T053158Z-solver-claude-code-8dab",
+      "text": "rank-3 paving matroids on 7–14 facilities with 3–8 players and rank-4 on 9–10 facilities with 4–5 players, delays optimized by LP; simulated annealing, including runs started from the best instance and runs with one fixed line; nothing above 90/61"
+    },
+    {
+      "challenge": "affine_congestion@paving_matroid_symmetric",
+      "side": "lower",
+      "run_id": "20261207T061510Z-solver-claude-code-be1b",
+      "text": "rank-2 paving matroids on 6–10 facilities with 3–8 players, rank 3 on 9–16 facilities with 3–12 players, rank 4 on 10–13 facilities with 4–8 players, plus hand-built rank-3 and rank-4 designs with several lines or planes through the constant facilities; simulated annealing with LP-optimized latencies; nothing above 90/61 except the hub-and-filler family, whose limit is about 1.47665"
+    },
+    {
+      "challenge": "affine_congestion@paving_matroid_symmetric",
+      "side": "upper",
+      "run_id": "20261207T061510Z-solver-claude-code-91d5",
+      "text": "random rank-3 paving matroids on 5–8 elements with 2–4 players, about 19,000 instances; LP over the latencies; the ratio Σ p·d / Σ q·d⁺ reaches 4, so the old exchange constant 4 cannot be lowered"
+    },
+    {
+      "challenge": "affine_congestion@sequential_poa_n_players",
+      "side": "lower",
+      "run_id": "20261207T071421Z-solver-claude-code-17ac",
+      "text": "two-strategy games with an every-later-player-switches equilibrium, and single-facility games with punishment of the last deviator; by hand; ratio bounded by a constant in the first (latency weights must halve from player to player), and deviators escape to facilities nobody loads afterwards in the second"
+    },
+    {
+      "challenge": "affine_congestion@sequential_poa_n_players",
+      "side": "lower",
+      "run_id": "20261207T071749Z-solver-claude-code-bd49",
+      "text": "one victim with punishers on a pair of facilities {good, bad} of equal slope, and one-step threats with two slopes α ≤ β; by hand; the first only moves the problem into the punishers' subgame and the second bounds the ratio by 2"
+    }
+  ]
+}
