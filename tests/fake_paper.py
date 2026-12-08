@@ -77,13 +77,21 @@ def second_reviewer(argv, cwd, env, stdin):
 
 
 class Surveyor:
-    """Plays a survey's Researcher: lists the toy domain's one question."""
+    """Plays a survey's Researcher: lists the toy domain's one question.
+
+    Attributes:
+        question: What the part "Question" of the question says.
+    """
+
+    def __init__(self, question: str = _FRONTIER_PARTS['Question']):
+        self.question = question
 
     def __call__(self, argv, cwd, env, stdin):
         del argv, env, stdin  # Unused.
         (cwd / frontier.path('toy')).write_text(
-            frontier.with_question('', 'The worst ratio', _FRONTIER_PARTS,
-                                   'Open questions on `toy`'))
+            frontier.with_question('', 'The worst ratio', {
+                **_FRONTIER_PARTS, 'Question': self.question
+            }, 'Open questions on `toy`'))
         fake_repo.git(cwd, 'add', '-A')
         fake_repo.git(cwd, 'commit', '-q', '-m',
                       'Survey the open questions of toy')

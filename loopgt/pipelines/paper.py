@@ -630,8 +630,13 @@ def _challenge_stage(paper: _Paper) -> None:
         if seal.level(paper.root, f'{name}@{question}') != seal.DRAFT
     ]
     options = paper.options
+    unstated = paper_record.unstated_questions(paper.root, name)
     for question in listed:
         if question in sealed or question in paper.state.skipped:
+            continue
+        if question in unstated:
+            paper.log(f'{name}@{question}: no challenge, because its survey '
+                      'found no statement to prove or refute yet')
             continue
         if options.challenges is not None and len(sealed) >= options.challenges:
             break

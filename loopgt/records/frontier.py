@@ -23,6 +23,11 @@ stays with the question while the survey rewords it. The register of the
 questions, ``questions.json``, gives each id its number for good
 (``questions``).
 
+A question may ask which instances attain a bound, or which games a property
+characterises, before any source proposes an answer. It then has nothing to
+prove or refute, and the survey says so with ``NO_STATEMENT`` in its
+``Question`` part. The pipelines start no challenge for it (``unstated``).
+
 This module checks the form of the file, never its content: its sections,
 its parts, its ids, and that its formulas are LaTeX the site can show
 (``formulas``).
@@ -53,11 +58,20 @@ ID_RULE = ('lowercase letters, digits and underscores, starting with a letter '
            'and at most 40 characters long')
 # The title of the last section.
 PROPOSALS = 'Proposals'
+# The words that a survey starts the ``Question`` part with while the
+# question has no statement to prove or refute
+# (``agents/prompts/survey.md``, step 2).
+NO_STATEMENT = 'No statement yet.'
 
 _SECTION = re.compile(r'^## +(.+?) *$', re.MULTILINE)
 _ID_VALUE = re.compile(r'^\*\s+\*\*Id\.\*\*\s*(.*?)\s*$', re.MULTILINE)
 # The start of a part, ``*   **<label>.**``; the label is captured.
 _PART = re.compile(r'^\*   \*\*([^*\n]+)\.\*\*', re.MULTILINE)
+# ``NO_STATEMENT`` as ``unstated`` reads it: in any case, on one line or
+# two, with or without its full stop.
+_NO_STATEMENT = re.compile(
+    r'\s+'.join(re.escape(word) for word in NO_STATEMENT.rstrip('.').split()),
+    re.IGNORECASE)
 
 
 def path(domain: str) -> str:
@@ -212,6 +226,23 @@ def question_part(text: str, question_id: str, label: str) -> str | None:
                                  for line in content.split('\n')).strip()
         return None
     return None
+
+
+def unstated(text: str) -> list[str]:
+    """Returns the ids of the questions that have no statement yet.
+
+    The survey is asked to start the ``Question`` part of such a question
+    with ``NO_STATEMENT``. The words count wherever they stand in that part:
+    a challenge started for a question with nothing to state costs more than
+    one left out.
+
+    Args:
+        text: The file's text.
+    """
+    return [
+        question_id for _, question_id in ids(text) if _NO_STATEMENT.search(
+            question_part(text, question_id, QUESTION_PART) or '')
+    ]
 
 
 def with_question(text: str,

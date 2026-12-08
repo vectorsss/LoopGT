@@ -94,7 +94,8 @@ def describe_question(root: pathlib.Path, domain: str, question: str) -> str:
 
     Raises:
         PipelineError: If the question is not open in the domain's register,
-            nor the hypothesis of a reduction.
+            nor the hypothesis of a reduction, or if its survey found no
+            statement for it yet (``frontier.unstated``).
     """
     try:
         record = questions.load(root, domain).get(question)
@@ -109,6 +110,12 @@ def describe_question(root: pathlib.Path, domain: str, question: str) -> str:
                                      f'{questions.path(domain)}')
     file = root / frontier.path(domain)
     text = file.read_text(encoding='utf-8') if file.is_file() else ''
+    if question in frontier.unstated(text):
+        raise pipeline.PipelineError(
+            f'{frontier.path(domain)} lists "{question}" with no statement '
+            f'yet ("{frontier.NO_STATEMENT}"): a challenge states what to '
+            'prove or refute, so the question waits for a survey that can '
+            'state it')
     part = frontier.question_part(text, question, frontier.QUESTION_PART)
     label = questions.label(record.get('number', 0))
     return '\n\n'.join(

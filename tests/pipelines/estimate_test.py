@@ -111,6 +111,26 @@ class EstimateTest(fake_repo.TestCase):
                           ('challenge', 2)])
         self.assertIn('3 open questions without', rows[-1].note)
 
+    def test_a_question_with_no_statement_yet_is_not_counted(self):
+        (self.root / 'domains' / 'toy' / 'frontier.md').write_text('listed\n')
+
+        def level(root, unit):
+            del root  # Unused.
+            return seal.AGENT if unit == 'toy' else seal.DRAFT
+
+        with mock.patch.object(paper_record,
+                               'open_questions',
+                               return_value=['a', 'b', 'c']), \
+                mock.patch.object(paper_record, 'unstated_questions',
+                                  return_value=frozenset({'b'})), \
+                mock.patch.object(seal, 'level', side_effect=level), \
+                mock.patch.object(estimate.domains, 'list_names',
+                                  return_value=['toy']):
+            rows = estimate.plan(self.root, 'toy',
+                                 paper.PaperOptions(until=paper.CHALLENGES))
+        self.assertEqual((rows[-1].kind, rows[-1].count), ('challenge', 2))
+        self.assertIn('2 open questions without', rows[-1].note)
+
 
 if __name__ == '__main__':
     unittest.main()
