@@ -89,9 +89,15 @@ class FormulaTest(unittest.TestCase):
         self.assertEqual(str(markdown.inline('It is $x_{i$.')),
                          'It is <code>$x_{i$</code>.')
 
-    def test_plain_text_keeps_the_formula(self):
+    def test_plain_text_writes_the_formula_in_unicode(self):
         self.assertEqual(markdown.plain('Bound $a_e k$, *now* [$x$](y)'),
-                         'Bound a_e k, now x')
+                         'Bound aₑ k, now x')
+        self.assertEqual(markdown.plain('$N \\ge 5$ players'), 'N ≥ 5 players')
+
+    def test_plain_text_for_agents_keeps_the_formula(self):
+        self.assertEqual(
+            markdown.plain('Bound $a_e k$, *now* [$x$](y)', sources=True),
+            'Bound a_e k, now x')
 
 
 class BlockTest(unittest.TestCase):

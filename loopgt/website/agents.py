@@ -326,7 +326,7 @@ def catalogue(page: layout.Page) -> str:
             'number': question.number,
             'label': question.label,
             'id': question.question_id,
-            'title': markdown.plain(question.title),
+            'title': markdown.plain(question.title, sources=True),
             'domain': model.name,
             'status': question.status,
             'level': question.level,
