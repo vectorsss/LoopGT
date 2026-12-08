@@ -130,7 +130,7 @@ class PaperPageTest(_SiteTestCase):
                     '<', '&lt;'), 'New results that start from this paper: 1',
                 'Results graded known: 1', 'Not graded yet: 1',
                 'Findings about this paper: 3', 'Unstated assumptions, 2',
-                'Open questions on this model: 2', '2 open of 3 listed;',
+                'Open questions on this model: 2', '3 listed: 2 open',
                 'Trees: a better bound', 'Construction used: Theorem 2',
                 'Bound cited: Theorem 1: upper bound 5/2',
                 'Cited on this site by 1 model and 3 results'):
@@ -294,9 +294,9 @@ class OtherPagesTest(_SiteTestCase):
         for words in ('4 papers on record',
                       '1 published statement reproduced in Lean',
                       '2 claims proved in Lean and graded by a review 1 '
-                      'incremental, 1 known', '2 open questions of 3 listed',
+                      'incremental, 1 known', '2 open questions 3 listed:',
                       '0 of 4 models and results reviewed by a human',
-                      'Reproduced 1 of 2 statements', 'questions 2 open of 3',
+                      'Reproduced 1 of 2 statements', 'questions 3 listed: 2',
                       'Claims 1 incremental, 1 known, 1 not graded yet',
                       'Literature 3 cited by its claims',
                       'Trees: a better bound Incremental'):
@@ -379,7 +379,7 @@ class OtherPagesTest(_SiteTestCase):
                       self._files()['questions/toy_tree_games.html'])
         self.assertIn('id="toy_tree_games"', page)
         self.assertIn('href="questions/toy_tree_games.html"', page)
-        self.assertIn('Alpha-Beta (2005): a toy game 2 open of 3 listed', shown)
+        self.assertIn('Alpha-Beta (2005): a toy game 3 listed: 2 open', shown)
         self.assertIn('href="models/toy.html"', page)
         self.assertIn('Left the list 1', shown)
         self.assertIn('Q3 Old games Superseded', shown)

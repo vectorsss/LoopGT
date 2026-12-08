@@ -154,7 +154,7 @@ def _counts(page: layout.Page) -> markup.Html:
         (claims, claims, wording.CLAIMS_PROVED,
          ', '.join(split[:-1] if solutions else split)),
         (_listed(page), _listed(page), wording.QUESTIONS_OPEN,
-         bounds_bar.standing(page, corpus.models, number=False)),
+         bounds_bar.standing(page, corpus.models)),
         (wording.OF_ALL.format(count=len(corpus.human_units), all=units), units,
          wording.HUMAN_REVIEWED, wording.NOTHING_ELSE_FINAL),
     ]

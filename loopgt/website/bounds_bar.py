@@ -386,44 +386,52 @@ def left_unsettled(question: models.Question) -> bool:
             not bounds.settled_by(question))
 
 
-def standing(page: layout.Page,
-             found: Sequence[models.Model],
-             number: bool = True) -> str:
+def standing(page: layout.Page, found: Sequence[models.Model]) -> str:
     """Returns where the questions of some models stand, in the words that
-    every count of them uses: how many are open of those the surveys listed
-    and how far solutions moved those, why the others left the list, and how
-    many verified solutions there are.
+    every count of them uses. The parts add up: of those the surveys listed,
+    the open ones, by the state that each one's badge shows in the list, and
+    those that left the list, by why; then how many verified solutions there
+    are. For example: "9 listed: 6 open (4 with bounds moved, 2 with no
+    solution yet), 3 answered · 8 solutions".
 
     Args:
         page: The page.
         found: The models.
-        number: Whether to start with the number of open questions; the
-            overview shows it apart, larger.
     """
     still = [question for model in found for question in model.questions]
     left = [question for model in found for question in model.retired]
-    head = (wording.OPEN_OF if number else wording.OF_LISTED).format(
-        open=len(still), listed=len(still) + len(left))
-    states = collections.Counter(bounds.state(question) for question in still)
-    said = [
-        ', '.join([head] + [
-            words.format(count=states[name]) for name, words in (
-                (bounds.MOVED, wording.COUNT_MOVED),
-                (bounds.SETTLED, wording.COUNT_SETTLED)) if states[name]
-        ])
-    ]
+    parts = []
+    if still:
+        states = collections.Counter(
+            bounds.state(question) for question in still)
+        parts.append(
+            wording.COUNT_OPEN.format(count=len(still),
+                                      states=', '.join(
+                                          words.format(count=states[name])
+                                          for name, words in _OPEN_STATES
+                                          if states[name])))
     why = collections.Counter(question.status for question in left)
-    if why:
-        said.append(', '.join(f'{why[status]} {_status_words(status)}'
-                              for status in sorted(why, key=_status_order)))
+    parts += [
+        f'{why[status]} {_status_words(status)}'
+        for status in sorted(why, key=_status_order)
+    ]
+    shown = wording.COUNT_LISTED.format(count=len(still) + len(left))
+    if parts:
+        shown += ': ' + ', '.join(parts)
     names = {model.name for model in found}
     solved = sum(
         result.solution and result.is_proved and result.record.domain in names
         for result in page.corpus.results)
-    shown = '; '.join(said)
     if solved:
         shown += f' · {text.count(solved, "solution")}'
     return shown
+
+
+# The states of an open question, in the order the list's filters show them,
+# each with the words that count it.
+_OPEN_STATES = ((bounds.SETTLED, wording.COUNT_SETTLED),
+                (bounds.MOVED, wording.COUNT_MOVED), (bounds.OPEN,
+                                                      wording.COUNT_UNSOLVED))
 
 
 def _status_order(status: str) -> int:
