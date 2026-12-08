@@ -321,6 +321,11 @@ def _add_challenge_command(commands) -> None:
 
 
 def _cmd_auto_solve(args: argparse.Namespace, root: pathlib.Path) -> int:
+    if args.estimate:
+        print(
+            estimate.of_auto_solve(root, args.question, args.solvers,
+                                   args.rounds))
+        return 0
     outcome = auto_solve.auto_solve(
         root, args.question,
         auto_solve.AutoSolveOptions(scheduler=solve.SolveOptions(
@@ -328,7 +333,8 @@ def _cmd_auto_solve(args: argparse.Namespace, root: pathlib.Path) -> int:
             rounds=args.rounds,
             permission=common.permission_flag(args),
             allow_unlocked=args.allow_unlocked,
-            bot=args.bot),
+            bot=args.bot,
+            budget=args.budget),
                                     deliver=args.deliver))
     print(json.dumps(dataclasses.asdict(outcome), indent=2))
     if outcome.crossing:
@@ -364,6 +370,18 @@ def _add_solve_command(commands) -> None:
         help='how many rounds of Solvers the challenge gets from this commit '
         'of main, counting those run before (default: '
         f'{solve.DEFAULT_ROUNDS})')
+    solve_parser.add_argument(
+        '--budget',
+        type=_budget,
+        help='the weighted tokens that the runs of this command may use, '
+        'such as 10M: past it no further round starts, and the next run '
+        'goes on (default: no limit; docs/agents.md, "Profiles")')
+    solve_parser.add_argument(
+        '--estimate',
+        action='store_true',
+        help='print what the Solvers of this command would take on the '
+        'challenge, in runs, tokens and time, priced by the papers that the '
+        'repository records; start no agent and change nothing')
     common.add_start_flags(
         solve_parser, 'the Solvers',
         'the Solvers act on GitHub as the bot; the solutions are still '

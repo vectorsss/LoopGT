@@ -16,8 +16,11 @@ Rounds
 ======
 
 Each round gives every open direction one Solver, and the places left of
-``solvers`` to the open directions in turn; at most ``solvers`` run at once.
-After ``rounds`` rounds, or once a conjecture is settled, it stops.
+``solvers`` to the open directions in turn (``runs_a_round``); at most
+``solvers`` run at once. After ``rounds`` rounds, or once a conjecture is
+settled, it stops. With a budget it also stops before the round that
+follows the one whose runs spent it (``budget``): a round that started runs
+to its end.
 
 Each Solver works in a work tree of its own, on an ``agent/`` branch that
 leaves the base, the paper's tip (``seal_solutions.fresh_tree``). Freeze
@@ -84,6 +87,7 @@ from loopgt.core import seal
 from loopgt.core import solutions
 from loopgt.launcher import run_record
 from loopgt.launcher import runner
+from loopgt.pipelines import budget
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import seal_solutions
@@ -122,12 +126,16 @@ class SolveOptions:
             environment's.
         allow_unlocked: Start runs even if ``freeze.check`` fails.
         bot: The Solvers act on GitHub as the bot.
+        budget: The weighted tokens that the runs of this invocation may
+            use (``budget``), or None for no limit. Past it, no further
+            round starts.
     """
     solvers: int = DEFAULT_SOLVERS
     rounds: int = DEFAULT_ROUNDS
     permission: str | None = None
     allow_unlocked: bool = False
     bot: bool = False
+    budget: int | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -166,9 +174,20 @@ def directions(challenge: challenges.Challenge) -> tuple[str, ...]:
     return tuple(side for side in challenges.SIDES if side in challenge.sides)
 
 
+def runs_a_round(challenge: challenges.Challenge, solvers: int) -> int:
+    """Returns how many Solvers a round starts on a challenge (module
+    docstring, "Rounds")."""
+    return max(solvers, len(directions(challenge)))
+
+
 def state_path(root: pathlib.Path, challenge: str) -> pathlib.Path:
     """Returns where the attempts on a challenge are recorded."""
     return root / paths.RUNS_DIR / STATE_DIR / f'{challenge}.json'
+
+
+def rounds_run(root: pathlib.Path, challenge: str, base: str) -> int:
+    """Returns how many rounds a challenge has had from a base commit."""
+    return int(_load_state(root, challenge, base).get('rounds') or 0)
 
 
 def _load_state(root: pathlib.Path, challenge: str, base: str) -> dict:
@@ -560,7 +579,7 @@ class _Scheduler:
         open_sides = list(directions(self.challenge))
         sides = [
             open_sides[i % len(open_sides)]
-            for i in range(max(self.options.solvers, len(open_sides)))
+            for i in range(runs_a_round(self.challenge, self.options.solvers))
         ]
         found = []
         number = len(self.state['attempts'])
@@ -578,6 +597,25 @@ class _Scheduler:
                 _Job(number, side, branch,
                      brief(self.challenge, side, best, earlier)))
         return found
+
+    def spent(self) -> bool:
+        """Whether the runs of this invocation, with the runs they started,
+        have spent its budget; logs how much they used."""
+        limit = self.options.budget
+        if limit is None:
+            return False
+        used = budget.spent(
+            self.root,
+            [*self.run_ids, *unit_runs.descendants(self.root, self.run_ids)])
+        if used < limit:
+            self.log(f'{self.challenge.unit}: {budget.show(used)} of a budget '
+                     f'of {budget.show(limit)} tokens spent')
+            return False
+        self.log(f'{self.challenge.unit}: the budget of {budget.show(limit)} '
+                 f'tokens is spent: the runs of this command used '
+                 f'{budget.show(used)}, weighted, so no further round starts. '
+                 'Run it again to go on, with a budget for the next rounds')
+        return True
 
     def run(self, job: _Job, tree: pathlib.Path) -> run_record.RunRecord:
         """Runs one Solver in its work tree."""
@@ -842,6 +880,8 @@ def solve(root: pathlib.Path,
     if options.solvers < 1 or options.rounds < 0:
         raise pipeline.PipelineError(
             'solvers is a number from 1, and rounds a number from 0')
+    if options.budget is not None and options.budget <= 0:
+        raise pipeline.PipelineError('a budget is above 0')
     try:
         challenge = challenges.load(root, domain, question)
     except challenges.ChallengeError as error:
@@ -874,6 +914,6 @@ def solve(root: pathlib.Path,
                            runner_factory, repository, git_runner, log,
                            _load_state(root, challenge.unit, base))
     while (scheduler.state['rounds'] < options.rounds and
-           not scheduler.settled(scheduler.best())):
+           not scheduler.settled(scheduler.best()) and not scheduler.spent()):
         scheduler.round()
     return scheduler.outcome()

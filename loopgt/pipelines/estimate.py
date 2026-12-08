@@ -9,9 +9,10 @@ records (``domains/*/paper_runs/``, ``paper_runs``):
     (``budget.weighted``) and the minutes of the runs of one stage, over
     every stage of that kind that a record holds. A stage is a line of the
     record: the Setup, the calibration and a survey are one each, a
-    challenge is one per question, a research candidate one per line, and
-    the Solvers of one challenge one, counted per Solver and round, since
-    their number and their rounds are options.
+    challenge is one per question and a research candidate one per line.
+    The Solvers are priced by the run, since their number and their rounds
+    are options: a Solver's run with the runs it started, over every
+    Solver's run of the record.
 *   **The plan** (``plan``): the Setup and the calibration if the Setup is
     not sealed yet, a survey if the domain has no list of open questions or
     ``--survey`` asks for one, a challenge for each open question without a
@@ -19,11 +20,18 @@ records (``domains/*/paper_runs/``, ``paper_runs``):
     be sealed, and ``--candidates`` research candidates, up to ``--until``.
     Before the survey, the number of questions is unknown, and the plan
     takes the most that a recorded paper surveyed, capped by
-    ``--challenges``.
+    ``--challenges``. A round starts a Solver for each direction of a
+    challenge at least (``solve.runs_a_round``); a challenge still to come
+    counts as one of two directions.
+
+``auto-solve <question> --estimate`` prices the Solvers of that command on
+one challenge in the same way (``solve_row``): the rounds it still has
+from this commit, times the Solvers of a round.
 
 It is a guide: a review that asks for another round, or a target that is
-hard to prove, can double a challenge, and the minutes add up as if the
-stages ran one after the other, as they do.
+hard to prove, can double a challenge, one Solver's run can cost several
+times the average, and the minutes add up as if the stages ran one after
+the other, as they do.
 """
 
 import dataclasses
@@ -31,21 +39,26 @@ import datetime
 import pathlib
 from collections.abc import Mapping, Sequence
 
+from loopgt.core import challenges
 from loopgt.core import domains
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.pipelines import budget
+from loopgt.pipelines import delivery
 from loopgt.pipelines import paper
 from loopgt.pipelines import paper_record
+from loopgt.pipelines import pipeline
+from loopgt.pipelines import solve
 from loopgt.records import frontier
 from loopgt.records import paper_runs
+from loopgt.records import solution_records
 
 SETUP, CALIBRATE, SURVEY = 'setup', 'calibrate', 'survey'
 CHALLENGE, SOLVE, RESEARCH = 'challenge', 'solve', 'research'
 # In the order the stages run, that of ``paper.UNTIL``.
 KINDS = (SETUP, CALIBRATE, SURVEY, CHALLENGE, SOLVE, RESEARCH)
-# What the Solvers of a record ran when its options do not say.
-_SOLVERS, _ROUNDS = 2, 2
+# The directions of a challenge that is still to come, or cannot be read.
+_DIRECTIONS = 2
 
 
 @dataclasses.dataclass(frozen=True)
@@ -53,7 +66,8 @@ class Average:
     """The cost of one stage of a kind, over the records.
 
     Attributes:
-        stages: How many stages of the kind the records hold.
+        stages: How many stages of the kind the records hold; for the
+            Solvers, how many Solvers' runs.
         tokens: Weighted tokens of one stage, on average.
         minutes: Minutes of one stage, on average.
     """
@@ -68,8 +82,7 @@ class Row:
 
     Attributes:
         kind: The kind of stage.
-        count: How many stages of it, or Solvers times rounds times
-            challenges for the Solvers.
+        count: How many stages of it, or how many Solvers' runs.
         tokens: Their weighted tokens, or None if no record prices them.
         minutes: Their minutes, or None likewise.
         note: What the count rests on.
@@ -101,13 +114,10 @@ def _records(root: pathlib.Path) -> list[dict]:
     ]
 
 
-def _scale(record: Mapping[str, object]) -> int:
-    """The Solvers times the rounds of a record's options."""
-    options = record.get('options')
-    options = options if isinstance(options, dict) else {}
-    solvers = options.get('solvers') or _SOLVERS
-    rounds = options.get('solve_rounds') or _ROUNDS
-    return int(solvers) * int(rounds)
+def _solver_runs(entries: Sequence[Mapping[str, object]]) -> int:
+    """How many of some runs are a Solver's own. The runs that a Solver
+    started are part of what its run cost."""
+    return sum(1 for entry in entries if entry.get('role') == solve.SOLVER_ROLE)
 
 
 def _kinds(record: Mapping[str, object]) -> dict[str, Average]:
@@ -121,13 +131,14 @@ def _kinds(record: Mapping[str, object]) -> dict[str, Average]:
         kind = line.split(' ', 1)[0]
         if kind in KINDS:
             total = totals.setdefault(kind, [0.0, 0.0, 0.0])
-            total[0] += _scale(record) if kind == SOLVE else 1
+            total[0] += _solver_runs(entries) if kind == SOLVE else 1
             total[1] += sum(
                 budget.weighted(entry.get('tokens') or {}) for entry in entries)
             total[2] += sum(_minutes(entry) for entry in entries)
     return {
         kind: Average(int(stages), tokens / stages, minutes / stages)
         for kind, (stages, tokens, minutes) in totals.items()
+        if stages
     }
 
 
@@ -184,21 +195,33 @@ def _counts(root: pathlib.Path, domain: str,
         sealed, todo = [], _most_surveyed(root)
         note = (f'the survey is still to come: {todo}, the most that a '
                 'recorded paper made')
-    challenges = todo if limit is None else min(todo, max(
-        limit - len(sealed), 0))
-    solvers = options.solvers * options.solve_rounds
-    solved = len(sealed) + challenges
+    to_come = todo if limit is None else min(todo, max(limit - len(sealed), 0))
+    solved = len(sealed) + to_come
+    a_round = (sum(
+        _runs_a_round(root, domain, question, options.solvers)
+        for question in sealed) + to_come * max(options.solvers, _DIRECTIONS))
     return {
         SETUP: (1 if new else 0, '' if new else 'sealed'),
         CALIBRATE: (1 if new else 0, '' if new else 'done with the Setup'),
         SURVEY: (1 if surveys else 0, '' if surveys else 'listed'),
-        CHALLENGE: (challenges, note),
-        SOLVE: (solved * solvers if options.auto_solve else 0,
-                f'{solved} challenges, {options.solvers} Solvers at once, '
+        CHALLENGE: (to_come, note),
+        SOLVE: (a_round * options.solve_rounds if options.auto_solve else 0,
+                f'{solved} challenges, {options.solvers} Solvers at once and '
+                'one for each direction at least, '
                 f'{options.solve_rounds} round(s)'
                 if options.auto_solve else 'no --auto-solve'),
         RESEARCH: (options.candidates, 'candidates'),
     }
+
+
+def _runs_a_round(root: pathlib.Path, domain: str, question: str,
+                  solvers: int) -> int:
+    """How many Solvers a round starts on a sealed challenge."""
+    try:
+        return solve.runs_a_round(challenges.load(root, domain, question),
+                                  solvers)
+    except challenges.ChallengeError:
+        return max(solvers, _DIRECTIONS)
 
 
 def plan(root: pathlib.Path, domain: str,
@@ -219,11 +242,87 @@ def plan(root: pathlib.Path, domain: str,
     return rows
 
 
-def render(rows: Sequence[Row], domain: str) -> str:
-    """The estimate as a table, with its total and what it rests on."""
+def solve_row(root: pathlib.Path,
+              challenge: challenges.Challenge,
+              solvers: int,
+              rounds: int,
+              done: int = 0) -> Row:
+    """The Solvers of ``auto-solve`` on one challenge, with their estimate
+    (module docstring).
+
+    Args:
+        root: Repository root.
+        challenge: The challenge.
+        solvers: How many Solvers run at once.
+        rounds: How many rounds the challenge gets from this commit,
+            counting those run before.
+        done: How many of them it has had.
+    """
+    left = max(rounds - done, 0)
+    a_round = solve.runs_a_round(challenge, solvers)
+    count = a_round * left
+    average = averages(root).get(SOLVE)
+    note = (f'{left} round(s) of {a_round} Solver(s), {solvers} at once, on '
+            f'{", ".join(solve.directions(challenge))}' +
+            (f'; {done} round(s) ran before' if done else ''))
+    return Row(SOLVE, count, average.tokens * count if average else None,
+               average.minutes * count / solvers if average else None, note)
+
+
+def of_auto_solve(root: pathlib.Path,
+                  question: str,
+                  solvers: int,
+                  rounds: int,
+                  git_runner: delivery.Runner = delivery.run_subprocess) -> str:
+    """Returns what ``auto-solve <question> --estimate`` prints.
+
+    Args:
+        root: Repository root.
+        question: The question of the challenge.
+        solvers: How many Solvers run at once.
+        rounds: How many rounds the challenge gets from HEAD, counting
+            those run before.
+        git_runner: Replaces git in tests.
+
+    Raises:
+        PipelineError: If no register has the question, or its challenge
+            cannot be read.
+    """
+    try:
+        domain = solution_records.find_domain(root, question)
+        challenge = challenges.load(root, domain, question)
+    except (solution_records.SolutionRecordsError,
+            challenges.ChallengeError) as error:
+        raise pipeline.PipelineError(str(error)) from error
+    base = delivery.Repository(root, git_runner).git('rev-parse', 'HEAD')
+    done = solve.rounds_run(root, challenge.unit, base)
+    return render_solve(root, solve_row(root, challenge, solvers, rounds, done),
+                        challenge.unit)
+
+
+def render_solve(root: pathlib.Path, row: Row, unit: str) -> str:
+    """The estimate of ``auto-solve`` on a challenge, with what it rests
+    on."""
     lines = [
-        f'Estimate for the paper of {domain}, from the papers this '
-        'repository records; no agent starts.', '',
+        f'Estimate for the Solvers on {unit}, from the papers this '
+        'repository records; no agent starts.', '', *_table([row]), ''
+    ]
+    average = averages(root).get(SOLVE)
+    if average:
+        lines.append(
+            f'A Solver\'s run, with the runs it started, took '
+            f'{budget.show(average.tokens)} tokens, weighted, and '
+            f'{_hours(average.minutes)} on average over the {average.stages} '
+            'of the latest paper that recorded any. One run can take several '
+            'times that.')
+    else:
+        lines.append('No paper in this repository records a Solver\'s run.')
+    return '\n'.join(lines) + '\n'
+
+
+def _table(rows: Sequence[Row]) -> list[str]:
+    """The rows of an estimate as the lines of a table."""
+    lines = [
         '| Stage | Count | Tokens (weighted) | Time | Note |',
         '|---|---|---|---|---|'
     ]
@@ -234,6 +333,15 @@ def render(rows: Sequence[Row], domain: str) -> str:
             ) + ' | ' +
             (_hours(row.minutes) if row.minutes is not None else 'no record') +
             f' | {row.note} |')
+    return lines
+
+
+def render(rows: Sequence[Row], domain: str) -> str:
+    """The estimate as a table, with its total and what it rests on."""
+    lines = [
+        f'Estimate for the paper of {domain}, from the papers this '
+        'repository records; no agent starts.', '', *_table(rows)
+    ]
     tokens = sum(row.tokens or 0 for row in rows)
     minutes = sum(row.minutes or 0 for row in rows)
     lines += [

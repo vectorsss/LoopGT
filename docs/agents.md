@@ -1380,11 +1380,18 @@ It lists the stages the paper would run, each with a count, tokens
 (weighted as for a budget, below) and time, and their total. Each kind of
 stage is priced by the latest record of a paper in the repository that has
 one (`domains/*/paper_runs/`), since the cost changes as the pipelines
-change; a kind that no record has says so. The Solvers count per Solver and
-round, and run at once. Before a survey the number of questions is unknown,
-and the estimate takes the most that a recorded paper made, up to
+change; a kind that no record has says so. The Solvers are priced by the
+run, a Solver's run with the runs it started, over every Solver's run of
+that record. A round starts one for each direction of a challenge at least,
+`--solvers` of them at once. Before a survey the number of questions is
+unknown, and the estimate takes the most that a recorded paper made, up to
 `--challenges`. A review that asks for another round, or a target that is
-hard to prove, can double a challenge.
+hard to prove, can double a challenge, and one Solver's run can take
+several times the average.
+
+`auto-solve <question> --estimate` prices the Solvers of that command on
+one challenge in the same way: the rounds that the challenge still has from
+this commit, times the Solvers of a round.
 
 A budget caps one command of `auto-paper` in tokens
 (`loopgt/pipelines/budget.py`):
@@ -1404,6 +1411,12 @@ written to the cache 1.25, read from it 0.1, an output token 5; Codex's
 cached input counts as read, once. It is a guide to what a plan allows, not
 a meter of it: a counter it does not know, or a run that reports none, counts
 nothing. A profile may set a budget too (`"budget": 10000000`).
+
+`auto-solve <question> --budget 10M` caps one command of `auto-solve` in
+the same way. Before each round the scheduler adds up the tokens of the
+Solvers' runs of this command, with the runs they started; once they reach
+the budget no further round starts, what the rounds verified is delivered,
+and the next run of the command goes on with the rounds that are left.
 
 Fewer challenges are fewer, not worse: the questions that the survey ranks
 first become challenges, the others stay open in the register for a later
