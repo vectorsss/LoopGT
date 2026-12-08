@@ -1,9 +1,25 @@
-"""The words of the pictures of the method (loop_figure.py, roles_figure.py).
+"""The words of the site's pictures: the method's (loop_figure.py,
+roles_figure.py) and the bounds of a challenge (bounds_bar.py).
 
 They belong with the rest of the site's words (``wording``), and stand apart
 only to keep that module short.
 """
 
+# The bounds of a challenge, in a line and in a picture (bounds_bar).
+BOUNDS_NOW = 'Bounds now'
+BOUNDS_PUBLISHED = 'Published '
+BOUNDS_MEET = 'now the bounds meet at '
+BOUNDS_BEST = 'now '
+BOUNDS_NARROWER = 'gap {share:.0f}% narrower'
+BOUNDS_UNMOVED = 'no solution has moved them yet'
+BOUNDS_PICTURE = 'Published {published}, now {best}'
+BOUNDS_THIS = ' · this result'
+BOUNDS_KEY_PUBLISHED = 'published bounds'
+BOUNDS_KEY_BEST = 'best bounds now, proved in Lean'
+CONJECTURE = 'conjecture'
+CONJECTURE_PROVED = 'conjecture proved'
+CONJECTURE_REFUTED = 'conjecture refuted'
+# The pictures of the method.
 LOOP_TITLE = 'The loop, from a paper to sealed results'
 LOOP_DESCRIPTION = (
     'A paper, yours or one that scout finds from a list of open questions, '

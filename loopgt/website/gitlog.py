@@ -4,7 +4,7 @@ Every date of the site comes from here or from a record that git holds, never
 from the clock, so that the same commit gives the same bytes.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 import dataclasses
 import datetime
 import pathlib
@@ -147,6 +147,16 @@ class Repository:
         found = self._run('log', '-1', '--no-merges', '--format=%at', '--',
                           path).strip()
         return stamp(int(found)) if found else ''
+
+    def versions(self, path: str) -> Iterator[tuple[str, str]]:
+        """Yields the texts that a file had along the first parents of HEAD,
+        newest first, each with when the commit that wrote it was made. A
+        merge stands for what it brought; a commit that removes the file
+        yields nothing."""
+        for commit in reversed(self.commits([path], first_parent=True)):
+            content = self.show(commit.hash, path)
+            if content is not None:
+                yield commit.when, content
 
     def show(self, revision: str, path: str) -> str | None:
         """Returns a file's text at a revision, or None if it is absent."""

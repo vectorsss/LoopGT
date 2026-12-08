@@ -1,7 +1,7 @@
 """Every fixed word of the site, its name and its addresses.
 
 What a page says is either a record of the repository or comes from here,
-or, for the pictures of the method, from ``figure_wording``.
+or, for the site's pictures, from ``figure_wording``.
 """
 
 from collections.abc import Sequence
@@ -487,6 +487,12 @@ QUESTION_WHY = {
 }
 QUESTION_LEFT = 'This question is no longer on the list of open questions.'
 QUESTIONS_LEFT = 'Questions that left the list'
+# The text of a question that left the list, from the history of its file.
+QUESTION_LAST_TEXT = 'As it was last listed'
+QUESTION_LAST_NOTE = ('The question as frontier.md stated it before it left '
+                      'the list{when}. The text is kept from the history of '
+                      'the file and is not updated.')
+QUESTION_LAST_ON = ' on {day}'
 QUESTION_MOVED = 'This short link leads to the page of'
 
 
@@ -603,20 +609,6 @@ BOUNDS_COLUMNS = ('', 'Bound', 'Source')
 BOUND_PUBLISHED = 'Published, {side}'
 BOUND_TRUST = 'trust level {trust_level}'
 BOUND_ADDED = 'added by {author}'
-# The bounds of a challenge, in a line and in a picture (bounds_bar).
-BOUNDS_NOW = 'Bounds now'
-BOUNDS_PUBLISHED = 'Published '
-BOUNDS_MEET = 'now the bounds meet at '
-BOUNDS_BEST = 'now '
-BOUNDS_NARROWER = 'gap {share:.0f}% narrower'
-BOUNDS_UNMOVED = 'no solution has moved them yet'
-BOUNDS_PICTURE = 'Published {published}, now {best}'
-BOUNDS_THIS = ' · this result'
-BOUNDS_KEY_PUBLISHED = 'published bounds'
-BOUNDS_KEY_BEST = 'best bounds now, proved in Lean'
-CONJECTURE = 'conjecture'
-CONJECTURE_PROVED = 'conjecture proved'
-CONJECTURE_REFUTED = 'conjecture refuted'
 # What Solvers said they searched without success (loopgt.records.searched).
 SEARCHED = 'Searched without success'
 SEARCHED_BADGE = 'Reported, not verified'

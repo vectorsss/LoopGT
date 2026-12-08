@@ -36,7 +36,7 @@ its finding and how many texts it read in full, from the end of its file,
 and the day of the commit that last changed the file.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 import dataclasses
 import json
 import pathlib
@@ -233,13 +233,16 @@ class Question:
         anchor: Its id on the page of the questions: its own id, or else one
             from the heading. Never its place: a survey rewrites the file,
             and a link should still lead to the same question.
-        parts: The text of each of ``frontier.PARTS``, as Markdown; none for
-            a question that left the list.
+        parts: The text of each of ``frontier.PARTS``, as Markdown. For a
+            question that left the list, the text that ``frontier.md`` last
+            held (``last_listed``); none if the history has none.
         number: Its number in the register, as in ``Q13``; 0 if it has none.
         question_id: Its id; '' if it has none.
         status: ``register_lib.OPEN``, or why it left the list.
         record: Its record in the register; empty if it has none.
         challenge: Its challenge, or None if it has none.
+        left: For a question that left the list, when the commit that took
+            its section out of ``frontier.md`` was made; '' if not known.
     """
     title: str
     anchor: str
@@ -249,6 +252,7 @@ class Question:
     status: str = register_lib.OPEN
     record: dict = dataclasses.field(default_factory=dict)
     challenge: Challenge | None = None
+    left: str = ''
 
     @property
     def label(self) -> str:
@@ -439,6 +443,41 @@ def retired(register: dict[str, dict]) -> tuple[Question, ...]:
         if record.get('status') != register_lib.OPEN)
 
 
+def last_listed(found: tuple[Question, ...], versions: Iterable[tuple[str,
+                                                                      str]],
+                name: str) -> tuple[Question, ...]:
+    """Gives questions that left the list the text that ``frontier.md``
+    last held for them: a survey or a seal takes a question's section out
+    of the file, and its page should still say what was asked.
+
+    Args:
+        found: The questions that left the list.
+        versions: The texts of ``frontier.md``, newest first, each with when
+            the commit that wrote it was made (``gitlog.Repository.versions``).
+        name: The model's name.
+
+    Returns:
+        The questions, each with its last text and when it left, where the
+        history has its section.
+    """
+    wanted = {q.question_id for q in found if q.question_id and not q.parts}
+    texts: dict[str, tuple[dict[str, str], str]] = {}
+    newer = ''
+    for when, content in versions:
+        if not wanted:
+            break
+        for question in parse_questions(content, name)[1]:
+            if question.question_id in wanted:
+                wanted.discard(question.question_id)
+                texts[question.question_id] = (question.parts, newer)
+        newer = when
+    return tuple(
+        dataclasses.replace(question,
+                            parts=texts[question.question_id][0],
+                            left=texts[question.question_id][1]) if question.
+        question_id in texts else question for question in found)
+
+
 def _solved(root: pathlib.Path, unit: str,
             author: Callable[[str], str]) -> list[Bound]:
     """Returns the verified solutions of a challenge, oldest first."""
@@ -515,6 +554,12 @@ def _no_history(file: str) -> str:
     """Knows no commit: when a file last changed, with no history at hand."""
     del file  # Unused.
     return ''
+
+
+def _no_versions(file: str) -> Iterable[tuple[str, str]]:
+    """Knows no earlier text of a file, with no history at hand."""
+    del file  # Unused.
+    return ()
 
 
 def recheck_outcome(
@@ -690,10 +735,13 @@ def paper_records(root: pathlib.Path, name: str) -> tuple[dict, ...]:
         sorted(found, key=lambda record: record['recorded'], reverse=True))
 
 
-def load(root: pathlib.Path,
-         name: str,
-         author: Callable[[str], str] = _no_author,
-         changed: Callable[[str], str] = _no_history) -> Model:
+def load(
+    root: pathlib.Path,
+    name: str,
+    author: Callable[[str], str] = _no_author,
+    changed: Callable[[str], str] = _no_history,
+    versions: Callable[[str], Iterable[tuple[str,
+                                             str]]] = _no_versions) -> Model:
     """Reads a model.
 
     Args:
@@ -704,6 +752,9 @@ def load(root: pathlib.Path,
         changed: Returns when the last commit that changed a file of the
             repository was written, ``YYYY-MM-DDTHH:MM:SSZ``, or ''; a
             recheck is dated by it.
+        versions: Returns the earlier texts of a file of the repository,
+            newest first, as ``gitlog.Repository.versions`` does; a question
+            that left the list keeps the text they last give it.
 
     Returns:
         The model. Its entries have no age yet.
@@ -748,8 +799,11 @@ def load(root: pathlib.Path,
                  entries=tuple(entries),
                  runs=unit_runs.readable(
                      unit_runs.path(root, f'{paths.DOMAINS_DIR}/{name}')),
-                 retired=with_challenges(root, domain, retired(register),
-                                         author, changed),
+                 retired=with_challenges(
+                     root, domain,
+                     last_listed(retired(register),
+                                 versions(path(name, frontier.NAME)), name),
+                     author, changed),
                  published=tuple(
                      (run_id, tuple(names))
                      for run_id, names in run_files.published(
