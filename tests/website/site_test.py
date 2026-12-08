@@ -879,11 +879,12 @@ class CommandTest(_SiteTestCase):
 
     def test_pairs_that_were_not_joined_are_reported(self):
         records = fixture.better_bound_sources()
+        # Two DOIs are versions of one paper; two arXiv ids may be two papers.
         records.append(
             fixture.source('A question',
                            authors=['D. Delta'],
-                           doi='10.1000/other'))
-        records[3]['doi'] = '10.1000/one'
+                           arxiv='2301.00002'))
+        records[3]['arxiv'] = '2301.00001'
         self.commit({
             'results/better_bound/sources.json': fixture.sources_json(*records)
         })
