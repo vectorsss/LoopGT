@@ -23,7 +23,9 @@ Slugs
 The slug of a paper must not change when a record is added elsewhere. It comes
 from the surnames and the title of that record of the paper which entered the
 repository first (``Entry.seen``), and a later paper with the same slug gets a
-number. A record that is added later therefore changes neither.
+number. A record that is added later therefore changes neither. Papers that
+would have the same label, the same surnames and year, get a letter each in
+the same order: "Hao and Michini (2024a)".
 """
 
 from collections.abc import Iterable, Sequence
@@ -31,6 +33,7 @@ import dataclasses
 import difflib
 import itertools
 import re
+import string
 from typing import Any
 
 from loopgt.records import sources
@@ -114,6 +117,9 @@ class Paper:
         read: How far it was read: the best reading of all records.
         full_names: The full name of each of ``authors`` that some record of
             the paper gives, or None.
+        letter: What tells it apart from other papers of the same authors
+            and year in ``label``, ``a``, ``b`` and so on (``_lettered``);
+            '' if there are none.
     """
     slug: str
     title: str
@@ -123,6 +129,7 @@ class Paper:
     entries: tuple[Entry, ...]
     read: str | None
     full_names: tuple[str | None, ...] = ()
+    letter: str = ''
 
     @property
     def names(self) -> tuple[str, ...]:
@@ -132,11 +139,12 @@ class Paper:
 
     @property
     def label(self) -> str:
-        """The paper in a sentence: "Hao and Michini (2026)"."""
+        """The paper in a sentence: "Hao and Michini (2026)", or "(2026a)"
+        beside another paper of theirs of that year."""
         names = [surname(author) for author in self.authors]
         who = f'{names[0]} et al.' if len(names) > 3 else text.listing(names)
         who = who or self.title
-        return f'{who} ({self.year})' if self.year else who
+        return f'{who} ({self.year}{self.letter})' if self.year else who
 
     @property
     def venue(self) -> str | None:
@@ -407,6 +415,28 @@ def _paper(group: _Group, slug: str) -> Paper:
                  read=best_read(entry.record for entry in group.entries))
 
 
+def _lettered(papers: Sequence[Paper]) -> list[Paper]:
+    """Gives papers that would have the same label a letter each, in the
+    order in which they entered the repository, as slugs get numbers: a
+    paper added later does not change the letters of those before it."""
+    same: dict[str, list[Paper]] = {}
+    for paper in papers:
+        if paper.year:
+            same.setdefault(paper.label, []).append(paper)
+    letters = {}
+    for found in same.values():
+        if len(found) < 2:
+            continue
+        found.sort(key=lambda paper:
+                   (min(entry.seen for entry in paper.entries), paper.slug))
+        for letter, paper in zip(string.ascii_lowercase, found):
+            letters[paper.slug] = letter
+    return [
+        dataclasses.replace(paper, letter=letters[paper.slug])
+        if paper.slug in letters else paper for paper in papers
+    ]
+
+
 def _alike(first: Paper, second: Paper) -> str | None:
     """Says why two papers look like one, or returns None."""
     keys = [{key(entry.record)
@@ -438,8 +468,9 @@ def table(entries: Iterable[Entry]) -> Table:
     ]
     groups = _by_key(_by_identifier(groups))
     slugs = _slugs(groups)
-    papers = sorted((_paper(group, slug) for group, slug in zip(groups, slugs)),
-                    key=lambda paper: paper.slug)
+    papers = _lettered(
+        sorted((_paper(group, slug) for group, slug in zip(groups, slugs)),
+               key=lambda paper: paper.slug))
     lookalikes = []
     for first, second in itertools.combinations(papers, 2):
         reason = _alike(first, second)

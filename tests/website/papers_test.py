@@ -291,6 +291,33 @@ class NameTest(unittest.TestCase):
             table = papers.table([_entry(authors=authors, year=year)])
             self.assertEqual(table.papers[0].label, label)
 
+    def test_papers_of_the_same_authors_and_year_get_letters(self):
+        first = _entry('r1',
+                       seen=1,
+                       title='Inefficiency',
+                       authors=['B. Hao', 'C. Michini'],
+                       year=2024,
+                       doi='10.1000/a')
+        second = _entry('r2',
+                        seen=2,
+                        title='Series-parallel',
+                        authors=['B. Hao', 'C. Michini'],
+                        year=2024,
+                        doi='10.1000/b')
+        alone = _entry('r3',
+                       seen=1,
+                       title='Other',
+                       authors=['B. Hao'],
+                       year=2024)
+        found = {p.title: p.label for p in _table(first, second, alone).papers}
+        # By when they entered the repository, as slugs are numbered.
+        self.assertEqual(
+            found, {
+                'Inefficiency': 'Hao and Michini (2024a)',
+                'Series-parallel': 'Hao and Michini (2024b)',
+                'Other': 'Hao (2024)',
+            })
+
     def test_venue(self):
         for venue, year, shown in (('STOC 2005, 67-73', 2005,
                                     'STOC 2005, 67-73'),

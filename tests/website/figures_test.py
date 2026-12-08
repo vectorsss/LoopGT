@@ -42,6 +42,23 @@ class SketchTest(unittest.TestCase):
             sketch.Pen(3).ellipse((0, 0), 10, 10),
             sketch.Pen(4).ellipse((0, 0), 10, 10))
 
+    def test_a_smooth_path_is_relative_and_loses_nothing(self):
+        points = [(0.04, 10.06), (12.35, -3.3), (40, 7.75), (55.55, 20)]
+        path = sketch.smooth(points)
+        self.assertTrue(path.startswith('M0 10.1c'), path)
+        self.assertNotIn('C', path)
+        # Back to where each point is: rounded once, as before, with no error
+        # that adds up along the path.
+        numbers = [float(n) for n in re.findall(r'-?\d*\.?\d+', path)]
+        here = (numbers[0], numbers[1])
+        ends = []
+        for at in range(2, len(numbers), 6):
+            here = (here[0] + numbers[at + 4], here[1] + numbers[at + 5])
+            ends.append(here)
+        for (x, y), (want_x, want_y) in zip(ends, points[1:]):
+            self.assertAlmostEqual(x, round(want_x, 1), places=6)
+            self.assertAlmostEqual(y, round(want_y, 1), places=6)
+
     def test_a_rectangle_keeps_to_its_outline(self):
         # pylint: disable-next=protected-access
         outline = sketch._rounded_rectangle(10, 20, 100, 40, 8)

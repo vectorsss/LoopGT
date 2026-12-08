@@ -1,12 +1,14 @@
 """The picture of a challenge's bounds, and their history as a table.
 
 The picture is a number line: the published bounds as a grey band, the best
-bounds now as a green one inside it, each end with its value. It is drawn
-only when both published bounds can be read (``bounds.parse``); otherwise a
-line of text says what moved. Its coordinates are percentages of its width,
-so that it fits any column without scaling its text.
+bounds now as a green one inside it, each end with its value. A published
+bound that cannot be read (``bounds.parse``) is an open end at the edge of the
+line; with neither, only a line of text says what moved. Its coordinates are
+percentages of its width, so that it fits any column without scaling its
+text.
 """
 
+from collections.abc import Callable
 import re
 from urllib import parse as urlparse
 
@@ -97,37 +99,58 @@ def _words(value: bounds.Value, more: str = '') -> markup.Html:
                 el('tspan', more, class_='more') if more else None)
 
 
+def _scale(moved: bounds.Progress) -> Callable[[str, dict], float]:
+    """Returns where each side of some bounds stands on the line, in
+    percent of its width. A side whose value is not known is an open end
+    at the edge of the line, and the values leave room for it."""
+    numbers = [
+        value.number
+        for value in (*moved.published.values(), *moved.best.values())
+    ]
+    low, high = min(numbers), max(numbers)
+    room = (high - low) or max(abs(high), 1.0) / 2
+    if bounds.LOWER not in moved.published:
+        low -= room
+    if bounds.UPPER not in moved.published:
+        high += room
+    span = (high - low) or 1.0
+    edges = {bounds.LOWER: 0.0, bounds.UPPER: 100.0}
+
+    def x(side: str, found: dict[str, bounds.Value]) -> float:
+        value = found.get(side)
+        return edges[side] if value is None else _place(value.number, low, span)
+
+    return x
+
+
 def picture(moved: bounds.Progress, mine: str = '') -> markup.Html | None:
-    """Returns the number line of a challenge's bounds, or None if a
-    published bound cannot be read.
+    """Returns the number line of a challenge's bounds, or None if no
+    published bound can be read. A side that cannot be read is an open end.
 
     Args:
         moved: The bounds.
         mine: The result whose page shows the line, whose bound it marks.
     """
     published, best = moved.published, moved.best
-    if bounds.LOWER not in published or bounds.UPPER not in published:
+    if not published:
         return None
-    numbers = [value.number for value in (*published.values(), *best.values())]
-    low, high = min(numbers), max(numbers)
-    span = (high - low) or 1.0
-
-    def x(value: bounds.Value) -> float:
-        return _place(value.number, low, span)
-
+    x = _scale(moved)
+    left, right = x(bounds.LOWER, published), x(bounds.UPPER, published)
     shapes = [
         el('line', x1='0%', x2='100%', y1=44, y2=44, class_='track'),
         el('rect',
-           x=f'{x(published[bounds.LOWER]):.2f}%',
-           width=
-           f'{x(published[bounds.UPPER]) - x(published[bounds.LOWER]):.2f}%',
+           x=f'{left:.2f}%',
+           width=f'{right - left:.2f}%',
            y=34,
            height=20,
            rx=3,
            class_='published'),
     ]
     for side in (bounds.LOWER, bounds.UPPER):
-        at = x(published[side])
+        at = x(side, published)
+        if side not in published:
+            shapes.append(_label(at, 20, figure_wording.BOUNDS_UNKNOWN, 'old'))
+            continue
         shapes.append(
             el('line',
                x1=f'{at:.2f}%',
@@ -137,13 +160,13 @@ def picture(moved: bounds.Progress, mine: str = '') -> markup.Html | None:
                class_='tick'))
         shapes.append(_label(at, 20, published[side].shown, 'old'))
     if moved.meet:
-        at = x(best[bounds.LOWER])
+        at = x(bounds.LOWER, best)
         shapes.append(el('circle', cx=f'{at:.2f}%', cy=44, r=7, class_='meet'))
         shapes.append(
-            _label(at, 84, _words(best[bounds.LOWER], ': the bounds meet'),
-                   'new'))
+            _label(at, 84, _words(best[bounds.LOWER],
+                                  figure_wording.BOUNDS_MET), 'new'))
     else:
-        left, right = x(best[bounds.LOWER]), x(best[bounds.UPPER])
+        left, right = x(bounds.LOWER, best), x(bounds.UPPER, best)
         shapes.append(
             el('rect',
                x=f'{left:.2f}%',
@@ -153,9 +176,9 @@ def picture(moved: bounds.Progress, mine: str = '') -> markup.Html | None:
                rx=2,
                class_='best'))
         for side in (bounds.LOWER, bounds.UPPER):
-            if best[side] == published[side]:
+            if side not in best or best[side] == published.get(side):
                 continue
-            at = x(best[side])
+            at = x(side, best)
             shapes.append(
                 el('line',
                    x1=f'{at:.2f}%',
@@ -208,40 +231,27 @@ def mini(question: models.Question) -> markup.Html | None:
         return None
     moved = bounds.progress(question.challenge)
     published, best = moved.published, moved.best
-    if bounds.LOWER not in published or bounds.UPPER not in published:
+    if not published:
         return None
-    numbers = [value.number for value in (*published.values(), *best.values())]
-    low, span = min(numbers), (max(numbers) - min(numbers)) or 1.0
+    x = _scale(moved)
 
-    def x(value: bounds.Value) -> str:
-        return f'{_place(value.number, low, span):.2f}%'
-
-    def width(left: bounds.Value, right: bounds.Value) -> str:
-        found = (_place(right.number, low, span) -
-                 _place(left.number, low, span))
-        return f'{found:.2f}%'
+    def band(found: dict[str, bounds.Value]) -> dict[str, str]:
+        left, right = x(bounds.LOWER, found), x(bounds.UPPER, found)
+        return {'x': f'{left:.2f}%', 'width': f'{right - left:.2f}%'}
 
     shapes = [
-        el('rect',
-           x=x(published[bounds.LOWER]),
-           width=width(published[bounds.LOWER], published[bounds.UPPER]),
-           y=3,
-           height=10,
-           rx=2,
-           class_='published')
+        el('rect', **band(published), y=3, height=10, rx=2, class_='published')
     ]
     if moved.meet:
         shapes.append(
-            el('circle', cx=x(best[bounds.LOWER]), cy=8, r=4.5, class_='meet'))
+            el('circle',
+               cx=f'{x(bounds.LOWER, best):.2f}%',
+               cy=8,
+               r=4.5,
+               class_='meet'))
     elif moved.moved:
         shapes.append(
-            el('rect',
-               x=x(best[bounds.LOWER]),
-               width=width(best[bounds.LOWER], best[bounds.UPPER]),
-               y=5,
-               height=6,
-               rx=1,
-               class_='best'))
+            el('rect', **band(best), y=5, height=6, rx=1, class_='best'))
     return el('svg',
               *shapes,
               width='100%',

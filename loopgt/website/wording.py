@@ -90,6 +90,9 @@ AGENTS_WROTE = 'Agents wrote and judged most of what this site says: see '
 THE_METHOD = 'the method'
 
 # The overview.
+NOT_FOUND = 'Page not found'
+NOT_FOUND_LEAD = ('This site has no page at this address. Search for what you '
+                  'were looking for above, or start from one of its lists.')
 HEADLINE = 'Start from a paper. See what has been machine-proved from it.'
 LEAD = (
     'Each paper on record shows which of its statements were reproduced in '

@@ -41,17 +41,23 @@ def web_only(address: str) -> str | None:
     return address if re.match(r'https?://', address) else None
 
 
+def _source(source: str) -> str:
+    """Returns a formula as it is written."""
+    return source
+
+
 class _Inline:
     """Renders the text inside a block."""
 
     def __init__(self,
                  text: str,
                  resolve: Resolver,
-                 formula_sources: bool = False):
+                 formula: Callable[[str], object] = mathml.formula):
         self._text = text
         self._resolve = resolve
-        # Whether a formula stays as it is written, for plain text.
-        self._formula_sources = formula_sources
+        # Renders a formula, given without its dollar signs: as MathML, or
+        # as text for plain text.
+        self._render_formula = formula
         self._out: list[markup.Html] = []
         self._at = 0
 
@@ -99,9 +105,7 @@ class _Inline:
         if end is None:
             return False
         source = self._text[self._at + 1:end - 1]
-        self._out.append(
-            markup.escape(source) if self._formula_sources else mathml.
-            formula(source))
+        self._out.append(markup.escape(self._render_formula(source)))
         self._at = end
         return True
 
@@ -115,7 +119,7 @@ class _Inline:
         words = self._text[closing + 2:end].split(maxsplit=1)
         target = self._resolve(words[0].strip('<>')) if words else None
         label = _Inline(self._text[self._at + 1:closing], self._resolve,
-                        self._formula_sources).render()
+                        self._render_formula).render()
         self._out.append(label if target is
                          None else markup.el('a', label, href=target))
         self._at = end + 1
@@ -134,7 +138,7 @@ class _Inline:
         if end is None:
             return False
         content = _Inline(text[inside:end], self._resolve,
-                          self._formula_sources).render()
+                          self._render_formula).render()
         self._out.append(
             markup.el('strong' if len(marker) == 2 else 'em', content))
         self._at = end + len(marker)
@@ -236,18 +240,21 @@ def inline(text: str, resolve: Resolver = web_only) -> markup.Html:
     return _Inline(text_lib.one_line(text), resolve).render()
 
 
-def plain(text: str, links: bool = True) -> str:
+def plain(text: str, links: bool = True, sources: bool = False) -> str:
     """Returns text without blocks and without its markup.
 
-    A formula stays as it is written, without its dollar signs.
+    A formula is written in Unicode (``mathml.text``), as in ``N ≥ 5``.
 
     Args:
         text: The text.
         links: Whether to keep the text of links.
+        sources: Whether a formula stays as it is written instead, without
+            its dollar signs, as in ``N \\ge 5``: for agents, who read LaTeX.
     """
     rendered = str(
-        _Inline(text_lib.one_line(text), web_only,
-                formula_sources=True).render())
+        _Inline(text_lib.one_line(text),
+                web_only,
+                formula=_source if sources else mathml.text).render())
     if not links:
         rendered = _LINK.sub('', rendered)
     return text_lib.one_line(html.unescape(_TAG.sub('', rendered)))

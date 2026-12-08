@@ -177,7 +177,9 @@ class PageTest(fixture.SiteTestCase):
                 self.assertEqual(body, '')
                 self.assertNotIn('defer', attributes)
                 self.assertNotIn('async', attributes)
-                self.assertRegex(attributes, r'src="(\.\./)*site\.js"')
+                self.assertRegex(
+                    attributes, f'src="(?:(\\.\\./)*|'
+                    f'{re.escape(wording.pages_url())})site\\.js"')
                 self.assertEqual(len(re.findall('<script', content)), 1)
                 self.assertNotIn('<img', content)
                 self.assertNotIn(' style=', content)

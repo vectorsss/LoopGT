@@ -44,9 +44,12 @@ class Value:
     Attributes:
         shown: How the site writes it, as in ``13/9`` or ``√(5/2)``.
         number: Its value, for the picture.
+        exact: Its value as a fraction; None for a root, which only
+            ``number`` holds.
     """
     shown: str
     number: float
+    exact: fractions.Fraction | None = None
 
     @property
     def approximate(self) -> str:
@@ -60,11 +63,11 @@ class Value:
 def _fraction(numerator: int, denominator: int) -> Value:
     found = fractions.Fraction(numerator, denominator)
     if found.denominator == 1:
-        return Value(str(found.numerator), float(found))
+        return Value(str(found.numerator), float(found), found)
     digits = math.log10(found.denominator)
     if digits == int(digits):
-        return Value(f'{float(found):.{int(digits)}f}', float(found))
-    return Value(f'{found.numerator}/{found.denominator}', float(found))
+        return Value(f'{float(found):.{int(digits)}f}', float(found), found)
+    return Value(f'{found.numerator}/{found.denominator}', float(found), found)
 
 
 def parse(expression: str) -> Value | None:
@@ -135,10 +138,14 @@ class Progress:
 
     @property
     def meet(self) -> bool:
-        """Whether the best bounds of both sides are equal."""
+        """Whether the best bounds of both sides are equal: exactly where
+        both are fractions."""
         lower, upper = self.best.get(LOWER), self.best.get(UPPER)
-        return (lower is not None and upper is not None and
-                math.isclose(lower.number, upper.number))
+        if lower is None or upper is None:
+            return False
+        if lower.exact is not None and upper.exact is not None:
+            return lower.exact == upper.exact
+        return math.isclose(lower.number, upper.number)
 
     def gap(self, which: dict[str, Value]) -> float | None:
         """Returns the distance between the two sides, if both are known."""
@@ -184,29 +191,24 @@ def progress(challenge: models.Challenge) -> Progress:
 
 
 def state(question: models.Question) -> str:
-    """Returns where a question stands (``STATES``)."""
+    """Returns where a question stands (``STATES``). Whether it is settled
+    is the core's rule (``models.Challenge.closing``), which retires it."""
     if question.status != OPEN:
         return RETIRED
     if question.challenge is None:
         return OPEN
-    moved = progress(question.challenge)
-    if moved.meet or moved.proofs:
+    if question.challenge.closing:
         return SETTLED
-    return MOVED if moved.moved else OPEN
+    return MOVED if progress(question.challenge).moved else OPEN
 
 
 def settled_by(question: models.Question) -> list[str]:
-    """Returns the results that settled a question's challenge: the
-    solutions that gave both bounds where they meet, or that proved or
-    refuted its conjecture."""
+    """Returns the results that settle a question's challenge: the
+    solutions that gave the bounds where they meet, or that proved or
+    refuted its conjecture (``models.Challenge.closing``)."""
     if question.challenge is None:
         return []
-    moved = progress(question.challenge)
-    if moved.proofs:
-        return [bound.result_id for bound in moved.proofs]
-    if moved.meet:
-        return sorted(set(moved.best_from.values()))
-    return []
+    return list(question.challenge.closing)
 
 
 def solution_titles(

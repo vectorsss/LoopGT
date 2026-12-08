@@ -18,22 +18,46 @@ def number(value: float) -> str:
     return f'{value:.1f}'.rstrip('0').rstrip('.')
 
 
+def _tenths(point: Point) -> tuple[int, int]:
+    """Returns a point in tenths, rounded exactly as ``number`` rounds it."""
+    return (round(float(f'{point[0]:.1f}') * 10),
+            round(float(f'{point[1]:.1f}') * 10))
+
+
+def _relative(tenths: Sequence[int]) -> str:
+    """Returns numbers given in tenths, each after the one before it, with
+    no space before a minus sign."""
+    found = ''
+    for value in tenths:
+        word = number(value / 10)
+        found += word if not found or word[0] == '-' else f' {word}'
+    return found
+
+
 def smooth(points: Sequence[Point]) -> str:
     """Returns a path through the points, with no corner at any of them.
 
-    Between two points it is the cubic Bézier curve of a Catmull-Rom spline.
+    Between two points it is the cubic Bézier curve of a Catmull-Rom spline,
+    written relative to where it starts, ``c``, which halves the bytes of a
+    picture. Every point is rounded where it is, as ``number`` rounds it,
+    and only then made relative, so that no error adds up along the path.
     """
-    n = number
     padded = [points[0], *points, points[-1]]
-    path = [f'M{n(padded[1][0])} {n(padded[1][1])}']
+    here = _tenths(padded[1])
+    path = [f'M{number(here[0] / 10)} {number(here[1] / 10)}']
     for i in range(1, len(padded) - 2):
         before, start, end, after = padded[i - 1:i + 3]
-        first = (start[0] + (end[0] - before[0]) / 6,
-                 start[1] + (end[1] - before[1]) / 6)
-        second = (end[0] - (after[0] - start[0]) / 6,
-                  end[1] - (after[1] - start[1]) / 6)
-        path.append(f'C{n(first[0])} {n(first[1])} {n(second[0])} '
-                    f'{n(second[1])} {n(end[0])} {n(end[1])}')
+        first = _tenths((start[0] + (end[0] - before[0]) / 6,
+                         start[1] + (end[1] - before[1]) / 6))
+        second = _tenths((end[0] - (after[0] - start[0]) / 6,
+                          end[1] - (after[1] - start[1]) / 6))
+        last = _tenths(end)
+        path.append('c' + _relative([
+            coordinate - origin
+            for found in (first, second, last)
+            for coordinate, origin in zip(found, here)
+        ]))
+        here = last
     return ''.join(path)
 
 

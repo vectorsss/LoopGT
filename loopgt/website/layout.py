@@ -44,6 +44,12 @@ QUESTIONS = 'questions.html'
 TIMELINE = 'timeline.html'
 METHOD = 'method.html'
 OVERVIEW = 'index.html'
+# The page that GitHub Pages serves for an address that has none, and the
+# list of the pages for search engines.
+NOT_FOUND = '404.html'
+# Where the short link and the card of each question are.
+SHORT_DIR = 'q/'
+SITEMAP = 'sitemap.xml'
 # The id of the panel under the search box.
 PANEL = 'search-panel'
 
@@ -84,12 +90,12 @@ def question_path(question_id: str) -> str:
 
 def short_path(number: int) -> str:
     """Returns the short path of a question's number, ``q/13.html``."""
-    return f'q/{number}.html'
+    return f'{SHORT_DIR}{number}.html'
 
 
 def card_path(number: int) -> str:
     """Returns the path of a question's card for agents, ``q/13.md``."""
-    return f'q/{number}.md'
+    return f'{SHORT_DIR}{number}.md'
 
 
 # A lemniscate on a 24 by 14 grid: two loops that cross at the middle with
@@ -242,15 +248,21 @@ class Page:
     Attributes:
         corpus: What the site shows.
         path: The path of the page in the site.
+        absolute: Whether its links are full addresses: GitHub Pages serves
+            ``NOT_FOUND`` at any depth, where a relative link would lead
+            astray, and its policy refuses a ``<base>``.
     """
     corpus: corpus_lib.Corpus
     path: str
+    absolute: bool = False
 
     def url(self, target: str) -> str:
         """Returns a path of the site as an address relative to this page."""
         path, hash_, anchor = target.partition('#')
         if path == self.path and hash_:
             return f'#{anchor}'
+        if self.absolute:
+            return wording.pages_url() + path + hash_ + anchor
         start = posixpath.dirname(self.path) or '.'
         return posixpath.relpath(path, start) + hash_ + anchor
 
@@ -471,7 +483,8 @@ class Page:
                description: str | None = None,
                current: str | None = None,
                narrow: bool = False,
-               moved_to: str | None = None) -> str:
+               moved_to: str | None = None,
+               indexed: bool = True) -> str:
         """Returns the page.
 
         Args:
@@ -483,8 +496,11 @@ class Page:
             narrow: Whether its text is set narrow.
             moved_to: The path of the page that this one leads to at once,
                 for a short link.
+            indexed: Whether search engines may list it.
         """
-        root = posixpath.relpath('.', posixpath.dirname(self.path) or '.')
+        root = (wording.pages_url().rstrip('/') if self.absolute else
+                posixpath.relpath('.',
+                                  posixpath.dirname(self.path) or '.'))
         about = textwrap.shorten(description or wording.SITE_DESCRIPTION,
                                  _DESCRIPTION_LENGTH,
                                  placeholder=' …')
@@ -500,6 +516,7 @@ class Page:
                content=f'0; url={self.url(moved_to)}') if moved_to else None,
             el('link', rel='canonical', href=self.url(moved_to))
             if moved_to else None,
+            None if indexed else el('meta', name='robots', content='noindex'),
             el('title', f'{title} · {wording.SITE_NAME}'),
             el('meta', name='description', content=about),
             # What a link to the page shows where it is shared.
