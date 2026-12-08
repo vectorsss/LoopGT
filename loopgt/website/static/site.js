@@ -1,6 +1,5 @@
 // The theme, the search of the site, the filters of the list of papers, the
-// buttons that copy a line for an agent, and the sections of the header where
-// they scroll sideways.
+// buttons that copy a line for an agent, and the menu of a narrow screen.
 // Everything works on files that were built with the site; nothing is sent
 // anywhere.
 //
@@ -638,54 +637,20 @@ function startCopyButtons() {
 }
 
 /**
- * Says on which side a row that scrolls sideways has more past its edge.
- * @param {number} left How far it is scrolled.
- * @param {number} shown How wide it shows.
- * @param {number} whole How wide its content is.
- * @return {{left: boolean, right: boolean}}
+ * Closes the menu of a narrow screen (layout.Page._menu) when the reader taps
+ * outside it or presses Escape. The browser opens and closes it otherwise,
+ * with or without this script.
  */
-function edges(left, shown, whole) {
-  return {left: left > 1, right: left + shown < whole - 1};
-}
-
-/**
- * Returns how far to scroll a row so that an item in it shows: as it is if
- * the item shows whole, else with the item in the middle, as far as the row
- * can scroll.
- * @param {number} left How far the row is scrolled.
- * @param {number} start Where the item starts in the row's content.
- * @param {number} width How wide the item is.
- * @param {number} shown How wide the row shows.
- * @param {number} whole How wide its content is.
- * @return {number}
- */
-function centred(left, start, width, shown, whole) {
-  if (start >= left && start + width <= left + shown) return left;
-  const wanted = start - (shown - width) / 2;
-  return Math.max(0, Math.min(wanted, whole - shown));
-}
-
-/**
- * Where the sections of the header do not fit and scroll sideways, as on a
- * phone, shows the current one and fades the edge that has more past it.
- */
-function startSections() {
-  for (const nav of document.querySelectorAll('nav.sections')) {
-    const mark = () => {
-      const more = edges(nav.scrollLeft, nav.clientWidth, nav.scrollWidth);
-      nav.classList.toggle('more-left', more.left);
-      nav.classList.toggle('more-right', more.right);
-    };
-    const current = nav.querySelector('[aria-current]');
-    if (current && nav.clientWidth && nav.scrollWidth > nav.clientWidth) {
-      const start = current.getBoundingClientRect().left -
-          nav.getBoundingClientRect().left + nav.scrollLeft;
-      nav.scrollLeft = centred(nav.scrollLeft, start, current.offsetWidth,
-                               nav.clientWidth, nav.scrollWidth);
-    }
-    mark();
-    nav.addEventListener('scroll', mark, {passive: true});
-    window.addEventListener('resize', mark);
+function startMenu() {
+  for (const menu of document.querySelectorAll('details.menu')) {
+    document.addEventListener('click', (event) => {
+      if (menu.open && !menu.contains(event.target)) menu.open = false;
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || !menu.open) return;
+      menu.open = false;
+      menu.querySelector('summary').focus();
+    });
   }
 }
 
@@ -718,9 +683,7 @@ async function start() {
 }
 
 if (typeof document === 'undefined') {
-  module.exports = {
-    normalise, tokens, search, panelGroups, step, nextTheme, edges, centred,
-  };
+  module.exports = {normalise, tokens, search, panelGroups, step, nextTheme};
 } else {
   applyTheme(chosenTheme());
   const ready = () => {
@@ -728,7 +691,7 @@ if (typeof document === 'undefined') {
     startSlash();
     startFilters();
     startCopyButtons();
-    startSections();
+    startMenu();
     start();
   };
   if (document.readyState === 'loading') {
