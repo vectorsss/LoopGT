@@ -9,6 +9,7 @@ from loopgt.website import markup
 from loopgt.website.markup import el
 from loopgt.website.markup import join
 from loopgt.website import models
+from loopgt.website import pages
 from loopgt.website import paper_page
 from loopgt.website import runs
 from loopgt.website import wording
@@ -60,15 +61,17 @@ def _targets(page: layout.Page, model: models.Model) -> markup.Html:
 
 
 def _results(page: layout.Page, model: models.Model) -> markup.Html | None:
-    found = [r for r in page.corpus.results if r.record.domain == model.name]
+    """Returns the claims on the model; its solutions are with its
+    questions."""
+    found = [
+        r for r in page.corpus.results
+        if r.record.domain == model.name and not r.solution
+    ]
     if not found:
         return None
-    return layout.section(
-        f'{wording.MODEL_RESULTS}: {len(found)}',
-        el('ul',
-           *(el('li', page.result_head(result)) for result in found),
-           class_='rows'),
-        anchor='results')
+    return layout.section(f'{wording.CLAIMS_ON_MODEL}: {len(found)}',
+                          pages.claim_rows(page, found),
+                          anchor='results')
 
 
 def _findings(page: layout.Page, model: models.Model) -> markup.Html:
@@ -93,22 +96,18 @@ def _findings(page: layout.Page, model: models.Model) -> markup.Html:
 
 
 def _questions(page: layout.Page, model: models.Model) -> markup.Html | None:
-    if not model.questions:
+    """Returns the questions of the model as the list of questions shows
+    them: bounds, solutions and where each stands."""
+    found = pages.listed_order(model)
+    if not found:
         return None
-    rows = [
-        el(
-            'li', f'{question.label} ' if question.label else None,
-            page.link(
-                page.inline(question.title),
-                layout.question_path(question.question_id)
-                if question.question_id else
-                f'{layout.QUESTIONS}#{question.anchor}'))
-        for question in model.questions
-    ]
-    return layout.section(f'{wording.MODEL_QUESTIONS}: {len(rows)}',
-                          el('p', layout.badge(wording.NOT_REVIEWED, 'amber')),
-                          el('ul', *rows, class_='links'),
-                          anchor='questions')
+    return layout.section(
+        f'{wording.MODEL_QUESTIONS}: {len(model.questions)}',
+        el('p', layout.badge(wording.NOT_REVIEWED, 'amber')),
+        el('ol',
+           *(pages.question_row(page, model, question) for question in found),
+           class_='qlist'),
+        anchor='questions')
 
 
 def _text(page: layout.Page, label: str, content: str | None,

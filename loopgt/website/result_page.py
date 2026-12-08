@@ -3,6 +3,7 @@
 from loopgt.core import paths
 from loopgt.records import ledger
 from loopgt.records import sources
+from loopgt.website import bounds_bar
 from loopgt.website import history
 from loopgt.website import layout
 from loopgt.website import markup
@@ -22,8 +23,9 @@ def _head(page: layout.Page, result: results.Result) -> markup.Html:
                      'green' if record.trust_level != 'L5' else 'amber'),
         layout.badge(wording.STATEMENT_LEVELS[result.level],
                      layout.level_colour(result.level)),
-        layout.badge(wording.graded(result.grade),
-                     layout.grade_colour(result.grade)),
+        layout.badge(wording.SOLUTION_BADGE)
+        if result.solution and result.grade is None else layout.badge(
+            wording.graded(result.grade), layout.grade_colour(result.grade)),
     ]
     if result.stale:
         tags.append(layout.badge(wording.STALE, 'amber'))
@@ -40,7 +42,7 @@ def _head(page: layout.Page, result: results.Result) -> markup.Html:
                  ' / ',
                  page.model(record.domain),
                  ' / ',
-                 el('code', result.result_id),
+                 el('code', layout.breakable(result.result_id)),
                  class_='crumbs'),
               el('h1', result.title),
               el('p', join(*tags, sep=' ')),
@@ -54,8 +56,20 @@ def _file_link(file: results.File) -> markup.Html:
               href=wording.file_url(file.commit, file.path))
 
 
-def _statement(result: results.Result) -> markup.Html:
+def _statement(page: layout.Page, result: results.Result) -> markup.Html:
     content = [el('p', result.record.claim, class_='lead')]
+    question = (bounds_bar.question_of(page, result.result_id)
+                if result.solution else None)
+    if question is not None:
+        content.append(
+            el('p',
+               'Question: ',
+               page.link(
+                   join(f'{question.label} · ' if question.label else None,
+                        page.inline(question.title)),
+                   layout.question_path(question.question_id)),
+               class_='note'))
+        content.append(bounds_bar.panel(question, None, result.result_id))
     if result.statement:
         content.append(el('pre', el('code', result.statement)))
     for file in result.files:
@@ -67,8 +81,10 @@ def _statement(result: results.Result) -> markup.Html:
     return layout.section(wording.STATEMENT, *content)
 
 
-def _literature(page: layout.Page, result: results.Result) -> markup.Html:
-    """Returns the table of the sources, in the order of the records."""
+def _literature(page: layout.Page,
+                result: results.Result) -> markup.Html | None:
+    """Returns the table of the sources, in the order of the records; None
+    if the result has none."""
     rows = []
     for entry in result.entries:
         paper = page.corpus.table.paper_of(entry)
@@ -97,6 +113,8 @@ def _literature(page: layout.Page, result: results.Result) -> markup.Html:
                el('th', wording.NOT_READ_IN_FULL, scope='row'),
                el('td', entry, colspan=2),
                class_='warn'))
+    if not rows:
+        return None
     return layout.section(
         wording.LITERATURE, el('p', wording.LITERATURE_NOTE, class_='note'),
         layout.table((wording.ROLE, wording.SOURCE, wording.GIVES), rows))
@@ -137,7 +155,8 @@ def _review(result: results.Result) -> markup.Html | None:
                   layout.time(last.at),
                   class_='aside')),
            el('p', join(*links, sep=' · ')),
-           class_='card'))
+           class_='card'),
+        anchor='review')
 
 
 def event_text(event: history.Event) -> markup.Html:
@@ -209,8 +228,8 @@ def _verification(page: layout.Page, result: results.Result) -> markup.Html:
                href=f'{wording.REPOSITORY_URL}/commit/{result.sealed.commit}',
                class_='mono'))
     rows = [
-        (wording.LEAN_THEOREM,
-         el('code', record.lean_theorem) if record.lean_theorem else None),
+        (wording.LEAN_THEOREM, el('code', layout.breakable(record.lean_theorem))
+         if record.lean_theorem else None),
         (wording.TRUST_LEVEL,
          wording.TRUST.get(record.trust_level, record.trust_level)),
         (wording.STATUS, record.status),
@@ -283,14 +302,24 @@ def _files(result: results.Result) -> markup.Html:
 
 
 def _also(page: layout.Page, result: results.Result) -> markup.Html | None:
-    others = [
-        other for other in page.corpus.results
-        if other.record.domain == result.record.domain and other is not result
-    ]
+    question = (bounds_bar.question_of(page, result.result_id)
+                if result.solution else None)
+    if question is not None:
+        mine = {b.result_id for b in question.challenge.history
+               } - {result.result_id}
+        others = [r for r in page.corpus.results if r.result_id in mine]
+        heading = wording.SOLUTIONS_OF_QUESTION.format(question=question.label)
+    else:
+        others = [
+            other for other in page.corpus.results
+            if other.record.domain == result.record.domain and
+            other is not result and not other.solution
+        ]
+        heading = wording.ALSO_ON_MODEL
     if not others:
         return None
     return layout.section(
-        wording.ALSO_ON_MODEL,
+        heading,
         el('ul',
            *(el('li', page.result(other)) for other in others),
            class_='links'),
@@ -303,7 +332,7 @@ def render(page: layout.Page, result: results.Result) -> str:
             if result.solution else wording.RUNS_OF_RESULT)
     main = el(
         'div',
-        _statement(result),
+        _statement(page, result),
         _literature(page, result),
         _review(result),
         _history(result),

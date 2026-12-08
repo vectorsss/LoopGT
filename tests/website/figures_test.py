@@ -7,11 +7,11 @@ import unittest
 import xml.etree.ElementTree
 
 from loopgt.website import build
+from loopgt.website import figure_wording
 from loopgt.website import layout
 from loopgt.website import loop_figure
 from loopgt.website import roles_figure
 from loopgt.website import sketch
-from loopgt.website import wording
 from tests import website_fixture as fixture
 
 _SVG = '{http://www.w3.org/2000/svg}'
@@ -66,18 +66,19 @@ class LoopTest(unittest.TestCase):
         figure = loop_figure.picture()
         picture = _svg(figure)
         words = _words(picture)
-        for name, does in wording.LOOP_STATIONS:
+        for name, does in figure_wording.LOOP_STATIONS:
             self.assertIn(name, words)
             self.assertIn(does, words)
         # The numbers of the records stand below the picture, not on it.
         self.assertNotIn('badge', figure)
         self.assertFalse(any(word.isdigit() for word in words), words)
-        self.assertIn(wording.LOOP_AGENTS, words)
-        self.assertIn(wording.LOOP_PEOPLE, words)
+        self.assertIn(figure_wording.LOOP_AGENTS, words)
+        self.assertIn(figure_wording.LOOP_PEOPLE, words)
         # The survey's review, and the way back from the seal to the survey.
-        self.assertIn(wording.LOOP_SURVEY, words)
-        self.assertIn(wording.LOOP_NEXT, words)
-        self.assertEqual(picture.find(f'{_SVG}title').text, wording.LOOP_TITLE)
+        self.assertIn(figure_wording.LOOP_SURVEY, words)
+        self.assertIn(figure_wording.LOOP_NEXT, words)
+        self.assertEqual(
+            picture.find(f'{_SVG}title').text, figure_wording.LOOP_TITLE)
         self.assertEqual(picture.get('aria-labelledby'),
                          'loop-title loop-description')
 
@@ -102,7 +103,7 @@ class LoopTest(unittest.TestCase):
 
     def test_its_legend_names_each_colour(self):
         figure = loop_figure.picture()
-        for kind, words in wording.LOOP_LEGEND:
+        for kind, words in figure_wording.LOOP_LEGEND:
             self.assertIn(f'class="key key-{kind}"', figure)
             self.assertIn(words, figure)
 
@@ -113,13 +114,13 @@ class RolesTest(unittest.TestCase):
     def test_every_box_has_its_words(self):
         picture = _svg(roles_figure.picture())
         words = _words(picture)
-        for title, lines in wording.ROLES_BOXES.values():
+        for title, lines in figure_wording.ROLES_BOXES.values():
             self.assertIn(title, words)
             for line in lines:
                 self.assertIn(line, words)
-        for stage in wording.ROLES_STAGES:
+        for stage in figure_wording.ROLES_STAGES:
             self.assertIn(stage, words)
-        for name, does in wording.ROLES_LANES:
+        for name, does in figure_wording.ROLES_LANES:
             self.assertIn(name, words)
             self.assertIn(does, words)
 
@@ -127,7 +128,7 @@ class RolesTest(unittest.TestCase):
         figure = roles_figure.picture()
         self.assertEqual(figure, roles_figure.picture())
         self.assertNotIn(' style=', figure)
-        self.assertIn(wording.ROLES_NOTE, figure)
+        self.assertIn(figure_wording.ROLES_NOTE, figure)
 
 
 class PagesTest(fixture.SiteTestCase):
@@ -138,9 +139,8 @@ class PagesTest(fixture.SiteTestCase):
         loop = page.index('class="sketch loop"')
         self.assertLess(page.index('class="head"'), loop)
         self.assertLess(loop, page.index('class="numbers"'))
-        self.assertIn(
-            f'<p class="more"><a href="method.html">{wording.LOOP_MORE}</a>',
-            page)
+        more = figure_wording.LOOP_MORE
+        self.assertIn(f'<p class="more"><a href="method.html">{more}</a>', page)
         # Its numbers below say what a line below the loop would.
         self.assertNotIn('loop-counts', page)
 
@@ -153,7 +153,7 @@ class PagesTest(fixture.SiteTestCase):
         text = page.index('class="measure"')
         self.assertLess(loop, roles)
         self.assertLess(roles, text)
-        self.assertIn(f'<h2>{wording.ROLES}</h2>', page)
+        self.assertIn(f'<h2>{figure_wording.ROLES}</h2>', page)
         # Below the loop, the numbers of the records, each a link to its list.
         line = page[page.index('<figcaption class="loop-counts">'):]
         line = line[:line.index('</figcaption>')]
@@ -161,7 +161,7 @@ class PagesTest(fixture.SiteTestCase):
         self.assertLess(page.index('class="loop-counts"'), roles)
         for target, (one, many) in zip(
             (layout.MODELS, layout.QUESTIONS, layout.RESULTS),
-                wording.LOOP_COUNTS):
+                figure_wording.LOOP_COUNTS):
             self.assertRegex(line,
                              rf'<a href="{target}">\d+ ({one}|{many})</a>')
         self.assertEqual(line.count(' · '), 2)

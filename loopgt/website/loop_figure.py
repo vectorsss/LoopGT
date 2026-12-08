@@ -20,10 +20,10 @@ policy wants (``layout``). A reader who asks for less motion sees it still.
 
 import math
 
+from loopgt.website import figure_wording
 from loopgt.website import markup
 from loopgt.website.markup import el
 from loopgt.website import sketch
-from loopgt.website import wording
 
 _WIDTH, _HEIGHT = 1090, 422
 _TOP = 44  # The top of the picture: the people's loop is above it.
@@ -98,9 +98,9 @@ def _loops(pen: sketch.Pen) -> list[markup.Html]:
         _path(
             pen.head((centre + 2, _TRACK - ry), (1, 0)) + pen.head(
                 (centre - 2, _TRACK + ry), (-1, 0)), 'head-agent'),
-        _text(centre, _TRACK - ry - 12, wording.LOOP_AGENTS,
+        _text(centre, _TRACK - ry - 12, figure_wording.LOOP_AGENTS,
               'label label-agent'),
-        _text(_x(_SURVEY), _TRACK - _RADIUS - 22, wording.LOOP_SURVEY,
+        _text(_x(_SURVEY), _TRACK - _RADIUS - 22, figure_wording.LOOP_SURVEY,
               'label label-agent'),
     ]
     found += _solutions(pen) + _next_survey(pen) + _recheck(pen)
@@ -115,7 +115,7 @@ def _loops(pen: sketch.Pen) -> list[markup.Html]:
                     3 * u * t * top + t**3 * (_TRACK - _RADIUS - 10)))
     middle = (start + end) / 2
     # The pill fits its words: about seven units a letter, and a margin.
-    width = max(380, 7 * len(wording.LOOP_PEOPLE) + 40)
+    width = max(380, 7 * len(figure_wording.LOOP_PEOPLE) + 40)
     found += [
         _path(pen.through(arc, jitter=1, step=40), 'loop loop-people'),
         _path(pen.head((end, _TRACK - _RADIUS - 10), (0, 1)), 'head-people'),
@@ -134,7 +134,8 @@ def _loops(pen: sketch.Pen) -> list[markup.Html]:
                           30,
                           15,
                           jitter=0.7), 'pill-people'),
-        _text(middle, top + 32, wording.LOOP_PEOPLE, 'label label-people'),
+        _text(middle, top + 32, figure_wording.LOOP_PEOPLE,
+              'label label-people'),
     ]
     return found
 
@@ -182,7 +183,7 @@ def _solutions(pen: sketch.Pen) -> list[markup.Html]:
         _path(pen.through(_below(start, end, high, low), jitter=1, step=40),
               'loop loop-agent'),
         _path(pen.head((end, high), (0, -1)), 'head-agent'),
-        _text((start + end) / 2, low + 20, wording.LOOP_SOLUTIONS,
+        _text((start + end) / 2, low + 20, figure_wording.LOOP_SOLUTIONS,
               'label label-agent'),
     ]
 
@@ -200,7 +201,7 @@ def _recheck(pen: sketch.Pen) -> list[markup.Html]:
         arc.append((u**3 * start[0] + 3 * u * t * far + t**3 * end[0],
                     u**3 * start[1] + 3 * u * u * t * (_TRACK - 46) +
                     3 * u * t * t * (_TRACK + 46) + t**3 * end[1]))
-    first, second = wording.LOOP_RECHECK
+    first, second = figure_wording.LOOP_RECHECK
     return [
         _path(pen.through(arc, jitter=0.8, step=20), 'loop loop-people'),
         _path(pen.head(end, (-1, -0.4)), 'head-people'),
@@ -218,7 +219,7 @@ def _next_survey(pen: sketch.Pen) -> list[markup.Html]:
     return [
         _path(pen.through(arc, jitter=1, step=40), 'loop loop-agent'),
         _path(pen.head((end, high), (0, -1)), 'head-agent'),
-        _text((start + end) / 2, low + 20, wording.LOOP_NEXT,
+        _text((start + end) / 2, low + 20, figure_wording.LOOP_NEXT,
               'label label-agent'),
     ]
 
@@ -226,7 +227,7 @@ def _next_survey(pen: sketch.Pen) -> list[markup.Html]:
 def _stations(pen: sketch.Pen) -> list[markup.Html]:
     """Returns the stations, with their names and what they do."""
     found = []
-    for station, (name, does) in enumerate(wording.LOOP_STATIONS):
+    for station, (name, does) in enumerate(figure_wording.LOOP_STATIONS):
         x = _x(station)
         kind = {_PAPER: 'paper', _SEALED: 'sealed'}.get(station, 'stage')
         found.append(
@@ -369,8 +370,9 @@ def svg() -> markup.Html:
     pen = sketch.Pen(_SEED)
     drawn = _track(pen) + _loops(pen) + _stations(pen)
     return el('svg',
-              el('title', wording.LOOP_TITLE, id='loop-title'),
-              el('desc', wording.LOOP_DESCRIPTION, id='loop-description'),
+              el('title', figure_wording.LOOP_TITLE, id='loop-title'),
+              el('desc', figure_wording.LOOP_DESCRIPTION,
+                 id='loop-description'),
               *drawn,
               el('g', *_dots(), class_='moving'),
               viewBox=f'0 {_TOP} {_WIDTH} {_HEIGHT - _TOP + 30}',
@@ -387,6 +389,6 @@ def picture(counts: markup.Html | None = None) -> markup.Html:
               counts,
               el('ul',
                  *(el('li', el('i', class_=f'key key-{kind}'), words)
-                   for kind, words in wording.LOOP_LEGEND),
+                   for kind, words in figure_wording.LOOP_LEGEND),
                  class_='keys'),
               class_='figure')

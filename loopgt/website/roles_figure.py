@@ -10,10 +10,10 @@ those texts, and the correction of prose that they contradict. The words
 stand in ``wording``; this module only places them.
 """
 
+from loopgt.website import figure_wording
 from loopgt.website import markup
 from loopgt.website.markup import el
 from loopgt.website import sketch
-from loopgt.website import wording
 
 _LABEL = 92  # The width of the column of the rows' names.
 _COLUMN, _GAP = 150, 16
@@ -152,7 +152,7 @@ def _bands(pen: sketch.Pen) -> list[markup.Html]:
     stages above them."""
     found = []
     for (kind, (top, height)), (name, does) in zip(_ROW_PLACES.items(),
-                                                   wording.ROLES_LANES):
+                                                   figure_wording.ROLES_LANES):
         found += [
             el('rect',
                x='2',
@@ -173,7 +173,7 @@ def _bands(pen: sketch.Pen) -> list[markup.Html]:
             _text(16, top + height / 2 - 2, name, f'lane lane-{kind}'),
             _text(16, top + height / 2 + 18, does, 'lane-does'),
         ]
-    for column, stage in enumerate(wording.ROLES_STAGES):
+    for column, stage in enumerate(figure_wording.ROLES_STAGES):
         x, y = _column(column) + 12, _TOP + 15
         found += [
             el('circle', cx=str(x), cy=str(y), r='11', class_='number-fill'),
@@ -195,7 +195,7 @@ def _loops(pen: sketch.Pen) -> list[markup.Html]:
         _path(pen.through(_curve(start, end, claim_y, claim_y - 26)),
               'arrow dashed'),
         _path(pen.head((end, claim_y - 1), (0, 1)), 'arrow'),
-        _text((start + end) / 2, claim_y - 24, wording.ROLES_ROUNDS,
+        _text((start + end) / 2, claim_y - 24, figure_wording.ROLES_ROUNDS,
               'arrow-words', 'middle'),
     ]
     start = _column(6) + _COLUMN / 2
@@ -210,7 +210,7 @@ def _loops(pen: sketch.Pen) -> list[markup.Html]:
            width='380',
            height='20',
            class_='words-ground'),
-        _text((start + end) / 2, 17, wording.ROLES_NEXT, 'arrow-words',
+        _text((start + end) / 2, 17, figure_wording.ROLES_NEXT, 'arrow-words',
               'middle'),
     ]
     return found
@@ -248,7 +248,7 @@ def _boxes(pen: sketch.Pen) -> list[markup.Html]:
     found = []
     for name, (row, _, _) in _BOXES.items():
         x, y = _box(name)
-        title, lines = wording.ROLES_BOXES[name]
+        title, lines = figure_wording.ROLES_BOXES[name]
         found += [
             el('rect',
                x=sketch.number(x),
@@ -273,8 +273,10 @@ def svg() -> markup.Html:
     pen = sketch.Pen(_SEED)
     drawn = _bands(pen) + _loops(pen) + _arrows(pen) + _boxes(pen)
     return el('svg',
-              el('title', wording.ROLES, id='roles-title'),
-              el('desc', wording.ROLES_DESCRIPTION, id='roles-description'),
+              el('title', figure_wording.ROLES, id='roles-title'),
+              el('desc',
+                 figure_wording.ROLES_DESCRIPTION,
+                 id='roles-description'),
               *drawn,
               viewBox=f'0 0 {_WIDTH} {sketch.number(_HEIGHT)}',
               role='img',
@@ -286,5 +288,5 @@ def picture() -> markup.Html:
     """Returns who does what, with a note on its arrows."""
     return el('figure',
               el('div', svg(), class_='scroll-figure'),
-              el('p', wording.ROLES_NOTE, class_='note'),
+              el('p', figure_wording.ROLES_NOTE, class_='note'),
               class_='figure')

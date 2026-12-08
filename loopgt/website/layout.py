@@ -3,6 +3,7 @@
 from collections.abc import Iterable, Sequence
 import dataclasses
 import posixpath
+import re
 import textwrap
 
 from loopgt.core import paths
@@ -125,6 +126,15 @@ def copy_box(title: str,
               class_=class_)
 
 
+_BREAKS = re.compile(r'(?<=[._@])|(?<=[a-z0-9])(?=[A-Z])')
+
+
+def breakable(name: str) -> markup.Html:
+    """Returns a long name, such as a Lean theorem or a unit, that may
+    break after its dots, underscores and at, and between its words."""
+    return join(*_BREAKS.split(name), sep=markup.Html('<wbr>'))
+
+
 def badge(content: object, colour: str = 'grey') -> markup.Html:
     """Returns a badge in one of the colours of the style sheet."""
     return el('span', content, class_=f'badge {colour}')
@@ -140,6 +150,16 @@ def grade_badge(result: results.Result) -> markup.Html:
     if result.is_rejected:
         return badge(wording.REJECTED, 'amber')
     return badge(wording.grade(result.grade), grade_colour(result.grade))
+
+
+def result_badge(result: results.Result) -> markup.Html | None:
+    """Returns the badge of a result in a list: its grade if it has one,
+    that it is a solution, or nothing for a claim not graded yet."""
+    if result.is_rejected or result.grade in ledger.GRADES:
+        return grade_badge(result)
+    if result.solution:
+        return badge(wording.SOLUTION_BADGE)
+    return None
 
 
 def level_colour(level: str) -> str:
@@ -286,7 +306,7 @@ class Page:
                             result_path(result.result_id),
                             class_='title'),
                   el('span',
-                     grade_badge(result),
+                     result_badge(result),
                      ' ',
                      time(result.date),
                      class_='aside'),
@@ -367,9 +387,24 @@ class Page:
                    data_root=self.url(OVERVIEW)[:-len(OVERVIEW)] or './',
                    data_searching=wording.SEARCHING,
                    data_failed=wording.SEARCH_FAILED)
+        # A magnifier, drawn; the words of the button are for screen readers.
+        glass = el('svg',
+                   el('circle', cx=7, cy=7, r=5.25),
+                   el('path', d='M11 11l3.5 3.5'),
+                   viewBox='0 0 16 16',
+                   width=16,
+                   height=16,
+                   aria_hidden='true',
+                   focusable='false',
+                   class_='glass')
+        slash = el('kbd',
+                   '/',
+                   hidden=True,
+                   title=wording.SEARCH_KEY,
+                   class_='slash')
         return el('form',
-                  el('div', box, panel, class_='box'),
-                  el('button', wording.SEARCH, type='submit'),
+                  el('div', glass, box, slash, panel, class_='box'),
+                  el('button', wording.SEARCH, type='submit', class_='unseen'),
                   role='search',
                   action=self.url(PAPERS),
                   method='get',

@@ -1,6 +1,6 @@
 """Everything the site shows, read once from the repository."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 import dataclasses
 import functools
 import pathlib
@@ -12,6 +12,7 @@ from loopgt.core import seal
 from loopgt.records import ledger
 from loopgt.records import questions
 from loopgt.records import sources
+from loopgt.website import bounds
 from loopgt.website import gitlog
 from loopgt.website import history
 from loopgt.website import models as models_lib
@@ -102,6 +103,45 @@ class Corpus:
             if paper.entries_of(result.result_id, True)
         ]
         return sorted(found, key=lambda result: _GRADES.get(result.grade, 3))
+
+    def questions_citing(
+        self, paper: papers_lib.Paper
+    ) -> list[tuple[models_lib.Model, models_lib.Question]]:
+        """Returns the questions whose challenges cite a paper, by number."""
+        found = []
+        for model in self.models:
+            for question in model.questions + model.retired:
+                if question.challenge and paper.entries_of(
+                        question.challenge.unit, False):
+                    found.append((model, question))
+        return sorted(found, key=lambda pair: pair[1].number or 10**9)
+
+    def cited_around(
+        self, model: models_lib.Model
+    ) -> tuple[list[tuple[papers_lib.Paper, list[models_lib.Question]]],
+               list[tuple[papers_lib.Paper, list[results_lib.Result]]]]:
+        """Returns the papers cited around a model, but its source: those
+        that the challenges of its questions cite, each with the questions,
+        then those that only its results cite, each with the results."""
+        start = self.source_of(model.name)
+        posed, cited = [], []
+        for paper in sorted(self.all_papers,
+                            key=lambda paper: (-(paper.year or 0), paper.slug)):
+            if paper is start:
+                continue
+            asked = [
+                question for found, question in self.questions_citing(paper)
+                if found is model
+            ]
+            results = [
+                result for result in self.citing(paper)
+                if result.record.domain == model.name
+            ]
+            if asked:
+                posed.append((paper, asked))
+            elif results:
+                cited.append((paper, results))
+        return posed, cited
 
     def relations_of(self,
                      paper: papers_lib.Paper) -> list[relations_lib.Relation]:
@@ -235,13 +275,22 @@ def _load(root: pathlib.Path, repository: gitlog.Repository) -> Corpus:
         all_models.append(
             dataclasses.replace(model, entries=_aged(model.entries, ages)))
         events += history.of_model(repository, manifests[name], seals.get(name))
+    # A solution is called by its question and by what it moved, which its
+    # record's title does not say.
+    titles = bounds.solution_titles(
+        (question, question.challenge)
+        for model in all_models
+        for question in model.questions + model.retired
+        if question.challenge is not None)
     all_results = []
     for result in _load_results(root, repository, head, manifests, seals):
         all_results.append(
-            dataclasses.replace(result, entries=_aged(result.entries, ages)))
+            dataclasses.replace(result,
+                                entries=_aged(result.entries, ages),
+                                title=titles.get(result.result_id,
+                                                 result.title)))
         events += [e for e in result.events if e.kind not in history.AFTER_SEAL]
-    table = papers_lib.table(
-        entry for unit in (*all_models, *all_results) for entry in unit.entries)
+    table = _table(all_models, all_results, ages)
     return Corpus(head=head,
                   is_changed=repository.is_changed(INPUTS),
                   models=tuple(all_models),
@@ -252,6 +301,20 @@ def _load(root: pathlib.Path, repository: gitlog.Repository) -> Corpus:
                   events=_newest_first(events, repository.positions()),
                   method=_text(root, METHOD_PATH),
                   join=_text(root, JOIN_PATH))
+
+
+def _table(all_models: Sequence[models_lib.Model],
+           all_results: Sequence[results_lib.Result],
+           ages: dict[papers_lib.Key, int]) -> papers_lib.Table:
+    """Joins the records of the models, of the results and of the
+    challenges into papers, so that the papers that pose the open questions
+    and give their bounds are on record too."""
+    posed = _aged((entry for model in all_models
+                   for question in model.questions + model.retired
+                   if question.challenge is not None
+                   for entry in question.challenge.entries), ages)
+    return papers_lib.table((*(entry for unit in (*all_models, *all_results)
+                               for entry in unit.entries), *posed))
 
 
 def _text(root: pathlib.Path, path: str) -> str:

@@ -89,6 +89,27 @@ function startThemeButton() {
 }
 
 /**
+ * Lets the key `/` put the cursor in the search box, from anywhere on the
+ * page but a field, and shows the hint in the box.
+ */
+function startSlash() {
+  const box = document.querySelector('.search input');
+  const hint = document.querySelector('.search .slash');
+  if (!box) return;
+  if (hint) hint.hidden = false;
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    if (event.target.closest('input, textarea, select, [contenteditable]')) {
+      return;
+    }
+    event.preventDefault();
+    box.focus();
+  });
+}
+
+/**
  * Folds a text as loopgt/website/text.py does.
  * @param {string} text
  * @return {string} Lower-case words without accents and punctuation.
@@ -429,6 +450,24 @@ function filter(listed, show) {
     const tags = card.dataset.tags.split(' ');
     card.hidden = Boolean(show) && !tags.includes(show);
   }
+  // A group with nothing left to show goes with it.
+  for (const group of listed.querySelectorAll('[data-group]')) {
+    group.hidden = !group.querySelector('[data-tags]:not([hidden])');
+  }
+}
+
+/**
+ * Starts the filters of a list other than the papers' (`data-filtered`):
+ * the questions, by where they stand. `?show=` chooses one at once.
+ */
+function startFilters() {
+  const show = new URLSearchParams(location.search).get('show') || '';
+  for (const listed of document.querySelectorAll('[data-filtered]')) {
+    for (const button of listed.querySelectorAll('[data-show]')) {
+      button.addEventListener('click', () => filter(listed, button.dataset.show));
+    }
+    filter(listed, show);
+  }
 }
 
 /** The index, fetched at most once for the page. */
@@ -631,6 +670,8 @@ if (typeof document === 'undefined') {
   applyTheme(chosenTheme());
   const ready = () => {
     startThemeButton();
+    startSlash();
+    startFilters();
     startCopyButtons();
     start();
   };
