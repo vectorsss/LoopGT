@@ -446,6 +446,7 @@ class Page:
                search,
                agents,
                el('a', wording.REPOSITORY, href=wording.REPOSITORY_URL),
+               self._menu(current),
                el('button',
                   wording.THEMES['system'],
                   type='button',
@@ -461,6 +462,29 @@ class Page:
                *links,
                aria_label=wording.SECTIONS_LABEL,
                class_='sections wide'))
+
+    def _menu(self, current: str | None) -> markup.Html:
+        """Returns the menu of a narrow screen: the sections, then the
+        timeline, the page for agents and the repository, which a wide
+        screen shows in the header and the footer. It needs no script."""
+
+        def item(name: str, target: str) -> markup.Html:
+            return self.link(name,
+                             target,
+                             aria_current='page' if name == current else None)
+
+        more = [item(wording.TIMELINE, TIMELINE)]
+        if self.corpus.join:
+            more.append(item(wording.FOR_AGENTS, JOIN_PAGE))
+        more.append(el('a', wording.REPOSITORY, href=wording.REPOSITORY_URL))
+        return el('details',
+                  el('summary', wording.MENU),
+                  el('nav',
+                     *(item(name, target) for name, target in wording.SECTIONS),
+                     el('div', *more, class_='menu-more'),
+                     aria_label=wording.MENU,
+                     class_='menu-list'),
+                  class_='menu')
 
     def _footer(self) -> markup.Html:
         head = self.corpus.head

@@ -69,6 +69,7 @@ PAGES = (*SECTIONS, (TIMELINE, 'timeline.html'))
 
 # The header and the footer.
 SECTIONS_LABEL = 'Sections'
+MENU = 'Menu'
 SKIP = 'Skip to the content'
 REPOSITORY = 'GitHub'
 SEARCH = 'Search'
