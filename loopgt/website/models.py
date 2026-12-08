@@ -198,6 +198,13 @@ class Challenge:
             ``result``, the solution that brought it, or ``paper``, the
             branch of the paper whose record keeps it.
         recheck: Its last recheck, or None if it has none.
+        baselines: The value of each side's baseline as its Lean file
+            defines it, ``<side>Baseline``, on one line; a side whose
+            value spans more lines is left out.
+        entries: Its source records (``sources.challenge_path``): what its
+            baselines, its citations and its calibration cite. Empty for a
+            challenge sealed before challenges had records, until
+            ``challenge-sources`` writes them.
     """
     unit: str
     level: str
@@ -213,6 +220,8 @@ class Challenge:
     stale: tuple[str, ...] = ()
     searched: tuple[dict, ...] = ()
     recheck: Recheck | None = None
+    baselines: dict[str, str] = dataclasses.field(default_factory=dict)
+    entries: tuple[papers.Entry, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -563,6 +572,21 @@ def _calibration(root: pathlib.Path,
             counted[1]['recorded_at'][:10])
 
 
+_BASELINE = re.compile(
+    r'^(?:noncomputable +)?def +(lower|upper)Baseline *: *\S+ *:= *(\S.*?) *$',
+    re.M)
+
+
+def _baselines(root: pathlib.Path, lean_file: str) -> dict[str, str]:
+    """Returns the value of each side's baseline that a challenge's Lean
+    file defines on one line."""
+    try:
+        content = (root / lean_file).read_text(encoding='utf-8')
+    except OSError:
+        return {}
+    return dict(_BASELINE.findall(content))
+
+
 def _challenge(root: pathlib.Path,
                domain: domains.Domain,
                question: str,
@@ -571,7 +595,18 @@ def _challenge(root: pathlib.Path,
     """Reads the challenge of a question, which has its JSON file."""
     unit = f'{domain.name}@{question}'
     reason = seal.uncalibrated(root, unit)
+    try:
+        records = (root /
+                   sources.challenge_path(domain.name, question)).read_text(
+                       encoding='utf-8')
+    except OSError:
+        records = ''
+    entries = tuple(
+        papers.Entry(record, unit, False, position)
+        for position, record in enumerate(
+            sources.parse(records) if records else ()))
     found = Challenge(unit=unit,
+                      entries=entries,
                       level=seal.level(root, unit),
                       lean_file=challenges.lean_file(domain, question),
                       namespace=challenges.namespace(domain.name, question),
@@ -599,7 +634,8 @@ def _challenge(root: pathlib.Path,
         sides=parsed.sides,
         definitions=tuple(f'{found.namespace}.{name}'
                           for name in challenges.definitions(parsed)),
-        history=tuple(baselines + _solved(root, unit, author)))
+        history=tuple(baselines + _solved(root, unit, author)),
+        baselines=_baselines(root, found.lean_file))
 
 
 def with_challenges(

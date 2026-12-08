@@ -1,6 +1,7 @@
 """Every fixed word of the site, its name and its addresses.
 
-What a page says is either a record of the repository or comes from here.
+What a page says is either a record of the repository or comes from here,
+or, for the pictures of the method, from ``figure_wording``.
 """
 
 from collections.abc import Sequence
@@ -70,6 +71,7 @@ REPOSITORY = 'GitHub'
 SEARCH = 'Search'
 SEARCH_LABEL = 'Search the papers on record'
 SEARCH_HINT = 'Search an author, a title or a keyword'
+SEARCH_KEY = 'Press / to search'
 # The theme button, in the order it goes through.
 THEMES = {
     'system': 'Theme: system',
@@ -114,16 +116,15 @@ REPRODUCED_STATEMENTS = ('published statement reproduced in Lean',
                          'published statements reproduced in Lean')
 RESULTS_PROVED = ('result proved', 'results proved')
 QUESTIONS_LISTED = ('open question listed', 'open questions listed')
-HUMAN_REVIEWED = 'reviewed by a human'
+HUMAN_REVIEWED = ('model or result reviewed by a human',
+                  'models and results reviewed by a human')
+NOTHING_ELSE_FINAL = 'nothing else is final'
+OF_ALL = '{count} of {all}'
+SOLUTIONS_SINCE = '{solutions} since: {moved}'
+COUNT_SETTLED = '{count} settled'
+COUNT_MOVED = '{count} with bounds moved'
 
-# Filters of the papers, by the tag of a paper.
 FILTER_ALL = 'All'
-FILTERS = (
-    ('source', 'Model sources'),
-    ('advanced', 'Bound advanced'),
-    ('answered', 'Question answered'),
-    ('contains', 'Contains one of our results'),
-)
 
 # Relations between a result and a paper.
 SOURCE_OF_MODEL = 'Source of the model'
@@ -133,20 +134,20 @@ BOUND_CITED = 'Bound cited'
 QUESTION_ANSWERED = 'Question answered'
 QUESTION_ANSWERED_PART = 'Question answered in part'
 QUESTION_CITED = 'Question cited'
-CONTAINS = 'Already contains'
+CONTAINS = 'Contains, at least in part'
 CONSTRUCTION = 'Construction used'
 # The order in which a page shows them.
 RELATIONS = (MODEL_CITED, BOUND_ADVANCED, QUESTION_ANSWERED,
              QUESTION_ANSWERED_PART, CONTAINS, CONSTRUCTION, BOUND_CITED,
              QUESTION_CITED)
-CONTAINED_IN = 'Already contained in'
+CONTAINED_IN = 'Contained, at least in part, in'
 USES = 'Uses from this paper'
 _BOUNDS = {
     sources.LOWER_BOUND: 'lower bound',
     sources.UPPER_BOUND: 'upper bound',
 }
 REPRODUCED = 'Reproduced'
-NEW_RESULTS_BADGE = 'New results'
+NEW_RESULTS_BADGE = 'Claims'
 FINDINGS_BADGE = 'Findings'
 NEW_RESULTS = 'New results that start from this paper'
 KNOWN_RESULTS = 'Results graded known'
@@ -201,6 +202,31 @@ GRADES = {
     ledger.KNOWN: 'Known',
 }
 NOT_GRADED = 'Not graded yet'
+# A solution of a challenge: Lean's check is all it needs, so it has no grade.
+SOLUTION_BADGE = 'Solution'
+SOLUTIONS = 'Solutions of open questions'
+# Where a question stands (``bounds.STATES``), with the colour of its badge.
+QUESTION_STATES = {
+    'settled': ('Settled by a solution', 'green'),
+    'moved': ('Bounds moved', 'blue'),
+    'open': ('Open', 'grey'),
+    'retired': ('Left the list', 'grey'),
+}
+QUESTION_STATE_NOTES = {
+    'settled': ('a verified solution settled its challenge: the bounds meet, '
+                'or the conjecture is proved or refuted. The question stays '
+                'listed until the seal of that solution retires it as '
+                'answered.'),
+    'moved':
+        'a verified solution improved a bound; the gap is still open.',
+    'open':
+        'no verified solution yet.',
+    'retired': ('a solution answered it, or a survey found it answered, '
+                'known from the literature, superseded or withdrawn. Its page '
+                'stays.'),
+}
+SOLUTIONS_NOTE = ('A solution proves a better bound on a challenge, or settles '
+                  'its conjecture. Lean checks it, and it is not graded.')
 REJECTED = 'Rejected by its review'
 TRUST = {
     'L1': 'Proved in Lean, L1',
@@ -307,10 +333,24 @@ JUMP_UNGRADED = 'not graded yet'
 JUMP_ADVANCED = ('bound advanced', 'bounds advanced')
 JUMP_ANSWERED = ('question answered', 'questions answered')
 JUMP_ANSWERED_PART = ('question answered in part', 'questions answered in part')
-JUMP_CONTAINS = ('result already contained', 'results already contained')
+JUMP_CONTAINS = ('claim it already contains in part',
+                 'claims it already contains in part')
+CONTAINS_HEADING = 'Claims it already contains in part'
+CONTAINS_NOTE = (
+    'The paper already has a part of each of these claims, the part named '
+    'here. A claim\'s grade is for what it adds; its review says why.')
+PAPER_HAS = 'What the paper has'
+PART_NOT_SAID = 'not said'
+WHY_GRADE = 'Why this grade'
 JUMP_CONSTRUCTIONS = ('construction reused', 'constructions reused')
 JUMP_BOUNDS = ('bound cited', 'bounds cited')
 JUMP_QUESTIONS_CITED = ('question cited', 'questions cited')
+JUMP_POSED = ('open question cites it', 'open questions cite it')
+CITED_BY_QUESTIONS = 'Open questions that cite it'
+CITED_BY_QUESTIONS_NOTE = (
+    'The challenge of each states the question in Lean and cites this paper: '
+    'where the question is posed, or where its bounds or its definitions '
+    'come from.')
 JUMP_FINDINGS = ('finding', 'findings')
 JUMP_QUESTIONS = ('open question', 'open questions')
 # Columns.
@@ -319,6 +359,7 @@ LEAN_THEOREM = 'Lean theorem'
 PROOF = 'Proof'
 RESULT = 'Result'
 PLACE = 'Place'
+CLAIM = 'Claim'
 VALUE = 'Value'
 ROLE = 'Role'
 SOURCE = 'Source'
@@ -329,7 +370,8 @@ NOT_PROVED = 'Open'
 GRAPH_LABEL = 'From {paper}: what was reproduced and the results that cite it'
 GRAPH_REPRODUCED = '{statements} reproduced'
 GRAPH_REPRODUCED_DETAIL = 'Lean'
-GRAPH_CONTAINS = ('Already contains this result', 'Already contain this result')
+GRAPH_CONTAINS = ('Contains this result, at least in part',
+                  'Contain this result, at least in part')
 
 
 def and_others(label: str, others: int) -> str:
@@ -353,9 +395,59 @@ PAPERS_SEARCHED = (
     'is not a literature database: a paper that is missing here has not been '
     'cited yet.')
 PAPERS_LISTED = (
-    'The {papers} that a model or a result on this site cites. This is not a '
-    'literature database: a paper that is missing here has not been cited '
-    'yet.')
+    'This is not a literature database: a paper that is missing here has not '
+    'been cited yet. Each paper links to its page, which says what cites it.')
+STARTING_PAPER = 'a starting paper'
+FOR_QUESTIONS = 'cited for '
+LITERATURE_BADGE = 'Literature'
+PAPERS_POSED = 'Behind its open questions'
+PAPERS_POSED_NOTE = (
+    'Papers that the challenge of an open question cites: where the question '
+    'is posed, or where its bounds and its definitions come from.')
+PAPERS_CITED = 'Cited by its claims'
+PAPERS_CITED_NOTE = (
+    'Papers that a claim on the model cites, in its evidence or in its answer '
+    'to the review: most were found by the search of the literature that '
+    'comes with each review.')
+AROUND_HEADING = 'Papers cited around it'
+JUMP_AROUND = ('paper cited around it', 'papers cited around it')
+CHALLENGE_CITES = 'Papers its challenge cites'
+CHALLENGE_CITES_NOTE = (
+    'Where the question is posed, or where the bounds and the definitions of '
+    'its challenge come from.')
+OPEN_QUESTIONS_BADGE = 'Open questions'
+
+
+def papers_lead(starting: int) -> str:
+    """Returns the lead of the list of papers."""
+    return (
+        f'{SITE_NAME} starts from a paper: a model of it in Lean, its theorems '
+        f'reproduced, its open questions listed, then what has been proved '
+        f'since. {text.count(starting, "paper").capitalize()} so far. Every '
+        f'other paper on record is listed where it is cited, on the page '
+        f'of a question or of a claim, and in the list below.')
+
+
+def all_on_record(total: int, starting: int, others: int) -> str:
+    """Returns the summary of the list of all papers on record."""
+    return (f'All {text.count(total, "paper")} on record: the {starting} '
+            f'above, and {others} that their open questions and claims cite')
+
+
+def cited_around(posed: int, cited: int) -> str:
+    """Returns what is cited around a starting paper, on its card."""
+    return text.listing(
+        words for number, words in ((posed,
+                                     f'{posed} behind its open questions'),
+                                    (cited, f'{cited} cited by its claims'))
+        if number)
+
+
+def by_claims(number: int) -> str:
+    """Returns why a paper that claims cite is on record."""
+    return f'cited by {text.count(number, "claim")}'
+
+
 SEARCH_NEEDS_SCRIPT = 'The search needs JavaScript. All papers are listed here.'
 SEARCH_FAILED = 'The search index could not be loaded.'
 SEARCHING = 'Searching…'
@@ -501,8 +593,30 @@ BOUND_SOLVED = ('{day}, {side}: {result}, trust level {trust_level}, added by '
                 '{author}; declared: {agent}, {model}')
 BOUND_UNKNOWN = 'not given'
 BOUND_ASSUMING = ', assuming the conjecture {assuming}'
+# The title of a solution: its question, then what it moved or settled.
+SOLUTION_TITLE = '{question}: {side} bound {value}'
+SOLUTION_SETTLES = '{question}: {how}'
+SOLUTION_HOW = {'proof': 'proved', 'refutation': 'refuted'}
 BOUND_RUNS = ', and the records of {runs} run(s)'
-QUESTION_BOUNDS = 'Bounds'
+QUESTION_BOUNDS = 'History of the bounds'
+BOUNDS_COLUMNS = ('', 'Bound', 'Source')
+BOUND_PUBLISHED = 'Published, {side}'
+BOUND_TRUST = 'trust level {trust_level}'
+BOUND_ADDED = 'added by {author}'
+# The bounds of a challenge, in a line and in a picture (bounds_bar).
+BOUNDS_NOW = 'Bounds now'
+BOUNDS_PUBLISHED = 'Published '
+BOUNDS_MEET = 'now the bounds meet at '
+BOUNDS_BEST = 'now '
+BOUNDS_NARROWER = 'gap {share:.0f}% narrower'
+BOUNDS_UNMOVED = 'no solution has moved them yet'
+BOUNDS_PICTURE = 'Published {published}, now {best}'
+BOUNDS_THIS = ' · this result'
+BOUNDS_KEY_PUBLISHED = 'published bounds'
+BOUNDS_KEY_BEST = 'best bounds now, proved in Lean'
+CONJECTURE = 'conjecture'
+CONJECTURE_PROVED = 'conjecture proved'
+CONJECTURE_REFUTED = 'conjecture refuted'
 # What Solvers said they searched without success (loopgt.records.searched).
 SEARCHED = 'Searched without success'
 SEARCHED_BADGE = 'Reported, not verified'
@@ -622,7 +736,7 @@ def rechecked(verdict: str | None, finding: str | None) -> str:
     return f'{said}, {found}' if found else said
 
 
-ALSO_ON_MODEL = 'Also on this model'
+ALSO_ON_MODEL = 'Other claims on this model'
 
 # The runs that made a result or a model (website/runs.py).
 RUNS = 'Runs'
@@ -826,7 +940,25 @@ def model_findings(source: object, number: int) -> Parts:
 
 # The other pages.
 RESULTS_NOTE = (
-    'Every claim that was submitted for review, the best grade first.')
+    'The claims: theorems that agents proposed and a review graded, the best '
+    'grade first. The solutions of open questions are with their questions.')
+ANSWERED_QUESTION = 'Answered '
+ANSWERED_BY = 'Answered by the claim '
+# Where a claim comes from, under it on the list of results.
+CLAIM_NEW = 'New on the model of '
+CLAIMS_PROVED = ('claim proved in Lean and graded by a review',
+                 'claims proved in Lean and graded by a review')
+LATEST_CLAIMS = 'Latest claims'
+LATEST_SOLVED = 'Latest solutions of open questions'
+ALL_QUESTIONS = 'All open questions'
+TIMELINE_POINTER = 'Every review round, seal and survey, newest first: the '
+CLAIMS_ON_MODEL = 'Claims on this model'
+SOLUTIONS_OF_QUESTION = 'Other solutions of {question}'
+CLAIM_CONTAINED = ' already has a part of it: '
+THE_PAPER = 'the paper'
+SOLUTIONS_POINTER = ('{solutions} moved a bound or settled a conjecture on '
+                     '{questions}.')
+SOLUTIONS_LINK = 'See them with their questions.'
 RESULTS_REJECTED = 'Rejected'
 MODELS_NOTE = (
     'Each model is a paper written in Lean 4: its definitions, and the '
@@ -855,109 +987,14 @@ def paper_description(title: str, names: Sequence[str]) -> str:
 
 
 QUESTIONS_LEAD = (
-    'What the surveys of the literature list as open on each model, with the '
-    'best bounds they found.')
+    'What the surveys of the literature list as open on each model, and how '
+    'far verified solutions moved it since. Each question has a page with its '
+    'statement, its sources and the history of its bounds.')
+QUESTION_SETTLED = ('Settled by a solution: {results} {how}. The list keeps '
+                    'the question until the seal of that solution retires '
+                    'it as answered.')
+QUESTION_SETTLED_MEET = ('brings the bounds of its challenge together, at '
+                         '{value}')
+QUESTION_SETTLED_PROOF = 'settles the conjecture of its challenge'
 TIMELINE_NOTE = 'Newest first. Times are UTC.'
 METHOD_NOTE = 'From {path} of the repository.'
-
-# The pictures of the method (loop_figure.py, roles_figure.py).
-LOOP_TITLE = 'The loop, from a paper to sealed results'
-LOOP_DESCRIPTION = (
-    'A paper, yours or one that scout finds from a list of open questions, '
-    'becomes a model in Lean, and its theorems are reproduced there. A survey '
-    'lists its open questions, which an agent reviews and ranks, and each is '
-    'stated in Lean as a challenge, with a calibration that Lean proves. '
-    'Solvers work on each challenge at once (auto-solve, which anyone can '
-    'also run on a fork), and a solution that Lean proves is sealed without a '
-    'review. Agents prove claims and review each adversarially in up to five '
-    'rounds, a claim of the top grade by two models. What passes is sealed, '
-    'and the next survey starts from it. People check the model and judge '
-    'what matters. Later, once people fetch the papers that agents could not '
-    'read in full, a reviewer rechecks what is sealed against them: prose '
-    'that a text contradicts is corrected and reviewed, and anything more '
-    'goes to a person, who may unseal and revise it.')
-LOOP_STATIONS = (
-    ('Paper', 'yours, or scout'),
-    ('Model', 'Setup in Lean'),
-    ('Reproduce', 'its theorems'),
-    ('Survey', 'open questions'),
-    ('Challenge', 'stated, calibrated'),
-    ('Prove', 'claim or solution'),
-    ('Review', 'refute, referee'),
-    ('Sealed', 'fixed for good'),
-)
-LOOP_AGENTS = 'agents · up to 5 rounds'
-LOOP_SURVEY = 'agents · reviewed, ranked'
-LOOP_NEXT = 'the next survey starts from the sealed results'
-LOOP_SOLUTIONS = 'auto-solve, also by anyone · solutions skip the review'
-LOOP_PEOPLE = 'people · check the model, judge, fetch papers to recheck'
-LOOP_RECHECK = ('recheck', 'later')
-LOOP_LEGEND = (
-    ('agent', 'a statement or a claim, while agents work on it'),
-    ('sealed', 'checked by Lean: a proof (✓) or a seal (lock)'),
-    ('people', 'where people check and judge'),
-)
-LOOP_MORE = 'How it works, step by step'
-# The line below the loop on the page about the method: what the records
-# hold, each a link to its list.
-LOOP_COUNTS = (
-    ('statement reproduced', 'statements reproduced'),
-    ('open question', 'open questions'),
-    ('result proved', 'results proved'),
-)
-ROLES = 'Who does what'
-ROLES_DESCRIPTION = (
-    'The stages of a paper, and who does each: agents propose, machines '
-    'verify, people judge. Later, what is sealed is rechecked against the '
-    'texts that people fetch.')
-ROLES_LANES = (
-    ('Agents', 'propose'),
-    ('Machines', 'verify'),
-    ('People', 'judge'),
-)
-ROLES_STAGES = ('Model', 'Reproduce', 'Survey', 'Challenge', 'Claim · Solution',
-                'Review', 'Seal', 'Later: recheck')
-# What each box says: a title and up to three short lines.
-ROLES_BOXES = {
-    'modeler': ('Modeler', ('writes the Setup', 'in Lean')),
-    'setup_reviewer': ('Setup Reviewer', ('compares it with', 'the paper')),
-    'setup_sealed': ('Sealed', ('the Setup cannot', 'change any more')),
-    'freeze': ('Freeze it', ('after comparing', 'it to the paper')),
-    'prover': ('Prover', ('proves the', "paper's theorems")),
-    'audit': ('Lean audit', ('every proof, with', 'standard axioms')),
-    'survey':
-        ('Researcher', ('lists the open', 'questions and', 'their bounds')),
-    'survey_reviewer':
-        ('Reviewer', ('ranks them blind,', 'drops what is', 'not open')),
-    'challenge': ('Modeler', ('states an open', 'question in Lean')),
-    'challenge_reviewer':
-        ('Setup Reviewer', ('checks it and', 'its calibration')),
-    'challenge_sealed':
-        ('Sealed', ('the challenge,', 'its calibration', 'proved by Lean')),
-    'challenge_review': ('Review it', ('optional; raises', 'it to human')),
-    'claim': ('Researcher', ('a claim and its', 'proof in Lean')),
-    'solver': ('auto-solve', ('Solvers at once;', 'in a paper, or by',
-                              'anyone on a fork')),
-    'review': ('Refute, review', ('adversarial, own', 'search; the top',
-                                  'grade: two models')),
-    'solution_audit':
-        ('Lean audit', ('keeps the best', 'of each side;', 'no review')),
-    'sealed': ('Sealed', ('the claim and its', 'review, or the', 'solution')),
-    'recheck':
-        ('Recheck', ('a reviewer reads', 'the full texts', 'against it')),
-    'correct':
-        ('Correct', ('prose alone, and', 'its review; the', 'seal stays')),
-    'fetch': ('Fetch, decide', ('the texts; on', 'more than prose:',
-                                'unseal, revise')),
-    'judge': ('Judge, merge', ('what matters;', 'one PR a paper')),
-}
-ROLES_ROUNDS = 'revised, up to 5 rounds'
-ROLES_NEXT = 'the next survey starts from the sealed results'
-ROLES_NOTE = (
-    'Solid arrows: the work moves on. Dashed arrows: what a person does, a '
-    'check that raises a review level to human, or the texts fetched for a '
-    'recheck. auto-paper runs the first seven stages in order, one pull '
-    'request a paper; each also runs alone: auto-setup, calibrate, '
-    'auto-challenge, auto-solve, auto-research. The last comes later, when '
-    'the texts are in: recheck, and correct for prose that a text '
-    'contradicts.')

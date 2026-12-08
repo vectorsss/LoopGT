@@ -1,0 +1,244 @@
+"""How far the solutions of a challenge moved its bounds.
+
+A bound challenge has a published baseline on each side, which its Lean file
+defines as ``lowerBaseline`` and ``upperBaseline``, and the verified
+solutions that raised the lower bound or lowered the upper one
+(``models.Challenge.history``). This module reads the values that it can:
+an integer, a fraction or the square root of one. A value it cannot read,
+such as a supremum, leaves its side unknown, and the site then says less.
+A reduction, which holds only if a conjecture does, moves no bound.
+"""
+
+from collections.abc import Iterable
+import dataclasses
+import fractions
+import math
+import re
+
+from loopgt.website import markdown
+from loopgt.website import models
+from loopgt.website import wording
+
+LOWER = 'lower'
+UPPER = 'upper'
+# Where a question stands, for the list of questions: a solution settled
+# its challenge, moved a bound, nothing happened yet, or it left the list
+# (``loopgt.records.questions``). The pipeline that seals a solution which
+# settles a question retires it, so a settled one stays listed only until
+# then.
+SETTLED = 'settled'
+MOVED = 'moved'
+OPEN = 'open'
+RETIRED = 'retired'
+STATES = (SETTLED, MOVED, OPEN, RETIRED)
+
+_INTEGER = re.compile(r'^\(?(-?\d+)\)?$')
+_FRACTION = re.compile(r'^\(?(-?\d+) *\/ *(\d+)\)?$')
+_ROOT = re.compile(r'^Real\.sqrt *\((\d+)(?: *\/ *(\d+))?\)$')
+
+
+@dataclasses.dataclass(frozen=True)
+class Value:
+    """A value of a bound.
+
+    Attributes:
+        shown: How the site writes it, as in ``13/9`` or ``√(5/2)``.
+        number: Its value, for the picture.
+    """
+    shown: str
+    number: float
+
+    @property
+    def approximate(self) -> str:
+        """Its value to three decimals, or '' if ``shown`` is exact and
+        short enough."""
+        if re.fullmatch(r'-?\d+(\.\d{1,3})?', self.shown):
+            return ''
+        return f'{self.number:.3f}'
+
+
+def _fraction(numerator: int, denominator: int) -> Value:
+    found = fractions.Fraction(numerator, denominator)
+    if found.denominator == 1:
+        return Value(str(found.numerator), float(found))
+    digits = math.log10(found.denominator)
+    if digits == int(digits):
+        return Value(f'{float(found):.{int(digits)}f}', float(found))
+    return Value(f'{found.numerator}/{found.denominator}', float(found))
+
+
+def parse(expression: str) -> Value | None:
+    """Returns a value written in Lean or in a solution's record, or None if
+    it is not an integer, a fraction or the square root of one."""
+    expression = expression.strip()
+    found = _INTEGER.match(expression)
+    if found:
+        return _fraction(int(found.group(1)), 1)
+    found = _FRACTION.match(expression)
+    if found and int(found.group(2)):
+        return _fraction(int(found.group(1)), int(found.group(2)))
+    found = _ROOT.match(expression)
+    if found:
+        top, bottom = int(found.group(1)), int(found.group(2) or 1)
+        inside = str(top) if bottom == 1 else f'{top}/{bottom}'
+        return Value(f'√({inside})', math.sqrt(top / bottom))
+    return None
+
+
+@dataclasses.dataclass(frozen=True)
+class Step:
+    """A solution that moved a bound.
+
+    Attributes:
+        bound: The solution, as the challenge's history has it.
+        before: The bound it improved: the baseline or an earlier
+            solution's value; None if it is not known.
+        after: Its own value; None if it cannot be read.
+    """
+
+    @property
+    def counts(self) -> bool:
+        """Whether it moved the bound: its value is known, and it is no
+        reduction."""
+        return self.after is not None and not self.bound.assuming
+
+    bound: models.Bound
+    before: Value | None
+    after: Value | None
+
+
+@dataclasses.dataclass(frozen=True)
+class Progress:
+    """The bounds of a challenge: published, and now.
+
+    Attributes:
+        published: The baseline of each side whose value is known.
+        best: The best bound of each side whose value is known: the
+            baseline, or the solution that improved on it most, a reduction
+            aside.
+        steps: The solutions of a side, oldest first.
+        best_from: The result that gives each side's best bound, for a side
+            that a solution improved.
+        proofs: The solutions that settle a conjecture: ``proof`` or
+            ``refutation``.
+    """
+    published: dict[str, Value]
+    best: dict[str, Value]
+    steps: tuple[Step, ...]
+    proofs: tuple[models.Bound, ...]
+    best_from: dict[str, str] = dataclasses.field(default_factory=dict)
+
+    @property
+    def moved(self) -> bool:
+        """Whether a solution improved a bound."""
+        return any(step.counts for step in self.steps)
+
+    @property
+    def meet(self) -> bool:
+        """Whether the best bounds of both sides are equal."""
+        lower, upper = self.best.get(LOWER), self.best.get(UPPER)
+        return (lower is not None and upper is not None and
+                math.isclose(lower.number, upper.number))
+
+    def gap(self, which: dict[str, Value]) -> float | None:
+        """Returns the distance between the two sides, if both are known."""
+        if LOWER in which and UPPER in which:
+            return which[UPPER].number - which[LOWER].number
+        return None
+
+
+def _better(side: str, one: Value | None, other: Value | None) -> bool:
+    """Whether ``one`` is a better bound of a side than ``other``."""
+    if one is None:
+        return False
+    if other is None:
+        return True
+    if side == LOWER:
+        return one.number > other.number
+    return one.number < other.number
+
+
+def progress(challenge: models.Challenge) -> Progress:
+    """Returns how far the solutions of a challenge moved its bounds."""
+    published = {}
+    for side in (LOWER, UPPER):
+        value = parse(challenge.baselines.get(side, ''))
+        if value is not None:
+            published[side] = value
+    best = dict(published)
+    best_from = {}
+    steps = []
+    proofs = []
+    for bound in challenge.history:
+        if not bound.result_id:
+            continue
+        if bound.side not in (LOWER, UPPER):
+            proofs.append(bound)
+            continue
+        step = Step(bound, best.get(bound.side), parse(bound.value))
+        steps.append(step)
+        if step.counts and _better(bound.side, step.after, step.before):
+            best[bound.side] = step.after
+            best_from[bound.side] = bound.result_id
+    return Progress(published, best, tuple(steps), tuple(proofs), best_from)
+
+
+def state(question: models.Question) -> str:
+    """Returns where a question stands (``STATES``)."""
+    if question.status != OPEN:
+        return RETIRED
+    if question.challenge is None:
+        return OPEN
+    moved = progress(question.challenge)
+    if moved.meet or moved.proofs:
+        return SETTLED
+    return MOVED if moved.moved else OPEN
+
+
+def settled_by(question: models.Question) -> list[str]:
+    """Returns the results that settled a question's challenge: the
+    solutions that gave both bounds where they meet, or that proved or
+    refuted its conjecture."""
+    if question.challenge is None:
+        return []
+    moved = progress(question.challenge)
+    if moved.proofs:
+        return [bound.result_id for bound in moved.proofs]
+    if moved.meet:
+        return sorted(set(moved.best_from.values()))
+    return []
+
+
+def solution_titles(
+    found: Iterable[tuple[models.Question,
+                          models.Challenge]]) -> dict[str, str]:
+    """Returns the title that the site gives each solution: its question,
+    then what it moved, as in ``Q6 · Symmetric paving matroid games: lower
+    bound 13/9 → 158/107``.
+
+    Args:
+        found: Each question that has a challenge, with its challenge.
+
+    Returns:
+        The title of each solution, by its result's id.
+    """
+    titles = {}
+    for question, challenge in found:
+        name = markdown.plain(question.title)
+        if question.label:
+            name = f'{question.label} · {name}'
+        moved = progress(challenge)
+        for step in moved.steps:
+            value = step.after.shown if step.after else step.bound.value
+            if step.before is not None:
+                value = f'{step.before.shown} → {value}'
+            if step.bound.assuming:
+                value += wording.BOUND_ASSUMING.format(
+                    assuming=step.bound.assuming)
+            titles[step.bound.result_id] = wording.SOLUTION_TITLE.format(
+                question=name, side=step.bound.side, value=value)
+        for bound in moved.proofs:
+            titles[bound.result_id] = wording.SOLUTION_SETTLES.format(
+                question=name,
+                how=wording.SOLUTION_HOW.get(bound.side, bound.side))
+    return titles

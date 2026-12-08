@@ -3,6 +3,8 @@
 from collections.abc import Sequence
 
 from loopgt.records import ledger
+from loopgt.records import sources
+from loopgt.website import bounds_bar
 from loopgt.website import graph
 from loopgt.website import layout
 from loopgt.website import markup
@@ -129,6 +131,8 @@ _NOTES = {
 def _relation_section(page: layout.Page, anchor: str, label: str,
                       found: Sequence[relations.Relation]) -> markup.Html:
     """Returns a section of the relations with one label."""
+    if label == wording.CONTAINS:
+        return _contained(page, anchor, found)
     rows = []
     for relation in found:
         result = page.corpus.result(relation.result_id)
@@ -140,6 +144,31 @@ def _relation_section(page: layout.Page, anchor: str, label: str,
                               (wording.PLACE, wording.VALUE, wording.RESULT),
                               rows),
                           anchor=anchor)
+
+
+def _contained(page: layout.Page, anchor: str,
+               found: Sequence[relations.Relation]) -> markup.Html:
+    """Returns the claims that a paper already contains a part of: the
+    part, the claim and why it has its grade all the same."""
+    rows = []
+    for relation in found:
+        result = page.corpus.result(relation.result_id)
+        rows.append(
+            el(
+                'tr', el('td', relation.place or ''),
+                el('td', relation.value or wording.PART_NOT_SAID),
+                el('td', page.result(result), ' ', layout.grade_badge(result)),
+                el(
+                    'td',
+                    page.link(
+                        wording.WHY_GRADE,
+                        f'{layout.result_path(result.result_id)}#review'))))
+    return layout.section(
+        f'{wording.CONTAINS_HEADING}: {len(found)}',
+        el('p', wording.CONTAINS_NOTE, class_='note'),
+        layout.table((wording.PLACE, wording.PAPER_HAS, wording.CLAIM, ''),
+                     rows),
+        anchor=anchor)
 
 
 def _findings(page: layout.Page, model: models.Model) -> markup.Html:
@@ -184,8 +213,84 @@ def _cited_by(page: layout.Page, paper: papers.Paper) -> str:
     return text.listing(
         text.count(number, noun)
         for number, noun in ((len(page.corpus.models_of(paper)), 'model'),
+                             (len(_posing(page, paper)), 'open question'),
                              (len(page.corpus.citing(paper)), 'result'))
         if number)
+
+
+def _posing(page: layout.Page, paper: papers.Paper) -> list[models.Question]:
+    """Returns the open questions whose challenges cite a paper, but those
+    of the model that the paper is the source of."""
+    return [
+        question for model, question in page.corpus.questions_citing(paper)
+        if page.corpus.source_of(model.name) is not paper
+    ]
+
+
+def _posed(page: layout.Page, paper: papers.Paper) -> markup.Html | None:
+    """Returns the open questions that cite a paper, each where it stands."""
+    found = _posing(page, paper)
+    if not found:
+        return None
+    rows = [
+        el(
+            'li',
+            page.link(
+                join(f'{question.label} · ' if question.label else None,
+                     page.inline(question.title)),
+                layout.question_path(question.question_id)), ' ',
+            bounds_bar.state_badge(question)) for question in found
+    ]
+    return layout.section(f'{wording.CITED_BY_QUESTIONS}: {len(found)}',
+                          el('p',
+                             wording.CITED_BY_QUESTIONS_NOTE,
+                             class_='note'),
+                          el('ul', *rows, class_='links'),
+                          anchor='posed')
+
+
+def _around(page: layout.Page, model: models.Model) -> markup.Html | None:
+    """Returns the papers cited around a starting paper, folded: those
+    behind its open questions, then those that its claims cite."""
+    posed, cited = page.corpus.cited_around(model)
+    if not posed and not cited:
+        return None
+    parts = []
+    for heading, note, found in ((wording.PAPERS_POSED,
+                                  wording.PAPERS_POSED_NOTE, posed),
+                                 (wording.PAPERS_CITED,
+                                  wording.PAPERS_CITED_NOTE, cited)):
+        if not found:
+            continue
+        rows = []
+        for paper, citing in found:
+            links = [
+                page.link(
+                    join(f'{unit.label} · ' if unit.label else None,
+                         page.inline(unit.title)),
+                    layout.question_path(unit.question_id)) if isinstance(
+                        unit, models.Question) else page.result(unit)
+                for unit in citing
+            ]
+            rows.append(
+                el(
+                    'li', page.link(paper.label, layout.paper_path(paper)),
+                    ' · ', el('span', paper.title, class_='reftitle'),
+                    el('span', ' · ', wording.read(paper.read), class_='unread')
+                    if paper.read != sources.FULL else None,
+                    el('span', ' — ', join(*links, sep='; '), class_='why')))
+        parts += [
+            el('h3', f'{heading}: {len(found)}'),
+            el('p', note, class_='note'),
+            el('ol', *rows, class_='refs')
+        ]
+    return layout.section(
+        f'{wording.AROUND_HEADING}: {len(posed) + len(cited)}',
+        el('details',
+           el('summary', wording.cited_around(len(posed), len(cited))),
+           *parts,
+           class_='refs'),
+        anchor='around')
 
 
 def identifiers(paper_text: papers.Text) -> list[markup.Html]:
@@ -213,8 +318,11 @@ def _record(page: layout.Page, paper: papers.Paper) -> markup.Html:
     links = [
         el('li', link) for found in paper.texts for link in identifiers(found)
     ]
+    # A challenge's records (``<model>@<question>``) say much about the
+    # challenge; they are the notes of a paper only that nothing else cites.
+    own = [entry for entry in paper.entries if '@' not in entry.unit]
     notes = dict.fromkeys(entry.record['note']
-                          for entry in paper.entries
+                          for entry in own or paper.entries
                           if entry.record.get('note'))
     rows = [
         (wording.AUTHORS, ', '.join(paper.names)),
@@ -335,6 +443,10 @@ class _Body:
                                anchor=anchor))
             self._jump(len(found), names[anchor], anchor)
         self._relations(carded)
+        posed = _posed(page, paper)
+        if posed is not None:
+            self.sections.append(posed)
+            self._jump(len(_posing(page, paper)), wording.JUMP_POSED, 'posed')
         for model in sources_of:
             if model.findings:
                 self.sections.append(_findings(page, model))
@@ -343,6 +455,12 @@ class _Body:
                 self.sections.append(_questions(page, model))
                 self._jump(len(model.questions), wording.JUMP_QUESTIONS,
                            'questions')
+            around = _around(page, model)
+            if around is not None:
+                self.sections.append(around)
+                posed, cited = page.corpus.cited_around(model)
+                self._jump(
+                    len(posed) + len(cited), wording.JUMP_AROUND, 'around')
 
     def _relations(self, carded: dict[str, str]) -> None:
         """Adds the relations that the cards do not show already.

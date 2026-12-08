@@ -12,6 +12,9 @@
     Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono",
     monospace;
+  /* Titles: a serif of the system, as on a printed page. */
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua",
+    "Source Serif Pro", Georgia, serif;
   --page: #fff;
   --surface: #fff;
   --ink: #16181d;
@@ -133,6 +136,7 @@ body {
   background: var(--page);
   color: var(--ink);
   font: 16px/1.5 var(--sans);
+  overflow-wrap: break-word;
 }
 
 a {
@@ -170,11 +174,21 @@ blockquote {
 
 h1 {
   text-wrap: balance;
-  font-size: 34px;
-  line-height: 1.2;
+  font-family: var(--serif);
+  font-size: 36px;
+  line-height: 1.18;
   font-weight: 600;
-  letter-spacing: -0.01em;
   max-width: 900px;
+}
+
+.part > h2,
+.day > h2,
+.cards .title {
+  font-family: var(--serif);
+}
+
+.part > h2 {
+  font-size: 24px;
 }
 
 h2 {
@@ -232,8 +246,19 @@ mark {
   padding: 0 32px;
 }
 
-.narrow {
-  max-width: 944px;
+/* A narrow page keeps the left edge of the header: only its lines are
+   shorter. */
+.narrow > * {
+  max-width: 880px;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .skip {
@@ -268,6 +293,12 @@ header {
   color: var(--ink);
 }
 
+/* The link to the repository and the theme button stand at the right. */
+.bar > a:not(.name) {
+  margin-left: auto;
+  color: var(--soft);
+}
+
 /* The name of the site, drawn as one picture (wordmark.py). */
 .bar .name {
   display: inline-flex;
@@ -300,9 +331,32 @@ header {
   cursor: pointer;
 }
 
+/* The theme button shows a sign of the theme; its words stay for screen
+   readers, and its title says what it does. */
+.theme {
+  width: 36px;
+  padding: 0;
+  font-size: 0;
+  color: var(--soft);
+}
+
+.theme::before {
+  font-size: 17px;
+  line-height: 1;
+  content: "\25D0";
+}
+
+.theme[data-current="light"]::before {
+  content: "\2600\FE0E";
+}
+
+.theme[data-current="dark"]::before {
+  content: "\263E\FE0E";
+}
+
 .search {
   display: flex;
-  flex: 999 1 320px;
+  flex: 0 1 440px;
   gap: 8px;
   min-width: 0;
 }
@@ -315,24 +369,47 @@ header {
 
 .search input {
   width: 100%;
-  height: 46px;
-  padding: 0 14px;
-  border: 1px solid var(--edge);
+  height: 38px;
+  padding: 0 36px 0 36px;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--shade);
   color: var(--ink);
-  font: 15px var(--sans);
+  font: 14px var(--sans);
 }
 
-.search button {
-  height: 46px;
-  padding: 0 18px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--ink);
-  color: var(--on-ink);
-  font: 500 15px var(--sans);
-  cursor: pointer;
+.search input:focus {
+  border-color: var(--edge);
+  background: var(--surface);
+}
+
+.search .glass {
+  position: absolute;
+  top: 11px;
+  left: 12px;
+  fill: none;
+  stroke: var(--faint);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.search .slash {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  min-width: 20px;
+  padding: 1px 5px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  color: var(--faint);
+  font: 12px/18px var(--mono);
+  text-align: center;
+  pointer-events: none;
+}
+
+.search .box:focus-within .slash {
+  display: none;
 }
 
 /* The panel under the search box. */
@@ -607,6 +684,11 @@ footer .wide {
   gap: 16px;
 }
 
+/* A few cards share the width of the row. */
+.cards.fill {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+}
+
 .card {
   display: flex;
   flex-direction: column;
@@ -718,6 +800,18 @@ footer .wide {
   font-size: 32px;
   font-weight: 600;
   line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.number .sub {
+  color: var(--faint);
+  font-size: 13px;
+}
+
+/* A paper that was read in part, on its card. */
+.unread {
+  color: var(--faint);
+  font-size: 13px;
 }
 
 .pills {
@@ -769,7 +863,7 @@ dt {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .uses > div {
@@ -1073,7 +1167,45 @@ details > summary {
   }
 
   h1 {
-    font-size: 26px;
+    font-size: 28px;
+  }
+
+  /* The header: the name and the buttons on one line, the search below,
+     then the sections in one line that scrolls sideways. */
+  .bar {
+    gap: 10px 16px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .search {
+    order: 3;
+    flex: 1 1 100%;
+  }
+
+  .sections {
+    flex-wrap: nowrap;
+    gap: 0 20px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    white-space: nowrap;
+    /* A mask reads only the alpha of its colours. */
+    mask-image: linear-gradient(to right, var(--ink) 85%, transparent);
+  }
+
+  .sections::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* The values on the line of bounds, without their decimals. */
+  .bounds-bar .more {
+    display: none;
+  }
+
+  /* The loop is wider than the screen: it scrolls, and fades at its edge
+     to say so. */
+  .scroll-figure {
+    mask-image: linear-gradient(to right, var(--ink) 80%, transparent);
   }
 
   .columns,
@@ -1121,6 +1253,292 @@ details > summary {
   .stack tbody th:empty {
     display: none;
   }
+}
+
+/* The bounds of a challenge (bounds_bar.py): a line of text and a number
+   line, the published bounds grey, the best ones now green. */
+
+.bounds {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 24px;
+  background: var(--canvas);
+}
+
+.bounds h2 {
+  font-size: 16px;
+}
+
+.card .bounds,
+.part .bounds {
+  margin: 4px 0 8px;
+}
+
+.bounds-line {
+  color: var(--soft);
+  font-size: 14px;
+}
+
+.bounds-line strong {
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.bounds-line .now strong {
+  color: var(--green-fg);
+}
+
+.bounds-bar {
+  display: block;
+  overflow: visible;
+  font: 13px var(--mono);
+}
+
+.bounds-bar .track {
+  stroke: var(--edge);
+  stroke-width: 1;
+}
+
+.bounds-bar .published {
+  fill: var(--grey-bg);
+  stroke: var(--grey-edge);
+}
+
+.bounds-bar .best {
+  fill: var(--green-fg);
+  opacity: 0.85;
+}
+
+.bounds-bar .tick {
+  stroke: var(--faint);
+  stroke-width: 1;
+}
+
+.bounds-bar .tick-new {
+  stroke: var(--green-fg);
+  stroke-width: 2;
+}
+
+.bounds-bar .meet {
+  fill: var(--green-fg);
+  stroke: var(--page);
+  stroke-width: 2;
+}
+
+.bounds-bar .old {
+  fill: var(--faint);
+}
+
+.bounds-bar .new {
+  fill: var(--green-fg);
+  font-weight: 600;
+}
+
+.bounds .keys {
+  margin-top: 0;
+}
+
+.swatch {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+
+.swatch.published {
+  border: 1px solid var(--grey-edge);
+  background: var(--grey-bg);
+}
+
+.swatch.best {
+  background: var(--green-fg);
+}
+
+/* The history of the bounds, a table. */
+
+#bounds td.value {
+  width: 1%;
+  font-family: var(--mono);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.cite {
+  color: var(--faint);
+  font-size: 13px;
+}
+
+#searched ul {
+  font-size: 15px;
+}
+
+/* The list of questions (pages.question_list): one row each, its number,
+   its title, its bounds and where it stands. */
+
+.qlist {
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.qlist > li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 250px 150px;
+  gap: 4px 16px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  scroll-margin-top: 16px;
+}
+
+.qlist > li:target {
+  background: var(--mark);
+}
+
+.qnum {
+  color: var(--faint);
+  font: 600 14px var(--mono);
+}
+
+.qtitle {
+  font-size: 15px;
+}
+
+.qsolutions {
+  font-size: 13px;
+}
+
+/* The line of the results that leads to the solutions. */
+.pointer {
+  margin-bottom: 48px;
+  padding-bottom: 16px;
+}
+
+.qbounds {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.qtext {
+  color: var(--faint);
+  font: 12px var(--mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qstate {
+  text-align: right;
+}
+
+.states {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 12px;
+  margin: 16px 0 32px;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.states > div {
+  display: contents;
+}
+
+.settled {
+  margin-bottom: 16px;
+  border-color: var(--green-edge);
+  background: var(--green-bg);
+  color: var(--green-fg);
+  font-size: 15px;
+}
+
+.settled a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+@media (max-width: 640px) {
+  .qlist > li {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+
+  .qbounds,
+  .qstate {
+    grid-column: 2;
+    text-align: left;
+  }
+
+  .states {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* A model's text on the list of questions, folded. */
+
+details.about {
+  color: var(--soft);
+}
+
+details.about > summary {
+  font-size: 15px;
+}
+
+/* The timeline, by day. */
+
+.days {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding-bottom: 32px;
+}
+
+.day h2 {
+  margin-bottom: 8px;
+  font-size: 20px;
+}
+
+/* A list of papers, one line each, as references are listed. */
+ol.refs {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+}
+
+.refs .reftitle {
+  font-family: var(--serif);
+}
+
+.refs .why,
+.refs .unread {
+  color: var(--faint);
+  font-size: 14px;
+}
+
+details.refs {
+  margin-top: 32px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+details.refs > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+details.refs h3 {
+  margin: 20px 0 2px;
+  font-size: 16px;
 }
 
 /* The pictures of the method, drawn as by hand (sketch.py): the loop

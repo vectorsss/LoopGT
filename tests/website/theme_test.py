@@ -75,6 +75,8 @@ _LITERAL = re.compile(r'#[0-9a-fA-F]{3,8}\b|\b(?:rgb|rgba|hsl|hsla)\(|'
                       r':\s*(?:white|black|red|green|blue|gray|grey|yellow|'
                       r'orange|purple)\b')
 _USED = re.compile(r'var\(--([a-z-]+)\)')
+# The variables of the fonts, which both themes share.
+_FONTS = ('sans', 'mono', 'serif')
 
 
 def _variables(block: str) -> dict[str, str]:
@@ -86,7 +88,7 @@ def _colours(block: str) -> dict[str, str]:
     return {
         name: value.strip()
         for name, value in _variables(block).items()
-        if name not in ('sans', 'mono')
+        if name not in _FONTS
     }
 
 
@@ -139,7 +141,7 @@ class ColoursTest(unittest.TestCase):
             rest = pattern.sub('', rest, count=1)
         rest = re.sub(r'/\*.*?\*/', '', rest, flags=re.S)
         self.assertEqual(_LITERAL.findall(rest), [])
-        defined = set(themes()['light']) | {'sans', 'mono'}
+        defined = set(themes()['light']) | set(_FONTS)
         self.assertEqual(set(_USED.findall(rest)) - defined, set())
         self.assertEqual(
             set(themes()['light']) - set(_USED.findall(rest)), set(),

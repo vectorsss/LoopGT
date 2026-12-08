@@ -172,7 +172,7 @@ results say, in these words.
 | Bound cited | the result cites the paper's bound and does not improve it |
 | Question answered, or answered in part | the result answers the paper's question |
 | Question cited | the paper poses a question that the result does not answer |
-| Already contains | the paper already contains the result, or a part of it |
+| Contains, at least in part | the paper already contains the result, or a part of it |
 | Construction used | the result uses a construction of the paper |
 
 A record also says how far its writer read the paper. If that was not in full,

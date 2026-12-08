@@ -10,6 +10,8 @@ from loopgt.core import seal
 from loopgt.records import frontier
 from loopgt.records import questions
 from loopgt.website import agents
+from loopgt.website import bounds
+from loopgt.website import bounds_bar
 from loopgt.website import layout
 from loopgt.website import markdown
 from loopgt.website import markup
@@ -39,11 +41,14 @@ def _description(question: models.Question) -> str:
 
 def _head(page: layout.Page, model: models.Model,
           question: models.Question) -> markup.Html:
+    found = bounds.state(question)
+    words, colour = wording.QUESTION_STATES[found]
+    if found == bounds.RETIRED:
+        words = wording.QUESTION_STATUS.get(question.status, question.status)
+        colour = _COLOURS.get(question.status, 'grey')
     tags = [
         layout.badge(question.label, 'blue') if question.label else None,
-        layout.badge(
-            wording.QUESTION_STATUS.get(question.status, question.status),
-            _COLOURS.get(question.status, 'grey')),
+        layout.badge(words, colour),
         layout.badge(wording.NOT_REVIEWED, 'amber'),
     ]
     return el('section',
@@ -65,7 +70,7 @@ def _challenge(page: layout.Page,
     if challenge is None:
         return None
     link = el('a',
-              el('code', challenge.unit),
+              el('code', layout.breakable(challenge.unit)),
               href=wording.file_url(page.corpus.head.hash, challenge.lean_file))
     if challenge.level == seal.DRAFT:
         return join(link, ' (', wording.LEVELS[challenge.level], ')')
@@ -156,23 +161,6 @@ def parts(page: layout.Page, model: models.Model,
          if label in question.parts and label != frontier.ID_PART), 'uses')
 
 
-def _bounds(page: layout.Page, question: models.Question) -> markup.Html | None:
-    """Returns the history of the bounds of a question's challenge."""
-    history = question.challenge.history if question.challenge else ()
-    if not history:
-        return None
-    items = []
-    for bound in history:
-        result = page.corpus.result(bound.result_id)
-        shown = (page.result(result)
-                 if result else el('code', bound.result_id or '-'))
-        line = agents.bound_line(bound, '\0')
-        before, _, after = line.partition('\0')
-        items.append(el('li', before, shown if bound.result_id else '', after))
-    return layout.section(wording.QUESTION_BOUNDS,
-                          el('p', wording.CARD_BOUNDS_LEAD), el('ul', *items))
-
-
 def _searched(page: layout.Page,
               question: models.Question) -> markup.Html | None:
     """Returns what Solvers said they searched without success on a
@@ -198,15 +186,56 @@ def _searched(page: layout.Page,
                           anchor='searched')
 
 
+def _cites(page: layout.Page, question: models.Question) -> markup.Html | None:
+    """Returns the papers that a question's challenge cites."""
+    if question.challenge is None:
+        return None
+    unit = question.challenge.unit
+    found = sorted(
+        (paper for paper in page.corpus.all_papers
+         if paper.entries_of(unit, False)),
+        key=lambda paper: min(e.position
+                              for e in paper.entries_of(unit, False)))
+    if not found:
+        return None
+    rows = [
+        el('li', page.link(paper.label, layout.paper_path(paper)), ' · ',
+           el('span', paper.title, class_='reftitle'),
+           page.unread(paper.read, ' ')) for paper in found
+    ]
+    return layout.section(wording.CHALLENGE_CITES,
+                          el('p', wording.CHALLENGE_CITES_NOTE, class_='note'),
+                          el('ol', *rows, class_='refs'),
+                          anchor='cites')
+
+
+def _settled(page: layout.Page,
+             question: models.Question) -> markup.Html | None:
+    """Returns what settled a listed question's challenge, or None."""
+    if bounds.state(question) != bounds.SETTLED:
+        return None
+    found = [page.corpus.result(name) for name in bounds.settled_by(question)]
+    links = join(*(page.result(result) for result in found if result),
+                 sep=' and ')
+    moved = bounds.progress(question.challenge)
+    how = (wording.QUESTION_SETTLED_PROOF
+           if moved.proofs else wording.QUESTION_SETTLED_MEET.format(
+               value=moved.best[bounds.LOWER].shown))
+    before, _, after = wording.QUESTION_SETTLED.partition('{results}')
+    return el('p', before, links, after.format(how=how), class_='settled boxed')
+
+
 def render(page: layout.Page, model: models.Model,
            question: models.Question) -> str:
     """Returns the page of a question."""
     body = (parts(page, model, question) if question.status == questions.OPEN
             else _why(page, model, question))
+    body = join(_settled(page, question), bounds_bar.panel(question), body)
     agent = _agent(page, question)
     if agent is not None:
         body = join(body, agent)
-    for part in (_bounds(page, question), _searched(page, question)):
+    for part in (bounds_bar.history(page, question), _cites(page, question),
+                 _searched(page, question)):
         if part is not None:
             body = join(body, part)
     return page.render(_title(question),

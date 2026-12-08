@@ -6,12 +6,13 @@ Two records are of one paper if they have
 2.  else the same arXiv id, ignoring the version;
 3.  else the same normalised title and the same surnames of the authors.
 
-"Else" means that the earlier rules do not decide. So rule 3 does not join two
-papers with different DOIs, or with different arXiv ids: they may be two
-versions of one paper or two papers, and the table does not guess. A record
-without a DOI and an arXiv id joins the paper that has its title and authors,
-so a preprint and its published version are one paper. If several papers have
-them, it stays alone.
+"Else" means that the earlier rules do not decide. Rule 3 joins two records
+with different DOIs: a conference version and its journal version are one
+paper with two texts, the journal's first (``_rank``). It does not join two
+different arXiv ids, which may be two papers, and the table does not guess.
+A record without a DOI and an arXiv id joins the paper that has its title and
+authors, so a preprint and its published version are one paper. If several
+papers have them, it stays alone.
 
 ``Table.lookalikes`` lists the pairs that look like one paper and were not
 joined, for a person to look at.
@@ -225,11 +226,10 @@ class _Group:
 
 
 def _conflict(groups: Sequence[_Group]) -> bool:
-    """Whether groups have different identifiers of one kind."""
-    return any(
-        len(frozenset().union(*(group.values(read)
-                                for group in groups))) > 1
-        for read in (_doi, _arxiv))
+    """Whether groups have different arXiv ids. Different DOIs do not
+    conflict: with one title and authors, they are versions of one paper."""
+    return len(
+        frozenset().union(*(group.values(_arxiv) for group in groups))) > 1
 
 
 def _join(groups: list[_Group], joined: Sequence[_Group]) -> list[_Group]:

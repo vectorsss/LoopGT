@@ -28,7 +28,9 @@ _ATTESTED_AT = '2026-12-01T09:00:00+00:00'
 
 
 def _text(page: str) -> str:
-    """Returns the text of a page, without its markup."""
+    """Returns the text of a page, without its markup; a place where a
+    line may break, ``<wbr>``, is no space."""
+    page = page.replace('<wbr>', '')
     return ' '.join(re.sub(r'<[^>]*>', ' ', page).split())
 
 
@@ -329,7 +331,9 @@ class ChallengeTest(fixture.SiteTestCase):
         self.assertNotIn('tree_lower_2', card)
         page = _text(files['questions/toy_tree_games.html'])
         self.assertIn(wording.QUESTION_BOUNDS, page)
-        self.assertIn('2026-12-01, lower 7/4:', page)
+        self.assertIn(
+            '2026-12-01, lower 7/4 tree_lower_7_over_4 trust level L1; added '
+            'by Test; some agent 1.0, some-model', page)
 
     def test_what_was_searched_and_reported_runs_are_shown_as_such(self):
         self._add_challenge(sealed=True)
@@ -426,8 +430,11 @@ class ChallengeTest(fixture.SiteTestCase):
                          'toy@big_conjecture')
         self.assertIn('lower 2, assuming the conjecture toy@big_conjecture:',
                       files['q/1.md'])
-        self.assertIn('lower 2, assuming the conjecture toy@big_conjecture:',
-                      _text(files['questions/toy_tree_games.html']))
+        self.assertIn(
+            f'{wording.BOUND_UNKNOWN}, lower 2 '
+            'tree_lower_2_assuming_big_conjecture assuming the conjecture '
+            'toy@big_conjecture; trust level L1',
+            _text(files['questions/toy_tree_games.html']))
 
     def test_a_challenge_that_does_not_have_its_form_is_shown_as_such(self):
         self.commit({

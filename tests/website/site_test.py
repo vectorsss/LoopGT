@@ -43,7 +43,9 @@ _RESULT = 'results/better_bound.html'
 
 
 def _text(page: str) -> str:
-    """Returns the text of a page, without its markup."""
+    """Returns the text of a page, without its markup; a place where a
+    line may break, ``<wbr>``, is no space."""
+    page = page.replace('<wbr>', '')
     return ' '.join(re.sub(r'<[^>]*>', ' ', page).split())
 
 
@@ -90,7 +92,7 @@ class LabelTest(unittest.TestCase):
                                     (use('poses_question',
                                          'p'), 'Question cited',
                                      ''), (use('contains_result',
-                                               'p'), 'Already contains',
+                                               'p'), wording.CONTAINS,
                                            ''), (use('construction', 'p', 'x'),
                                                  'Construction used', 'x')):
             with self.subTest(use=found):
@@ -143,8 +145,8 @@ class PaperPageTest(_SiteTestCase):
         self.assertIn('Question answered in part Gamma (2026) : Section 6',
                       page)
         self.assertIn(
-            'Already contained in Épsilon (2010) Abstract only was '
-            'read : Example 5.4', page)
+            'Épsilon (2010) Contains this result, at least in part · Not read '
+            'in full', _text(page))
 
     def test_each_relation_with_its_place_and_value(self):
         for path, expected in ((_TREES,
@@ -153,7 +155,7 @@ class PaperPageTest(_SiteTestCase):
                                  'Question answered in part', 'Section 6')),
                                (_QUESTION, ('Question answered: 1', 'Section 7',
                                             'Question cited: 1', 'Section 8')),
-                               (_OLDER, ('Already contains: 1',
+                               (_OLDER, ('1 claim it already contains in part',
                                          'Example 5.4'))):
             page = self._page(path)
             for words in expected:
@@ -182,8 +184,9 @@ class PaperPageTest(_SiteTestCase):
         for path in (_OLDER, _MODEL, 'papers.html', _RESULT):
             self.assertIn('Abstract only was read', files[path], path)
         # In the picture, where the words can stand on two lines.
-        self.assertIn('Already contains this result · Not read in full',
-                      _text(files[_MODEL]))
+        self.assertIn(
+            'Contains this result, at least in part · Not read in full',
+            _text(files[_MODEL]))
 
     def test_a_rejected_result_is_not_shown_as_one(self):
         files = self._files()
@@ -198,7 +201,7 @@ class PaperPageTest(_SiteTestCase):
         start = page.index('<svg', page.index('</header>'))
         picture = page[start:page.index('</svg>', start)]
         for words in ('1 of 2 statements', 'Trees: a better bound',
-                      'Gamma (2026)', 'Delta (2010)', 'Already contains',
+                      'Gamma (2026)', 'Delta (2010)', 'Contains this result',
                       'href="../results/better_bound.html"'):
             self.assertIn(words, picture)
         xml.etree.ElementTree.fromstring(f'{picture}</svg>')
@@ -290,14 +293,16 @@ class OtherPagesTest(_SiteTestCase):
         shown = _text(self._files()['index.html'])
         for words in ('4 papers on record',
                       '1 published statement reproduced in Lean',
-                      '2 results proved: 1 incremental, 1 known, 0 substantive',
-                      '2 open questions listed', '0 reviewed by a human',
-                      'Model sources 1', 'Bound advanced 1',
-                      'Question answered 2', 'Contains one of our results 1',
-                      'New results 1 incremental, 1 known, 1 not graded yet',
-                      'lower bound 13/9, improved to &gt; 59/40',
-                      'Trees: a better bound, graded incremental'):
+                      '2 claims proved in Lean and graded by a review 1 '
+                      'incremental, 1 known', '2 open questions listed',
+                      '0 of 4 models and results reviewed by a human',
+                      'Reproduced 1 of 2 statements', 'Open questions 2 listed',
+                      'Claims 1 incremental, 1 known, 1 not graded yet',
+                      'Literature 3 cited by its claims',
+                      'Trees: a better bound Incremental'):
             self.assertIn(words, shown)
+        # No solution yet: no list of the latest.
+        self.assertNotIn(wording.LATEST_SOLVED, shown)
 
     def test_every_page_says_what_it_is(self):
         head = self.corpus().head.hash
@@ -350,14 +355,15 @@ class OtherPagesTest(_SiteTestCase):
         self.commit({})
         self.assertEqual(self.corpus().human_units, ['toy'])
         page = self._files()['index.html']
-        self.assertIn('1 reviewed by a human', _text(page))
+        self.assertIn('1 of 4 models and results reviewed by a human',
+                      _text(page))
 
     def test_model(self):
         page = self._files()['models/toy.html']
         shown = _text(page)
         for words in ('Alpha-Beta (2005): a toy game', 'Model review: Agent',
                       'Reproduced in Lean: 1 of 2', 'Stmt_nonempty says',
-                      'Results on this model: 3', 'The sign of a',
+                      'Claims on this model: 3', 'The sign of a',
                       'Open questions: 2'):
             self.assertIn(words, shown)
         self.assertIn('id="finding-the-sign-of-a"', page)
@@ -366,20 +372,19 @@ class OtherPagesTest(_SiteTestCase):
         page = self._files()['questions.html']
         shown = _text(page)
         self.assertIn('Open questions: 2', shown)
-        self.assertIn('Q1 · Tree games Question What is the ratio of a tree?',
-                      shown)
-        self.assertIn('Q2 · Star games Question', shown)
+        self.assertIn('Q1 Tree games Open Q2 Star games Open', shown)
         self.assertNotIn('Proposals', shown)
         self.assertNotIn('toy_tree_games`', shown)
-        self.assertIn('href="results/better_bound.html"', page)
+        self.assertIn('href="../results/better_bound.html"',
+                      self._files()['questions/toy_tree_games.html'])
         self.assertIn('id="toy_tree_games"', page)
         self.assertIn('href="questions/toy_tree_games.html"', page)
         self.assertIn('Alpha-Beta (2005): a toy game 2 open questions', shown)
         self.assertIn('href="models/toy.html"', page)
-        self.assertIn(
-            'Questions that left the list: 1 Q3 Old games : Superseded', shown)
+        self.assertIn('Left the list 1', shown)
+        self.assertIn('Q3 Old games Superseded', shown)
         model = self._files()['models/toy.html']
-        self.assertIn('Q1 Tree games Q2 Star games', _text(model))
+        self.assertIn('Q1 Tree games Open Q2 Star games Open', _text(model))
         self.assertIn('href="../questions/toy_star_games.html"', model)
 
     def test_the_page_of_a_question(self):
@@ -448,9 +453,8 @@ class OtherPagesTest(_SiteTestCase):
         }
         self.assertEqual(found, {(2, 'toy_star_games'), (1, 'toy_tree_games')})
         shown = _text(self._files()['questions.html'])
-        self.assertIn('Q2 · Star games Question', shown)
-        self.assertLess(shown.index('Q2 · Star games'),
-                        shown.index('Q1 · Tree games'))
+        self.assertLess(shown.index('Q2 Star games'),
+                        shown.index('Q1 Tree games'))
 
     def test_every_page_has_the_search_panel(self):
         for path, content in self._files().items():
@@ -732,7 +736,7 @@ class SearchTest(_SiteTestCase):
         self.assertEqual([link['id'] for link in links_of], ['better_bound'])
         self.assertIn('trees a better bound', links_of[0]['words'])
         self.assertIn('the claim better bound says', links_of[0]['words'])
-        self.assertEqual(links_of[0]['in'], 'Already contains: Example 5.4')
+        self.assertEqual(links_of[0]['in'], f'{wording.CONTAINS}: Example 5.4')
         self.assertEqual(links_of[0]['read'], 'Abstract only was read')
         source = self._paper('The toy game')['links']
         self.assertIn(('model', 'toy'),
@@ -879,11 +883,12 @@ class CommandTest(_SiteTestCase):
 
     def test_pairs_that_were_not_joined_are_reported(self):
         records = fixture.better_bound_sources()
+        # Two DOIs are versions of one paper; two arXiv ids may be two papers.
         records.append(
             fixture.source('A question',
                            authors=['D. Delta'],
-                           doi='10.1000/other'))
-        records[3]['doi'] = '10.1000/one'
+                           arxiv='2301.00002'))
+        records[3]['arxiv'] = '2301.00001'
         self.commit({
             'results/better_bound/sources.json': fixture.sources_json(*records)
         })

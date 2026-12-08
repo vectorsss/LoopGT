@@ -91,22 +91,28 @@ class MergeTest(unittest.TestCase):
             _entry('r2', arxiv='1701.07614', year=2017, venue='Proceedings'))
         self.assertEqual(table.papers[0].venue, 'Proceedings, 2017')
 
-    def test_two_dois_are_not_joined_by_the_title(self):
-        table = _table(_entry('r1', doi='10.1000/conference'),
-                       _entry('r2', doi='10.1000/journal'))
-        self.assertEqual(len(table.papers), 2)
-        self.assertEqual(len(table.lookalikes), 1)
-        self.assertIn('other identifiers', table.lookalikes[0][2])
+    def test_two_dois_with_one_title_and_authors_are_two_versions(self):
+        table = _table(
+            _entry('r1',
+                   doi='10.1000/conference',
+                   venue='Proceedings',
+                   year=2024),
+            _entry('r2', doi='10.1000/journal', venue='Journal', year=2026))
+        self.assertEqual(len(table.papers), 1)
+        self.assertEqual(len(table.papers[0].texts), 2)
+        self.assertEqual(table.papers[0].venue, 'Journal, 2026')
+        self.assertEqual(table.lookalikes, ())
 
     def test_two_arxiv_ids_are_not_joined_by_the_title(self):
         table = _table(_entry('r1', arxiv='1701.07614'),
                        _entry('r2', arxiv='1801.07614'))
         self.assertEqual(len(table.papers), 2)
         self.assertEqual(len(table.lookalikes), 1)
+        self.assertIn('other identifiers', table.lookalikes[0][2])
 
     def test_a_record_without_an_id_does_not_choose(self):
-        table = _table(_entry('r1', doi='10.1000/conference'),
-                       _entry('r2', doi='10.1000/journal'), _entry('r3'))
+        table = _table(_entry('r1', arxiv='1701.07614'),
+                       _entry('r2', arxiv='1801.07614'), _entry('r3'))
         self.assertEqual(len(table.papers), 3)
         self.assertEqual(len(table.lookalikes), 3)
 
@@ -239,20 +245,21 @@ class SlugTest(unittest.TestCase):
                 self.assertEqual(len(set(slugs)), len(slugs))
 
     def test_the_older_paper_keeps_the_slug_when_it_gains_a_record(self):
-        table = _table(_entry('r1', seen=1, doi='10.1000/b'),
-                       _entry('r2', seen=2, doi='10.1000/a'),
-                       _entry('r3', seen=3, doi='10.1000/b'))
-        self.assertEqual({p.slug: p.texts[0].doi for p in table.papers}, {
-            'smith-a-bound': '10.1000/b',
-            'smith-a-bound-2': '10.1000/a'
+        # Two arXiv ids keep one title and authors two papers.
+        table = _table(_entry('r1', seen=1, arxiv='1701.00002'),
+                       _entry('r2', seen=2, arxiv='1701.00001'),
+                       _entry('r3', seen=3, arxiv='1701.00002'))
+        self.assertEqual({p.slug: p.texts[0].arxiv for p in table.papers}, {
+            'smith-a-bound': '1701.00002',
+            'smith-a-bound-2': '1701.00001'
         })
 
     def test_a_second_paper_gets_a_number(self):
-        table = _table(_entry('r1', seen=1, doi='10.1000/b'),
-                       _entry('r2', seen=2, doi='10.1000/a'))
-        self.assertEqual({p.slug: p.texts[0].doi for p in table.papers}, {
-            'smith-a-bound': '10.1000/b',
-            'smith-a-bound-2': '10.1000/a'
+        table = _table(_entry('r1', seen=1, arxiv='1701.00002'),
+                       _entry('r2', seen=2, arxiv='1701.00001'))
+        self.assertEqual({p.slug: p.texts[0].arxiv for p in table.papers}, {
+            'smith-a-bound': '1701.00002',
+            'smith-a-bound-2': '1701.00001'
         })
 
 
