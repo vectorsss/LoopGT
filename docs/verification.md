@@ -309,8 +309,14 @@ names one, a certificate for L4, a Reviewer `APPROVE` and a sealed or
 frozen claim before `verified` (or, for a solution of a challenge, a seal
 without a review at L1, `seal.seal_derived`), the grade `SUBSTANTIVE`
 before `approved`, a human sign-off before `accepted`, and for each of
-these a specification that is not stale. `status` also lists the stale
-results with the reason. `status --write` regenerates the index of the
+these a specification that is not stale. An informal result, at level I,
+has none of these statuses and no Lean theorem; the ledger compares its
+record and its `claim.md` with what the generator writes from its
+challenge, and checks the form of its `proof.md`
+(`docs/review_modes.md`, "Informal results"). `status` also lists the stale
+results with the reason, and the informal results with what the solutions
+of their challenges have since proved or contradicted. `status --write`
+regenerates the index of the
 models and the results, `results/README.md`, from the domain packs and the
 records
 (`docs/ci.md`, "Results index"). It runs no Lean: the index counts the

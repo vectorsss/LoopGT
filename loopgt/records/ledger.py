@@ -13,7 +13,7 @@ Record format::
       "domain": "<domain pack name>",
       "result_class": "property | bound | complexity | construction",
       "claim": "<one sentence>",
-      "trust_level": "L1 | L2 | L3 | L4 | L5",
+      "trust_level": "L1 | L2 | L3 | L4 | L5 | I",
       "status": "candidate | evidence | verified | approved | accepted
                  | rejected",
       "lean_theorem": "<fully qualified name or null>",
@@ -48,6 +48,19 @@ such a claim; a record that names another one is refused.
 ``title`` is the heading under which the result is shown: one line of at most
 ``MAX_TITLE`` characters, with no final period (``title_problem``). It may be
 left out, and then the id stands in for it (``Result.heading``).
+
+Informal results
+================
+
+A result at the trust level ``I`` is a proof in natural language of what a
+sealed challenge asks, which agents checked and Lean did not
+(``loopgt.records.informal``). Its record names the challenge, the side and
+the value in the key ``informal_of``, it has no claim unit, and its status is
+``candidate`` or ``rejected``: no status that says a check passed. What it is
+beyond that, standing, proved in Lean since, contradicted by a solution, is
+derived from the solutions of its challenge and never stored
+(``informal.states``). The index shows, as its review level, the lower level
+of its Setup and its challenge.
 
 Verdict and grade
 =================
@@ -147,6 +160,7 @@ from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import paths
 from loopgt.core import seal
+from loopgt.records import informal
 from loopgt.records import sources
 
 RECORD_NAME = 'result.json'
@@ -163,7 +177,7 @@ CALIBRATION_NAME = 'calibration.md'
 FINDINGS_NAME = 'findings.md'
 SETUP_REVIEW_NAME = 'setup_review.md'
 
-TRUST_LEVELS = ('L1', 'L2', 'L3', 'L4', 'L5')
+TRUST_LEVELS = ('L1', 'L2', 'L3', 'L4', 'L5', informal.TRUST_LEVEL)
 STATUSES = ('candidate', 'evidence', 'verified', 'approved', 'accepted',
             'rejected')
 
@@ -203,6 +217,7 @@ class Result:
     review_run: str | None = None
     unverified_sources: tuple[str, ...] = ()
     title: str | None = None
+    informal_of: object = None
 
     @property
     def heading(self) -> str:
@@ -294,7 +309,8 @@ def load_all(root: pathlib.Path) -> tuple[list[Result], list[str]]:
                        review_run=raw.get('review_run'),
                        unverified_sources=_string_tuple(
                            raw.get('unverified_sources', [])),
-                       title=raw.get(TITLE)))
+                       title=raw.get(TITLE),
+                       informal_of=raw.get(informal.KEY)))
         except (json.JSONDecodeError, KeyError, TypeError) as error:
             problems.append(f'{record.relative_to(root)}: unreadable '
                             f'({type(error).__name__}: {error})')
@@ -533,6 +549,7 @@ def validate(root: pathlib.Path, result: Result) -> list[str]:
     named = theorem_problem(root, result.domain, result.result_id,
                             result.lean_theorem)
     problems += [named] if named else []
+    problems += informal.problems(root, result)
     problems += _certificate_problems(root, result)
     if result.status == 'accepted' and not result.human_signoff:
         problems.append('status "accepted" needs a human_signoff')
@@ -628,6 +645,19 @@ def stale_label(reasons: list[str]) -> str | None:
     return f'stale: {reasons[0]}{more}'
 
 
+def _specification(root: pathlib.Path, result: Result) -> str:
+    """What the index shows as a result's review level: the level of its
+    specification (``seal.result_level``), or ``stale`` and a reason
+    (``stale_label``). An informal result's specification is its Setup and
+    its challenge (``informal.specification``)."""
+    if result.trust_level == informal.TRUST_LEVEL:
+        found, _ = informal.parse(result)
+        if found is not None:
+            return informal.specification(root, found)
+    return (stale_label(result_stale(root, result.domain, result.result_id)) or
+            seal.result_level(root, result.domain, result.result_id))
+
+
 def _grade_order(result: Result) -> tuple[int, str]:
     """Returns a row's sort key: its grade, ungraded last, then its id."""
     grade = result.review_significance
@@ -648,8 +678,10 @@ def render_table(root: pathlib.Path, results: list[Result]) -> str:
         links to ``<id>/summary.md``, or to ``<id>/`` if the result has no
         summary, relative to ``results/``. ``Review level`` is the review
         level of the result's specification (``seal.result_level``), or
-        ``stale`` and a reason (``stale_label``), and ``Grade`` the
-        Reviewer's grade, ``-`` before the first review.
+        ``stale`` and a reason (``stale_label``); for an informal result,
+        the lower level of its Setup and its challenge
+        (``informal.specification``). ``Grade`` is the Reviewer's grade,
+        ``-`` before the first review.
     """
     lines = [
         '| Result | Domain | Class | Status | Grade | Review level | Trust '
@@ -661,9 +693,7 @@ def render_table(root: pathlib.Path, results: list[Result]) -> str:
         target = f'{result.result_id}/'
         if summary.is_file():
             target += SUMMARY_NAME
-        level = stale_label(result_stale(root, result.domain, result.result_id))
-        if level is None:
-            level = seal.result_level(root, result.domain, result.result_id)
+        level = _specification(root, result)
         cells = [
             _cell(cell)
             for cell in (f'[{result.result_id}]({target})', result.domain,

@@ -37,6 +37,7 @@ from loopgt.core import lean_audit
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.core import solutions
+from loopgt.records import informal
 from loopgt.records import lean_certificates
 from loopgt.records import ledger
 from loopgt.records import scaffold
@@ -156,6 +157,8 @@ def _cmd_status(args: argparse.Namespace, root: pathlib.Path) -> int:
               '(docs/review_modes.md, "Stale seals"):')
         for result, reason in stale:
             print(f'  {result.result_id} ({result.status}): {reason}')
+    for line in informal.report(root, results):
+        print(line)
     if args.write:
         ledger.write_index(root, results)
         print(f'wrote {ledger.INDEX_PATH}')

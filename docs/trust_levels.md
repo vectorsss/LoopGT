@@ -10,6 +10,7 @@ component it depends on.
 | L3 | Lean plus a human-approved literature axiom | the cited theorem and its transcription | `registry/` |
 | L4 | a frozen checker with exact or outward-rounded arithmetic, via `python -m loopgt verify` | the checker's implementation | `domains/<d>/checkers.py`; the certificates in `results/<id>/` |
 | L5 | floating point, sampling, local optimisation | nothing | `runs/` |
+| I | agents that read a proof in natural language | those agents: no machine read the proof | `results/<id>/proof.md` |
 
 Rules:
 
@@ -18,6 +19,13 @@ Rules:
     for it.
 *   A result that combines components takes the weakest level. A Lean
     theorem that relies on a certified numerical bound is L4, not L1.
+*   A result at level I is an *informal result*: a proof in natural
+    language of what a sealed, calibrated challenge asks. Lean read its
+    statement and nothing of its proof, so the ledger refuses `verified`,
+    `approved` and `accepted` for it as well, and it is never counted with
+    the results that a machine checked. A solution of the same challenge
+    may later prove it in Lean, or contradict it
+    (`docs/review_modes.md`, "Informal results").
 *   Every level also trusts that the Setup matches the source. If the
     Setup is wrong, every audit still passes. The trust level says nothing
     about that. The *review level* does (`docs/review_modes.md`): `human`
