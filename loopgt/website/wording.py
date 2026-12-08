@@ -128,12 +128,13 @@ HUMAN_REVIEWED = ('model or result reviewed by a human',
 NOTHING_ELSE_FINAL = 'nothing else is final'
 OF_ALL = '{count} of {all}'
 # Where the questions of some models stand, in the same words wherever they
-# are counted (bounds_bar.standing): the open ones of those listed, then
-# why the others left the list, then the solutions.
-OPEN_OF = '{open} open of {listed} listed'
-OF_LISTED = 'of {listed} listed'
-COUNT_MOVED = '{count} with bounds moved'
+# are counted (bounds_bar.standing): parts that add up to those listed, the
+# open ones by state as the badges of the list say, then the solutions.
+COUNT_LISTED = '{count} listed'
+COUNT_OPEN = '{count} open ({states})'
 COUNT_SETTLED = '{count} settled by a solution'
+COUNT_MOVED = '{count} with bounds moved'
+COUNT_UNSOLVED = '{count} with no solution yet'
 
 FILTER_ALL = 'All'
 

@@ -365,10 +365,10 @@ class ChallengeTest(fixture.SiteTestCase):
                 fixture.FRONTIER[:tree] + fixture.FRONTIER[star:],
         })
         files = self._files()
-        words = '1 open of 3 listed; 1 answered, 1 superseded · 1 solution'
-        self.assertIn(
-            'open question of 3 listed; 1 answered, 1 superseded · 1 '
-            'solution', _text(files['index.html']))
+        # Its parts add up to those listed, as the badges of the list do.
+        words = ('3 listed: 1 open (1 with no solution yet), 1 answered, 1 '
+                 'superseded · 1 solution')
+        self.assertIn(f'1 open question {words}', _text(files['index.html']))
         self.assertIn(f'Open questions {words}', _text(files['papers.html']))
         self.assertIn(words, _text(files['models.html']))
         self.assertIn(words, _text(files['models/toy.html']))
