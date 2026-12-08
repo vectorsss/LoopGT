@@ -1030,6 +1030,23 @@ model of its own and judges no mathematics:
     success of each earlier attempt in its own, from the four lines that
     end each run (`ATTEMPT:`, `METHOD:`, `OBSTACLE:`, `SEARCHED:`). The
     runs that a Solver started are kept with its own.
+*   **Planning.** A round in which a direction gets two Solvers or more, or
+    whose challenge has attempts on record, starts with one run of a
+    planner: a Researcher that follows `agents/prompts/solve_planning.md`
+    in a work tree of its own (`loopgt/pipelines/solve_planning.py`). It
+    reads the challenge, its solutions and what the earlier attempts
+    reported, and writes `plan.json` in its run directory: for each Solver
+    of the round a direction, a method family, a route with its first
+    concrete step, and what to avoid. It may split the Solvers between the
+    directions otherwise than the scheduler would, as long as each
+    direction keeps one, and two routes of one direction have different
+    families. The scheduler checks that form and nothing else. Each brief
+    then has its route and the families of the other Solvers of the round.
+    A route is advice: a Solver may leave it, and its attempt is checked as
+    any other. A planner that fails, or a plan without that form, is
+    logged, and the round runs with plain briefs. A first round with one
+    Solver for each direction has no planner, since it has nothing to tell
+    apart yet, and `--no-planning` starts none at all.
 *   **Checking.** No Solver's word counts. An attempt holds if its branch
     only adds files, regular ones, that make one solution of that challenge
     and direction; the gate's Lean lint passes on them under the strict
@@ -1053,8 +1070,9 @@ model of its own and judges no mathematics:
     `--auto-solve` starts no Solver until that stage has ended: a solution
     would move the paper's tip from under it. Run the paper again then.
 *   **Attempts.** Every attempt is kept in `runs/solve/<d>@<question>.json`,
-    which is not committed; run again, the scheduler goes on from the
-    rounds it ran. The report of the paper lists each solution, the last
+    with its round and the family of its route, and so is the plan of each
+    round that had one. The file is not committed; run again, the scheduler
+    goes on from the rounds it ran. The report of the paper lists each solution, the last
     obstacle of each direction left without one, and what each Solver said
     it searched without success, which the record of the paper keeps
     under `searched` (`loopgt/records/searched.py`). The question's page
@@ -1183,7 +1201,10 @@ where `LOOPGT_RUN_DIR` is set.
     without success, `results/<claim>/searched.json`. Each run goes with
     one solution: the one of its direction, and a run in a direction
     without a solution with the first one delivered. The runs a Solver
-    started come with it. A run that was voided, has not ended, or lacks
+    started come with it. The run of a round's planner goes with the first
+    solution delivered that has an attempt of its round, so the planner of
+    a round that leads to no solution is not published. A run that was
+    voided, has not ended, or lacks
     one of the fields that the gate asks of a new entry is left out, with
     what it searched, and the outcome names it. A run goes with one
     solution once: `runs/solve/<d>@<question>.json` names the runs
@@ -1350,11 +1371,16 @@ neither by `--profile` nor by `LOOPGT_PROFILE`, gets the file's `default`:
 | Profile | Challenges | Rounds of each | Solvers, rounds | Research | Agents | For |
 |---|---|---|---|---|---|---|
 | `standard` (default) | the 4 that the survey ranks first | 2 | 2, 1 | 1 candidate | as you set them | a large plan, as Claude Max 20x: about half of `full` |
-| `lite` | the 2 first | 2 | 1, 1 | none | Provers and Solvers on `claude-sonnet-5-5` at `medium` effort, with `claude-code`; the Reviewers as you set them | a small plan, as Claude Max 5x |
+| `lite` | the 2 first | 2 | 1, 1, no planner | none | Provers and Solvers on `claude-sonnet-5-5` at `medium` effort, with `claude-code`; the Reviewers as you set them | a small plan, as Claude Max 5x |
 | `full` | all | 3 | 2, 2 | 1 candidate | as you set them | everything: the defaults of the flags |
+| `deep` | the first | 3 | 3, 5 | 1 candidate | as you set them | one question worked on in depth |
 
-`standard` and `lite` also wait when a usage limit is reached
-(`--wait-on-limit 12`, below); `full` leaves every flag as it is.
+`standard`, `lite` and `deep` also wait when a usage limit is reached
+(`--wait-on-limit 12`, below); `full` leaves every flag as it is. `deep`
+puts the Solvers of several challenges on one: three at once for five
+rounds, each round with a planner, since a direction then has two Solvers
+(above, "Solvers in parallel"). Its Solvers alone are fifteen runs, so
+price it with `--estimate` first, and give it a `--budget`.
 
 *   A profile's `options` are defaults of the command's flags; a flag on the
     command line wins, and a command without the flag ignores it.
@@ -1387,7 +1413,9 @@ that record. A round starts one for each direction of a challenge at least,
 unknown, and the estimate takes the most that a recorded paper made, up to
 `--challenges`. A review that asks for another round, or a target that is
 hard to prove, can double a challenge, and one Solver's run can take
-several times the average.
+several times the average. A round's planner is one more run, of a
+Researcher: its cost is part of the Solvers' once a record has one, and is
+not counted before.
 
 `auto-solve <question> --estimate` prices the Solvers of that command on
 one challenge in the same way: the rounds that the challenge still has from
@@ -1414,7 +1442,8 @@ nothing. A profile may set a budget too (`"budget": 10000000`).
 
 `auto-solve <question> --budget 10M` caps one command of `auto-solve` in
 the same way. Before each round the scheduler adds up the tokens of the
-Solvers' runs of this command, with the runs they started; once they reach
+Solvers' and the planners' runs of this command, with the runs they
+started; once they reach
 the budget no further round starts, what the rounds verified is delivered,
 and the next run of the command goes on with the rounds that are left.
 

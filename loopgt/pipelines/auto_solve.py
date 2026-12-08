@@ -27,7 +27,9 @@ made:
 
 Each run goes with one solution: the one of its direction, and a run in a
 direction without one with the first solution delivered, ``lower`` before
-``upper``. The runs they started come with them. A run that was voided,
+``upper``. The runs they started come with them. The run of a round's
+planner (``solve``, "Planning") goes with the first solution delivered that
+has an attempt of its round. A run that was voided,
 has not ended, or lacks a field that the gate asks of a new entry
 (``unit_runs.REQUIRED``) is left out, with what it searched, and the
 outcome says so. A run is delivered once: the attempts' file
@@ -175,16 +177,20 @@ class _Delivery:
             return found, delivered
         for number, side in enumerate(sorted(outcome.best)):
             attempts = _assigned(outcome, delivered, side, number == 0)
-            found.append(self.one(outcome.best[side], attempts))
+            planners = _planners(outcome, attempts, delivered)
+            found.append(self.one(outcome.best[side], attempts, planners))
             delivered += [attempt['run_id'] for attempt in attempts]
+            delivered += planners
             _note_delivered(self.root, self.unit, delivered)
         return found, delivered
 
-    def runs(self, attempts: Sequence[dict]) -> tuple[list[str], dict]:
-        """The runs of some attempts, with the runs they started, that a
-        record keeps; and each that it leaves out, with why."""
+    def runs(self, attempts: Sequence[dict],
+             planners: Sequence[str]) -> tuple[list[str], dict]:
+        """The runs of some attempts and of the planners of their rounds,
+        with the runs they started, that a record keeps; and each that it
+        leaves out, with why."""
         kept, left = [], {}
-        own = [attempt['run_id'] for attempt in attempts]
+        own = [*planners, *(attempt['run_id'] for attempt in attempts)]
         for run_id in unit_runs.with_descendants(self.root, own):
             why = _left_out(pipeline.read_record(self.root, run_id))
             if why:
@@ -193,14 +199,15 @@ class _Delivery:
                 kept.append(run_id)
         return kept, left
 
-    def one(self, best: dict, attempts: Sequence[dict]) -> SolutionDelivered:
+    def one(self, best: dict, attempts: Sequence[dict],
+            planners: Sequence[str]) -> SolutionDelivered:
         """Writes one solution's branch, from the base, and delivers it."""
         claim = best['claim']
         repository = self.repository
         home = repository.branch() or repository.git('rev-parse', 'HEAD')
         branch = repository.free_name(f'{delivery.AGENT_PREFIX}solve-'
                                       f'{delivery.slug(claim)}')
-        kept, left = self.runs(attempts)
+        kept, left = self.runs(attempts, planners)
         entries = [
             found for found in searched_lib.from_attempts(self.unit, attempts)
             if found['run_id'] in kept
@@ -309,6 +316,22 @@ def _assigned(outcome: solve.SolveOutcome, delivered: Sequence[str], side: str,
         if run_id and run_id not in delivered and attempt['side'] in sides:
             found.append(attempt)
     return found
+
+
+def _planners(outcome: solve.SolveOutcome, attempts: Sequence[dict],
+              delivered: Sequence[str]) -> list[str]:
+    """The planners' runs that go with a solution: those of the rounds of
+    its attempts that no solution carries yet (module docstring,
+    "Delivery")."""
+    rounds = {
+        (attempt.get('base'), attempt.get('round')) for attempt in attempts
+    }
+    return [
+        plan['run_id']
+        for plan in outcome.plans
+        if (plan.get('base'),
+            plan.get('round')) in rounds and plan['run_id'] not in delivered
+    ]
 
 
 def auto_solve(root: pathlib.Path,

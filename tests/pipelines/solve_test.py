@@ -17,6 +17,7 @@ from loopgt.core import solutions
 from loopgt.launcher import run_record
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import solve
+from loopgt.pipelines import solve_planning
 from loopgt.records import scaffold
 from tests import fake_repo
 from tests.records import unit_runs_test
@@ -134,6 +135,47 @@ def write_helper(tree: pathlib.Path, run_dir: str) -> None:
 
 
 @unittest.skipUnless(shutil.which('git'), 'git is not installed')
+class ScriptedPlanner:
+    """Plays the planner of a round: it writes the next of its plans to its
+    run directory. A plan is what ``plan.json`` holds, a text to write as it
+    is, or None for a run that fails.
+
+    Attributes:
+        tasks: The task of each run.
+    """
+
+    def __init__(self, plans):
+        self.plans = list(plans)
+        self.tasks: list[str] = []
+
+    def __call__(self, argv, cwd, env, stdin):
+        del argv, stdin  # Unused.
+        folder = cwd / env[run_record.RUN_DIR_ENV]
+        self.tasks.append((folder / 'prompt.md').read_text())
+        plan = self.plans.pop(0)
+        if plan is None:
+            return 1
+        (folder / solve_planning.NAME
+        ).write_text(plan if isinstance(plan, str) else json.dumps(plan))
+        return 0
+
+
+def agents(solver, planner):
+    """Returns an executor that plays the Solvers and the planner."""
+
+    def executor(argv, cwd, env, stdin):
+        agent = (planner if env['LOOPGT_ROLE'] == solve_planning.PLANNER_ROLE
+                 else solver)
+        return agent(argv, cwd, env, stdin)
+
+    return executor
+
+
+def route(side: str, family: str, text: str = 'Start with it.', **more) -> dict:
+    """Returns one route of a plan, as ``plan.json`` holds it."""
+    return {'direction': side, 'family': family, 'route': text, **more}
+
+
 class SolveTest(fake_repo.TestCase):
     """The scheduler on the toy challenge, a bound with two sides."""
 
@@ -151,6 +193,8 @@ class SolveTest(fake_repo.TestCase):
         """Runs the scheduler with a scripted Solver that follows plans."""
         self.solver = ScriptedSolver(self.lean, plans)
         options.setdefault('rounds', 1)
+        # The planned rounds have their tests (``solve_planning_test``).
+        options.setdefault('planning', False)
         return solve.solve(self.root,
                            'toy',
                            QUESTION,

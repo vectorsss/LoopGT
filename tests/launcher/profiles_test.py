@@ -82,9 +82,18 @@ class LoadTest(fake_repo.TestCase):
         root = pathlib.Path(__file__).resolve().parents[2]
         roles = {path.stem for path in (root / 'agents' / 'roles').glob('*.md')}
         found = profiles.load(root, roles)
-        self.assertEqual(sorted(found), ['full', 'lite', 'standard'])
+        self.assertEqual(sorted(found), ['deep', 'full', 'lite', 'standard'])
         self.assertEqual(profiles.default(root), 'standard')
         self.assertEqual(found['full'].options, {})
+        # Only the small plan goes without a planner; one question in depth
+        # has more Solvers than they are directions, so every round has one.
+        self.assertEqual(
+            {
+                name for name, profile in found.items()
+                if profile.options.get('planning') is False
+            }, {'lite'})
+        self.assertEqual(found['deep'].options['challenges'], 1)
+        self.assertGreater(found['deep'].options['solvers'], 2)
         # The Reviewers keep the model that the operator sets.
         for profile in found.values():
             for by_role in profile.models.values():
@@ -179,6 +188,30 @@ class FlagTest(fake_repo.TestCase):
         args, _ = self._parse(
             ['auto-paper', 'toy', '--profile', 'small', '--challenges=all'], {})
         self.assertIsNone(args.challenges)
+
+    def test_a_switch_of_the_profile_is_a_default_too(self):
+        table = json.loads((self.root / profiles.PROFILES_FILE).read_text())
+        table['profiles']['small']['options']['planning'] = False
+        _write(self.root, table)
+        for command in (['auto-solve', 'toy@q'], ['auto-paper', 'toy']):
+            with self.subTest(command=command):
+                args, said = self._parse([*command, '--profile', 'small'], {})
+                self.assertFalse(args.planning)
+                self.assertIn('--no-planning;', said)
+                # Given on the command line, either way, it stays.
+                args, said = self._parse(
+                    [*command, '--profile', 'small', '--planning'], {})
+                self.assertTrue(args.planning)
+                self.assertNotIn('planning', said)
+        args, _ = self._parse(
+            ['auto-solve', 'toy@q', '--profile', 'small', '--no-planning'], {})
+        self.assertFalse(args.planning)
+
+    def test_planning_is_on_without_a_profile_that_says_otherwise(self):
+        for command in (['auto-solve', 'toy@q'], ['auto-paper', 'toy']):
+            with self.subTest(command=command):
+                args, _ = self._parse([*command, '--profile', 'small'], {})
+                self.assertTrue(args.planning)
 
     def test_auto_solve_takes_the_rounds_of_solvers(self):
         args, _ = self._parse(['auto-solve', 'toy@q', '--profile', 'small'], {})

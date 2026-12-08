@@ -32,12 +32,26 @@ the record of the paper looks for them.
 The brief
 =========
 
-A Solver's task names the challenge and its direction, the best value that
-a solution on the base or an earlier attempt proves on each side, and the
-method, the obstacle and what was searched without success of each earlier
-attempt in that direction, from the lines that end its run. A verified
-attempt's branch stays, so that a later Solver can read its proof with
-``git show``. The runs that a Solver started are kept with its own.
+A Solver's task (``solve_briefs``) names the challenge and its direction,
+the best value that a solution on the base or an earlier attempt proves on
+each side, and the method, the obstacle and what was searched without
+success of each earlier attempt in that direction, from the lines that end
+its run. A verified attempt's branch stays, so that a later Solver can read
+its proof with ``git show``. The runs that a Solver started are kept with
+its own.
+
+Planning
+========
+
+With ``planning``, a round that is worth a plan starts with one planner's
+run, which gives each Solver of the round a route: a method family and its
+first step (``solve_planning``). A Solver's brief then has its route and
+the families of the other Solvers of the round. A route is advice: the
+Solver may leave it, and the checks below are the same. The planner may
+split the Solvers between the directions otherwise than the scheduler
+deals them. Its run is recorded with the round (``plans`` in the file of
+the attempts) and counts for the budget; without a plan that passes its
+check the round runs with plain briefs.
 
 Checking
 ========
@@ -91,8 +105,9 @@ from loopgt.pipelines import budget
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import seal_solutions
+from loopgt.pipelines import solve_briefs
+from loopgt.pipelines import solve_planning
 from loopgt.records import lean_certificates
-from loopgt.records import searched as searched_lib
 from loopgt.records import unit_runs
 
 SOLVER_ROLE = 'solver'
@@ -129,6 +144,8 @@ class SolveOptions:
         budget: The weighted tokens that the runs of this invocation may
             use (``budget``), or None for no limit. Past it, no further
             round starts.
+        planning: Start a planner before each round that is worth a plan
+            (module docstring, "Planning").
     """
     solvers: int = DEFAULT_SOLVERS
     rounds: int = DEFAULT_ROUNDS
@@ -136,6 +153,7 @@ class SolveOptions:
     allow_unlocked: bool = False
     bot: bool = False
     budget: int | None = None
+    planning: bool = True
 
 
 @dataclasses.dataclass(frozen=True)
@@ -149,22 +167,29 @@ class SolveOutcome:
             and ``run_id``. Empty if the sides cross.
         attempts: Every attempt, in the order they ran (module docstring).
         crossing: Why the sides cannot both hold, or ''.
-        run_ids: The Solvers' runs of this invocation.
+        run_ids: The runs of this invocation: the Solvers', and the
+            planners'.
+        plans: The plan of each round that had a planner's run: its
+            ``base`` and ``round``, its ``run_id`` and its ``routes``, none
+            if the plan was not used.
     """
     challenge: str
     best: dict[str, dict]
     attempts: tuple[dict, ...]
     crossing: str
     run_ids: tuple[str, ...]
+    plans: tuple[dict, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
 class _Job:
-    """One Solver's run: its direction, its branch and its task."""
+    """One Solver's run: its direction, its branch, its task, and the
+    family of its route if the round has a plan."""
     number: int
     side: str
     branch: str
     task: str
+    family: str = ''
 
 
 def directions(challenge: challenges.Challenge) -> tuple[str, ...]:
@@ -183,6 +208,36 @@ def runs_a_round(challenge: challenges.Challenge, solvers: int) -> int:
 def state_path(root: pathlib.Path, challenge: str) -> pathlib.Path:
     """Returns where the attempts on a challenge are recorded."""
     return root / paths.RUNS_DIR / STATE_DIR / f'{challenge}.json'
+
+
+def dealt(challenge: challenges.Challenge, solvers: int) -> list[str]:
+    """The direction of each Solver of a round, as the scheduler deals them
+    (module docstring, "Rounds")."""
+    open_sides = list(directions(challenge))
+    return [
+        open_sides[i % len(open_sides)]
+        for i in range(runs_a_round(challenge, solvers))
+    ]
+
+
+def rounds_planned(root: pathlib.Path, challenge: challenges.Challenge,
+                   base: str, solvers: int, rounds: int) -> int:
+    """How many of the rounds that a challenge still has from a commit
+    start with a planner (module docstring, "Planning"): every one but, at
+    most, the first, which has one only if it is worth a plan.
+
+    Args:
+        root: Repository root.
+        challenge: The challenge.
+        base: The commit.
+        solvers: How many Solvers run at once.
+        rounds: How many rounds the challenge gets from the commit, counting
+            those run before.
+    """
+    state = _load_state(root, challenge.unit, base)
+    left = max(rounds - int(state.get('rounds') or 0), 0)
+    first = solve_planning.wanted(dealt(challenge, solvers), state['attempts'])
+    return left if first else max(left - 1, 0)
 
 
 def rounds_run(root: pathlib.Path, challenge: str, base: str) -> int:
@@ -297,60 +352,6 @@ def closing_lines(text: str) -> dict[str, str]:
     for key, value in _CLOSING.findall(text):
         found[key] = value.strip()[:_LONGEST_LINE]
     return found
-
-
-def brief(challenge: challenges.Challenge, side: str, best: Mapping[str, dict],
-          earlier: Sequence[dict]) -> str:
-    """Returns a Solver's task (module docstring, "The brief").
-
-    Args:
-        challenge: The challenge.
-        side: The direction to work in.
-        best: The best solution of each direction, from the base or from a
-            verified attempt: its ``claim`` and ``value``, and the
-            ``branch`` that holds it if it is an attempt's.
-        earlier: The attempts in this direction so far.
-    """
-    lines = [
-        f'Solve the challenge `{challenge.unit}` in the direction `{side}`, '
-        'as `agents/roles/solver.md` says, in this work tree.', ''
-    ]
-    for direction, found in sorted(best.items()):
-        where = (f', on the branch `{found["branch"]}` (read it with '
-                 f'`git show {found["branch"]}:<path>`)'
-                 if found.get('branch') else '')
-        lines.append(f'*   The best `{direction}` so far: '
-                     f'{found.get("value") or "proved"}, by `{found["claim"]}`'
-                     f'{where}.')
-    if side not in best:
-        lines.append(f'*   No solution of `{side}` exists yet: beat the '
-                     'baseline of the challenge.')
-    if earlier:
-        lines += ['', 'Earlier attempts in this direction:', '']
-        lines += [_earlier_line(attempt) for attempt in earlier]
-    lines += [
-        '', 'In this run: one solution, in this direction, with no '
-        'hypothesis (no `--assuming`). Commit it on the branch you are on; '
-        'do not push and open no pull request: the scheduler that started '
-        'you checks it and delivers it. End with the four lines of '
-        '`agents/roles/solver.md`, "When a pipeline started you".'
-    ]
-    return '\n'.join(lines) + '\n'
-
-
-def _earlier_line(attempt: Mapping[str, str | None]) -> str:
-    """The line of an earlier attempt in a Solver's brief: its outcome and
-    what its closing lines said."""
-    parts = [
-        f'*   Run `{attempt.get("run_id") or "-"}`: {attempt["outcome"]}' +
-        (f', {attempt["value"]}' if attempt.get('value') else '')
-    ]
-    for key, label in (('method', 'Method'), ('obstacle', 'Obstacle'),
-                       ('searched', 'Searched without success')):
-        said = attempt.get(key) or ''
-        if said and not (key == 'searched' and searched_lib.is_nothing(said)):
-            parts.append(f'{label}: {said}')
-    return '. '.join(parts) + '.'
 
 
 @contextlib.contextmanager
@@ -574,16 +575,59 @@ class _Scheduler:
         return (self.challenge.kind == challenges.CONJECTURE and any(
             side in best for side in (solutions.PROOF, solutions.REFUTATION)))
 
-    def jobs(self, best: Mapping[str, dict]) -> list[_Job]:
-        """The runs of the next round (module docstring, "Rounds")."""
-        open_sides = list(directions(self.challenge))
-        sides = [
-            open_sides[i % len(open_sides)]
-            for i in range(runs_a_round(self.challenge, self.options.solvers))
-        ]
+    def sides(self) -> list[str]:
+        """The direction of each Solver of the next round, as the scheduler
+        deals them (``dealt``)."""
+        return dealt(self.challenge, self.options.solvers)
+
+    def plan(self, best: Mapping[str, dict],
+             sides: Sequence[str]) -> list[solve_planning.Route]:
+        """Asks a planner for the routes of the next round, if the round is
+        worth a plan (module docstring, "Planning").
+
+        Returns:
+            A route for each Solver of the round, or none: without a plan,
+            or with one that cannot be used.
+        """
+        attempts = self.state['attempts']
+        if not (self.options.planning and
+                solve_planning.wanted(sides, attempts)):
+            return []
+        context = pipeline.make_context(self.root,
+                                        self.options.permission,
+                                        self.options.allow_unlocked,
+                                        environ=self.environ,
+                                        executor=self.executor,
+                                        log=self.log,
+                                        bot=self.options.bot)
+        text = solve_planning.task(
+            self.challenge, sides, solve_briefs.standing_lines(best), [
+                solve_briefs.earlier_line(attempt, with_side=True)
+                for attempt in attempts
+            ])
+        run_id, routes = solve_planning.make(context, self.repository,
+                                             self.challenge, self.base, text,
+                                             directions(self.challenge),
+                                             len(sides))
+        if run_id:
+            self.run_ids.append(run_id)
+            self.state.setdefault('plans', []).append({
+                'base': self.base,
+                'round': self.state['rounds'] + 1,
+                'run_id': run_id,
+                'routes': [dataclasses.asdict(route) for route in routes]
+            })
+            _save_state(self.root, self.state)
+        return routes
+
+    def jobs(self, best: Mapping[str, dict], sides: Sequence[str],
+             routes: Sequence[solve_planning.Route]) -> list[_Job]:
+        """The runs of the next round: a Solver for each of ``sides``, the
+        first with the first of ``routes`` and so on, if the round has a
+        plan."""
         found = []
         number = len(self.state['attempts'])
-        for side in sides:
+        for index, side in enumerate(sides):
             number += 1
             earlier = [
                 attempt for attempt in self.state['attempts']
@@ -593,9 +637,16 @@ class _Scheduler:
                 f'{delivery.AGENT_PREFIX}solve-'
                 f'{delivery.slug(self.challenge.question)}-{side}-'
                 f'{delivery.stamp()}-{number}')
+            route = routes[index] if routes else None
+            others = [
+                other for place, other in enumerate(routes) if place != index
+            ]
             found.append(
-                _Job(number, side, branch,
-                     brief(self.challenge, side, best, earlier)))
+                _Job(
+                    number, side, branch,
+                    solve_briefs.brief(self.challenge, side, best, earlier,
+                                       route, others),
+                    route.family if route else ''))
         return found
 
     def spent(self) -> bool:
@@ -722,10 +773,15 @@ class _Scheduler:
     def round(self) -> None:
         """Runs one round and records its attempts."""
         best = self.best()
-        jobs = self.jobs(best)
+        sides = self.sides()
+        routes = self.plan(best, sides)
+        if routes:
+            sides = [route.side for route in routes]
+        jobs = self.jobs(best, sides, routes)
         self.log(f'{self.challenge.unit}: round {self.state["rounds"] + 1}, '
                  f'{len(jobs)} Solver(s): ' +
-                 ', '.join(job.side for job in jobs))
+                 ', '.join(job.side + (f' ({job.family})' if job.family else '')
+                           for job in jobs))
         try:
             with _trees(self.root, self.repository, self.base, jobs) as trees:
                 with concurrent.futures.ThreadPoolExecutor(
@@ -746,6 +802,7 @@ class _Scheduler:
         tampered = packages_problems(self.root, self.git_runner)
         for job, record in zip(jobs, records):
             attempt = self._check_one(job, record, tampered)
+            attempt.update(round=self.state['rounds'] + 1, family=job.family)
             self.state['attempts'].append(attempt)
             _save_state(self.root, self.state)
             self.log(f'{self.challenge.unit}: {job.side}: run '
@@ -829,7 +886,8 @@ class _Scheduler:
                             best=kept,
                             attempts=tuple(self.state['attempts']),
                             crossing=found,
-                            run_ids=tuple(self.run_ids))
+                            run_ids=tuple(self.run_ids),
+                            plans=tuple(self.state.get('plans') or ()))
 
     def prune(self) -> None:
         """Deletes the branches of verified attempts that a better one
@@ -896,14 +954,17 @@ def solve(root: pathlib.Path,
         raise delivery.DeliveryError(
             'the work tree has uncommitted changes; commit or stash them first')
     # The permission of the Solver, checked before any tree is made.
-    pipeline.make_context(root,
-                          options.permission,
-                          options.allow_unlocked,
-                          environ=environ,
-                          executor=executor,
-                          log=log,
-                          bot=options.bot,
-                          roles=(SOLVER_ROLE,))
+    pipeline.make_context(
+        root,
+        options.permission,
+        options.allow_unlocked,
+        environ=environ,
+        executor=executor,
+        log=log,
+        bot=options.bot,
+        roles=(SOLVER_ROLE,
+               solve_planning.PLANNER_ROLE) if options.planning else
+        (SOLVER_ROLE,))
     found = packages_problems(root, git_runner)
     if found:
         raise pipeline.PipelineError(

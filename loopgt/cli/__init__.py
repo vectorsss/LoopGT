@@ -102,6 +102,15 @@ def _build_parser(
     return parser, commands.choices
 
 
+def _flag(flag: str, value: object) -> str:
+    """A flag with the value that a profile gives it, as the command line
+    would have it."""
+    name = flag.replace('_', '-')
+    if isinstance(value, bool):
+        return f'--{name}' if value else f'--no-{name}'
+    return f'--{name} {value}'
+
+
 def with_profile(argv: Sequence[str], args: argparse.Namespace,
                  root: pathlib.Path,
                  environ: MutableMapping[str, str]) -> argparse.Namespace:
@@ -134,18 +143,15 @@ def with_profile(argv: Sequence[str], args: argparse.Namespace,
     profile = profiles.find(root, name, roles)
     parser, commands = _build_parser()
     options = profiles.defaults(
-        profile, lambda flag: hasattr(args, flag),
-        lambda flag: any(word == f'--{flag.replace("_", "-")}' or word.
-                         startswith(f'--{flag.replace("_", "-")}=')
-                         for word in argv))
+        profile, lambda flag: hasattr(args, flag), lambda flag: any(word in (
+            f'--{flag.replace("_", "-")}', f'--no-{flag.replace("_", "-")}'
+        ) or word.startswith(f'--{flag.replace("_", "-")}=') for word in argv))
     commands[args.command].set_defaults(**options)
     parsed = parser.parse_args(argv)
     added = profiles.environment(profile, environ, roles)
     environ.update(added)
-    shown = [
-        f'--{flag.replace("_", "-")} {value}'
-        for flag, value in options.items()
-    ] + [f'{key}={value}' for key, value in sorted(added.items())]
+    shown = [_flag(flag, value) for flag, value in options.items()
+            ] + [f'{key}={value}' for key, value in sorted(added.items())]
     if shown:
         print(f'profile {name}: ' + '; '.join(shown) +
               ' (what the command line gives or the environment sets stays)',

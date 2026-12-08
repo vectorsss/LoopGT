@@ -116,7 +116,8 @@ def _records(root: pathlib.Path) -> list[dict]:
 
 def _solver_runs(entries: Sequence[Mapping[str, object]]) -> int:
     """How many of some runs are a Solver's own. The runs that a Solver
-    started are part of what its run cost."""
+    started, and the run of its round's planner, are part of what its run
+    cost."""
     return sum(1 for entry in entries if entry.get('role') == solve.SOLVER_ROLE)
 
 
@@ -273,7 +274,8 @@ def of_auto_solve(root: pathlib.Path,
                   question: str,
                   solvers: int,
                   rounds: int,
-                  git_runner: delivery.Runner = delivery.run_subprocess) -> str:
+                  git_runner: delivery.Runner = delivery.run_subprocess,
+                  planning: bool = False) -> str:
     """Returns what ``auto-solve <question> --estimate`` prints.
 
     Args:
@@ -283,6 +285,8 @@ def of_auto_solve(root: pathlib.Path,
         rounds: How many rounds the challenge gets from HEAD, counting
             those run before.
         git_runner: Replaces git in tests.
+        planning: The rounds that are worth a plan start with a planner
+            (``solve``, "Planning").
 
     Raises:
         PipelineError: If no register has the question, or its challenge
@@ -296,13 +300,18 @@ def of_auto_solve(root: pathlib.Path,
         raise pipeline.PipelineError(str(error)) from error
     base = delivery.Repository(root, git_runner).git('rev-parse', 'HEAD')
     done = solve.rounds_run(root, challenge.unit, base)
+    planned = solve.rounds_planned(root, challenge, base, solvers,
+                                   rounds) if planning else 0
     return render_solve(root, solve_row(root, challenge, solvers, rounds, done),
-                        challenge.unit)
+                        challenge.unit, planned)
 
 
-def render_solve(root: pathlib.Path, row: Row, unit: str) -> str:
+def render_solve(root: pathlib.Path,
+                 row: Row,
+                 unit: str,
+                 planned: int = 0) -> str:
     """The estimate of ``auto-solve`` on a challenge, with what it rests
-    on."""
+    on; ``planned`` of its rounds start with a planner."""
     lines = [
         f'Estimate for the Solvers on {unit}, from the papers this '
         'repository records; no agent starts.', '', *_table([row]), ''
@@ -317,6 +326,13 @@ def render_solve(root: pathlib.Path, row: Row, unit: str) -> str:
             'times that.')
     else:
         lines.append('No paper in this repository records a Solver\'s run.')
+    if planned:
+        lines += [
+            '', f'With planning, {planned} of the round(s) start with one '
+            'more run, a planner\'s. The count leaves it out, and the tokens '
+            'hold it only if the paper that the average is of had planners '
+            '(docs/agents.md, "Solvers in parallel").'
+        ]
     return '\n'.join(lines) + '\n'
 
 

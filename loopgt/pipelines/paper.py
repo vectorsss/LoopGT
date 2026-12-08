@@ -166,6 +166,8 @@ class PaperOptions:
         auto_solve: Run Solvers on the sealed challenges (stage 5).
         solvers: How many Solvers run at once, at most.
         solve_rounds: How many rounds of Solvers each challenge gets.
+        planning: A planner gives the Solvers of a round their routes, where
+            the round is worth a plan (``solve``, "Planning").
         budget: The weighted tokens that the agent runs of this command may
             use (``budget``); past it, the paper stops at the next stage or
             the next question, and the next run goes on. None for no limit.
@@ -188,6 +190,7 @@ class PaperOptions:
     auto_solve: bool = False
     solvers: int = paper_solve.DEFAULT_SOLVERS
     solve_rounds: int = paper_solve.DEFAULT_ROUNDS
+    planning: bool = True
     budget: int | None = None
     skip_build: bool = False
     permission: str | None = None
