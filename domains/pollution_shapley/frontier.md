@@ -1,4 +1,4 @@
-Written by agents, not reviewed.
+Written by agents and reviewed by an agent, not by a person.
 
 # Open questions on `pollution_shapley`
 
@@ -85,6 +85,36 @@ and from the one registered question still open.
 *   **Beyond the Setup.** nothing: the Setup's `playerCost` and
     `isConstantFNE_iff`, and the sealed challenge's `IsStationaryFNE`,
     which a statement may import.
+
+## All feedback equilibria in Lipschitz stationary strategies
+
+*   **Id.** `stationary_feedback_equilibria_set`
+*   **Question.** No statement yet. Which valid games have a feedback Nash
+    equilibrium in locally Lipschitz stationary strategies that depends on
+    the stock, and what is the set of such equilibria of a game: the
+    analogue, for the linear damage and the emission bounds of [PZ03], of
+    Theorem 4.7 of Jaakkola and Wagener (above), which characterises all
+    symmetric continuous-value equilibria with finitely many jumps of the
+    quadratic-damage game. No source proposes an answer for this model.
+*   **Lower bound.** None: the answer is not a value. One game is known to
+    have such an equilibrium (Our claims). For the model without control
+    constraints, R. Boucekkine, G. Fabbri, S. Federico, F. Gozzi,
+    T. Loch-Temzelides and C. Ricci, *An integral transformation approach to
+    differential games: a climate model application*, arXiv:2501.01749
+    (2025), Proposition 2.14, prove that a game with dynamics affine in the
+    controls, no state or control constraints and strictly concave payoffs
+    in each player's own control has at most one Markov perfect equilibrium
+    among affine feedbacks.
+*   **Upper bound.** None: the answer is not a value. Searched: nonlinear
+    and multiple Markov perfect equilibria in linear-state pollution games
+    with bounded emissions; none found.
+*   **Our claims.** `stock_dependent_feedback_equilibria_proof` (verified,
+    L1, review level `agent`): the two-player game with
+    $\rho = \delta = \gamma = \pi = 1$ and $\bar{e} = (1, 1)$ has the
+    equilibrium $\max(0, \min(S, 1/2))$ for both players, besides the
+    constant one.
+*   **Beyond the Setup.** nothing: the sealed challenge's
+    `IsStationaryFNE` and `DependsOnStock`.
 
 ## Convexity of the cooperative game when an emission bound binds
 
@@ -182,36 +212,6 @@ and from the one registered question still open.
 *   **Beyond the Setup.** nothing: `playerCost`, `charFun` and the sealed
     challenge's `IsStationaryFNE`; the statement uses `RaisesLowerBound` or
     `LowersUpperBound` of the Core.
-
-## All feedback equilibria in Lipschitz stationary strategies
-
-*   **Id.** `stationary_feedback_equilibria_set`
-*   **Question.** No statement yet. Which valid games have a feedback Nash
-    equilibrium in locally Lipschitz stationary strategies that depends on
-    the stock, and what is the set of such equilibria of a game: the
-    analogue, for the linear damage and the emission bounds of [PZ03], of
-    Theorem 4.7 of Jaakkola and Wagener (above), which characterises all
-    symmetric continuous-value equilibria with finitely many jumps of the
-    quadratic-damage game. No source proposes an answer for this model.
-*   **Lower bound.** None: the answer is not a value. One game is known to
-    have such an equilibrium (Our claims). For the model without control
-    constraints, R. Boucekkine, G. Fabbri, S. Federico, F. Gozzi,
-    T. Loch-Temzelides and C. Ricci, *An integral transformation approach to
-    differential games: a climate model application*, arXiv:2501.01749
-    (2025), Proposition 2.14, prove that a game with dynamics affine in the
-    controls, no state or control constraints and strictly concave payoffs
-    in each player's own control has at most one Markov perfect equilibrium
-    among affine feedbacks.
-*   **Upper bound.** None: the answer is not a value. Searched: nonlinear
-    and multiple Markov perfect equilibria in linear-state pollution games
-    with bounded emissions; none found.
-*   **Our claims.** `stock_dependent_feedback_equilibria_proof` (verified,
-    L1, review level `agent`): the two-player game with
-    $\rho = \delta = \gamma = \pi = 1$ and $\bar{e} = (1, 1)$ has the
-    equilibrium $\max(0, \min(S, 1/2))$ for both players, besides the
-    constant one.
-*   **Beyond the Setup.** nothing: the sealed challenge's
-    `IsStationaryFNE` and `DependsOnStock`.
 
 ## Proposals
 
