@@ -1,0 +1,12 @@
+I wrote the source records for `affine_congestion@paving_matroid_symmetric`. `python -m loopgt status` exits 0 and reports no problem with them. I opened both DOIs' Crossref records, both DOI redirects and the manuscript link to check the details.
+
+**`domains/affine_congestion/challenges/paving_matroid_symmetric/sources.json`** has two records, both by B. Hao and C. Michini, titled *Price of Anarchy in Paving Matroid Congestion Games*:
+
+1. **The journal article:** ACM Transactions on Economics and Computation 14(3), pp. 1-25, 2026, DOI 10.1145/3787968. The first link is the open copy of the manuscript submitted to the journal (Optimization Online); the second is the DOI. Both baselines (13/9 and 17/7), the docstrings and the calibration's Fig. 1 targets cite it. `read` is `"abstract"`. The review read only the manuscript, not the published article. It read Sections 1–4 (including Remark 1, Fig. 1 and the proof of Theorem 1.1), the statements in Section 5, and Section 6. It did not read the proof of Theorem 1.3 (the 17/7 upper bound). The `note` records this and the review's finding that both baselines and Fig. 1 are right.
+2. **The SAGT 2024 conference version:** LNCS, pp. 353-370, 2024, DOI 10.1007/978-3-031-71033-9_20. `read` is `"none"`, because neither the challenge nor its review read it. It is cited only as "conference version", and nothing in the challenge rests on it. Crossref gives no LNCS volume number. The `note` says that 15156 is taken from the record for another chapter of the same book, in the `graphic_matroid_symmetric_n_players` challenge.
+
+Both records carry the full names Bainian Hao and Carla Michini, as Crossref prints them.
+
+**`domains/affine_congestion/challenges/paving_matroid_symmetric/unverified.json`** lists both sources, each with its DOI and what was and was not read.
+
+The challenge has no separate calibration review, so the records rest on its one review. I changed no other file and committed nothing.

@@ -1,0 +1,52 @@
+{
+  "sources": [
+    {
+      "authors": ["J. de Jong", "W. Kern", "B. Steenhuisen", "M. Uetz"],
+      "title": "The Asymptotic Price of Anarchy for k-uniform Congestion Games",
+      "venue": "Approximation and Online Algorithms (WAOA 2017), Lecture Notes in Computer Science, Springer, pages 317-328",
+      "year": 2018,
+      "doi": "10.1007/978-3-319-89441-6_23",
+      "arxiv": null,
+      "links": ["https://ris.utwente.nl/ws/files/30100390/JKSU2017_final.pdf", "https://doi.org/10.1007/978-3-319-89441-6_23"],
+      "read": "full",
+      "note": "Cited by both baselines (Section 6 and equation (12) for the lower bound 1.35188..., the supremum of (12) over a, b > 1, tight by Theorem 1 and equation (11); abstract and Section 7 for the upper bound < 1.4131 for all instances), by the challenge's docstring for the model of Section 2, and by the calibration's Stmt_playersFree and Stmt_lowerBaselineSup. The challenge's review (run 20261206T221939Z-setup_reviewer-claude-code-44af) read the authors' final version at the first link in full, the abstract, Sections 1 to 7 and the references, whose numbering the challenge cites; it did not open the publisher's page, and checked authors, title, pages and year against Crossref. It found both baselines right: it recomputed the supremum of (12), 1.3518847891, equal to 1/(1 - mu) of (11), and redid the Section 7 outline (1.4130509 < 1.4131), noting that the upper bound is given only as an outline, not a numbered theorem. The challenge has no calibration review. Title, pages, year and full names are those of the DOI's Crossref record, which this run opened; Crossref gives no LNCS volume number.",
+      "full_names": ["Jasper de Jong", "Walter Kern", "Berend Steenhuisen", "Marc Uetz"]
+    },
+    {
+      "authors": ["J. de Jong", "M. Klimm", "M. Uetz"],
+      "title": "Efficiency of Equilibria in Uniform Matroid Congestion Games",
+      "venue": "Algorithmic Game Theory (SAGT 2016), Lecture Notes in Computer Science 9928, Springer, pages 105-116",
+      "year": 2016,
+      "doi": "10.1007/978-3-662-53354-3_9",
+      "arxiv": null,
+      "links": ["https://ris.utwente.nl/ws/files/5288654/chp_3A10.1007_2F978-3-662-53354-3_9.pdf", "https://doi.org/10.1007/978-3-662-53354-3_9"],
+      "read": "abstract",
+      "note": "Cited by the upper baseline and the challenge's docstring for Theorem 1 (28/13, the best upper bound stated as a numbered theorem) and Theorem 2 (7 - 4 sqrt 2 for large k), for the model of Section 2 and for the k = 1 value 4/3 quoted in Section 1, and by the calibration's Stmt_upperFloor and Stmt_knownJKUEx1 (Example 1 and Fig. 1: a symmetric 4-uniform game with three players, a Nash equilibrium of total cost 16 and the system optimum of total cost 14). The challenge's review (run 20261206T221939Z-setup_reviewer-claude-code-44af) read the published chapter at the first link in part: the abstract, Sections 1 and 2, Section 3 up to Example 1 and Fig. 1, the statement of Theorem 1 and the end of its proof, Section 4 (Theorem 2) and Section 5. It found Example 1 right, checking Fig. 1 and the encoding by brute force, and the citations of Theorems 1 and 2 right. It did not read the whole proof of Theorem 1, so read is not full, though it was more than the abstract; the challenge's docstring says the chapter was read in full. The challenge has no calibration review. Title, pages, year and full names are those of the DOI's Crossref record, which this run opened.",
+      "full_names": ["Jasper de Jong", "Max Klimm", "Marc Uetz"]
+    },
+    {
+      "authors": ["T. Lücking", "M. Mavronicolas", "B. Monien", "M. Rode"],
+      "title": "A new model for selfish routing",
+      "venue": "Theoretical Computer Science 406(3), pages 187-206",
+      "year": 2008,
+      "doi": "10.1016/j.tcs.2008.06.045",
+      "arxiv": null,
+      "links": ["https://doi.org/10.1016/j.tcs.2008.06.045"],
+      "read": "quoted",
+      "note": "Cited by the challenge's docstring only as Lücking, Mavronicolas, Monien and Rode, TCS 2008, for the value 4/3 of the price of anarchy for k = 1 (symmetric singleton games), as quoted by de Jong, Klimm and Uetz (SAGT 2016), Section 1. Neither the challenge's files nor its review read this paper or give its title; no baseline or calibration target rests on it. The challenge's short citation was matched to this paper, and its title, volume, issue, pages, year and full names are those of the DOI's Crossref record, which this run opened; that this is the paper the SAGT 2016 chapter cites was not checked against its reference list.",
+      "full_names": ["Thomas Lücking", "Marios Mavronicolas", "Burkhard Monien", "Manuel Rode"]
+    },
+    {
+      "authors": ["D. Fotakis"],
+      "title": "Stackelberg Strategies for Atomic Congestion Games",
+      "venue": "Theory of Computing Systems 47(1), pages 218-249",
+      "year": 2010,
+      "doi": "10.1007/s00224-008-9152-8",
+      "arxiv": null,
+      "links": ["https://doi.org/10.1007/s00224-008-9152-8"],
+      "read": "quoted",
+      "note": "Cited by the challenge's docstring only as Fotakis, Theory Comput. Syst. 2010, for the value 4/3 of the price of anarchy for k = 1 (symmetric singleton games), as quoted by de Jong, Klimm and Uetz (SAGT 2016), Section 1. Neither the challenge's files nor its review read this paper or give its title; no baseline or calibration target rests on it. The challenge's short citation was matched to this paper, and its title, volume, issue, pages and full name are those of the DOI's Crossref record, which this run opened; Crossref dates it 2008 (online), and 2010 is the year of volume 47, as the challenge cites it. That this is the paper the SAGT 2016 chapter cites was not checked against its reference list.",
+      "full_names": ["Dimitris Fotakis"]
+    }
+  ]
+}

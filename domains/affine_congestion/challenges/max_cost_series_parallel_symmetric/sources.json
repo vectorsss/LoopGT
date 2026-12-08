@@ -1,0 +1,110 @@
+{
+  "sources": [
+    {
+      "authors": [
+        "B. Hao",
+        "C. Michini"
+      ],
+      "title": "Inefficiency of pure Nash equilibria in series-parallel network congestion games",
+      "venue": "Optimization Online preprint, November 2021",
+      "year": 2021,
+      "doi": null,
+      "arxiv": null,
+      "links": [
+        "https://optimization-online.org/wp-content/uploads/2021/11/8685-1.pdf",
+        "https://optimization-online.org/2021/11/8685/"
+      ],
+      "read": "abstract",
+      "note": "Cited by the lower baseline (Theorem 4 and its proof in Section 4: on a class of networks closed under series composition the worst-case PoA of the maximum cost is at least that of the total cost, with the same N), by the challenge's docstring as [HM21] for the model of Section 2 and for Theorem 3 (z(D) y(D) = 6 for affine delays, not better than 5/2), and by the calibration's Stmt_upperFloor and Stmt_knownSeriesCopies (the construction of the proof of Theorem 4) and Stmt_notTooNarrow (Section 1, extension-parallel networks after Epstein et al.). The challenge's review (run 20261207T005115Z-setup_reviewer-claude-code-ab7e) read this preprint, at the first link, whose numbering the challenge cites: Section 1 (Theorems 1 to 4 and the remark after Theorem 4), Section 2 (the model, the PoA, series-parallel networks) and Section 4 (the proofs of Theorems 3 and 4), each in full. It found the lower baseline, the model and the construction right, re-deriving the rotation of the players on twoPairs. It does not say it read the rest of the text, so read is not full, though it was much more than the abstract. The later version, published in ACM TEAC with a different title, is the next record. The challenge has no calibration review. Title, authors and full names are those of the preprint's first page, which this run opened; the reference list there gives the paper of Epstein et al. of the last record.",
+      "full_names": [
+        "Bainian Hao",
+        "Carla Michini"
+      ]
+    },
+    {
+      "authors": [
+        "B. Hao",
+        "C. Michini"
+      ],
+      "title": "Inefficiency of pure Nash equilibria in network congestion games: the impact of symmetry and network structure",
+      "venue": "ACM Transactions on Economics and Computation 12(3), pages 1-30",
+      "year": 2024,
+      "doi": "10.1145/3665590",
+      "arxiv": null,
+      "links": [
+        "https://optimization-online.org/wp-content/uploads/2023/02/B.-Hao-and-C.-Michini-Inefficiency-of-pure-Nash-equilibria-in-network-congestion-games-the-impact-of-symmetry-and-graph-structure.pdf",
+        "https://doi.org/10.1145/3665590"
+      ],
+      "read": "abstract",
+      "note": "The later version of the preprint of November 2021 (the previous record), cited by the lower baseline, the challenge's docstring and the calibration's Stmt_knownSeriesCopies, where Theorems 3 and 4 of the preprint are Theorems 1.4 and 1.5. The challenge's review (run 20261207T005115Z-setup_reviewer-claude-code-ab7e) read Section 1 of the manuscript of February 2023 at the first link, titled '... the impact of symmetry and graph structure', and found that numbering right; it did not read the rest, nor the journal article, which the ACM page refuses (403). It noted that the journal's title, per Crossref, ends in 'network structure', while the challenge gives the manuscript's 'graph structure'. Title, volume, issue, pages, year and full names are those of the DOI's Crossref record, which this run opened.",
+      "full_names": [
+        "Bainian Hao",
+        "Carla Michini"
+      ]
+    },
+    {
+      "authors": [
+        "B. Hao",
+        "C. Michini"
+      ],
+      "title": "The price of anarchy in series-parallel network congestion games",
+      "venue": "Mathematical Programming 203(1-2), pages 499-529",
+      "year": 2024,
+      "doi": "10.1007/s10107-022-01803-w",
+      "arxiv": null,
+      "links": [
+        "https://optimization-online.org/wp-content/uploads/2020/11/8108.pdf",
+        "https://doi.org/10.1007/s10107-022-01803-w"
+      ],
+      "read": "abstract",
+      "note": "Cited by the lower baseline and the challenge's docstring as [HM24] for Theorem 2 and its proof in Section 5 (the PoA of the total cost on series-parallel networks with affine delays is at least 27/19 - epsilon, epsilon -> 0 as N -> infinity) and for the affine delays of the question. The challenge's review (run 20261207T005115Z-setup_reviewer-claude-code-ab7e) read the preprint of 30 September 2021 at the first link, whose numbering the challenge cites: Section 1 (Theorems 1 and 2) and Section 5 (the proof of Theorem 2), each in full, and found the value 27/19, its limit form and its hypotheses right. It did not read the other sections nor the journal version, so read is not full. Title, volume, issue, pages and full names are those of the DOI's Crossref record, which this run opened; Crossref dates the article 2022 (online), and 2024 is the year of volume 203, as the challenge cites it.",
+      "full_names": [
+        "Bainian Hao",
+        "Carla Michini"
+      ]
+    },
+    {
+      "authors": [
+        "G. Christodoulou",
+        "E. Koutsoupias"
+      ],
+      "title": "The price of anarchy of finite congestion games",
+      "venue": "Proceedings of the 37th Annual ACM Symposium on Theory of Computing (STOC 2005), pages 67-73",
+      "year": 2005,
+      "doi": "10.1145/1060590.1060600",
+      "arxiv": null,
+      "links": [
+        "https://cgi.di.uoa.gr/~gchristo/p67-christodoulou.pdf",
+        "https://doi.org/10.1145/1060590.1060600"
+      ],
+      "read": "abstract",
+      "note": "Cited by the upper baseline and the challenge's docstring as [CK05] for Theorem 7, page 71, of the proceedings (the pure PoA of symmetric linear congestion games for the maximum social cost is at most 5/2, for every N), Theorem 6 of the authors' version. The challenge's review (run 20261207T005115Z-setup_reviewer-claude-code-ab7e) read the authors' version at the first link: Section 2 (the model) and Section 3.4 (Theorem 6 and its proof), and found the value 5/2 and its hypotheses right. It could not open the proceedings (the ACM page answers 403), so the proceedings numbering, Theorem 7 on page 71, is its doubt for a human; read is not full. The challenge has no calibration review. Title, pages, year and full names are those of the DOI's Crossref record, which this run opened.",
+      "full_names": [
+        "George Christodoulou",
+        "Elias Koutsoupias"
+      ]
+    },
+    {
+      "authors": [
+        "A. Epstein",
+        "M. Feldman",
+        "Y. Mansour"
+      ],
+      "title": "Efficient graph topologies in network routing games",
+      "venue": "Games and Economic Behavior 66(1), pages 115-125",
+      "year": 2009,
+      "doi": "10.1016/j.geb.2008.04.011",
+      "arxiv": null,
+      "links": [
+        "https://doi.org/10.1016/j.geb.2008.04.011"
+      ],
+      "read": "quoted",
+      "note": "Cited only by the docstring of the calibration's Stmt_notTooNarrow, as 'Epstein et al.', for the extension-parallel networks on which every pure Nash equilibrium is a social optimum, as quoted by Hao and Michini, Section 1 of the preprint of November 2021 (the first record). Neither the challenge's files nor its review read this paper or give its title; no baseline rests on it. The short citation is reference [10] of that preprint, which this run opened; title, volume, issue, pages, year and full names are those of the DOI's Crossref record, which this run opened.",
+      "full_names": [
+        "Amir Epstein",
+        "Michal Feldman",
+        "Yishay Mansour"
+      ]
+    }
+  ]
+}

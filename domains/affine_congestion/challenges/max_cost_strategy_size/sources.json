@@ -1,0 +1,40 @@
+{
+  "sources": [
+    {
+      "authors": ["G. Christodoulou", "E. Koutsoupias"],
+      "title": "The Price of Anarchy of Finite Congestion Games",
+      "venue": "Proceedings of the 37th Annual ACM Symposium on Theory of Computing (STOC 2005), pages 67-73",
+      "year": 2005,
+      "doi": "10.1145/1060590.1060600",
+      "arxiv": null,
+      "links": ["https://cgi.di.uoa.gr/~gchristo/p67-christodoulou.pdf", "https://doi.org/10.1145/1060590.1060600"],
+      "read": "abstract",
+      "note": "Cited as [CK05] by the challenge's docstring for the question (Section 1.2) and for Theorem 6, the Omega(sqrt N) construction with strategies of size about sqrt N; by the upper baseline (Theorem 5 and the last line of its proof, Max(A) <= (1 + sqrt(5N/2)) Max(P) for strategies of any size, exponent 1/2); and by the calibration's Stmt_upperFloor (Section 2, the model and the price of anarchy of Max) and Stmt_knownSqrtInstance (Theorem 6 at k = 2). The challenge's review (run 20261206T135945Z-setup_reviewer-claude-code-178e) read the authors' version at the first link, Sections 1 to 3 in full: Section 1.2, Section 2, Theorem 4 (the proceedings' Theorem 5) and Theorem 5 (the proceedings' Theorem 6). It found the upper baseline right, noting that the proof is written for f(x) = x and that the domain's sealed Stmt_maxUpperBound covers affine latencies, and found that the printed A_i = {f_{1,ceil((i-1)/k)}} of the construction gives no equilibrium and must be read with ceil((i-1)/(k-1)). It does not say it read the proceedings text, whose numbering the challenge cites, or the rest of the authors' version; it checked the DOI against Crossref and the Crossref reference list of the proceedings version, where Gairing et al. (STOC 2004) is reference [10]. So read is not full, though it was more than the abstract. The challenge has no calibration review. Title, pages, year and full names are those of the DOI's Crossref record, which this run opened.",
+      "full_names": ["George Christodoulou", "Elias Koutsoupias"]
+    },
+    {
+      "authors": ["M. Gairing", "T. Lücking", "M. Mavronicolas", "B. Monien"],
+      "title": "The Price of Anarchy for Restricted Parallel Links",
+      "venue": "Parallel Processing Letters 16(1), pages 117-131",
+      "year": 2006,
+      "doi": "10.1142/S0129626406002514",
+      "arxiv": null,
+      "links": ["https://www.csc.liv.ac.uk/~gairing/publications/2006-ppl_restricted.pdf", "https://doi.org/10.1142/S0129626406002514"],
+      "read": "abstract",
+      "note": "Cited by the lower baseline and the docstring of lowerBaseline for Theorem 3.1 (identical users on identical links, singleton strategies with f_e(k) = k: PoA > Gamma^{-1}(m) - 2 = Omega(log N / log log N), exponent 0), by the challenge's docstring for Theorem 4.2 (identical users on related links), and by the calibration's Stmt_lowerBaselineHolds. The challenge's review (run 20261206T135945Z-setup_reviewer-claude-code-178e) read the authors' copy at the first link: Sections 1 to 3 in full and the statement of Theorem 4.2. It found the lower baseline right, noting that the construction has exactly N = m users, not only N <= 2m as the docstring says, and checked the DOI, volume, pages and year against Crossref. It does not say it read the rest of the text or the published version, so read is not full, though it was more than the abstract. The challenge has no calibration review. Full names are those of the DOI's Crossref record, which this run opened and which prints them in capitals.",
+      "full_names": ["Martin Gairing", "Thomas Lücking", "Marios Mavronicolas", "Burkhard Monien"]
+    },
+    {
+      "authors": ["M. Gairing", "T. Lücking", "M. Mavronicolas", "B. Monien"],
+      "title": "Computing Nash Equilibria for Scheduling on Restricted Parallel Links",
+      "venue": "Proceedings of the 36th Annual ACM Symposium on Theory of Computing (STOC 2004), pages 613-622",
+      "year": 2004,
+      "doi": "10.1145/1007352.1007446",
+      "arxiv": null,
+      "links": ["https://doi.org/10.1145/1007352.1007446"],
+      "read": "none",
+      "note": "Cited by the lower baseline, the docstring of lowerBaseline and the challenge's docstring for Lemma 5.1, the same construction as Theorem 3.1 of the journal paper of the record before, and as reference [10] of [CK05], Section 1.2, which cites it for the Theta(log N / log log N) end of the question. The challenge's review (run 20261206T135945Z-setup_reviewer-claude-code-178e) says that the STOC 2004 text itself was not read; it read the ALCOM-FT technical report TR-03-159 (December 2003) of the paper, where the construction is Lemma 5.1, and checked the DOI and pages against Crossref and the Crossref reference list of [CK05]. No baseline rests on this text alone: the lower baseline rests on Theorem 3.1 of the journal paper. Title, pages, year and full names are those of the DOI's Crossref record, which this run opened.",
+      "full_names": ["Martin Gairing", "Thomas Lücking", "Marios Mavronicolas", "Burkhard Monien"]
+    }
+  ]
+}

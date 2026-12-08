@@ -1,0 +1,7 @@
+{
+  "unverified_sources": [
+    "J. de Jong, M. Klimm and M. Uetz, *Efficiency of equilibria in uniform matroid congestion games*, Algorithmic Game Theory (SAGT 2016), LNCS 9928, Springer, pp. 105-116, DOI 10.1007/978-3-662-53354-3_9. The challenge's review read the published chapter (https://ris.utwente.nl/ws/files/5288654/chp_3A10.1007_2F978-3-662-53354-3_9.pdf) in part: the abstract, Sections 1, 2, 4 and 5, Section 3 up to Example 1 and Fig. 1, the statement of Theorem 1 and the end of its proof; not the rest of the proof of Theorem 1 (the upper bound 28/13, cited in the upper baseline as the best numbered theorem). Example 1, on which the calibration's floor and known targets rest, was read and checked.",
+    "T. Lücking, M. Mavronicolas, B. Monien and M. Rode, *A new model for selfish routing*, Theoretical Computer Science 406(3) (2008), pp. 187-206, DOI 10.1016/j.tcs.2008.06.045. Not read; the challenge's docstring cites it for the value 4/3 for k = 1 only as quoted by de Jong, Klimm and Uetz (SAGT 2016), Section 1.",
+    "D. Fotakis, *Stackelberg strategies for atomic congestion games*, Theory of Computing Systems 47(1) (2010), pp. 218-249, DOI 10.1007/s00224-008-9152-8. Not read; the challenge's docstring cites it for the value 4/3 for k = 1 only as quoted by de Jong, Klimm and Uetz (SAGT 2016), Section 1."
+  ]
+}

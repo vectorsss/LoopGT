@@ -1,0 +1,27 @@
+I wrote the two source files for the sealed challenge `max_cost_series_parallel_symmetric`, and `python -m loopgt status` passes ("ledger OK"). I changed no other file and committed nothing.
+
+**`domains/affine_congestion/challenges/max_cost_series_parallel_symmetric/sources.json`** has five records:
+
+| Source | What cites it | `read` |
+|---|---|---|
+| Hao & Michini, Optimization Online preprint, Nov. 2021 (no DOI or arXiv id) | lower baseline (Theorem 4), the model, and three calibration targets: `upperFloor`, `knownSeriesCopies`, `notTooNarrow` | `abstract` |
+| Hao & Michini, the later version in ACM TEAC 12(3), 2024, DOI 10.1145/3665590 | lower baseline and `knownSeriesCopies` (its Theorems 1.4 and 1.5) | `abstract` |
+| Hao & Michini, Mathematical Programming 203, 2024, DOI 10.1007/s10107-022-01803-w | lower baseline (Theorem 2, the value 27/19) | `abstract` |
+| Christodoulou & Koutsoupias, STOC 2005, DOI 10.1145/1060590.1060600 | upper baseline (the value 5/2) | `abstract` |
+| Epstein, Feldman & Mansour, Games and Economic Behavior 66(1), 2009, DOI 10.1016/j.geb.2008.04.011 | only the docstring of `notTooNarrow`, as "Epstein et al." | `quoted` |
+
+The challenge's review is the only review; there is no calibration review. It read several texts in large part, but it never says it read any of them in full, so none is marked `full`:
+- **2021 preprint:** Sections 1, 2 and 4, which hold everything the challenge uses.
+- **TEAC version:** only Section 1 of the February 2023 manuscript; the journal article itself was not read.
+- **Mathematical Programming paper:** Sections 1 and 5 of the 2021 preprint, not the journal version.
+- **Christodoulou & Koutsoupias:** two sections of the authors' own copy. ACM blocked the published version, so the citation's "Theorem 7, page 71" was never checked; that is the review's one doubt for a human.
+
+As with the sibling challenges, I marked these partial reads `abstract` and each `note` says exactly what was read. Each record is a separate text, because the titles, numbering and DOIs differ between the preprints and the published versions.
+
+**`unverified.json`** lists all five as citations. Each entry with a DOI gives its own DOI first, and the preprint's entry, which has none, gives its title and the authors' surnames.
+
+To fill the fields I opened each DOI's Crossref record, which is where the full names, volumes and pages come from, and each link: all open except the two ACM pages, which refuse automated requests. I matched "Epstein et al." to the 2009 paper by its listing in the preprint's references, after a Crossref title lookup — the one lookup the "search for nothing" rule might be read to forbid. I also downloaded the 2021 preprint to check that listing and deleted it afterwards.
+
+Two things a person may want to know:
+- **The journal title differs.** The published TEAC article ends "…symmetry and network structure", while the challenge's files give the manuscript's "…graph structure". The record uses the journal title and says so in its note.
+- **Some may count the preprint as fully read.** The review read the 2021 preprint's three relevant sections in full. If you think that counts as `full`, that record and its entry in `unverified.json` are the ones to change.

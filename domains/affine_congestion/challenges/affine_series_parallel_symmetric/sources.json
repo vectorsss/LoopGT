@@ -1,0 +1,28 @@
+{
+  "sources": [
+    {
+      "authors": ["B. Hao", "C. Michini"],
+      "title": "The price of anarchy in series-parallel network congestion games",
+      "venue": "Mathematical Programming 203(1-2), pages 499-529",
+      "year": 2024,
+      "doi": "10.1007/s10107-022-01803-w",
+      "arxiv": null,
+      "links": ["https://optimization-online.org/wp-content/uploads/2020/11/8108.pdf", "https://doi.org/10.1007/s10107-022-01803-w"],
+      "read": "abstract",
+      "note": "Cited by both baselines (Theorem 2 and Section 5 for the lower bound 27/19 - epsilon as N -> infinity; Theorem 1 and Sections 3 and 4 for the upper bound 2), by the challenge's docstring for the model of Section 2 and the conjecture of Section 6, and by the calibration's Stmt_upperFloor and Stmt_knownFotakis (Example 1 and Fig. 1, PoA 15/11) and Stmt_notTooNarrow (Section 1). The challenge's review (run 20261206T151536Z-setup_reviewer-claude-code-b619) read the preprint of 30 September 2021 at the first link, whose numbering the challenge cites: the abstract, Section 1 with Theorems 1 and 2, Section 2 in full, Example 1 and Fig. 1, Section 3 up to Corollary 4, Section 5 in full with Lemmas 12 and 13 and the proof of Theorem 2, and Section 6. It found both baselines, the model and Example 1 right, re-deriving the minimum of the bound in Section 5. It did not read the rest of Section 3 or Section 4, the proof of Theorem 1, nor the journal version, whose authors, title, volume and pages it checked against Crossref only; so read is not full, though it was more than the abstract. Its doubt for a human: whether the journal keeps the numbering of Theorems 1 and 2, Example 1 and Section 5. The challenge has no calibration review. Crossref dates the article 2022 (online); 2024 is the year of volume 203, as the challenge cites it.",
+      "full_names": ["Bainian Hao", "Carla Michini"]
+    },
+    {
+      "authors": ["D. Fotakis"],
+      "title": "Congestion Games with Linearly Independent Paths: Convergence Time and Price of Anarchy",
+      "venue": "Algorithmic Game Theory (SAGT 2008), Lecture Notes in Computer Science, Springer, pages 33-45",
+      "year": 2008,
+      "doi": "10.1007/978-3-540-79309-0_5",
+      "arxiv": null,
+      "links": ["https://doi.org/10.1007/978-3-540-79309-0_5"],
+      "read": "quoted",
+      "note": "Cited by the challenge's docstring as D. Fotakis (SAGT 2008), for the value 15/11 of the instance that Theorem 2 of Hao and Michini improves, and by the calibration for the game of Example 1 and Fig. 1 of Hao and Michini, due to Fotakis, and for the value 4/3 on extension-parallel networks (Stmt_notTooNarrow), all as quoted by Hao and Michini (Section 1 and Example 1 of their preprint). Neither the challenge's files nor its review read this paper or give its title. Title, venue, pages, year and full name are those of the DOI's Crossref record, which this run opened; the title and pages agree with domains/affine_congestion/frontier.md, which says the paper was not read.",
+      "full_names": ["Dimitris Fotakis"]
+    }
+  ]
+}

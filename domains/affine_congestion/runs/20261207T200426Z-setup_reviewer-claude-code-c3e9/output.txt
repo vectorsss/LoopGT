@@ -1,0 +1,18 @@
+I wrote the two record files for the sealed challenge `affine_congestion@k_uniform_symmetric`. `python -m loopgt status` reports no problems ("ledger OK"), and no other file changed. There is no calibration review for this challenge, so the records rest on the challenge's own review.
+
+**`domains/affine_congestion/challenges/k_uniform_symmetric/sources.json`** has four records:
+
+| Source | `read` | Why |
+|---|---|---|
+| de Jong, Kern, Steenhuisen, Uetz, WAOA 2017 (2018), DOI 10.1007/978-3-319-89441-6_23 | `full` | The review says it read the authors' final version in full. Both baselines rest on this paper. |
+| de Jong, Klimm, Uetz, SAGT 2016, LNCS 9928, DOI 10.1007/978-3-662-53354-3_9 | `abstract` | The review read only part of it. It skipped most of the proof of Theorem 1, the 28/13 bound that the upper baseline cites. It did read and check Example 1, which the calibration targets use. |
+| Lücking, Mavronicolas, Monien, Rode, TCS 406(3) 2008, DOI 10.1016/j.tcs.2008.06.045 | `quoted` | Cited for the value 4/3 when k = 1, only as quoted by the SAGT 2016 paper. |
+| Fotakis, Theory Comput. Syst. 47(1) 2010, DOI 10.1007/s00224-008-9152-8 | `quoted` | Cited for the same value, the same way. |
+
+**`unverified.json`** lists the three sources marked `abstract` or `quoted`, each with its DOI and what was left unread.
+
+Things you should know:
+
+- **"abstract" is a stretch for the SAGT 2016 paper.** The review read most of the chapter, but `read` has no value between `full` and `abstract`. I picked `abstract` because the other challenge's records (`affine_series_parallel_symmetric`) handle a partly read paper the same way, and the note says what was actually read. The challenge's docstring says this chapter was read in full, but its review lists sections it did not read.
+- **I matched the two short citations to papers myself.** The challenge names those two papers only by authors, journal and year, with no title or DOI. I picked the matching papers and confirmed their details on Crossref, but I did not check them against the SAGT 2016 paper's reference list. Both notes say so. No baseline or calibration target depends on them.
+- **I looked up the DOIs on Crossref** to confirm titles, pages and full names, and checked that both open PDF links work. That checks the citations already named; it is not a new search. Crossref gives no volume number for the WAOA book, so I left it out, as the challenge does.

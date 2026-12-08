@@ -1,0 +1,28 @@
+{
+  "sources": [
+    {
+      "authors": ["J. Correa", "J. de Jong", "B. de Keijzer", "M. Uetz"],
+      "title": "The Inefficiency of Nash and Subgame Perfect Equilibria for Network Routing",
+      "venue": "Mathematics of Operations Research 44(4), pages 1286-1303",
+      "year": 2019,
+      "doi": "10.1287/moor.2018.0968",
+      "arxiv": null,
+      "links": ["https://marcuetz.personalweb.utwente.nl/Preprints/sequentiality-journal-final.pdf", "https://doi.org/10.1287/moor.2018.0968"],
+      "read": "abstract",
+      "note": "Cited by both baselines (lower: Theorem 5 and the paragraph after Corollary 1 in Section 6, the instances Gamma_x with n = 6x^2 players and SPoA >= x/8 = sqrt(n)/(8 sqrt 6), exponent 1/2; upper: the trivial bound n of Section 6 and Section 1, exponent 1), by the challenge's docstring for the model of Section 3 (the sequential game, SPE, equation (2)) and the open question of Section 6, and by the calibration's Stmt_upperFloor (Section 3, equation (2)) and Stmt_lowerCeiling (Section 6, the trivial bound). The challenge's review (run 20261206T165328Z-setup_reviewer-claude-code-fc0e) read the authors' version at the first link (cited by the challenge as https://wwwhome.ewi.utwente.nl/~uetzm/Preprints/sequentiality-journal-final.pdf, which redirects there) in part: Sections 1 and 3, Section 6 (Theorem 5, the start of 6.1 to 6.3, Corollary 1 and the paragraph after it) and Section 7; not the whole text, so read is not full, though it was more than the abstract. It found both baselines right, re-derived the trivial bound n, and noted that the challenge's quote of the open question differs in wording from the authors' version it read. The challenge has no calibration review. Title, volume, issue, pages, year and full names are those of the DOI's Crossref record, which this run opened.",
+      "full_names": ["José Correa", "Jasper de Jong", "Bart de Keijzer", "Marc Uetz"]
+    },
+    {
+      "authors": ["J. de Jong", "M. Uetz"],
+      "title": "The sequential price of anarchy for affine congestion games with few players",
+      "venue": "Operations Research Letters 47(2), pages 133-139",
+      "year": 2019,
+      "doi": "10.1016/j.orl.2019.01.008",
+      "arxiv": null,
+      "links": ["https://marcuetz.personalweb.utwente.nl/Preprints/JU2018-2.pdf", "https://doi.org/10.1016/j.orl.2019.01.008"],
+      "read": "abstract",
+      "note": "Cited by the challenge's docstring for the model of Section 3 (the worst case over all permutations of the players) and for Theorems 1 and 8 (W(2) = 3/2, W(3) = 1039/488), and by the calibration's Stmt_knownTwoPlayers (Theorem 1 and Example 2: two players, resources with weights 1, 1, 2, optimum 2, worst SPE outcome 3, SPoA = 3/2). The challenge's review (run 20261206T165328Z-setup_reviewer-claude-code-fc0e) read the authors' version at the first link (cited by the challenge as https://wwwhome.ewi.utwente.nl/~uetzm/Preprints/JU2018-2.pdf, which redirects there) in part: the abstract, Section 3, Theorem 1, Example 2 and the statement of Theorem 8; not the rest of the text or the proof of Theorem 8, so read is not full. It found the known target right, checking Example 2 by its own enumeration of the SPE outcomes. The challenge has no calibration review. Title, volume, issue, pages, year and full names are those of the DOI's Crossref record, which this run opened.",
+      "full_names": ["Jasper de Jong", "Marc Uetz"]
+    }
+  ]
+}

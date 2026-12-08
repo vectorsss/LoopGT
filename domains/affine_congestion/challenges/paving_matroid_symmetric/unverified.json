@@ -1,0 +1,6 @@
+{
+  "unverified_sources": [
+    "B. Hao and C. Michini, *Price of anarchy in paving matroid congestion games*, ACM Transactions on Economics and Computation 14(3) (2026), pp. 1-25, DOI 10.1145/3787968. The challenge's review read the manuscript submitted to the journal (https://optimization-online.org/wp-content/uploads/2023/11/TEAC_Matroid.pdf) in part: Sections 1 to 4, with Remark 1, Fig. 1 and the proof of the lower bound 13/9 (Theorem 1.1), the statements of Section 5 and Section 6; not the proof of the upper bound 17/7 (Theorem 1.3, Section 5), and not the published article, so whether the journal keeps the manuscript's numbering is unverified.",
+    "B. Hao and C. Michini, *Price of anarchy in paving matroid congestion games*, Algorithmic Game Theory (SAGT 2024), LNCS 15156, Springer, pp. 353-370, DOI 10.1007/978-3-031-71033-9_20. Not read; the challenge cites it only as the conference version of the journal article, and no baseline or calibration target rests on it."
+  ]
+}
