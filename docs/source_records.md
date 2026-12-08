@@ -122,12 +122,15 @@ source (theorem, section, page) and the value where there is one.
 | `lower_bound` | proves a lower bound, likewise |
 | `poses_question` | poses the question that the result answers |
 | `construction` | contains a construction that the result uses |
-| `contains_result` | already contains the result, or a part of it |
+| `contains_result` | already contains the result, or a part of it; `value` says which part |
 
 A bound has a `value`, a number or a formula: `"17/7"`,
-`"(5N-2)/(2N+1)"`. Elsewhere `value` is `null` if there is none. A source
-that is none of these has an empty list and a `note` that says why it is
-cited.
+`"(5N-2)/(2N+1)"`. So does `contains_result`: in a few words, what of the
+result the source already contains, so that a reader sees what the result
+adds to it, such as `"the interior case with three players"`, or the
+value it states, `"(5N+1)/(2N+2)"`. Elsewhere `value` is `null` if there is
+none. A source that is none of these has an empty list
+and a `note` that says why it is cited.
 
 Two optional fields of a use say what the result does with it. Each is left
 out where it does not apply.

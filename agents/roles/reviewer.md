@@ -82,10 +82,12 @@ Procedure (the order matters):
         (`docs/source_records.md`) against the text you read. Are authors,
         title, venue and year right? Open the DOI, the arXiv id and every
         link: are they this text? Do the role, the place and the value say
-        what the source says there? Does every source that the result's own
-        files cite have a record? A record that is wrong or missing is a
-        required change of the kind `wording`. A record of a text that you
-        could not read is not: list the source under **Unverified sources**.
+        what the source says there? At `contains_result`, is the part that
+        `value` names all that the source contains of the result? Does every
+        source that the result's own files cite have a record? A record that
+        is wrong or missing is a required change of the kind `wording`. A
+        record of a text that you could not read is not: list the source
+        under **Unverified sources**.
     *   What the result does with its sources: does the theorem prove each
         `improved_to`, for the quantity of that place, and is it better than
         the `value` beside it? Does the theorem answer the question of each

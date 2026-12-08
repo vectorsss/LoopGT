@@ -133,7 +133,8 @@ Pick one candidate and give it an id `<id>` in snake_case. Create:
     name;
 *   `results/<id>/sources.json`, the source records, in the format of
     `docs/source_records.md`: one record per source that your files cite,
-    with what the source is to the result, the place in it and the value.
+    with what the source is to the result, the place in it and the value:
+    at `contains_result`, which part of the result the source contains.
     A bound that the result improves also has `improved_to`, the bound that
     it proves instead, and a question that it answers has `answered`, `full`
     or `part`; leave them out elsewhere.

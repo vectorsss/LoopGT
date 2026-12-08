@@ -70,7 +70,9 @@ Rules:
     memory. Say how far you read the text yourself, no further.
 *   Say in the same file what the result does with a source, and no more than
     the theorem proves: `improved_to` at a bound that it improves, `answered`
-    at a question that it answers. Give `result.json` a `title`.
+    at a question that it answers. At a source that already contains the
+    result or a part of it, `contains_result`, say in `value` which part, so
+    that a reader sees what the result adds. Give `result.json` a `title`.
 *   A review gives a verdict (soundness) and a grade (significance). An
     approval graded `INCREMENTAL` or `KNOWN` is final. Graded
     `INCREMENTAL`, the claim is merged, sealed and stops at `verified`;
