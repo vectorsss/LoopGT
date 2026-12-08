@@ -11,6 +11,7 @@ import re
 from urllib import parse as urlparse
 
 from loopgt.website import bounds
+from loopgt.website import figure_wording
 from loopgt.website import layout
 from loopgt.website import markup
 from loopgt.website.markup import el
@@ -39,19 +40,19 @@ def summary(moved: bounds.Progress) -> markup.Html | None:
     if not moved.published and not moved.moved:
         return None
     parts = [
-        el('span', wording.BOUNDS_PUBLISHED,
+        el('span', figure_wording.BOUNDS_PUBLISHED,
            el('strong', _interval(moved.published)))
     ]
     if moved.meet:
         parts.append(
             el('span',
-               wording.BOUNDS_MEET,
+               figure_wording.BOUNDS_MEET,
                el('strong', moved.best[bounds.LOWER].shown),
                class_='now'))
     elif moved.moved:
         parts.append(
             el('span',
-               wording.BOUNDS_BEST,
+               figure_wording.BOUNDS_BEST,
                el('strong', _interval(moved.best)),
                class_='now'))
         before, after = moved.gap(moved.published), moved.gap(moved.best)
@@ -59,10 +60,10 @@ def summary(moved: bounds.Progress) -> markup.Html | None:
             parts.append(
                 el(
                     'span',
-                    wording.BOUNDS_NARROWER.format(share=100 *
-                                                   (1 - after / before))))
+                    figure_wording.BOUNDS_NARROWER.format(
+                        share=100 * (1 - after / before))))
     else:
-        parts.append(el('span', wording.BOUNDS_UNMOVED))
+        parts.append(el('span', figure_wording.BOUNDS_UNMOVED))
     return el('p', join(*parts, sep=' · '), class_='bounds-line')
 
 
@@ -164,15 +165,16 @@ def picture(moved: bounds.Progress, mine: str = '') -> markup.Html | None:
                    class_='tick-new'))
             this = mine and moved.best_from.get(side) == mine
             shapes.append(
-                _label(at, 84,
-                       _words(best[side], wording.BOUNDS_THIS if this else ''),
-                       'new'))
+                _label(
+                    at, 84,
+                    _words(best[side],
+                           figure_wording.BOUNDS_THIS if this else ''), 'new'))
     return el('svg',
               *shapes,
               width='100%',
               height=_HEIGHT,
               role='img',
-              aria_label=wording.BOUNDS_PICTURE.format(
+              aria_label=figure_wording.BOUNDS_PICTURE.format(
                   published=_interval(published), best=_interval(best)),
               class_='bounds-bar')
 
@@ -185,10 +187,10 @@ def short(question: models.Question) -> str:
         return ''
     moved = bounds.progress(challenge)
     if moved.proofs:
-        return (wording.CONJECTURE_REFUTED if moved.proofs[-1].side
-                == 'refutation' else wording.CONJECTURE_PROVED)
+        return (figure_wording.CONJECTURE_REFUTED if moved.proofs[-1].side
+                == 'refutation' else figure_wording.CONJECTURE_PROVED)
     if challenge.kind != 'bound':
-        return wording.CONJECTURE
+        return figure_wording.CONJECTURE
     if not moved.published and not moved.moved:
         return ''
     if moved.meet:
@@ -250,7 +252,7 @@ def mini(question: models.Question) -> markup.Html | None:
 
 
 def panel(question: models.Question,
-          title: str | None = wording.BOUNDS_NOW,
+          title: str | None = figure_wording.BOUNDS_NOW,
           mine: str = '') -> markup.Html | None:
     """Returns the bounds of a question's challenge, as a line of text and,
     where it can, a picture; None if it has no bound challenge."""
@@ -266,9 +268,9 @@ def panel(question: models.Question,
     if figure is not None:
         keys = el('ul',
                   el('li', el('i', class_='swatch published'),
-                     wording.BOUNDS_KEY_PUBLISHED),
+                     figure_wording.BOUNDS_KEY_PUBLISHED),
                   el('li', el('i', class_='swatch best'),
-                     wording.BOUNDS_KEY_BEST),
+                     figure_wording.BOUNDS_KEY_BEST),
                   class_='keys')
     return el('section',
               el('h2', title) if title else None,

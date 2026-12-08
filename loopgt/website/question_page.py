@@ -154,11 +154,23 @@ def _why(page: layout.Page, model: models.Model,
 
 def parts(page: layout.Page, model: models.Model,
           question: models.Question) -> markup.Html:
-    """Returns the parts of an open question, but its id."""
+    """Returns the parts of a question, but its id."""
     return layout.definitions(
         ((label, page.markdown(question.parts[label], _base(model)))
          for label in frontier.PARTS
          if label in question.parts and label != frontier.ID_PART), 'uses')
+
+
+def _last_text(page: layout.Page, model: models.Model,
+               question: models.Question) -> markup.Html | None:
+    """Returns the text that a question had when it left the list, or None
+    for an open question or one whose text the history lacks."""
+    if question.status == questions.OPEN or not question.parts:
+        return None
+    return layout.section(
+        wording.QUESTION_LAST_TEXT,
+        el('p', agents.last_text_note(question), class_='note'),
+        parts(page, model, question))
 
 
 def _searched(page: layout.Page,
@@ -228,8 +240,9 @@ def _settled(page: layout.Page,
 def render(page: layout.Page, model: models.Model,
            question: models.Question) -> str:
     """Returns the page of a question."""
-    body = (parts(page, model, question) if question.status == questions.OPEN
-            else _why(page, model, question))
+    body = (parts(page, model, question)
+            if question.status == questions.OPEN else join(
+                _why(page, model, question), _last_text(page, model, question)))
     body = join(_settled(page, question), bounds_bar.panel(question), body)
     agent = _agent(page, question)
     if agent is not None:

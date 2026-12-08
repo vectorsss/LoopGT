@@ -413,6 +413,8 @@ class OtherPagesTest(_SiteTestCase):
             'This question is no longer on the list of open questions. '
             'Replaced by toy_tree_games', shown)
         self.assertIn('href="toy_tree_games.html"', page)
+        # Its section was never in frontier.md: no text to keep.
+        self.assertNotIn(wording.QUESTION_LAST_TEXT, shown)
 
     def test_the_short_link_of_a_question(self):
         files = self._files()

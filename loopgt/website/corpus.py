@@ -271,7 +271,7 @@ def _load(root: pathlib.Path, repository: gitlog.Repository) -> Corpus:
     events = []
     for name in names:
         model = models_lib.load(root, name, repository.first_author,
-                                repository.last_change)
+                                repository.last_change, repository.versions)
         all_models.append(
             dataclasses.replace(model, entries=_aged(model.entries, ages)))
         events += history.of_model(repository, manifests[name], seals.get(name))

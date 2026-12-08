@@ -75,6 +75,13 @@ def _parts(page: layout.Page, model: models.Model,
     }
 
 
+def last_text_note(question: models.Question) -> str:
+    """Returns the note on the text of a question that left the list."""
+    day = question.left[:10]
+    return wording.QUESTION_LAST_NOTE.format(
+        when=wording.QUESTION_LAST_ON.format(day=day) if day else '')
+
+
 def _why(page: layout.Page, model: models.Model,
          question: models.Question) -> tuple[str, Any]:
     """Returns the field that says why a question left the list, and its value.
@@ -416,4 +423,13 @@ def card(page: layout.Page, model: models.Model,
             f'*   **{wording.QUESTION_WHY.get(question.status, field)}.** '
             f'{_reason(page, question, value)}',
         ]
+        parts = _parts(page, model, question)
+        if parts:
+            lines += [
+                '', f'## {wording.QUESTION_LAST_TEXT}', '',
+                last_text_note(question)
+            ]
+            for label in frontier.PARTS:
+                if _key(label) in parts:
+                    lines += ['', f'### {label}', '', parts[_key(label)]]
     return '\n'.join(lines) + '\n'
