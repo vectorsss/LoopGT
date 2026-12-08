@@ -90,11 +90,14 @@ For each candidate write, in `notes/candidates_<topic>.md`:
     Bounded F cond quantity bound`, and `Witness F old` beside `Weaker F
     new old` or `StrictlyWeaker F new old`. Otherwise the audit reports it
     as `vacuous`;
-*   the baseline it improves and the precise sense of "better": a weaker
-    condition via `StrictlyWeaker`, a tighter bound via `Tighter`, a better
-    bound on a worst case via `RaisesLowerBound`,
-    `RaisesLowerBoundInLimit` or `LowersUpperBound` with the strongest
-    published bound as `old`, or a new certified construction;
+*   the baseline it improves, or the open question it answers first, and
+    the precise sense of "better": a weaker condition via `StrictlyWeaker`,
+    a tighter bound via `Tighter`, a better bound on a worst case via
+    `RaisesLowerBound`, `RaisesLowerBoundInLimit` or `LowersUpperBound`
+    with the strongest published bound as `old`, a new certified
+    construction, or a first answer to a question that the literature poses
+    and leaves open, with a motivation independent of its proof
+    (`agents/prompts/review_rubric.md`, item 4);
 *   why a standard argument does not already give it;
 *   the Explorer evidence for it, and the cheapest test that could kill it
     (smallest instances, degenerate parameters, known special cases).

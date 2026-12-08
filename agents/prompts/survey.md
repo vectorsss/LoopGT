@@ -56,6 +56,20 @@ its bounds. A variant that a standard argument settles, or that only
 restates a known result, is not open: leave it out, and say why in your
 notes.
 
+Not every open question asks for a number. A paper may leave open whether a
+property holds, whether an equilibrium exists, which instances attain a
+bound, or which games a property characterises. List such a question as a
+statement to prove or refute; do not turn it into a bound.
+
+"Which instances attain the bound" and "which games does the property
+characterise" become a statement only with an answer to prove or refute. If
+a source proposes one, as a conjecture or as the pattern of its examples,
+state the question as that conjecture and cite the source. If no source
+does, list the question all the same, and start its part "Question" with
+the words `No statement yet.` Such a question gets no challenge until a
+later survey can state it. Do not propose an answer yourself: a survey
+develops no claim. A Researcher may, in a claim.
+
 Getting the text of a source is as in `agents/prompts/research_loop.md`,
 step 1: try open versions first, then `notes/sources/`. Do not wait for a
 human to fetch one.
@@ -82,7 +96,8 @@ Written by agents, not reviewed.
 
 *   **Id.** `<the question's id>`
 *   **Question.** <The question, precisely: which class of games, which
-    quantity.>
+    quantity or which statement, and what would answer it: a value, a proof
+    or a refutation of the statement, or an instance.>
 *   **Lower bound.** <The best one in the literature, with its exact
     citation.>
 *   **Upper bound.** <The best one in the literature, with its exact
@@ -117,8 +132,16 @@ Written by agents, not reviewed.
     most 40 characters and names the question, not its bounds: follow the ids
     already in the file, such as `affine_series_parallel_symmetric`. Never
     reuse an id that `domains/<d>/questions.json` holds, whatever its status.
-*   If the answer to a question is not a number, give under the two bounds
-    the strongest known result in each direction.
+*   If the answer to a question is not a value, state the question as a
+    statement to prove or refute, and write under each bound "None: the
+    answer is not a value." followed by the strongest partial result known
+    on that side, with its citation: under the lower bound the cases in
+    which the statement is proved, under the upper bound the nearest cases
+    in which it is known to fail, such as a wider class of games.
+*   A question with no statement yet (step 2) starts its part "Question"
+    with the words `No statement yet.` and then says which instances or
+    which games it asks for. The pipeline reads these words, and starts no
+    challenge for the question.
 *   If no bound is known, write "none known" and how you searched.
 *   A claim of ours is one of our results, not literature: it stands under
     "Our claims" and not under the bounds.

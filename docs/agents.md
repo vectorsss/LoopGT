@@ -875,6 +875,14 @@ which the record of the run keeps. It develops no claim. It starts on a home
 branch, `main` or the branch of a paper, and takes none of `--candidates`,
 `--re-review` and `--revise`.
 
+A question need not ask for a number: the survey lists a property to
+decide, or the existence of an equilibrium, as a statement to prove or
+refute. A question that asks which instances attain a bound, or which games
+a property characterises, has no such statement until a source proposes an
+answer. The survey lists it with the words `No statement yet.` in its part
+"Question", and neither `auto-paper` nor `auto-challenge` starts a
+challenge for it (`loopgt/records/frontier.py`, `unstated`).
+
 *   The Researcher commits on a new `agent/` branch. Afterwards the pipeline
     checks that the commits change that file, and the register of the
     questions `domains/<d>/questions.json` if the Researcher retired
@@ -988,7 +996,7 @@ every open question.
 | `setup <d>` | `auto-setup` | the Setup is not sealed or frozen; needs `--source` | it is sealed |
 | `calibrate <d>` | `calibrate` | no calibration stage is merged yet | every target is proved, or with `--allow-open-calibration` |
 | `survey <d>` | `auto-research --survey` | the domain has no `frontier.md`; with `--survey`, also if the paper has merged no survey since its last `research` or `solve` stage | the survey has no problem |
-| `challenge <d>@<q>` | `auto-challenge` | per open question without a sealed challenge, in the order of `frontier.md`, the most important first, up to `--challenges` | it is sealed |
+| `challenge <d>@<q>` | `auto-challenge` | per open question without a sealed challenge, in the order of `frontier.md`, the most important first, up to `--challenges`; none for a question with no statement yet (above, "Survey") | it is sealed |
 | `solve <d>:<claim>` | the scheduler of `loopgt/pipelines/solve.py` (below, "Solvers in parallel") | with `--auto-solve`, per sealed, calibrated challenge | the best verified solution of each direction; nothing if the sides cross |
 | `seal <d>:<claim>` | `seal-solutions`, for that solution alone | right after each merged solution | it holds |
 | `research <d>:<claim>` | `auto-research`, one candidate at a time, round by round | up to `--candidates` (default 1) | `APPROVE` graded `SUBSTANTIVE` or `INCREMENTAL` |

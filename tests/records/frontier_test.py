@@ -133,6 +133,35 @@ class FrontierTest(unittest.TestCase):
         self.assertTrue(frontier.is_review(frontier.review_path('toy')))
         self.assertFalse(frontier.is_review('domains/toy/frontier.md'))
 
+    def test_a_question_with_no_statement_yet(self):
+        self.assertEqual(frontier.unstated(GOOD), [])
+        question = '*   **Question.** Text.\n'
+        self.assertEqual(GOOD.count(question), 2)
+        # The words are read where the survey is asked to put them, and also
+        # in another case, in emphasis, without the full stop, over two
+        # lines and after other words.
+        for said in (f'{frontier.NO_STATEMENT} Which instances attain it?',
+                     '**No statement yet.** Which games?',
+                     'no statement yet: which games?',
+                     'Which instances attain the bound? No statement\n'
+                     '    yet.'):
+            with self.subTest(said=said):
+                first, second = GOOD.split(question)[:2]
+                text = (first + question + second +
+                        f'*   **Question.** {said}\n' + GOOD.split(question)[2])
+                self.assertEqual(frontier.problems(text), [])
+                self.assertEqual(frontier.unstated(text), ['another_gap'])
+        # In another part they say nothing about the question.
+        other = GOOD.replace('*   **Upper bound.** Text.',
+                             '*   **Upper bound.** No statement yet.')
+        self.assertEqual(frontier.unstated(other), [])
+
+    def test_the_prompts_name_the_words_that_are_read(self):
+        for name in ('survey.md', 'survey_review.md'):
+            prompt = (_REPO_ROOT / 'agents' / 'prompts' /
+                      name).read_text(encoding='utf-8')
+            self.assertIn(f'`{frontier.NO_STATEMENT}`', prompt, name)
+
     def test_survey_prompt_shows_the_form_that_is_checked(self):
         prompt = (_REPO_ROOT / 'agents' / 'prompts' /
                   'survey.md').read_text(encoding='utf-8')

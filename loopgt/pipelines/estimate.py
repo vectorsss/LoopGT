@@ -176,7 +176,9 @@ def _counts(root: pathlib.Path, domain: str,
             question for question in open_
             if seal.level(root, f'{domain}@{question}') != seal.DRAFT
         ]
-        todo = len(open_) - len(sealed)
+        # A question with no statement yet gets no challenge.
+        unstated = paper_record.unstated_questions(root, domain)
+        todo = len([q for q in open_ if q not in sealed and q not in unstated])
         note = f'{todo} open questions without a sealed challenge'
     else:
         sealed, todo = [], _most_surveyed(root)

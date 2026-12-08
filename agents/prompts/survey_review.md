@@ -28,10 +28,18 @@ in `notes/` or in `runs/`.
     model. A question that restates a known result, or a special case of
     one, is not open.
 *   **Its bounds.** Check each bound and its citation in the source, where
-    you can reach the text, and say which sources you could not read.
-*   **Precise.** It says which games and which quantity, precisely enough
-    to state it in Lean, on the Setup or on what its part "Beyond the
-    Setup" names.
+    you can reach the text, and say which sources you could not read. If
+    the question is a conjecture that the survey takes from a source, check
+    that the source proposes it.
+*   **Precise.** It says which games and which quantity or statement, and
+    what would answer it, precisely enough to state it in Lean, on the
+    Setup or on what its part "Beyond the Setup" names. A question whose
+    part "Question" starts with `No statement yet.` has no answer to prove
+    or refute so far (`agents/prompts/survey.md`, step 2). It is precise
+    if it says which games, which bound or property, and whether it asks
+    for instances or for a characterisation. If you find a source that
+    proposes an answer to it, keep the question and name the source in
+    your review, for the next survey.
 *   **This model.** It is on the model of the domain or on a near variant
     of it (`agents/prompts/survey.md`, step 2), not on another model.
 

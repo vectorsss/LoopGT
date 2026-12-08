@@ -313,6 +313,15 @@ def open_questions(root: pathlib.Path, domain: str) -> list[str]:
     ]
 
 
+def unstated_questions(root: pathlib.Path, domain: str) -> frozenset[str]:
+    """Returns the questions of a domain that its ``frontier.md`` lists with
+    no statement yet (``frontier.unstated``): they get no challenge."""
+    path = root / frontier.path(domain)
+    if not path.is_file():
+        return frozenset()
+    return frozenset(frontier.unstated(path.read_text(encoding='utf-8')))
+
+
 def status(root: pathlib.Path) -> list[str]:
     """Returns what ``python -m loopgt status`` reports: the ledger, the
     source records of draft models, the records of runs with the published
@@ -348,9 +357,16 @@ def _specification(root: pathlib.Path, state: State) -> list[str]:
         lines.append(_calibration(root, state))
     listed = (open_questions(root, name) if
               (root / questions.path(name)).is_file() else [])
+    unstated = unstated_questions(root, name)
     for question in listed:
+        level = seal.level(root, f'{name}@{question}')
+        if question in unstated and level == seal.DRAFT:
+            lines.append(f'*   Question `{question}`: no challenge, because '
+                         'its survey found no statement to prove or refute '
+                         'yet.')
+            continue
         lines.append(f'*   Question `{question}`: challenge at review level '
-                     f'`{seal.level(root, f"{name}@{question}")}`' +
+                     f'`{level}`' +
                      (' (not sealed; its draft stays on a branch, below)'
                       if question in state.skipped else ''))
     return lines

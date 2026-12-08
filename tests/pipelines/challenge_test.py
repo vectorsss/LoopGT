@@ -393,6 +393,15 @@ class AutoChallengeTest(_ChallengeTestCase):
             self._auto_challenge(agents)
         self.assertEqual(agents.roles, [])
 
+    def test_a_question_with_no_statement_yet_is_refused(self):
+        (self.root / 'domains/toy/frontier.md').write_text(
+            FRONTIER.replace('How large', f'{frontier.NO_STATEMENT} How large'))
+        agents = ScriptedAgents(['APPROVE'])
+        with self.assertRaisesRegex(pipeline.PipelineError,
+                                    'with no statement yet'):
+            self._auto_challenge(agents)
+        self.assertEqual(agents.roles, [])
+
 
 class AutoChallengeResumeTest(_ChallengeTestCase):
     """The pipeline continues a challenge that exists."""
