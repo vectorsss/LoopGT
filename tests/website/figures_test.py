@@ -154,7 +154,7 @@ class PagesTest(fixture.SiteTestCase):
     def test_the_overview_shows_the_loop_and_leads_to_the_method(self):
         page = build.files(self.corpus())['index.html']
         loop = page.index('class="sketch loop"')
-        self.assertLess(page.index('class="head"'), loop)
+        self.assertLess(page.index('class="head hero"'), loop)
         self.assertLess(loop, page.index('class="numbers"'))
         more = figure_wording.LOOP_MORE
         self.assertIn(f'<p class="more"><a href="method.html">{more}</a>', page)

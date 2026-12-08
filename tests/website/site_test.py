@@ -970,7 +970,11 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(set(wording.TRUST), set(wording.TRUST_SHORT))
 
     def test_the_section_of_every_page_exists(self):
-        self.assertEqual({path for _, path in wording.SECTIONS}, {
+        self.assertEqual([path for _, path in wording.SECTIONS], [
+            layout.OVERVIEW, layout.PAPERS, layout.MODELS, layout.QUESTIONS,
+            layout.RESULTS, layout.METHOD
+        ])
+        self.assertEqual({path for _, path in wording.PAGES}, {
             layout.OVERVIEW, layout.PAPERS, layout.RESULTS, layout.MODELS,
             layout.QUESTIONS, layout.TIMELINE, layout.METHOD
         })

@@ -20,6 +20,7 @@ from loopgt.website import roles_figure
 from loopgt.website import results
 from loopgt.website import text
 from loopgt.website import wording
+from loopgt.website import wordmark
 
 _CARDS = 6
 _LATEST = 6
@@ -342,19 +343,23 @@ def overview(page: layout.Page) -> str:
     ][:_CARDS]
     solved = [r for r in corpus.results if r.solution][:_LATEST]
     return page.render(
-        wording.OVERVIEW,
+        wording.TAGLINE,
         el('section',
-           el('h1', wording.HEADLINE),
-           el('p', wording.LEAD, class_='lead'),
-           class_='head'),
+           el('h1', wordmark.hero()),
+           el('p', wording.SITE_DESCRIPTION, class_='lead'),
+           class_='head hero'),
         loop(page, counts=False),
         el('p',
            page.link(figure_wording.LOOP_MORE, layout.METHOD),
            class_='more'),
         _counts(page),
         layout.section(
-            wording.PAPERS, el('p', wording.NOT_A_DATABASE, class_='note'),
-            el('div', *cards, class_='cards fill'),
+            wording.START,
+            el('p',
+               wording.START_LEAD,
+               ' ',
+               wording.NOT_A_DATABASE,
+               class_='note'), el('div', *cards, class_='cards fill'),
             el(
                 'p',
                 page.link(wording.all_papers(len(corpus.all_papers)),
@@ -375,7 +380,7 @@ def overview(page: layout.Page) -> str:
            page.link(wording.TIMELINE, layout.TIMELINE),
            '.',
            class_='note'),
-        current=wording.OVERVIEW)
+        current=wording.HOME)
 
 
 def paper_list(page: layout.Page) -> str:
@@ -732,7 +737,7 @@ def not_found(page: layout.Page) -> str:
                        el(
                            'ul',
                            *(el('li', page.link(name, target))
-                             for name, target in wording.SECTIONS)),
+                             for name, target in wording.PAGES)),
                        narrow=True,
                        indexed=False)
 
