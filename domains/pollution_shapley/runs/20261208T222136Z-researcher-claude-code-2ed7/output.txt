@@ -1,0 +1,40 @@
+I rewrote `domains/pollution_shapley/frontier.md` and committed it (`84ca072`). That was the only file changed. Its form checks pass (`frontier.problems`, the register's `mismatches` and `freeze check`). I retired no question, so `questions.json` is unchanged. I developed no claim and started no Reviewer. The file is a survey (agent-written, not reviewed), so it has no review level of its own. Decisions and leads for the next survey are in `notes/survey_pollution_shapley_20261209.md`.
+
+**What changed.** The branch `paper/smoke-survey-1209` is identical to the start commit. On it, our verified solutions answer three of the four registered questions:
+- `irrational_behavior_proof` (Q9)
+- `stock_dependent_feedback_equilibria` (Q10): yes, one two-player game has an equilibrium that depends on the stock
+- `minimax_characteristic_function` (Q11)
+
+The register already had all three as answered, and the new file names them in its opening paragraph. Q8 is still open and stays listed. The four new questions follow from Q10's yes answer, so the file now lists five, in this order:
+
+1. **`constant_equilibrium_worst_feedback`.** Is the source's constant equilibrium, in every game and subgame, at least as costly for each player as every Lipschitz stationary equilibrium? This mirrors Jaakkola and Wagener's Theorem 4.6 (Review of Economic Studies manuscript), proved there for quadratic damage. It also decides whether our price-of-anarchy bound $n^2/(2n-1)$ holds over all such equilibria. The Q10 solution's own equilibrium fits it: its proof computes a cost below the constant equilibrium's for stocks under 1/2, but that comparison is not a theorem.
+2. **`convex_game_binding_emissions` (Q8, kept).** Its challenge is sealed. It ranks second because the previous survey's review sketched a short, unpublished argument that the answer is yes.
+3. **`shapley_stock_dependent_equilibrium`.** The source (Section 4.2) allows building the Shapley value on any equilibrium; is that game convex? The previous review asked to split this part off once Q10 was answered. It needs a characteristic function the Setup lacks.
+4. **`price_of_stability_feedback`.** The worst case over games of the best equilibrium's cost ratio. The literature gives only the trivial bound 1. Our claim `price_of_anarchy` gives at most $n^2/(2n-1)$.
+5. **`stationary_feedback_equilibria_set`.** Which games have such equilibria, and what the full set is. It starts "No statement yet." because no source proposes an answer.
+
+**How far the search went.**
+- **The source:** I read [PZ03] from `notes/sources/`: Section 4.2 (the selection remark), Section 6 and the Appendix. The conclusion poses no open question.
+- **Papers citing it:**
+  - Benchekroun and Taherkhani's 2013 working paper: Sections 2–3 (Remark 2 asserts convexity with damages that differ between players) and the conclusion.
+  - The records already in the repository: Luqman et al., Gromova et al., Başar and Zhu, Parilina et al.
+  - Web searches on convexity, the core, corner solutions and asymmetric players found nothing on the binding case.
+- **The wider literature:**
+  - Jaakkola and Wagener's manuscript: Sections 1, 4 and 5, plus the references, as text I extracted from the PDF myself.
+  - Boucekkine et al., arXiv:2501.01749: Proposition 2.14, through a fetch agent.
+  - Searches on nonlinear Markov equilibria and price of stability found nothing for linear damage with bounded emissions.
+  - Not read: Dockner and Long (1993) (the host refused, 403), Wirl (1996), and Gromova's three-player chapter (behind a login).
+
+**Variants by axis.**
+- **Solution concept or allocation rule:** Shapley value on a stock-dependent equilibrium, listed (3). The von Neumann–Morgenstern and Nash-based Shapley values are already answered.
+- **Quantity:** price of stability, listed (4). Price of anarchy over all equilibria is covered by (1), and our claim gives it at constant equilibria.
+- **Players that differ:** damages or cost coefficients that differ, under the interior condition, left out. A standard second-difference computation settles convexity; I checked it exactly on 3,000 random games with no violation, and Benchekroun and Taherkhani assert it. The binding case is Q8.
+- **Information and strategies:** stock-dependent Lipschitz equilibria, listed (1, 4, 5). Open-loop equilibria are left out because they equal feedback ones in linear-state games. Discontinuous strategies are left out because they would need a solution concept the Setup does not make.
+- **Time:** finite horizon and stochastic versions, left out. Their closed forms are standard, and no source poses a question about them for this model.
+
+**Why each question stands where it does.**
+1. Pareto ranking of equilibria is a real dynamic-games question with a published analogue in another model, and its answer bears on our price-of-anarchy claim.
+2. Q8 extends the source's Proposition 2 and has a sealed challenge, but its expected answer is a routine computation.
+3. It answers the source's own Section 4.2 remark, but needs new modelling first.
+4. It is a constant-level question whose answer depends partly on (1).
+5. It has no statement yet, so it gets no challenge.
