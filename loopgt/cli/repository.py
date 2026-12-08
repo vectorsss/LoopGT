@@ -38,6 +38,7 @@ from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.core import solutions
 from loopgt.records import informal
+from loopgt.records import informal_new
 from loopgt.records import lean_certificates
 from loopgt.records import ledger
 from loopgt.records import scaffold
@@ -233,6 +234,29 @@ def _cmd_new_solution(args: argparse.Namespace, root: pathlib.Path) -> int:
         task = 'prove it in Proof.lean and other files of its folder'
     print(f'Draft created. Next: {task}; change no other file it wrote '
           '(agents/roles/solver.md).')
+    return 0
+
+
+def _cmd_new_informal(args: argparse.Namespace, root: pathlib.Path) -> int:
+    side = args.side or ('proof' if args.proves else 'refutation')
+    written = scaffold.new_informal(root, args.question, side, args.value)
+    for path in written:
+        print(f'wrote {path.relative_to(root)}')
+    results, _ = ledger.load_all(root)
+    found = informal.parse(
+        next(r for r in results if r.result_id == written[0].parent.name))[0]
+    against = informal_new.conflict(
+        root, [r for r in results if r.result_id != found.result_id],
+        found.domain, found.question, found.side, found.value)
+    if against:
+        print('Note: it cannot hold together with the informal result '
+              f'{against}. If its review approves it, the two are in '
+              'conflict, and neither stands.')
+    print(f'Draft created. Next: write the proof in '
+          f'{written[-1].relative_to(root)}, as a blueprint; change no other '
+          'file it wrote (docs/review_modes.md, "Informal results"). List '
+          f'what the result cites in {sources.FILE_NAME} beside it '
+          '(docs/source_records.md).')
     return 0
 
 
@@ -588,6 +612,25 @@ def _add_challenge_commands(commands) -> None:
                                  default='',
                                  help='the model you declare, for the site')
     solution_parser.set_defaults(run=_cmd_new_solution)
+
+    informal_parser = commands.add_parser(
+        'new-informal',
+        help='scaffold an informal result: a proof in natural language of '
+        'what a sealed, calibrated challenge asks, which Lean does not check')
+    informal_parser.add_argument('question', help='the question\'s id')
+    kind = informal_parser.add_mutually_exclusive_group(required=True)
+    kind.add_argument('--side',
+                      choices=challenges.SIDES,
+                      help='a side of a bound; needs --value')
+    kind.add_argument('--proves',
+                      action='store_true',
+                      help='a proof of a conjecture')
+    kind.add_argument('--refutes',
+                      action='store_true',
+                      help='a refutation of a conjecture')
+    informal_parser.add_argument('--value',
+                                 help='the value of a side, such as 17/12')
+    informal_parser.set_defaults(run=_cmd_new_informal)
 
     proof_parser = commands.add_parser(
         'certificate-proof',

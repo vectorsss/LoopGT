@@ -84,6 +84,10 @@ challenge's statement. The race between solutions stays formal
 (``loopgt.pipelines.solve``): it never counts an informal result, which has
 no claim unit.
 
+``prospect`` gives the state that a new result would have, were it written
+and approved now: ``loopgt.records.informal_new`` refuses one that would
+not stand.
+
 Review level
 ============
 
@@ -155,7 +159,9 @@ _SECTION = re.compile(r'^## +(.+?)\s*$', re.M)
 _LEMMA = re.compile(r'Lemma (\d+)\b')
 # The labelled parts of a lemma, in their order.
 LEMMA_PARTS = ('**Statement.**', '**Uses.**', '**Proof.**')
-_NO_LEMMA = 'none'
+NO_LEMMA = 'none'
+# What opens the comment of the file that a new result starts from.
+COMMENT = '<!--'
 
 
 @dataclasses.dataclass(frozen=True)
@@ -412,10 +418,10 @@ def _lemma_problems(number: int, body: str) -> list[str]:
         ]
     uses = body[places[1] + len(LEMMA_PARTS[1]):places[2]]
     named = [int(found) for found in _LEMMA.findall(uses)]
-    if not named and _NO_LEMMA not in uses.lower():
+    if not named and NO_LEMMA not in uses.lower():
         return [
             f'Lemma {number} says under {LEMMA_PARTS[1]} which lemmas it '
-            f'uses, or "{_NO_LEMMA}"'
+            f'uses, or "{NO_LEMMA}"'
         ]
     later = sorted(found for found in named if found >= number)
     if later:
@@ -436,14 +442,20 @@ def proof_problems(text: str, proposition: str) -> list[str]:
 
     Returns:
         One message per violation: the first section is not "Statement" or
-        does not quote the proposition, no lemma follows, the lemmas are not
-        numbered from 1 on, or a lemma lacks a part or uses a lemma that
-        does not come before it.
+        does not quote the proposition, the file still holds a comment, as
+        the one that a new result starts from (``proof_start``), no lemma
+        follows, the lemmas are not numbered from 1 on, or a lemma lacks a
+        part or uses a lemma that does not come before it.
     """
     sections = [(found.group(1), found.start(), found.end())
                 for found in _SECTION.finditer(text)]
     if not sections or sections[0][0] != STATEMENT_HEADING:
         return [f'its first section is "## {STATEMENT_HEADING}"']
+    if COMMENT in text:
+        return [
+            'it still holds a comment, as the file that a new result starts '
+            'from does: write what the comment asks for, and remove it'
+        ]
     bodies = [
         text[end:(sections[index + 1][1] if index +
                   1 < len(sections) else len(text))]
@@ -687,19 +699,13 @@ def _settled(root: pathlib.Path, result: Any, informal: Informal,
                          _solutions(root, informal, checked))
 
 
-def states(root: pathlib.Path, results: Sequence[Any]) -> dict[str, State]:
-    """Returns the state of every informal result (module docstring,
-    "States").
-
-    Args:
-        root: Repository root.
-        results: Every record of the ledger (``ledger.Result``).
-
-    Returns:
-        The state of each result at trust level ``I`` whose key
-        ``informal_of`` is well formed and whose challenge loads and has
-        its side, by id.
-    """
+def _settle(
+    root: pathlib.Path, results: Sequence[Any]
+) -> tuple[dict[str, State], dict[str, list[tuple[Informal,
+                                                  challenges.Challenge]]]]:
+    """Returns the states that a record, a challenge or a verified solution
+    gives, by id, and by challenge the informal results that are left: the
+    other informal results of their challenge decide what they are."""
     checked = [
         result.result_id
         for result in results
@@ -725,9 +731,60 @@ def states(root: pathlib.Path, results: Sequence[Any]) -> dict[str, State]:
         else:
             live.setdefault(informal.challenge, []).append(
                 (informal, challenge))
+    return found, live
+
+
+def states(root: pathlib.Path, results: Sequence[Any]) -> dict[str, State]:
+    """Returns the state of every informal result (module docstring,
+    "States").
+
+    Args:
+        root: Repository root.
+        results: Every record of the ledger (``ledger.Result``).
+
+    Returns:
+        The state of each result at trust level ``I`` whose key
+        ``informal_of`` is well formed and whose challenge loads and has
+        its side, by id.
+    """
+    found, live = _settle(root, results)
     for group in live.values():
         found.update(_among_informal(group))
     return found
+
+
+def prospect(root: pathlib.Path, results: Sequence[Any],
+             proposed: Informal) -> State:
+    """Returns the state that a new informal result would have, were it
+    written and approved now, on a challenge that is not stale.
+
+    It comes after the results on record: one of its side at its value
+    supersedes it, and for a conjecture the one that stands on its side
+    does.
+
+    Args:
+        root: Repository root.
+        results: Every record of the ledger (``ledger.Result``).
+        proposed: What it would prove. Its digests are not read.
+
+    Raises:
+        challenges.ChallengeError: If its challenge does not load.
+    """
+    challenge = challenges.load(root, proposed.domain, proposed.question)
+    state = _against_lean(
+        challenge, proposed,
+        _solutions(root, proposed, [
+            result.result_id
+            for result in results
+            if result.status in CHECKED_STATUSES
+        ]))
+    if state is not None:
+        return state
+    group = [
+        *_settle(root, results)[1].get(proposed.challenge, ()),
+        (proposed, challenge)
+    ]
+    return _among_informal(group)[proposed.result_id]
 
 
 def _among_informal(
