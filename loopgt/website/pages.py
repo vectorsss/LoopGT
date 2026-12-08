@@ -149,17 +149,23 @@ def loop(page: layout.Page, counts: bool = True) -> markup.Html:
 
 
 def _moved(page: layout.Page) -> str:
-    """Returns how many listed questions solutions settled and how many
-    more they moved, in words."""
-    found = collections.Counter(
-        bounds.state(question)
-        for model in page.corpus.models
+    """Returns how many questions solutions settled, whether or not they
+    have left the list since, and how many listed ones they moved, in
+    words."""
+    found = page.corpus.models
+    settled = sum(
+        bool(bounds.settled_by(question))
+        for model in found
+        for question in model.questions + model.retired)
+    moved = sum(
+        bounds.state(question) == bounds.MOVED
+        for model in found
         for question in model.questions)
     said = []
-    if found[bounds.SETTLED]:
-        said.append(wording.COUNT_SETTLED.format(count=found[bounds.SETTLED]))
-    if found[bounds.MOVED]:
-        said.append(wording.COUNT_MOVED.format(count=found[bounds.MOVED]))
+    if settled:
+        said.append(wording.COUNT_SETTLED.format(count=settled))
+    if moved:
+        said.append(wording.COUNT_MOVED.format(count=moved))
     return ', '.join(said)
 
 

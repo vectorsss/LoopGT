@@ -2,12 +2,17 @@
 
 import unittest
 
+from loopgt.core import domains
+from loopgt.core import seal
+from loopgt.records import scaffold
 from loopgt.website import bounds
 from loopgt.website import models
+from tests import fake_repo
 
 
 def _challenge(*history: models.Bound,
                kind: str = 'bound',
+               closing: tuple[str, ...] = (),
                **baselines: str) -> models.Challenge:
     return models.Challenge(unit='toy@q',
                             level='agent',
@@ -15,7 +20,8 @@ def _challenge(*history: models.Bound,
                             namespace='Q',
                             kind=kind,
                             history=history,
-                            baselines=baselines)
+                            baselines=baselines,
+                            closing=closing)
 
 
 def _question(challenge: models.Challenge | None,
@@ -106,6 +112,11 @@ class ProgressTest(unittest.TestCase):
                        _solution('b', 'upper', '6/4'), **_BASELINES))
         self.assertTrue(found.meet)
         self.assertEqual(found.gap(found.best), 0)
+        # Fractions meet only if they are equal, however close.
+        near = bounds.progress(
+            _challenge(_solution('a', 'lower', '999999999/1000000000'),
+                       _solution('b', 'upper', '1'), **_BASELINES))
+        self.assertFalse(near.meet)
 
     def test_a_proof_of_a_conjecture(self):
         found = bounds.progress(
@@ -126,11 +137,17 @@ class StateTest(unittest.TestCase):
             (_question(
                 _challenge(_solution('r', 'lower', '10/7', assuming='toy@c'),
                            **_BASELINES)), bounds.OPEN),
+            (_question(
+                _challenge(_solution('a', 'lower', '2'),
+                           closing=('a',),
+                           **_BASELINES)), bounds.SETTLED),
+                # The bounds meet, but the core's rule does not settle it.
             (_question(_challenge(_solution('a', 'lower', '2'),
-                                  **_BASELINES)), bounds.SETTLED),
+                                  **_BASELINES)), bounds.MOVED),
             (_question(
                 _challenge(_solution('p', 'refutation'),
-                           kind='conjecture')), bounds.SETTLED),
+                           kind='conjecture',
+                           closing=('p',))), bounds.SETTLED),
             (_question(_challenge(_solution('a', 'lower', '2'), **_BASELINES),
                        status='answered'), bounds.RETIRED),
         ):
@@ -140,12 +157,52 @@ class StateTest(unittest.TestCase):
     def test_settled_by(self):
         met = _question(
             _challenge(_solution('b', 'upper', '3/2'),
-                       _solution('a', 'lower', '3/2'), **_BASELINES))
+                       _solution('a', 'lower', '3/2'),
+                       closing=('a', 'b'),
+                       **_BASELINES))
         self.assertEqual(bounds.settled_by(met), ['a', 'b'])
         moved = _question(
             _challenge(_solution('a', 'lower', '10/7'), **_BASELINES))
         self.assertEqual(bounds.settled_by(moved), [])
         self.assertEqual(bounds.settled_by(_question(None)), [])
+
+
+class CoreRuleTest(fake_repo.TestCase):
+    """A question is settled as the core's rule says, which retires it."""
+
+    def _question(self, *solved: tuple[str, str]) -> models.Question:
+        """Seals a solution of each side and value, and returns the question
+        of the challenge with what the site reads of it."""
+        fake_repo.write_solvable(self.root, lower='RaisesLowerBoundInLimit')
+        claims = []
+        for side, value in solved:
+            scaffold.new_solution(self.root, 'worst_ratio', side, value)
+            claims.append(f"worst_ratio_{side}_{value.replace('/', '_over_')}")
+        (self.root / fake_repo.PROVED_FILE).write_text(''.join(
+            f"LoopGT.Toy.{''.join(p.capitalize() for p in c.split('_'))}"
+            '.solution\n' for c in claims))
+        for claim in claims:
+            seal.seal_derived(self.root,
+                              f'toy:{claim}',
+                              runner=fake_repo.lean_from_proved_file)
+            # As seal-solutions does after the seal.
+            record = self.root / 'results' / claim / 'result.json'
+            record.write_text(record.read_text().replace(
+                '"status": "candidate"', '"status": "verified"'))
+        found, = models.with_challenges(self.root, domains.load(
+            self.root, 'toy'), (models.Question('Worst ratio', 'worst_ratio',
+                                                {}, 1, 'worst_ratio'),))
+        return found
+
+    def test_bounds_that_meet_settle_the_question(self):
+        found = self._question(('lower', '17/12'), ('upper', '17/12'))
+        self.assertEqual(bounds.state(found), bounds.SETTLED)
+        self.assertEqual(len(bounds.settled_by(found)), 2)
+
+    def test_a_bound_alone_moves_it(self):
+        found = self._question(('lower', '17/12'))
+        self.assertEqual(bounds.state(found), bounds.MOVED)
+        self.assertEqual(bounds.settled_by(found), [])
 
 
 class SolutionTitlesTest(unittest.TestCase):

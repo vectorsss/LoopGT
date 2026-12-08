@@ -48,6 +48,7 @@ from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import paths
 from loopgt.core import seal
+from loopgt.core import settled as settled_lib
 from loopgt.pipelines import recheck as recheck_lib
 from loopgt.records import frontier
 from loopgt.records import ledger
@@ -205,6 +206,9 @@ class Challenge:
             baselines, its citations and its calibration cite. Empty for a
             challenge sealed before challenges had records, until
             ``challenge-sources`` writes them.
+        closing: The sealed solutions that settle it, by the rule that
+            retires its question (``loopgt.core.settled``); empty if none
+            does.
     """
     unit: str
     level: str
@@ -222,6 +226,7 @@ class Challenge:
     recheck: Recheck | None = None
     baselines: dict[str, str] = dataclasses.field(default_factory=dict)
     entries: tuple[papers.Entry, ...] = ()
+    closing: tuple[str, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -680,7 +685,9 @@ def _challenge(root: pathlib.Path,
         definitions=tuple(f'{found.namespace}.{name}'
                           for name in challenges.definitions(parsed)),
         history=tuple(baselines + _solved(root, unit, author)),
-        baselines=_baselines(root, found.lean_file))
+        baselines=_baselines(root, found.lean_file),
+        closing=next((settles.closing for settles in settled_lib.settled(
+            root, domain.name, only=(question,))), ()))
 
 
 def with_challenges(
