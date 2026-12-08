@@ -1,11 +1,13 @@
 """Tests for loopgt.website.bounds: how far solutions moved a challenge."""
 
+import re
 import unittest
 
 from loopgt.core import domains
 from loopgt.core import seal
 from loopgt.records import scaffold
 from loopgt.website import bounds
+from loopgt.website import bounds_bar
 from loopgt.website import models
 from tests import fake_repo
 
@@ -203,6 +205,27 @@ class CoreRuleTest(fake_repo.TestCase):
         found = self._question(('lower', '17/12'))
         self.assertEqual(bounds.state(found), bounds.MOVED)
         self.assertEqual(bounds.settled_by(found), [])
+
+
+class PictureTest(unittest.TestCase):
+    """The number line of a challenge's bounds."""
+
+    def test_a_side_that_cannot_be_read_is_an_open_end(self):
+        challenge = _challenge(_solution('c', 'upper', '19/10'),
+                               upper='2',
+                               lower='sSup S')
+        found = str(bounds_bar.picture(bounds.progress(challenge)))
+        self.assertIn('aria-label="Published [?, 2], now [?, 1.9]"', found)
+        # The grey band and the green one start at the left edge, with "?".
+        self.assertEqual(re.findall(r'<rect x="([0-9.]+)%"', found),
+                         ['0.00', '0.00'])
+        self.assertIn('text-anchor="start" class="old">?</text>', found)
+        self.assertIsNotNone(bounds_bar.mini(_question(challenge)))
+
+    def test_no_picture_without_a_published_bound(self):
+        challenge = _challenge(_solution('c', 'upper', '19/10'))
+        self.assertIsNone(bounds_bar.picture(bounds.progress(challenge)))
+        self.assertIsNone(bounds_bar.mini(_question(challenge)))
 
 
 class SolutionTitlesTest(unittest.TestCase):
