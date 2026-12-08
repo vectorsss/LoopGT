@@ -20,7 +20,10 @@ run:
 3.  For each solution, ``seal.seal_derived`` checks its files against the
     template, audits its proof in that work tree and seals it.
 4.  It sets each sealed solution ``verified``, and regenerates the index of
-    the results, ``results/README.md``.
+    the results, ``results/README.md``. Run on every solution, it also
+    regenerates an index that is out of date when it seals nothing: a
+    result that nothing seals, such as an informal result
+    (``loopgt.records.informal``), gets its row this way after its merge.
 5.  It retires each open question that a sealed solution settles
     (``settled``): the bounds of its challenge meet, or its conjecture is
     proved or refuted. The register marks it ``answered`` by that solution,
@@ -30,7 +33,8 @@ run:
     challenges of those it sealed.
 6.  With delivery, it commits ``sealed.lock``, the records, the index and
     the registers and lists of questions that changed as one commit on a
-    ``seal/`` branch, for the owner to merge.
+    ``seal/`` branch, for the owner to merge; the index alone, if that is
+    all that changed.
 
 A solution that does not hold stays a draft and ``candidate``; the outcome
 says why.
@@ -81,12 +85,14 @@ class SealSolutionsOutcome:
         retired: The questions it retired, as challenge units
             ``<domain>@<question>``, each with the solution that settles it.
         delivered: What delivery did.
+        index: Whether it regenerated the index of the results.
     """
     sealed: tuple[str, ...] = ()
     failed: dict[str, str] = dataclasses.field(default_factory=dict)
     skipped: dict[str, str] = dataclasses.field(default_factory=dict)
     retired: dict[str, str] = dataclasses.field(default_factory=dict)
     delivered: delivery.Delivered = delivery.Delivered()
+    index: bool = False
 
 
 def sandbox_environment(
@@ -316,15 +322,43 @@ def seal_solutions(
                                         log)
     else:
         log('no solution to seal')
-    if sealed and ledger.update_index(root):
+    return SealSolutionsOutcome(sealed=tuple(s.unit for s in sealed),
+                                failed=failed,
+                                skipped=skipped,
+                                **_conclude(root, repository, sealed, claims
+                                            is None, deliver, log))
+
+
+def _conclude(root: pathlib.Path, repository: delivery.Repository,
+              sealed: list[solutions.Solution], everywhere: bool, deliver: str,
+              log: pipeline.Log) -> dict:
+    """Does what follows the seals (steps 4 to 6): the index, the questions
+    that the solutions settle, and the delivery.
+
+    Args:
+        root: Repository root.
+        repository: The repository.
+        sealed: The solutions sealed in this run.
+        everywhere: The run is on every solution, not on some for a stage
+            of a paper: it then regenerates an index that is out of date
+            though nothing was sealed, and looks at every challenge.
+        deliver: One of ``delivery.LEVELS``.
+        log: Receives progress lines.
+
+    Returns:
+        The fields ``retired``, ``delivered`` and ``index`` of the outcome.
+    """
+    index = bool(sealed or everywhere) and ledger.update_index(root)
+    if index:
         log(f'regenerated {ledger.INDEX_PATH}')
-    retired = _retire(root, sealed, claims is None, log)
-    return SealSolutionsOutcome(
-        sealed=tuple(s.unit for s in sealed),
-        failed=failed,
-        skipped=skipped,
-        retired={f'{r.domain}@{r.question}': r.claim for r in retired},
-        delivered=_deliver(sealed, retired, deliver, repository))
+    retired = _retire(root, sealed, everywhere, log)
+    return {
+        'retired': {
+            f'{r.domain}@{r.question}': r.claim for r in retired
+        },
+        'delivered': _deliver(sealed, retired, index, deliver, repository),
+        'index': index,
+    }
 
 
 def _retire(root: pathlib.Path, sealed: list[solutions.Solution],
@@ -369,10 +403,11 @@ def _retire(root: pathlib.Path, sealed: list[solutions.Solution],
 
 
 def _deliver(sealed: list[solutions.Solution], retired: list[settled.Settled],
-             level: str, repository: delivery.Repository) -> delivery.Delivered:
+             index: bool, level: str,
+             repository: delivery.Repository) -> delivery.Delivered:
     """Commits the seals, the records, the index and the questions retired
-    in one commit; pushes."""
-    if level == delivery.NONE or not (sealed or retired):
+    in one commit; pushes. ``index`` says that the index was regenerated."""
+    if level == delivery.NONE or not (sealed or retired or index):
         return delivery.Delivered()
     branch = repository.branch()
     if branch == delivery.DEFAULT_BRANCH:
@@ -385,6 +420,8 @@ def _deliver(sealed: list[solutions.Solution], retired: list[settled.Settled],
             *(f'{paths.RESULTS_DIR}/{solution.claim}/{ledger.RECORD_NAME}'
               for solution in sealed), ledger.INDEX_PATH
         ]
+    elif index:
+        files.append(ledger.INDEX_PATH)
     for domain in sorted({item.domain for item in retired}):
         files.append(questions.path(domain))
         if (repository.root / frontier.path(domain)).is_file():
@@ -412,10 +449,17 @@ def _words(sealed: list[solutions.Solution],
             f'Seals {units} without a review (`seal.seal_derived`): each '
             'is written from its challenge\'s template, and the audit '
             f'proves it. Review level: `{seal.AGENT}`. Status: `verified`.\n')
-    else:
+    elif retired:
         message = f'Retire {len(retired)} question(s) that solutions settle'
         text = (f'Sealed solutions settle {answered}. Each is answered by '
                 'one of them, and its section leaves frontier.md.')
+    else:
+        message = 'Regenerate the index of the results'
+        text = ('The records of the results changed since the index was '
+                'written, and nothing was sealed.')
+        parts.append('Regenerates `results/README.md` from the records '
+                     '(`python -m loopgt status --write`). Nothing is '
+                     'sealed.\n')
     if retired:
         parts.append('Retires the open questions that sealed solutions '
                      'settle (`settled`), each `answered` by the solution '

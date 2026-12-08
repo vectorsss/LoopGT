@@ -573,8 +573,10 @@ class ReportTest(InformalTestCase):
         self.assertIn(name, row)
         self.assertIn(f'| {seal.AGENT} |', row)
         self.assertIn('| I |', row)
+        self.assertIn('| candidate, standing |', row)
         with mock.patch.object(seal, 'uncalibrated', return_value='no record'):
             row = ledger.render_table(self.root, results).splitlines()[2]
+        self.assertIn('| candidate, stale |', row)
         # The table escapes the underscore of the question's name.
         self.assertIn(
             '| stale: the challenge toy@worst\\_ratio is not calibrated: no '
@@ -616,9 +618,27 @@ class ReportTest(InformalTestCase):
 
     def test_a_contradicted_result_fails_nothing(self):
         wrong = self.write_informal('upper', '11/10', **APPROVED)
-        self.write_solution('lower', '5/4')
+        against = self.write_solution('lower', '5/4')
         self.assertEqual(self.states()[wrong][0], informal.CONTRADICTED)
         self.assertEqual(self.problems(wrong), [])
+        # The index says what has become of it, beside its status.
+        table = ledger.render_table(self.root, ledger.load_all(self.root)[0])
+        row = next(line for line in table.splitlines()
+                   if line.startswith(f'| [{wrong}]'))
+        self.assertIn(f'| candidate, contradicted ([{against}]({against}/)) |',
+                      row)
+
+    def test_the_index_adds_nothing_to_another_status(self):
+        rejected = self.write_informal('upper', '4/3', status='rejected')
+        unchecked = self.write_informal('upper', '3/2')
+        solved = self.write_solution('lower', '5/4')
+        table = ledger.render_table(self.root, ledger.load_all(self.root)[0])
+        rows = {
+            line.split('](')[0][3:]: line for line in table.splitlines()[2:]
+        }
+        self.assertIn('| rejected |', rows[rejected])
+        self.assertIn('| candidate, unchecked |', rows[unchecked])
+        self.assertIn('| verified |', rows[solved])
 
 
 class SharedRulesTest(InformalTestCase):
