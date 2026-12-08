@@ -8,7 +8,9 @@ percentages of its width, so that it fits any column without scaling its
 text.
 """
 
+import collections
 from collections.abc import Callable
+from collections.abc import Sequence
 import re
 from urllib import parse as urlparse
 
@@ -19,6 +21,7 @@ from loopgt.website import markup
 from loopgt.website.markup import el
 from loopgt.website.markup import join
 from loopgt.website import models
+from loopgt.website import text
 from loopgt.website import wording
 
 # The share of the width left free at each end of the line, in percent.
@@ -36,9 +39,11 @@ def _interval(found: dict[str, bounds.Value]) -> str:
             f'{upper.shown if upper else "?"}]')
 
 
-def summary(moved: bounds.Progress) -> markup.Html | None:
+def summary(moved: bounds.Progress,
+            unmoved: str = figure_wording.BOUNDS_UNMOVED) -> markup.Html | None:
     """Returns one line on the bounds: published, now, and how far the gap
-    closed; None if no value can be read."""
+    closed, or ``unmoved`` if no solution moved them; None if no value can
+    be read."""
     if not moved.published and not moved.moved:
         return None
     parts = [
@@ -65,7 +70,7 @@ def summary(moved: bounds.Progress) -> markup.Html | None:
                     figure_wording.BOUNDS_NARROWER.format(
                         share=100 * (1 - after / before))))
     else:
-        parts.append(el('span', figure_wording.BOUNDS_UNMOVED))
+        parts.append(el('span', unmoved))
     return el('p', join(*parts, sep=' · '), class_='bounds-line')
 
 
@@ -265,12 +270,17 @@ def panel(question: models.Question,
           title: str | None = figure_wording.BOUNDS_NOW,
           mine: str = '') -> markup.Html | None:
     """Returns the bounds of a question's challenge, as a line of text and,
-    where it can, a picture; None if it has no bound challenge."""
+    where it can, a picture; None if it has no bound challenge. A question
+    that left the list unsettled shows them as they were then."""
     challenge = question.challenge
     if challenge is None or challenge.kind != 'bound':
         return None
     moved = bounds.progress(challenge)
-    line = summary(moved)
+    unmoved = figure_wording.BOUNDS_UNMOVED
+    if left_unsettled(question):
+        unmoved = figure_wording.BOUNDS_UNMOVED_LEFT
+        title = title and figure_wording.BOUNDS_LEFT
+    line = summary(moved, unmoved)
     if line is None:
         return None
     figure = picture(moved, mine)
@@ -367,6 +377,62 @@ def history(page: layout.Page, question: models.Question) -> markup.Html | None:
                           el('p', wording.CARD_BOUNDS_LEAD, class_='note'),
                           layout.table(wording.BOUNDS_COLUMNS, rows),
                           anchor='bounds')
+
+
+def left_unsettled(question: models.Question) -> bool:
+    """Whether a question left the list without a solution that settled
+    it: its bounds are then those it left with, not a gap still open."""
+    return (bounds.state(question) == bounds.RETIRED and
+            not bounds.settled_by(question))
+
+
+def standing(page: layout.Page,
+             found: Sequence[models.Model],
+             number: bool = True) -> str:
+    """Returns where the questions of some models stand, in the words that
+    every count of them uses: how many are open of those the surveys listed
+    and how far solutions moved those, why the others left the list, and how
+    many verified solutions there are.
+
+    Args:
+        page: The page.
+        found: The models.
+        number: Whether to start with the number of open questions; the
+            overview shows it apart, larger.
+    """
+    still = [question for model in found for question in model.questions]
+    left = [question for model in found for question in model.retired]
+    head = (wording.OPEN_OF if number else wording.OF_LISTED).format(
+        open=len(still), listed=len(still) + len(left))
+    states = collections.Counter(bounds.state(question) for question in still)
+    said = [
+        ', '.join([head] + [
+            words.format(count=states[name]) for name, words in (
+                (bounds.MOVED, wording.COUNT_MOVED),
+                (bounds.SETTLED, wording.COUNT_SETTLED)) if states[name]
+        ])
+    ]
+    why = collections.Counter(question.status for question in left)
+    if why:
+        said.append(', '.join(f'{why[status]} {_status_words(status)}'
+                              for status in sorted(why, key=_status_order)))
+    names = {model.name for model in found}
+    solved = sum(
+        result.solution and result.is_proved and result.record.domain in names
+        for result in page.corpus.results)
+    shown = '; '.join(said)
+    if solved:
+        shown += f' · {text.count(solved, "solution")}'
+    return shown
+
+
+def _status_order(status: str) -> int:
+    order = list(wording.QUESTION_STATUS)
+    return order.index(status) if status in order else len(order)
+
+
+def _status_words(status: str) -> str:
+    return wording.QUESTION_STATUS.get(status, status).lower()
 
 
 def state_badge(question: models.Question) -> markup.Html:

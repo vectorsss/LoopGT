@@ -4,6 +4,7 @@ from loopgt.core import paths
 from loopgt.records import frontier
 from loopgt.records import ledger
 from loopgt.records import paper_runs
+from loopgt.website import bounds_bar
 from loopgt.website import layout
 from loopgt.website import markup
 from loopgt.website.markup import el
@@ -103,7 +104,8 @@ def _questions(page: layout.Page, model: models.Model) -> markup.Html | None:
         return None
     return layout.section(
         f'{wording.MODEL_QUESTIONS}: {len(model.questions)}',
-        el('p', layout.badge(wording.NOT_REVIEWED, 'amber')),
+        el('p', bounds_bar.standing(page, [model]), ' ',
+           layout.badge(wording.NOT_REVIEWED, 'amber')),
         el('ol',
            *(pages.question_row(page, model, question) for question in found),
            class_='qlist'),
