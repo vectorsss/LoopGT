@@ -3,7 +3,8 @@
     "number": 1,
     "title": "Leading constant of the maximum-cost price of anarchy",
     "listed": "2026-12-02",
-    "status": "open"
+    "status": "answered",
+    "answered_by": "max_cost_sqrt_constant_upper_1"
   },
   "max_cost_symmetric_n_players": {
     "number": 2,
@@ -16,7 +17,8 @@
     "number": 3,
     "title": "Maximum-cost price of anarchy and the size of the strategies",
     "listed": "2026-12-02",
-    "status": "open"
+    "status": "answered",
+    "answered_by": "max_cost_strategy_size_upper_0"
   },
   "affine_series_parallel_symmetric": {
     "number": 4,

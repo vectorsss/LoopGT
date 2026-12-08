@@ -28,37 +28,6 @@ Theorem 2, and attributed to Awerbuch, Azar and Epstein (STOC 2005) and
 [CK05] by Fokkema, Hoeksma and Uetz (SAGT 2024, Section 1); it is not listed
 below as open.
 
-## Maximum-cost price of anarchy and the size of the strategies
-
-*   **Id.** `max_cost_strategy_size`
-*   **Question.** [CK05], Section 1.2, poses it: "An interesting open
-    question is how the price of anarchy goes from
-    $\Theta(\log N / \log \log N)$ to $\Theta(\sqrt{N})$ as a function of the
-    number of facilities in each strategy." For games of the Setup whose
-    strategies have at most $s$ facilities, what is the pure price of anarchy
-    of the maximum social cost, as a function of $N$ and $s$?
-*   **Lower bound.** For $s = 1$ and $f_{e}(k) = k$ (identical users on
-    restricted identical links), price of anarchy above
-    $\Gamma^{-1}(N) - 2 = \Omega(\log N / \log \log N)$, with $N = m$ users on
-    $m$ links: M. Gairing, T. Lücking, M. Mavronicolas and B. Monien, *The
-    price of anarchy for restricted parallel links*, Parallel Processing
-    Letters 16(1) (2006), 117-131, https://doi.org/10.1142/S0129626406002514,
-    Theorem 3.1 (authors' copy read: Sections 1 and 2, Theorem 3.1 with its
-    proof, the statement of Theorem 4.2). For $s \ge k$ and
-    $N = k^{2} - k + 1$, ratio $k$: [CK05], Theorem 6; in the calibration
-    proof only one player has a strategy of more than one facility
-    (`Lemmas/MaxLowerBound.lean`). No bound for intermediate $s$ was found.
-*   **Upper bound.** $1 + \sqrt{5N/2}$ for every $s$: [CK05], Theorem 5. For
-    $s = 1$ and latencies $a_{e} k$ without constant term (identical users on
-    restricted related links), price of anarchy below
-    $\Gamma^{-1}(N) + 1 = O(\log N / \log \log N)$: Gairing, Lücking,
-    Mavronicolas and Monien (2006), Theorem 4.2. For $s = 1$ with
-    $b_{e} > 0$, and for intermediate $s$, no bound beyond [CK05], Theorem 5,
-    was found.
-*   **Our claims.** none
-*   **Beyond the Setup.** nothing: the bound on the size of the strategies
-    is a condition on `Game.strategies`.
-
 ## Symmetric network games on series-parallel networks
 
 *   **Id.** `affine_series_parallel_symmetric`
@@ -130,29 +99,6 @@ below as open.
     sets of facilities, subgame perfect equilibria by backward induction, and
     the outcome profile of a strategy profile. The Setup has only the
     simultaneous game and its pure Nash equilibria.
-
-## Leading constant of the maximum-cost price of anarchy
-
-*   **Id.** `max_cost_sqrt_constant`
-*   **Question.** For all games of the Setup with $N$ players, the pure price
-    of anarchy of the maximum social cost is $\Theta(\sqrt{N})$. What is its
-    exact value as a function of $N$, or at least the constant $c$ with price
-    of anarchy $(c + o(1)) \sqrt{N}$?
-*   **Lower bound.** For $N = k^{2} - k + 1$ players, $k \ge 2$, a game with
-    ratio exactly $k$, that is $(1 + \sqrt{4N - 3})/2$, so $c \ge 1$: [CK05],
-    Theorem 6 and its proof (calibration target `maxLowerBound`). No other
-    construction was found.
-*   **Upper bound.** $\mathrm{Max}(A) \le (1 + \sqrt{5N/2}) \mathrm{Max}(P)$
-    for every pure Nash equilibrium $A$ and profile $P$, so
-    $c \le \sqrt{5/2}$: [CK05], Theorem 5 and the last line of its proof
-    (Theorem 4 of the authors' version,
-    https://cgi.di.uoa.gr/~gchristo/p67-christodoulou.pdf; calibration target
-    `maxUpperBound`). Both versions print the square root on that line (the
-    revision of the challenge checked the page image of the proceedings);
-    text extraction drops it, so the "slip" that `findings.md` records is a
-    misreading.
-*   **Our claims.** none
-*   **Beyond the Setup.** nothing
 
 ## Symmetric graphic matroid games with $N \ge 5$ players
 
