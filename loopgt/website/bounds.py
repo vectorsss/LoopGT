@@ -28,9 +28,14 @@ UPPER = 'upper'
 # then.
 SETTLED = 'settled'
 MOVED = 'moved'
-OPEN = 'open'
+UNSOLVED = 'unsolved'
 RETIRED = 'retired'
-STATES = (SETTLED, MOVED, OPEN, RETIRED)
+STATES = (SETTLED, MOVED, UNSOLVED, RETIRED)
+# The status of a question while it is listed, and the group of the three
+# states before it leaves the list. The list shows a question's group, then
+# its state, each a badge and a filter, the group first.
+OPEN = 'open'
+FILTERS = (OPEN, SETTLED, MOVED, UNSOLVED, RETIRED)
 
 _INTEGER = re.compile(r'^\(?(-?\d+)\)?$')
 _FRACTION = re.compile(r'^\(?(-?\d+) *\/ *(\d+)\)?$')
@@ -196,10 +201,17 @@ def state(question: models.Question) -> str:
     if question.status != OPEN:
         return RETIRED
     if question.challenge is None:
-        return OPEN
+        return UNSOLVED
     if question.challenge.closing:
         return SETTLED
-    return MOVED if progress(question.challenge).moved else OPEN
+    return MOVED if progress(question.challenge).moved else UNSOLVED
+
+
+def tags(question: models.Question) -> tuple[str, ...]:
+    """Returns the filters that show a question (``FILTERS``): an open one
+    has its group and its state, one that left the list only that."""
+    found = state(question)
+    return (found,) if found == RETIRED else (OPEN, found)
 
 
 def settled_by(question: models.Question) -> list[str]:

@@ -217,26 +217,30 @@ NOT_GRADED = 'Not graded yet'
 # A solution of a challenge: Lean's check is all it needs, so it has no grade.
 SOLUTION_BADGE = 'Solution'
 SOLUTIONS = 'Solutions of open questions'
-# Where a question stands (``bounds.STATES``), with the colour of its badge.
+# Where a question stands (``bounds.FILTERS``), with the colour of its badge:
+# the two groups are outlined, the states inside them filled.
 QUESTION_STATES = {
+    'open': ('Open', 'outline'),
     'settled': ('Settled by a solution', 'green'),
     'moved': ('Bounds moved', 'blue'),
-    'open': ('No solution yet', 'grey'),
-    'retired': ('Left the list', 'grey'),
+    'unsolved': ('No solution yet', 'grey'),
+    'retired': ('Left the list', 'outline'),
 }
 QUESTION_STATE_NOTES = {
+    'open':
+        'still on the list; the badge beside it says how far it got.',
     'settled': ('a verified solution settled its challenge: the bounds meet, '
                 'or the conjecture is proved or refuted. The question stays '
                 'listed until the seal of that solution retires it as '
                 'answered.'),
     'moved':
         'a verified solution improved a bound; the gap is still open.',
-    'open':
-        'still open; no verified solution has moved a bound or settled it.',
+    'unsolved':
+        'no verified solution has moved a bound or settled it yet.',
     'retired':
         ('a solution or a claim answered it, or a survey found it answered, '
-         'known from the literature, superseded or withdrawn. Its page '
-         'stays.'),
+         'known from the literature, superseded or withdrawn: the badge '
+         'beside it says which. Its page stays.'),
 }
 SOLUTIONS_NOTE = ('A solution proves a better bound on a challenge, or settles '
                   'its conjecture. Lean checks it, and it is not graded.')

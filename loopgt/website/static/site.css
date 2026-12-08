@@ -811,6 +811,13 @@ footer .wide {
   color: var(--amber-fg);
 }
 
+/* The group of a question, open or left the list: outlined, so that the
+   filled badge of its state, beside it, is the one that stands out. */
+.outline {
+  box-shadow: inset 0 0 0 1px var(--edge);
+  color: var(--soft);
+}
+
 .date {
   color: var(--faint);
   font-size: 13px;
@@ -1579,8 +1586,12 @@ details > summary {
   text-overflow: ellipsis;
 }
 
+/* The badges of a question: its group above its state. */
 .qstate {
-  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
 }
 
 .states {
@@ -1618,6 +1629,12 @@ details > summary {
   .qstate {
     grid-column: 2;
     text-align: left;
+  }
+
+  .qstate {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
   }
 
   .states {

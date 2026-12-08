@@ -20,9 +20,6 @@ from loopgt.website.markup import join
 from loopgt.website import models
 from loopgt.website import wording
 
-# The colour of the badge of each status.
-_COLOURS = {questions.OPEN: 'green'}
-
 
 def _base(model: models.Model) -> str:
     """Returns the file that relative links of the question start from."""
@@ -41,14 +38,9 @@ def _description(question: models.Question) -> str:
 
 def _head(page: layout.Page, model: models.Model,
           question: models.Question) -> markup.Html:
-    found = bounds.state(question)
-    words, colour = wording.QUESTION_STATES[found]
-    if found == bounds.RETIRED:
-        words = wording.QUESTION_STATUS.get(question.status, question.status)
-        colour = _COLOURS.get(question.status, 'grey')
     tags = [
         layout.badge(question.label, 'blue') if question.label else None,
-        layout.badge(words, colour),
+        bounds_bar.state_badge(question),
         layout.badge(wording.NOT_REVIEWED, 'amber'),
     ]
     return el('section',

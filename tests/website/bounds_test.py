@@ -132,13 +132,13 @@ class StateTest(unittest.TestCase):
 
     def test_each_state(self):
         for question, state in (
-            (_question(None), bounds.OPEN),
-            (_question(_challenge(**_BASELINES)), bounds.OPEN),
+            (_question(None), bounds.UNSOLVED),
+            (_question(_challenge(**_BASELINES)), bounds.UNSOLVED),
             (_question(_challenge(_solution('a', 'lower', '10/7'),
                                   **_BASELINES)), bounds.MOVED),
             (_question(
                 _challenge(_solution('r', 'lower', '10/7', assuming='toy@c'),
-                           **_BASELINES)), bounds.OPEN),
+                           **_BASELINES)), bounds.UNSOLVED),
             (_question(
                 _challenge(_solution('a', 'lower', '2'),
                            closing=('a',),
@@ -155,6 +155,15 @@ class StateTest(unittest.TestCase):
         ):
             with self.subTest(state=state, question=question.challenge):
                 self.assertEqual(bounds.state(question), state)
+
+    def test_an_open_question_has_its_group_and_its_state(self):
+        moved = _question(
+            _challenge(_solution('a', 'lower', '10/7'), **_BASELINES))
+        self.assertEqual(bounds.tags(moved), (bounds.OPEN, bounds.MOVED))
+        self.assertEqual(bounds.tags(_question(None)),
+                         (bounds.OPEN, bounds.UNSOLVED))
+        self.assertEqual(bounds.tags(_question(None, status='withdrawn')),
+                         (bounds.RETIRED,))
 
     def test_settled_by(self):
         met = _question(

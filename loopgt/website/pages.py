@@ -601,7 +601,7 @@ def question_row(page: layout.Page, model: models.Model,
                  class_='qbounds'),
               el('span', bounds_bar.state_badge(question), class_='qstate'),
               id=question.anchor,
-              data_tags=bounds.state(question))
+              data_tags=' '.join(bounds.tags(question)))
 
 
 def listed_order(model: models.Model) -> list[models.Question]:
@@ -618,11 +618,14 @@ def question_list(page: layout.Page) -> str:
     with filters by where they stand. Each question's page has the rest."""
     counts = collections.Counter()
     groups = []
+    total = 0
     for model in page.corpus.models:
         found = listed_order(model)
         if not found:
             continue
-        counts.update(bounds.state(question) for question in found)
+        total += len(found)
+        for question in found:
+            counts.update(bounds.tags(question))
         source = page.corpus.source_of(model.name)
         groups.append(
             el('section',
@@ -638,10 +641,9 @@ def question_list(page: layout.Page) -> str:
                id=model.name,
                class_='part',
                data_group=True))
-    total = sum(counts.values())
     pills = [('', wording.FILTER_ALL, total)
             ] + [(name, wording.QUESTION_STATES[name][0], counts[name])
-                 for name in bounds.STATES
+                 for name in bounds.FILTERS
                  if counts[name]]
     filters = el('div',
                  *(el('button',
@@ -654,10 +656,10 @@ def question_list(page: layout.Page) -> str:
     keys = el('dl',
               *(el('div', el('dt', state_badge_words(name)),
                    el('dd', wording.QUESTION_STATE_NOTES[name]))
-                for name in bounds.STATES
+                for name in bounds.FILTERS
                 if counts[name]),
               class_='states')
-    listed = total - counts[bounds.RETIRED]
+    listed = counts[bounds.OPEN]
     return page.render(wording.QUESTIONS,
                        el('section',
                           el('h1', f'{wording.QUESTIONS}: {listed}'),
