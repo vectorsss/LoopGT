@@ -147,7 +147,7 @@ class SolveTest(fake_repo.TestCase):
         self.lean = ProvedTheorems()
         self.solver = None
 
-    def solve(self, plans, **options) -> solve.SolveOutcome:
+    def solve(self, plans, log=_quiet, **options) -> solve.SolveOutcome:
         """Runs the scheduler with a scripted Solver that follows plans."""
         self.solver = ScriptedSolver(self.lean, plans)
         options.setdefault('rounds', 1)
@@ -159,7 +159,7 @@ class SolveTest(fake_repo.TestCase):
                            executor=fake_repo.reporting(self.solver),
                            runner_factory=lambda env: self.lean,
                            git_runner=fake_repo.git_runner,
-                           log=_quiet)
+                           log=log)
 
     def branches(self) -> list[str]:
         """The Solvers' branches that are left."""
@@ -358,6 +358,30 @@ class SolveTest(fake_repo.TestCase):
         again = self.solve({}, rounds=2)
         self.assertEqual(again.run_ids, ())
 
+    def test_a_spent_budget_starts_no_further_round(self):
+        lines = []
+        first = {'lower': [{'value': '17/12'}], 'upper': [{'value': '2'}]}
+        # A run reports 3 input and 4 output tokens, 23 weighted: the two
+        # runs of the first round spend a budget of 30.
+        outcome = self.solve(first, log=lines.append, rounds=2, budget=30)
+        self.assertEqual(len(outcome.attempts), 2)
+        self.assertEqual(sorted(outcome.best), ['lower', 'upper'])
+        self.assertTrue(
+            any('the budget of 30 tokens is spent' in line and 'used 46' in line
+                for line in lines), lines)
+        base = fake_repo.git(self.root, 'rev-parse', 'HEAD')
+        self.assertEqual(solve.rounds_run(self.root, f'toy@{QUESTION}', base),
+                         1)
+        # The next run goes on with the round that is left; a budget that is
+        # not spent only says how much was used.
+        lines.clear()
+        second = {'lower': [{'value': '3/2'}], 'upper': [{'value': '9/5'}]}
+        again = self.solve(second, log=lines.append, rounds=2, budget=1000)
+        self.assertEqual(len(again.attempts), 4)
+        self.assertTrue(
+            any('0 of a budget of 1k tokens spent' in line for line in lines),
+            lines)
+
     def test_a_solution_on_the_base_is_the_one_to_beat(self):
         scaffold.new_solution(self.root, QUESTION, 'lower', '3/2', 'someone',
                               'some-model')
@@ -470,6 +494,8 @@ class SolveTest(fake_repo.TestCase):
     def test_the_options_and_the_work_tree_are_checked(self):
         with self.assertRaises(pipeline.PipelineError):
             self.solve({}, solvers=0)
+        with self.assertRaisesRegex(pipeline.PipelineError, 'a budget'):
+            self.solve({}, budget=0)
         (self.root / 'README.md').write_text('changed\n')
         with self.assertRaises(Exception):
             self.solve({})
@@ -505,6 +531,7 @@ class ConjectureTest(SolveTest):
     test_more_solvers_than_directions_share_the_directions = None
     test_sides_that_cross_are_not_kept = None
     test_it_goes_on_from_the_rounds_it_ran = None
+    test_a_spent_budget_starts_no_further_round = None
     test_a_solution_on_the_base_is_the_one_to_beat = None
     test_a_rename_cannot_hide_a_deletion = None
     test_a_link_does_not_count = None
