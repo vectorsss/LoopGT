@@ -21,12 +21,15 @@ The register maps each id to a record:
     ids), or ``withdrawn`` (``reason``).
 
 A survey's agent retires the questions that it drops, by setting their
-status; the survey pipeline then registers the new ones (``update``). Who
-changes the register may change titles and retire questions, and nothing
-else: ``changes`` lists what else a change did.
+status; the survey pipeline then registers the new ones (``update``).
+``seal_solutions`` retires a question that a sealed solution settles
+(``settled``): ``answered`` by that solution, with its section taken out of
+``frontier.md`` (``retire``). Who changes the register may change titles
+and retire questions, and nothing else: ``changes`` lists what else a
+change did.
 """
 
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 import datetime
 import json
 import pathlib
@@ -323,6 +326,43 @@ def update(root: pathlib.Path,
         return False
     (root / path(domain)).write_text(dump(updated), encoding='utf-8')
     return True
+
+
+def retire(root: pathlib.Path, domain: str,
+           answered: Mapping[str, str]) -> list[str]:
+    """Retires open questions that results answered: in the register, and
+    out of ``frontier.md``.
+
+    Args:
+        root: Repository root.
+        domain: The domain.
+        answered: The result that answers each question, by the question's
+            id. A question that is not open in the register is left as it
+            is.
+
+    Returns:
+        The ids of the questions it retired, in the register's order.
+
+    Raises:
+        QuestionsError: If the register cannot be read.
+    """
+    register = load(root, domain)
+    retired = [
+        question_id for question_id, record in register.items()
+        if question_id in answered and record.get('status') == OPEN
+    ]
+    if not retired:
+        return []
+    for question_id in retired:
+        register[question_id].update(status=ANSWERED,
+                                     answered_by=answered[question_id])
+    (root / path(domain)).write_text(dump(register), encoding='utf-8')
+    file = root / frontier.path(domain)
+    if file.is_file():
+        text = file.read_text(encoding='utf-8')
+        file.write_text(frontier.without_questions(text, retired),
+                        encoding='utf-8')
+    return retired
 
 
 def all_registers(root: pathlib.Path) -> dict[str, dict[str, dict]]:

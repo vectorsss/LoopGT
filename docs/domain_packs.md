@@ -14,10 +14,12 @@ domains/<name>/
   sources.json         the sources of the model, as records
   calibration.md       how each calibration target was proved, for readers
   findings.md          what formalising showed about the source
-  frontier.md          open questions on the model; only a survey writes it
+  frontier.md          open questions on the model; a survey writes it,
+                       seal-solutions takes out a settled one
   questions.json       the register of the open questions: each id and its
                        number for good (Q13), and why a question left the
-                       list; a survey retires, its pipeline numbers
+                       list; a survey retires, its pipeline numbers, and
+                       seal-solutions retires a settled one
   runs.json            the agent runs that made the model; only pipelines
                        write it (docs/agents.md, "Records of runs")
   claims/<claim>.json  one research statement per file: theorem, statement
@@ -410,6 +412,12 @@ results/<claim>/summary.md
     records it relied on, under `relies_on`: if one of them stops counting,
     or the challenge's content changes, the solution is stale
     (`docs/review_modes.md`, "Stale seals").
+*   A sealed solution that settles its challenge also retires its question:
+    a proof or a refutation of a conjecture, or a bound that meets the best
+    bound of the other side. `seal-solutions` then marks the question
+    `answered` by that solution and takes its section out of
+    `frontier.md` (`docs/review_modes.md`, "Solutions"). The question keeps
+    its number, its page and its challenge.
 
 ## Certificates checked in Lean
 

@@ -21,8 +21,16 @@ run:
     template, audits its proof in that work tree and seals it.
 4.  It sets each sealed solution ``verified``, and regenerates the index of
     the results, ``results/README.md``.
-5.  With delivery, it commits ``sealed.lock``, the records and the index as
-    one commit on a ``seal/`` branch, for the owner to merge.
+5.  It retires each open question that a sealed solution settles
+    (``settled``): the bounds of its challenge meet, or its conjecture is
+    proved or refuted. The register marks it ``answered`` by that solution,
+    and its section leaves ``frontier.md`` (``questions.retire``). Run on
+    every solution, it does so for every challenge, so that a question
+    settled earlier is retired too; run on some (``claims``), only for the
+    challenges of those it sealed.
+6.  With delivery, it commits ``sealed.lock``, the records, the index and
+    the registers and lists of questions that changed as one commit on a
+    ``seal/`` branch, for the owner to merge.
 
 A solution that does not hold stays a draft and ``candidate``; the outcome
 says why.
@@ -43,10 +51,13 @@ from loopgt.core import freeze
 from loopgt.core import lean_audit
 from loopgt.core import paths
 from loopgt.core import seal
+from loopgt.core import settled
 from loopgt.core import solutions
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
+from loopgt.records import frontier
 from loopgt.records import ledger
+from loopgt.records import questions
 from loopgt.records import run_files
 
 # What the environment of the audit keeps: what finds the programs and the
@@ -67,11 +78,14 @@ class SealSolutionsOutcome:
         sealed: The solutions it sealed, as claim units.
         failed: Each solution it could not seal, with the reason.
         skipped: Each draft solution it left alone, with the reason.
+        retired: The questions it retired, as challenge units
+            ``<domain>@<question>``, each with the solution that settles it.
         delivered: What delivery did.
     """
     sealed: tuple[str, ...] = ()
     failed: dict[str, str] = dataclasses.field(default_factory=dict)
     skipped: dict[str, str] = dataclasses.field(default_factory=dict)
+    retired: dict[str, str] = dataclasses.field(default_factory=dict)
     delivered: delivery.Delivered = delivery.Delivered()
 
 
@@ -294,40 +308,118 @@ def seal_solutions(
     pipeline.check_seal_branch(root, deliver, git_runner)
     skipped: dict[str, str] = {}
     found = _candidates(root, skipped, log, claims)
-    if not found:
+    sealed: list[solutions.Solution] = []
+    failed: dict[str, str] = {}
+    if found:
+        with sandbox(environ) as env, fresh_tree(root, repository) as tree:
+            sealed, failed = _seal_each(root, found, runner_factory(env), tree,
+                                        log)
+    else:
         log('no solution to seal')
-        return SealSolutionsOutcome(skipped=skipped)
-    with sandbox(environ) as env, fresh_tree(root, repository) as tree:
-        sealed, failed = _seal_each(root, found, runner_factory(env), tree, log)
     if sealed and ledger.update_index(root):
         log(f'regenerated {ledger.INDEX_PATH}')
-    outcome = SealSolutionsOutcome(sealed=tuple(s.unit for s in sealed),
-                                   failed=failed,
-                                   skipped=skipped)
-    return dataclasses.replace(outcome,
-                               delivered=_deliver(sealed, deliver, repository))
+    retired = _retire(root, sealed, claims is None, log)
+    return SealSolutionsOutcome(
+        sealed=tuple(s.unit for s in sealed),
+        failed=failed,
+        skipped=skipped,
+        retired={f'{r.domain}@{r.question}': r.claim for r in retired},
+        delivered=_deliver(sealed, retired, deliver, repository))
 
 
-def _deliver(sealed: list[solutions.Solution], level: str,
-             repository: delivery.Repository) -> delivery.Delivered:
-    """Commits the seals, the records and the index in one commit; pushes."""
-    if level == delivery.NONE or not sealed:
+def _retire(root: pathlib.Path, sealed: list[solutions.Solution],
+            everywhere: bool, log: pipeline.Log) -> list[settled.Settled]:
+    """Retires the open questions that sealed solutions settle (step 5).
+
+    Args:
+        root: Repository root.
+        sealed: The solutions sealed in this run.
+        everywhere: Look at every challenge, not only those of ``sealed``.
+        log: Receives a line per question retired.
+
+    Returns:
+        The questions retired, each with the solution that settles it.
+    """
+    found = []
+    for domain in domains.list_names(root):
+        only = None if everywhere else {
+            solution.question
+            for solution in sealed
+            if solution.domain == domain
+        }
+        if only is not None and not only:
+            continue
+        answered = {
+            item.question: item for item in settled.settled(root, domain, only)
+        }
+        if not answered:
+            continue
+        try:
+            retired = questions.retire(root, domain, {
+                question: item.claim for question, item in answered.items()
+            })
+        except questions.QuestionsError as error:
+            log(f'{domain}: its questions were not retired: {error}')
+            continue
+        for question in retired:
+            log(f'{domain}@{question}: retired, answered by '
+                f'{answered[question].claim}')
+            found.append(answered[question])
+    return found
+
+
+def _deliver(sealed: list[solutions.Solution], retired: list[settled.Settled],
+             level: str, repository: delivery.Repository) -> delivery.Delivered:
+    """Commits the seals, the records, the index and the questions retired
+    in one commit; pushes."""
+    if level == delivery.NONE or not (sealed or retired):
         return delivery.Delivered()
     branch = repository.branch()
     if branch == delivery.DEFAULT_BRANCH:
         branch = f'{delivery.SEAL_PREFIX}solutions-{delivery.stamp()}'
         repository.switch_new(branch)
-    message = f'Seal {len(sealed)} solution(s) without a review'
-    units = ', '.join(solution.unit for solution in sealed)
-    commit = repository.commit(
-        f'{message}\n\nThe audit proves {units} from the standard axioms, on '
-        'a fresh work tree of HEAD.', [
+    files = []
+    if sealed:
+        files += [
             freeze.SEAL_NAME,
             *(f'{paths.RESULTS_DIR}/{solution.claim}/{ledger.RECORD_NAME}'
               for solution in sealed), ledger.INDEX_PATH
-        ])
-    body = (f'Seals {units} without a review (`seal.seal_derived`): each is '
-            'written from its challenge\'s template, and the audit proves it. '
-            f'Review level: `{seal.AGENT}`. Status: `verified`.\n')
+        ]
+    for domain in sorted({item.domain for item in retired}):
+        files.append(questions.path(domain))
+        if (repository.root / frontier.path(domain)).is_file():
+            files.append(frontier.path(domain))
+    message, text, body = _words(sealed, retired)
+    commit = repository.commit(f'{message}\n\n{text}', files)
     return delivery.publish(repository, level, branch,
                             [commit] if commit else [], message, body)
+
+
+def _words(sealed: list[solutions.Solution],
+           retired: list[settled.Settled]) -> tuple[str, str, str]:
+    """Returns the subject and the text of the commit, and the body of the
+    pull request."""
+    units = ', '.join(solution.unit for solution in sealed)
+    answered = ', '.join(f'{item.domain}@{item.question}' for item in retired)
+    parts = []
+    if sealed:
+        message = f'Seal {len(sealed)} solution(s) without a review'
+        text = (f'The audit proves {units} from the standard axioms, on a '
+                'fresh work tree of HEAD.' +
+                (f' It retires the questions that they settle: {answered}.'
+                 if retired else ''))
+        parts.append(
+            f'Seals {units} without a review (`seal.seal_derived`): each '
+            'is written from its challenge\'s template, and the audit '
+            f'proves it. Review level: `{seal.AGENT}`. Status: `verified`.\n')
+    else:
+        message = f'Retire {len(retired)} question(s) that solutions settle'
+        text = (f'Sealed solutions settle {answered}. Each is answered by '
+                'one of them, and its section leaves frontier.md.')
+    if retired:
+        parts.append('Retires the open questions that sealed solutions '
+                     'settle (`settled`), each `answered` by the solution '
+                     'named, with its section taken out of `frontier.md`:\n\n' +
+                     ''.join(f'*   `{item.domain}@{item.question}`: '
+                             f'`{item.claim}`\n' for item in retired))
+    return message, text, '\n'.join(parts)

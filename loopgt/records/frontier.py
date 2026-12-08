@@ -8,9 +8,11 @@ writes it, ``REVIEWED_LINE`` once an agent reviewed it (``survey_review``),
 in ``REVIEW_NAME`` beside it. It is not part of the sealed Setup unit
 (``seal.unit_files``).
 
-Only a survey run writes it (``survey``), following
-``agents/prompts/survey.md``, which defines its form for agents. The
-Researcher reads it to choose a question
+A survey run writes it (``survey``), following
+``agents/prompts/survey.md``, which defines its form for agents; besides,
+``seal_solutions`` takes out the section of a question that a sealed
+solution settles (``without_questions``), and nothing else. The Researcher
+reads it to choose a question
 (``agents/prompts/research_loop.md``). A claim's pull request must not
 change it (``ci/gate/review_gate.py``), and the Reviewer never takes its
 baseline from it (``agents/roles/reviewer.md``): otherwise the claim and the
@@ -26,6 +28,7 @@ its parts, its ids, and that its formulas are LaTeX the site can show
 (``formulas``).
 """
 
+from collections.abc import Collection
 import re
 
 from loopgt.core import paths
@@ -245,3 +248,27 @@ def with_question(text: str,
     if at < 0:
         return text.rstrip('\n') + '\n\n' + section + f'{marker}\n\nNone.\n'
     return text[:at + 1] + section + text[at + 1:]
+
+
+def without_questions(text: str, question_ids: Collection[str]) -> str:
+    """Returns a file's text without the sections of some questions.
+
+    Args:
+        text: The file's text.
+        question_ids: The ids of the questions to take out.
+
+    Returns:
+        The text, every other byte of it as it was.
+    """
+    starts = [match.start() for match in _SECTION.finditer(text)]
+    cut = []
+    for begin, end in zip(starts, starts[1:] + [len(text)]):
+        section = text[begin:end]
+        title = _SECTION.match(section).group(1)
+        value = (_id_value(section[section.index('\n') + 1:])
+                 if title != PROPOSALS and '\n' in section else None)
+        if value is not None and _id_of(value) in question_ids:
+            cut.append((begin, end))
+    for begin, end in reversed(cut):
+        text = text[:begin] + text[end:]
+    return text

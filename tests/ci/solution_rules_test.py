@@ -10,6 +10,7 @@ from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import seal
 from loopgt.core import solutions
+from loopgt.records import frontier
 from loopgt.records import lean_certificates
 from loopgt.records import scaffold
 from loopgt.records import solution_records
@@ -270,8 +271,8 @@ class ConjectureTest(_SolutionTestCase):
                              'already settled by worst_ratio_proof')
 
 
-class SealedSolutionTest(_SolutionTestCase):
-    """After the merge, only the status of a solution changes."""
+class _SealedTestCase(_SolutionTestCase):
+    """A merged solution that the audit proves, and its seal."""
 
     def setUp(self):
         super().setUp()
@@ -287,6 +288,10 @@ class SealedSolutionTest(_SolutionTestCase):
         record = json.loads(path.read_text())
         record['status'] = 'verified'
         path.write_text(json.dumps(record, indent=2) + '\n')
+
+
+class SealedSolutionTest(_SealedTestCase):
+    """After the merge, only the status of a solution changes."""
 
     def test_the_owners_seal_passes(self):
         self._seal()
@@ -313,6 +318,18 @@ class SealedSolutionTest(_SolutionTestCase):
             problems, f'{_PROOF}: a pull request may change '
             'only the status')
 
+    def test_a_solution_answers_only_a_question_it_settles(self):
+        self._seal()
+        path = self.root / 'domains/toy/questions.json'
+        register = json.loads(path.read_text())
+        register['worst_ratio'].update(status='answered', answered_by=_CLAIM)
+        path.write_text(json.dumps(register, indent=2) + '\n')
+        # Its lower side is strict, and no upper bound is sealed.
+        self._assert_problem(
+            self._check(strict=False),
+            f'answered by the solution {_CLAIM}, which does '
+            'not close the gap')
+
     def test_a_derived_seal_of_another_value_fails(self):
         self._seal()
         seals = json.loads((self.root / 'sealed.lock').read_text())
@@ -337,6 +354,96 @@ class SealedSolutionTest(_SolutionTestCase):
                                       'other_one', kind='conjecture'))
         self._assert_problem(self._check(strict=False),
                              'must not change a challenge')
+
+
+class RetirementTest(_SealedTestCase):
+    """The seal of a solution that settles its question retires it: an upper
+    bound sealed on the base meets the lower bound it seals."""
+
+    _REGISTER = 'domains/toy/questions.json'
+    _FRONTIER = 'domains/toy/frontier.md'
+    _UPPER = 'worst_ratio_upper_17_over_12'
+
+    def _setup(self) -> None:
+        fake_repo.write_solvable(self.root, lower='RaisesLowerBoundInLimit')
+
+    def setUp(self):
+        super().setUp()
+        scaffold.new_solution(self.root, 'worst_ratio', 'upper', '17/12')
+        with (self.root / fake_repo.PROVED_FILE).open('a') as file:
+            file.write('LoopGT.Toy.WorstRatioUpper17Over12.solution\n')
+        seal.seal_derived(self.root,
+                          f'toy:{self._UPPER}',
+                          runner=fake_repo.lean_from_proved_file)
+        fake_repo.write_question(self.root, question='other', number=2)
+        parts = {label: 'Some text.' for label in frontier.PARTS}
+        text = ''
+        for question in ('worst_ratio', 'other'):
+            text = frontier.with_question(text, f'The question {question}', {
+                **parts, 'Id': f'`{question}`'
+            }, 'Open questions on `toy`')
+        (self.root / self._FRONTIER).write_text(text)
+        self.text = text
+        self.base = self._commit('A survey')
+
+    def _retire(self,
+                *answered: tuple[str, str],
+                kept: tuple[str, ...] = (),
+                sealing: bool = True):
+        """Seals the solution, unless told otherwise, and retires questions
+        as answered by results; takes their sections out of the list, but
+        for those kept."""
+        if sealing:
+            self._seal()
+        path = self.root / self._REGISTER
+        register = json.loads(path.read_text())
+        for question, result in answered:
+            register[question].update(status='answered', answered_by=result)
+        path.write_text(json.dumps(register, indent=2) + '\n')
+        (self.root / self._FRONTIER).write_text(
+            frontier.without_questions(
+                self.text, [q for q, _ in answered if q not in kept]))
+
+    def test_the_seal_retires_the_question_it_settles(self):
+        self._retire(('worst_ratio', _CLAIM))
+        self.assertEqual(self._check(strict=False), [])
+
+    def test_a_question_settled_earlier_is_retired_alone(self):
+        self._seal()
+        self.base = self._commit('Seal')
+        self._retire(('worst_ratio', _CLAIM), sealing=False)
+        self.assertEqual(self._check(strict=False), [])
+        fake_repo.git(self.root, 'reset', '-q', '--hard', self.base)
+        # The base's upper bound closes the gap too.
+        self._retire(('worst_ratio', self._UPPER), sealing=False)
+        self.assertEqual(self._check(strict=False), [])
+        fake_repo.git(self.root, 'reset', '-q', '--hard', self.base)
+        self._retire(('other', _CLAIM), sealing=False)
+        self._assert_problem(self._check(strict=False),
+                             'which does not close the gap')
+
+    def test_it_retires_no_question_otherwise(self):
+        for name, answered, kept, file in (
+            ('by another result', [('worst_ratio', 'another')], (),
+             self._REGISTER),
+            ('another question', [('other', _CLAIM)], (), self._REGISTER),
+            ('with its section kept', [('worst_ratio', _CLAIM)],
+             ('worst_ratio',), self._FRONTIER),
+        ):
+            with self.subTest(change=name):
+                self._retire(*answered, kept=kept)
+                problems = self._check(strict=False)
+                fake_repo.git(self.root, 'reset', '-q', '--hard', self.base)
+                self._assert_problem(problems, f'{file}: seals ')
+        self._retire(('worst_ratio', _CLAIM))
+        (self.root / self._FRONTIER).write_text(
+            frontier.without_questions(self.text, ['worst_ratio', 'other']))
+        self._assert_problem(self._check(strict=False),
+                             f'{self._FRONTIER}: seals ')
+        fake_repo.git(self.root, 'reset', '-q', '--hard', self.base)
+        self._retire(('worst_ratio', _CLAIM))
+        self._assert_problem(self._check(strict=True),
+                             'must not change a domain\'s open questions')
 
 
 class AuditGateTest(_SolutionTestCase):

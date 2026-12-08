@@ -219,7 +219,13 @@ else:
     the index and the `result.json` of the claims it names, and the second
     review of a claim graded `SUBSTANTIVE`, `review_second.md`, with its
     run in the claim's record of runs and its published files
-    (`docs/review_modes.md`, "Second review"). The claims it names are
+    (`docs/review_modes.md`, "Second review"). It changes the open
+    questions of their domain only to retire those that the solutions it
+    seals settle, which the result review checks
+    (`ci/gate/retirements.py`): each changed question was open and is now
+    `answered` by one of them, a solution of its challenge, with nothing
+    else of its record changed, and only the sections of those questions
+    leave `frontier.md`. The claims it names are
     claims that `seal-claim` sealed or solutions that `seal-solutions`
     sealed, not both: the result review reads the two by different rules
     (below, "Solutions").
@@ -710,15 +716,22 @@ questions; it never removes a question, changes its id, number or day, or
 opens it again. Ids and numbers stay unique across all domains, every
 question of a `frontier.md` is open in its register, and every open one is
 listed (`loopgt/records/questions.py`). A question retired as `known` names
-its source with a link: a DOI, an arXiv id or a web address.
+its source with a link: a DOI, an arXiv id or a web address. A question
+that it answers by a solution is one that the sealed solutions of its
+challenge settle, and that solution closes its gap
+(`loopgt/core/settled.py`, `ci/gate/retirements.py`); a question answered
+by another result is its review's to judge.
 
 Under the strict rules, a pull request that changes open questions changes
 those of one domain and nothing but its `frontier.md`, its `questions.json`,
 its record of runs and the agent's review of its questions,
 `frontier_review_agent.md`: a survey, or a literature finding that retires
 one question as `known` (`agents/prompts/join.md`). A pull request that
-touches a result changes none of them. The owner checks the
-citation of a literature finding at its source before merging it.
+touches a result changes none of them, but for the one that
+`seal-solutions` delivers under the owner's rules: it retires the questions
+that the solutions it seals settle, as a stage of seals does (above). The
+owner checks the citation of a literature finding at its source before
+merging it.
 
 Under the strict rules, a pull request that changes a challenge drafts one
 new challenge and does nothing else (`docs/domain_packs.md`, "Challenges"):

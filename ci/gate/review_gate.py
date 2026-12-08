@@ -95,13 +95,18 @@ A pull request that touches results must have a linear history, so that the
 order of its commits is well defined. It must not change a domain's open
 questions, ``domains/<d>/frontier.md``, or their register,
 ``domains/<d>/questions.json``: a claim does not edit the list it was chosen
-from, and only a survey writes those files, in a pull request of its own
-(``loopgt.pipelines.survey``). Nor does it change a challenge
+from, and a survey writes those files, in a pull request of its own
+(``loopgt.pipelines.survey``). The one exception is ``seal-solutions``,
+under the owner's rules: it retires the questions that the solutions it
+seals settle, and changes nothing else of them
+(``retirements``). Nor does it change a challenge
 (``challenge_drafts``).
 
 Any pull request that changes a register keeps every id and number it held:
 it may add questions, change titles and retire questions, and the ids and
-numbers stay unique across all domains (``questions``). Every question of a
+numbers stay unique across all domains (``questions``). A question that it
+answers by a solution is one that solution settles
+(``retirements.answer_problems``). Every question of a
 ``frontier.md`` it changes must be open in the register, and every open one
 listed. Under the strict rules, such a pull request changes nothing but one
 domain's ``frontier.md``, its register, its record of runs and the agent's
@@ -166,6 +171,7 @@ from loopgt.records import unit_runs
 from ci.gate import challenge_drafts
 from ci.gate import corrections
 from ci.gate import maintainers
+from ci.gate import retirements
 from ci.gate import seal_checks
 from ci.gate import solution_rules
 from ci.gate import source_records
@@ -742,6 +748,8 @@ def _check_questions(root: pathlib.Path, base: str, changed: Sequence[str],
         found = (questions.changes(before, after) + questions.problems(after) +
                  questions.mismatches(text, after, complete=True))
         report.problems.extend(f'{name}: {problem}' for problem in found)
+        report.problems.extend(
+            retirements.answer_problems(root, domain, before, after))
     report.problems.extend(questions.collisions(registers))
 
 
@@ -878,8 +886,12 @@ def check(root: pathlib.Path,
     # The challenge of a reduction's new hypothesis, which solution_rules
     # checks, is the one challenge that such a pull request may add.
     hypotheses = solution_rules.hypothesis_files(root, base, head, solved)
-    _check_frontier([path for path in changed if path not in hypotheses],
-                    report)
+    retiring = retirements.sealed(root, base, head, solved, strict)
+    report.problems.extend(retirements.problems(root, base, head, retiring))
+    _check_frontier([
+        path for path in changed
+        if path not in hypotheses and not retirements.checked(path, retiring)
+    ], report)
     if solved:
         if set(solved) != touched:
             report.problems.append(

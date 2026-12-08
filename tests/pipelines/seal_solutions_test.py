@@ -9,7 +9,9 @@ from loopgt.core import seal
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import seal_solutions
+from loopgt.records import frontier
 from loopgt.records import ledger
+from loopgt.records import questions
 from loopgt.records import scaffold
 from tests import fake_repo
 
@@ -201,6 +203,90 @@ class SealReductionsTest(fake_repo.TestCase):
         fake_repo.git(self.root, 'add', '-A')
         fake_repo.git(self.root, 'commit', '-q', '-m', 'Seal the hypothesis')
         self.assertEqual(self._seal().sealed, (f'toy:{self._CLAIM}',))
+
+
+class RetireSettledTest(fake_repo.TestCase):
+    """Retiring the questions that the sealed solutions settle."""
+
+    _LOWER = 'worst_ratio_lower_17_over_12'
+    _UPPER = 'worst_ratio_upper_17_over_12'
+    _REGISTER = 'domains/toy/questions.json'
+    _FRONTIER = 'domains/toy/frontier.md'
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_solvable(self.root, lower='RaisesLowerBoundInLimit')
+        fake_repo.write_question(self.root, 'toy', 'other', number=2)
+        parts = {label: 'Some text.' for label in frontier.PARTS}
+        text = ''
+        for question in ('worst_ratio', 'other'):
+            text = frontier.with_question(text, f'The question {question}', {
+                **parts, 'Id': f'`{question}`'
+            }, 'Open questions on `toy`')
+        (self.root / self._FRONTIER).write_text(text)
+        for side in ('lower', 'upper'):
+            scaffold.new_solution(self.root, 'worst_ratio', side, '17/12')
+        (self.root / fake_repo.PROVED_FILE).write_text(''.join(
+            f'LoopGT.Toy.WorstRatio{side}17Over12.solution\n'
+            for side in ('Lower', 'Upper')))
+        fake_repo.init_git(self.root)
+
+    def _seal(self):
+        return seal_solutions.seal_solutions(
+            self.root,
+            delivery.COMMIT,
+            runner_factory=lambda env: fake_repo.lean_from_proved_file,
+            git_runner=fake_repo.git_runner,
+            environ={'PATH': '/usr/bin'},
+            log=lambda message: None)
+
+    def _register(self) -> dict:
+        return questions.parse((self.root / self._REGISTER).read_text())
+
+    def _listed(self) -> list[str]:
+        return [
+            question
+            for _, question in frontier.ids((self.root /
+                                             self._FRONTIER).read_text())
+        ]
+
+    def _files(self, commit: str) -> list[str]:
+        return sorted(
+            fake_repo.git(self.root, 'show', '--name-only', '--format=',
+                          commit).split())
+
+    def test_the_seal_that_closes_the_gap_retires_the_question(self):
+        outcome = self._seal()
+        self.assertEqual(outcome.retired, {'toy@worst_ratio': self._UPPER})
+        found = self._register()
+        self.assertEqual((found['worst_ratio']['status'],
+                          found['worst_ratio']['answered_by']),
+                         (questions.ANSWERED, self._UPPER))
+        self.assertEqual(found['other']['status'], questions.OPEN)
+        self.assertEqual(self._listed(), ['other'])
+        self.assertEqual(
+            questions.mismatches((self.root / self._FRONTIER).read_text(),
+                                 found), [])
+        commit = outcome.delivered.commits[0]
+        self.assertIn(self._REGISTER, self._files(commit))
+        self.assertIn(self._FRONTIER, self._files(commit))
+
+    def test_a_question_settled_earlier_is_retired_without_a_seal(self):
+        self._seal()
+        fake_repo.git(self.root, 'checkout', 'HEAD^', '--', self._REGISTER,
+                      self._FRONTIER)
+        fake_repo.git(self.root, 'commit', '-qm', 'Before the retirement.')
+        outcome = self._seal()
+        self.assertEqual(outcome.sealed, ())
+        self.assertEqual(outcome.retired, {'toy@worst_ratio': self._UPPER})
+        commit = outcome.delivered.commits[0]
+        self.assertEqual(self._files(commit),
+                         sorted([self._FRONTIER, self._REGISTER]))
+        self.assertTrue(
+            fake_repo.git(self.root, 'log', '-1', '--format=%s',
+                          commit).startswith('Retire 1 question'))
+        # Once retired, it stays as it is.
+        self.assertEqual(self._seal().retired, {})
 
 
 if __name__ == '__main__':
