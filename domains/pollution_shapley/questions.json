@@ -25,5 +25,29 @@
     "listed": "2026-12-03",
     "status": "answered",
     "answered_by": "minimax_characteristic_function_proof"
+  },
+  "constant_equilibrium_worst_feedback": {
+    "number": 14,
+    "title": "Is the constant equilibrium the worst feedback equilibrium?",
+    "listed": "2026-12-08",
+    "status": "open"
+  },
+  "stationary_feedback_equilibria_set": {
+    "number": 15,
+    "title": "All feedback equilibria in Lipschitz stationary strategies",
+    "listed": "2026-12-08",
+    "status": "open"
+  },
+  "shapley_stock_dependent_equilibrium": {
+    "number": 16,
+    "title": "The Shapley value built on an equilibrium that depends on the stock",
+    "listed": "2026-12-08",
+    "status": "open"
+  },
+  "price_of_stability_feedback": {
+    "number": 17,
+    "title": "Price of stability over feedback equilibria",
+    "listed": "2026-12-08",
+    "status": "open"
   }
 }
