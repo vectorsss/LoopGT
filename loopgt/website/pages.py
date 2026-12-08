@@ -721,6 +721,22 @@ def timeline(page: layout.Page) -> str:
                        narrow=True)
 
 
+def not_found(page: layout.Page) -> str:
+    """Returns the page for an address that has none, with full addresses
+    (``layout.Page.absolute``); search engines do not list it."""
+    return page.render(wording.NOT_FOUND,
+                       el('section',
+                          el('h1', wording.NOT_FOUND),
+                          el('p', wording.NOT_FOUND_LEAD, class_='lead'),
+                          class_='head'),
+                       el(
+                           'ul',
+                           *(el('li', page.link(name, target))
+                             for name, target in wording.SECTIONS)),
+                       narrow=True,
+                       indexed=False)
+
+
 def for_agents(page: layout.Page, path: str) -> str:
     """Returns the page for a person who sends an agent: the line to copy
     into it, the files an agent reads, and the instructions for agents.

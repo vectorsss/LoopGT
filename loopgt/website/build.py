@@ -6,12 +6,14 @@ from loopgt.website import agents
 from loopgt.website import corpus as corpus_lib
 from loopgt.website import feed
 from loopgt.website import layout
+from loopgt.website import markup
 from loopgt.website import model_page
 from loopgt.website import pages
 from loopgt.website import paper_page
 from loopgt.website import question_page
 from loopgt.website import result_page
 from loopgt.website import search_index
+from loopgt.website import wording
 
 _STATIC = pathlib.Path(__file__).resolve().parent / 'static'
 
@@ -80,10 +82,32 @@ def files(corpus: corpus_lib.Corpus) -> dict[str, str | bytes]:
                 found[path] = question_page.short(page(path), model, question)
                 path = layout.card_path(question.number)
                 found[path] = agents.card(page(path), model, question)
+    found[layout.SITEMAP] = sitemap(found)
+    found[layout.NOT_FOUND] = pages.not_found(
+        layout.Page(corpus, layout.NOT_FOUND, absolute=True))
     for name in (layout.STYLE, layout.SCRIPT, layout.ICON, layout.FONT_LICENSE):
         found[name] = (_STATIC / name).read_text(encoding='utf-8')
     found[layout.FONT] = (_STATIC / layout.FONT).read_bytes()
     return found
+
+
+def sitemap(found: dict[str, str | bytes]) -> str:
+    """Returns the list of the site's pages for search engines: every page
+    but the short links, which lead to a page at once.
+
+    GitHub Pages serves the site under the owner's domain, whose
+    ``robots.txt`` the site cannot write, so a search engine learns of the
+    list where it is submitted.
+    """
+    urls = [
+        wording.pages_url() + ('' if path == layout.OVERVIEW else path)
+        for path in sorted(found)
+        if path.endswith('.html') and not path.startswith(layout.SHORT_DIR)
+    ]
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+            ''.join(f'  <url><loc>{markup.escape(url)}</loc></url>\n'
+                    for url in urls) + '</urlset>\n')
 
 
 def write(corpus: corpus_lib.Corpus, out: pathlib.Path) -> int:

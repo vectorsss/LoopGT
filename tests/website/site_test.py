@@ -473,6 +473,10 @@ class OtherPagesTest(_SiteTestCase):
                 self.assertIn(' hidden ', panel)
                 for name, target in (('index', 'search.json'), ('root', '')):
                     found = re.search(f'data-{name}="([^"]*)"', panel)[1]
+                    if path == layout.NOT_FOUND:
+                        # Its addresses are full (layout.Page.absolute).
+                        self.assertEqual(found, wording.pages_url() + target)
+                        continue
                     self.assertEqual(
                         posixpath.normpath(
                             posixpath.join(directory, found + 'x')),

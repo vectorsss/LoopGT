@@ -1,13 +1,16 @@
 """Finds internal links of a built site that lead nowhere.
 
 It also finds what a page may not have: something that the browser would load
-from another host.
+from another host. A full address on the site's own host, which the page for
+a missing address uses (``layout.Page.absolute``), is a path of the site.
 """
 
 import html.parser
 import pathlib
 import posixpath
 import urllib.parse
+
+from loopgt.website import wording
 
 # The attributes by which a page loads something, by tag.
 _LOADS = {
@@ -67,15 +70,21 @@ def broken(out: pathlib.Path) -> list[str]:
         if path.is_file()
     }
     found = []
+    site = wording.pages_url()
     for name, page in pages.items():
         for tag, attribute, address in page.links:
-            parts = urllib.parse.urlsplit(address)
+            own = address.startswith(site)
+            parts = urllib.parse.urlsplit(
+                address[len(site):] if own else address)
             if parts.scheme or parts.netloc:
                 if (tag, attribute) in _LOADS:
                     found.append(f'{name}: loads {address}')
                 continue
             target = name
-            if parts.path:
+            if own:
+                target = posixpath.normpath(
+                    urllib.parse.unquote(parts.path) or 'index.html')
+            elif parts.path:
                 target = posixpath.normpath(
                     posixpath.join(posixpath.dirname(name),
                                    urllib.parse.unquote(parts.path)))

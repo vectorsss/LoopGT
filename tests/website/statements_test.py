@@ -29,9 +29,11 @@ class StatementsTest(fixture.SiteTestCase):
                     self.assertNotIn('banner', content)
 
     def test_the_footer_links_to_the_method(self):
+        # The page for a missing address has full addresses.
         sentence = re.compile(
             re.escape(wording.AGENTS_WROTE) +
-            r'<a href="(?:\.\./)*method\.html">the method</a>\.')
+            f'<a href="(?:(?:\\.\\./)*|{re.escape(wording.pages_url())})'
+            r'method\.html">the method</a>\.')
         for path, content in self.files.items():
             if path.endswith('.html'):
                 with self.subTest(path=path):
