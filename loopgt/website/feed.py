@@ -43,7 +43,7 @@ def build(page: layout.Page) -> str:
     feed = el('feed',
               el('id', _id('feed')),
               el('title', wording.SITE_NAME),
-              el('subtitle', wording.HEADLINE),
+              el('subtitle', wording.TAGLINE),
               el('updated', updated),
               el('author', el('name', wording.SITE_NAME)),
               _link(base + layout.TIMELINE),

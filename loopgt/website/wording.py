@@ -46,7 +46,9 @@ def pull_requests_url(words: str) -> str:
     return f'{REPOSITORY_URL}/pulls?q={query}'
 
 
-# Sections, in the order of the navigation, with the page of each.
+# Sections, in the order of the navigation, with the page of each: the
+# loop's order, then how it works. The name of the site leads to the
+# overview; the footer to the timeline; the header's right to agents.
 OVERVIEW = 'Overview'
 PAPERS = 'Papers'
 RESULTS = 'Results'
@@ -55,14 +57,16 @@ QUESTIONS = 'Open questions'
 TIMELINE = 'Timeline'
 METHOD = 'Method'
 SECTIONS = (
-    (OVERVIEW, 'index.html'),
     (PAPERS, 'papers.html'),
-    (RESULTS, 'results.html'),
     (MODELS, 'models.html'),
     (QUESTIONS, 'questions.html'),
-    (TIMELINE, 'timeline.html'),
+    (RESULTS, 'results.html'),
     (METHOD, 'method.html'),
 )
+# Shorter labels in the navigation, so that it fits one line on a phone.
+TABS = {QUESTIONS: 'Questions'}
+# The pages that a list of the site's pages names.
+PAGES = ((OVERVIEW, 'index.html'), *SECTIONS, (TIMELINE, 'timeline.html'))
 
 # The header and the footer.
 SECTIONS_LABEL = 'Sections'
@@ -93,8 +97,8 @@ THE_METHOD = 'the method'
 NOT_FOUND = 'Page not found'
 NOT_FOUND_LEAD = ('This site has no page at this address. Search for what you '
                   'were looking for above, or start from one of its lists.')
-HEADLINE = 'Start from a paper. See what has been machine-proved from it.'
-LEAD = (
+START = 'Start from a paper'
+START_LEAD = (
     'Each paper on record shows which of its statements were reproduced in '
     'Lean 4, which of its bounds a new result moved, which of its open '
     'questions were answered, and which of our results it already contains.')

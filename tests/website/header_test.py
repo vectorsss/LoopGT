@@ -65,6 +65,65 @@ class HeaderTest(fixture.SiteTestCase):
                 self.assertEqual(paths[6:], [paths[1], paths[1]])
         self.assertIn(f'alt="{wording.SITE_NAME}: {wording.TAGLINE}"', readme)
 
+    def test_every_page_has_the_same_sections(self):
+        files = build.files(self.corpus())
+        tabs = [wording.TABS.get(name, name) for name, _ in wording.SECTIONS]
+        for path, content in files.items():
+            if not path.endswith('.html') or 'http-equiv="refresh"' in content:
+                continue
+            with self.subTest(path=path):
+                nav = re.search(r'<nav aria-label="Sections".*?</nav>',
+                                content)[0]
+                self.assertEqual(re.findall(r'>([^<>]+)</a>', nav), tabs)
+                start = content.index('<div class="bar')
+                top = content[start:content.index('<nav')]
+                self.assertIn(f'>{wording.FOR_AGENTS}</a>', top)
+                self.assertIn(f'>{wording.TIMELINE}</a>',
+                              content[content.index('<footer'):])
+        self.assertLessEqual(set(wording.TABS),
+                             {name for name, _ in wording.SECTIONS})
+        # The overview is no tab: the name of the site leads to it.
+        self.assertNotIn('aria-current',
+                         files['index.html'].partition('</header>')[0])
+        agents = files['join.html'].partition('</header>')[0]
+        self.assertRegex(
+            agents, f'<a href="join.html" aria-current="page">'
+            f'{wording.FOR_AGENTS}</a>')
+        self.assertIn(
+            f'aria-current="page">{wording.TABS[wording.QUESTIONS]}</a>',
+            files['questions.html'])
+
+    def test_the_overview_opens_with_the_readme_picture(self):
+        page = build.files(self.corpus())['index.html']
+        main = page[page.index('<main'):]
+        heading = re.search(r'<h1>(<svg .*?</svg>)</h1>', main)
+        self.assertIsNotNone(heading)
+        self.assertLess(heading.start(), main.index('class="sketch loop"'))
+        self.assertIn(f'aria-label="{wording.SITE_NAME}: {wording.TAGLINE}"',
+                      heading.group(1))
+        # The pages may carry no style of their own.
+        self.assertNotIn('<style', page)
+        shown = xml.etree.ElementTree.fromstring(
+            heading.group(1).replace('<svg ', f'<svg xmlns="{_SVG[1:-1]}" ', 1))
+        readme = xml.etree.ElementTree.fromstring(wordmark.readme('dark'))
+
+        def drawing(picture):
+            return [(element.tag, {
+                name: value
+                for name, value in element.attrib.items()
+                if name not in ('stroke', 'fill', 'transform', 'x', 'y')
+            }, element.text)
+                    for element in picture.iter()
+                    if element.tag not in (f'{_SVG}svg', f'{_SVG}title',
+                                           f'{_SVG}style')]
+
+        # The same letters, light, line and timing; the theme colours them.
+        self.assertEqual(drawing(shown), drawing(readme))
+        css = (_REPO_ROOT / 'loopgt/website/static/site.css').read_text()
+        for rule in ('.run-tail', '.draw', '.line', '.run'):
+            self.assertIn(f'.hero-name {rule} {{', css)
+        self.assertIn('prefers-reduced-motion', css)
+
     def test_the_icon_is_the_infinity_of_the_name(self):
         files = build.files(self.corpus())
         icon = xml.etree.ElementTree.fromstring(files['favicon.svg'])

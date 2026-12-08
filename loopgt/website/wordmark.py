@@ -6,7 +6,7 @@ units of the picture: the capitals L, G and T are 20 high, the x-height is
 two circles as large as the bowl of the p, joined by the two tangents that
 cross between them. The icon of the site, ``static/favicon.svg``, is the
 same infinity, and the picture at the top of the README draws the name
-letter by letter (``readme``).
+letter by letter (``readme``), as the top of the overview does (``hero``).
 """
 
 import math
@@ -153,14 +153,22 @@ _README_TOP = 18
 _README_LINE_GAP = 56
 # The style of the picture: the light's tail is fainter than its head, and
 # a reader who asks for less motion sees everything at once, without it.
+# The site's style sheet has the same rules for ``hero``, since the pages
+# may not carry a style of their own.
 _README_STYLE = """
-.tail { stroke-opacity: 0.4; }
+.run-tail { stroke-opacity: 0.4; }
 @media (prefers-reduced-motion: reduce) {
   .draw { stroke-dashoffset: 0 !important; opacity: 1 !important; }
   .line { opacity: 1 !important; }
   .run { display: none; }
 }
 """
+# How much of the README's picture the overview shows, around the name and
+# the line below it, in its units: from the left, from the top, the width
+# and the height.
+_HERO_VIEW = (92, 10, 536, 214)
+# How wide the overview shows it, in pixels, at most.
+_HERO_WIDTH = 420
 _SANS = ('-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, '
          'sans-serif')
 
@@ -200,6 +208,7 @@ def _light(loop: str, colour: str) -> markup.Html:
     front of a fainter tail. It shows once the letters are drawn."""
     runs = []
     for name, dash, ahead in (('tail', 0.22, 0.0), ('head', 0.07, 0.15)):
+        # Not .head and .tail alone, which the site's style sheet may use.
         runs.append(
             el('path',
                el('animate',
@@ -209,7 +218,7 @@ def _light(loop: str, colour: str) -> markup.Html:
                   dur=f'{_LOOP}s',
                   begin=f'{_LOOP_START}s',
                   repeatCount='indefinite'),
-               class_=f'run {name}',
+               class_=f'run run-{name}',
                d=loop,
                pathLength='1',
                stroke_dasharray=f'{dash} {_number(1 - dash)}',
@@ -221,26 +230,23 @@ def _light(loop: str, colour: str) -> markup.Html:
                  to='1',
                  begin=f'{_LOOP_START}s'),
               stroke=colour,
-              opacity='0')
+              opacity='0',
+              class_='light')
 
 
-def readme(theme: str) -> str:
-    """Returns the animated picture at the top of the README, one file for
-    each theme of GitHub (``docs/images/loopgt-<theme>.svg``).
-
-    The letters are drawn one after the other, then the line below them
-    fades in and a light runs around the infinity for good. A viewer that
-    does not animate shows the name and the line, still; one that asks for
-    less motion shows them at once, without the light.
+def _drawing(ink: str, line: str, light: str) -> tuple[markup.Html, ...]:
+    """Returns the name, drawn letter by letter, and the line below it, set
+    out on the README's picture.
 
     Args:
-        theme: ``light`` or ``dark``.
+        ink: The colour of the letters.
+        line: The colour of the line.
+        light: The colour of the light that runs around the infinity.
     """
-    ink, line, light = _README_COLOURS[theme]
     paths, width = _paths()
     top = _CAP - STROKE / 2 - 0.5
     height = _DESC + STROKE / 2 + 0.5 - top
-    canvas_width, canvas_height = _README_SIZE
+    canvas_width = _README_SIZE[0]
     left = (canvas_width - width * _README_SCALE) / 2
     name = el('g',
               *(_drawn(path, *times) for path, times in zip(paths, _DRAWN)),
@@ -270,15 +276,50 @@ def readme(theme: str) -> str:
                font_family=_SANS,
                font_size='28',
                letter_spacing='0.3')
+    return name, below
+
+
+def readme(theme: str) -> str:
+    """Returns the animated picture at the top of the README, one file for
+    each theme of GitHub (``docs/images/loopgt-<theme>.svg``).
+
+    The letters are drawn one after the other, then the line below them
+    fades in and a light runs around the infinity for good. A viewer that
+    does not animate shows the name and the line, still; one that asks for
+    less motion shows them at once, without the light.
+
+    Args:
+        theme: ``light`` or ``dark``.
+    """
+    canvas_width, canvas_height = _README_SIZE
     title = f'{wording.SITE_NAME}: {wording.TAGLINE}'
     return el('svg',
               el('title', title),
               el('style', markup.Html(_README_STYLE)),
-              name,
-              below,
+              *_drawing(*_README_COLOURS[theme]),
               xmlns='http://www.w3.org/2000/svg',
               viewBox=f'0 0 {canvas_width} {canvas_height}',
               width=str(canvas_width),
               height=str(canvas_height),
               role='img',
               aria_label=title) + '\n'
+
+
+def hero() -> markup.Html:
+    """Returns the README's picture for the top of the overview, drawn and
+    animated the same, in the colours of the site's theme.
+
+    It is part of the page, so that the theme that the reader chooses on the
+    site colours it, and the site's style sheet styles it (``.hero-name``):
+    the pages may load no picture and carry no style of their own. It names
+    the site, as the heading of the page.
+    """
+    left, top, width, height = _HERO_VIEW
+    return el('svg',
+              *_drawing('currentColor', 'currentColor', 'currentColor'),
+              viewBox=f'{left} {top} {width} {height}',
+              width=str(_HERO_WIDTH),
+              height=_number(_HERO_WIDTH * height / width),
+              role='img',
+              aria_label=f'{wording.SITE_NAME}: {wording.TAGLINE}',
+              class_='hero-name')

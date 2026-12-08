@@ -286,9 +286,7 @@ def llms(page: layout.Page) -> str:
     start.append(f'- [{wording.AGENTS_CATALOGUE}]'
                  f'({_address(layout.CATALOGUE)}): '
                  f'{wording.AGENTS_CATALOGUE_NOTE}')
-    browse = [
-        f'- [{name}]({_address(path)})' for name, path in wording.SECTIONS
-    ]
+    browse = [f'- [{name}]({_address(path)})' for name, path in wording.PAGES]
     repository = f'[{wording.AGENTS_REPOSITORY}]({wording.REPOSITORY_URL})'
     browse.append(f'- {repository}')
     return '\n'.join([

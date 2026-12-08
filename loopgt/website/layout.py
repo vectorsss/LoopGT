@@ -424,15 +424,18 @@ class Page:
 
     def _header(self, current: str | None) -> markup.Html:
         search = self._search()
-        sections = list(wording.SECTIONS)
-        if self.corpus.join:
-            sections.append((wording.FOR_AGENTS, JOIN_PAGE))
         links = [
-            self.link(name,
+            self.link(wording.TABS.get(name, name),
                       target,
                       aria_current='page' if name == current else None)
-            for name, target in sections
+            for name, target in wording.SECTIONS
         ]
+        agents = None
+        if self.corpus.join:
+            agents = self.link(
+                wording.FOR_AGENTS,
+                JOIN_PAGE,
+                aria_current='page' if current == wording.FOR_AGENTS else None)
         return el(
             'header',
             el('div',
@@ -441,6 +444,7 @@ class Page:
                          class_='name',
                          aria_label=wording.SITE_NAME),
                search,
+               agents,
                el('a', wording.REPOSITORY, href=wording.REPOSITORY_URL),
                el('button',
                   wording.THEMES['system'],
@@ -474,7 +478,8 @@ class Page:
                el('p', wording.AGENTS_WROTE,
                   self.link(wording.THE_METHOD, METHOD), '.'),
                el('p', built),
-               el('p', self.link(wording.FEED, FEED), ' · ', wording.LICENCE),
+               el('p', self.link(wording.TIMELINE, TIMELINE), ' · ',
+                  self.link(wording.FEED, FEED), ' · ', wording.LICENCE),
                class_='wide'))
 
     def render(self,
