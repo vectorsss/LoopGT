@@ -203,7 +203,7 @@ def _questions(page: layout.Page, model: models.Model) -> markup.Html:
                              class_='note'),
                           el(
                               'p',
-                              page.link(wording.see_questions(number),
+                              page.link(bounds_bar.standing(page, [model]),
                                         f'{layout.QUESTIONS}#{model.name}')),
                           anchor='questions')
 
@@ -451,7 +451,7 @@ class _Body:
             if model.findings:
                 self.sections.append(_findings(page, model))
                 self._jump(model.findings, wording.JUMP_FINDINGS, 'findings')
-            if model.questions:
+            if model.questions or model.retired:
                 self.sections.append(_questions(page, model))
                 self._jump(len(model.questions), wording.JUMP_QUESTIONS,
                            'questions')

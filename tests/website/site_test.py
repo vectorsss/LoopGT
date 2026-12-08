@@ -130,7 +130,7 @@ class PaperPageTest(_SiteTestCase):
                     '<', '&lt;'), 'New results that start from this paper: 1',
                 'Results graded known: 1', 'Not graded yet: 1',
                 'Findings about this paper: 3', 'Unstated assumptions, 2',
-                'Open questions on this model: 2', 'See the 2 open questions',
+                'Open questions on this model: 2', '2 open of 3 listed;',
                 'Trees: a better bound', 'Construction used: Theorem 2',
                 'Bound cited: Theorem 1: upper bound 5/2',
                 'Cited on this site by 1 model and 3 results'):
@@ -294,9 +294,9 @@ class OtherPagesTest(_SiteTestCase):
         for words in ('4 papers on record',
                       '1 published statement reproduced in Lean',
                       '2 claims proved in Lean and graded by a review 1 '
-                      'incremental, 1 known', '2 open questions listed',
+                      'incremental, 1 known', '2 open questions of 3 listed',
                       '0 of 4 models and results reviewed by a human',
-                      'Reproduced 1 of 2 statements', 'Open questions 2 listed',
+                      'Reproduced 1 of 2 statements', 'questions 2 open of 3',
                       'Claims 1 incremental, 1 known, 1 not graded yet',
                       'Literature 3 cited by its claims',
                       'Trees: a better bound Incremental'):
@@ -372,26 +372,26 @@ class OtherPagesTest(_SiteTestCase):
         page = self._files()['questions.html']
         shown = _text(page)
         self.assertIn('Open questions: 2', shown)
-        self.assertIn('Q1 Tree games Open Q2 Star games Open', shown)
+        self.assertIn('Q1 Tree games No solution yet Q2 Star games', shown)
         self.assertNotIn('Proposals', shown)
         self.assertNotIn('toy_tree_games`', shown)
         self.assertIn('href="../results/better_bound.html"',
                       self._files()['questions/toy_tree_games.html'])
         self.assertIn('id="toy_tree_games"', page)
         self.assertIn('href="questions/toy_tree_games.html"', page)
-        self.assertIn('Alpha-Beta (2005): a toy game 2 open questions', shown)
+        self.assertIn('Alpha-Beta (2005): a toy game 2 open of 3 listed', shown)
         self.assertIn('href="models/toy.html"', page)
         self.assertIn('Left the list 1', shown)
         self.assertIn('Q3 Old games Superseded', shown)
         model = self._files()['models/toy.html']
-        self.assertIn('Q1 Tree games Open Q2 Star games Open', _text(model))
+        self.assertIn('Q1 Tree games No solution yet Q2 Star', _text(model))
         self.assertIn('href="../questions/toy_star_games.html"', model)
 
     def test_the_page_of_a_question(self):
         page = self._files()['questions/toy_tree_games.html']
         shown = _text(page)
-        for words in ('Open questions / toy Tree games Q1 Open Written by '
-                      'agents, not reviewed', 'Question What is the ratio of '
+        for words in ('Open questions / toy Tree games Q1 No solution yet '
+                      'Written by agents', 'Question What is the ratio of '
                       'a tree?', 'Lower bound 13/9 .', 'Number Q1 ( q/1 )',
                       'Id toy_tree_games', 'Listed 2026-11-24',
                       'Model Alpha-Beta (2005): a toy game',

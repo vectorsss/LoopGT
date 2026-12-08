@@ -122,14 +122,18 @@ PAPERS_ON_RECORD = ('paper on record', 'papers on record')
 REPRODUCED_STATEMENTS = ('published statement reproduced in Lean',
                          'published statements reproduced in Lean')
 RESULTS_PROVED = ('result proved', 'results proved')
-QUESTIONS_LISTED = ('open question listed', 'open questions listed')
+QUESTIONS_OPEN = ('open question', 'open questions')
 HUMAN_REVIEWED = ('model or result reviewed by a human',
                   'models and results reviewed by a human')
 NOTHING_ELSE_FINAL = 'nothing else is final'
 OF_ALL = '{count} of {all}'
-SOLUTIONS_SINCE = '{solutions} since: {moved}'
-COUNT_SETTLED = '{count} settled'
+# Where the questions of some models stand, in the same words wherever they
+# are counted (bounds_bar.standing): the open ones of those listed, then
+# why the others left the list, then the solutions.
+OPEN_OF = '{open} open of {listed} listed'
+OF_LISTED = 'of {listed} listed'
 COUNT_MOVED = '{count} with bounds moved'
+COUNT_SETTLED = '{count} settled by a solution'
 
 FILTER_ALL = 'All'
 
@@ -216,7 +220,7 @@ SOLUTIONS = 'Solutions of open questions'
 QUESTION_STATES = {
     'settled': ('Settled by a solution', 'green'),
     'moved': ('Bounds moved', 'blue'),
-    'open': ('Open', 'grey'),
+    'open': ('No solution yet', 'grey'),
     'retired': ('Left the list', 'grey'),
 }
 QUESTION_STATE_NOTES = {
@@ -227,10 +231,11 @@ QUESTION_STATE_NOTES = {
     'moved':
         'a verified solution improved a bound; the gap is still open.',
     'open':
-        'no verified solution yet.',
-    'retired': ('a solution answered it, or a survey found it answered, '
-                'known from the literature, superseded or withdrawn. Its page '
-                'stays.'),
+        'still open; no verified solution has moved a bound or settled it.',
+    'retired':
+        ('a solution or a claim answered it, or a survey found it answered, '
+         'known from the literature, superseded or withdrawn. Its page '
+         'stays.'),
 }
 SOLUTIONS_NOTE = ('A solution proves a better bound on a challenge, or settles '
                   'its conjecture. Lean checks it, and it is not graded.')
@@ -389,11 +394,6 @@ def and_others(label: str, others: int) -> str:
                'eight', 'nine')
     number = numbers[others] if others < len(numbers) else str(others)
     return f'{label} and {number} other {"paper" if others == 1 else "papers"}'
-
-
-def see_questions(number: int) -> str:
-    """Returns the text of the link to the open questions of a model."""
-    return f'See the {text.count(number, "open question")}'
 
 
 # The list of papers and the search.
@@ -972,11 +972,6 @@ CALIBRATION_NOTE = (
     'proof.')
 OTHER_TARGETS_NOTE = 'Targets that are not statements of the source.'
 NO_FINDINGS = 'No findings are recorded.'
-
-
-def open_questions(number: int) -> str:
-    """Returns how many questions a model has open."""
-    return text.count(number, 'open question')
 
 
 def paper_description(title: str, names: Sequence[str]) -> str:

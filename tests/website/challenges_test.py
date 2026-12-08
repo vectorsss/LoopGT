@@ -12,6 +12,7 @@ from loopgt.records import paper_runs
 from loopgt.records import searched
 from loopgt.records import unit_runs
 from loopgt.website import build
+from loopgt.website import figure_wording
 from loopgt.website import wording
 from tests import fake_repo
 from tests import website_fixture as fixture
@@ -334,6 +335,59 @@ class ChallengeTest(fixture.SiteTestCase):
         self.assertIn(
             '2026-12-01, lower 7/4 tree_lower_7_over_4 trust level L1; added '
             'by Test; some agent 1.0, some-model', page)
+
+    def test_every_count_of_questions_says_the_same(self):
+        self._add_challenge(sealed=True)
+        solved = {
+            'id': 'tree_lower_7_over_4',
+            'domain': 'toy',
+            'result_class': 'bound',
+            'claim': 'A lower bound.',
+            'trust_level': 'L1',
+            'status': 'verified',
+            'solves': {
+                'challenge': _UNIT,
+                'side': 'lower',
+                'value': '7/4'
+            },
+        }
+        register = json.loads(json.dumps(fixture.REGISTER))
+        register['toy_tree_games'].update(status='answered',
+                                          answered_by=solved['id'])
+        tree = fixture.FRONTIER.index('## Tree games')
+        star = fixture.FRONTIER.index('## Star games')
+        self.commit({
+            'results/tree_lower_7_over_4/result.json':
+                json.dumps(solved),
+            'domains/toy/questions.json':
+                json.dumps(register),
+            'domains/toy/frontier.md':
+                fixture.FRONTIER[:tree] + fixture.FRONTIER[star:],
+        })
+        files = self._files()
+        words = '1 open of 3 listed; 1 answered, 1 superseded · 1 solution'
+        self.assertIn(
+            'open question of 3 listed; 1 answered, 1 superseded · 1 '
+            'solution', _text(files['index.html']))
+        self.assertIn(f'Open questions {words}', _text(files['papers.html']))
+        self.assertIn(words, _text(files['models.html']))
+        self.assertIn(words, _text(files['models/toy.html']))
+        listed = _text(files['questions.html'])
+        self.assertEqual(listed.count(words), 2)
+        # Its own solution answered it: counted once, as a solution.
+        self.assertIn('Q1 Tree games 1 solution', listed)
+        self.assertNotIn(wording.ANSWERED_BY, listed)
+        # A claim answered it: said so, and no gap is drawn as if open.
+        register['toy_tree_games']['answered_by'] = 'better_bound'
+        self.commit({'domains/toy/questions.json': json.dumps(register)})
+        files = self._files()
+        listed = files['questions.html']
+        row = listed[listed.index('id="toy_tree_games"'):]
+        row = row[:row.index('</li>')]
+        self.assertIn(f'{wording.ANSWERED_BY}Trees: a better bound', _text(row))
+        self.assertIn('<span class="qbounds"></span>', row)
+        self.assertIn(f'{figure_wording.BOUNDS_LEFT} Published',
+                      _text(files['questions/toy_tree_games.html']))
 
     def test_what_was_searched_and_reported_runs_are_shown_as_such(self):
         self._add_challenge(sealed=True)

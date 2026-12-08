@@ -7,6 +7,9 @@ only to keep that module short.
 
 # The bounds of a challenge, in a line and in a picture (bounds_bar).
 BOUNDS_NOW = 'Bounds now'
+# A question that left the list without a solution that settled it.
+BOUNDS_LEFT = 'Bounds when it left the list'
+BOUNDS_UNMOVED_LEFT = 'no solution moved them'
 BOUNDS_PUBLISHED = 'Published '
 BOUNDS_MEET = 'now the bounds meet at '
 BOUNDS_BEST = 'now '

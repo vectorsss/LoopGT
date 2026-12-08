@@ -46,9 +46,9 @@ def facts(page: layout.Page, paper: papers.Paper) -> list[tuple[str, str, str]]:
             found.append(('green', wording.REPRODUCED,
                           wording.statements(model.proved,
                                              len(model.calibration))))
-        if model.questions:
-            found.append(
-                ('blue', wording.OPEN_QUESTIONS_BADGE, _standing(page, model)))
+        if model.questions or model.retired:
+            found.append(('blue', wording.OPEN_QUESTIONS_BADGE,
+                          bounds_bar.standing(page, [model])))
     starting = page.corpus.starting_from(paper)
     if starting:
         numbers = collections.Counter(
@@ -64,26 +64,6 @@ def facts(page: layout.Page, paper: papers.Paper) -> list[tuple[str, str, str]]:
             found.append(('grey', wording.FINDINGS_BADGE,
                           wording.findings_about(model.findings)))
     return found
-
-
-def _standing(page: layout.Page, model: models.Model) -> str:
-    """Returns where the open questions of a model stand."""
-    found = collections.Counter(bounds.state(q) for q in model.questions)
-    solved = sum(r.solution and r.record.domain == model.name
-                 for r in page.corpus.results)
-    said = [
-        f'{found[name]} {words}' for name, words in ((bounds.SETTLED,
-                                                      'settled'),
-                                                     (bounds.MOVED,
-                                                      'with bounds moved'))
-        if found[name]
-    ]
-    head = f'{len(model.questions)} listed'
-    if said:
-        head += ': ' + ', '.join(said)
-    if solved:
-        head += f', by {text.count(solved, "solution")}'
-    return head
 
 
 def card(page: layout.Page, paper: papers.Paper) -> markup.Html:
@@ -149,27 +129,6 @@ def loop(page: layout.Page, counts: bool = True) -> markup.Html:
     return loop_figure.picture(line)
 
 
-def _moved(page: layout.Page) -> str:
-    """Returns how many questions solutions settled, whether or not they
-    have left the list since, and how many listed ones they moved, in
-    words."""
-    found = page.corpus.models
-    settled = sum(
-        bool(bounds.settled_by(question))
-        for model in found
-        for question in model.questions + model.retired)
-    moved = sum(
-        bounds.state(question) == bounds.MOVED
-        for model in found
-        for question in model.questions)
-    said = []
-    if settled:
-        said.append(wording.COUNT_SETTLED.format(count=settled))
-    if moved:
-        said.append(wording.COUNT_MOVED.format(count=moved))
-    return ', '.join(said)
-
-
 def _counts(page: layout.Page) -> markup.Html:
     corpus = page.corpus
     proved = _proved(page)
@@ -184,7 +143,6 @@ def _counts(page: layout.Page) -> markup.Html:
         split.append(text.count(solutions, 'solution'))
     units = len(corpus.models) + len(corpus.results)
     solved = sum(r.solution for r in proved)
-    moved = _moved(page)
     claims = len(proved) - solved
     # Each box: what it shows, the count that chooses its words, its words
     # for one and for more, and a line under them.
@@ -195,10 +153,8 @@ def _counts(page: layout.Page) -> markup.Html:
          ''),
         (claims, claims, wording.CLAIMS_PROVED,
          ', '.join(split[:-1] if solutions else split)),
-        (_listed(page), _listed(page), wording.QUESTIONS_LISTED,
-         wording.SOLUTIONS_SINCE.format(solutions=text.count(
-             solved, 'solution'),
-                                        moved=moved) if solved else ''),
+        (_listed(page), _listed(page), wording.QUESTIONS_OPEN,
+         bounds_bar.standing(page, corpus.models, number=False)),
         (wording.OF_ALL.format(count=len(corpus.human_units), all=units), units,
          wording.HUMAN_REVIEWED, wording.NOTHING_ELSE_FINAL),
     ]
@@ -582,7 +538,8 @@ def model_list(page: layout.Page) -> str:
             el('li', layout.badge(wording.RESULTS, 'blue'), ' ',
                text.count(number, 'result')),
             el('li', layout.badge(wording.QUESTIONS), ' ',
-               str(len(model.questions))),
+               bounds_bar.standing(page, [model]))
+            if model.questions or model.retired else None,
             el(
                 'li',
                 layout.badge(
@@ -613,17 +570,21 @@ def question_row(page: layout.Page, model: models.Model,
     title = page.inline(question.title, models.path(model.name, frontier.NAME))
     if question.question_id:
         title = page.link(title, layout.question_path(question.question_id))
-    solved = sum(
-        bool(bound.result_id)
-        for bound in (question.challenge.history if question.challenge else ()))
+    found = [
+        bound.result_id
+        for bound in (question.challenge.history if question.challenge else ())
+        if bound.result_id
+    ]
+    solved = len(found)
     if solved and question.question_id:
         title = markup.join(
             title, el('br'),
             page.link(text.count(solved, 'solution'),
                       layout.question_path(question.question_id) + '#bounds',
                       class_='qsolutions'))
+    # One of those solutions that answered it is counted there already.
     answered = page.corpus.result(question.record.get('answered_by') or '')
-    if answered is not None:
+    if answered is not None and answered.result_id not in found:
         title = markup.join(
             title, el('br'),
             el('span',
@@ -634,8 +595,9 @@ def question_row(page: layout.Page, model: models.Model,
               el('span', question.label or '', class_='qnum'),
               el('span', title, class_='qtitle'),
               el('span',
-                 bounds_bar.mini(question),
-                 el('span', bounds_bar.short(question), class_='qtext'),
+                 *(() if bounds_bar.left_unsettled(question) else
+                   (bounds_bar.mini(question),
+                    el('span', bounds_bar.short(question), class_='qtext'))),
                  class_='qbounds'),
               el('span', bounds_bar.state_badge(question), class_='qstate'),
               id=question.anchor,
@@ -666,7 +628,7 @@ def question_list(page: layout.Page) -> str:
             el('section',
                el('h2', page.link(model.title, layout.model_path(model.name))),
                el('p',
-                  wording.open_questions(len(model.questions)),
+                  bounds_bar.standing(page, [model]),
                   *((' · ', page.paper(source, source.title)) if source else
                     ()),
                   class_='byline'),
@@ -700,6 +662,9 @@ def question_list(page: layout.Page) -> str:
                        el('section',
                           el('h1', f'{wording.QUESTIONS}: {listed}'),
                           el('p', wording.QUESTIONS_LEAD, class_='lead'),
+                          el('p',
+                             bounds_bar.standing(page, page.corpus.models),
+                             class_='note'),
                           class_='head'),
                        el('div', filters, keys, *groups, data_filtered=True),
                        description=wording.QUESTIONS_LEAD,
