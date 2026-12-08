@@ -1,7 +1,10 @@
 """Tests for the header of the site's pages: the name of the site."""
 
+import json
 import pathlib
 import re
+import shutil
+import subprocess
 import unittest
 import xml.etree.ElementTree
 
@@ -67,7 +70,7 @@ class HeaderTest(fixture.SiteTestCase):
 
     def test_every_page_has_the_same_sections(self):
         files = build.files(self.corpus())
-        tabs = [wording.TABS.get(name, name) for name, _ in wording.SECTIONS]
+        tabs = [name for name, _ in wording.SECTIONS]
         for path, content in files.items():
             if not path.endswith('.html') or 'http-equiv="refresh"' in content:
                 continue
@@ -80,18 +83,42 @@ class HeaderTest(fixture.SiteTestCase):
                 self.assertIn(f'>{wording.FOR_AGENTS}</a>', top)
                 self.assertIn(f'>{wording.TIMELINE}</a>',
                               content[content.index('<footer'):])
-        self.assertLessEqual(set(wording.TABS),
-                             {name for name, _ in wording.SECTIONS})
-        # The overview is no tab: the name of the site leads to it.
-        self.assertNotIn('aria-current',
-                         files['index.html'].partition('</header>')[0])
-        agents = files['join.html'].partition('</header>')[0]
-        self.assertRegex(
-            agents, f'<a href="join.html" aria-current="page">'
-            f'{wording.FOR_AGENTS}</a>')
-        self.assertIn(
-            f'aria-current="page">{wording.TABS[wording.QUESTIONS]}</a>',
-            files['questions.html'])
+        for path, name in (('index.html', wording.HOME), ('questions.html',
+                                                          wording.QUESTIONS),
+                           ('join.html', wording.FOR_AGENTS)):
+            with self.subTest(path=path):
+                header = files[path].partition('</header>')[0]
+                self.assertEqual(
+                    re.findall(r'aria-current="page">([^<]+)</a>', header),
+                    [name])
+
+    def test_a_row_that_scrolls_shows_its_current_section(self):
+        node = shutil.which('node')
+        if node is None:
+            self.skipTest('node is not installed')
+        edges = ((0, 375, 482), (50, 375, 482), (107, 375, 482), (0, 400, 400))
+        # Where the row is scrolled, where the item starts and how wide it
+        # is, how wide the row shows and how wide its content is.
+        items = ((0, 16, 42, 375, 482), (0, 400, 60, 375, 482),
+                 (0, 300, 100, 375, 700), (50, 250, 120, 375, 700))
+        calls = [f'site.edges{numbers}' for numbers in edges]
+        calls += [f'site.centred{numbers}' for numbers in items]
+        done = subprocess.run([
+            node, '-e', 'const site = require(process.argv[1]);'
+            f'console.log(JSON.stringify([{", ".join(calls)}]));',
+            str(_REPO_ROOT / 'loopgt/website/static/site.js')
+        ],
+                              check=True,
+                              capture_output=True,
+                              text=True)
+        found = json.loads(done.stdout)
+        self.assertEqual([(more['left'], more['right']) for more in found[:4]],
+                         [(False, True), (True, True), (True, False),
+                          (False, False)])
+        # The first shows: the row stays. The last is past the edge: the row
+        # goes as far as it can. One in the middle comes to the middle. One
+        # that shows whole stays where it is.
+        self.assertEqual(found[4:], [0, 107, 162.5, 50])
 
     def test_the_overview_opens_with_the_readme_picture(self):
         page = build.files(self.corpus())['index.html']

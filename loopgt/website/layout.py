@@ -425,7 +425,7 @@ class Page:
     def _header(self, current: str | None) -> markup.Html:
         search = self._search()
         links = [
-            self.link(wording.TABS.get(name, name),
+            self.link(name,
                       target,
                       aria_current='page' if name == current else None)
             for name, target in wording.SECTIONS

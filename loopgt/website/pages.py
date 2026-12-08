@@ -347,10 +347,12 @@ def overview(page: layout.Page) -> str:
         el('section',
            el('h1', wordmark.hero()),
            el('p', wording.SITE_DESCRIPTION, class_='lead'),
-           class_='head hero'), loop(page, counts=False),
+           class_='head hero'),
+        loop(page, counts=False),
         el('p',
            page.link(figure_wording.LOOP_MORE, layout.METHOD),
-           class_='more'), _counts(page),
+           class_='more'),
+        _counts(page),
         layout.section(
             wording.START,
             el('p',
@@ -377,7 +379,8 @@ def overview(page: layout.Page) -> str:
            wording.TIMELINE_POINTER,
            page.link(wording.TIMELINE, layout.TIMELINE),
            '.',
-           class_='note'))
+           class_='note'),
+        current=wording.HOME)
 
 
 def paper_list(page: layout.Page) -> str:

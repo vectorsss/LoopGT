@@ -1230,8 +1230,9 @@ details > summary {
   }
 
   /* The header: the name and the buttons on one line, the search below,
-     then the sections in one line, which fits a phone and scrolls sideways
-     on a narrower screen. */
+     then the sections in one line that scrolls sideways. The script marks
+     an edge with more sections past it, which fades out
+     (site.js, startSections). */
   .bar {
     gap: 10px 16px;
     padding-top: 10px;
@@ -1245,11 +1246,26 @@ details > summary {
 
   .sections {
     flex-wrap: nowrap;
-    gap: 0 16px;
+    gap: 0 20px;
     overflow-x: auto;
     scrollbar-width: none;
     white-space: nowrap;
-    font-size: 14px;
+  }
+
+  /* A mask reads only the alpha of its colours. */
+  .sections.more-right {
+    mask-image: linear-gradient(to right, var(--ink) calc(100% - 48px),
+                                transparent);
+  }
+
+  .sections.more-left {
+    mask-image: linear-gradient(to left, var(--ink) calc(100% - 48px),
+                                transparent);
+  }
+
+  .sections.more-left.more-right {
+    mask-image: linear-gradient(to right, transparent, var(--ink) 48px,
+                                var(--ink) calc(100% - 48px), transparent);
   }
 
   .sections::-webkit-scrollbar {

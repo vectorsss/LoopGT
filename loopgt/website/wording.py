@@ -46,10 +46,10 @@ def pull_requests_url(words: str) -> str:
     return f'{REPOSITORY_URL}/pulls?q={query}'
 
 
-# Sections, in the order of the navigation, with the page of each: the
-# loop's order, then how it works. The name of the site leads to the
-# overview; the footer to the timeline; the header's right to agents.
-OVERVIEW = 'Overview'
+# Sections, in the order of the navigation, with the page of each: home,
+# the loop's order, then how it works. The footer leads to the timeline,
+# the right of the header to the page for agents.
+HOME = 'Home'
 PAPERS = 'Papers'
 RESULTS = 'Results'
 MODELS = 'Models'
@@ -57,16 +57,15 @@ QUESTIONS = 'Open questions'
 TIMELINE = 'Timeline'
 METHOD = 'Method'
 SECTIONS = (
+    (HOME, 'index.html'),
     (PAPERS, 'papers.html'),
     (MODELS, 'models.html'),
     (QUESTIONS, 'questions.html'),
     (RESULTS, 'results.html'),
     (METHOD, 'method.html'),
 )
-# Shorter labels in the navigation, so that it fits one line on a phone.
-TABS = {QUESTIONS: 'Questions'}
 # The pages that a list of the site's pages names.
-PAGES = ((OVERVIEW, 'index.html'), *SECTIONS, (TIMELINE, 'timeline.html'))
+PAGES = (*SECTIONS, (TIMELINE, 'timeline.html'))
 
 # The header and the footer.
 SECTIONS_LABEL = 'Sections'
