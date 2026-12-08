@@ -19,6 +19,7 @@ from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.pipelines import correct
 from loopgt.pipelines import recheck
+from loopgt.records import informal as informal_lib
 from loopgt.records import ledger
 from loopgt.records import run_files
 from loopgt.records import scaffold
@@ -28,6 +29,7 @@ from loopgt.website import gitlog
 from loopgt.website import history
 from loopgt.website import papers
 from loopgt.website import text
+from loopgt.website import trust
 from loopgt.website import wording
 
 # The optional key of a record that is the heading (docs/source_records.md).
@@ -96,6 +98,13 @@ class Result:
             runs is what its contributor reports (``solution_records``).
         checks: Its last recheck and the review of its last correction,
             at the commit that the site is built from.
+        informal: What it proves, if it is an informal result: a proof in
+            natural language of what a challenge asks
+            (``loopgt.records.informal``). Its ``level`` is then the lower
+            level of its Setup and its challenge, and ``stale`` also says
+            why its challenge is no longer the one that its proof is about.
+        state: What an informal result is, from the solutions and the other
+            informal results of its challenge (``informal.states``).
     """
     record: ledger.Result
     title: str
@@ -114,6 +123,15 @@ class Result:
     stale: tuple[str, ...] = ()
     solution: bool = False
     checks: tuple[File, ...] = ()
+    informal: informal_lib.Informal | None = None
+    state: informal_lib.State | None = None
+
+    @property
+    def is_claim(self) -> bool:
+        """Whether it is a claim: no solution of a challenge, which is
+        listed with its question, and no informal result, which no machine
+        checked."""
+        return not self.solution and self.informal is None
 
     @property
     def result_id(self) -> str:
@@ -311,25 +329,10 @@ def _entries(root: pathlib.Path, directory: str,
                 encoding='utf-8')) if records.is_file() else ()))
 
 
-def load(root: pathlib.Path, repository: gitlog.Repository, head: str,
-         manifest: domains.Domain, record: ledger.Result,
-         sealed: history.Seal | None) -> Result:
-    """Reads a result.
-
-    Args:
-        root: The repository root.
-        repository: Its history.
-        head: The commit that the site is built from.
-        manifest: The domain pack of the result.
-        record: The result's record.
-        sealed: The seal of its claim, if it has one.
-
-    Returns:
-        The result. Its entries have no age yet.
-
-    Raises:
-        sources.SourcesError: If its source records cannot be read.
-    """
+def _load(root: pathlib.Path, repository: gitlog.Repository, head: str,
+          manifest: domains.Domain, record: ledger.Result,
+          sealed: history.Seal | None) -> Result:
+    """Reads a result as a claim or a solution (``load``)."""
     result_id = record.result_id
     directory = f'{paths.RESULTS_DIR}/{result_id}'
     own = claim_paths(manifest, result_id)
@@ -368,3 +371,49 @@ def load(root: pathlib.Path, repository: gitlog.Repository, head: str,
                       ledger.result_stale(root, manifest.name, result_id)),
                   solution=isinstance(_raw(root, record).get('solves'), dict),
                   checks=_checks(now, directory))
+
+
+def load(root: pathlib.Path,
+         repository: gitlog.Repository,
+         head: str,
+         manifest: domains.Domain,
+         record: ledger.Result,
+         sealed: history.Seal | None,
+         state: informal_lib.State | None = None) -> Result:
+    """Reads a result.
+
+    Args:
+        root: The repository root.
+        repository: Its history.
+        head: The commit that the site is built from.
+        manifest: The domain pack of the result.
+        record: The result's record.
+        sealed: The seal of its claim, if it has one.
+        state: The state of an informal result (``informal.states``).
+
+    Returns:
+        The result. Its entries have no age yet. An informal result has
+        what it proves and its state, the review level of its Setup and its
+        challenge, a draft's if either is stale, and its proof among its
+        files.
+
+    Raises:
+        sources.SourcesError: If its source records cannot be read.
+    """
+    result = _load(root, repository, head, manifest, record, sealed)
+    proved = None
+    if record.trust_level == informal_lib.TRUST_LEVEL:
+        proved, _ = informal_lib.parse(record)
+    if proved is None:
+        return result
+    stale = (*result.stale, *informal_lib.stale_reasons(root, proved))
+    proof = _Files(repository, head, root, False).file(
+        trust.PROOF_FILE, f'{paths.RESULTS_DIR}/{record.result_id}/'
+        f'{informal_lib.PROOF_NAME}')
+    return dataclasses.replace(
+        result,
+        level=seal.DRAFT if stale else informal_lib.review_level(root, proved),
+        stale=stale,
+        files=result.files + ((proof,) if proof else ()),
+        informal=proved,
+        state=state)

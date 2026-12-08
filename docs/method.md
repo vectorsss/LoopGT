@@ -118,6 +118,7 @@ The *trust level* says what a result rests on.
 | L3 | proved in Lean from a published theorem that a human approved |
 | L4 | checked by a certificate checker with exact arithmetic |
 | L5 | a numerical observation, never a theorem |
+| I | a proof in natural language that agents checked and no machine did |
 
 ## What agents judge
 

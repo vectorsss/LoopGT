@@ -9,6 +9,7 @@ from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import paths
 from loopgt.core import seal
+from loopgt.records import informal
 from loopgt.records import ledger
 from loopgt.records import questions
 from loopgt.records import sources
@@ -169,9 +170,14 @@ class Corpus:
 
     @property
     def human_units(self) -> list[str]:
-        """The models and results at the review level ``human``."""
+        """The models and results at the review level ``human``. An
+        informal result is one only if a person also signed its proof off,
+        which no machine checked."""
         found = [m.name for m in self.models if m.level == seal.HUMAN]
-        return found + [r.title for r in self.results if r.level == seal.HUMAN]
+        return found + [
+            r.title for r in self.results if r.level == seal.HUMAN and
+            (r.informal is None or r.record.human_signoff)
+        ]
 
 
 def _aged(entries: Iterable[papers_lib.Entry],
@@ -193,6 +199,7 @@ def _load_results(root: pathlib.Path, repository: gitlog.Repository,
     records, problems = ledger.load_all(root)
     if problems:
         raise CorpusError('; '.join(problems))
+    states = informal.states(root, records)
     found = []
     for record in records:
         if record.domain not in manifests:
@@ -201,7 +208,8 @@ def _load_results(root: pathlib.Path, repository: gitlog.Repository,
         found.append(
             results_lib.load(root, repository, head.hash,
                              manifests[record.domain], record,
-                             seals.get(f'{record.domain}:{record.result_id}')))
+                             seals.get(f'{record.domain}:{record.result_id}'),
+                             states.get(record.result_id)))
     found.sort(key=lambda result: result.result_id)
     found.sort(key=lambda result: (result.sealed.at
                                    if result.sealed else result.date),

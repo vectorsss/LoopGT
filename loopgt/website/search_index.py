@@ -22,6 +22,7 @@ from loopgt.website import papers
 from loopgt.website import relations
 from loopgt.website import results
 from loopgt.website import text
+from loopgt.website import trust
 from loopgt.website import wording
 
 
@@ -103,7 +104,7 @@ def _result(result: results.Result) -> dict[str, Any]:
             wording.grade(result.grade)
         ],
         'trust':
-            wording.TRUST_SHORT.get(result.record.trust_level, ''),
+            trust.short(result.record.trust_level),
         'date':
             result.date,
         'words':

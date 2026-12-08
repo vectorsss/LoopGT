@@ -245,20 +245,7 @@ QUESTION_STATE_NOTES = {
 SOLUTIONS_NOTE = ('A solution proves a better bound on a challenge, or settles '
                   'its conjecture. Lean checks it, and it is not graded.')
 REJECTED = 'Rejected by its review'
-TRUST = {
-    'L1': 'Proved in Lean, L1',
-    'L2': 'Proved in another proof assistant, L2',
-    'L3': 'Proved in Lean from a published theorem, L3',
-    'L4': 'Checked by a certificate checker, L4',
-    'L5': 'A numerical observation, not a theorem, L5',
-}
-TRUST_SHORT = {
-    'L1': 'Lean, L1',
-    'L2': 'L2',
-    'L3': 'Lean, L3',
-    'L4': 'Certificate, L4',
-    'L5': 'Evidence only, L5',
-}
+# The words of a trust level are in ``trust``.
 LEVELS = {
     seal.DRAFT: 'Draft, nobody has reviewed it',
     seal.AGENT: 'Agent',
@@ -802,6 +789,7 @@ RUN_ROLES = {
     'modeler': 'Modeler',
     'setup_reviewer': 'Setup Reviewer',
     'solver': 'Solver',
+    'informal_prover': 'Informal Prover',
 }
 STATED = 'stated'
 STATED_NOTE = ('Not recorded when the run took place; the owner stated it '

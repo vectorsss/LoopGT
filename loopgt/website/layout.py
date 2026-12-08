@@ -19,6 +19,7 @@ from loopgt.website import models
 from loopgt.website import papers
 from loopgt.website import results
 from loopgt.website import text
+from loopgt.website import trust
 from loopgt.website import wording
 from loopgt.website import wordmark
 
@@ -160,7 +161,12 @@ def grade_badge(result: results.Result) -> markup.Html:
 
 def result_badge(result: results.Result) -> markup.Html | None:
     """Returns the badge of a result in a list: its grade if it has one,
-    that it is a solution, or nothing for a claim not graded yet."""
+    that it is a solution, or nothing for a claim not graded yet. An
+    informal result has the badge of its state instead of a grade's: no
+    machine checked it."""
+    if result.informal is not None and not result.is_rejected:
+        found = trust.state_badge(result.state)
+        return badge(*found) if found else None
     if result.is_rejected or result.grade in ledger.GRADES:
         return grade_badge(result)
     if result.solution:
@@ -291,8 +297,13 @@ class Page:
         return join(before, badge(wording.read(read), 'amber'))
 
     def result(self, result: results.Result) -> markup.Html:
-        """Returns a link to a result."""
-        return self.link(result.title, result_path(result.result_id))
+        """Returns a link to a result. An informal result has a mark
+        beside its link wherever it is named: no machine checked it."""
+        link = self.link(result.title, result_path(result.result_id))
+        if result.informal is None:
+            return link
+        return join(link, ' ',
+                    badge(trust.short(result.record.trust_level), 'amber'))
 
     def model(self, name: str) -> markup.Html:
         """Returns a link to a model."""

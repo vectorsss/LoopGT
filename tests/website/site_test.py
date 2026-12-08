@@ -967,7 +967,6 @@ class RulesTest(unittest.TestCase):
 
     def test_every_level_and_grade_has_words(self):
         self.assertEqual(set(wording.LEVELS), set(wording.STATEMENT_LEVELS))
-        self.assertEqual(set(wording.TRUST), set(wording.TRUST_SHORT))
 
     def test_the_section_of_every_page_exists(self):
         self.assertEqual([path for _, path in wording.SECTIONS], [

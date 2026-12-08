@@ -10,6 +10,7 @@ from loopgt.website import bounds
 from loopgt.website import bounds_bar
 from loopgt.website import figure_wording
 from loopgt.website import history
+from loopgt.website import informal_view
 from loopgt.website import layout
 from loopgt.website import loop_figure
 from loopgt.website import markup
@@ -19,6 +20,7 @@ from loopgt.website import papers
 from loopgt.website import roles_figure
 from loopgt.website import results
 from loopgt.website import text
+from loopgt.website import trust
 from loopgt.website import wording
 from loopgt.website import wordmark
 
@@ -202,10 +204,12 @@ def event_parts(page: layout.Page, event: history.Event) -> wording.Parts:
     result = page.corpus.result(event.unit)
     if result is None:
         return _model_event(page, event)
-    if event.kind == history.PROPOSED:
-        return wording.result_event(wording.EVENT_PROPOSED, result)
-    if event.kind == history.REVISED:
-        return wording.result_event(wording.EVENT_REVISED, result)
+    if event.kind in (history.PROPOSED, history.REVISED):
+        words = ((trust.EVENT_WRITTEN,
+                  trust.EVENT_REWRITTEN) if result.informal is not None else
+                 (wording.EVENT_PROPOSED, wording.EVENT_REVISED))
+        return wording.result_event(words[event.kind == history.REVISED],
+                                    result)
     if event.kind == history.REVIEWED:
         return wording.result_reviewed(result, event.number, event.verdict,
                                        event.grade)
@@ -309,6 +313,7 @@ def overview(page: layout.Page) -> str:
            page.link(figure_wording.LOOP_MORE, layout.METHOD),
            class_='more'),
         _counts(page),
+        informal_view.in_overview(page),
         layout.section(
             wording.START,
             el('p',
@@ -323,8 +328,8 @@ def overview(page: layout.Page) -> str:
         el('div',
            layout.section(
                wording.LATEST_CLAIMS,
-               claim_rows(page, [r for r in corpus.results if not r.solution
-                                ][:_LATEST]),
+               claim_rows(page,
+                          [r for r in corpus.results if r.is_claim][:_LATEST]),
                el('p', page.link(wording.ALL_RESULTS, layout.RESULTS))),
            layout.section(
                wording.LATEST_SOLVED, _solved_rows(page, solved),
@@ -479,7 +484,7 @@ def result_list(page: layout.Page) -> str:
     """Returns the claims, the best grade first. The solutions of open
     questions are on the list of questions, beside their bounds; a line
     here leads there."""
-    claims = [r for r in page.corpus.results if not r.solution]
+    claims = [r for r in page.corpus.results if r.is_claim]
     content = []
     for grade in (*ledger.GRADES, None):
         found = [
@@ -490,6 +495,7 @@ def result_list(page: layout.Page) -> str:
             content.append(
                 layout.section(f'{wording.grade(grade)}: {len(found)}',
                                claim_rows(page, found)))
+    content.append(informal_view.in_list(page))
     if page.corpus.rejected:
         content.append(
             layout.section(
