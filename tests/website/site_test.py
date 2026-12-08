@@ -372,7 +372,7 @@ class OtherPagesTest(_SiteTestCase):
         page = self._files()['questions.html']
         shown = _text(page)
         self.assertIn('Open questions: 2', shown)
-        self.assertIn('Q1 Tree games No solution yet Q2 Star games', shown)
+        self.assertIn('Q1 Tree games Open No solution yet Q2 Star', shown)
         self.assertNotIn('Proposals', shown)
         self.assertNotIn('toy_tree_games`', shown)
         self.assertIn('href="../results/better_bound.html"',
@@ -382,15 +382,15 @@ class OtherPagesTest(_SiteTestCase):
         self.assertIn('Alpha-Beta (2005): a toy game 3 listed: 2 open', shown)
         self.assertIn('href="models/toy.html"', page)
         self.assertIn('Left the list 1', shown)
-        self.assertIn('Q3 Old games Superseded', shown)
+        self.assertIn('Q3 Old games Left the list Superseded', shown)
         model = self._files()['models/toy.html']
-        self.assertIn('Q1 Tree games No solution yet Q2 Star', _text(model))
+        self.assertIn('Q1 Tree games Open No solution yet Q2', _text(model))
         self.assertIn('href="../questions/toy_star_games.html"', model)
 
     def test_the_page_of_a_question(self):
         page = self._files()['questions/toy_tree_games.html']
         shown = _text(page)
-        for words in ('Open questions / toy Tree games Q1 No solution yet '
+        for words in ('Open questions / toy Tree games Q1 Open No solution yet '
                       'Written by agents', 'Question What is the ratio of '
                       'a tree?', 'Lower bound 13/9 .', 'Number Q1 ( q/1 )',
                       'Id toy_tree_games', 'Listed 2026-11-24',
@@ -408,7 +408,7 @@ class OtherPagesTest(_SiteTestCase):
     def test_the_page_of_a_question_that_left_the_list(self):
         page = self._files()['questions/toy_old_games.html']
         shown = _text(page)
-        self.assertIn('Old games Q3 Superseded', shown)
+        self.assertIn('Old games Q3 Left the list Superseded', shown)
         self.assertIn(
             'This question is no longer on the list of open questions. '
             'Replaced by toy_tree_games', shown)

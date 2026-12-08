@@ -430,7 +430,7 @@ def standing(page: layout.Page, found: Sequence[models.Model]) -> str:
 # The states of an open question, in the order the list's filters show them,
 # each with the words that count it.
 _OPEN_STATES = ((bounds.SETTLED, wording.COUNT_SETTLED),
-                (bounds.MOVED, wording.COUNT_MOVED), (bounds.OPEN,
+                (bounds.MOVED, wording.COUNT_MOVED), (bounds.UNSOLVED,
                                                       wording.COUNT_UNSOLVED))
 
 
@@ -444,10 +444,15 @@ def _status_words(status: str) -> str:
 
 
 def state_badge(question: models.Question) -> markup.Html:
-    """Returns the badge of where a question stands; a retired one says
-    why it left the list."""
+    """Returns the badges of where a question stands: its group, open or
+    left the list, then its state in it; for one that left the list, why
+    it left."""
     found = bounds.state(question)
+    group = bounds.RETIRED if found == bounds.RETIRED else bounds.OPEN
     words, colour = wording.QUESTION_STATES[found]
     if found == bounds.RETIRED:
         words = wording.QUESTION_STATUS.get(question.status, question.status)
-    return layout.badge(words, colour)
+        colour = 'grey'
+    return join(layout.badge(*wording.QUESTION_STATES[group]),
+                layout.badge(words, colour),
+                sep=' ')
