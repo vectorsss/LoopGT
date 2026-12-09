@@ -38,7 +38,9 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python --version
-      - run: python -m unittest discover -s tests -t . -p '*_test.py'
+      # The modules of `python -m unittest discover -s tests -t . -p
+      # '*_test.py'`, several at the same time.
+      - run: python -m ci.unit_tests
       - name: Build the site
         run: python -m loopgt site --out "${RUNNER_TEMP}/site"
 
