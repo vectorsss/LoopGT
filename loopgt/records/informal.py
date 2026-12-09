@@ -408,6 +408,20 @@ def claim_text(root: pathlib.Path, domain: str, question: str, side: str,
         'ledger compares it with what the generator writes.\n')
 
 
+def statement_part(text: str) -> str:
+    """Returns a blueprint up to its first lemma: what stands before its
+    second section, the section "Statement" included. A check that tests
+    what the proof claims, and not how, reads this part alone."""
+    sections = list(_SECTION.finditer(text))
+    return text[:sections[1].start()] if len(sections) > 1 else text
+
+
+def lemma_count(text: str) -> int:
+    """Returns the number of the lemmas of a blueprint that has the form
+    (``proof_problems``): its sections after the first."""
+    return max(len(_SECTION.findall(text)) - 1, 0)
+
+
 def _lemma_problems(number: int, body: str) -> list[str]:
     """Checks the parts of one lemma of a blueprint."""
     places = [body.find(part) for part in LEMMA_PARTS]

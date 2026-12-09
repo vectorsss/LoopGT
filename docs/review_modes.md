@@ -625,6 +625,33 @@ and the person who signed the result off in `human_signoff`. "Level I,
 review level `agent`, proof checked by agents" is a proof that no machine
 read, of a statement that no person compared with its source.
 
+**The checks of a proof.** No machine reads `proof.md`, so agents do,
+in a fixed order, the cheapest check that can stop a draft first
+(`loopgt/pipelines/informal_checks.py`). Each check is one run, with a
+prompt of its own and one report in the result's directory, whose closing
+lines the pipeline reads:
+
+| Check | Run | Prompt | Report | Its work tree holds |
+|---|---|---|---|---|
+| what the draft may claim, and its form | none | | | |
+| every inequality on instances, in exact numbers; every construction; the instances of the calibration | Explorer | `informal_numeric.md` | `evidence.md` | the proof |
+| the English of the section "Statement" against the Lean proposition, and the value against the published bound of the other side | Setup Reviewer | `informal_fidelity.md` | `review_fidelity.md` | the proof up to its lemmas |
+| the proof alone, read adversarially | Reviewer | `informal_verify.md`, reading `draft` | `review_draft.md` | the proof |
+| each lemma alone, out of its context | Reviewer, on the second Reviewer's model | `informal_verify.md`, reading `lemmas` | `review_lemmas.md` | the proof |
+| the drafts of a round together, if two or more are left | Reviewer | `informal_verify.md`, reading `round` | `review_round.md` | the proofs |
+| a refutation of the English statement | Explorer | `refutation.md` | `review_refutation.md` | the proof up to its lemmas, without the challenge's files |
+| the review of record | Reviewer | `informal_review.md` | `review.md` | the proof, the evidence and the reports above |
+| the blind review | Reviewer, on the second Reviewer's model | `informal_review.md` | `review_second.md` | the same, without the review of record |
+
+The prompts are in `agents/prompts/`. The informal prover follows
+`informal_proof.md`. `informal_review.md` stands where the frozen rubric
+stands for a claim: the rubric's first item admits only what a machine
+verified, so it cannot pass a proof in natural language. A reading grades
+each lemma `sound`, `gap` or `wrong`, and a report that does not end as
+its prompt asks is not read as a failure of the draft: its run is the one
+to repeat. Passing every check says that agents found no error after
+these checks, and nothing more.
+
 ### Stall reports
 
 A unit that does not get approved within its round limit has stalled. The
