@@ -20,7 +20,10 @@ its certificate module and declaration (``lean_certificates``).
 ``new_solution`` writes a solution of a sealed or frozen challenge: a claim
 generated from it, with its records (``solution_records``) and a proof left
 as ``sorry``, or the data of a certificate that ``certificate-proof`` turns
-into the proof. ``docs/domain_packs.md`` describes the layout.
+into the proof. ``new_informal`` writes an informal result of a sealed,
+calibrated challenge, a proof in natural language that Lean does not check:
+its records and the ``proof.md`` to write (``informal_new``).
+``docs/domain_packs.md`` describes the layout.
 
 The templates are package data, next to this module
 (``loopgt/records/templates``), so that the scaffold works from
@@ -37,7 +40,10 @@ from loopgt.core import domains
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.core import solutions
+from loopgt.records import informal
+from loopgt.records import informal_new
 from loopgt.records import lean_certificates
+from loopgt.records import ledger
 from loopgt.records import questions
 from loopgt.records import solution_records
 
@@ -578,6 +584,65 @@ def new_solution(root: pathlib.Path,
         raise domains.DomainError(
             f'Solution "{solution.claim}" already exists: '
             f'{", ".join(existing)}')
+    written = []
+    for path, text in files.items():
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text(text, encoding='utf-8')
+        written.append(root / path)
+    return written
+
+
+def new_informal(root: pathlib.Path,
+                 question: str,
+                 side: str,
+                 value: str | None = None) -> list[pathlib.Path]:
+    """Creates an informal result of a sealed, calibrated challenge: a proof
+    in natural language of one of its sides
+    (``loopgt.records.informal_new``).
+
+    Args:
+        root: Repository root.
+        question: The id of the challenge's question.
+        side: ``lower`` or ``upper`` for a bound, ``proof`` or ``refutation``
+            for a conjecture.
+        value: For a bound, the value, such as ``17/12``.
+
+    Returns:
+        The files that were written: the record and ``claim.md``, which the
+        ledger compares with what this writes, and last ``proof.md``, with
+        its section "Statement" started and the rest to write.
+
+    Raises:
+        domains.DomainError: If no register has the question, the value
+            does not read, the result may not be claimed
+            (``informal_new.cannot_claim``) or it already exists.
+    """
+    try:
+        domain_name = solution_records.find_domain(root, question)
+        parsed = (solutions.parse_value(value)
+                  if side in challenges.SIDES else None)
+    except (solution_records.SolutionRecordsError,
+            solutions.SolutionError) as error:
+        raise domains.DomainError(str(error)) from error
+    if side not in challenges.SIDES and value is not None:
+        raise domains.DomainError(f'a {side} takes no value')
+    results, _ = ledger.load_all(root)
+    reasons = informal_new.cannot_claim(root, results, domain_name, question,
+                                        side, parsed)
+    files = None if reasons else informal_new.files(root, domain_name, question,
+                                                    side, parsed)
+    if files is None and not reasons:
+        reasons.append(f'the question "{question}" has no number in '
+                       f'{questions.path(domain_name)}')
+    if reasons:
+        raise domains.DomainError(
+            f'no informal result of {domain_name}@{question}: ' +
+            '; '.join(reasons))
+    folder = root / paths.RESULTS_DIR / informal.result_id(
+        question, side, parsed)
+    if folder.exists():
+        raise domains.DomainError(
+            f'the informal result "{folder.name}" already exists')
     written = []
     for path, text in files.items():
         (root / path).parent.mkdir(parents=True, exist_ok=True)

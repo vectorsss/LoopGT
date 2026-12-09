@@ -324,6 +324,48 @@ class SolutionCommandsTest(fake_repo.TestCase):
         self.assertIn('wrote domains/toy/challenges/big_conjecture.json',
                       output)
 
+    def test_new_informal_says_what_to_write(self):
+        fake_repo.write_solvable(self.root)
+        name = 'worst_ratio_upper_7_over_4_informal'
+        arguments = ('new-informal', 'worst_ratio', '--side', 'upper',
+                     '--value', '7/4')
+        code, output = self._main(*arguments)
+        self.assertEqual(code, 0)
+        self.assertIn(f'wrote results/{name}/result.json', output)
+        self.assertIn(f'Next: write the proof in results/{name}/proof.md',
+                      output)
+        self.assertIn('List what the result cites in sources.json beside it',
+                      output)
+        self.assertNotIn('cannot hold together', output)
+        # Written twice, or with nothing new to say: refused.
+        code, output = self._main(*arguments)
+        self.assertEqual(code, 2)
+        self.assertIn(f'the informal result "{name}" already exists', output)
+        with self.assertRaises(SystemExit):
+            self._main('new-informal', 'worst_ratio', '--proves', '--side',
+                       'lower')
+        code, output = self._main('new-informal', 'worst_ratio', '--proves')
+        self.assertEqual(code, 2)
+        self.assertIn('has no side "proof"', output)
+
+    def test_new_informal_names_the_result_it_cannot_hold_with(self):
+        fake_repo.write_solvable(self.root)
+        self._main('new-informal', 'worst_ratio', '--side', 'upper', '--value',
+                   '7/4')
+        name = 'worst_ratio_upper_7_over_4_informal'
+        path = self.root / 'results' / name / 'result.json'
+        record = json.loads(path.read_text())
+        record.update(review_verdict='APPROVE',
+                      review_significance='INCREMENTAL')
+        path.write_text(json.dumps(record))
+        code, output = self._main('new-informal', 'worst_ratio', '--side',
+                                  'lower', '--value', '2')
+        self.assertEqual(code, 0)
+        self.assertIn(
+            f'Note: it cannot hold together with the informal result {name}. '
+            'If its review approves it, the two are in conflict, and neither '
+            'stands.', output)
+
     def test_seal_solutions_reports_its_outcome(self):
         outcome = seal_solutions.SealSolutionsOutcome(sealed=('toy:a',),
                                                       failed={'toy:b': 'sorry'})

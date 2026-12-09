@@ -562,6 +562,28 @@ which agents read and Lean does not, so its trust level is `I`
     record, or `rejected`. Never `verified`, `approved` or `accepted`,
     which say that a machine's check passed, and no `lean_theorem`.
 
+`python -m loopgt new-informal <question> --side upper --value 7/5`, or
+`--proves` or `--refutes` for a conjecture, writes a new one: its record,
+its `claim.md`, and a `proof.md` whose section `## Statement` quotes the
+proposition, with a comment that says what to write. The ledger refuses
+that file as long as the comment is there. A new informal result has to say
+more than is known and nothing that Lean has refuted, so the command
+refuses one (`loopgt/records/informal_new.py`) unless
+
+*   its challenge is sealed or frozen, and calibrated;
+*   no verified solution of the other side crosses its value, or settles
+    its conjecture the other way;
+*   its value is strictly better than that of every verified solution of
+    its side and of the informal result that stands on its side. A
+    conjecture takes one informal result a side, and none once a verified
+    solution has settled it.
+
+A value that crosses the informal result standing on the other side is
+taken, and the command names that result: once the new one is approved,
+the two are in conflict (below). These are rules for a new result, and
+not rules of the ledger: what happens to a result on record when a later
+solution proves or contradicts it is its state.
+
 What an informal result is beyond its status follows from the verified
 solutions and the other informal results of its challenge. It is derived
 each time and stored nowhere. The first row that applies holds:
