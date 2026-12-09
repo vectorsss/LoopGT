@@ -24,6 +24,7 @@ whole instruction set for the role, whichever agent plays it.
 | Reviewer | `agents/roles/reviewer.md` | independent literature search, then falsification; after each survey, checks and ranks its open questions (`agents/prompts/survey_review.md`) | read the Researcher's notes before its own search |
 | Setup Reviewer | `agents/roles/setup_reviewer.md` | compares a Setup with its source, definition by definition | edit the Setup it reviews |
 | Solver | `agents/roles/solver.md` | proves a better bound on a sealed challenge, or settles its conjecture, as a solution | change a file of the solution but its proof |
+| Informal Prover | `agents/roles/informal_prover.md` | proves in natural language what a sealed challenge asks, as a blueprint of lemmas that agents check | call its proof verified, change a file of the result but its proof |
 | Verifier | not an LLM | `python -m loopgt audit`, `verify`, `selftest`, `freeze check` | |
 
 Play one role per session. To start a role in a separate process, with any
@@ -78,7 +79,9 @@ See `docs/agents.md` for backends, models and endpoints.
 3.  Every result carries a trust level (`docs/trust_levels.md`) and a
     review level (`docs/review_modes.md`). Never report an L5 observation
     as anything stronger, and never present a result as final while its
-    specification is below review level `human`.
+    specification is below review level `human`. Never report an informal
+    result, trust level `I`, as verified or proved: agents read its proof,
+    and no machine did.
 4.  A research statement goes into its own claim unit
     (`domains/<d>/claims/<id>.json` and its statement file
     `Claims/<Id>.lean`), and its proof into the claim's own folder
@@ -106,7 +109,12 @@ See `docs/agents.md` for backends, models and endpoints.
     it is `verified`. A reduction (`new-solution --assuming`) is a
     solution under the hypothesis of a conjecture challenge, which its
     pull request may add as a draft; it is sealed only once
-    `auto-challenge` has sealed that hypothesis.
+    `auto-challenge` has sealed that hypothesis. A proof in natural
+    language of what a sealed, calibrated challenge asks is an informal
+    result (`python -m loopgt new-informal`, `docs/review_modes.md`,
+    "Informal results"): `results/<id>/` alone, with its proof in
+    `proof.md` and no claim unit, never sealed and never `verified`. It
+    counts as proved only once a solution proves its statement in Lean.
 5.  No new `axiom`, no `native_decide`, no `sorry` in a submitted result.
     Published theorems you want to rely on go through `registry/` (human
     approval).
@@ -135,6 +143,7 @@ python -m loopgt new-domain <name>                         # scaffold a domain p
 python -m loopgt new-claim <d> <id>                        # scaffold a claim and its proof
 python -m loopgt new-challenge <d> <question>              # scaffold the challenge of a question
 python -m loopgt new-solution <question> ...               # scaffold a solution of a challenge
+python -m loopgt new-informal <question> ...               # scaffold an informal result of a challenge
 python -m loopgt certificate-proof <claim>                 # a solution's proof from its data
 python -m loopgt backends                                  # list agent backends
 python -m loopgt run --role <role> ...                     # start a role in a new process
@@ -146,6 +155,7 @@ python -m loopgt auto-solve <question>                     # Solvers on a challe
 python -m loopgt calibrate [<d>...]                        # unattended calibration
 python -m loopgt auto-research <d>                         # unattended research rounds
 python -m loopgt blind-review <id>                         # second review, not recorded
+python -m loopgt informal-selftest <d>                     # the checks of an informal proof on known drafts
 python -m loopgt scout <d> --questions <file>              # sources for a paper, not committed
 python -m loopgt recheck <d> [--papers <dir>]              # recheck units against texts not read
 python -m loopgt correct <id>                              # correct a sealed result's prose
@@ -156,7 +166,7 @@ python -m loopgt redeliver <branch>                        # rebase onto main, a
 python -m loopgt record-runs <unit> <run>...               # record runs made by hand
 ```
 
-The last fifteen start agents, seal, force-push or record runs, so the
+The last sixteen start agents, seal, force-push or record runs, so the
 operator runs them, never an agent from inside its run (`docs/agents.md`).
 `auto-solve` seals nothing, so a contributor runs it too, on a fork.
 The commands that change `sealed.lock` by hand are the owner's alone:
@@ -259,7 +269,8 @@ it is acceptable (`docs/ci.md`).
 *   `runs/<id>/`: run records and Explorer output (not committed).
 *   `results/<id>/`: one directory per candidate result: `result.json`,
     `claim.md`, `evidence.md`, `sources.json`, `review.md`, `summary.md`,
-    `runs.json`, `runs/`.
+    `runs.json`, `runs/`, and for an informal result its proof,
+    `proof.md`.
 *   `results/<id>/runs.json` and `domains/<d>/runs.json`: the agent runs
     that made the result or the model: backend, version, model, effort,
     times and tokens (`docs/agents.md`, "Records of runs").
