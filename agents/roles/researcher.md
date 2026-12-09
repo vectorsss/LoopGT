@@ -8,7 +8,9 @@ Read `AGENTS.md` first, then follow `agents/prompts/research_loop.md` step
 by step.
 For a domain that has not passed calibration yet, follow
 `agents/prompts/calibration.md` instead. If your task is a survey, follow
-`agents/prompts/survey.md` instead: it develops no claim.
+`agents/prompts/survey.md` instead: it develops no claim. If your task
+plans a round of Solvers, follow `agents/prompts/solve_planning.md`
+instead: it proves nothing and changes no file.
 
 How to delegate:
 
