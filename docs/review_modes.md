@@ -524,6 +524,77 @@ pipeline with the hypothesis a draft. The Setup Reviewer checks that it
 is a conjecture about the Setup worth stating, not false by an easy
 argument and not the reduction's conclusion in other words.
 
+### Informal results
+
+An *informal result* proves in natural language what a sealed, calibrated
+challenge asks: `lower c` or `upper c` for a value `c`, its conjecture or
+the negation. Its statement is the challenge's, which the challenge's
+review and its calibration have seen. Its proof is `results/<id>/proof.md`,
+which agents read and Lean does not, so its trust level is `I`
+(`docs/trust_levels.md`) and the ledger holds it to rules of its own
+(`loopgt/records/informal.py`):
+
+*   **The unit.** It is `results/<id>/` alone, with no claim unit and no
+    Lean file, so the race between the solutions of a challenge never
+    counts it. Its record names what it proves under `informal_of`: the
+    challenge, the side, the value, and under `sealed` the digest of each
+    of the challenge's two content files when the result was written. Its
+    id is the name of the solution of that side and value, followed by
+    `_informal`, so it never takes the id that the solution needs.
+*   **Generated.** The fields `title`, `result_class` and `claim` of the
+    record and the whole of `claim.md` are generated from the challenge,
+    the side, the value and the question's number, as a solution's are, and
+    the ledger compares them with what the generator writes. No agent words
+    what an informal result claims.
+*   **The proof.** `proof.md` is a blueprint. Its first section,
+    `## Statement`, quotes the Lean proposition that the result proves and
+    says the same in English, with every definition unfolded down to the
+    Setup. Sections `## Lemma <number>. <name>` follow, numbered from 1,
+    each with the parts `**Statement.**`, `**Uses.**`, which names the
+    earlier lemmas it uses or says "none", and `**Proof.**`. The last lemma
+    is the statement. The ledger checks this form, and nothing of what the
+    proof says.
+*   **Status.** `candidate`, with the review's verdict and grade in the
+    record, or `rejected`. Never `verified`, `approved` or `accepted`,
+    which say that a machine's check passed, and no `lean_theorem`.
+
+What an informal result is beyond its status follows from the verified
+solutions and the other informal results of its challenge. It is derived
+each time and stored nowhere. The first row that applies holds:
+
+| State | When |
+|---|---|
+| `rejected` | its status is `rejected` |
+| `unchecked` | its review has not approved it yet |
+| `stale` | its challenge is no longer sealed or frozen on the digests that the record holds, or is no longer calibrated |
+| `contradicted` | a verified solution of the other side crosses its value, or settles the conjecture the other way |
+| `proved in Lean` | a verified solution of its side has its value or a better one, or settles the conjecture the same way; the solution may prove it another way |
+| `superseded` | another informal result of its side, in none of the states above, has a better value |
+| `in conflict` | it crosses the best informal result of the other side, in none of the states above: one of the two is wrong, and no agent says which |
+| `standing` | otherwise |
+
+Two values cross by the rule of the race between solutions
+(`loopgt/pipelines/solve.py`): a lower bound above the upper one, or equal
+to it where the lower side asks for an instance above its value
+(`RaisesLowerBound`). No published bound takes part, since a paper's bound
+is the baseline inside the challenge's statement.
+
+A contradicted result is a proof with an error that the agents' checks
+missed: Lean checked the solution that stands against it. Nothing withdraws
+it. It keeps its record, with what contradicts it, and it fails nothing.
+`python -m loopgt status` lists every informal result with its state, and
+counts those that the agents' review approved, those proved in Lean since
+and those contradicted since: the one measure of the agents' checks on
+real questions.
+
+The *review level* of an informal result is that of its specification,
+which is its Setup and its challenge: the lower level of the two, and
+`stale` with a reason where either is stale. Who checked the proof is
+another question, with an answer of its own: nobody yet, agents, or agents
+and the person who signed the result off in `human_signoff`. "Level I,
+review level `agent`, proof checked by agents" is a proof that no machine
+read, of a statement that no person compared with its source.
+
 ### Stall reports
 
 A unit that does not get approved within its round limit has stalled. The
