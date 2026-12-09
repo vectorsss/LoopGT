@@ -725,6 +725,19 @@ judgement:
     first: without an outcome that passes for the prompts and the models
     of now, nothing is delivered.
 
+**Rounds and delivery.** `python -m loopgt auto-solve <question>
+--informal` runs Informal Provers on a challenge, has every draft checked
+in this order, and delivers a draft that passed every check as a pull
+request of two commits, the research and then the review, with the status
+`candidate` and the review's verdict and grade in the record
+(`docs/agents.md`, "Informal provers on one challenge"). What stopped a
+draft goes into the briefs of the next round, with the lemmas that the
+numerical test and two readings found no fault in. A draft that the checks
+accepted before they passed their self-test waits, and so does one that a
+result merged since proves or contradicts. Each attempt records the
+prompts and the models of the checks that read it, and a draft that other
+checks accepted than those the self-test tested is not delivered.
+
 ### Stall reports
 
 A unit that does not get approved within its round limit has stalled. The

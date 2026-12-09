@@ -36,7 +36,10 @@ Commands:
                             names the seals it leaves stale.
     auto-setup <domain> ... Model, review and seal a Setup unattended.
     auto-solve <question>   Solvers on a sealed, calibrated challenge; each
-                            verified bound a solution's pull request.
+                            verified bound a solution's pull request. With
+                            --informal, Informal Provers: each proof in
+                            natural language that agents accept is the
+                            pull request of an informal result.
     auto-research <domain>  Unattended rounds of the research loop, or with
                             --survey, a survey of the open questions.
     blind-review <claim>    A second review of a claim by a Reviewer who does
@@ -60,8 +63,8 @@ for its review, and can be continued.
 
 The commands are grouped by module: ``repository`` (checks, ledger, site,
 scaffolds and review levels), ``run`` (``backends`` and ``run``),
-``pipelines`` (the unattended commands) and ``bot``; ``common`` holds what
-they share.
+``pipelines`` (the unattended commands), ``informal`` (those on informal
+results) and ``bot``; ``common`` holds what they share.
 """
 
 import argparse
