@@ -44,9 +44,11 @@ language, and what earlier attempts in your direction tried.
 Explore before you write: small instances in exact arithmetic, a solver
 where one fits, the cases where the published proofs are tight. Keep
 scripts in your run directory, `runs/<run id>/`. Then fix the value: it
-must be strictly better than every value your task names for your
-direction, and it must not cross a value of the other direction that Lean
-has proved. A smaller gain that you can prove in full is worth more than a
+must be strictly better than the best of your direction that your task
+names at its top, in Lean and in natural language, and it must not cross a
+value of the other direction that Lean has proved. The values of earlier
+attempts set no bar: a draft that a check stopped may be proved again at
+its value. A smaller gain that you can prove in full is worth more than a
 larger one with a gap: the checks stop at the first lemma that does not
 hold.
 

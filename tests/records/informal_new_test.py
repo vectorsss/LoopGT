@@ -188,6 +188,46 @@ class CapTest(informal_test.InformalTestCase):
         self.assertEqual(self.states()[signed][0], informal.STANDING)
 
 
+class StandingTest(informal_test.InformalTestCase):
+    """The informal result that stands in each direction of a challenge:
+    what is left to prove in Lean."""
+
+    def standing(self) -> dict:
+        """The result that stands in each direction of the toy challenge."""
+        return informal_new.standing(self.root,
+                                     ledger.load_all(self.root)[0], 'toy',
+                                     QUESTION)
+
+    def test_the_best_approved_result_of_a_direction_stands(self):
+        self.assertEqual(self.standing(), {})
+        stands = self.write_informal('upper', '3/2', **informal_test.APPROVED)
+        self.write_informal('upper', '7/4', **informal_test.APPROVED)
+        self.write_informal('lower', '5/4')
+        self.assertEqual(self.standing(),
+                         {'upper': {
+                             'result': stands,
+                             'value': '3/2'
+                         }})
+        self.assertEqual(
+            informal_new.standing(self.root,
+                                  ledger.load_all(self.root)[0], 'toy',
+                                  'another'), {})
+
+    def test_a_proof_in_lean_or_a_conflict_leaves_none(self):
+        self.write_informal('upper', '3/2', **informal_test.APPROVED)
+        lower = self.write_informal('lower', '5/4', **informal_test.APPROVED)
+        self.assertEqual(sorted(self.standing()), ['lower', 'upper'])
+        self.write_solution('upper', '3/2')
+        self.assertEqual(self.standing(),
+                         {'lower': {
+                             'result': lower,
+                             'value': '5/4'
+                         }})
+        # Two results that cannot both hold: neither stands.
+        self.write_informal('upper', '6/5', **informal_test.APPROVED)
+        self.assertEqual(self.standing(), {})
+
+
 class ConjectureClaimTest(informal_test.InformalTestCase):
     """What a new informal result of a conjecture may claim."""
     kind = 'conjecture'

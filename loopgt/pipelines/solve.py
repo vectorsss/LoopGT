@@ -38,7 +38,9 @@ each side, and the method, the obstacle and what was searched without
 success of each earlier attempt in that direction, from the lines that end
 its run. A verified attempt's branch stays, so that a later Solver can read
 its proof with ``git show``. The runs that a Solver started are kept with
-its own.
+its own. Where an informal result stands in its direction, the brief names
+its proof, for the Solver to prove its lemmas in Lean, and the planner
+reads the same line.
 
 Planning
 ========
@@ -600,11 +602,13 @@ class _Scheduler:
                                         executor=self.executor,
                                         log=self.log,
                                         bot=self.options.bot)
-        text = solve_planning.task(
-            self.challenge, sides, solve_briefs.standing_lines(best), [
-                solve_briefs.earlier_line(attempt, with_side=True)
-                for attempt in attempts
-            ])
+        text = solve_planning.task(self.challenge, sides, [
+            *solve_briefs.standing_lines(best), *solve_briefs.informal_lines(
+                solve_briefs.informal_proofs(self.root, self.challenge))
+        ], [
+            solve_briefs.earlier_line(attempt, with_side=True)
+            for attempt in attempts
+        ])
         run_id, routes = solve_planning.make(context, self.repository,
                                              self.challenge, self.base, text,
                                              directions(self.challenge),
@@ -627,6 +631,7 @@ class _Scheduler:
         plan."""
         found = []
         number = len(self.state['attempts'])
+        proofs = solve_briefs.informal_proofs(self.root, self.challenge)
         for index, side in enumerate(sides):
             number += 1
             earlier = [
@@ -645,7 +650,7 @@ class _Scheduler:
                 _Job(
                     number, side, branch,
                     solve_briefs.brief(self.challenge, side, best, earlier,
-                                       route, others),
+                                       route, others, proofs),
                     route.family if route else ''))
         return found
 

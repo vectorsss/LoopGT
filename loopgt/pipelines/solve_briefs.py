@@ -3,12 +3,25 @@
 A Solver's brief names the challenge and its direction, the best solution of
 each direction, the earlier attempts in its direction and, in a round with a
 plan, its route and the families of the other Solvers (``solve_planning``).
+
+It also names the informal result that stands in its direction, if there
+is one (``docs/review_modes.md``, "Informal results"): a proof in natural
+language of a value that no solution reaches yet, which agents checked
+and Lean did not. A solution at that value, or at a better one, is what
+makes the informal result count as proved, so the Solver is asked to
+follow its lemmas. The planner of a round reads the same lines, for every
+direction.
 """
 
 from collections.abc import Mapping, Sequence
+import pathlib
 
 from loopgt.core import challenges
+from loopgt.core import paths
 from loopgt.pipelines import solve_planning
+from loopgt.records import informal
+from loopgt.records import informal_new
+from loopgt.records import ledger
 from loopgt.records import searched as searched_lib
 
 
@@ -24,6 +37,30 @@ def standing_lines(best: Mapping[str, dict]) -> list[str]:
                      f'{found.get("value") or "proved"}, by `{found["claim"]}`'
                      f'{where}.')
     return lines
+
+
+def informal_proofs(root: pathlib.Path,
+                    challenge: challenges.Challenge) -> dict[str, dict]:
+    """Returns the informal result that stands in each direction of a
+    challenge, in the work tree at root (``informal_new.standing``)."""
+    return informal_new.standing(root,
+                                 ledger.load_all(root)[0], challenge.domain,
+                                 challenge.question)
+
+
+def informal_lines(proofs: Mapping[str, dict]) -> list[str]:
+    """One line for the informal result that stands in each direction, as
+    a brief has it (module docstring)."""
+    return [
+        f'*   An informal proof of `{direction}`' +
+        (f' {found["value"]}' if found.get('value') else '') +
+        f' exists: `{paths.RESULTS_DIR}/{found["result"]}/'
+        f'{informal.PROOF_NAME}`. Agents checked it and Lean did not, so one '
+        'of its lemmas may be wrong. A solution at that value, or at a '
+        'better one, proves it in Lean: follow its lemmas, and where one '
+        'does not hold, say which in your closing lines.'
+        for direction, found in sorted(proofs.items())
+    ]
 
 
 def _route_lines(route: solve_planning.Route,
@@ -48,14 +85,13 @@ def _route_lines(route: solve_planning.Route,
     return lines
 
 
-def brief(
-    challenge: challenges.Challenge,
-    side: str,
-    best: Mapping[str, dict],
-    earlier: Sequence[dict],
-    route: solve_planning.Route | None = None,
-    others: Sequence[solve_planning.Route] = ()
-) -> str:
+def brief(challenge: challenges.Challenge,
+          side: str,
+          best: Mapping[str, dict],
+          earlier: Sequence[dict],
+          route: solve_planning.Route | None = None,
+          others: Sequence[solve_planning.Route] = (),
+          proofs: Mapping[str, dict] | None = None) -> str:
     """Returns a Solver's task (``solve``, "The brief").
 
     Args:
@@ -67,6 +103,8 @@ def brief(
         earlier: The attempts in this direction so far.
         route: The Solver's route, if the round has a plan.
         others: The routes of the other Solvers of the round.
+        proofs: The informal result that stands in each direction
+            (``informal_proofs``); the brief names the one of ``side``.
     """
     lines = [
         f'Solve the challenge `{challenge.unit}` in the direction `{side}`, '
@@ -76,6 +114,9 @@ def brief(
     if side not in best:
         lines.append(f'*   No solution of `{side}` exists yet: beat the '
                      'baseline of the challenge.')
+    lines += informal_lines({
+        key: found for key, found in (proofs or {}).items() if key == side
+    })
     if earlier:
         lines += ['', 'Earlier attempts in this direction:', '']
         lines += [earlier_line(attempt) for attempt in earlier]

@@ -1031,7 +1031,12 @@ model of its own and judges no mathematics:
     far, and the method, the obstacle and what was searched without
     success of each earlier attempt in its own, from the four lines that
     end each run (`ATTEMPT:`, `METHOD:`, `OBSTACLE:`, `SEARCHED:`). The
-    runs that a Solver started are kept with its own.
+    runs that a Solver started are kept with its own. Where an informal
+    result stands in its direction (`docs/review_modes.md`, "Informal
+    results"), the brief names its proof, `results/<id>/proof.md`, and
+    asks the Solver to follow its lemmas: a solution at that value, or at
+    a better one, is what proves the informal result in Lean. The planner
+    of a round reads the same line, for every direction.
 *   **Planning.** A round in which a direction gets two Solvers or more, or
     whose challenge has attempts on record, starts with one run of a
     planner: a Researcher that follows `agents/prompts/solve_planning.md`
@@ -1248,10 +1253,13 @@ it, on `main`, as `auto-solve`.
     places left of `--solvers` to these directions in turn, each in a work
     tree of its own. A prover's brief names the best value of each
     direction, in Lean and in natural language; the earlier attempts in
-    its direction, with the check that stopped each and why; and the
-    lemmas of earlier drafts in which the numerical test and two readings
-    found no fault, which it may take over with their proofs. The proofs
-    and the reports of the earlier drafts are in its work tree, under
+    its direction, with the check that stopped each and why; the attempts
+    of Solvers in its direction that the machine holds, with the method
+    that failed in Lean and where; and the lemmas of earlier drafts in
+    which the numerical test and two readings found no fault, which it
+    may take over with their proofs. A draft has to beat the best of its
+    direction, not the values of earlier attempts. The proofs and the
+    reports of the earlier drafts are in its work tree, under
     `runs/earlier/`. No planner gives the provers routes: `--planning`
     plans rounds of Solvers only.
 *   **Drafts.** What a prover commits is a draft if it is one informal

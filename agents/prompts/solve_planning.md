@@ -22,6 +22,11 @@ leave.
 *   The earlier attempts that your task lists: for each its direction, its
     outcome, its method, its obstacle and what it searched without success.
     The Solvers wrote these lines themselves, and nobody checked them.
+*   The informal proof that your task names for a direction, if it names
+    one: `results/<id>/proof.md`, a proof in natural language of a value
+    that no solution reaches yet. Agents checked it and Lean did not
+    (`docs/review_modes.md`, "Informal results"), so one of its lemmas may
+    be wrong.
 
 ## 2. Choose the routes
 
@@ -49,6 +54,10 @@ Rules:
 *   Do not send a Solver into an obstacle that an earlier attempt reports,
     unless you say what is different this time.
 *   A route that builds on a verified attempt names its branch.
+*   Where a direction has an informal proof, one route of that direction
+    formalises it: it names the lemmas of `proof.md` in the order to prove
+    them in Lean, and the one whose formal proof looks hardest. Another
+    Solver of that direction takes another family.
 *   Prefer a route whose first step a Solver can check in Lean within its
     run: an attempt counts only when its proof compiles.
 *   Name what a route aims at as a target. State no value as proved, and
