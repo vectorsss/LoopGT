@@ -1,18 +1,28 @@
 {
   "default": "standard",
   "profiles": {
+    "deep": {
+      "description": "For one question worked on in depth: one challenge, three Solvers for five rounds, a planner before each round, and a wait when the usage limit is reached. Several times the Solvers of standard: price it with --estimate first.",
+      "options": {
+        "challenges": 1,
+        "solvers": 3,
+        "solve_rounds": 5,
+        "wait_on_limit": 12
+      }
+    },
     "full": {
       "description": "Everything: every open question becomes a challenge, three rounds for each, two Solvers for two rounds, one research candidate. The longest and costliest; the defaults of the flags."
     },
     "lite": {
-      "description": "For a small plan: two challenges, two rounds for each, one Solver for one round, no research, Provers and Solvers on a cheaper model at medium effort, and a wait when the usage limit is reached. The Reviewers keep the model you set.",
+      "description": "For a small plan: two challenges, two rounds for each, one Solver for one round, no planner, no research, Provers and Solvers on a cheaper model at medium effort, and a wait when the usage limit is reached. The Reviewers keep the model you set.",
       "options": {
         "candidates": 0,
         "challenges": 2,
         "max_rounds": 2,
         "solvers": 1,
         "solve_rounds": 1,
-        "wait_on_limit": 12
+        "wait_on_limit": 12,
+        "planning": false
       },
       "environment": {
         "LOOPGT_EFFORT_PROVER": "medium",

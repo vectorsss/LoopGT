@@ -51,9 +51,12 @@ class AutoSolveTest(fake_repo.TestCase):
               plans,
               deliver=delivery.COMMIT,
               environ=None,
+              planner=None,
               **options) -> auto_solve.AutoSolveOutcome:
-        """Runs auto-solve with a scripted Solver that follows plans."""
+        """Runs auto-solve with a scripted Solver that follows plans, and
+        a scripted planner if one is given."""
         options.setdefault('rounds', 1)
+        options.setdefault('planning', planner is not None)
         return auto_solve.auto_solve(
             self.root,
             QUESTION,
@@ -61,7 +64,8 @@ class AutoSolveTest(fake_repo.TestCase):
                                         deliver=deliver),
             environ=fake_repo.ENVIRON if environ is None else environ,
             executor=fake_repo.reporting(
-                solve_test.ScriptedSolver(self.lean, plans)),
+                solve_test.agents(solve_test.ScriptedSolver(self.lean, plans),
+                                  planner)),
             runner_factory=lambda env: self.lean,
             git_runner=self.git_runner,
             log=_quiet)
@@ -267,6 +271,104 @@ class AutoSolveTest(fake_repo.TestCase):
         later = [run for found in second.solutions for run in found.runs]
         self.assertEqual(len(later), 2)
         self.assertFalse(set(delivered) & set(later))
+
+    def test_a_planner_goes_with_the_first_solution_of_its_round(self):
+        planner = solve_test.ScriptedPlanner([{
+            'routes': [
+                solve_test.route('lower', 'Cycles'),
+                solve_test.route('upper', 'LP duality'),
+                solve_test.route('lower', 'Search')
+            ]
+        }])
+        outcome = self.solve(
+            {
+                'lower': [{
+                    'value': '17/12'
+                }, {
+                    'value': '4/3'
+                }],
+                'upper': [{
+                    'value': '2'
+                }]
+            },
+            planner=planner,
+            solvers=3)
+        self.assertEqual([found.claim for found in outcome.solutions],
+                         [LOWER, UPPER])
+        lower, upper = outcome.solutions[0], outcome.solutions[1]
+        roles = [entry['role'] for entry in self.entries(lower.branch, LOWER)]
+        self.assertEqual(sorted(roles), ['researcher', 'solver', 'solver'])
+        self.assertEqual(
+            [entry['role'] for entry in self.entries(upper.branch, UPPER)],
+            ['solver'])
+        planned = [
+            entry['run_id']
+            for entry in self.entries(lower.branch, LOWER)
+            if entry['role'] == 'researcher'
+        ]
+        self.assertIn(f'results/{LOWER}/runs/{planned[0]}/prompt.md',
+                      self.files(lower.branch))
+        # The gate reads both as solutions' pull requests.
+        self.assert_gate_passes(lower.branch)
+        self.assert_gate_passes(upper.branch)
+        # It is delivered once: a later round's solution has its own.
+        later_planner = solve_test.ScriptedPlanner([{
+            'routes': [
+                solve_test.route('lower', 'Cycles'),
+                solve_test.route('upper', 'Potential')
+            ]
+        }])
+        later = self.solve(
+            {
+                'lower': [{
+                    'value': '4/3'
+                }],
+                'upper': [{
+                    'value': '9/5'
+                }]
+            },
+            planner=later_planner,
+            rounds=2)
+        runs = [
+            entry for found in later.solutions
+            for entry in self.entries(found.branch, found.claim)
+        ]
+        self.assertEqual(sorted(entry['role'] for entry in runs),
+                         ['researcher', 'solver', 'solver'])
+        self.assertNotIn(planned[0], [entry['run_id'] for entry in runs])
+        # It went with the first of the two, as a run without a solution.
+        first = later.solutions[0]
+        self.assertIn('researcher', [
+            entry['role'] for entry in self.entries(first.branch, first.claim)
+        ])
+
+    def test_the_planner_of_a_round_without_a_solution_is_not_delivered(self):
+        planner = solve_test.ScriptedPlanner([{
+            'routes': [
+                solve_test.route('lower', 'Cycles'),
+                solve_test.route('upper', 'LP duality'),
+                solve_test.route('lower', 'Search')
+            ]
+        }])
+        outcome = self.solve(
+            {
+                'lower': [{
+                    'value': '17/12',
+                    'proves': False
+                }, {
+                    'value': '4/3',
+                    'proves': False
+                }],
+                'upper': [{
+                    'value': '2',
+                    'proves': False
+                }]
+            },
+            planner=planner,
+            solvers=3)
+        self.assertEqual(len(planner.tasks), 1)
+        self.assertEqual(outcome.solutions, ())
+        self.assertEqual(self.git('branch', '--list', 'agent/solve-*'), '')
 
     def test_it_refuses_an_agent_run_and_another_branch(self):
         with self.assertRaisesRegex(pipeline.PipelineError, 'agent\'s run'):

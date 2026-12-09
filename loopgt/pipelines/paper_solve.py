@@ -104,7 +104,8 @@ def solve_stage(paper: Any) -> None:
                                   rounds=options.solve_rounds,
                                   permission=options.permission,
                                   allow_unlocked=options.allow_unlocked,
-                                  bot=options.bot),
+                                  bot=options.bot,
+                                  planning=options.planning),
                               environ=paper.environ,
                               executor=paper.executor,
                               runner_factory=paper.runner_factory,
@@ -160,7 +161,7 @@ def _last_obstacle(attempts: Sequence[dict], side: str) -> str:
 def _record_attempts(paper: Any, question: str,
                      outcome: solve.SolveOutcome) -> None:
     """Notes the Solvers' runs: a delivered solution's under the line of its
-    stage, the others under the challenge's."""
+    stage, the others under the challenge's, with the planners' runs."""
     name = paper.domain
     kept = {entry['run_id']: entry['claim'] for entry in outcome.best.values()}
     seen = {run for runs in paper.state.runs.values() for run in runs}
@@ -171,6 +172,10 @@ def _record_attempts(paper: Any, question: str,
         line = (f'{SOLVE} {name}:{kept[run_id]}'
                 if run_id in kept else f'{SOLVE} {name}@{question}')
         paper.record_runs(line, [run_id])
+    # The planners' runs are the challenge's, whatever their rounds found.
+    for plan in outcome.plans:
+        if plan['run_id'] not in seen:
+            paper.record_runs(f'{SOLVE} {name}@{question}', [plan['run_id']])
 
 
 def _resume(paper: Any) -> None:

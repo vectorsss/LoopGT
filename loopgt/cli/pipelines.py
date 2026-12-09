@@ -140,6 +140,7 @@ def _paper_options(args: argparse.Namespace) -> paper.PaperOptions:
         auto_solve=args.auto_solve,
         solvers=args.solvers,
         solve_rounds=args.solve_rounds,
+        planning=args.planning,
         budget=args.budget,
         skip_build=args.skip_build,
         permission=common.permission_flag(args),
@@ -172,6 +173,18 @@ def _cmd_auto_paper(args: argparse.Namespace, root: pathlib.Path,
     if outcome.voided:
         return common.EXIT_FROZEN_VIOLATION
     return 0 if outcome.complete else common.EXIT_UNFINISHED
+
+
+def _add_planning_flag(parser: argparse.ArgumentParser) -> None:
+    """Adds ``--planning`` and ``--no-planning`` (``solve``, "Planning")."""
+    parser.add_argument(
+        '--planning',
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help='before a round of Solvers that is worth a plan, one with two '
+        'Solvers in a direction or with attempts on record, a planner gives '
+        'each Solver a route (default: on; docs/agents.md, "Solvers in '
+        'parallel")')
 
 
 def _budget(value: str) -> int:
@@ -266,6 +279,7 @@ def _add_paper_command(commands) -> None:
         default=solve.DEFAULT_ROUNDS,
         help='with --auto-solve, how many rounds of Solvers each challenge '
         f'gets (default: {solve.DEFAULT_ROUNDS})')
+    _add_planning_flag(paper_parser)
     paper_parser.add_argument(
         '--budget',
         type=_budget,
@@ -323,8 +337,11 @@ def _add_challenge_command(commands) -> None:
 def _cmd_auto_solve(args: argparse.Namespace, root: pathlib.Path) -> int:
     if args.estimate:
         print(
-            estimate.of_auto_solve(root, args.question, args.solvers,
-                                   args.rounds))
+            estimate.of_auto_solve(root,
+                                   args.question,
+                                   args.solvers,
+                                   args.rounds,
+                                   planning=args.planning))
         return 0
     outcome = auto_solve.auto_solve(
         root, args.question,
@@ -334,7 +351,8 @@ def _cmd_auto_solve(args: argparse.Namespace, root: pathlib.Path) -> int:
             permission=common.permission_flag(args),
             allow_unlocked=args.allow_unlocked,
             bot=args.bot,
-            budget=args.budget),
+            budget=args.budget,
+            planning=args.planning),
                                     deliver=args.deliver))
     print(json.dumps(dataclasses.asdict(outcome), indent=2))
     if outcome.crossing:
@@ -370,6 +388,7 @@ def _add_solve_command(commands) -> None:
         help='how many rounds of Solvers the challenge gets from this commit '
         'of main, counting those run before (default: '
         f'{solve.DEFAULT_ROUNDS})')
+    _add_planning_flag(solve_parser)
     solve_parser.add_argument(
         '--budget',
         type=_budget,

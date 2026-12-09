@@ -184,12 +184,17 @@ class AutoSolveEstimateTest(fake_repo.TestCase):
                 ])))
         fake_repo.init_git(self.root)
 
-    def _estimate(self, solvers, rounds, question=_QUESTION) -> str:
+    def _estimate(self,
+                  solvers,
+                  rounds,
+                  question=_QUESTION,
+                  planning=False) -> str:
         return estimate.of_auto_solve(self.root,
                                       question,
                                       solvers,
                                       rounds,
-                                      git_runner=fake_repo.git_runner)
+                                      git_runner=fake_repo.git_runner,
+                                      planning=planning)
 
     def test_the_rounds_times_the_solvers_of_a_round(self):
         text = self._estimate(3, 2)
@@ -203,6 +208,31 @@ class AutoSolveEstimateTest(fake_repo.TestCase):
         # One Solver at once still starts one for each direction.
         self.assertIn('| solve | 2 | 1k | 12 min | 1 round(s) of 2 Solver(s)',
                       self._estimate(1, 1))
+
+    def test_the_rounds_that_start_with_a_planner_are_named(self):
+        self.assertNotIn('With planning', self._estimate(3, 2))
+        # Three Solvers on two directions: every round is worth a plan.
+        self.assertIn('With planning, 2 of the round(s) start with one more',
+                      self._estimate(3, 2, planning=True))
+        # One Solver for each direction: every round but the first.
+        self.assertIn('With planning, 2 of the round(s) start with one more',
+                      self._estimate(2, 3, planning=True))
+        self.assertNotIn('With planning', self._estimate(2, 1, planning=True))
+        # With attempts on record, the first round too.
+        unit = f'toy@{self._QUESTION}'
+        path = solve.state_path(self.root, unit)
+        path.parent.mkdir(parents=True)
+        path.write_text(
+            json.dumps({
+                'challenge': unit,
+                'attempts': [{
+                    'side': 'lower'
+                }],
+                'base': 'another commit',
+                'rounds': 4
+            }))
+        self.assertIn('With planning, 1 of the round(s) start with one more',
+                      self._estimate(2, 1, planning=True))
 
     def test_the_rounds_run_from_this_commit_are_not_counted(self):
         unit = f'toy@{self._QUESTION}'
