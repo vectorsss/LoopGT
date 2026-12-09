@@ -140,6 +140,54 @@ class ClaimTest(informal_test.InformalTestCase):
             [solved])
 
 
+class CapTest(informal_test.InformalTestCase):
+    """How many informal results of a domain may wait for a reader."""
+
+    def test_the_results_that_only_agents_vouch_for_are_counted(self):
+        stands = self.write_informal('upper', '3/2', **informal_test.APPROVED)
+        self.write_informal('upper', '7/4', **informal_test.APPROVED)
+        self.write_informal('upper', '5/4')
+        self.write_informal('upper',
+                            '2',
+                            status='rejected',
+                            **informal_test.APPROVED)
+        crossing = self.write_informal('lower', '2', **informal_test.APPROVED)
+        results = ledger.load_all(self.root)[0]
+        # Standing or in conflict: not the superseded one, the one without
+        # a review or the rejected one.
+        self.assertEqual(informal_new.unsigned(self.root, results, 'toy'),
+                         sorted([crossing, stands]))
+        self.assertEqual(informal_new.unsigned(self.root, results, 'other'), [])
+        for cap, reached in ((None, False), (3, False), (2, True), (1, True),
+                             (0, True)):
+            with self.subTest(cap=cap):
+                said = informal_new.cap_reached(self.root, results, 'toy', cap)
+                self.assertEqual(said is not None, reached)
+        self.assertEqual(
+            informal_new.cap_reached(self.root, results, 'toy', 2),
+            f'2 informal result(s) of toy wait for a person to read them, '
+            f'and the cap is 2: {crossing}, {stands}. Sign one off in its '
+            'record ("human_signoff"), or raise the cap')
+        self.assertIsNone(informal_new.cap_reached(self.root, results, 'toy'))
+        self.assertEqual(informal_new.DEFAULT_CAP, 5)
+
+    def test_a_sign_off_or_a_proof_in_lean_takes_one_off_the_count(self):
+        signed = self.write_informal('upper',
+                                     '3/2',
+                                     human_signoff='A. Person, 2026-12-09',
+                                     **informal_test.APPROVED)
+        results = ledger.load_all(self.root)[0]
+        self.assertEqual(informal_new.unsigned(self.root, results, 'toy'), [])
+        proved = self.write_informal('lower', '5/4', **informal_test.APPROVED)
+        results = ledger.load_all(self.root)[0]
+        self.assertEqual(informal_new.unsigned(self.root, results, 'toy'),
+                         [proved])
+        self.write_solution('lower', '5/4')
+        results = ledger.load_all(self.root)[0]
+        self.assertEqual(informal_new.unsigned(self.root, results, 'toy'), [])
+        self.assertEqual(self.states()[signed][0], informal.STANDING)
+
+
 class ConjectureClaimTest(informal_test.InformalTestCase):
     """What a new informal result of a conjecture may claim."""
     kind = 'conjecture'

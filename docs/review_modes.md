@@ -625,6 +625,14 @@ and the person who signed the result off in `human_signoff`. "Level I,
 review level `agent`, proof checked by agents" is a proof that no machine
 read, of a statement that no person compared with its source.
 
+**How many may wait.** A person's sign-off is optional, so nothing else
+keeps unread proofs from piling up. A domain takes at most five informal
+results that only agents vouch for: those that stand or are in conflict
+and that no person has signed off (`informal_new.cap_reached`). At the
+cap, whoever starts provers starts none. A sign-off in `human_signoff`, a
+solution that proves or contradicts one of them, or a higher cap makes
+room.
+
 **The checks of a proof.** No machine reads `proof.md`, so agents do,
 in a fixed order, the cheapest check that can stop a draft first
 (`loopgt/pipelines/informal_checks.py`). Each check is one run, with a

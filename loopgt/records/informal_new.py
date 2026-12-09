@@ -26,6 +26,13 @@ since it is the baseline inside the challenge's statement; whether a value
 crosses the published bound of the other side is for the run that compares
 the statement with its source.
 
+A domain also takes only so many informal results that no person has
+read. A person's sign-off, ``human_signoff``, is optional, so nothing else
+keeps unread proofs from piling up: ``cap_reached`` says when the results
+of a domain that agents approved, that Lean has neither proved nor
+contradicted, and that nobody signed off (``unsigned``) are as many as the
+cap. Whoever starts provers asks it first.
+
 ``files`` gives what a new result starts from: its record and its
 ``claim.md``, generated, and a ``proof.md`` whose section "Statement"
 quotes the proposition, with a comment that says what to write. The ledger
@@ -42,6 +49,9 @@ from loopgt.core import challenges
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.records import informal
+
+# The most informal results of a domain that may wait for a reader.
+DEFAULT_CAP = 5
 
 
 def _proposed(root: pathlib.Path, domain: str, question: str, side: str,
@@ -123,6 +133,49 @@ def conflict(root: pathlib.Path, results: Sequence[Any], domain: str,
         return None
     state = informal.prospect(root, results, proposed)
     return state.by[0] if state.name == informal.CONFLICT else None
+
+
+def unsigned(root: pathlib.Path, results: Sequence[Any],
+             domain: str) -> list[str]:
+    """Returns the informal results of a domain that wait for a reader:
+    those that stand or are in conflict, so that only agents vouch for
+    them, and that no person has signed off. By id, sorted."""
+    states = informal.states(root, results)
+    waiting = []
+    for result in results:
+        state = states.get(result.result_id)
+        if (state is None or result.human_signoff or
+                state.name not in (informal.STANDING, informal.CONFLICT)):
+            continue
+        found, _ = informal.parse(result)
+        if found is not None and found.domain == domain:
+            waiting.append(result.result_id)
+    return sorted(waiting)
+
+
+def cap_reached(root: pathlib.Path,
+                results: Sequence[Any],
+                domain: str,
+                cap: int | None = DEFAULT_CAP) -> str | None:
+    """Says why no new informal result of a domain is started now, or
+    returns None.
+
+    Args:
+        root: Repository root.
+        results: Every record of the ledger (``ledger.Result``).
+        domain: The domain.
+        cap: The most results of the domain that may wait for a reader
+            (``unsigned``); None for no limit.
+    """
+    if cap is None:
+        return None
+    waiting = unsigned(root, results, domain)
+    if len(waiting) < cap:
+        return None
+    return (f'{len(waiting)} informal result(s) of {domain} wait for a '
+            f'person to read them, and the cap is {cap}: '
+            f'{", ".join(waiting)}. Sign one off in its record '
+            '("human_signoff"), or raise the cap')
 
 
 def proof_start(domain: str, question: str, side: str,
