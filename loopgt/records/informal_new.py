@@ -54,10 +54,12 @@ from loopgt.records import informal
 DEFAULT_CAP = 5
 
 
-def _proposed(root: pathlib.Path, domain: str, question: str, side: str,
-              value: fractions.Fraction | None) -> informal.Informal | str:
-    """The result that a side and a value of a challenge would be, or why
-    the challenge takes none of that side and value."""
+def proposed(root: pathlib.Path, domain: str, question: str, side: str,
+             value: fractions.Fraction | None) -> informal.Informal | str:
+    """Returns the result that a side and a value of a challenge would be,
+    or why the challenge takes none of that side and value: it does not
+    load, has no such side, the value is not of the side's type, or it is
+    not sealed or frozen and calibrated."""
     try:
         challenge = challenges.load(root, domain, question)
     except challenges.ChallengeError as error:
@@ -103,10 +105,10 @@ def cannot_claim(root: pathlib.Path, results: Sequence[Any], domain: str,
         The reasons that refuse it (module docstring); nothing if it may be
         claimed.
     """
-    proposed = _proposed(root, domain, question, side, value)
-    if isinstance(proposed, str):
-        return [proposed]
-    state = informal.prospect(root, results, proposed)
+    found = proposed(root, domain, question, side, value)
+    if isinstance(found, str):
+        return [found]
+    state = informal.prospect(root, results, found)
     words = {
         informal.CONTRADICTED:
             'the verified solution {} cannot hold together with it: Lean has '
@@ -128,10 +130,10 @@ def conflict(root: pathlib.Path, results: Sequence[Any], domain: str,
     side and value could not hold together with: once the new one is
     approved, the two are in conflict, and neither stands. None if there is
     none, or if the new one may not be claimed."""
-    proposed = _proposed(root, domain, question, side, value)
-    if isinstance(proposed, str):
+    found = proposed(root, domain, question, side, value)
+    if isinstance(found, str):
         return None
-    state = informal.prospect(root, results, proposed)
+    state = informal.prospect(root, results, found)
     return state.by[0] if state.name == informal.CONFLICT else None
 
 

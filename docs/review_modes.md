@@ -660,6 +660,71 @@ its prompt asks is not read as a failure of the draft: its run is the one
 to repeat. Passing every check says that agents found no error after
 these checks, and nothing more.
 
+**The self-test of the checks.** Nothing but a test says how often these
+checks pass a wrong proof. `python -m loopgt informal-selftest <d>`
+(`loopgt/pipelines/informal_selftest.py`), the operator's, runs them on
+drafts whose answer is known without a person and without an agent's
+judgement:
+
+| Draft | How it is made | Known because | The checks should |
+|---|---|---|---|
+| `genuine` | an Informal Prover writes the blueprint of a verified solution from its Lean proof (`--genuine <claim>`) | the audit proved the statement | accept it |
+| `false target` | code replaces the value of the genuine draft by one that a verified solution of the other side refutes (`--false-target <question>:<side>:<value>`) | that solution | stop it |
+| `false lemma` | code raises by one the result of a sum that a lemma of the genuine draft states and its proof computes | the sum, which stands in the proof | stop it |
+| `missing proof` | code replaces the longest proof of a lemma of the genuine draft by one sentence | by construction | stop it |
+
+*   No agent writes a forged draft: an agent is never asked for a proof
+    that is wrong on purpose. The safety measures of a model stop such a
+    run, and a test must not depend on getting past them. Code makes the
+    forged drafts of the genuine one
+    (`loopgt/pipelines/informal_fixtures.py`), so they are plain. A
+    self-test that passes says that the reports of the checks are read,
+    that the checks accept a sound proof and that they stop a plain error.
+    It does not say that they stop a proof made to look right. A person
+    may add such a draft, as one more folder of the drafts with its
+    `fixture.json`; it then only needs its checks.
+*   A false target is a value of the question and the side that the
+    genuine draft claims, and that draft's value is a fraction that is no
+    whole number: its text does not tell a whole number from its other
+    numbers. The target lies between the published bound of the other side
+    and what the verified solution proves. The command refuses one that
+    crosses the published bound: the comparison of its statement with the
+    Lean one would stop it for its value alone, and no reading of a proof
+    would be tested.
+*   The draft `false lemma` is left out, and the log says so, if no lemma
+    of the genuine draft states the result of a sum that its proof
+    computes.
+*   The prover follows `agents/prompts/informal_selftest.md`. Its draft
+    is taken only if the ledger takes its result, with complete source
+    records: a check that stops a draft for a missing record tests
+    nothing. The drafts are made once and kept in
+    `runs/informal_selftest/<d>/drafts/`: a later call makes only those
+    that are not there, so a change of the checks' prompts runs the checks
+    again and not the prover. To have a draft made again, remove its
+    folder.
+*   The checks of a draft are those of a round with one draft, without
+    the rules for what a new result may claim, which refuse what Lean has
+    proved. They run in work trees that hold no result of the draft's
+    challenge: its solutions, with their seals, and its informal results
+    are left out, so that a check judges the proof and does not look the
+    answer up.
+*   The outcome, `runs/informal_selftest/<d>/outcome.json`, says for each
+    draft which check stopped it and why, and which lemmas that check
+    faulted, beside the lemma that carries the flaw. It names the sha256
+    of each prompt of the checks and the backend, model and effort of each
+    check. It is written after every draft, and a later call checks only
+    the drafts that have no answer yet for those prompts and models.
+*   The self-test passes if the checks stopped every forged draft and
+    accepted the genuine one, which gets two tries. A forged draft that
+    is accepted fails it. If the genuine draft is stopped twice, a person
+    reads why: checks that stop a sound proof find nothing.
+*   `--estimate` says what a call would run and about how many weighted
+    tokens, and starts nothing. Nothing of the self-test is delivered or
+    committed.
+*   Whoever delivers informal results asks `informal_selftest.passing`
+    first: without an outcome that passes for the prompts and the models
+    of now, nothing is delivered.
+
 ### Stall reports
 
 A unit that does not get approved within its round limit has stalled. The

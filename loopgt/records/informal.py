@@ -110,6 +110,7 @@ from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import paths
 from loopgt.core import seal
+from loopgt.core import settled
 from loopgt.core import solutions
 from loopgt.records import questions
 
@@ -422,6 +423,28 @@ def lemma_count(text: str) -> int:
     return max(len(_SECTION.findall(text)) - 1, 0)
 
 
+def lemma_spans(text: str) -> list[tuple[int, int]]:
+    """Returns where each lemma of a blueprint stands: each section after
+    the first, in order, from its heading to the next one."""
+    sections = [found.start() for found in _SECTION.finditer(text)]
+    return list(zip(sections[1:], [*sections[2:], len(text)]))
+
+
+def proof_spans(text: str) -> list[tuple[int, int]]:
+    """Returns where the proof of each lemma of a blueprint stands: for
+    each section after the first, in order, where what follows its
+    ``**Proof.**`` starts and ends. The two are equal for a lemma that has
+    no such part."""
+    sections = list(_SECTION.finditer(text))
+    spans = []
+    for index, section in enumerate(sections[1:], start=1):
+        end = (sections[index + 1].start() if index +
+               1 < len(sections) else len(text))
+        found = text.find(LEMMA_PARTS[2], section.end(), end)
+        spans.append((end if found < 0 else found + len(LEMMA_PARTS[2]), end))
+    return spans
+
+
 def _lemma_problems(number: int, body: str) -> list[str]:
     """Checks the parts of one lemma of a blueprint."""
     places = [body.find(part) for part in LEMMA_PARTS]
@@ -632,6 +655,32 @@ def _opposed(challenge: challenges.Challenge, side: str,
     if side == challenges.LOWER:
         return _crosses(challenge, value, other)
     return _crosses(challenge, other, value)
+
+
+def crossed_baseline(challenge: challenges.Challenge, lean_text: str, side: str,
+                     value: fractions.Fraction | None) -> str:
+    """Names the published bound of the other side that a value crosses,
+    or ''.
+
+    No state asks it: the run that compares a result's statement with the
+    Lean one says whether its value crosses a published bound
+    (``BASELINE``), and stops a draft for it. The self-test of the checks
+    asks it of a false target, which that run would stop for its value
+    alone.
+
+    Args:
+        challenge: The challenge.
+        lean_text: The text of its Lean file, which defines its baselines
+            (``loopgt.core.settled.baselines``).
+        side: The side of the value.
+        value: The value; None for a side of a conjecture.
+    """
+    if side not in challenges.SIDES or value is None:
+        return ''
+    published = settled.baselines(lean_text).get(_other(side))
+    if published is None or not _opposed(challenge, side, value, published):
+        return ''
+    return f'{published} of the side {_other(side)}'
 
 
 def stale_reasons(root: pathlib.Path, informal: Informal) -> list[str]:

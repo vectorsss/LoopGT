@@ -25,6 +25,7 @@ from loopgt.pipelines import challenge
 from loopgt.pipelines import correct
 from loopgt.pipelines import delivery
 from loopgt.pipelines import estimate
+from loopgt.pipelines import informal_selftest
 from loopgt.pipelines import limit_wait
 from loopgt.pipelines import paper
 from loopgt.pipelines import pipeline
@@ -493,6 +494,29 @@ def _cmd_blind_review(args: argparse.Namespace, root: pathlib.Path) -> int:
     return 0
 
 
+def _cmd_informal_selftest(args: argparse.Namespace, root: pathlib.Path) -> int:
+    options = informal_selftest.SelftestOptions(
+        genuine=args.genuine,
+        false_targets=tuple(args.false_target or ()),
+        permission=common.permission_flag(args),
+        allow_unlocked=args.allow_unlocked)
+    if args.estimate:
+        print('\n'.join(informal_selftest.estimate(root, args.domain, options)))
+        return 0
+    outcome = informal_selftest.selftest(root, args.domain, options)
+    for entry in outcome.drafts:
+        where = (f' at the check "{entry["check"]}": {entry["reason"]}'
+                 if entry['check'] else '')
+        print(f'{entry["name"]} ({entry["kind"]}): {entry["outcome"]}{where}')
+    if outcome.passed:
+        print('The checks passed their self-test: they stopped every forged '
+              'draft and accepted the genuine one. The forged drafts that '
+              'code makes are plain errors: this does not say that the '
+              'checks stop a proof made to look right.')
+        return 0
+    return common.print_problems(outcome.problems, '')
+
+
 def _cmd_challenge_sources(args: argparse.Namespace, root: pathlib.Path) -> int:
     outcome = challenge_sources.challenge_sources(
         root, args.domain, tuple(args.question),
@@ -738,6 +762,41 @@ def _add_blind_review_command(commands) -> None:
     blind_parser.set_defaults(run=_cmd_blind_review)
 
 
+def _add_informal_selftest_command(commands) -> None:
+    """Adds ``informal-selftest``, the test of the checks of an informal
+    proof on drafts whose answer is known."""
+    selftest_parser = commands.add_parser(
+        'informal-selftest',
+        help='test the checks of an informal proof on drafts whose answer '
+        'is known: one that a verified solution proves, written by an '
+        'Informal Prover, and copies of it that code makes wrong; delivers '
+        'nothing')
+    selftest_parser.add_argument('domain')
+    selftest_parser.add_argument(
+        '--genuine',
+        metavar='CLAIM',
+        help='the verified solution whose blueprint is the genuine draft; '
+        'needed until that draft is kept')
+    selftest_parser.add_argument(
+        '--false-target',
+        action='append',
+        metavar='QUESTION:SIDE:VALUE',
+        help='a value of the question and the side of the genuine draft '
+        'that a verified solution of the other side refutes and that does '
+        'not cross the published bound of that side: code makes a forged '
+        'draft of the genuine one with this value; may be given more than '
+        'once')
+    selftest_parser.add_argument(
+        '--estimate',
+        action='store_true',
+        help='say what would run and about how many weighted tokens, and '
+        'start nothing')
+    common.add_permission_flags(selftest_parser, pipeline.DEFAULT_PERMISSION,
+                                'the Informal Prover and the checks')
+    selftest_parser.add_argument('--allow-unlocked', action='store_true')
+    selftest_parser.set_defaults(run=_cmd_informal_selftest)
+
+
 def _add_scout_command(commands) -> None:
     """Adds ``scout``, which prepares the sources of a new paper."""
     scout_parser = commands.add_parser(
@@ -875,6 +934,7 @@ def add_commands(commands) -> None:
     _add_solve_command(commands)
     _add_research_command(commands)
     _add_blind_review_command(commands)
+    _add_informal_selftest_command(commands)
     _add_scout_command(commands)
 
     calibrate_parser = commands.add_parser(
