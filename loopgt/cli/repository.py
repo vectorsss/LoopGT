@@ -72,7 +72,7 @@ def _cmd_freeze(args: argparse.Namespace, root: pathlib.Path) -> int:
 def _cmd_audit(args: argparse.Namespace, root: pathlib.Path) -> int:
     domain = domains.load(root, args.domain)
     try:
-        results = lean_audit.audit(root, domain, only=args.only)
+        results = lean_audit.audit(root, domain, only=args.only, jobs=args.jobs)
     except lean_audit.FrozenFilesChangedError as error:
         print(error)
         print('ABORT: frozen files changed or not locked')
@@ -657,6 +657,13 @@ def add_commands(commands) -> None:
     audit_parser.add_argument('domain')
     audit_parser.add_argument(
         '--only', help='audit only theorems whose name ends with this')
+    audit_parser.add_argument(
+        '--jobs',
+        type=int,
+        default=1,
+        metavar='N',
+        help='run up to N checks at the same time; the builds run one after '
+        'the other (default: 1)')
     audit_parser.set_defaults(run=_cmd_audit)
 
     verify_parser = commands.add_parser('verify', help='re-check certificates')

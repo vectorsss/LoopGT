@@ -131,8 +131,9 @@ audit and the ledger report it, and the ledger caps the status of
     or in a claim's sealed `Claims/<Claim>.lean`. Proofs live in an
     agent-editable `Proofs.lean`, or, for a claim, in its own module
     `Claims/<Claim>/Proof.lean`, which the domain's module does not import.
-    The audit builds that module on its own, so a claim whose proof does
-    not build fails alone (`docs/domain_packs.md`).
+    The audit builds these modules after the domain's, all with one
+    `lake build` and, where that fails, each on its own, so a claim whose
+    proof does not build fails alone (`docs/domain_packs.md`).
 *   A target's statement is the full name of a `Prop` definition, never a
     term (`docs/domain_packs.md`).
 *   After the build, a fixed Lean program, `loopgt/core/AuditCheck.lean`,
@@ -146,6 +147,16 @@ audit and the ledger report it, and the ledger caps the status of
         coercion from another type;
     *   which axioms the theorem depends on, collected from the
         declarations themselves, private helpers included.
+*   Targets that load the same modules, such as the calibration targets of
+    one challenge, share one run of the program: it loads the modules once
+    and prints each target's report after a line that says which target it
+    is. The report of a target is the one that a run for it alone prints,
+    since the program only reads declarations. A target that a shared run
+    does not settle, because the run failed or its lines are not the
+    expected ones, is checked alone, so sharing a run changes no answer.
+    `--jobs <n>` has up to `<n>` runs of the program go at the same time:
+    they only read what the builds wrote, and the builds run one after the
+    other.
 *   The check also loads the module that states the target,
     `Statements.lean` or the claim's statement file, so a proof that
     brings its own declaration of the statement's name fails to load. It

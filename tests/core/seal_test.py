@@ -4,6 +4,7 @@ import json
 import shutil
 import subprocess
 import unittest
+from unittest import mock
 
 from loopgt.core import attestations
 from loopgt.core import freeze
@@ -583,15 +584,13 @@ class SealDerivedTest(fake_repo.TestCase):
     def test_a_calibration_that_no_longer_holds_is_refused(self):
         self._prove()
 
-        def broken(command, cwd):
-            if (list(command[:2]) != ['lake', 'build'] and
-                    '.Calibration.' in fake_repo.checked_theorem(command)):
-                return 0, fake_repo.checked_output('sorryAx', command=command)
-            return fake_repo.lean_from_proved_file(command, cwd)
-
-        with self.assertRaisesRegex(seal.SealError,
-                                    'does not prove its calibration'):
-            self._seal(runner=broken)
+        # No fake Lean proves a calibration's theorem any more.
+        with mock.patch.object(fake_repo,
+                               'proves_calibration',
+                               return_value=False), self.assertRaisesRegex(
+                                   seal.SealError,
+                                   'does not prove its calibration'):
+            self._seal(runner=fake_repo.lean_from_proved_file)
 
     def test_a_proved_solution_is_sealed_without_a_review(self):
         self._prove()

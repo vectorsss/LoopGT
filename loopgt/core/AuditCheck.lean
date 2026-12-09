@@ -8,6 +8,16 @@ at the repository root, after the modules are built:
 
     lake env lean --run <this file> [--claim] <theorem> <statement> <module>...
 
+or, for several targets that load the same modules, once for all of them:
+
+    lake env lean --run <this file> --group ([--claim] <theorem> <statement>)... \
+        --modules <module>...
+
+It then loads the modules once and, for each target in turn, prints the line
+`loopgt-audit-target: <n>`, with `<n>` counted from 0, and after it the target's
+one line of output: the line that the first form prints for that target and
+those modules.
+
 It loads the modules as data and reads from the declarations they hold:
 
 * whether the type of `<theorem>` is `<statement>`, a proposition, up to
@@ -590,18 +600,55 @@ def check (env : Environment) (claim : Bool) (theoremName statementName : Name) 
   report [("status", "checked"), ("axioms", Json.arr entries),
     ("statement_module", moduleOf env statementName)]
 
+/-- The targets of the second form and its modules (module docstring), or `none`. -/
+def grouped : List String → Option (List (Bool × String × String) × List String)
+  | "--modules" :: modules => some ([], modules)
+  | "--claim" :: theoremArg :: statementArg :: rest =>
+    (grouped rest).map fun (targets, modules) =>
+      ((true, theoremArg, statementArg) :: targets, modules)
+  | theoremArg :: statementArg :: rest =>
+    (grouped rest).map fun (targets, modules) =>
+      ((false, theoremArg, statementArg) :: targets, modules)
+  | _ => none
+
+/-- Loads the modules once and checks each target against them; with `marked`, prints before each
+target's line of output the line that says which target it is (module docstring). -/
+def checkAll (targets : List (Bool × String × String)) (modules : List String) (marked : Bool) :
+    IO Unit := do
+  initSearchPath (← findSysroot)
+  let imports := modules.toArray.map fun module => ({ module := module.toName } : Import)
+  let loaded ← try
+      pure (Except.ok (← importModules imports {}))
+    catch error =>
+      pure (Except.error s!"the modules do not load together: {error}")
+  let out ← IO.getStdout
+  let mut index := 0
+  for (claim, theoremArg, statementArg) in targets do
+    if marked then
+      IO.println s!"loopgt-audit-target: {index}"
+    match loaded with
+    | .error reason => mismatch reason
+    | .ok env =>
+      try
+        check env claim theoremArg.toName statementArg.toName
+      catch error =>
+        mismatch s!"the modules do not load together: {error}"
+    out.flush
+    index := index + 1
+
 def main (args : List String) : IO UInt32 := do
+  if let "--group" :: rest := args then
+    let some (targets@(_ :: _), modules@(_ :: _)) := grouped rest
+      | IO.eprintln ("usage: AuditCheck.lean --group ([--claim] <theorem> <statement>)... " ++
+          "--modules <module>...")
+        return 2
+    checkAll targets modules true
+    return 0
   let (claim, args) := match args with
     | "--claim" :: rest => (true, rest)
     | _ => (false, args)
   let theoremArg :: statementArg :: modules@(_ :: _) := args
     | IO.eprintln "usage: AuditCheck.lean [--claim] <theorem> <statement> <module>..."
       return 2
-  initSearchPath (← findSysroot)
-  let imports := modules.toArray.map fun module => ({ module := module.toName } : Import)
-  try
-    let env ← importModules imports {}
-    check env claim theoremArg.toName statementArg.toName
-  catch error =>
-    mismatch s!"the modules do not load together: {error}"
+  checkAll [(claim, theoremArg, statementArg)] modules false
   return 0
