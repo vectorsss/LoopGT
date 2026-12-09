@@ -9,6 +9,8 @@ import unittest
 from unittest import mock
 
 from loopgt import cli
+from loopgt.pipelines import auto_informal
+from loopgt.pipelines import auto_solve
 from loopgt.pipelines import blind_review
 from loopgt.pipelines import challenge
 from loopgt.pipelines import interruption
@@ -567,6 +569,139 @@ class AutoPaperQuestionsTest(fake_repo.TestCase):
             code = cli.main(['auto-paper', 'toy', '--questions', 'notes/q.md'])
         self.assertEqual(code, 0)
         self.assertEqual(started.call_args.args[2].questions, 'notes/q.md')
+
+
+class AutoSolveInformalTest(fake_repo.TestCase):
+    """``auto-solve --informal`` passes its options on and reports."""
+
+    _RESULT = 'worst_ratio_upper_3_over_2_informal'
+
+    def _main(self, *flags: str, **fields) -> tuple[int, str, str, mock.Mock]:
+        outcome = auto_informal.AutoInformalOutcome(**{
+            'challenge': 'toy@worst_ratio',
+            'attempts': 2,
+            **fields
+        })
+        output, errors = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, {
+                'LOOPGT_ROOT': str(self.root),
+                **fake_repo.ENVIRON
+        }), mock.patch.object(auto_informal,
+                              'auto_informal',
+                              return_value=outcome) as started, \
+                mock.patch.object(auto_solve, 'auto_solve') as solvers, \
+                contextlib.redirect_stdout(output), \
+                contextlib.redirect_stderr(errors):
+            os.environ.pop('LOOPGT_PROFILE', None)
+            code = cli.main(['auto-solve', 'worst_ratio', *flags])
+            solvers.assert_not_called()
+        return code, output.getvalue(), errors.getvalue(), started
+
+    def _delivered(self, **fields) -> auto_informal.InformalDelivered:
+        return auto_informal.InformalDelivered(
+            **{
+                'side': 'upper',
+                'result': self._RESULT,
+                'value': '3/2',
+                'branch': 'agent/informal-worst-ratio-upper-3-over-2',
+                'commits': ('a', 'b'),
+                'grade': 'INCREMENTAL',
+                **fields
+            })
+
+    def test_it_passes_its_options_on(self):
+        code, output, errors, started = self._main('--informal',
+                                                   '--side',
+                                                   'upper',
+                                                   '--side',
+                                                   'lower',
+                                                   '--solvers',
+                                                   '3',
+                                                   '--rounds',
+                                                   '4',
+                                                   '--budget',
+                                                   '10M',
+                                                   '--informal-cap',
+                                                   'none',
+                                                   '--deliver',
+                                                   'pr',
+                                                   accepted={'upper': {}},
+                                                   results=(self._delivered(),))
+        self.assertEqual((code, errors), (0, ''))
+        self.assertEqual(json.loads(output)['results'][0]['value'], '3/2')
+        root, question, options = started.call_args.args
+        self.assertEqual((root.resolve(), question),
+                         (self.root.resolve(), 'worst_ratio'))
+        found = options.scheduler
+        self.assertEqual((found.provers, found.rounds, found.sides,
+                          found.budget, found.cap, options.deliver),
+                         (3, 4, ('upper', 'lower'), 10_000_000, None, 'pr'))
+        # Without them, the defaults of the rounds, and the cap of the
+        # results that wait.
+        _, _, _, started = self._main('--informal', '--informal-cap', '2')
+        found = started.call_args.args[2].scheduler
+        self.assertEqual((found.provers, found.rounds, found.sides, found.cap),
+                         (2, 2, (), 2))
+        _, _, _, started = self._main('--informal')
+        self.assertEqual(started.call_args.args[2].scheduler.cap, 5)
+
+    def test_it_says_what_was_not_delivered_and_what_to_read(self):
+        code, _, errors, _ = self._main(
+            '--informal',
+            accepted={
+                'lower': {},
+                'upper': {}
+            },
+            results=(self._delivered(
+                conflict='worst_ratio_lower_8_over_5_informal',
+                problems=('a source record is not complete',)),),
+            not_delivered={
+                'worst_ratio_lower_5_over_4_informal': 'the checks have not '
+                                                       'been tested'
+            })
+        self.assertEqual(code, 1)
+        self.assertEqual(errors.splitlines(), [
+            'NOT DELIVERED: worst_ratio_lower_5_over_4_informal: the checks '
+            'have not been tested',
+            f'READ: {self._RESULT}: a source record is not complete',
+            f'IN CONFLICT: {self._RESULT} cannot hold together with the '
+            'informal result worst_ratio_lower_8_over_5_informal: a person '
+            'reads both'
+        ])
+
+    def test_no_draft_and_no_round_are_reported(self):
+        code, _, errors, _ = self._main('--informal')
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            errors, 'NO DRAFT ACCEPTED after 2 attempt(s) on toy@worst_ratio. '
+            'What the provers tried and what stopped each draft stays in '
+            'runs/solve/toy@worst_ratio.informal.json.\n')
+        code, _, errors, _ = self._main('--informal', refused='the cap is 5')
+        self.assertEqual((code, errors), (1, 'NOT STARTED: the cap is 5\n'))
+
+    def test_its_flags_go_with_informal_only(self):
+        code, output, _, started = self._main('--side', 'upper',
+                                              '--informal-cap', '3')
+        self.assertEqual(code, 2)
+        self.assertIn(
+            'error: --side and --informal-cap: only with --informal, which '
+            'runs Informal Provers in place of Solvers', output)
+        with self.assertRaises(SystemExit):
+            self._main('--informal', '--informal-cap', 'few')
+        with self.assertRaises(SystemExit):
+            self._main('--informal', '--informal-cap', '-1')
+        started.assert_not_called()
+
+    def test_the_estimate_starts_nothing(self):
+        fake_repo.write_solvable(self.root)
+        code, output, _, started = self._main('--informal', '--side', 'upper',
+                                              '--solvers', '1', '--estimate')
+        self.assertEqual(code, 0)
+        self.assertIn(
+            'toy@worst_ratio: a round starts 1 Informal Prover(s), in the '
+            'direction(s) upper: about ', output)
+        self.assertIn('Nothing would be delivered now: ', output)
+        started.assert_not_called()
 
 
 class BotCommandsTest(fake_repo.TestCase):

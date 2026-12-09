@@ -799,6 +799,7 @@ entry per candidate, and with `--survey` one object.
 | `auto-setup <d> --source <s>` | reviews, revises and seals a Setup; continues an existing pack from its review (`docs/review_modes.md`) | itself, with `--deliver commit` or more: the revision, with the record of runs, then the seal (with `results/README.md` if the seal changes a row), on a `seal/` branch |
 | `auto-challenge <d> <question>` | lists the misreadings of an open question, then drafts, calibrates, reviews and seals its challenge, on a sealed or frozen Setup; continues an existing draft from its calibration (`docs/review_modes.md`, "Challenge"). The new hypothesis of a merged reduction it reviews as submitted, giving it only a calibration, and registers its question once it seals it (`docs/review_modes.md`, "Solutions"). It refuses a sealed challenge: one without a calibration in force the owner calibrates with `attest` (`docs/review_modes.md`, "What `attest` requires") | itself, with `--deliver commit` or more: the draft, with the domain's record of runs, then the seal (with `results/README.md` if the seal changes a row, and `frontier.md` and `questions.json` if it registered the question), on a `seal/` branch |
 | `auto-solve <question>` | the Solvers of a paper's `solve` stage on one sealed or frozen, calibrated challenge, from `main` (below, "Solving one challenge"); seals nothing | itself, with `--deliver commit` (default) or more: one branch per direction with a verified solution, `agent/solve-<claim>`, holding one commit: the solution, the record of its runs and what its Solvers searched without success |
+| `auto-solve <question> --informal` | Informal Provers on one sealed or frozen, calibrated challenge, from `main`: each proves a direction in natural language, and agents check each draft (below, "Informal provers on one challenge"); seals nothing | itself, with `--deliver commit` (default) or more: one branch per accepted draft, `agent/informal-<question>-<side>-<value>`, holding two commits: the research, then the review with the record of its runs; nothing before the checks have passed `informal-selftest` |
 | `auto-research <d>` | one round of `agents/prompts/research_loop.md`: a Researcher, then a refuter and a Reviewer on its claim (below). `--candidates <n>`: after a final outcome below `SUBSTANTIVE`, a new candidate on a new branch, up to `n` (default 1). `--re-review <claim>`: first a new review of a claim judged under an earlier rubric (`docs/review_modes.md`). `--revise <claim> <review>`: first a revision of an unsealed claim by the required changes in a review file, whatever its last review says (`docs/review_modes.md`). `--survey`: no claim and no review, but a survey of the open questions (below) | on an `agent/` branch per candidate: the Researcher the research, then `auto-research` itself the review, with the record of runs; with `--survey`, the Researcher `frontier.md`, then `auto-research` the record of runs |
 | `blind-review <claim>` | one Reviewer on a claim, at one commit and without its earlier reviews (below) | nothing |
 | `informal-selftest <d>` | an Informal Prover that writes the blueprint of a verified solution, then the checks of an informal proof on that draft and on copies of it that code makes wrong (`docs/review_modes.md`, "Informal results") | nothing; the drafts and the outcome stay in `runs/informal_selftest/<d>/` |
@@ -1227,6 +1228,72 @@ where `LOOPGT_RUN_DIR` is set.
     `main`, whose description ends with the lines `Question:`, `Agent:`
     and `Model:` that `agents/prompts/join.md` asks for. HEAD goes back to
     `main`.
+
+### Informal provers on one challenge
+
+```bash
+python -m loopgt auto-solve <question> --informal --side upper --deliver pr
+```
+
+runs Informal Provers (`agents/roles/informal_prover.md`) in place of
+Solvers (`loopgt/pipelines/informal_solve.py` and `auto_informal.py`). A
+prover proves one direction in natural language, as the blueprint
+`results/<id>/proof.md` of an informal result, and agents check it. No
+machine reads the proof, so what is delivered is at trust level `I`, never
+a solution (`docs/review_modes.md`, "Informal results"). The operator runs
+it, on `main`, as `auto-solve`.
+
+*   **Rounds.** A round gives each direction asked for one prover
+    (`--side`, by default every direction of the challenge), and the
+    places left of `--solvers` to these directions in turn, each in a work
+    tree of its own. A prover's brief names the best value of each
+    direction, in Lean and in natural language; the earlier attempts in
+    its direction, with the check that stopped each and why; and the
+    lemmas of earlier drafts in which the numerical test and two readings
+    found no fault, which it may take over with their proofs. The proofs
+    and the reports of the earlier drafts are in its work tree, under
+    `runs/earlier/`. No planner gives the provers routes: `--planning`
+    plans rounds of Solvers only.
+*   **Drafts.** What a prover commits is a draft if it is one informal
+    result of its direction and nothing else, which the ledger takes, and
+    which says more than is known and nothing that Lean has refuted. The
+    drafts of a round go through the checks of an informal proof together:
+    the numerical test and the fidelity check for each, then the readings
+    and the reviews for the best draft of each direction, and for the next
+    one of a direction only if the one before it stops.
+*   **What is kept.** `runs/solve/<d>@<question>.informal.json` records
+    every attempt, `accepted`, `stopped`, `not checked`, `set aside` or
+    `no draft`, with the check and the reason, and
+    `runs/solve/<d>@<question>.informal/<n>/` keeps the proof of each
+    draft and the reports of its checks. The rounds end with the first
+    that accepts a draft of a direction asked for, after `--rounds` rounds
+    from this commit of `main`, or at the `--budget`. An accepted draft
+    waits on its prover's branch until it is delivered, whatever `main`
+    becomes meanwhile.
+*   **Delivery.** `--deliver commit` (default) or more writes the branch
+    of each accepted draft, `agent/informal-<question>-<side>-<value>`, as
+    the two commits of a result with its review. The research holds the
+    prover's files, its run as `research_run`, and the evidence of the
+    numerical test. The review holds the reports of the other checks with
+    `review.md`, its verdict, grade and run in the record, `summary.md`,
+    and the record of the runs with their published files. `push` pushes
+    the branch, and `pr` opens its pull request, which the gate reads as a
+    claim's (`docs/ci.md`). After its merge, `seal-solutions` gives the
+    result its row in the index.
+*   **Not delivered.** Nothing is delivered before the checks have passed
+    their self-test on the domain, for the prompts and the models of now
+    (`informal-selftest`): the drafts wait, and a later call delivers
+    them. A draft stays too if other checks accepted it than those of
+    now, in their prompts or their models, since the self-test speaks
+    only for the checks that it tested; if a solution or an informal
+    result merged since proves or contradicts it; or if the record of
+    runs cannot take one of its runs. The outcome says which and why, and
+    the command exits with 1, as it does when no draft was accepted.
+*   **The cap.** No round starts while `--informal-cap` informal results
+    of the domain, by default 5, wait for a person's sign-off
+    (`docs/review_modes.md`, "How many may wait").
+*   `--estimate` says what the rounds would start and about how many
+    weighted tokens they would use, and starts nothing.
 
 ### The review of a round
 
