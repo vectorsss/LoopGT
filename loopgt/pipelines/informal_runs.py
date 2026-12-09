@@ -31,6 +31,7 @@ the checks decides whether to run it again.
 
 from collections.abc import Mapping, Sequence
 import dataclasses
+import fractions
 import json
 import pathlib
 
@@ -63,6 +64,8 @@ class Draft:
         commit: The commit that holds it, the prover's.
         domain: The domain of its challenge.
         question: The question of its challenge.
+        side: The side that it proves.
+        value: The value of a side of a bound; None for a conjecture.
         lemmas: The number of its lemmas.
         reports: What its checks wrote, by file name in the result's
             directory: their reports, the certificates of the numerical
@@ -75,6 +78,8 @@ class Draft:
     commit: str
     domain: str
     question: str
+    side: str
+    value: fractions.Fraction | None
     lemmas: int
     reports: dict[str, str] = dataclasses.field(default_factory=dict)
     findings: list[informal_checks.Finding] = dataclasses.field(
@@ -95,13 +100,17 @@ def load(repository: delivery.Repository, commit: str, result: str) -> Draft:
             repository.git('show', f'{commit}:{folder}/{ledger.RECORD_NAME}'))
         proof = repository.git('show',
                                f'{commit}:{folder}/{informal.PROOF_NAME}')
-        unit = seal.parse_unit(record[informal.KEY]['challenge'])
+        named = record[informal.KEY]
+        unit = seal.parse_unit(named['challenge'])
+        value = (None if named['value'] is None else fractions.Fraction(
+            named['value']))
+        side = str(named['side'])
     except (delivery.DeliveryError, ValueError, KeyError, TypeError,
-            seal.SealError) as error:
+            ZeroDivisionError, seal.SealError) as error:
         raise pipeline.PipelineError(
             f'{commit[:12]} holds no informal result "{result}" with its '
             f'record and its {informal.PROOF_NAME}: {error}') from error
-    return Draft(result, commit, unit.domain, unit.question or '',
+    return Draft(result, commit, unit.domain, unit.question or '', side, value,
                  informal.lemma_count(proof))
 
 

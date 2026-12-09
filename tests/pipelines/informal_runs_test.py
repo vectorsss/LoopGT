@@ -19,7 +19,7 @@ from tests import fake_repo
 from tests.records import informal_test
 
 QUESTION = informal_test.QUESTION
-_SECOND = {
+SECOND_ENVIRON = {
     **fake_repo.ENVIRON,
     'LOOPGT_BACKEND_SECOND_REVIEWER': 'fake',
     'LOOPGT_MODEL_SECOND_REVIEWER': 'another-model',
@@ -88,8 +88,8 @@ class RunsTestCase(fake_repo.TestCase):
     def write_draft(self, side: str, number: str) -> informal_runs.Draft:
         """Writes a draft on a branch of its own, and returns it as its
         commit holds it; HEAD goes back to the base."""
-        fake_repo.git(self.root, 'checkout', '-q', '-b', f'draft-{side}',
-                      self.base)
+        fake_repo.git(self.root, 'checkout', '-q', '-b',
+                      f'draft-{side}-{number.replace("/", "-")}', self.base)
         written = scaffold.new_informal(self.root, QUESTION, side, number)
         result = written[0].parent.name
         written[-1].write_text(
@@ -134,8 +134,9 @@ class RunTest(RunsTestCase):
     def test_a_draft_is_read_from_its_commit(self):
         self.assertEqual(
             (self.draft.result, self.draft.domain, self.draft.question,
-             self.draft.lemmas),
-            ('worst_ratio_upper_3_over_2_informal', 'toy', QUESTION, 2))
+             self.draft.side, self.draft.value, self.draft.lemmas),
+            ('worst_ratio_upper_3_over_2_informal', 'toy', QUESTION, 'upper',
+             informal_test.value('3/2'), 2))
         self.assertEqual(
             (self.draft.reports, self.draft.findings, self.draft.runs),
             ({}, [], []))
@@ -272,7 +273,7 @@ class RunTest(RunsTestCase):
                              'VERDICT: REVISE')
         writes[f'{folder}/review_literature.md'] = 'Searched again.\n'
         agent = ScriptedCheck(writes)
-        found = self.run_check('second', agent, _SECOND)
+        found = self.run_check('second', agent, SECOND_ENVIRON)
         self.assertEqual(found.outcome, 'failed')
         self.assertNotIn(f'{folder}/review.md', agent.seen[0])
         self.assertNotIn(f'{folder}/review_literature.md', agent.seen[0])
@@ -342,7 +343,7 @@ class RunTest(RunsTestCase):
             self.run_check('lemmas', ScriptedCheck(passes), same)
         self.assertEqual(self.draft.runs, [])
         agent = ScriptedCheck(passes)
-        self.assertTrue(self.run_check('lemmas', agent, _SECOND).passed)
+        self.assertTrue(self.run_check('lemmas', agent, SECOND_ENVIRON).passed)
         self.assertEqual(agent.environs[0].get('LOOPGT_MODEL_REVIEWER'),
                          'another-model')
         record = json.loads(
@@ -352,7 +353,7 @@ class RunTest(RunsTestCase):
         agent = ScriptedCheck(
             self.report('draft', 'LEMMA 1: sound', 'LEMMA 2: sound',
                         'PROOF: sound'))
-        self.assertTrue(self.run_check('draft', agent, _SECOND).passed)
+        self.assertTrue(self.run_check('draft', agent, SECOND_ENVIRON).passed)
         self.assertNotIn('LOOPGT_MODEL_REVIEWER', agent.environs[0])
 
 
