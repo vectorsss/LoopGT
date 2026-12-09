@@ -137,6 +137,28 @@ def conflict(root: pathlib.Path, results: Sequence[Any], domain: str,
     return state.by[0] if state.name == informal.CONFLICT else None
 
 
+def standing(root: pathlib.Path, results: Sequence[Any], domain: str,
+             question: str) -> dict[str, dict[str, str | None]]:
+    """Returns the informal result that stands in each direction of a
+    challenge, with its ``result`` and its ``value``, None for a
+    conjecture: a proof in natural language that agents accepted and that
+    no solution proves in Lean yet. At most one stands in a direction
+    (``informal.states``); a direction without one is left out."""
+    states = informal.states(root, results)
+    found = {}
+    for result in results:
+        state = states.get(result.result_id)
+        parsed, _ = informal.parse(result)
+        if (parsed is not None and state is not None and
+                state.name == informal.STANDING and
+            (parsed.domain, parsed.question) == (domain, question)):
+            found[parsed.side] = {
+                'result': result.result_id,
+                'value': None if parsed.value is None else str(parsed.value)
+            }
+    return found
+
+
 def unsigned(root: pathlib.Path, results: Sequence[Any],
              domain: str) -> list[str]:
     """Returns the informal results of a domain that wait for a reader:

@@ -21,6 +21,9 @@ brief (``brief``) that names
     and the drafts that this command accepted);
 *   the earlier attempts in its direction: how far each went, the check
     that stopped it and why, and what its prover said it tried;
+*   the attempts of Solvers in its direction that this machine holds
+    (``solve``, ``runs/solve/<domain>@<question>.json``), as their runs
+    reported them: a method that failed in Lean, and where;
 *   the ledger of lemmas: the lemmas of earlier drafts, of any direction,
     in which the numerical test, the reading of the draft and the reading
     of each lemma alone found no fault (``passed_lemmas``). A prover may
@@ -104,6 +107,7 @@ from loopgt.pipelines import informal_selftest
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import seal_solutions
 from loopgt.pipelines import solve as solve_lib
+from loopgt.pipelines import solve_briefs
 from loopgt.records import informal
 from loopgt.records import informal_new
 from loopgt.records import ledger
@@ -255,20 +259,9 @@ def known(root: pathlib.Path, domain: str,
                      [entry for entry in entries if entry['claim'] in checked])
         if best is not None:
             found.setdefault(side, {})['lean'] = best
-    states = informal.states(root, results)
-    standing: dict[str, list[dict]] = {}
-    for result in results:
-        parsed, _ = informal.parse(result)
-        state = states.get(result.result_id)
-        if (parsed is not None and state is not None and
-                state.name == informal.STANDING and
-            (parsed.domain, parsed.question) == (domain, question)):
-            standing.setdefault(parsed.side, []).append({
-                'result': result.result_id,
-                'value': None if parsed.value is None else str(parsed.value)
-            })
-    for side, entries in standing.items():
-        found.setdefault(side, {})['informal'] = _best(side, entries) or {}
+    for side, entry in informal_new.standing(root, results, domain,
+                                             question).items():
+        found.setdefault(side, {})['informal'] = entry
     return found
 
 
@@ -339,9 +332,27 @@ def _ledger_line(attempt: Mapping[str, object]) -> str:
             f'{attempt["number"]}/{informal.PROOF_NAME}`.')
 
 
-def brief(challenge: challenges.Challenge, side: str,
-          best: Mapping[str, Mapping[str, dict]], attempts: Sequence[dict],
-          kept: Sequence[int]) -> str:
+def solver_attempts(root: pathlib.Path, challenge: str) -> list[dict]:
+    """Returns the attempts of Solvers on a challenge that the scheduler
+    of ``solve`` recorded on this machine, oldest first."""
+    try:
+        found = json.loads(
+            solve_lib.state_path(root, challenge).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return []
+    attempts = found.get('attempts') if isinstance(found, dict) else None
+    return [
+        attempt for attempt in attempts or ()
+        if isinstance(attempt, dict) and attempt.get('outcome')
+    ] if isinstance(attempts, list) else []
+
+
+def brief(challenge: challenges.Challenge,
+          side: str,
+          best: Mapping[str, Mapping[str, dict]],
+          attempts: Sequence[dict],
+          kept: Sequence[int],
+          solvers: Sequence[dict] = ()) -> str:
     """Returns an Informal Prover's task (module docstring, "Rounds").
 
     Args:
@@ -353,6 +364,8 @@ def brief(challenge: challenges.Challenge, side: str,
         attempts: The attempts on the challenge so far, of any direction.
         kept: The numbers of those whose proof and reports the prover's
             work tree holds.
+        solvers: The attempts of Solvers in this direction
+            (``solver_attempts``).
     """
     lines = [
         f'Prove in natural language, as an informal result, the direction '
@@ -385,6 +398,13 @@ def brief(challenge: challenges.Challenge, side: str,
             _earlier_line(attempt, attempt['number'] in kept)
             for attempt in earlier
         ]
+    if solvers:
+        lines += [
+            '', 'Attempts of Solvers in this direction, who prove in Lean '
+            f'(`{runner.ROLES_DIR}/solver.md`), as their runs reported '
+            'them. What stopped a formal proof need not stop yours:', ''
+        ]
+        lines += [solve_briefs.earlier_line(attempt) for attempt in solvers]
     ledger_ = [
         attempt for attempt in attempts
         if attempt.get('lemmas') and attempt['number'] in kept
@@ -398,7 +418,9 @@ def brief(challenge: challenges.Challenge, side: str,
         lines += [_ledger_line(attempt) for attempt in ledger_]
     lines += [
         '', 'In this run: one informal result, in this direction, strictly '
-        'better than every value named above for it. Commit its directory '
+        'better than the best of this direction named at the top of this '
+        'task, in Lean and in natural language; the values of the attempts '
+        'set no bar. Commit its directory '
         'on the branch you are on; do not push and open no pull request: '
         'the scheduler that started you has the draft checked. End with '
         f'the four lines of `{informal_checks.PROOF_PROMPT}`, step 6.'
@@ -485,6 +507,7 @@ class _Scheduler:
         """The runs of the next round (module docstring, "Rounds")."""
         best = self.best()
         kept = self.kept()
+        solvers = solver_attempts(self.root, self.challenge.unit)
         found = []
         number = len(self.state['attempts'])
         for index in range(max(self.options.provers, len(self.sides))):
@@ -498,7 +521,10 @@ class _Scheduler:
                 _Job(
                     number, side, branch,
                     brief(self.challenge, side, best, self.state['attempts'],
-                          kept)))
+                          kept, [
+                              attempt for attempt in solvers
+                              if attempt.get('side') == side
+                          ])))
         return found
 
     def _run_one(self, job: _Job,

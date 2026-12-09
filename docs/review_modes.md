@@ -738,6 +738,12 @@ result merged since proves or contradicts. Each attempt records the
 prompts and the models of the checks that read it, and a draft that other
 checks accepted than those the self-test tested is not delivered.
 
+**Formalisation.** Once an informal result stands, the brief of every
+Solver that `auto-solve` starts in its direction names its proof and asks
+the Solver to prove its lemmas in Lean (`docs/agents.md`, "Solvers in
+parallel"). A solution at its value, or at a better one, gives it the
+state `proved in Lean`.
+
 ### Stall reports
 
 A unit that does not get approved within its round limit has stalled. The

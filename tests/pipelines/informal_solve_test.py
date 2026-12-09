@@ -16,6 +16,7 @@ from loopgt.pipelines import informal_runs
 from loopgt.pipelines import informal_selftest
 from loopgt.pipelines import informal_solve
 from loopgt.pipelines import pipeline
+from loopgt.pipelines import solve
 from loopgt.records import informal
 from loopgt.records import informal_new
 from loopgt.records import scaffold
@@ -245,6 +246,56 @@ class RoundsTest(SolveTestCase):
             'language, beyond the baseline of the challenge.', task)
         self.assertNotIn('Earlier attempts', task)
         self.assertEqual(agent.earlier, {1: [], 2: []})
+
+    def test_a_brief_names_what_solvers_tried_in_lean(self):
+        state = solve.state_path(self.root, UNIT)
+        state.parent.mkdir(parents=True, exist_ok=True)
+        state.write_text(
+            json.dumps({
+                'challenge':
+                    UNIT,
+                'attempts': [{
+                    'side': 'upper',
+                    'run_id': 's1',
+                    'outcome': 'failed',
+                    'value': None,
+                    'method': 'LP duality',
+                    'obstacle': 'the dual is weak',
+                    'searched': ''
+                }, {
+                    'side': 'upper',
+                    'run_id': 's2',
+                    'outcome': 'not verified',
+                    'value': '8/5',
+                    'method': 'a potential',
+                    'obstacle': 'a case of three players',
+                    'searched': 'weights up to 10'
+                }, {
+                    'side': 'lower',
+                    'run_id': 's3',
+                    'outcome': 'verified',
+                    'value': '6/5',
+                    'method': 'a cycle',
+                    'obstacle': 'none',
+                    'searched': ''
+                }, 'no attempt']
+            }))
+        agent = ScriptedProvers()
+        self.solve(agent, sides=('upper',), provers=1)
+        self.assertIn(
+            '\nAttempts of Solvers in this direction, who prove in Lean '
+            '(`agents/roles/solver.md`), as their runs reported them. What '
+            'stopped a formal proof need not stop yours:\n\n'
+            '*   Run `s1`: failed. Method: LP duality. Obstacle: the dual is '
+            'weak.\n'
+            '*   Run `s2`: not verified, 8/5. Method: a potential. Obstacle: '
+            'a case of three players. Searched without success: weights up '
+            'to 10.\n\nIn this run: ', agent.tasks[1])
+        self.assertNotIn('`s3`', agent.tasks[1])
+        self.assertEqual(len(informal_solve.solver_attempts(self.root, UNIT)),
+                         3)
+        self.assertEqual(informal_solve.solver_attempts(self.root, 'toy@none'),
+                         [])
 
     def test_what_stopped_a_draft_goes_into_the_next_brief(self):
         agent = ScriptedProvers(
@@ -632,11 +683,13 @@ class KnownTest(informal_test.InformalTestCase):
                 '*   Nothing is proved of `upper` yet, in Lean or in natural '
                 'language, beyond the baseline of the challenge.', '',
                 'In this run: one informal result, in this direction, '
-                'strictly better than every value named above for it. Commit '
-                'its directory on the branch you are on; do not push and '
-                'open no pull request: the scheduler that started you has '
-                'the draft checked. End with the four lines of '
-                '`agents/prompts/informal_proof.md`, step 6.'
+                'strictly better than the best of this direction named at the '
+                'top of this task, in Lean and in natural language; the '
+                'values of the attempts set no bar. Commit its directory on '
+                'the branch you are on; do not push and open no pull request: '
+                'the scheduler that started you has the draft checked. End '
+                'with the four lines of `agents/prompts/informal_proof.md`, '
+                'step 6.'
             ])
         attempts = [{
             'number': 4,
