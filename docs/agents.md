@@ -1114,6 +1114,63 @@ not see them and ranks the questions as blindly as before. The file lies in
 the repository, and the paper keeps its path, as it keeps `--source`, so a
 later run needs no `--questions`.
 
+**From a statement.** `--statement <file>` starts a paper from a question of
+your own, with no source (`loopgt/pipelines/paper_statement.py`):
+
+```bash
+python -m loopgt auto-paper <d> --statement notes/<id>.md --auto-solve
+```
+
+The file is Markdown, in the repository, and its name is the question's id:
+lowercase letters, digits and underscores (`loopgt/records/statement.py`).
+An id that a list of open questions has already opens no paper: an id names
+one question for good, so rename the file.
+It has a title, `# <title>`, and these sections, `## <name>`:
+
+*   `Question`: the question.
+*   `Definitions`: what its words mean. They hold where the literature
+    defines a term otherwise; the agents report the difference and do not
+    resolve it.
+*   `Answered when`: what counts as an answer: a value in a direction, with
+    a target if there is one, a proof, a refutation, or an instance.
+*   `References`, if any: the papers that the question relies on.
+*   `Hints`, if any: ideas for a proof. No agent before the Solvers is given
+    them, and nothing gives them to the Solvers yet.
+
+The paper then differs from one with a source in five ways:
+
+1.  First a Reviewer searches the literature of the statement
+    (`agents/prompts/statement_literature.md`,
+    `loopgt/pipelines/literature.py`): whether the question is answered, the
+    best bound known on each side, and where your definitions differ from
+    the standard ones. It fetches the texts that are open to read into
+    `notes/sources/<d>/` and writes `<id>_literature.md` there, beside
+    `<id>_statement.md`, your statement without its hints. If the question
+    is answered, the paper stops and nothing is modelled. If the report has
+    problems, for example a bound without a link to its source, the paper
+    stops too: correct the report by hand, or delete it to search again, and
+    run the command again. A search whose run has problems of its own, such
+    as a run that failed or changed a file outside `notes/sources/`, counts
+    for nothing: its report is removed, a copy stays in `runs/<run id>/`, and
+    the next run searches again.
+2.  A domain whose Setup is sealed or frozen keeps it: the statement is
+    then a question on a model that exists. Otherwise the Modeler writes a
+    Setup for the statement, from `<id>_statement.md` and the report, with
+    the definitions that the question needs and no more. Its calibration
+    targets are known facts about those definitions, from the literature, or
+    the value of a small instance.
+3.  No survey runs. The question joins `frontier.md` as you state it, with
+    your definitions, what counts as an answer and the bounds of the report,
+    and the register gives it its number. The stage is of the kind `survey`.
+4.  The challenge and the Solvers take this question alone, also in a domain
+    that lists others.
+5.  No research follows: the paper ends with the `solve` stage.
+
+The paper keeps the path of the statement, so a later run needs no
+`--statement`, and it takes one statement. `--statement` goes without
+`--source`, `--questions` and `--survey`. `--estimate` prices the search as
+a survey, since no record prices it lower.
+
 `--until <stage>` stops after a stage. What is not merged stays on its
 branch, and the report says why: a challenge not sealed in its rounds, a
 claim graded `KNOWN` or `rejected` (the owner's policy,

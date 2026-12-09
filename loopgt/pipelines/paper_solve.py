@@ -53,12 +53,16 @@ DEFAULT_ROUNDS = solve.DEFAULT_ROUNDS
 
 def _sealed_challenges(paper: Any) -> list[str]:
     """The questions of the domain whose challenge is sealed or frozen, and
-    calibrated. Those that are sealed or frozen but not calibrated go into
-    the paper's state, with the reason, for its report."""
+    calibrated; for a paper of a statement, its question alone. Those that
+    are sealed or frozen but not calibrated go into the paper's state, with
+    the reason, for its report."""
     name = paper.domain
     found = []
     paper.state.uncalibrated = {}
+    only = paper_record.statement_question(paper.state)
     for question in challenges.ids(paper.root / paths.DOMAINS_DIR / name):
+        if only and question != only:
+            continue
         unit = f'{name}@{question}'
         if seal.level(paper.root, unit) == seal.DRAFT:
             continue

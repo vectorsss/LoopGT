@@ -210,6 +210,18 @@ def _require_new(root: pathlib.Path, domain: str, name: str,
             'already')
 
 
+def require_new(root: pathlib.Path, domain: str, name: str) -> None:
+    """Refuses an id that a register, or the domain's list, has already.
+
+    Raises:
+        StatementError: If one has it.
+        QuestionsError: If a register cannot be read.
+    """
+    file = root / frontier.path(domain)
+    _require_new(root, domain, name,
+                 file.read_text(encoding='utf-8') if file.is_file() else '')
+
+
 def register(root: pathlib.Path,
              domain: str,
              statement: Statement,
@@ -240,7 +252,8 @@ def register(root: pathlib.Path,
             question with this id already, or the section as written breaks
             the form of the list (``frontier.problems``); nothing is written
             then.
-        QuestionsError: If a register cannot be read.
+        QuestionsError: If a register cannot be read or written; the list is
+            then left as it was.
     """
     name = statement.question_id
     file = root / frontier.path(domain)
@@ -266,4 +279,12 @@ def register(root: pathlib.Path,
             f'the question `{name}` does not fit {frontier.path(domain)}: ' +
             '; '.join(found))
     file.write_text(written, encoding='utf-8')
-    questions.update(root, domain, day, taken)
+    try:
+        questions.update(root, domain, day, taken)
+    except questions.QuestionsError:
+        # A list with a question that no register has is left to nobody.
+        if text:
+            file.write_text(text, encoding='utf-8')
+        else:
+            file.unlink()
+        raise

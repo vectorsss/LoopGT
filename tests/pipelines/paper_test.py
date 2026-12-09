@@ -387,10 +387,11 @@ class SurveyAgainTest(PaperTestCase):
             root=self.root,
             domain='toy',
             options=paper.PaperOptions(survey=True),
-            state=types.SimpleNamespace(in_progress={
-                'branch': 'agent/toy-research-1',
-                'stage': 'research toy'
-            }),
+            state=types.SimpleNamespace(statement=None,
+                                        in_progress={
+                                            'branch': 'agent/toy-research-1',
+                                            'stage': 'research toy'
+                                        }),
             log=lines.append)
         # pylint: disable=protected-access
         with mock.patch.object(paper, '_survey_due', return_value=True), \

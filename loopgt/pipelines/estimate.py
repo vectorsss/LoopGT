@@ -23,6 +23,10 @@ records (``domains/*/paper_runs/``, ``paper_runs``):
     ``--challenges``. A round starts a Solver for each direction of a
     challenge at least (``solve.runs_a_round``); a challenge still to come
     counts as one of two directions.
+*   **A statement** (``--statement``, ``paper_statement``): the search of
+    its literature is priced as a survey, which no record prices lower; its
+    one question gets the one challenge and the Solvers, and no research
+    runs.
 
 ``auto-solve <question> --estimate`` prices the Solvers of that command on
 one challenge in the same way (``solve_row``): the rounds it still has
@@ -179,6 +183,8 @@ def _counts(root: pathlib.Path, domain: str,
     """How many stages of each kind the paper would run (``plan``)."""
     new = (domain not in domains.list_names(root) or
            seal.level(root, domain) == seal.DRAFT)
+    if options.statement:
+        return _statement_counts(root, domain, options, new)
     listed = (root / frontier.path(domain)).is_file()
     surveys = not listed or bool(options.survey)
     limit = options.challenges
@@ -212,6 +218,31 @@ def _counts(root: pathlib.Path, domain: str,
                 f'{options.solve_rounds} round(s)'
                 if options.auto_solve else 'no --auto-solve'),
         RESEARCH: (options.candidates, 'candidates'),
+    }
+
+
+def _statement_counts(root: pathlib.Path, domain: str,
+                      options: paper.PaperOptions,
+                      new: bool) -> dict[str, tuple[float, str]]:
+    """The counts of a paper that starts from a statement: one search of the
+    literature, one question, no research."""
+    question = pathlib.PurePath(options.statement or '').stem
+    sealed = seal.level(root, f'{domain}@{question}') != seal.DRAFT
+    a_round = (_runs_a_round(root, domain, question, options.solvers)
+               if sealed else max(options.solvers, _DIRECTIONS))
+    return {
+        SETUP: (1 if new else 0, 'for the statement' if new else 'sealed'),
+        CALIBRATE: (1 if new else 0, '' if new else 'done with the Setup'),
+        SURVEY:
+            (0 if sealed else 1, 'the question has its challenge' if sealed else
+             'no survey: the search of the literature of the statement, '
+             'priced as a survey'),
+        CHALLENGE: (0 if sealed else 1, f'the question {question}'),
+        SOLVE: (a_round * options.solve_rounds if options.auto_solve else 0,
+                f'1 challenge, {options.solvers} Solvers at once and one for '
+                f'each direction at least, {options.solve_rounds} round(s)'
+                if options.auto_solve else 'no --auto-solve'),
+        RESEARCH: (0, 'none for a statement'),
     }
 
 

@@ -28,6 +28,7 @@ from loopgt.pipelines import delivery
 from loopgt.pipelines import estimate
 from loopgt.pipelines import limit_wait
 from loopgt.pipelines import paper
+from loopgt.pipelines import paper_statement
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import recheck
 from loopgt.pipelines import redelivery
@@ -138,6 +139,7 @@ def _paper_options(args: argparse.Namespace) -> paper.PaperOptions:
         max_rounds=args.max_rounds,
         survey=args.survey,
         questions=args.questions,
+        statement=args.statement,
         auto_solve=args.auto_solve,
         solvers=args.solvers,
         solve_rounds=args.solve_rounds,
@@ -154,6 +156,9 @@ def _cmd_auto_paper(args: argparse.Namespace, root: pathlib.Path,
                     session: pipeline.Session) -> int:
     options = _paper_options(args)
     if args.estimate:
+        if options.statement:
+            paper.check_options(args.domain, options)
+            paper_statement.read(root, options.statement)
         print(
             estimate.render(estimate.plan(root, args.domain, options),
                             args.domain))
@@ -263,6 +268,14 @@ def _add_paper_command(commands) -> None:
         help='a short Markdown file of open questions, in the repository, '
         'that every survey of the paper considers besides the literature; '
         'scout prints the command with it')
+    paper_parser.add_argument(
+        '--statement',
+        help='a statement file, in the repository: start from a question of '
+        'your own, with no source. Markdown, named <id>.md, with a title '
+        'and the sections Question, Definitions, Answered when and, if any, '
+        'References and Hints. A Reviewer searches its literature first; '
+        'the challenge and the Solvers take this question alone, and no '
+        'survey and no research run (docs/agents.md, "From a statement")')
     paper_parser.add_argument(
         '--auto-solve',
         action='store_true',

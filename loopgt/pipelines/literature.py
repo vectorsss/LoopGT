@@ -99,6 +99,9 @@ class Literature:
         found: What the report says, or None if the run wrote none.
         problems: What is wrong: with the run, and with its report.
         voided: Whether the run was voided.
+        run_problems: What is wrong with the run alone, among them that it
+            wrote no report. The report of such a run is not to be trusted,
+            whatever it says.
     """
     run_id: str
     domain: str
@@ -109,6 +112,7 @@ class Literature:
     found: Report | None
     problems: tuple[str, ...]
     voided: bool
+    run_problems: tuple[str, ...] = ()
 
 
 def report_path(domain: str, question: str) -> str:
@@ -216,6 +220,16 @@ def task(domain: str, found: statement.Statement) -> str:
     ])
 
 
+def write_statement(root: pathlib.Path, domain: str,
+                    found: statement.Statement) -> None:
+    """Writes a statement without its hints beside its report
+    (``statement_path``), where the agents of the search and of the Setup
+    read it."""
+    public = root / statement_path(domain, found.question_id)
+    public.parent.mkdir(parents=True, exist_ok=True)
+    public.write_text(found.public(), encoding='utf-8')
+
+
 def search(root: pathlib.Path,
            domain: str,
            found: statement.Statement,
@@ -250,9 +264,7 @@ def search(root: pathlib.Path,
         run_record.AgentNotFoundError: If the agent does not start.
     """
     name = found.question_id
-    public = root / statement_path(domain, name)
-    public.parent.mkdir(parents=True, exist_ok=True)
-    public.write_text(found.public(), encoding='utf-8')
+    write_statement(root, domain, found)
     log(f'{domain}: search of the literature of the question {name}')
     left = scout.search(root, domain,
                         pathlib.PurePosixPath(report_path(domain, name)).name,
@@ -272,4 +284,5 @@ def search(root: pathlib.Path,
                       fetched=left.fetched,
                       found=read,
                       problems=tuple(problems),
-                      voided=left.voided)
+                      voided=left.voided,
+                      run_problems=left.problems)

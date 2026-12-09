@@ -9,6 +9,7 @@ import json
 import pathlib
 import tempfile
 import unittest
+from unittest import mock
 
 from loopgt.records import frontier
 from loopgt.records import questions
@@ -283,6 +284,41 @@ class RegisterTest(unittest.TestCase):
         self.assertEqual(questions.mismatches(text, after, complete=True), [])
         self.assertEqual(
             questions.collisions(questions.all_registers(self.root)), [])
+
+    def test_a_register_that_fails_leaves_no_new_list(self):
+        with mock.patch.object(questions,
+                               'update',
+                               side_effect=questions.QuestionsError('full')):
+            with self.assertRaisesRegex(questions.QuestionsError, 'full'):
+                self._register()
+        self.assertFalse((self.root / frontier.path('toy')).exists())
+
+    def test_a_register_that_fails_leaves_a_list_as_it_was(self):
+        register = {
+            name: {
+                'number': number,
+                'title': title,
+                'listed': '2026-11-24',
+                'status': questions.OPEN,
+            } for name, number, title in (('the_gap', 4, 'The gap'),
+                                         ('another_gap', 5, 'Another gap'))
+        }
+        self._write('toy', frontier_test.GOOD, register)
+        with mock.patch.object(questions,
+                               'update',
+                               side_effect=questions.QuestionsError('full')):
+            with self.assertRaisesRegex(questions.QuestionsError, 'full'):
+                self._register()
+        self.assertEqual(self._list(), frontier_test.GOOD)
+        self.assertEqual(questions.load(self.root, 'toy'), register)
+
+    def test_an_id_is_checked_before_anything_is_written(self):
+        statement.require_new(self.root, 'toy', 'three_agents')
+        self._register()
+        for domain in ('toy', 'other'):
+            with self.assertRaisesRegex(statement.StatementError,
+                                        'domains/toy/questions.json already'):
+                statement.require_new(self.root, domain, 'three_agents')
 
     def test_a_number_taken_elsewhere_is_not_given_twice(self):
         self._register(taken=30)
