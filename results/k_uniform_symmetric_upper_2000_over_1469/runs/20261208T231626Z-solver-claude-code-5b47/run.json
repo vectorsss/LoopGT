@@ -1,0 +1,33 @@
+{
+  "run_id": "20261208T231626Z-solver-claude-code-5b47",
+  "status": "completed",
+  "role": "solver",
+  "backend": "claude-code",
+  "backend_version": "2.1.340",
+  "model": "claude-sonnet-5-5",
+  "reported_model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "b718ef434644bee4a4c7e3a3ba6a495da16105ec",
+  "started": "2026-12-08T23:16:26+00:00",
+  "finished": "2026-12-08T23:21:47+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": null,
+  "review_kind": null,
+  "reviewed_files": null,
+  "reviewed_imports": null,
+  "review_sha256": null,
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 26,
+    "output_tokens": 8774,
+    "cache_read_input_tokens": 926679,
+    "cache_creation_input_tokens": 88893
+  }
+}

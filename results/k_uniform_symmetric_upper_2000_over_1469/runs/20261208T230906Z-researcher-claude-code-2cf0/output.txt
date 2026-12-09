@@ -1,0 +1,12 @@
+The plan is in `runs/20261208T230906Z-researcher-claude-code-2cf0/plan.json`, with three routes. I split the Solvers 2 on `upper` and 1 on `lower`, the reverse of the scheduler's split. I changed no tracked file, committed nothing, and developed no claim, so the plan has no review level.
+
+**Why the split changed.** I ran some quick LP experiments in the run's `scratch/` folder. They are my own scratch runs and nobody has checked them:
+- **Re-tuning the existing proof:** the verified 250/179 proof uses μ = 71/250 and gives 1 of 3 facility types a fixed share of 3/5. With only those two constants re-tuned, the same argument can reach about μ ≈ 0.2822, which is about 1.3931. That is a small gain still within reach.
+- **Varying the 3/5 share by facility:** conditions A and C of that proof are applied facility by facility (`condA_f` and `condC_f` in `Main.lean`), so the 3/5 can differ from one facility to the next. The LP then went down to about μ ≈ 0.264, about 1.359. When the share depends only on d/x, the ratio of a facility's load gap to its load, it reached about 1.385 with 4 steps and about 1.374 with 8.
+- **Lower side:** a search over small games never went above 4/3. It covered 2 players with up to 9 facilities, 3 players with up to 6, and 4 players with up to 5. Beating 1.35188 is the question that de Jong, Kern, Steenhuisen and Uetz (2018) left open, so one Solver is enough there.
+
+These figures are targets, not proved bounds. Lean decides each attempt.
+
+- **upper**, per-facility split weight in the layer-cake density: the 3/5 share is applied one facility at a time, and letting it vary moved the scheme's limit from about 1.393 to about 1.36 in the planner's LP.
+- **upper**, re-tune the constants of the 250/179 scheme: a near-certain small gain to about 1.3937–1.3947, kept as insurance if the first route fails in Lean.
+- **lower**, LP over latencies on player-symmetric designs of moderate size: small games found nothing above 4/3 and large ones are ruled out in the limit, so the only open ground is moderate player counts (3 to 12) with exact rational LPs.

@@ -1,0 +1,10 @@
+I proved a better upper bound, **2000/1469 ≈ 1.3615**, for `affine_congestion@k_uniform_symmetric`; the previous best was 250/179 ≈ 1.3966. The audit reports `proved` using only the three standard axioms, `freeze check` passes, and the work is committed on the current branch. I did not push it or open a pull request.
+
+I followed the planner's route. The proof reuses the 250/179 argument with μ = 531/2000. The fixed 3/5 split of an overloaded facility's credit now depends on that facility's load `x` and gap `d`. The weight is `HH(x,d) / (μx² − xd + d²)`, where `HH` is the largest of zero and six linear functions. `Pieces.lean` is generated from an exact rational table of 46 multiplier pairs.
+
+The bound can probably be pushed a little lower. My table builder failed at μ = 0.265, but only with the weight functions I tried, so that is not a proven limit of the method.
+
+ATTEMPT: proved 2000/1469
+METHOD: Layer-cake argument of 250/179 with a per-facility split weight HH(x,d)/Q(x,d), HH a maximum of zero and six linear functions, with weights and 46 level multipliers found by LP and checked exactly in Lean.
+OBSTACLE: none
+SEARCHED: mu = 53/200 with six linear functions for the weight numerator; LP for the weight, then greedy construction of the level multipliers; no first multiplier piece was found
