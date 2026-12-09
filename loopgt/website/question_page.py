@@ -12,6 +12,7 @@ from loopgt.records import questions
 from loopgt.website import agents
 from loopgt.website import bounds
 from loopgt.website import bounds_bar
+from loopgt.website import informal_view
 from loopgt.website import layout
 from loopgt.website import markdown
 from loopgt.website import markup
@@ -239,8 +240,9 @@ def render(page: layout.Page, model: models.Model,
     agent = _agent(page, question)
     if agent is not None:
         body = join(body, agent)
-    for part in (bounds_bar.history(page, question), _cites(page, question),
-                 _searched(page, question)):
+    for part in (bounds_bar.history(page, question),
+                 informal_view.of_question(page, question),
+                 _cites(page, question), _searched(page, question)):
         if part is not None:
             body = join(body, part)
     return page.render(_title(question),

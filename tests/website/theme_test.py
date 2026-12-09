@@ -40,6 +40,7 @@ PAIRS = (
     ('blue-fg', 'blue-bg'),
     ('grey-fg', 'grey-bg'),
     ('amber-fg', 'amber-bg'),
+    ('red-fg', 'red-bg'),
     ('warn-fg', 'warn-bg'),
     ('graph-line', 'canvas'),
     ('ink', 'canvas'),

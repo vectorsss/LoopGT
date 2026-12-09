@@ -17,6 +17,7 @@ from loopgt.website.markup import el
 from loopgt.website import papers
 from loopgt.website import relations
 from loopgt.website import results
+from loopgt.website import trust
 from loopgt.website import wording
 
 _WIDTHS = (240, 320, 304)
@@ -257,10 +258,11 @@ def of_paper(page: layout.Page, paper: papers.Paper) -> markup.Html | None:
                 wording.GRAPH_REPRODUCED_DETAIL, 'green',
                 page.url(f'{layout.model_path(model.name)}#reproduced')), []))
     for result in page.corpus.citing(paper):
-        is_new = result.grade in (ledger.SUBSTANTIVE, ledger.INCREMENTAL)
+        # An informal result is not drawn as new: no machine checked it.
+        is_new = result.informal is None and result.grade in (
+            ledger.SUBSTANTIVE, ledger.INCREMENTAL)
         detail = ' · '.join((wording.grade(result.grade),
-                             wording.TRUST_SHORT.get(result.record.trust_level,
-                                                     '')))
+                             trust.short(result.record.trust_level)))
         rows.append((Box(result.title, detail, 'blue' if is_new else 'grey',
                          page.url(layout.result_path(result.result_id))),
                      _others(page, paper, result)))

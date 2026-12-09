@@ -66,7 +66,7 @@ def _results(page: layout.Page, model: models.Model) -> markup.Html | None:
     questions."""
     found = [
         r for r in page.corpus.results
-        if r.record.domain == model.name and not r.solution
+        if r.record.domain == model.name and r.is_claim
     ]
     if not found:
         return None

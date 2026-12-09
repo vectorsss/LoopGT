@@ -40,6 +40,8 @@
   --grey-edge: #c5cad3;
   --amber-bg: #fdf0d5;
   --amber-fg: #7a4a00;
+  --red-bg: #fde8e8;
+  --red-fg: #8a1c1c;
   --warn-bg: #fffbf2;
   --warn-fg: #7a4a00;
   --canvas: #fafbfc;
@@ -78,6 +80,8 @@
     --grey-edge: #4a525e;
     --amber-bg: #3a2b0b;
     --amber-fg: #f2c879;
+    --red-bg: #3b1414;
+    --red-fg: #f5b5b5;
     --warn-bg: #261e0e;
     --warn-fg: #f2c879;
     --canvas: #13161b;
@@ -116,6 +120,8 @@
   --grey-edge: #4a525e;
   --amber-bg: #3a2b0b;
   --amber-fg: #f2c879;
+  --red-bg: #3b1414;
+  --red-fg: #f5b5b5;
   --warn-bg: #261e0e;
   --warn-fg: #f2c879;
   --canvas: #13161b;
@@ -809,6 +815,25 @@ footer .wide {
 .amber {
   background: var(--amber-bg);
   color: var(--amber-fg);
+}
+
+/* An informal result that a proof in Lean contradicted. */
+.red {
+  background: var(--red-bg);
+  color: var(--red-fg);
+}
+
+/* What the page of an informal result says under its heading. */
+.informal {
+  max-width: 68ch;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 6px;
+}
+
+.informal a {
+  color: inherit;
+  text-decoration: underline;
 }
 
 /* The group of a question, open or left the list: outlined, so that the

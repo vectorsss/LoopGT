@@ -5,6 +5,7 @@ from loopgt.records import ledger
 from loopgt.records import sources
 from loopgt.website import bounds_bar
 from loopgt.website import history
+from loopgt.website import informal_view
 from loopgt.website import layout
 from loopgt.website import markup
 from loopgt.website.markup import el
@@ -13,14 +14,15 @@ from loopgt.website import relations
 from loopgt.website import results
 from loopgt.website import runs
 from loopgt.website import text
+from loopgt.website import trust
 from loopgt.website import wording
 
 
 def _head(page: layout.Page, result: results.Result) -> markup.Html:
     record = result.record
     tags = [
-        layout.badge(wording.TRUST.get(record.trust_level, record.trust_level),
-                     'green' if record.trust_level != 'L5' else 'amber'),
+        layout.badge(trust.name(record.trust_level),
+                     trust.colour(record.trust_level)),
         layout.badge(wording.STATEMENT_LEVELS[result.level],
                      layout.level_colour(result.level)),
         layout.badge(wording.SOLUTION_BADGE)
@@ -31,6 +33,9 @@ def _head(page: layout.Page, result: results.Result) -> markup.Html:
         tags.append(layout.badge(wording.STALE, 'amber'))
     if result.is_rejected:
         tags.append(layout.badge(wording.REJECTED, 'amber'))
+    elif result.informal is not None:
+        # No machine verifies it: its state says what has become of it.
+        tags.append(informal_view.badge(result))
     elif not result.is_proved:
         tags.append(layout.badge(wording.NOT_VERIFIED, 'amber'))
     if result.sealed is not None:
@@ -45,7 +50,8 @@ def _head(page: layout.Page, result: results.Result) -> markup.Html:
                  el('code', layout.breakable(result.result_id)),
                  class_='crumbs'),
               el('h1', result.title),
-              el('p', join(*tags, sep=' ')),
+              el('p', join(*(tag for tag in tags if tag), sep=' ')),
+              informal_view.banner(page, result),
               class_='head')
 
 
@@ -70,6 +76,7 @@ def _statement(page: layout.Page, result: results.Result) -> markup.Html:
                    layout.question_path(question.question_id)),
                class_='note'))
         content.append(bounds_bar.panel(question, None, result.result_id))
+    content += informal_view.statement(page, result)
     if result.statement:
         content.append(el('pre', el('code', result.statement)))
     for file in result.files:
@@ -159,8 +166,14 @@ def _review(result: results.Result) -> markup.Html | None:
         anchor='review')
 
 
-def event_text(event: history.Event) -> markup.Html:
-    """Returns what happened to a result, for its own page."""
+def event_text(event: history.Event, informal: bool = False) -> markup.Html:
+    """Returns what happened to a result, for its own page.
+
+    Args:
+        event: The event.
+        informal: Whether the result is an informal one, whose research is
+            a proof that an Informal Prover wrote.
+    """
     if event.kind == history.SEALED:
         return markup.escape(wording.EVENT_SEALED)
     if event.kind == history.CHANGED:
@@ -177,13 +190,16 @@ def event_text(event: history.Event) -> markup.Html:
         return markup.escape(
             wording.EVENT_CORRECTED.format(
                 outcome=wording.reviewed(event.verdict, None)))
-    role = wording.ROLE_RESEARCHER
+    role = trust.PROVER if informal else wording.ROLE_RESEARCHER
     if event.kind == history.REVIEWED:
         role = wording.ROLE_REVIEWER
         what = wording.review_round(event.number, event.verdict, event.grade)
         if event.details:
             changes = '; '.join(event.details)
             what = f'{what} {wording.REQUIRED}{changes}.'
+    elif informal:
+        what = (trust.EVENT_WRITTEN
+                if event.kind == history.PROPOSED else trust.EVENT_REWRITTEN)
     else:
         what = (wording.EVENT_PROPOSED
                 if event.kind == history.PROPOSED else wording.EVENT_REVISED)
@@ -196,7 +212,8 @@ def event_text(event: history.Event) -> markup.Html:
 def _history(result: results.Result) -> markup.Html:
     rows = [
         el('li', layout.time(event.at, minutes=True),
-           el('span', event_text(event))) for event in result.events
+           el('span', event_text(event, result.informal is not None)))
+        for event in result.events
     ]
     return layout.section(wording.HISTORY, el('ol', *rows, class_='events'),
                           el('p', wording.HISTORY_NOTE, class_='note'))
@@ -230,9 +247,9 @@ def _verification(page: layout.Page, result: results.Result) -> markup.Html:
     rows = [
         (wording.LEAN_THEOREM, el('code', layout.breakable(record.lean_theorem))
          if record.lean_theorem else None),
-        (wording.TRUST_LEVEL,
-         wording.TRUST.get(record.trust_level, record.trust_level)),
+        (wording.TRUST_LEVEL, trust.name(record.trust_level)),
         (wording.STATUS, record.status),
+        *informal_view.rows(page, result),
         (wording.STATEMENT_REVIEW, wording.LEVELS[result.level]),
         (wording.STALE, wording.stale(result.stale) if result.stale else None),
         (wording.MODEL_REVIEW,
@@ -304,7 +321,9 @@ def _files(result: results.Result) -> markup.Html:
 def _also(page: layout.Page, result: results.Result) -> markup.Html | None:
     question = (bounds_bar.question_of(page, result.result_id)
                 if result.solution else None)
-    if question is not None:
+    if result.informal is not None:
+        heading, others = informal_view.others(page, result)
+    elif question is not None:
         mine = {b.result_id for b in question.challenge.history
                } - {result.result_id}
         others = [r for r in page.corpus.results if r.result_id in mine]
@@ -313,7 +332,7 @@ def _also(page: layout.Page, result: results.Result) -> markup.Html | None:
         others = [
             other for other in page.corpus.results
             if other.record.domain == result.record.domain and
-            other is not result and not other.solution
+            other is not result and other.is_claim
         ]
         heading = wording.ALSO_ON_MODEL
     if not others:
