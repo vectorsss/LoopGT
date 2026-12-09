@@ -30,6 +30,14 @@ language, and what earlier attempts in your direction tried.
     behind the published bounds.
 *   The route that your task gives, if it gives one. It is another agent's
     advice, which nobody checked.
+*   The earlier drafts on this challenge that your task names, under
+    `runs/earlier/<n>/` in your work tree: the proof of each, and the
+    reports of the checks that read it. A draft that a check stopped shows
+    where a proof of its kind breaks: read that report before you take the
+    same way. A lemma that your task lists as read without a fault you may
+    take over as a lemma of yours, with its statement and its whole proof.
+    Check it as you check your own: the checks read it again in your
+    draft.
 
 ## 2. Find what you can prove
 
