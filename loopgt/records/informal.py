@@ -788,6 +788,12 @@ def specification(root: pathlib.Path, informal: Informal) -> str:
     return f'stale: {reasons[0]}{more}'
 
 
+def state_words(state: State) -> str:
+    """Returns a state in a few words, with the results that make it so:
+    ``contradicted (<solution>)``."""
+    return state.name + (f' ({", ".join(state.by)})' if state.by else '')
+
+
 def report(root: pathlib.Path, results: Sequence[Any]) -> list[str]:
     """Returns what ``status`` says of the informal results: a line for
     each, and how the agents' checks did on them.
@@ -811,8 +817,8 @@ def report(root: pathlib.Path, results: Sequence[Any]) -> list[str]:
         if state is None:
             continue
         informal, _ = parse(result)
-        said = state.name + (f' ({", ".join(state.by)})' if state.by else '')
-        said += ''.join(f'; {reason}' for reason in state.reasons)
+        said = state_words(state) + ''.join(
+            f'; {reason}' for reason in state.reasons)
         lines.append(f'  {result.result_id}: {said}; review level '
                      f'{review_level(root, informal)}; proof checked by '
                      f'{checked_by(result) or "nobody yet"}')

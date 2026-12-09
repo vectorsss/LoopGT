@@ -974,7 +974,9 @@ owner's tools therefore write it: `seal-claim` in its seal commit, and
     base.
 
 A claim therefore reaches `main` without its row, and `main`'s index stays
-behind until `seal-claim` regenerates it. A maintainer's pull request
+behind until `seal-claim` regenerates it, or `seal-solutions`, which
+regenerates an index that is out of date even when it seals nothing. A
+maintainer's pull request
 opened in between is not blocked by that unless it changes `results/` or
 `sealed.lock` itself; then it regenerates the index too. The
 check runs from `main`, so a pull request that changes the format of the

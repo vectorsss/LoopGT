@@ -104,6 +104,29 @@ class SealSolutionsTest(fake_repo.TestCase):
         self.assertIn('sorry', outcome.failed[_UNIT])
         self.assertEqual(seal.level(self.root, _UNIT), seal.DRAFT)
         self.assertEqual(self._status(), 'candidate')
+        # Nothing is sealed. The index lacked the solution, so the delivery
+        # holds the index alone.
+        self.assertTrue(outcome.index)
+        self.assertIn('| candidate |',
+                      (self.root / ledger.INDEX_PATH).read_text())
+        commit = outcome.delivered.commits[0]
+        self.assertEqual(
+            fake_repo.git(self.root, 'show', '--name-only', '--format=',
+                          commit).split(), [ledger.INDEX_PATH])
+        self.assertEqual(
+            fake_repo.git(self.root, 'show', '-s', '--format=%s', commit),
+            'Regenerate the index of the results')
+        # The index is now up to date, and a second run delivers nothing.
+        outcome = self._seal(delivery.COMMIT)
+        self.assertFalse(outcome.index)
+        self.assertEqual(outcome.delivered, delivery.Delivered())
+
+    def test_a_run_on_some_solutions_leaves_the_index_alone(self):
+        self._commit(proved=False)
+        outcome = self._seal(delivery.COMMIT, claims=[_UNIT])
+        self.assertEqual(outcome.sealed, ())
+        self.assertFalse(outcome.index)
+        self.assertFalse((self.root / ledger.INDEX_PATH).exists())
         self.assertEqual(outcome.delivered, delivery.Delivered())
 
     def test_other_solutions_are_skipped_with_a_reason(self):

@@ -658,6 +658,17 @@ def _specification(root: pathlib.Path, result: Result) -> str:
             seal.result_level(root, result.domain, result.result_id))
 
 
+def _status(result: Result, state: informal.State | None) -> str:
+    """What the index shows as a result's status. An informal result has
+    its state after it, with links to the results that make it so: a
+    solution of its challenge may have proved it in Lean since, or
+    contradicted it (``informal.states``)."""
+    if state is None or state.name == result.status:
+        return result.status
+    by = ', '.join(f'[{name}]({name}/)' for name in state.by)
+    return f'{result.status}, {state.name}' + (f' ({by})' if by else '')
+
+
 def _grade_order(result: Result) -> tuple[int, str]:
     """Returns a row's sort key: its grade, ungraded last, then its id."""
     grade = result.review_significance
@@ -680,7 +691,9 @@ def render_table(root: pathlib.Path, results: list[Result]) -> str:
         level of the result's specification (``seal.result_level``), or
         ``stale`` and a reason (``stale_label``); for an informal result,
         the lower level of its Setup and its challenge
-        (``informal.specification``). ``Grade`` is the Reviewer's grade,
+        (``informal.specification``). ``Status`` of an informal result has
+        its state after it (``informal.states``), which is derived from
+        ``results``: pass every record. ``Grade`` is the Reviewer's grade,
         ``-`` before the first review.
     """
     lines = [
@@ -688,6 +701,7 @@ def render_table(root: pathlib.Path, results: list[Result]) -> str:
         '| Claim |',
         '|---|---|---|---|---|---|---|---|',
     ]
+    states = informal.states(root, results)
     for result in sorted(results, key=_grade_order):
         summary = root / paths.RESULTS_DIR / result.result_id / SUMMARY_NAME
         target = f'{result.result_id}/'
@@ -697,7 +711,8 @@ def render_table(root: pathlib.Path, results: list[Result]) -> str:
         cells = [
             _cell(cell)
             for cell in (f'[{result.result_id}]({target})', result.domain,
-                         result.result_class, result.status,
+                         result.result_class,
+                         _status(result, states.get(result.result_id)),
                          result.review_significance or _UNGRADED)
         ]
         cells.append(_text_cell(level))

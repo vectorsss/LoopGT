@@ -497,7 +497,11 @@ which, for every solution that is still a draft and `candidate`:
     challenge. Run on every solution, it also retires a question that
     solutions settled before; run on some, only those of their challenges.
 
-A solution that fails stays a draft, and the outcome says why.
+A solution that fails stays a draft, and the outcome says why. Run on
+every solution, as above, `seal-solutions` also regenerates an index that
+is out of date when it seals nothing, and delivers the index alone: a
+result that no step seals, such as an informal result (below), gets its row
+this way after its merge.
 `auto-paper --auto-solve` does the same for each solution that its Solvers
 prove, in a `seal` stage right after the solution's own stage
 (`seal-solutions` for that claim alone), so its solutions reach `main`
@@ -585,7 +589,11 @@ it. It keeps its record, with what contradicts it, and it fails nothing.
 `python -m loopgt status` lists every informal result with its state, and
 counts those that the agents' review approved, those proved in Lean since
 and those contradicted since: the one measure of the agents' checks on
-real questions.
+real questions. The index shows the state after the status, with links to
+the results that make it so, for example `candidate, contradicted (...)`.
+It changes when a solution of the challenge is sealed, which regenerates
+the index, and nothing seals an informal result itself: after its merge,
+`seal-solutions` gives it its row ("Solutions").
 
 The *review level* of an informal result is that of its specification,
 which is its Setup and its challenge: the lower level of the two, and
