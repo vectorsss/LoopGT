@@ -538,7 +538,7 @@ def _wanted(
     return new, targets
 
 
-def _signature(
+def signature(
         root: pathlib.Path,
         environ: Mapping[str, str]) -> tuple[dict[str, str], dict[str, str]]:
     """What the checks are, for an outcome to name: the sha256 of each of
@@ -674,7 +674,7 @@ def passing(root: pathlib.Path, domain: str,
     if outcome is None:
         return (f'the checks of an informal proof have not been tested on '
                 f'{domain}: run {command}')
-    prompts, models = _signature(root, environ)
+    prompts, models = signature(root, environ)
     changed = sorted(path for path, digest in prompts.items()
                      if digest != outcome.prompts.get(path))
     if changed:
@@ -767,7 +767,7 @@ def _answered(root: pathlib.Path, domain: str,
     the prompts and the models of now: each with what it says."""
     outcome = read_outcome(root, domain)
     if outcome is None or (dict(outcome.prompts), dict(
-            outcome.models)) != _signature(root, environ):
+            outcome.models)) != signature(root, environ):
         return {}
     return {
         str(entry['name']): entry
@@ -931,7 +931,7 @@ def selftest(root: pathlib.Path,
                                     log,
                                     roles=roles)
     base = repository.git('rev-parse', 'HEAD')
-    outcome = Outcome(domain, base, *_signature(root, context.environ), [], [])
+    outcome = Outcome(domain, base, *signature(root, context.environ), [], [])
     return _checked(
         context, repository, outcome,
         _made(context, repository, base, domain, kept, genuine, targets))

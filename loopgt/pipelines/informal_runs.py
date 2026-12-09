@@ -73,6 +73,7 @@ class Draft:
         findings: What each check that ran said, in order; those that did
             not come about included.
         runs: The runs of its checks, in order.
+        run_of: The last run of each check, by the check's name.
     """
     result: str
     commit: str
@@ -85,6 +86,7 @@ class Draft:
     findings: list[informal_checks.Finding] = dataclasses.field(
         default_factory=list)
     runs: list[str] = dataclasses.field(default_factory=list)
+    run_of: dict[str, str] = dataclasses.field(default_factory=dict)
 
 
 def load(repository: delivery.Repository, commit: str, result: str) -> Draft:
@@ -112,6 +114,17 @@ def load(repository: delivery.Repository, commit: str, result: str) -> Draft:
             f'record and its {informal.PROOF_NAME}: {error}') from error
     return Draft(result, commit, unit.domain, unit.question or '', side, value,
                  informal.lemma_count(proof))
+
+
+def output(root: pathlib.Path, run_id: str) -> str:
+    """Returns the last message of a run whose files the root's ``runs/``
+    holds, or '' if there is none."""
+    try:
+        return (root / paths.RUNS_DIR / run_id /
+                run_record.OUTPUT_NAME).read_text(encoding='utf-8',
+                                                  errors='replace')
+    except OSError:
+        return ''
 
 
 def second_environ(environ: Mapping[str, str]) -> dict[str, str]:
@@ -289,6 +302,7 @@ def _checked(context: pipeline.Context, repository: delivery.Repository,
             return record, '', {}
         for draft in drafts:
             draft.runs.append(record.run_id)
+            draft.run_of[check.name] = record.run_id
         if own.git('rev-parse', 'HEAD') != head:
             return (f'the run {record.run_id} of the check "{check.name}" '
                     'committed in its work tree'), '', {}
