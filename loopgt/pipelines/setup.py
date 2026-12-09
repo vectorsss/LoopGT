@@ -81,7 +81,23 @@ _AUTONOMOUS_NOTE = (
     'source before it is sealed. An independent Setup Reviewer and automatic '
     'checks will. The manifest must contain at least one target of kind '
     '"nonempty" (the standing assumptions are satisfiable) and at least one '
-    'of kind "calibration" (a known result from the source).')
+    'of kind "calibration" ({calibration}).')
+# What a calibration target proves: for a paper, and for a statement, which
+# has no theorems of its own.
+_FROM_SOURCE = 'a known result from the source'
+_FROM_STATEMENT = ('a known fact about these definitions, from the '
+                   'literature, or the value of a small instance')
+# What the Modeler and the Setup Reviewer are told when the source is a
+# statement (``loopgt.records.statement``) and not a paper.
+STATEMENT_NOTE = (
+    'The source is not a paper: it is a question as its owner states it, '
+    'with a report on its literature. Model the definitions that the '
+    "question needs, and no more. The owner's definitions hold: where the "
+    'report says that the literature defines a term otherwise, follow the '
+    'statement, and name the difference in the checklist for the human '
+    'review. The bounds and the theorems of the report are the '
+    "literature's, not the statement's: use them for calibration targets, "
+    'never as definitions.')
 _LEAN_ROOT_FILE = f'{paths.LEAN_DIR}/LoopGT.lean'
 
 # Where the Setup pipeline goes next.
@@ -110,6 +126,9 @@ class SetupOptions:
         checkers: Ask the Modeler for certificate checkers and fixtures.
             Without it the Modeler writes none (``agents/roles/modeler.md``).
         bot: The agents act on GitHub as the bot (``run_record.RunOptions``).
+        statement: The source is a statement of a question and the report on
+            its literature (``literature.source``), not a paper: the Modeler
+            and the Setup Reviewer are told so (``STATEMENT_NOTE``).
     """
     max_rounds: int = DEFAULT_MAX_ROUNDS
     permission: str | None = None
@@ -118,6 +137,7 @@ class SetupOptions:
     deliver: str = delivery.NONE
     checkers: bool = False
     bot: bool = False
+    statement: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
@@ -147,9 +167,15 @@ class SetupOutcome:
 
 
 def _modeler_task(domain: str, source: str, objection: str,
-                  checkers: bool) -> str:
-    parts = [f'Domain: {domain}', f'Source: {source}', _AUTONOMOUS_NOTE]
-    if checkers:
+                  options: SetupOptions) -> str:
+    parts = [
+        f'Domain: {domain}', f'Source: {source}',
+        _AUTONOMOUS_NOTE.format(
+            calibration=_FROM_STATEMENT if options.statement else _FROM_SOURCE)
+    ]
+    if options.statement:
+        parts.append(STATEMENT_NOTE)
+    if options.checkers:
         parts.append('This task asks for certificate checkers: write '
                      f'domains/{domain}/checkers.py and its fixtures.')
     else:
@@ -394,10 +420,12 @@ def _review(setup: _Setup) -> str:
     review_path = root / seal.review_file(setup.unit)
     # A stale verdict must not survive a review that writes nothing.
     review_path.unlink(missing_ok=True)
+    parts = [f'Source: {setup.source}']
+    if setup.options.statement:
+        parts.append(STATEMENT_NOTE)
     run_id = pipeline.require_ok(
         setup.run(seal.SETUP_REVIEWER_ROLE,
-                  f'Source: {setup.source}\n\n{pipeline.UNATTENDED}',
-                  setup.unit.name))
+                  '\n\n'.join(parts + [pipeline.UNATTENDED]), setup.unit.name))
     if review_path.is_file():
         shutil.copyfile(review_path,
                         root / paths.RUNS_DIR / run_id / review_path.name)
@@ -543,7 +571,7 @@ def _round(setup: _Setup, state: _State) -> None:
             setup.run(
                 MODELER_ROLE,
                 _modeler_task(domain, setup.source, state.objection,
-                              setup.options.checkers)))
+                              setup.options)))
         state.objection = _precheck(root, domain)
         if state.objection:
             return

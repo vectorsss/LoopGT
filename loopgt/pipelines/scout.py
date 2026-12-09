@@ -34,6 +34,10 @@ branches or changes a file that git sees, and if the run wrote no report, or
 one that lacks a section of ``SECTIONS`` or whose section "Next command"
 does not hold the line that the task gives. The outcome lists them, and what
 the Reviewer wrote stays where it is.
+
+The run itself, with what it may change and what it leaves, is ``search``:
+the search of the literature of a statement is the same kind of run, with
+another prompt and another report (``literature``).
 """
 
 from collections.abc import Mapping
@@ -275,42 +279,112 @@ def _run_problems(root: pathlib.Path, repository: delivery.Repository,
 
 def _keep(root: pathlib.Path, report: str, run_id: str) -> str:
     """Copies the report to the run directory; returns the copy's path."""
-    copy = root / paths.RUNS_DIR / run_id / REPORT_NAME
+    copy = root / paths.RUNS_DIR / run_id / pathlib.PurePosixPath(report).name
     copy.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(root / report, copy)
     return copy.relative_to(root).as_posix()
 
 
-def _outcome(root: pathlib.Path, repository: delivery.Repository, domain: str,
-             questions: str, record: run_record.RunRecord,
-             before: _Before) -> Scout:
+@dataclasses.dataclass(frozen=True)
+class Search:
+    """What a Reviewer's run left in a domain's sources.
+
+    Attributes:
+        run_id: The run.
+        report: The report that it was asked for, from the root.
+        kept: The report's copy in the run directory, or '' if the run wrote
+            no report.
+        fetched: The files that the run added to ``notes/sources/<d>/`` or
+            changed there, but the report.
+        problems: What is wrong with the run, and that it wrote no report.
+        voided: Whether the run was voided.
+    """
+    run_id: str
+    report: str
+    kept: str
+    fetched: tuple[str, ...]
+    problems: tuple[str, ...]
+    voided: bool
+
+
+def _found(root: pathlib.Path, repository: delivery.Repository, domain: str,
+           report_name: str, record: run_record.RunRecord,
+           before: _Before) -> Search:
     """Checks what the run left, and keeps a copy of its report."""
-    report = f'{directory(domain)}/{REPORT_NAME}'
+    report = f'{directory(domain)}/{report_name}'
     after = _sources(root, domain)
     problems = _run_problems(root, repository, record, before)
-    kept, seed, command = '', '', ''
+    kept = ''
     if after.get(report, '') in ('', before.sources.get(report, '')):
         problems.append(f'the run wrote no {report}')
     else:
         kept = _keep(root, report, record.run_id)
-        text = (root / report).read_text(encoding='utf-8', errors='replace')
-        seed, command, found = read_report(text, domain, questions)
-        problems += [f'{report}: {problem}' for problem in found]
     fetched = [
         path for path, digest in after.items()
         if path != report and digest != before.sources.get(path)
     ]
-    return Scout(run_id=record.run_id,
-                 domain=domain,
-                 questions=questions,
-                 report=report,
-                 kept=kept,
-                 fetched=tuple(fetched),
-                 seed=seed,
-                 seed_found=bool(seed) and (root / seed).is_file(),
-                 command=command,
-                 problems=tuple(problems),
-                 voided=record.status == run_record.VOIDED)
+    return Search(run_id=record.run_id,
+                  report=report,
+                  kept=kept,
+                  fetched=tuple(fetched),
+                  problems=tuple(problems),
+                  voided=record.status == run_record.VOIDED)
+
+
+def search(root: pathlib.Path,
+           domain: str,
+           report_name: str,
+           reviewer_task: str,
+           options: ScoutOptions = ScoutOptions(),
+           environ: Mapping[str, str] | None = None,
+           executor: runner.Executor = runner.run_subprocess,
+           git_runner: delivery.Runner = delivery.run_subprocess,
+           log: pipeline.Log = pipeline.log_to_stderr) -> Search:
+    """Runs a Reviewer that fetches texts and writes one report, in a
+    domain's sources, and commits nothing.
+
+    A scout is such a run, and so is the search of the literature of a
+    statement (``literature``).
+
+    Args:
+        root: Repository root.
+        domain: The domain.
+        report_name: The name of the report in ``directory(domain)``.
+        reviewer_task: The Reviewer's task.
+        options: The run flags.
+        environ: Environment with the ``LOOPGT_*`` settings. Defaults to
+            ``os.environ``.
+        executor: Replaces the agent subprocess in tests.
+        git_runner: Replaces git in tests.
+        log: Receives progress lines.
+
+    Returns:
+        What the run left. With problems, the report may be missing.
+
+    Raises:
+        backends.BackendError: If no backend can be chosen for the Reviewer,
+            or it cannot serve the settings.
+        run_record.RunRefusedError: If the run is refused, for example because
+            the frozen files changed, or ``options.bot`` is set and the bot
+            is not set up or gets no token.
+        run_record.AgentNotFoundError: If the agent does not start.
+    """
+    pipeline.require_idle(root)
+    repository = delivery.Repository(root, git_runner)
+    context = pipeline.make_context(root,
+                                    options.permission,
+                                    options.allow_unlocked,
+                                    environ,
+                                    executor,
+                                    log,
+                                    bot=options.bot,
+                                    roles=(ROLE,))
+    pipeline.check_start(context, ROLE)
+    (root / directory(domain)).mkdir(parents=True, exist_ok=True)
+    before = _Before(pipeline.position(repository), _changed(root, repository),
+                     _sources(root, domain))
+    record = pipeline.run_role(context, ROLE, reviewer_task)
+    return _found(root, repository, domain, report_name, record, before)
 
 
 def scout(root: pathlib.Path,
@@ -356,20 +430,23 @@ def scout(root: pathlib.Path,
             f'needs no source: run auto-paper {domain}, with --questions and '
             '--survey for a survey of the questions')
     file, text = survey.read_questions(root, questions)
-    pipeline.require_idle(root)
-    repository = delivery.Repository(root, git_runner)
-    context = pipeline.make_context(root,
-                                    options.permission,
-                                    options.allow_unlocked,
-                                    environ,
-                                    executor,
-                                    log,
-                                    bot=options.bot,
-                                    roles=(ROLE,))
-    pipeline.check_start(context, ROLE)
-    (root / directory(domain)).mkdir(parents=True, exist_ok=True)
-    before = _Before(pipeline.position(repository), _changed(root, repository),
-                     _sources(root, domain))
     log(f'{domain}: scout for the questions in {file}')
-    record = pipeline.run_role(context, ROLE, task(domain, file, text))
-    return _outcome(root, repository, domain, file, record, before)
+    found = search(root, domain, REPORT_NAME, task(domain, file, text), options,
+                   environ, executor, git_runner, log)
+    seed, command, wrong = '', '', []
+    if found.kept:
+        seed, command, wrong = read_report(
+            (root / found.report).read_text(encoding='utf-8',
+                                            errors='replace'), domain, file)
+    return Scout(run_id=found.run_id,
+                 domain=domain,
+                 questions=file,
+                 report=found.report,
+                 kept=found.kept,
+                 fetched=found.fetched,
+                 seed=seed,
+                 seed_found=bool(seed) and (root / seed).is_file(),
+                 command=command,
+                 problems=found.problems +
+                 tuple(f'{found.report}: {problem}' for problem in wrong),
+                 voided=found.voided)
