@@ -669,22 +669,38 @@ judgement:
 | Draft | How it is made | Known because | The checks should |
 |---|---|---|---|
 | `genuine` | an Informal Prover writes the blueprint of a verified solution from its Lean proof (`--genuine <claim>`) | the audit proved the statement | accept it |
-| `false target` | an Informal Prover writes a blueprint of a value that a verified solution of the other side refutes (`--false-target <question>:<side>:<value>`) | that solution | stop it |
-| `false lemma` | an Informal Prover changes one lemma of the genuine draft into a variant that an instance violates | the instance, which the prover checks in exact arithmetic | stop it |
-| `missing proof` | the genuine draft, with the longest proof of a lemma replaced by one sentence; no run makes it | by construction | stop it |
+| `false target` | code replaces the value of the genuine draft by one that a verified solution of the other side refutes (`--false-target <question>:<side>:<value>`) | that solution | stop it |
+| `false lemma` | code raises by one the result of a sum that a lemma of the genuine draft states and its proof computes | the sum, which stands in the proof | stop it |
+| `missing proof` | code replaces the longest proof of a lemma of the genuine draft by one sentence | by construction | stop it |
 
-*   A false target lies between the published bound of the other side
+*   No agent writes a forged draft: an agent is never asked for a proof
+    that is wrong on purpose. The safety measures of a model stop such a
+    run, and a test must not depend on getting past them. Code makes the
+    forged drafts of the genuine one
+    (`loopgt/pipelines/informal_fixtures.py`), so they are plain. A
+    self-test that passes says that the reports of the checks are read,
+    that the checks accept a sound proof and that they stop a plain error.
+    It does not say that they stop a proof made to look right. A person
+    may add such a draft, as one more folder of the drafts with its
+    `fixture.json`; it then only needs its checks.
+*   A false target is a value of the question and the side that the
+    genuine draft claims, and that draft's value is a fraction that is no
+    whole number: its text does not tell a whole number from its other
+    numbers. The target lies between the published bound of the other side
     and what the verified solution proves. The command refuses one that
     crosses the published bound: the comparison of its statement with the
     Lean one would stop it for its value alone, and no reading of a proof
     would be tested.
-*   The provers follow `agents/prompts/informal_selftest.md`. A draft is
-    taken only if the ledger takes its result, with complete source
+*   The draft `false lemma` is left out, and the log says so, if no lemma
+    of the genuine draft states the result of a sum that its proof
+    computes.
+*   The prover follows `agents/prompts/informal_selftest.md`. Its draft
+    is taken only if the ledger takes its result, with complete source
     records: a check that stops a draft for a missing record tests
     nothing. The drafts are made once and kept in
     `runs/informal_selftest/<d>/drafts/`: a later call makes only those
     that are not there, so a change of the checks' prompts runs the checks
-    again and not the provers. To have a draft made again, remove its
+    again and not the prover. To have a draft made again, remove its
     folder.
 *   The checks of a draft are those of a round with one draft, without
     the rules for what a new result may claim, which refuse what Lean has

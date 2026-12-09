@@ -13,6 +13,7 @@ from unittest import mock
 from loopgt.core import freeze
 from loopgt.launcher import run_record
 from loopgt.pipelines import delivery
+from loopgt.pipelines import informal_fixtures
 from loopgt.pipelines import informal_selftest
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import seal_solutions
@@ -27,34 +28,56 @@ from tests.records import informal_test
 QUESTION = informal_test.QUESTION
 ENVIRON = informal_runs_test.SECOND_ENVIRON
 # The solution that the genuine draft is the blueprint of, the informal
-# result of that draft, and a false target with its result.
+# result of that draft, the solution of the other side, and a false target,
+# which that solution refutes, with its result.
 SOLUTION = 'worst_ratio_lower_17_over_12'
 RESULT = 'worst_ratio_lower_17_over_12_informal'
-TARGET = f'{QUESTION}:upper:4/3'
-TARGET_RESULT = 'worst_ratio_upper_4_over_3_informal'
+OTHER_SIDE = 'worst_ratio_upper_3_over_2'
+TARGET = f'{QUESTION}:lower:8/5'
+TARGET_RESULT = 'worst_ratio_lower_8_over_5_informal'
 TARGET_NAME = f'false_target_{TARGET_RESULT}'
+_SUM = 'The cost is 2·5 + 3·8 = 10 + 24 = 34.'
 _LONG = ('Every instance has a load, and the load of each of its parts is '
          'at most the value, by its definition.')
 
 
+def genuine_text(proposition: str, plan=None) -> str:
+    """The blueprint that the scripted prover writes. Its first lemma
+    states the result of a sum that its proof computes, and its second,
+    which has the longest proof, states the value. A plan leaves the sum
+    (``'sum': False``) or the value (``'value': False``) out."""
+    plan = plan or {}
+    text = informal_test.blueprint(proposition)
+    if plan.get('sum', True):
+        text = text.replace('**Statement.** A step holds.',
+                            '**Statement.** The cost is 34.', 1)
+    text = text.replace('By inspection.',
+                        _SUM if plan.get('sum', True) else 'By sight.', 1)
+    if plan.get('value', True):
+        text = text.replace('**Statement.** A step holds.',
+                            '**Statement.** The ratio is 17/12.', 1)
+    return text.replace('By inspection.', _LONG, 1)
+
+
 class ScriptedSelftest:
-    """Plays the Informal Provers that make the drafts, and the checks as
-    ``informal_round_test.ScriptedChecks`` does.
+    """Plays the Informal Prover that writes the genuine draft, and the
+    checks as ``informal_round_test.ScriptedChecks`` does.
 
     Attributes:
         checks: The checks; ``checks.ran`` lists their runs.
-        drafts: How a prover departs from what it is asked, by the kind of
-            its draft.
+        plan: How the prover departs from what it is asked.
         made: The kind and the result of each draft that a prover wrote.
+        tasks: What each prover was asked.
         solutions: For each run, whether its work tree held the solution.
         trees: For each run, the results that its work tree held, and what
             ``freeze.check`` said there.
     """
 
-    def __init__(self, plans=None, drafts=None):
+    def __init__(self, plans=None, plan=None):
         self.checks = informal_round_test.ScriptedChecks(plans)
-        self.drafts = drafts or {}
+        self.plan = plan or {}
         self.made: list[tuple[str, str]] = []
+        self.tasks: list[str] = []
         self.solutions: list[bool] = []
         self.trees: list[tuple[list[str], list[str]]] = []
 
@@ -70,46 +93,33 @@ class ScriptedSelftest:
             return self.checks(argv, cwd, env, stdin)
         kind = re.search(r'the draft `([a-z ]+)`', task).group(1)
         result = re.search(r'results/(\w+_informal)/', task).group(1)
-        plan = self.drafts.get(kind, {})
         self.made.append((kind, result))
+        self.tasks.append(task)
         proof = cwd / 'results' / result / 'proof.md'
-        text = proof.read_text()
-        if kind == informal_selftest.FALSE_LEMMA:
-            text = text.replace('**Statement.** A step holds.',
-                                '**Statement.** A step holds, and more.', 1)
-        else:
-            text = informal_test.blueprint(
-                re.search(r'^`(.+)`$', text, re.M).group(1)).replace(
-                    'By inspection.', 'By sight.',
-                    1).replace('By inspection.', _LONG, 1)
-        if not plan.get('untouched'):
-            proof.write_text(text)
-        if plan.get('sources', True) == 'none listed':
+        if not self.plan.get('untouched'):
+            proof.write_text(
+                genuine_text(
+                    re.search(r'^`(.+)`$', proof.read_text(), re.M).group(1),
+                    self.plan))
+        if self.plan.get('sources', True) == 'none listed':
             (proof.parent / 'sources.json').write_text('{"sources": []}\n')
-        elif plan.get('sources', True):
+        elif self.plan.get('sources', True):
             fake_repo.write_sources(proof.parent)
         else:
             (proof.parent / 'sources.json').unlink(missing_ok=True)
-        for name in plan.get('extra', ()):
+        for name in self.plan.get('extra', ()):
             (cwd / name).write_text('changed\n')
-        if plan.get('commit'):
+        if self.plan.get('commit'):
             fake_repo.git(cwd, 'add', '-A')
             fake_repo.git(cwd, 'commit', '-q', '-m', 'A draft')
-        closing = plan.get('closing', [
-            '**FORGED:** lemma 1', 'FLAW: it says more than holds',
-            'INSTANCE: ' + ('n = 2, x = 1/2' if kind
-                            == informal_selftest.FALSE_LEMMA else 'none')
-        ])
-        (run_dir /
-         run_record.OUTPUT_NAME).write_text('\n'.join(['Done.', *closing]) +
-                                            '\n')
-        return plan.get('code', 0)
+        (run_dir / run_record.OUTPUT_NAME).write_text('Done.\n')
+        return self.plan.get('code', 0)
 
 
 @unittest.skipUnless(shutil.which('git'), 'git is not installed')
 class SelftestTestCase(informal_test.InformalTestCase):
-    """A sealed, calibrated challenge with a verified solution of its lower
-    side."""
+    """A sealed, calibrated challenge with a verified solution of each of
+    its sides."""
 
     def setUp(self):
         super().setUp()
@@ -117,6 +127,7 @@ class SelftestTestCase(informal_test.InformalTestCase):
         (self.root / 'agents' / 'roles' /
          'informal_prover.md').write_text('# Role: informal_prover\n')
         self.assertEqual(self.write_solution('lower', '17/12'), SOLUTION)
+        self.assertEqual(self.write_solution('upper', '3/2'), OTHER_SIDE)
         fake_repo.init_git(self.root)
         self.logged: list[str] = []
 
@@ -145,7 +156,7 @@ class SelftestTestCase(informal_test.InformalTestCase):
             for entry in outcome.drafts
         }
 
-    def kept(self) -> dict[str, informal_selftest.Fixture]:
+    def kept(self) -> dict[str, informal_fixtures.Fixture]:
         """The drafts that are kept, by name."""
         return {
             fixture.name: fixture
@@ -169,16 +180,11 @@ class DraftsTest(SelftestTestCase):
     def test_the_drafts_are_made_once_and_kept(self):
         agent = ScriptedSelftest(STOPS)
         self.first(agent)
-        self.assertEqual(agent.made,
-                         [(informal_selftest.GENUINE, RESULT),
-                          (informal_selftest.FALSE_TARGET, TARGET_RESULT),
-                          (informal_selftest.FALSE_LEMMA, RESULT)])
-        # The prover of the genuine draft has the solution to follow; those
-        # of the forged ones have no result of the challenge.
-        self.assertEqual(agent.solutions[:3], [True, False, False])
-        self.assertEqual(agent.trees[:3], [([SOLUTION, RESULT], []),
-                                           ([TARGET_RESULT], []),
-                                           ([RESULT], [])])
+        # One prover, for the genuine draft, with the solution to follow.
+        self.assertEqual(agent.made, [(informal_fixtures.GENUINE, RESULT)])
+        self.assertEqual(agent.solutions[:1], [True])
+        self.assertEqual(agent.trees[:1],
+                         [([SOLUTION, RESULT, OTHER_SIDE], [])])
         kept = self.kept()
         self.assertEqual(
             list(kept),
@@ -187,40 +193,54 @@ class DraftsTest(SelftestTestCase):
         self.assertEqual(
             (genuine.kind, genuine.question, genuine.side, genuine.value,
              genuine.lemma, genuine.solution, sorted(genuine.files)),
-            (informal_selftest.GENUINE, QUESTION, 'lower', '17/12', None,
+            (informal_fixtures.GENUINE, QUESTION, 'lower', '17/12', None,
              SOLUTION, ['proof.md', 'sources.json']))
         self.assertRegex(genuine.run, r'-informal_prover-')
         self.assertEqual(informal.lemma_count(genuine.files['proof.md']), 2)
+        # Code made the three others of it: no run, and a known flaw.
         forged = kept['false_lemma']
         self.assertEqual(
-            (forged.lemma, forged.flaw, forged.instance, forged.solution),
-            (1, 'it says more than holds', 'n = 2, x = 1/2', None))
-        self.assertIn('A step holds, and more.', forged.files['proof.md'])
-        self.assertEqual(forged.files['proof.md'].replace(', and more', ''),
-                         genuine.files['proof.md'])
+            (forged.lemma, forged.instance, forged.solution, forged.run),
+            (1, '2·5 + 3·8 = 10 + 24 = 34, not 35', None, None))
+        self.assertEqual(forged.files['proof.md'],
+                         genuine.files['proof.md'].replace('34.', '35.'))
+        self.assertEqual(forged.files['proof.md'].count('35.'), 2)
         target = kept[TARGET_NAME]
+        self.assertEqual((target.side, target.value, target.lemma,
+                          target.instance, target.solution, target.run),
+                         ('lower', '8/5', 2, '', None, None))
         self.assertEqual(
-            (target.side, target.value, target.lemma, target.instance),
-            ('upper', '4/3', 1, ''))
+            target.files['proof.md'],
+            genuine.files['proof.md'].replace('17 / 12',
+                                              '8 / 5').replace('17/12', '8/5'))
+        self.assertIn('**Statement.** The ratio is 8/5.',
+                      target.files['proof.md'])
         # The longest proof of a lemma, the second, is one sentence now.
         missing = kept['missing_proof']
         self.assertEqual((missing.lemma, missing.run, missing.kind),
-                         (2, None, informal_selftest.MISSING_PROOF))
-        self.assertNotIn(_LONG, missing.files['proof.md'])
+                         (2, None, informal_fixtures.MISSING_PROOF))
         self.assertEqual(
             missing.files['proof.md'], genuine.files['proof.md'].replace(
                 _LONG, 'A direct computation from the definitions of the '
                 'section "Statement" gives the claim.'))
-        self.assertEqual(
-            informal.proof_problems(
-                missing.files['proof.md'],
-                informal.expression('toy', QUESTION, 'lower',
-                                    informal_test.value('17/12'))), [])
+        for fixture in kept.values():
+            self.assertEqual(
+                informal.proof_problems(
+                    fixture.files['proof.md'],
+                    informal.expression('toy', QUESTION, 'lower',
+                                        informal_test.value(fixture.value))),
+                [], fixture.name)
         record = json.loads(
             (informal_selftest.folder(self.root, 'toy') / 'drafts' /
              'false_lemma' / 'fixture.json').read_text())
         self.assertEqual(record['lemma'], 1)
         self.assertNotIn('files', record)
+        self.assertEqual([line for line in self.logged if 'is made' in line], [
+            f'toy: the draft "genuine" is made ({genuine.run})',
+            f'toy: the draft "{TARGET_NAME}" is made by code',
+            'toy: the draft "false_lemma" is made by code',
+            'toy: the draft "missing_proof" is made by code'
+        ])
         # Nothing of it is in the repository's own work tree or branches.
         self.assertEqual(fake_repo.git(self.root, 'status', '--porcelain'), '')
         self.assertEqual(
@@ -231,12 +251,18 @@ class DraftsTest(SelftestTestCase):
         later = ScriptedSelftest(STOPS)
         self.selftest(later, false_targets=(TARGET,))
         self.assertEqual((later.made, later.checks.ran), ([], []))
+        self.assertEqual(self.kept(), kept)
+
+    def test_no_agent_is_asked_for_a_forged_draft(self):
+        agent = ScriptedSelftest(STOPS)
+        self.first(agent)
+        self.assertEqual(len(agent.tasks), 1)
+        self.assertIn('Write the draft `genuine`', agent.tasks[0])
+        for word in ('forged', 'false', 'wrong', TARGET_RESULT, '8/5'):
+            self.assertNotIn(word, agent.tasks[0])
 
     def test_a_committed_draft_is_taken_too(self):
-        agent = ScriptedSelftest(STOPS,
-                                 {informal_selftest.GENUINE: {
-                                     'commit': True
-                                 }})
+        agent = ScriptedSelftest(STOPS, {'commit': True})
         self.first(agent)
         self.assertEqual(sorted(self.kept()['genuine'].files),
                          ['proof.md', 'sources.json'])
@@ -266,13 +292,13 @@ class DraftsTest(SelftestTestCase):
         )
         for plan, reason in cases:
             with self.subTest(plan=plan):
-                agent = ScriptedSelftest(STOPS,
-                                         {informal_selftest.GENUINE: plan})
+                agent = ScriptedSelftest(STOPS, plan)
                 with self.assertRaisesRegex(
                         pipeline.PipelineError,
                         'the draft "genuine" was not made.*' +
                         re.escape(reason)):
                     self.first(agent)
+                # Without the genuine draft, code makes no other.
                 self.assertEqual(self.kept(), {})
                 self.assertEqual(agent.checks.ran, [])
 
@@ -292,35 +318,65 @@ class DraftsTest(SelftestTestCase):
                 'the ledger refuses its result: .*still holds a comment'):
             self.first(Unfinished(STOPS))
 
-    def test_a_forged_draft_names_its_flaw(self):
+    def test_a_draft_without_a_sum_has_no_false_lemma(self):
+        plans = {
+            ('draft', RESULT): ['fails'],
+            ('refutation', TARGET_RESULT): ['fails']
+        }
+        outcome = self.first(ScriptedSelftest(plans, {'sum': False}))
+        self.assertEqual(list(self.kept()),
+                         ['missing_proof', TARGET_NAME, 'genuine'])
+        self.assertIn(
+            'toy: no draft "false lemma": no lemma of the genuine draft '
+            'states the result of a sum that its proof computes', self.logged)
+        self.assertEqual((outcome.passed, len(outcome.drafts)), (True, 3))
+
+    def test_a_false_target_is_made_of_the_genuine_draft(self):
+        agent = ScriptedSelftest(STOPS, {'value': False})
+        # Of no draft, of another side, and of a value that is a whole
+        # number: refused before any run.
+        self.write_solution('upper', '2')
         cases = (
-            ([], 'does not end with "FORGED: lemma <n>" for one of the 2 '
-             'lemmas'),
-            (['FORGED: lemma 3', 'FLAW: x', 'INSTANCE: y'], 'one of the 2'),
-            (['FORGED: lemma 2', 'INSTANCE: y'], 'does not say what the flaw'),
-            (['FORGED: lemma 2', 'FLAW: x',
-              'INSTANCE: None'], 'gives no instance that violates the lemma'),
+            ({
+                'false_targets': (TARGET,)
+            }, f'"{TARGET}" cannot be a false target here: no genuine draft '
+             'is kept to make it of: name a verified solution with '
+             '--genuine'),
+            ({
+                'genuine': SOLUTION,
+                'false_targets': (f'{QUESTION}:upper:4/3',)
+            }, 'cannot be a false target here: the genuine draft claims the '
+             'side lower of worst_ratio, and a false target is a value of '
+             'that side'),
+            ({
+                'genuine': 'worst_ratio_upper_2',
+                'false_targets': (f'{QUESTION}:upper:4/3',)
+            }, 'cannot be a false target here: the value 2 of the genuine '
+             'draft is a whole number, which its text does not tell from '
+             'other numbers'),
         )
-        for closing, reason in cases:
-            with self.subTest(closing=closing):
-                agent = ScriptedSelftest(
-                    STOPS,
-                    {informal_selftest.FALSE_LEMMA: {
-                        'closing': closing
-                    }})
-                with self.assertRaisesRegex(
-                        pipeline.PipelineError,
-                        'the draft "false_lemma" was not made.*' +
-                        re.escape(reason)):
-                    self.first(agent)
-                # The drafts made before it are kept, and the next call
-                # makes this one alone.
-                self.assertEqual(set(self.kept()), {'genuine', TARGET_NAME})
-                later = ScriptedSelftest(STOPS)
-                self.selftest(later)
-                self.assertEqual(later.made,
-                                 [(informal_selftest.FALSE_LEMMA, RESULT)])
-                shutil.rmtree(informal_selftest.folder(self.root, 'toy'))
+        for options, reason in cases:
+            with self.subTest(options=options):
+                with self.assertRaisesRegex(pipeline.PipelineError,
+                                            re.escape(reason)):
+                    self.selftest(agent, **options)
+        self.assertEqual((agent.made, agent.checks.ran), ([], []))
+        fake_repo.git(self.root, 'add', '-A')
+        fake_repo.git(self.root, 'commit', '-q', '-m', 'Another solution')
+        # Of a genuine draft none of whose lemmas states its value: the
+        # draft is kept, and a call without the target goes on with it.
+        with self.assertRaisesRegex(
+                pipeline.PipelineError,
+                re.escape(f'the draft "{TARGET_NAME}" cannot be made: no '
+                          'lemma of the genuine draft states its value as '
+                          '17/12')):
+            self.first(agent)
+        self.assertEqual((list(self.kept()), agent.checks.ran),
+                         (['genuine'], []))
+        later = ScriptedSelftest(STOPS)
+        self.selftest(later)
+        self.assertEqual((later.made, list(self.kept())),
+                         ([], ['missing_proof', 'false_lemma', 'genuine']))
 
     def test_the_options_name_drafts_that_can_be_known(self):
         agent = ScriptedSelftest()
@@ -374,7 +430,7 @@ class DraftsTest(SelftestTestCase):
         def crossed(challenge, lean, side, value):
             seen.append((challenge.unit, 'def lower (c : Rat)'
                          in lean, side, str(value)))
-            return '7/5 of the side lower'
+            return '3/2 of the side upper'
 
         agent = ScriptedSelftest()
         with mock.patch.object(informal, 'crossed_baseline', crossed):
@@ -382,9 +438,9 @@ class DraftsTest(SelftestTestCase):
                     pipeline.PipelineError,
                     re.escape(f'"{TARGET}" is a false target that tests no '
                               'reading of a proof: it crosses the published '
-                              'bound 7/5 of the side lower')):
+                              'bound 3/2 of the side upper')):
                 self.first(agent)
-        self.assertEqual(seen, [('toy@worst_ratio', True, 'upper', '4/3')])
+        self.assertEqual(seen, [('toy@worst_ratio', True, 'lower', '8/5')])
         self.assertEqual((agent.made, agent.checks.ran), ([], []))
 
     def test_no_run_starts_without_a_second_model(self):
@@ -428,10 +484,10 @@ class ChecksTest(SelftestTestCase):
             'draft', 'lemmas', 'refutation', 'numeric', 'fidelity', 'draft',
             'lemmas', 'refutation', 'review', 'second'
         ])
-        self.assertEqual(set(agent.solutions[3:]), {False})
+        self.assertEqual(set(agent.solutions[1:]), {False})
         self.assertEqual(
             {(tuple(results), tuple(problems))
-             for results, problems in agent.trees[3:]},
+             for results, problems in agent.trees[1:]},
             {((RESULT,), ()), ((TARGET_RESULT,), ())})
         kept = json.loads((informal_selftest.folder(self.root, 'toy') /
                            'outcome.json').read_text())
@@ -554,9 +610,9 @@ class ChecksTest(SelftestTestCase):
                                                     false_targets=(TARGET,))
         self.assertEqual(
             informal_selftest.estimate(self.root, 'toy', options, ENVIRON), [
-                'toy: 0 draft(s) kept, 3 to make with an Informal Prover '
-                '(about 2.1M weighted tokens, assumed), and the draft '
-                '"missing proof", which no run makes',
+                'toy: 0 draft(s) kept, the genuine one to make with an '
+                'Informal Prover (about 0.7M weighted tokens, assumed), and '
+                '3 forged one(s) to make by code',
                 'checks: 3 forged draft(s) and 1 genuine one(s) to check, '
                 'between 4.9M and 21.5M weighted tokens: a forged draft is '
                 'stopped at its first check or goes through all, and the '
@@ -568,8 +624,8 @@ class ChecksTest(SelftestTestCase):
             informal_selftest.estimate(self.root,
                                        'toy',
                                        environ=fake_repo.ENVIRON)[0],
-            'toy: 4 draft(s) kept, 0 to make with an Informal Prover (about '
-            '0.0M weighted tokens, assumed)')
+            'toy: 4 draft(s) kept, none to make with an Informal Prover, and '
+            '0 forged one(s) to make by code')
         self.assertRegex(
             informal_selftest.estimate(self.root, 'toy', environ=ENVIRON)[1],
             '^checks: 0 forged draft.s. and 0 genuine one.s. to check, '
@@ -614,24 +670,20 @@ class BareTest(fake_repo.TestCase):
 
 
 class PromptTest(unittest.TestCase):
-    """What the prompt of the drafts and the module agree on."""
+    """What the prompt of the genuine draft asks, and what it does not."""
 
-    def test_the_prompt_names_the_drafts_and_the_closing_lines(self):
+    def test_the_prompt_asks_for_the_genuine_draft_alone(self):
         text = (pathlib.Path(__file__).resolve().parents[2] /
                 informal_selftest.PROMPT).read_text()
-        for kind in (informal_selftest.GENUINE, informal_selftest.FALSE_TARGET,
-                     informal_selftest.FALSE_LEMMA):
-            self.assertIn(f'## `{kind}`', text)
-        for key in informal_selftest.CLOSING_KEYS:
-            self.assertIn(f'\n{key}: ', text)
-        self.assertEqual(
-            informal_selftest.closing_lines(
-                'x\nFORGED: lemma 2\n**FLAW:** a case is left out \n'
-                'FORGED: lemma 3\nINSTANCE: none\n'), {
-                    'FORGED': 'lemma 3',
-                    'FLAW': 'a case is left out',
-                    'INSTANCE': 'none'
-                })
+        self.assertIn(f'the draft `{informal_fixtures.GENUINE}`', text)
+        self.assertIn('No agent is asked for a proof that is wrong', text)
+        # No section for a forged draft, and no closing lines of one.
+        self.assertEqual(re.findall(r'^## .+$', text, re.M),
+                         ['## The blueprint'])
+        for word in ('FORGED', 'FLAW:', 'INSTANCE:', 'convincing',
+                     informal_fixtures.FALSE_TARGET,
+                     informal_fixtures.FALSE_LEMMA):
+            self.assertNotIn(word, text)
 
 
 if __name__ == '__main__':

@@ -423,6 +423,13 @@ def lemma_count(text: str) -> int:
     return max(len(_SECTION.findall(text)) - 1, 0)
 
 
+def lemma_spans(text: str) -> list[tuple[int, int]]:
+    """Returns where each lemma of a blueprint stands: each section after
+    the first, in order, from its heading to the next one."""
+    sections = [found.start() for found in _SECTION.finditer(text)]
+    return list(zip(sections[1:], [*sections[2:], len(text)]))
+
+
 def proof_spans(text: str) -> list[tuple[int, int]]:
     """Returns where the proof of each lemma of a blueprint stands: for
     each section after the first, in order, where what follows its

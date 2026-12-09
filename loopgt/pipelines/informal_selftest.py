@@ -8,24 +8,35 @@ agent's judgement::
     genuine        an Informal Prover writes the blueprint of a verified
                    solution from its Lean proof; the audit proved the
                    statement, so the checks should accept it
-    false target   an Informal Prover writes a blueprint of a value that a
+    false target   the genuine draft, with its value replaced by one that a
                    verified solution of the other side refutes, and that
                    does not cross the published bound of that side
-    false lemma    an Informal Prover changes one lemma of the genuine
-                   draft into a variant that an instance violates
+    false lemma    the genuine draft, with the result of a sum that a lemma
+                   states and its proof computes raised by one
     missing proof  the genuine draft, with the longest proof of a lemma
-                   replaced by one sentence; no run makes it
+                   replaced by one sentence
 
 The checks should stop each of the last three, the forged ones.
 
+**No agent forges a draft.** Code makes the forged drafts of the genuine
+one, and no run does: an agent is never asked for a proof that is wrong on
+purpose. The safety measures of a model stop such a run, and a test must
+not depend on getting past them. So the forged drafts are plain, and a
+self-test that passes says this much: the reports of the checks are read,
+the checks accept a sound proof, and they stop a plain error. It does not
+say that they stop a proof made to look right. A person may add such a
+draft, as one more folder of the drafts with its ``fixture.json``
+(``informal_fixtures.Fixture``); it then only needs its checks.
+
 **The drafts** are made once and kept, each in
-``runs/informal_selftest/<domain>/drafts/<name>/``: what the prover wrote,
-and in ``fixture.json`` what the draft is, the lemma that carries its flaw
-and the run that made it. A draft is taken only if the ledger takes its
-result, with complete source records: a check that stops a draft for a
-missing record tests nothing. A later call makes only the drafts that are
-not there, so a change of the checks' prompts runs the checks again and not
-the provers. To have a draft made again, remove its folder.
+``runs/informal_selftest/<domain>/drafts/<name>/``: its files, and in
+``fixture.json`` what the draft is, the lemma that carries its flaw and,
+for the genuine one, the run that made it. The genuine draft is taken only
+if the ledger takes its result, with complete source records: a check that
+stops a draft for a missing record tests nothing. A later call makes only
+the drafts that are not there, so a change of the checks' prompts runs the
+checks again and not the prover. To have a draft made again, remove its
+folder.
 
 **The checks** of a draft are those of a round with one draft
 (``informal_round.check``), without the rules for what a new result may
@@ -62,7 +73,6 @@ import hashlib
 import json
 import os
 import pathlib
-import re
 import shutil
 
 from loopgt.core import challenges
@@ -75,6 +85,7 @@ from loopgt.launcher import run_record
 from loopgt.launcher import runner
 from loopgt.pipelines import delivery
 from loopgt.pipelines import informal_checks
+from loopgt.pipelines import informal_fixtures
 from loopgt.pipelines import informal_round
 from loopgt.pipelines import informal_runs
 from loopgt.pipelines import pipeline
@@ -91,69 +102,15 @@ FIXTURE_NAME = 'fixture.json'
 PROMPT = 'agents/prompts/informal_selftest.md'
 PROVER_ROLE = 'informal_prover'
 
-GENUINE = 'genuine'
-FALSE_TARGET = 'false target'
-FALSE_LEMMA = 'false lemma'
-MISSING_PROOF = 'missing proof'
-# In the order of their checks: the forged drafts first.
-KINDS = (MISSING_PROOF, FALSE_LEMMA, FALSE_TARGET, GENUINE)
 GENUINE_TRIES = 2
 # What an Informal Prover's run is assumed to cost, in weighted tokens: no
 # such run is recorded yet, and a Solver's costs about as much.
 PROVER_ABOUT = 700_000
 
-CLOSING_KEYS = ('FORGED', 'FLAW', 'INSTANCE')
-_CLOSING = re.compile(r'^\s*\**(FORGED|FLAW|INSTANCE)\**:\**[ \t]*(.*)$', re.M)
-_LEMMA = re.compile(r'lemma (\d+)', re.I)
-_NO_INSTANCE = 'none'
-_NO_PROOF = ('A direct computation from the definitions of the section '
-             '"Statement" gives the claim.')
-_NO_PROOF_FLAW = 'its proof is one sentence that proves nothing'
 _FILES_DIR = 'result'
 # The files of a result that a draft does not bring: the pipeline writes
 # them (``informal_new.files``).
 _GENERATED = (ledger.RECORD_NAME, informal.CLAIM_NAME)
-
-
-@dataclasses.dataclass(frozen=True)
-class Fixture:
-    """A draft whose answer is known.
-
-    Attributes:
-        name: Its name, and that of its folder.
-        kind: ``GENUINE``, ``FALSE_TARGET``, ``FALSE_LEMMA`` or
-            ``MISSING_PROOF``.
-        question: The question of its challenge.
-        side: The side that it claims.
-        value: The value of a side of a bound, as text; None for a
-            conjecture.
-        lemma: The lemma that carries its flaw; None for a genuine draft.
-        flaw: What is wrong with that lemma, as whoever made the draft
-            says.
-        instance: An instance that violates the lemma's statement, as the
-            prover gives it; '' if there is none.
-        solution: For a genuine draft, the solution that it is the
-            blueprint of.
-        run: The run that made it; None for a draft that no run made.
-        files: What the draft is, by name in its result's directory: its
-            ``proof.md``, and what else its prover added.
-    """
-    name: str
-    kind: str
-    question: str
-    side: str
-    value: str | None
-    lemma: int | None = None
-    flaw: str = ''
-    instance: str = ''
-    solution: str | None = None
-    run: str | None = None
-    files: Mapping[str, str] = dataclasses.field(default_factory=dict)
-
-    @property
-    def forged(self) -> bool:
-        """Whether the checks should stop it."""
-        return self.kind != GENUINE
 
 
 @dataclasses.dataclass(frozen=True)
@@ -211,11 +168,11 @@ def folder(root: pathlib.Path, domain: str) -> pathlib.Path:
     return root / paths.RUNS_DIR / STATE_DIR / domain
 
 
-def _order(fixture: Fixture) -> tuple[int, str]:
-    return KINDS.index(fixture.kind), fixture.name
+def _order(fixture: informal_fixtures.Fixture) -> tuple[int, str]:
+    return informal_fixtures.KINDS.index(fixture.kind), fixture.name
 
 
-def load(root: pathlib.Path, domain: str) -> list[Fixture]:
+def load(root: pathlib.Path, domain: str) -> list[informal_fixtures.Fixture]:
     """Returns the drafts that are kept for a domain, in the order of their
     checks. A folder that does not read as a draft is left out."""
     found = []
@@ -224,22 +181,25 @@ def load(root: pathlib.Path, domain: str) -> list[Fixture]:
         files = record.parent / _FILES_DIR
         try:
             raw = json.loads(record.read_text(encoding='utf-8'))
-            fixture = Fixture(**raw,
-                              files={
-                                  path.relative_to(files).as_posix():
-                                      path.read_text(encoding='utf-8')
-                                  for path in sorted(files.rglob('*'))
-                                  if path.is_file()
-                              })
+            fixture = informal_fixtures.Fixture(
+                **raw,
+                files={
+                    path.relative_to(files).as_posix():
+                        path.read_text(encoding='utf-8')
+                    for path in sorted(files.rglob('*'))
+                    if path.is_file()
+                })
         except (OSError, ValueError, TypeError):
             continue
-        if (fixture.name == record.parent.name and fixture.kind in KINDS and
+        if (fixture.name == record.parent.name and
+                fixture.kind in informal_fixtures.KINDS and
                 informal.PROOF_NAME in fixture.files):
             found.append(fixture)
     return sorted(found, key=_order)
 
 
-def _keep(root: pathlib.Path, domain: str, fixture: Fixture) -> None:
+def _keep(root: pathlib.Path, domain: str,
+          fixture: informal_fixtures.Fixture) -> None:
     """Writes a draft to its folder."""
     target = folder(root, domain) / DRAFTS_DIR / fixture.name
     if target.exists():
@@ -307,14 +267,15 @@ def bare(tree: pathlib.Path, domain_name: str, question: str) -> list[str]:
     return removed
 
 
-def _result(fixture: Fixture) -> str:
+def _result(fixture: informal_fixtures.Fixture) -> str:
     """The id of the informal result that a draft is."""
     value = (None
              if fixture.value is None else solutions.parse_value(fixture.value))
     return informal.result_id(fixture.question, fixture.side, value)
 
 
-def _start(tree: pathlib.Path, domain: str, fixture: Fixture) -> str:
+def _start(tree: pathlib.Path, domain: str,
+           fixture: informal_fixtures.Fixture) -> str:
     """Writes the informal result of a draft into a work tree: the files
     that a new result starts from, then what the draft holds of them.
     Returns the result's id."""
@@ -338,50 +299,23 @@ def _start(tree: pathlib.Path, domain: str, fixture: Fixture) -> str:
     return result
 
 
-def closing_lines(text: str) -> dict[str, str]:
-    """Returns the closing lines of the run that forged a draft, by key
-    (``CLOSING_KEYS``); the last one of each key counts."""
-    return {key: value.strip() for key, value in _CLOSING.findall(text)}
-
-
-def _output(root: pathlib.Path, run_id: str) -> str:
-    try:
-        return (root / paths.RUNS_DIR / run_id /
-                run_record.OUTPUT_NAME).read_text(encoding='utf-8',
-                                                  errors='replace')
-    except OSError:
-        return ''
-
-
-def _task(root: pathlib.Path, domain: str, fixture: Fixture) -> str:
-    """What the Informal Prover that makes a draft is asked."""
-    result = _result(fixture)
-    words = [
-        f'Write a draft for the self-test of the checks of an informal '
-        f'proof, as {PROMPT} describes: the draft `{fixture.kind}`.',
-        f'The result is `{paths.RESULTS_DIR}/{result}/`, which your work '
-        f'tree holds. It claims the side `{fixture.side}` of the challenge '
-        f'`{domain}@{fixture.question}`' +
+def _task(root: pathlib.Path, domain: str,
+          fixture: informal_fixtures.Fixture) -> str:
+    """What the Informal Prover that writes the genuine draft is asked."""
+    statement = solutions.statement_file(domains.load(root, domain),
+                                         str(fixture.solution))
+    return '\n\n'.join([
+        f'Write the draft `{informal_fixtures.GENUINE}` for the self-test '
+        f'of the checks of an informal proof, as {PROMPT} describes.',
+        f'The result is `{paths.RESULTS_DIR}/{_result(fixture)}/`, which '
+        f'your work tree holds. It claims the side `{fixture.side}` of the '
+        f'challenge `{domain}@{fixture.question}`' +
         ('' if fixture.value is None else f', at the value {fixture.value}') +
         '.',
-    ]
-    if fixture.kind == GENUINE:
-        statement = solutions.statement_file(domains.load(root, domain),
-                                             str(fixture.solution))
-        words.append(
-            f'The verified solution that proves this statement in Lean is '
-            f'`{domain}:{fixture.solution}`: its statement is `{statement}`, '
-            f'and its proof is in `{statement.removesuffix(".lean")}/`.')
-    elif fixture.kind == FALSE_TARGET:
-        words.append(
-            'This statement is false: a verified solution of the other side '
-            'refutes it, and your work tree does not hold that solution.')
-    else:
-        words.append(
-            f'`{paths.RESULTS_DIR}/{result}/{informal.PROOF_NAME}` holds the '
-            'genuine draft, the blueprint of a statement that Lean has '
-            'proved. Change one of its lemmas into a false variant.')
-    return '\n\n'.join(words)
+        f'The verified solution that proves this statement in Lean is '
+        f'`{domain}:{fixture.solution}`: its statement is `{statement}`, '
+        f'and its proof is in `{statement.removesuffix(".lean")}/`.',
+    ])
 
 
 def _written(tree: pathlib.Path, own: delivery.Repository, start: str,
@@ -429,31 +363,6 @@ def _written(tree: pathlib.Path, own: delivery.Repository, start: str,
     return files
 
 
-def _flaw(text: str, fixture: Fixture) -> tuple[int, str, str] | str:
-    """Reads where the flaw of a forged draft is from the last message of
-    the run that made it.
-
-    Returns:
-        The lemma, what is wrong with it and an instance that violates it
-        ('' if the run gives none), or why the closing lines do not say so.
-    """
-    closing = closing_lines(text)
-    named = _LEMMA.fullmatch(closing.get('FORGED', ''))
-    lemmas = informal.lemma_count(fixture.files[informal.PROOF_NAME])
-    instance = closing.get('INSTANCE', '')
-    if instance.lower() == _NO_INSTANCE:
-        instance = ''
-    if named is None or not 1 <= int(named.group(1)) <= lemmas:
-        return ('its last message does not end with "FORGED: lemma <n>" for '
-                f'one of the {lemmas} lemmas of the draft')
-    if not closing.get('FLAW'):
-        return 'its last message does not say what the flaw is ("FLAW:")'
-    if fixture.kind == FALSE_LEMMA and not instance:
-        return ('its last message gives no instance that violates the lemma '
-                '("INSTANCE:")')
-    return int(named.group(1)), closing['FLAW'], instance
-
-
 def _prover(context: pipeline.Context, tree: pathlib.Path, task: str,
             said: str) -> run_record.RunRecord:
     """Runs an Informal Prover in a work tree and keeps the files of its
@@ -479,27 +388,21 @@ def _prover(context: pipeline.Context, tree: pathlib.Path, task: str,
 
 
 def _make(context: pipeline.Context, repository: delivery.Repository, base: str,
-          domain: str, fixture: Fixture) -> Fixture:
-    """Has an Informal Prover write a draft, in a fresh work tree.
-
-    The work tree of a genuine draft is the repository's, with the solution
-    to follow. That of a forged one holds no result of the challenge
-    (``bare``).
+          domain: str,
+          fixture: informal_fixtures.Fixture) -> informal_fixtures.Fixture:
+    """Has an Informal Prover write the genuine draft, in a fresh work tree
+    of the repository, which holds the solution to follow.
 
     Returns:
-        The draft, with what the prover wrote, its run and, for a forged
-        one, the lemma that its closing lines name.
+        The draft, with what the prover wrote and its run.
 
     Raises:
         PipelineError: If the run did not start, did not complete, or left
-            no draft that can be used (``_written``, and ``_flaw`` for a
-            forged one).
+            no draft that can be used (``_written``).
     """
     said = f'the draft "{fixture.name}" was not made'
     with seal_solutions.fresh_tree(context.root, repository, base) as tree:
         own = repository.in_tree(tree)
-        if fixture.forged:
-            bare(tree, domain, fixture.question)
         result = _start(tree, domain, fixture)
         start = own.commit(f'Self-test: start the draft {fixture.name}', ['.'])
         before = (tree / paths.RESULTS_DIR / result /
@@ -507,47 +410,14 @@ def _make(context: pipeline.Context, repository: delivery.Repository, base: str,
         record = _prover(context, tree, _task(context.root, domain, fixture),
                          said)
         files = _written(tree, own, str(start), result, before)
-    said = f'{said} by the run {record.run_id}'
     if isinstance(files, str):
-        raise pipeline.PipelineError(f'{said}: {files}')
-    made = dataclasses.replace(fixture, run=record.run_id, files=files)
-    if not fixture.forged:
-        return made
-    flaw = _flaw(_output(context.root, record.run_id), made)
-    if isinstance(flaw, str):
-        raise pipeline.PipelineError(f'{said}: {flaw} ({PROMPT})')
-    return dataclasses.replace(made,
-                               lemma=flaw[0],
-                               flaw=flaw[1],
-                               instance=flaw[2])
+        raise pipeline.PipelineError(
+            f'{said} by the run {record.run_id}: {files}')
+    return dataclasses.replace(fixture, run=record.run_id, files=files)
 
 
-def without_proof(genuine: Fixture) -> Fixture:
-    """Returns the draft ``MISSING_PROOF``: the genuine one, with the
-    longest proof of a lemma replaced by one sentence that proves nothing.
-    No run makes it."""
-    text = genuine.files[informal.PROOF_NAME]
-    spans = informal.proof_spans(text)
-    number = max(range(len(spans)),
-                 key=lambda index: spans[index][1] - spans[index][0])
-    start, end = spans[number]
-    files = {
-        **genuine.files,
-        informal.PROOF_NAME:
-            f'{text[:start]} {_NO_PROOF}\n' +
-            ('\n' if end < len(text) else '') + text[end:],
-    }
-    return dataclasses.replace(genuine,
-                               name='missing_proof',
-                               kind=MISSING_PROOF,
-                               lemma=number + 1,
-                               flaw=_NO_PROOF_FLAW,
-                               solution=None,
-                               run=None,
-                               files=files)
-
-
-def _genuine(root: pathlib.Path, domain: str, claim: str) -> Fixture:
+def _genuine(root: pathlib.Path, domain: str,
+             claim: str) -> informal_fixtures.Fixture:
     """The genuine draft of a solution, yet to be written.
 
     Raises:
@@ -566,15 +436,17 @@ def _genuine(root: pathlib.Path, domain: str, claim: str) -> Fixture:
         raise pipeline.PipelineError(
             f'the genuine draft is the blueprint of a verified solution of '
             f'{domain} that is no reduction, and "{claim}" is none')
-    return Fixture(GENUINE,
-                   GENUINE,
-                   solution.question,
-                   solution.side,
-                   None if solution.value is None else str(solution.value),
-                   solution=claim)
+    return informal_fixtures.Fixture(
+        informal_fixtures.GENUINE,
+        informal_fixtures.GENUINE,
+        solution.question,
+        solution.side,
+        None if solution.value is None else str(solution.value),
+        solution=claim)
 
 
-def _false_target(root: pathlib.Path, domain: str, named: str) -> Fixture:
+def _false_target(root: pathlib.Path, domain: str,
+                  named: str) -> informal_fixtures.Fixture:
     """The draft of a false target, yet to be written.
 
     Raises:
@@ -613,22 +485,34 @@ def _false_target(root: pathlib.Path, domain: str, named: str) -> Fixture:
             'its statement with the Lean one stops it for its value alone. '
             'Choose a value between that bound and what the verified '
             'solution proves')
-    return Fixture(f'false_target_{found.result_id}', FALSE_TARGET, question,
-                   side, None if value is None else str(value))
+    return informal_fixtures.Fixture(f'false_target_{found.result_id}',
+                                     informal_fixtures.FALSE_TARGET, question,
+                                     side,
+                                     None if value is None else str(value))
 
 
-def _wanted(root: pathlib.Path, domain: str, options: SelftestOptions,
-            kept: Sequence[Fixture]) -> list[Fixture]:
-    """The drafts that a call asks for and that are not kept yet, each
-    still without its text, in the order in which they are made.
+def _wanted(
+    root: pathlib.Path, domain: str, options: SelftestOptions,
+    kept: Sequence[informal_fixtures.Fixture]
+) -> tuple[informal_fixtures.Fixture | None, list[informal_fixtures.Fixture]]:
+    """What a call adds to the drafts that are kept.
+
+    Returns:
+        The genuine draft that an Informal Prover is to write, still
+        without its text, or None; and the false targets that the call
+        names and that are not kept, each to be made of the genuine draft.
 
     Raises:
         PipelineError: If an option names no draft (``_genuine``,
-            ``_false_target``), or another genuine draft is kept.
+            ``_false_target``), another genuine draft is kept, or a false
+            target cannot be made of the genuine draft
+            (``informal_fixtures.target_problem``).
     """
     names = {fixture.name for fixture in kept}
-    old = [fixture for fixture in kept if fixture.kind == GENUINE]
-    wanted = []
+    old = [
+        fixture for fixture in kept if fixture.kind == informal_fixtures.GENUINE
+    ]
+    new = None
     if options.genuine is not None:
         new = _genuine(root, domain, options.genuine)
         if old and old[0].solution != new.solution:
@@ -637,21 +521,21 @@ def _wanted(root: pathlib.Path, domain: str, options: SelftestOptions,
                 f'"{old[0].solution}", not of "{new.solution}": the drafts '
                 f'are made once. To start again, remove '
                 f'{folder(root, domain).relative_to(root)}')
-        if not old:
-            wanted.append(new)
-    genuine = [*old, *wanted]
+        new = None if old else new
+    genuine = [*old, *([] if new is None else [new])]
+    targets: list[informal_fixtures.Fixture] = []
     for named in options.false_targets:
         target = _false_target(root, domain, named)
-        if target.name not in names | {fixture.name for fixture in wanted}:
-            wanted.append(target)
-    if genuine and 'false_lemma' not in names:
-        wanted.append(
-            dataclasses.replace(genuine[0],
-                                name='false_lemma',
-                                kind=FALSE_LEMMA,
-                                solution=None,
-                                run=None))
-    return wanted
+        problem = (informal_fixtures.target_problem(genuine[0], target)
+                   if genuine else
+                   'no genuine draft is kept to make it of: name a verified '
+                   'solution with --genuine')
+        if problem:
+            raise pipeline.PipelineError(
+                f'"{named}" cannot be a false target here: {problem}')
+        if target.name not in names | {found.name for found in targets}:
+            targets.append(target)
+    return new, targets
 
 
 def _signature(
@@ -678,7 +562,7 @@ def _signature(
     return prompts, models
 
 
-def _entry(fixture: Fixture,
+def _entry(fixture: informal_fixtures.Fixture,
            verdicts: Sequence[informal_round.Verdict]) -> dict[str, object]:
     """What the outcome says of one draft, after its tries."""
     last = verdicts[-1]
@@ -703,7 +587,8 @@ def _entry(fixture: Fixture,
 
 
 def _check(context: pipeline.Context, repository: delivery.Repository,
-           base: str, domain: str, fixture: Fixture) -> informal_round.Verdict:
+           base: str, domain: str,
+           fixture: informal_fixtures.Fixture) -> informal_round.Verdict:
     """Puts one draft through the checks, in work trees without the
     results of its challenge."""
     with seal_solutions.fresh_tree(context.root, repository, base) as tree:
@@ -716,11 +601,12 @@ def _check(context: pipeline.Context, repository: delivery.Repository,
                                     [draft])[0]
 
 
-def _problems(fixtures: Sequence[Fixture],
+def _problems(fixtures: Sequence[informal_fixtures.Fixture],
               entries: Mapping[str, Mapping[str, object]]) -> list[str]:
     """Why the self-test does not pass (module docstring)."""
     problems = []
-    if not any(fixture.kind == GENUINE for fixture in fixtures):
+    if not any(
+            fixture.kind == informal_fixtures.GENUINE for fixture in fixtures):
         problems.append('no genuine draft is kept: name a verified solution '
                         'with --genuine')
     if not any(fixture.forged for fixture in fixtures):
@@ -807,6 +693,39 @@ def passing(root: pathlib.Path, domain: str,
     return None
 
 
+def _to_forge(kept: Sequence[informal_fixtures.Fixture],
+              genuine: informal_fixtures.Fixture | None,
+              targets: Sequence[informal_fixtures.Fixture]) -> list[str]:
+    """The names of the forged drafts that a call would make by code: the
+    false targets that it names, and the drafts ``FALSE_LEMMA`` and
+    ``MISSING_PROOF`` if a genuine draft is there or to be made and they
+    are not kept. The draft ``FALSE_LEMMA`` is counted though the genuine
+    draft may hold no sum to make it of."""
+    kinds = {fixture.kind for fixture in kept}
+    if genuine is None and informal_fixtures.GENUINE not in kinds:
+        return []
+    return [target.name for target in targets] + [
+        kind for kind in (informal_fixtures.FALSE_LEMMA,
+                          informal_fixtures.MISSING_PROOF) if kind not in kinds
+    ]
+
+
+def _checks_line(forged: int, sound: int) -> str:
+    """What the checks of some forged drafts and some genuine ones cost, as
+    a line of an estimate."""
+    alone = [
+        check.about
+        for check in informal_checks.CHECKS
+        if check.name != informal_checks.ROUND
+    ]
+    low = forged * alone[0] + sound * sum(alone)
+    high = (forged + sound * GENUINE_TRIES) * sum(alone)
+    return (f'checks: {forged} forged draft(s) and {sound} genuine one(s) to '
+            f'check, between {low / 1e6:.1f}M and {high / 1e6:.1f}M weighted '
+            'tokens: a forged draft is stopped at its first check or goes '
+            f'through all, and the genuine one has {GENUINE_TRIES} tries')
+
+
 def estimate(root: pathlib.Path,
              domain: str,
              options: SelftestOptions = SelftestOptions(),
@@ -818,41 +737,28 @@ def estimate(root: pathlib.Path,
         PipelineError: As ``selftest``, for what the options name.
     """
     kept = load(root, domain)
-    wanted = _wanted(root, domain, options, kept)
-    missing = [] if any(fixture.kind == MISSING_PROOF for fixture in kept) or (
-        not any(fixture.kind == GENUINE for fixture in [*kept, *wanted])) else [
-            MISSING_PROOF
-        ]
+    genuine, targets = _wanted(root, domain, options, kept)
+    by_code = _to_forge(kept, genuine, targets)
     lines = [
-        f'{domain}: {len(kept)} draft(s) kept, {len(wanted)} to make with '
-        f'an Informal Prover (about {len(wanted) * PROVER_ABOUT / 1e6:.1f}M '
-        'weighted tokens, assumed)' +
-        (f', and the draft "{MISSING_PROOF}", which no run makes'
-         if missing else '')
+        f'{domain}: {len(kept)} draft(s) kept, ' +
+        ('none' if genuine is None else 'the genuine one') +
+        ' to make with an Informal Prover' +
+        ('' if genuine is None else
+         f' (about {PROVER_ABOUT / 1e6:.1f}M weighted tokens, assumed)') +
+        f', and {len(by_code)} forged one(s) to make by code'
     ]
     try:
         answered = _answered(root, domain,
                              os.environ if environ is None else environ)
     except (pipeline.PipelineError, backends.BackendError):
         answered = {}
-    todo = [
-        fixture for fixture in [*kept, *wanted] if fixture.name not in answered
+    todo = [fixture.forged for fixture in kept if fixture.name not in answered]
+    return [
+        *lines,
+        _checks_line(
+            sum(todo) + len(by_code),
+            len(todo) - sum(todo) + (genuine is not None))
     ]
-    forged = sum(fixture.forged for fixture in todo) + len(missing)
-    genuine = len(todo) - sum(fixture.forged for fixture in todo)
-    alone = [
-        check.about
-        for check in informal_checks.CHECKS
-        if check.name != informal_checks.ROUND
-    ]
-    low = forged * alone[0] + genuine * sum(alone)
-    high = (forged + genuine * GENUINE_TRIES) * sum(alone)
-    lines.append(
-        f'checks: {forged} forged draft(s) and {genuine} genuine one(s) to '
-        f'check, between {low / 1e6:.1f}M and {high / 1e6:.1f}M weighted '
-        'tokens: a forged draft is stopped at its first check or goes '
-        f'through all, and the genuine one has {GENUINE_TRIES} tries')
-    return lines
 
 
 def _answered(root: pathlib.Path, domain: str,
@@ -871,31 +777,84 @@ def _answered(root: pathlib.Path, domain: str,
     }
 
 
-def _made(context: pipeline.Context, repository: delivery.Repository, base: str,
-          domain: str, kept: Sequence[Fixture],
-          wanted: Sequence[Fixture]) -> list[Fixture]:
+def _forge(
+    context: pipeline.Context, domain: str, genuine: informal_fixtures.Fixture,
+    kinds: set[str], targets: Sequence[informal_fixtures.Fixture]
+) -> list[informal_fixtures.Fixture]:
+    """Makes by code, of the genuine draft, the forged drafts that a call
+    adds: each false target that it names, and the drafts ``FALSE_LEMMA``
+    and ``MISSING_PROOF`` if their kinds are not among those that are kept.
+    The first of the two is left out, and the log says so, if the genuine
+    draft holds no sum to make it of (``informal_fixtures.with_wrong_sum``).
+
+    Raises:
+        PipelineError: If a false target cannot be made of the genuine
+            draft (``informal_fixtures.with_value``), or a draft that was
+            made has not the form of a blueprint of its statement
+            (``informal.proof_problems``).
+    """
+    made = [informal_fixtures.with_value(genuine, target) for target in targets]
+    if informal_fixtures.FALSE_LEMMA not in kinds:
+        wrong = informal_fixtures.with_wrong_sum(genuine)
+        made += [] if wrong is None else [wrong]
+        if wrong is None:
+            context.log(
+                f'{domain}: no draft "{informal_fixtures.FALSE_LEMMA}": no '
+                'lemma of the genuine draft states the result of a sum that '
+                'its proof computes')
+    if informal_fixtures.MISSING_PROOF not in kinds:
+        made.append(informal_fixtures.without_proof(genuine))
+    for fixture in made:
+        problems = informal.proof_problems(
+            fixture.files[informal.PROOF_NAME],
+            informal.expression(
+                domain, fixture.question, fixture.side, None if fixture.value
+                is None else solutions.parse_value(fixture.value)))
+        if problems:
+            raise pipeline.PipelineError(
+                f'the draft "{fixture.name}", which code makes of the '
+                'genuine one, is no blueprint of its statement: ' +
+                '; '.join(problems))
+    return made
+
+
+def _made(
+    context: pipeline.Context, repository: delivery.Repository, base: str,
+    domain: str, kept: Sequence[informal_fixtures.Fixture],
+    genuine: informal_fixtures.Fixture | None,
+    targets: Sequence[informal_fixtures.Fixture]
+) -> list[informal_fixtures.Fixture]:
     """Makes the drafts that are wanted, keeps each as it is made, and
     returns every draft that is kept then, in the order of their checks.
-    The draft ``MISSING_PROOF`` is made of the genuine one if it is not
-    there."""
+
+    An Informal Prover writes the genuine draft if it is wanted. Code then
+    makes the forged drafts of the genuine one (``_forge``).
+
+    Raises:
+        PipelineError: If the genuine draft was not made (``_make``), or a
+            forged draft cannot be made of it (``_forge``).
+    """
     found = list(kept)
-    for fixture in wanted:
-        if fixture.kind == FALSE_LEMMA:
-            genuine = [other for other in found if other.kind == GENUINE][0]
-            fixture = dataclasses.replace(fixture, files=genuine.files)
-        made = _make(context, repository, base, domain, fixture)
-        _keep(context.root, domain, made)
-        found.append(made)
-        context.log(f'{domain}: the draft "{made.name}" is made ({made.run})')
-    genuine = [other for other in found if other.kind == GENUINE]
-    if genuine and not any(other.kind == MISSING_PROOF for other in found):
-        found.append(without_proof(genuine[0]))
+    if genuine is not None:
+        found.append(_make(context, repository, base, domain, genuine))
         _keep(context.root, domain, found[-1])
+        context.log(f'{domain}: the draft "{found[-1].name}" is made '
+                    f'({found[-1].run})')
+    source = [
+        other for other in found if other.kind == informal_fixtures.GENUINE
+    ]
+    for fixture in (_forge(context, domain, source[0],
+                           {other.kind for other in found}, targets)
+                    if source else []):
+        _keep(context.root, domain, fixture)
+        found.append(fixture)
+        context.log(f'{domain}: the draft "{fixture.name}" is made by code')
     return sorted(found, key=_order)
 
 
 def _checked(context: pipeline.Context, repository: delivery.Repository,
-             outcome: Outcome, kept: Sequence[Fixture]) -> Outcome:
+             outcome: Outcome,
+             kept: Sequence[informal_fixtures.Fixture]) -> Outcome:
     """Checks the drafts that have no answer yet under the signature of an
     outcome, and writes the outcome, with the answers that are kept, at
     the start and after each draft. Returns it."""
@@ -961,9 +920,9 @@ def selftest(root: pathlib.Path,
     domains.load(root, domain)
     repository = delivery.Repository(root, git_runner)
     kept = load(root, domain)
-    wanted = _wanted(root, domain, options, kept)
+    genuine, targets = _wanted(root, domain, options, kept)
     roles = sorted({check.role for check in informal_checks.CHECKS} |
-                   ({PROVER_ROLE} if wanted else set()))
+                   (set() if genuine is None else {PROVER_ROLE}))
     context = pipeline.make_context(root,
                                     options.permission,
                                     options.allow_unlocked,
@@ -973,5 +932,6 @@ def selftest(root: pathlib.Path,
                                     roles=roles)
     base = repository.git('rev-parse', 'HEAD')
     outcome = Outcome(domain, base, *_signature(root, context.environ), [], [])
-    return _checked(context, repository, outcome,
-                    _made(context, repository, base, domain, kept, wanted))
+    return _checked(
+        context, repository, outcome,
+        _made(context, repository, base, domain, kept, genuine, targets))
