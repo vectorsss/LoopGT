@@ -1,0 +1,16 @@
+I reviewed the survey and wrote `domains/pollution_shapley/frontier_review_agent.md`, replacing the earlier review. I kept all five questions and dropped none. That file is the only change I made. `frontier.md` was already modified when I started, and my scratch files are in the run directory. Nothing is committed.
+
+**My order, most important first:**
+
+1. **`stationary_feedback_equilibria_set`** (new): describe all feedback equilibria whose strategies depend on the stock. I found no published answer. An answer would settle questions 2 and 3.
+2. **`constant_equilibrium_worst_feedback`** (new): is the constant equilibrium the worst one for every player? It is the linear-damage version of Jaakkola and Wagener's Theorem 4.6, which is for quadratic damage. It covers asymmetric equilibria too, so it asks more than their result.
+3. **`price_of_stability_feedback`** (new): the cost ratio at the best equilibrium. It needs to be stated as total cost ≤ c · v(I), because the plain ratio is 0/0 when every ē_i = 0 and S = 0.
+4. **`shapley_stock_dependent_equilibrium`** (new, has a defect): with two players the convexity it asks about always holds. So the two-player equilibrium the survey suggests as a counterexample cannot be one. The question only has content for three or more players, and no stock-dependent equilibrium with three or more players is known yet. The next survey should restrict it to n ≥ 3 and name that existence as a prerequisite.
+5. **`convex_game_binding_emissions`** (registered, Q8, kept as required): a standard argument answers it yes. It is the proof already done in Lean for `minimax_characteristic_function_proof`, with the Nash emissions in place of ē, plus two lemmas that are already proved. I checked this by hand, not in Lean, so its novelty is low.
+
+**What I checked myself:**
+- **One-player-type game is fully solvable.** In the symmetric game, the equation for an equilibrium where emissions are not at a bound turns out to be exactly linear (a saddle), which I confirmed with sympy. This makes a full description of the equilibria look within reach. I state it in the review as a hint, not a result.
+- **Worst-case games for the price of anarchy.** In those games the point where the equilibrium branches meet sits at stock 0. That suggests the price of stability may equal the price of anarchy, but it is only a hint.
+- **Survey's example.** The costs it quotes are right: the constant equilibrium costs (2S−1)²/8 more.
+
+**Citations:** I read Jaakkola–Wagener, Benchekroun–Taherkhani and Boucekkine et al. by extracting the PDFs locally, and the survey's citations of them are right. The only gap: Proposition 2.14 of Boucekkine et al. also assumes "coercive", which the survey leaves out. I could not read Wirl (1996), Dockner–Long (1993), Bernhard (2024), Rowat (2007) or the journal version of Benchekroun–Taherkhani; the review lists them, and none of them would change a decision.

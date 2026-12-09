@@ -1,204 +1,179 @@
-Written by an agent (Reviewer, run `20261205T124714Z-reviewer-claude-code-b2b4`), not reviewed by a human.
+Written by an agent (Reviewer, run `20261208T222947Z-reviewer-claude-code-d206`), not reviewed by a human.
 
 # Review of the survey of `pollution_shapley`
 
-This review covers the five questions in `domains/pollution_shapley/frontier.md`. Four of them
-are in the register `questions.json`: `convex_game_binding_emissions`,
-`irrational_behavior_proof`, `stock_dependent_feedback_equilibria` and
-`minimax_characteristic_function`. I keep all four and note below what is wrong with them. One
-question is new: `coalitional_irrational_behavior_proof`. I drop it.
+This review covers the five questions in `domains/pollution_shapley/frontier.md`.
 
-What I read: `AGENTS.md`, `agents/review_examples/negative_examples.md`, the sealed `Setup.lean`,
-`findings.md`, the statement files of the three claims, the four challenges (the
-`convex_game_binding_emissions` challenge is still a draft; the other three are sealed), and
-`result.json`, `summary.md` and `review.md` of `price_of_anarchy`, `shapley_side_payments` and
-`minimax_shapley_shift`. My web searches looked for convexity and core results, corner solutions
-and binding emission bounds in follow-ups of [PZ03], for Yeung's condition applied to coalitions,
-and for multiple Markov perfect equilibria in linear-state pollution games. My scratch scripts are
-in my run directory, `scratch/`.
+*   **Registered.** One is in the register `questions.json`: `convex_game_binding_emissions` (Q8). I keep it and say below what is wrong with it.
+*   **New.** Four are new:
+    *   `constant_equilibrium_worst_feedback`;
+    *   `price_of_stability_feedback`;
+    *   `shapley_stock_dependent_equilibrium`;
+    *   `stationary_feedback_equilibria_set`.
 
-## A short argument that answers three of the questions
+    I keep all four. One of them, `shapley_stock_dependent_equilibrium`, has a defect that the next survey should fix.
 
-All three steps below are my own work and have not been checked in Lean. I checked steps 1 and 2
-in exact rational arithmetic (scripts `scratch/game.py`, `scratch/secdiff.py` and
-`scratch/minimax.py`).
+The survey correctly leaves out the registered Q9, Q10 and Q11: the verified solutions `irrational_behavior_proof_proof`, `stock_dependent_feedback_equilibria_proof` and `minimax_characteristic_function_proof` answer them.
 
-**1. Closed form.** Let $a = \pi / (\gamma (\rho + \delta))$ and $x_{i} = \bar{e}_{i} / a$. Fix a
-coalition $K$ with $k = |K|$, and let the outsiders emit their Nash emissions
-$e_{j}^{N} = \max(0, \bar{e}_{j} - a)$ (`isConstantFNE_iff`). One unit emitted at time $\tau$ adds
-$k \pi / (\rho + \delta)$ to the discounted damage of $K$. So the problem of $K$ separates
-pointwise, and member $i$ emits $\max(0, \bar{e}_{i} - k a)$. This gives
+## What I read and did
 
-$v(K, S, t) = \frac{k \pi}{\rho + \delta} S + \frac{\gamma a^{2}}{\rho} c(K)$, where
-$c(K) = \sum_{i \in K} h(x_{i}, k) + k \sum_{j \notin K} (x_{j} - 1)_{+}$ and
-$h(x, k) = \int_{0}^{k} (x - s)_{+} ds$.
+**Files.** I read:
 
-The same formula with $k = 1$ is the Nash cost $F_{i}$, so it also covers the singletons of
-`charFun`. Under `InteriorEmissions` it reduces to a function of $k$ alone, as the survey says.
+*   `AGENTS.md` and `agents/review_examples/negative_examples.md`;
+*   the sealed `Setup.lean` and `findings.md`;
+*   the statement files of the claims;
+*   the challenges `stock_dependent_feedback_equilibria` and `convex_game_binding_emissions`;
+*   the proofs of the solutions `minimax_characteristic_function_proof` and `irrational_behavior_proof_proof`, and `Lemmas/Value.lean` (`charFun_eq`, `isConstantFNE_iff`);
+*   the summaries of the results of the domain;
+*   the earlier agent review of the survey, which this file replaces.
 
-**2. Convexity for costs in every valid game.** The stock term is additive. So convexity means
-that every second difference of $c$ is $\le 0$. For a coalition $K$ with $k = |K|$ and two
-players $i \ne l$ outside $K$, an exact computation gives
+**Sources.** I read the cited texts with `pdftotext`:
 
-$c(K{+}i{+}l) - c(K{+}i) - c(K{+}l) + c(K) = \sum_{m \in \{i, l\}} \bigl[\int_{k+1}^{k+2} (x_{m} - s)_{+} ds - (x_{m} - 1)_{+}\bigr] - \sum_{j \in K} \int_{k}^{k+1} \bigl[(x_{j} - s)_{+} - (x_{j} - s - 1)_{+}\bigr] ds .$
+*   Jaakkola and Wagener, RES manuscript MS34934, Section 4: the model, Lemma 4.1, Theorems 4.6 to 4.9, footnote 36, Table 1 and Figure 8;
+*   Benchekroun and Taherkhani, CIREQ Cahier 03-2013, Section 2 and Remark 2;
+*   Boucekkine et al., arXiv:2501.01749, Proposition 2.14 and the start of its proof.
 
-Both sums make the expression $\le 0$:
+**Searches.** My web searches covered:
 
-*   In the first sum, $\int_{k+1}^{k+2} (x - s)_{+} ds \le (x - k - 1)_{+} \le (x - 1)_{+}$.
-*   In the second sum, every integrand is $\ge 0$.
+*   nonlinear or multiple Markov perfect equilibria with linear damage and bounded emissions;
+*   a Shapley value or a characteristic function built on a nonlinear Markov equilibrium;
+*   the price of stability in pollution differential games;
+*   Pareto rankings of equilibria in linear-state games with constrained controls.
 
-So $\Gamma(S, t)$ is convex for costs in every valid game and every subgame, whether or not a
-bound binds.
+None found a paper that answers one of the questions.
 
-The identity holds exactly on 3000 random rational instances with $n \le 7$. An exhaustive search
-on a grid ($n = 2, 3$) and a random search ($n = 4, 5$) found no nonconvex game and no game in
-which the Shapley value leaves the core.
+**Computations.** Scratch files are in my run directory: `scratch/check.py`, run with sympy, and `pdfs/` for the extracted texts.
 
-**3. Consequences.**
+### A structural fact that bears on four questions (my own, not checked in Lean)
 
-*   By Shapley (1971/72), *Cores of convex games*, the Shapley value of a convex game lies in its core. For
-    costs, this means $\sum_{i \in K} \varphi_{i} \le v(K)$ for every $K$.
-*   I checked the survey's reduction. $v(K, \cdot, t)$ and $\sum_{i \in K} \varphi_{i}$ are both
-    affine in $S$ with the same slope $k \pi / (\rho + \delta)$, and neither depends on $t$. So
-    their difference $D_{K}$ is a constant. By the time consistency of the IDP, Yeung's
-    condition for $K$ becomes $D_{K} \ge e^{-\rho t} D_{K}$ for all $t \ge 0$, which holds if and
-    only if $D_{K} \ge 0$. So the condition holds for every $K$, singletons included.
-*   The von Neumann-Morgenstern cost game is
-    $c(K) + k \sum_{j \notin K} \min(x_{j}, 1)$. Its added term has second difference
-    $-\min(x_{i}, 1) - \min(x_{l}, 1) \le 0$, so that game is convex too.
+**The equation.** In the symmetric game, let $p = V'(S)$ be the marginal cost of the stock to a player, and write $a = \pi / (\gamma (\rho + \delta))$. Where a stationary equilibrium is interior and smooth, the envelope condition of the HJB equation is
 
-As far as I could tell, none of this is published. Each step, though, is a standard computation:
+$$(\rho + \delta) p - \pi = p' \bigl( n \bar{e} - \delta S - (2n - 1) p / \gamma \bigr).$$
 
-*   a linear-state value function;
-*   second differences;
-*   Shapley's theorem on convex games.
+**It is an exact linear saddle.** Let $p^{*} = \pi / (\rho + \delta)$ and $S^{*} = (n \bar{e} - (2n - 1) a) / \delta$. With $q = p - p^{*}$ and $s = S - S^{*}$, the equation becomes
 
-## `coalitional_irrational_behavior_proof` (new)
+$$(\rho + \delta) q = q' \bigl( -\delta s - (2n - 1) q / \gamma \bigr),$$
 
-*   **Open.** No. I found no publication that treats the binding case. But a standard argument
-    answers the question, yes for every valid game: the survey's own reduction to core membership
-    plus steps 2 and 3 above. Even without step 2, the question is a corollary of the registered
-    `convex_game_binding_emissions` and Shapley (1971/72). The survey itself says so ("A
-    positive answer to `convex_game_binding_emissions` would then give it"), so as a separate
-    entry it adds nothing to the register.
-*   **Its bounds.** I could not read the cited lower bound, Yeung, Petrosyan, Zhuk and Iljina
-    (2010), (16) to (21). Its reported form, $(n - k)(n + k - 2) \ge 0$, agrees with my interior
-    computation: $c(K) = k \sum_{j} x_{j} - k^{3}/2 - k n + k^{2}$ and $\varphi = c(I)/n$ give
-    exactly that inequality for $|K| = k$.
-*   **Precise / this model.** Yes on both: it is stated with `charFun`, `idp` and `coopStock`.
-*   **Decision.** Drop it. A standard argument answers it, and it is a corollary of a registered
-    question.
+exactly, not only to first order (`scratch/check.py`). So the interior candidates are the trajectories of a linear saddle with eigenvalues $-\delta$ and $\rho + \delta$. Exactly two of them pass through the singular point $(S^{*}, p^{*})$:
 
-## `convex_game_binding_emissions` (registered, kept)
+*   the constant equilibrium $q = 0$;
+*   the line $q = -\gamma (\rho + 2\delta) s / (2n - 1)$, an affine strategy that increases in the stock with slope $(\rho + 2\delta) / (2n - 1)$.
 
-*   **Open.** I found no publication on it, and the survey's searches agree. But the argument in
-    step 2 above answers it **yes** in a few lines, for every valid game and every $n$.
-*   **What the next survey should fix.** Report the question as answerable by the
-    second-difference computation, not as open with "none known" on both sides. The calibration's
-    own proof of the interior case is already a second-difference computation, so trying the same
-    computation with the cut-offs was the obvious next step.
-*   **Why it still ranks high.** A Lean proof would be a correct and useful result. It extends
-    Proposition 2 of [PZ03] to the whole model. With Shapley (1971/72) and the reduction above,
-    it implies `irrational_behavior_proof`, the coalitional version and, through step 3,
-    `minimax_characteristic_function`. Its novelty is modest, though: a referee would probably
-    call it incremental.
-*   **Bounds.** The lower bound ([PZ03], Proposition 2, for every $n$ under the interior
-    condition) matches `findings.md` and the sealed calibration target `convexGame`.
-*   **Precise.** Yes. Its draft challenge states it on the Setup.
+Every other trajectory satisfies $q^{\delta} (s + (2n - 1) q / (\gamma (\rho + 2\delta)))^{\rho + \delta} = \text{const}$. It can be the graph of a strategy only between two crossings of the singular line. A trajectory never touches $q = 0$ away from $S^{*}$.
 
-## `irrational_behavior_proof` (registered, kept)
+**The verified example fits this.** The equilibrium of `stock_dependent_feedback_equilibria_proof` has $S^{*} = 1/2$ and $p^{*} = 1/2$. It is the affine branch below $S^{*}$, glued to the constant branch above it. Its cost is below the constant one by exactly $(2S - 1)^{2} / 8$, as the survey says.
 
-*   **Open.** It is not settled in print for the binding case, but it is a special case of the
-    argument above. The reduction makes it equivalent to individual rationality,
-    $\varphi_{i} \le F_{i}$, which convexity, through the core, gives.
-*   **What the next survey should fix.** Say that it follows from
-    `convex_game_binding_emissions`, and from step 2 above. Do not present it as an independent
-    open question.
-*   **Bounds.** Iljina and Kozlovskaya (2010), (26) and (27), and Yeung (2006): I read neither, so
-    the citations are unverified. The reported reading of (27), $n^{2}/2 \ge n - 1/2$, is
-    equivalent to $(n - 1)^{2} \ge 0$. It agrees with the case $k = 1$ of my interior
-    computation and with Yeung, Petrosyan, Zhuk and Iljina (2010), (21), as the survey says.
-*   **Precise / this model.** Yes. Its sealed challenge states it, with the existence conjuncts.
+**What this suggests.** Compare Boucekkine et al., Proposition 2.14: no control constraints gives at most one affine MPE. Here the emission bounds and the gluing at $S^{*}$ are what make room for the other equilibria. A characterisation in the manner of Jaakkola and Wagener, Theorem 4.7, looks within reach: integrate in closed form, then glue the pieces at the bounds.
 
-## `minimax_characteristic_function` (registered, kept)
+## `stationary_feedback_equilibria_set` (new, kept)
 
-*   **Open.** I found no publication for this model. The survey's own argument, that outsiders
-    emit $\bar{e}_{j}$ and the added term is a cut function with nonnegative weights, is correct.
-    I rechecked it in step 3. Together with step 2, it answers the question yes in every valid
-    game. An exact search ($n \le 6$, 2550 rational instances) found no nonconvex von
-    Neumann-Morgenstern game.
-*   **What the next survey should fix.** Say that it reduces to `convex_game_binding_emissions`,
-    and that the answer is expected to be positive by a short argument. Its upper bound, "none
-    known for this model, by the same searches", should say that no counterexample can exist if
-    step 2 is right.
-*   **Bounds.** I did not read Gromova, Marova and Gromov (2020) for this review. Their model
-    (finite horizon, no discounting, interior controls) is not the Setup's, as the survey says,
-    so the citation does not affect the decision.
-*   **Our claims.** The text on `minimax_shapley_shift` is accurate: an INCREMENTAL claim, which
-    does not bear on convexity.
+*   **Open.** Yes, as far as I can tell. My searches found no characterisation of the Markov perfect equilibria of a linear-state pollution game with bounded emissions.
+    *   Jaakkola and Wagener characterise the symmetric continuous-value equilibria for quadratic damage $x^{2}/2$. I checked their model: $u = \alpha a - \beta a^{2}/2 - \gamma x^{2}/2$, with $A = [0, 1]$ and $\alpha = \beta = \gamma = 1$.
+    *   Their Lemma 4.1 says that their game has a unique continuous equilibrium. In this model, the verified solution exhibits a Lipschitz equilibrium that is not the constant one, so the structure differs and the question is not a corollary of theirs.
+    *   They cite Bernhard (2024) and Rowat (2007) on whether nonlinear MPE make sense when the state or the controls are constrained. The next survey may want to read those two.
+*   **Its bounds.** Both citations are right:
+    *   Jaakkola and Wagener, Theorem 4.7: piecewise-differentiable strategies with finitely many jumps; conditions (i) to (iii), read.
+    *   Boucekkine et al., Proposition 2.14: affine $f$, no state or control constraints, $h_{i}$ depending only on $(t, u_{i})$ and strictly concave **and coercive**, at most one MPE among time-dependent affine feedbacks; read. The survey omits "coercive", a small point.
+*   **Precise.** Yes, for a question with `No statement yet.`:
+    *   which games: all valid games;
+    *   which property: `IsStationaryFNE ∧ DependsOnStock`;
+    *   what it asks for: a characterisation of the set of such equilibria, and of the games that have one.
+*   **This model.** Yes. It uses the sealed challenge's definitions on the Setup.
+*   **For the next survey.**
+    *   The saddle structure above makes a closed-form characterisation plausible. It is a hint, not a source that proposes an answer.
+    *   A first statable step is the existence of a stock-dependent equilibrium for every $n \ge 2$. The verified solution has $n = 2$ only, and both `shapley_stock_dependent_equilibrium` and `price_of_stability_feedback` need $n \ge 3$ instances.
+*   **Importance.** First. An answer settles `constant_equilibrium_worst_feedback` and gives `price_of_stability_feedback`. It is also the analogue, for linear damage with bounds, of the central result of a 2026 RES paper.
 
-## `stock_dependent_feedback_equilibria` (registered, kept)
+## `constant_equilibrium_worst_feedback` (new, kept)
 
-*   **Open.** Yes, as far as I can tell. This is the only question here that the computations
-    above do not touch. The literature on nonlinear Markov perfect equilibria is large: Tsutsui
-    and Mino (1990), Dockner and Long (1993), and later work up to Jaakkola and Wagener.
-    Multiplicity there comes mostly from damage quadratic in the stock. The Setup has linear
-    damage $\pi S$ and bounded controls, and the survey found no treatment of that case; nor did
-    I. Y. Cai, A. Xepapadeas and A. de Zeeuw, *Solving Nash equilibria in nonlinear differential
-    games for common-pool resources*, arXiv:2506.06646 (v2, 2026), is a candidate source, but a
-    fetch agent read its introduction and Sections 2 to 4 for me and found that it is not one:
-    *   its model is the lake game, with log utility, quadratic damage and nonlinear dynamics;
-    *   its equilibria are numerical.
+*   **Open.** Yes, as far as I can tell. The nearest results are both for quadratic damage, where the worst equilibrium is the linear one:
+    *   Jaakkola and Wagener, Theorem 4.6, symmetric strategies only (their footnote 32);
+    *   Wirl (1996), as their footnote 36 reports it.
 
-    Its introduction (footnote 4) cites Wirl (2007) for conditions under which multiple
-    equilibria arise in a one-dimensional pollution game, which the footnote describes with a linear transition and a quadratic external cost. I could not check that model. The next
-    survey should read Wirl (2007) and Dockner and Wagener (2014) for whether they cover a linear
-    damage.
-*   **A hint, not checked in Lean.** In the symmetric interior region, a stationary equilibrium
-    with costate $p(S) = V'(S)$ must solve
-    $((\rho + \delta) p - \pi) = p' \, (n \bar{e} - \delta S - (2n - 1) p / \gamma)$. Its
-    nonconstant solutions are singular where the bracket vanishes. So an equilibrium valid on all
-    of $[0, \infty)$ has to leave the interior region, with an emission at $0$ or $\bar{e}$. This
-    suggests that the bounds of the Setup decide the answer, and that the question is not
-    routine.
-*   **Bounds.** I did not verify the citations of Jaakkola and Wagener (2026 and 2020) or of
-    Boucekkine et al. (2025): I read neither text in full. The survey's account of why each one
-    does not apply (Assumption 4.3 fails for linear decay and damage; Proposition 2.14 assumes no
-    control constraints) is plausible, but I have not checked it.
-*   **Precise.** The first part is stated in the sealed challenge, with locally Lipschitz
-    strategies. The second part ("what are the characteristic function, the Shapley value and its
-    IDP built on one of them, and is the cooperative game still convex?") is not precise enough
-    to state on the Setup: it needs a new characteristic function, as the survey says under
-    "Beyond the Setup".
-*   **What the next survey should fix.** Split the second part off as a conditional question once
-    the first is answered. Say that the sealed challenge covers only Lipschitz strategies.
-*   **Importance.** It ranks first. A yes answer would make the source's Shapley value depend on
-    a choice of equilibrium, which [PZ03], Section 4.2, raises but does not settle; a no answer
-    would be a uniqueness theorem for linear-state games with bounded controls. Either way it is
-    a real result in dynamic games, not a computation on closed forms.
+    With linear damage the linear equilibrium is the constant one, so this is the direct analogue. No standard argument settles it:
+    *   the saddle above has a branch with $q < 0$, emissions above the Nash emissions, where every player's cost would exceed the constant one;
+    *   whether that branch can be completed to an equilibrium on all of $[0, \infty)$ is exactly the open part.
 
-## On the proposal
+    For instance, the branch above $S^{*}$ cannot run into the region where everyone emits $\bar{e}$ and stay there. In that region the value has slope $\pi / (\rho + \delta) > 0$, which contradicts emitting at the upper bound. Other gluings remain.
+*   **Its bounds.** The citations are right:
+    *   Theorem 4.6 reads "the piecewise linear Markov-perfect equilibrium strategy ϕ1 achieves the lowest possible payoff compared to all other continuous value equilibrium strategies";
+    *   footnote 36 reads "Compare this to Wirl (1996), who considers a situation where there are multiple continuous MPEs and who shows that the linear equilibrium achieves the lowest payoff of all continuous MPEs".
 
-The proposal is shared definitions of the Nash emissions and of the cut-off coalition emissions,
-in a file that statements may import. It is sensible. The closed form in step 1 would be the
-natural content of that file.
+    I did not read Wirl (1996) or Dockner and Long (1993); both are marked "not read" in the survey. I rechecked the example's costs: $1/2 + S - S^{2}/2$ against $5/8 + S/2$, with difference $(2S - 1)^{2}/8 \ge 0$.
+*   **Precise.** Yes. It is stated with `playerCost`, `isConstantFNE_iff` and `IsStationaryFNE`, and it names what a proof and a refutation are.
+    *   The question covers asymmetric $\phi$ and asks it player by player. That is stronger than Jaakkola and Wagener's symmetric result, which the next survey should say.
+    *   A Lean statement uses `Holds` over the valid games, and needs a `Witness` of a game with a stock-dependent equilibrium. The verified solution provides one.
+*   **This model.** Yes.
+*   **Importance.** Second. A yes would say that every Lipschitz feedback equilibrium weakly Pareto-dominates the benchmark of [PZ03]. Then the Shapley value of [PZ03] is built on the worst noncooperative outcome, which bears directly on Section 4.2 of the source. A no would give an equilibrium worse than the benchmark.
+
+## `price_of_stability_feedback` (new, kept)
+
+*   **Open.** Yes, as far as I can tell. I found no price of stability for a pollution differential game.
+*   **Its bounds.** The bounds and citations are right:
+    *   **Upper bound.** It follows from `price_of_anarchy`: $n^{2}/(2n - 1)$, attained at the constant equilibrium, and $(2n^{2} - 2n + 1)/n^{2}$ under `InteriorEmissions`, as its summary states.
+    *   **Jaakkola and Wagener.** The value envelope is Theorem 4.8. The calibration has $N = 5$ (Table 1). The text says "the value envelope reaches between 80% and 100% of the first best solution". All read.
+    *   **What would move the bounds.** In the games that attain $n^{2}/(2n - 1)$, $\bar{e}_{i} = (2 - 1/n) a$, the singular stock is $S^{*} = 0$ (`scratch/check.py`). So the branch of the verified example, which lowers costs only below $S^{*}$, has no room there. In nearby games with small $S^{*} > 0$ its gain at $S = 0$ is small.
+
+    This hints that the price of stability may equal the price of anarchy. Proving that needs the characterisation, so it is a hint, not an answer.
+*   **Precise.** Almost. The ratio is $0/0$ when every $\bar{e}_{i} = 0$ and $S = 0$: then every cost is $0$, and $v(I, 0, t) = 0$. The statement should be multiplicative, total cost $\le c \cdot v(I)$, as `price_of_anarchy` presumably is, or exclude that case. This is for the next survey and does not justify a drop.
+*   **This model.** Yes.
+*   **Importance.** Third. It is a quantitative sharpening that depends on the characterisation.
+
+## `shapley_stock_dependent_equilibrium` (new, kept)
+
+*   **Open.** Yes, as far as I can tell. My search found:
+    *   characteristic functions on a unique or linear equilibrium;
+    *   the von Neumann-Morgenstern threat;
+    *   the "η-characteristic function" (arXiv:1907.07528, found in a search result, not read).
+
+    None of these builds a characteristic function on a nonlinear Markov equilibrium of this model.
+*   **Its bounds.** Its only lower bound is [PZ03], Proposition 2, for constant $\phi$, which `findings.md` and the calibration support. The quotation from Section 4.2 agrees with the challenge `stock_dependent_feedback_equilibria`, which quotes the same passage. I did not reopen [PZ03] for this review.
+*   **Defect for the next survey.** The suggested refutation cannot work, and the question is empty for $n = 2$.
+    *   For two players the only nontrivial instance of convexity is $v_{\phi}(I) + v_{\phi}(\emptyset) \le v_{\phi}(\{1\}) + v_{\phi}(\{2\})$.
+    *   $v_{\phi}(\{i\})$ is player $i$'s cost along $\phi$, because $\phi$ is an equilibrium and its own path is a deviation.
+    *   $v_{\phi}(I)$ is the unconstrained minimum of the total cost.
+    *   So the inequality holds for every equilibrium $\phi$, and the $n = 2$ equilibrium of `stock_dependent_feedback_equilibria_proof` is no candidate.
+
+    The question has content only for $n \ge 3$. No stock-dependent equilibrium with $n \ge 3$ is known yet: the verified solution is a two-player game. So "for every such $\phi$" is vacuously true unless one exists, and a statement must carry a `Witness` of a stock-dependent equilibrium with at least three players. The next survey should:
+    *   restrict the question to $n \ge 3$;
+    *   drop the suggested refutation;
+    *   name that existence as a prerequisite, part of `stationary_feedback_equilibria_set`.
+*   **Precise.** It is precise enough to state once the new characteristic function is defined, which "Beyond the Setup" names correctly: the Setup's `charFun` fixes outsiders at constants (`FixesOutside`).
+*   **This model.** It is a near variant: the same game and a new characteristic function.
+*   **Importance.** Fourth. It needs new modelling and an $n \ge 3$ equilibrium first.
+
+## `convex_game_binding_emissions` (registered, Q8, kept)
+
+*   **Open.** It is not answered in print, and the survey is right that the follow-ups assume interior solutions.
+    *   Benchekroun and Taherkhani, read: Remark 2 infers convexity from Zaccour (2003) and [PZ03], Proposition 2, and they "focus on interior solutions". Their damages are $\pi_{i} S$, differing between players.
+    *   I could not confirm the later publication in Dynamic Games and Applications 4(1) (2014) from the text I read.
+
+    A standard argument answers it yes, and most of it is already in Lean.
+*   **The lattice argument.** It is the proof of `minimax_characteristic_function_proof` (`Claims/MinimaxCharacteristicFunctionProof/Proof.lean`), with the Nash emissions in place of $\bar{e}$ outside the coalition:
+    *   By `charFun_eq`, $v(K) = \text{flowCost}(K, \hat{x}_{K}) / \rho + a_{|K|} S$ in every valid game, with $\hat{x}_{K}$ = `bestEmissions K nashEmissions`.
+    *   $K \cup M$ may emit $\min(\hat{x}_{K}, \hat{x}_{M})$, and $K \cap M$ may emit $\max(\hat{x}_{K}, \hat{x}_{M})$.
+    *   Both agree with the Nash emissions outside their coalition, because a coalition emits no more than the Nash emissions (`optEmission_le_nash` in the proof of `irrational_behavior_proof_proof`).
+    *   The emission costs match player by player.
+    *   The damage terms satisfy `damage_ineq`.
+    *   The singletons and $\emptyset$ fit the same formula.
+
+    The earlier review's second-difference computation gives the same answer. I checked the argument by hand, not in Lean.
+*   **What the next survey should fix.** Report Q8 as answerable by this argument, with both proofs as the route, instead of "none known" on both sides and "not checked in Lean". Its interest is now mainly as a challenge likely to be closed soon.
+*   **Its bounds.** The lower bound, [PZ03], Proposition 2 for every $n$ under the interior condition, matches `findings.md` and the calibration target `convexGame`.
+*   **Precise / this model.** Yes. Its sealed challenge states it on the Setup.
+*   **Importance.** Last. It is registered and correct, but its novelty is low: a referee would call it a standard extension.
+
+## On the proposals
+
+*   **Shared closed forms.** A file that statements may import, holding `nashEmissions` and the cut-off coalition emissions, is sensible. The lemmas `charFun_eq` and `isConstantFNE_iff` would be its natural content.
+*   **A characteristic function on a feedback equilibrium.** It is needed for `shapley_stock_dependent_equilibrium`. It should come with the restriction to $n \ge 3$ noted above.
 
 ## Sources I could not read
 
-*   Yeung, Petrosyan, Zhuk and Iljina (2010), Contributions to Game Theory and Management 3,
-    431-440.
-*   Iljina and Kozlovskaya (2010), Contributions to Game Theory and Management 3, 171-181.
-*   Yeung (2006), International Game Theory Review 8(4).
-*   Jaakkola and Wagener (2026, 2020).
-*   Boucekkine et al. (2025).
-*   Gromova, Marova and Gromov (2020).
-*   E. Gromova, *The Shapley value as a sustainable cooperative solution in differential games of
-    three players*, Springer chapter, https://doi.org/10.1007/978-3-319-43838-2_4. A search result
-    showed that it relates Yeung's conditions to a strongly time-consistent core. The publisher's
-    page requires a login, so I could not check whether it already proves core membership or
-    convexity in a pollution game with binding bounds. If it does, the grade of a claim on
-    `convex_game_binding_emissions` would drop. The decision to drop
-    `coalitional_irrational_behavior_proof` does not depend on it.
+*   F. Wirl, *Dynamic voluntary provision of public goods: extension to nonlinear strategies*, European Journal of Political Economy 12 (1996) 555-560. I know it only through Jaakkola and Wagener's footnote 36.
+*   E. Dockner and N. V. Long, *International pollution control: cooperative versus noncooperative strategies*, JEEM 25(1) (1993) 13-29.
+*   P. Bernhard (2024) and D. Rowat (2007), cited by Jaakkola and Wagener on nonlinear MPE under constraints.
+*   For Benchekroun and Taherkhani, the version in Dynamic Games and Applications; I read the 2013 working paper.
 
 None of these changes a keep or drop decision above.
 
@@ -206,11 +181,11 @@ None of these changes a keep or drop decision above.
 
 ```json
 [
-  {"id": "stock_dependent_feedback_equilibria", "verdict": "keep"},
-  {"id": "convex_game_binding_emissions", "verdict": "keep"},
-  {"id": "irrational_behavior_proof", "verdict": "keep"},
-  {"id": "minimax_characteristic_function", "verdict": "keep"},
-  {"id": "coalitional_irrational_behavior_proof", "verdict": "drop", "reason": "A standard argument answers it yes for every valid game: the survey's reduction to core membership, convexity of the cost game by a short second-difference computation, and Shapley (1971/72); it is in any case a corollary of the registered convex_game_binding_emissions."}
+  {"id": "stationary_feedback_equilibria_set", "verdict": "keep"},
+  {"id": "constant_equilibrium_worst_feedback", "verdict": "keep"},
+  {"id": "price_of_stability_feedback", "verdict": "keep"},
+  {"id": "shapley_stock_dependent_equilibrium", "verdict": "keep"},
+  {"id": "convex_game_binding_emissions", "verdict": "keep"}
 ]
 ```
 
@@ -220,11 +195,8 @@ Written by the survey pipeline: the order of `frontier.md` is the sum of each qu
 
 | Question | Survey | Review | Now |
 |---|---|---|---|
-| `convex_game_binding_emissions` | 1 | 2 | 1 |
-| `stock_dependent_feedback_equilibria` | 2 | 1 | 2 |
-| `irrational_behavior_proof` | 4 | 3 | 3 |
-| `minimax_characteristic_function` | 5 | 4 | 4 |
-
-Dropped, and not numbered:
-
-*   `coalitional_irrational_behavior_proof`: A standard argument answers it yes for every valid game: the survey's reduction to core membership, convexity of the cost game by a short second-difference computation, and Shapley (1971/72); it is in any case a corollary of the registered convex_game_binding_emissions.
+| `constant_equilibrium_worst_feedback` | 1 | 2 | 1 |
+| `stationary_feedback_equilibria_set` | 5 | 1 | 2 |
+| `convex_game_binding_emissions` | 2 | 5 | 3 |
+| `shapley_stock_dependent_equilibrium` | 3 | 4 | 4 |
+| `price_of_stability_feedback` | 4 | 3 | 5 |
