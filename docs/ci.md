@@ -53,9 +53,13 @@ The Lake cache holds only what
 Mathlib's cache does not provide, the builds of this library and of
 GameTheory: `lake exe cache get` downloads Mathlib anyway, and all of
 `.lake` (about 7 GB) does not fit on the runner's disk next to its
-compressed copy. It is keyed on `lean-toolchain` and `lake-manifest.json`
-and saved right after `lake build`, so a failed audit does not throw the
-build away.
+compressed copy. It is keyed on `lean-toolchain`, `lake-manifest.json` and
+the Lean sources (`lean/`), and saved after the audit of the revision under
+test, so it holds the proof modules that the audit builds and `lake build`
+does not. A run whose sources have no cache yet starts from the newest
+cache of the same toolchain and dependencies, and Lake builds what differs.
+The cache is saved after a failed step too, so a failed audit does not
+throw the build away.
 
 **The judge comes from the base branch.** `loopgt/cli/` and
 `loopgt/records/ledger.py` are not frozen, so a pull request could rewrite `freeze check` or `status` to always

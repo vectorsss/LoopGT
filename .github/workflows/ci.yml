@@ -184,10 +184,14 @@ jobs:
         if: steps.plan.outputs.reuse == ''
 
       # Only what Mathlib's cache does not provide: the builds of this
-      # library and of GameTheory, about 110 MB. `lake exe cache get`
-      # downloads Mathlib and its dependencies anyway, and the whole of
-      # .lake (about 7 GB) does not fit on the runner's disk next to its
-      # compressed copy.
+      # library and of GameTheory. `lake exe cache get` downloads Mathlib
+      # and its dependencies anyway, and the whole of .lake (about 7 GB)
+      # does not fit on the runner's disk next to its compressed copy.
+      #
+      # The key follows the Lean sources, and the cache is saved after the
+      # audit, which builds the proof modules that `lake build` leaves out.
+      # A run whose sources have no cache yet starts from the newest one of
+      # the same toolchain and dependencies, and Lake builds what differs.
       - name: Restore the Lake cache
         id: cache
         if: steps.plan.outputs.reuse == ''
@@ -197,7 +201,9 @@ jobs:
             .lake/build
             .lake/packages/GameTheory/.lake/build
             .lake/packages/fixed-point-theorems/.lake/build
-          key: lake-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}
+          key: lake-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}-${{ hashFiles('lean/**') }}
+          restore-keys: |
+            lake-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}
       - name: lake exe cache get
         if: steps.plan.outputs.reuse == ''
         run: lake exe cache get
@@ -206,15 +212,6 @@ jobs:
         run: |
           set -o pipefail
           lake build 2>&1 | tee "${RUNNER_TEMP}/lake-build.log"
-      - name: Save the Lake cache
-        if: steps.plan.outputs.reuse == '' && steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: |
-            .lake/build
-            .lake/packages/GameTheory/.lake/build
-            .lake/packages/fixed-point-theorems/.lake/build
-          key: ${{ steps.cache.outputs.cache-primary-key }}
 
       # The script is copied out of the trusted tree, which the base audit
       # below may check out to a revision without it.
@@ -223,6 +220,18 @@ jobs:
         run: |
           cp "${TRUSTED}/ci/lean/audit_domains.sh" "${RUNNER_TEMP}/audit_domains.sh"
           bash "${RUNNER_TEMP}/audit_domains.sh" "${RUNNER_TEMP}/audit/head"
+      # Before the base audit, which builds another revision, and also after
+      # a step that failed, so that a failed audit does not throw the build
+      # away.
+      - name: Save the Lake cache
+        if: ${{ !cancelled() && steps.plan.outputs.reuse == '' && steps.cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            .lake/build
+            .lake/packages/GameTheory/.lake/build
+            .lake/packages/fixed-point-theorems/.lake/build
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: Audit the base revision
         if: steps.plan.outputs.audit_base != ''
         env:
