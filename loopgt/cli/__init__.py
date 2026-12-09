@@ -41,6 +41,8 @@ Commands:
                             --survey, a survey of the open questions.
     blind-review <claim>    A second review of a claim by a Reviewer who does
                             not see the earlier ones. Records nothing.
+    informal-selftest <domain>  Test the checks of an informal proof on
+                            drafts whose answer is known. Delivers nothing.
     scout <domain> --questions <file>  The sources of a new paper on open
                             questions, in notes/sources/<domain>/, and the
                             auto-paper command that starts it.

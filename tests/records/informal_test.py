@@ -466,6 +466,46 @@ class StatesTest(InformalTestCase):
         self.assertEqual(informal.stale_reasons(self.root, parsed), [])
 
 
+# A challenge's Lean file that defines the published bound of each side.
+BASELINES = ('def lowerBaseline : Rat := 7 / 5\n'
+             'def upperBaseline : Rat := 3\n')
+
+
+class BaselineTest(InformalTestCase):
+    """The published bound of the other side that a value crosses."""
+
+    def crossed(self, side: str, number: str | None, text: str = BASELINES):
+        """The bound that a value of a side crosses, by a Lean file."""
+        return informal.crossed_baseline(
+            challenges.load(self.root, 'toy', QUESTION), text, side,
+            value(number))
+
+    def test_a_value_beyond_the_other_sides_bound_crosses_it(self):
+        self.assertEqual(self.crossed('upper', '4/3'), '7/5 of the side lower')
+        self.assertEqual(self.crossed('upper', '3/2'), '')
+        self.assertEqual(self.crossed('lower', '7/2'), '3 of the side upper')
+        self.assertEqual(self.crossed('lower', '5/2'), '')
+        # The lower side is strict, so the same value cannot hold on both.
+        self.assertEqual(self.crossed('upper', '7/5'), '7/5 of the side lower')
+        self.assertEqual(self.crossed('lower', '3'), '3 of the side upper')
+
+    def test_a_file_without_baselines_names_none(self):
+        self.assertEqual(
+            self.crossed('upper', '4/3', 'def lower (c : Rat) : Prop := True'),
+            '')
+        self.assertEqual(self.crossed('proves', None), '')
+
+
+class LimitBaselineTest(BaselineTest):
+    """A lower side in the limit: the same value on both sides can hold."""
+    lower = 'RaisesLowerBoundInLimit'
+
+    def test_a_value_beyond_the_other_sides_bound_crosses_it(self):
+        self.assertEqual(self.crossed('upper', '4/3'), '7/5 of the side lower')
+        self.assertEqual(self.crossed('upper', '7/5'), '')
+        self.assertEqual(self.crossed('lower', '3'), '')
+
+
 class LimitStatesTest(InformalTestCase):
     """A lower side in the limit: the same value on both sides can hold."""
     lower = 'RaisesLowerBoundInLimit'
