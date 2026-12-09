@@ -1,0 +1,22 @@
+{
+  "searched": [
+    {
+      "challenge": "affine_congestion@k_uniform_symmetric",
+      "side": "upper",
+      "run_id": "20261208T231626Z-solver-claude-code-4c42",
+      "text": "mu = 53/200 with six linear functions for the weight numerator; LP for the weight, then greedy construction of the level multipliers; no first multiplier piece was found"
+    },
+    {
+      "challenge": "affine_congestion@k_uniform_symmetric",
+      "side": "upper",
+      "run_id": "20261208T231626Z-solver-claude-code-5b47",
+      "text": "this scheme with φ in {0.595, 0.6, 0.605} and μ from 0.28215 to 0.28219; greedy cover with the sufficient conditions; stuck near ℓ/h ≈ 2.5; also a floating-point grid in ℓ/h with integer condition (A) for x < 36, φ in {0.57, 0.6, 0.63}; infeasible at μ = 0.28215 and below"
+    },
+    {
+      "challenge": "affine_congestion@k_uniform_symmetric",
+      "side": "lower",
+      "run_id": "20261208T231626Z-solver-claude-code-0365",
+      "text": "player-symmetric designs up to 200 players, two-group family up to 40+40 players (all heavy loads) and heavy groups up to 300 (heavy load 5), mixed heavy loads up to 120 players, threshold designs on 3 to 8 players and block-symmetric designs up to about 12 players; floating-point LP, exact-fraction enumeration for the family and randomized hill-climbing for the thresholds (not exhaustive); no rat"
+    }
+  ]
+}

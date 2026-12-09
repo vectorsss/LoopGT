@@ -1,0 +1,88 @@
+{
+  "runs": [
+    {
+      "run_id": "20261208T230906Z-researcher-claude-code-2cf0",
+      "role": "researcher",
+      "round": null,
+      "backend": "claude-code",
+      "backend_version": "2.1.340",
+      "model": "claude-opus-5-5",
+      "model_source": "recorded",
+      "effort": "high",
+      "user_config_not_kept_out": [],
+      "base_commit": "b718ef434644bee4a4c7e3a3ba6a495da16105ec",
+      "started": "2026-12-08T23:09:06+00:00",
+      "finished": "2026-12-08T23:16:25+00:00",
+      "tokens": {
+        "input_tokens": 52,
+        "output_tokens": 25766,
+        "cache_read_input_tokens": 1691161,
+        "cache_creation_input_tokens": 88568
+      },
+      "outcome": "completed"
+    },
+    {
+      "run_id": "20261208T231626Z-solver-claude-code-4c42",
+      "role": "solver",
+      "round": null,
+      "backend": "claude-code",
+      "backend_version": "2.1.340",
+      "model": "claude-sonnet-5-5",
+      "model_source": "recorded",
+      "effort": "medium",
+      "user_config_not_kept_out": [],
+      "base_commit": "b718ef434644bee4a4c7e3a3ba6a495da16105ec",
+      "started": "2026-12-08T23:16:26+00:00",
+      "finished": "2026-12-08T23:40:13+00:00",
+      "tokens": {
+        "input_tokens": 56,
+        "output_tokens": 33724,
+        "cache_read_input_tokens": 2536911,
+        "cache_creation_input_tokens": 117549
+      },
+      "outcome": "completed"
+    },
+    {
+      "run_id": "20261208T231626Z-solver-claude-code-5b47",
+      "role": "solver",
+      "round": null,
+      "backend": "claude-code",
+      "backend_version": "2.1.340",
+      "model": "claude-sonnet-5-5",
+      "model_source": "recorded",
+      "effort": "medium",
+      "user_config_not_kept_out": [],
+      "base_commit": "b718ef434644bee4a4c7e3a3ba6a495da16105ec",
+      "started": "2026-12-08T23:16:26+00:00",
+      "finished": "2026-12-08T23:21:47+00:00",
+      "tokens": {
+        "input_tokens": 26,
+        "output_tokens": 8774,
+        "cache_read_input_tokens": 926679,
+        "cache_creation_input_tokens": 88893
+      },
+      "outcome": "completed"
+    },
+    {
+      "run_id": "20261208T231626Z-solver-claude-code-0365",
+      "role": "solver",
+      "round": null,
+      "backend": "claude-code",
+      "backend_version": "2.1.340",
+      "model": "claude-sonnet-5-5",
+      "model_source": "recorded",
+      "effort": "medium",
+      "user_config_not_kept_out": [],
+      "base_commit": "b718ef434644bee4a4c7e3a3ba6a495da16105ec",
+      "started": "2026-12-08T23:16:26+00:00",
+      "finished": "2026-12-09T00:16:17+00:00",
+      "tokens": {
+        "input_tokens": 48,
+        "output_tokens": 32117,
+        "cache_read_input_tokens": 1388766,
+        "cache_creation_input_tokens": 73914
+      },
+      "outcome": "completed"
+    }
+  ]
+}

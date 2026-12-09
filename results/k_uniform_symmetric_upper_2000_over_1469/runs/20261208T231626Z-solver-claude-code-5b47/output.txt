@@ -1,0 +1,10 @@
+I proved a new upper bound of **5000/3589 ≈ 1.39314** for `k_uniform_symmetric`, improving on 250/179 ≈ 1.39665. The audit reports `proved` from the three standard axioms only, and `freeze check` passes. The claim is still a draft until it is sealed. It is committed on this branch, not pushed.
+
+The proof is the 250/179 argument with μ lowered from 71/250 to 1411/5000, φ kept at 3/5, and 195 generated pieces in ℓ/h instead of 29.
+
+A floating-point check with the integer form of condition (A) suggests this argument can't go much below μ ≈ 0.28218. A real further improvement probably needs a different density or inequality.
+
+ATTEMPT: proved 5000/3589
+METHOD: Re-tuned the 250/179 layer-cake proof to μ = 1411/5000 with φ = 3/5, using a script that covers ℓ/h greedily with exactly checked rational multipliers (195 pieces) and generates Pieces.lean.
+OBSTACLE: none
+SEARCHED: this scheme with φ in {0.595, 0.6, 0.605} and μ from 0.28215 to 0.28219; greedy cover with the sufficient conditions; stuck near ℓ/h ≈ 2.5; also a floating-point grid in ℓ/h with integer condition (A) for x < 36, φ in {0.57, 0.6, 0.63}; infeasible at μ = 0.28215 and below

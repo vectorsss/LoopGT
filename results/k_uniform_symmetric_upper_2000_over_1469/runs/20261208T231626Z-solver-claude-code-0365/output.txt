@@ -1,0 +1,21 @@
+I found no lower bound above the published one (about 1.3518848), so there is no solution and nothing is committed. `freeze check` passes. All values below come from floating-point LP and fraction-arithmetic scripts in the run directory, not from Lean.
+
+- **The planner's route:** player-symmetric designs stayed at 4/3 in my LP for every number of players tried, up to 200, so I dropped it.
+- **What did better:** two groups of players with different cost levels.
+  - The "light" players each use private linear facilities.
+  - The "heavy" players share linear facilities at twice that cost level, plus constant facilities.
+- **How close it gets:**
+
+| Players | Ratio |
+|---|---|
+| 5 | 39/29 ≈ 1.34483 |
+| 9 | 415/307 ≈ 1.351792 |
+| 55 | 8575/6343 ≈ 1.3518840 |
+| several hundred | ≈ 1.3518840, no further gain |
+
+The best of these is still about 8·10⁻⁷ short of the published value. The broader searches over other groupings, where they finished, found nothing above this two-group family at the same number of players. One earlier broad run hit its time limit and returned no results.
+
+ATTEMPT: failed
+METHOD: LP over latencies and facility user sets with player-dependent cost thresholds (hill-climbing over thresholds, with exact breakpoints of the optimum's load multiplier), then a parametric two-group family.
+OBSTACLE: The two-group family (light players on private linear facilities, heavy players at twice the cost level on shared linear and constant facilities) stays about 8e-7 below lowerBaseline, apparently because of integer load ratios (5 to 2 against the optimal 2.506); the next attempt needs a structurally new third ingredient, or heavy facility loads far above 40 with a load ratio nearer 2.506, which I did not search systematically.
+SEARCHED: player-symmetric designs up to 200 players, two-group family up to 40+40 players (all heavy loads) and heavy groups up to 300 (heavy load 5), mixed heavy loads up to 120 players, threshold designs on 3 to 8 players and block-symmetric designs up to about 12 players; floating-point LP, exact-fraction enumeration for the family and randomized hill-climbing for the thresholds (not exhaustive); no ratio above lowerBaseline
