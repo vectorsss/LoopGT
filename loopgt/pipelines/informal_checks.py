@@ -116,6 +116,13 @@ class Check:
     second_model: bool = False
     about: int = 500_000
 
+    @property
+    def writes(self) -> str:
+        """The file that its run writes in the result's directory: its
+        report, or ``review.md`` for the blind review, which is written as
+        the review of record is and kept under the name of the report."""
+        return seal.CLAIM_REVIEW_FILE if self.name == SECOND else self.report
+
 
 CHECKS = (
     Check(NUMERIC,
