@@ -22,6 +22,7 @@ from loopgt.launcher import runner
 from loopgt.pipelines import delivery
 from loopgt.records import sources
 from loopgt.records import unit_runs
+from tests import fake_lean
 from tests import git_fixture
 
 # Every row passes an effort; the fake one through its environment, so that
@@ -838,6 +839,7 @@ def checked_theorem(command: Sequence[str]) -> str:
     return rest[1] if rest[0] == lean_audit.CLAIM_FLAG else rest[0]
 
 
+@fake_lean.one_by_one
 def lean_from_proved_file(command, cwd):
     """A Lean runner that reports as proved the theorems in ``proved.txt``.
 

@@ -33,6 +33,21 @@ their code runs, and it prints one report line that nothing else can
 produce. The statement is therefore the full name of a ``Prop`` definition,
 which ``domains`` checks.
 
+The audit does not repeat what several targets share. It builds each proof
+module once, all of them with one ``lake build`` where that passes and each
+alone where it does not, so that a module that does not build fails its own
+targets only. And it checks the targets that load the same modules, such as
+the calibration targets of one challenge, with one run of the program,
+which loads the modules once and prints each target's report line after a
+line that says which target it is (``group_command``). The report of a
+target is the one that a run for it alone prints: the program reads
+declarations from modules that it does not change. A target that such a
+run does not settle, because the run failed or its lines are not the
+expected ones, is checked alone, as a target that shares its modules with
+no other is, so a group can change no answer. The runs of the program only
+read what the builds wrote, so ``audit`` may be told to have several of
+them run at the same time (``jobs``); the builds run one after the other.
+
 A claim ``<claim>`` keeps its statement in ``Claims/<Claim>.lean``, below
 the domain's Lean directory, where ``<Claim>`` is the claim's name in
 CamelCase. It may keep its proof in a module of its own,
@@ -71,6 +86,7 @@ the kernel, in a sandbox. Moving to Comparator is planned
 """
 
 from collections.abc import Callable, Sequence
+import concurrent.futures
 import dataclasses
 import json
 import os
@@ -110,6 +126,11 @@ CLAIM_FLAG = '--claim'
 UNWITNESSED = 'vacuous'
 # The field of a checked report that names the module of the statement.
 STATEMENT_MODULE = 'statement_module'
+# The flags of the program's form for several targets, and the prefix of
+# the line that it prints before the report line of each (``group_command``).
+GROUP_FLAG = '--group'
+MODULES_FLAG = '--modules'
+TARGET_PREFIX = 'loopgt-audit-target: '
 
 # A runner executes a command in a directory and returns (exit code, output).
 Runner = Callable[[Sequence[str], pathlib.Path], tuple[int, str]]
@@ -220,6 +241,24 @@ def check_command(target: domains.Target,
     ]
 
 
+def group_command(targets: Sequence[tuple[domains.Target, bool]],
+                  imports: Sequence[str]) -> list[str]:
+    """Returns the command that checks several targets that load the same
+    modules, with one run of the program (module docstring).
+
+    Args:
+        targets: The targets, each with whether its statement is checked
+            for vacuity, as the ``claim`` of ``check_command``.
+        imports: The modules the check loads.
+    """
+    command = ['lake', 'env', 'lean', '--run', str(CHECK_PROGRAM), GROUP_FLAG]
+    for target, claim in targets:
+        command += [
+            *((CLAIM_FLAG,) if claim else ()), target.theorem, target.statement
+        ]
+    return command + [MODULES_FLAG, *imports]
+
+
 def guarded(root: pathlib.Path, target: domains.Target) -> bool:
     """Whether a target's statement is checked for vacuity (step 5).
 
@@ -264,6 +303,36 @@ def parse_report(output: str) -> dict | None:
     except ValueError:
         return None
     return report if isinstance(report, dict) else None
+
+
+def parse_group(output: str, count: int) -> list[dict | None]:
+    """Reads the reports of a command of ``group_command`` from its output.
+
+    Args:
+        output: The program's standard output and standard error.
+        count: How many targets the command names.
+
+    Returns:
+        One entry per target, in order: its report, or None unless exactly
+        one report line follows the target's own line, before the next
+        target's, and the rest of it is a JSON object. Every entry is None
+        if a target's line is not the next expected one, or a report line
+        comes before the first of them.
+    """
+    found: list[list[str]] = []
+    for line in output.split('\n'):
+        if line.startswith(TARGET_PREFIX):
+            if line != f'{TARGET_PREFIX}{len(found)}' or len(found) == count:
+                return [None] * count
+            found.append([])
+        elif line.startswith(REPORT_PREFIX):
+            if not found:
+                return [None] * count
+            found[-1].append(line)
+    reports: list[dict | None] = []
+    for lines in found:
+        reports.append(parse_report(lines[0]) if len(lines) == 1 else None)
+    return reports + [None] * (count - len(reports))
 
 
 def _parse_axioms(report: dict) -> list[tuple[str, str]] | None:
@@ -380,6 +449,33 @@ def _audit_target(target: domains.Target,
     returncode, output = runner(
         check_command(target, imports, guarded(root, target)), root)
     report = parse_report(output) if returncode == 0 else None
+    return _verdict(target, report, output, literature, frozen, modules)
+
+
+def _settles(report: dict | None) -> bool:
+    """Whether a report gives a target its result without the output of
+    the run: a mismatch, a statement that could hold vacuously, or a checked
+    theorem with its axioms."""
+    if report is None:
+        return False
+    return report.get('status') in (MISMATCH, UNWITNESSED) or (
+        report.get('status') == CHECKED and _parse_axioms(report) is not None)
+
+
+def _verdict(target: domains.Target, report: dict | None, output: str,
+             literature: frozenset[str], frozen: frozenset[str],
+             modules: frozenset[str] | None) -> TargetResult:
+    """Returns a target's result from the report of its check.
+
+    Args:
+        target: The target.
+        report: The report, or None if the check gave none.
+        output: The output of the run, the log of a check without a report
+            that settles the target.
+        literature: The approved literature axioms.
+        frozen: The frozen files (``_audit_target``).
+        modules: The modules that may declare the statement, or None.
+    """
     if report is not None and report.get('status') == MISMATCH:
         return TargetResult(target.theorem,
                             STATEMENT_MISMATCH,
@@ -418,6 +514,29 @@ def _audit_target(target: domains.Target,
                             sorted(set(names) - STANDARD_AXIOMS)))
 
 
+def _build_modules(root: pathlib.Path, modules: Sequence[str],
+                   runner: Runner) -> dict[str, str]:
+    """Builds modules, each once (module docstring).
+
+    Args:
+        root: Repository root.
+        modules: The modules; one may be named more than once.
+        runner: Command runner.
+
+    Returns:
+        The end of the build's output for each module that does not build.
+    """
+    wanted = list(dict.fromkeys(modules))
+    if len(wanted) > 1 and runner(['lake', 'build', *wanted], root)[0] == 0:
+        return {}
+    failed = {}
+    for module in wanted:
+        returncode, output = runner(['lake', 'build', module], root)
+        if returncode != 0:
+            failed[module] = output[-_LOG_TAIL:]
+    return failed
+
+
 def _build_challenges(root: pathlib.Path, domain: domains.Domain,
                       runner: Runner) -> list[TargetResult]:
     """Builds the module of every challenge of a domain.
@@ -426,26 +545,30 @@ def _build_challenges(root: pathlib.Path, domain: domains.Domain,
         One ``BUILD_FAILED`` result per challenge whose module does not
         build or whose Lean file is missing, named by the module.
     """
-    failed = []
+    modules, logs = [], {}
     for question in challenges.ids(domain.path):
         module = challenges.module(domain, question)
         file = challenges.lean_file(domain, question)
+        modules.append(module)
         if not (root / file).is_file():
-            failed.append(
-                TargetResult(module, BUILD_FAILED, log=f'{file} is missing'))
-            continue
-        returncode, output = runner(['lake', 'build', module], root)
-        if returncode != 0:
-            failed.append(
-                TargetResult(module, BUILD_FAILED, log=output[-_LOG_TAIL:]))
-    return failed
+            logs[module] = f'{file} is missing'
+    logs.update(
+        _build_modules(root,
+                       [module for module in modules if module not in logs],
+                       runner))
+    return [
+        TargetResult(module, BUILD_FAILED, log=logs[module])
+        for module in modules
+        if module in logs
+    ]
 
 
 def audit(root: pathlib.Path,
           domain: domains.Domain,
           only: str | None = None,
           runner: Runner = run_subprocess,
-          unit: str | None = None) -> list[TargetResult]:
+          unit: str | None = None,
+          jobs: int = 1) -> list[TargetResult]:
     """Audits the Lean targets of a domain and its challenges' calibration.
 
     Args:
@@ -456,6 +579,9 @@ def audit(root: pathlib.Path,
         runner: Command runner; tests replace it with a fake.
         unit: If given, audit only the targets of this unit, such as a
             challenge's calibration, and build no challenge.
+        jobs: How many runs of the check program may run at the same time
+            (module docstring). With more than one, the runner is called
+            from several threads.
 
     Returns:
         One result per audited target. A failed build of the domain's
@@ -476,17 +602,12 @@ def audit(root: pathlib.Path,
     returncode, output = runner(['lake', 'build', domain.lean_module], root)
     if returncode != 0:
         return [TargetResult('', BUILD_FAILED, log=output[-_LOG_TAIL:])]
-    literature = approved_literature_axioms(root)
-    frozen = frozenset(freeze.expand_entries(root, freeze.read_entries(root)))
     calibration, broken = challenges.calibration_targets(root, domain)
-    results = []
-    for target in list(domain.targets) + calibration:
-        if (only is not None and
-                not target.theorem.endswith(only)) or (unit is not None and
-                                                       target.unit != unit):
-            continue
-        results.append(
-            _audit_one(root, domain, target, literature, frozen, runner))
+    results = _audit_targets(root, domain, [
+        target for target in list(domain.targets) + calibration
+        if (only is None or target.theorem.endswith(only)) and
+        (unit is None or target.unit == unit)
+    ], runner, jobs)
     if only is not None:
         return results
     results += _unreadable(domain, broken, unit)
@@ -495,19 +616,95 @@ def audit(root: pathlib.Path,
     return results
 
 
-def _audit_one(root: pathlib.Path, domain: domains.Domain,
-               target: domains.Target, literature: frozenset[str],
-               frozen: frozenset[str], runner: Runner) -> TargetResult:
-    """Builds a target's own proof module, if it has one, and checks it."""
-    proof_module, imports = claim_modules(root, domain, target)
-    if proof_module is not None:
-        returncode, output = runner(['lake', 'build', proof_module], root)
-        if returncode != 0:
-            return TargetResult(target.theorem,
-                                BUILD_FAILED,
-                                log=output[-_LOG_TAIL:])
-    return _audit_target(target, imports, root, literature, frozen, runner,
-                         statement_modules(root, domain, target))
+def _audit_group(root: pathlib.Path, domain: domains.Domain,
+                 targets: Sequence[domains.Target], imports: Sequence[str],
+                 literature: frozenset[str], frozen: frozenset[str],
+                 runner: Runner) -> list[TargetResult]:
+    """Checks targets that load the same modules: several with one run of
+    the program, and alone each that this run does not settle, and a target
+    that is the only one (module docstring).
+
+    Returns:
+        One result per target, in the order of the targets.
+    """
+    reports: list[dict | None] = [None] * len(targets)
+    if len(targets) > 1:
+        returncode, output = runner(
+            group_command(
+                [(target, guarded(root, target)) for target in targets],
+                imports), root)
+        if returncode == 0:
+            reports = parse_group(output, len(targets))
+    results = []
+    for target, report in zip(targets, reports):
+        modules = statement_modules(root, domain, target)
+        if _settles(report):
+            # Such a report gives the result without the output of its run.
+            results.append(
+                _verdict(target, report, '', literature, frozen, modules))
+        else:
+            results.append(
+                _audit_target(target, imports, root, literature, frozen, runner,
+                              modules))
+    return results
+
+
+def _audit_groups(root: pathlib.Path, domain: domains.Domain,
+                  groups: Sequence[tuple[Sequence[str],
+                                         Sequence[domains.Target]]],
+                  runner: Runner, jobs: int) -> list[list[TargetResult]]:
+    """Checks groups of targets, each the modules that its targets load and
+    the targets, at most ``jobs`` of them at the same time.
+
+    Returns:
+        The results of each group, in the order of the groups.
+    """
+    literature = approved_literature_axioms(root)
+    frozen = frozenset(freeze.expand_entries(root, freeze.read_entries(root)))
+
+    def check(
+        group: tuple[Sequence[str], Sequence[domains.Target]]
+    ) -> list[TargetResult]:
+        return _audit_group(root, domain, group[1], group[0], literature,
+                            frozen, runner)
+
+    if jobs > 1 and len(groups) > 1:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+            return list(pool.map(check, groups))
+    return [check(group) for group in groups]
+
+
+def _audit_targets(root: pathlib.Path, domain: domains.Domain,
+                   targets: Sequence[domains.Target], runner: Runner,
+                   jobs: int) -> list[TargetResult]:
+    """Builds the proof modules of targets, each once, and checks the
+    targets, those that load the same modules together and at most ``jobs``
+    such groups at the same time (module docstring).
+
+    Returns:
+        One result per target, in the order of the targets.
+    """
+    plans = [claim_modules(root, domain, target) for target in targets]
+    failed = _build_modules(root,
+                            [proof for proof, _ in plans if proof is not None],
+                            runner)
+    results: dict[int, TargetResult] = {}
+    groups: dict[tuple[str, ...], list[int]] = {}
+    for index, (proof, imports) in enumerate(plans):
+        if proof in failed:
+            results[index] = TargetResult(targets[index].theorem,
+                                          BUILD_FAILED,
+                                          log=failed[proof])
+        else:
+            groups.setdefault(tuple(imports), []).append(index)
+    checked = _audit_groups(root, domain,
+                            [(imports, [targets[index]
+                                        for index in members])
+                             for imports, members in groups.items()], runner,
+                            jobs)
+    for members, group_results in zip(groups.values(), checked):
+        results.update(zip(members, group_results))
+    return [results[index] for index in range(len(targets))]
 
 
 def _unreadable(domain: domains.Domain, broken: Sequence[str],

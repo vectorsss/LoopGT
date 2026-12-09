@@ -19,6 +19,7 @@ from loopgt.pipelines import pipeline
 from loopgt.pipelines import solve
 from loopgt.pipelines import solve_planning
 from loopgt.records import scaffold
+from tests import fake_lean
 from tests import fake_repo
 from tests.records import unit_runs_test
 
@@ -44,6 +45,9 @@ class ProvedTheorems:
             self.proved.add(theorem)
 
     def __call__(self, command, cwd):
+        return fake_lean.one_by_one(self._answer)(command, cwd)
+
+    def _answer(self, command, cwd):
         del cwd  # Unused.
         if list(command[:2]) == ['lake', 'build']:
             return 0, ''

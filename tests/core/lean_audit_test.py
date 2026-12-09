@@ -3,12 +3,14 @@
 import json
 import pathlib
 import tempfile
+import threading
 import time
 import unittest
 
 from loopgt.core import domains
 from loopgt.core import freeze
 from loopgt.core import lean_audit
+from tests import fake_lean
 from tests import fake_repo
 
 _THEOREM = 'LoopGT.Toy.main'
@@ -56,27 +58,39 @@ class FakeLean:
     """Stands in for ``lake``: records commands and replays canned output.
 
     ``check_output`` is the output of every check, or a dict from the
-    checked theorem to its output.
+    checked theorem to its output. A run for several targets answers each
+    of them so (``fake_lean.one_by_one``), unless ``group`` gives the exit
+    code and the output of every such run. ``commands`` holds the commands
+    as the audit gave them, and ``checks`` the check of each target that
+    was answered, as a command for it alone.
     """
 
     def __init__(self,
                  check_output: str | dict[str, str],
                  build_code: int = 0,
                  check_code: int = 0,
-                 failing_builds: frozenset[str] = frozenset()):
+                 failing_builds: frozenset[str] = frozenset(),
+                 group: tuple[int, str] | None = None):
         self.check_output = check_output
         self.build_code = build_code
         self.check_code = check_code
         self.failing_builds = failing_builds
+        self.group = group
         self.commands = []
         self.checks = []
 
     def __call__(self, command, cwd):
-        del cwd  # Unused.
         self.commands.append(list(command))
+        if self.group is not None and lean_audit.GROUP_FLAG in command:
+            return self.group
+        return fake_lean.one_by_one(self._answer)(command, cwd)
+
+    def _answer(self, command, cwd):
+        del cwd  # Unused.
         if command[:2] == ['lake', 'build']:
-            if command[2] in self.failing_builds:
-                return 1, f'{command[2]} failed'
+            failing = sorted(self.failing_builds.intersection(command[2:]))
+            if failing:
+                return 1, f'{" and ".join(failing)} failed'
             return self.build_code, 'build log'
         self.checks.append(list(command))
         output = self.check_output
@@ -424,6 +438,244 @@ class CalibrationAuditTest(_ToyDomainTestCase):
                                    only=raw['theorem'])
         self.assertEqual([result.status for result in results],
                          [lean_audit.STATEMENT_MISMATCH])
+
+
+class GroupAuditTest(_ToyDomainTestCase):
+    """Targets that load the same modules are checked by one run."""
+
+    _UNIT = 'toy@worst_ratio'
+    _STATEMENTS = 'LoopGT.Domains.Toy.Challenges.WorstRatio.Calibration'
+    _PROOFS = f'{_STATEMENTS}.Proof'
+    _SPACE = 'LoopGT.Toy.Challenges.WorstRatio.Calibration'
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_challenge(self.root)
+
+    def _audit_unit(self, fake: FakeLean) -> list[str]:
+        results = lean_audit.audit(self.root,
+                                   self.domain,
+                                   runner=fake,
+                                   unit=self._UNIT)
+        self.assertEqual(
+            [result.theorem for result in results],
+            [f'{self._SPACE}.lowerMonotone', f'{self._SPACE}.notTheMisreading'])
+        return [result.status for result in results]
+
+    def _runs(self, fake: FakeLean, several: bool) -> list[list[str]]:
+        """The runs of the program, for several targets or for one."""
+        return [
+            command for command in fake.commands
+            if str(lean_audit.CHECK_PROGRAM) in command and
+            (lean_audit.GROUP_FLAG in command) == several
+        ]
+
+    def test_one_run_checks_the_targets_of_a_calibration(self):
+        fake = FakeLean(fake_repo.checked_output('propext'))
+        self.assertEqual(self._audit_unit(fake),
+                         [lean_audit.PROVED, lean_audit.PROVED])
+        self.assertEqual(self._runs(fake, several=True), [[
+            'lake', 'env', 'lean', '--run',
+            str(lean_audit.CHECK_PROGRAM), '--group', '--claim',
+            f'{self._SPACE}.lowerMonotone', f'{self._SPACE}.Stmt_lowerMonotone',
+            '--claim', f'{self._SPACE}.notTheMisreading',
+            f'{self._SPACE}.Stmt_notTheMisreading', '--modules',
+            self._STATEMENTS, self._PROOFS
+        ]])
+        self.assertEqual(self._runs(fake, several=False), [])
+
+    def test_the_proofs_of_a_calibration_are_built_once(self):
+        fake = FakeLean(fake_repo.checked_output('propext'))
+        self._audit_unit(fake)
+        self.assertEqual(fake.commands.count(['lake', 'build', self._PROOFS]),
+                         1)
+
+    def test_each_target_gets_its_own_report(self):
+        fake = FakeLean({
+            f'{self._SPACE}.lowerMonotone':
+                fake_repo.checked_output('propext'),
+            f'{self._SPACE}.notTheMisreading':
+                fake_repo.checked_output('sorryAx', module='Init.Prelude')
+        })
+        self.assertEqual(self._audit_unit(fake),
+                         [lean_audit.PROVED, lean_audit.SORRY])
+        self.assertEqual(self._runs(fake, several=False), [])
+
+    def test_a_run_that_fails_has_each_target_checked_alone(self):
+        fake = FakeLean(fake_repo.checked_output('propext'),
+                        group=(1, 'the run was killed'))
+        self.assertEqual(self._audit_unit(fake),
+                         [lean_audit.PROVED, lean_audit.PROVED])
+        self.assertEqual(len(self._runs(fake, several=True)), 1)
+        self.assertEqual(len(self._runs(fake, several=False)), 2)
+
+    def test_a_target_that_the_run_does_not_settle_is_checked_alone(self):
+        # The run ended after the line that names the second target.
+        output = '\n'.join([
+            f'{lean_audit.TARGET_PREFIX}0',
+            _with_statement_module(fake_repo.checked_output('propext'),
+                                   _check('t', 's', self._STATEMENTS)),
+            f'{lean_audit.TARGET_PREFIX}1'
+        ])
+        fake = FakeLean(fake_repo.checked_output('sorryAx',
+                                                 module='Init.Prelude'),
+                        group=(0, output))
+        self.assertEqual(self._audit_unit(fake),
+                         [lean_audit.PROVED, lean_audit.SORRY])
+        self.assertEqual(self._runs(fake, several=False), [
+            _check_claim(f'{self._SPACE}.notTheMisreading',
+                         f'{self._SPACE}.Stmt_notTheMisreading',
+                         self._STATEMENTS, self._PROOFS)
+        ])
+
+    def test_a_report_that_settles_nothing_has_its_target_checked_alone(self):
+        output = '\n'.join([
+            f'{lean_audit.TARGET_PREFIX}0',
+            lean_audit.REPORT_PREFIX + json.dumps({'status': 'checked'}),
+            f'{lean_audit.TARGET_PREFIX}1',
+            lean_audit.REPORT_PREFIX + json.dumps({'status': 'unknown'})
+        ])
+        fake = FakeLean(fake_repo.checked_output('propext'), group=(0, output))
+        self.assertEqual(self._audit_unit(fake),
+                         [lean_audit.PROVED, lean_audit.PROVED])
+        self.assertEqual(len(self._runs(fake, several=False)), 2)
+
+    def test_a_target_alone_is_checked_as_before(self):
+        fake = FakeLean(fake_repo.checked_output('propext'))
+        results = lean_audit.audit(self.root,
+                                   self.domain,
+                                   runner=fake,
+                                   only='lowerMonotone')
+        self.assertTrue(lean_audit.all_proved(results))
+        self.assertEqual(self._runs(fake, several=True), [])
+        self.assertEqual(len(self._runs(fake, several=False)), 1)
+
+
+class JobsTest(_ToyDomainTestCase):
+    """Several runs of the check at the same time."""
+
+    _SPACE = 'LoopGT.Toy.Challenges.WorstRatio.Calibration'
+    _PROOFS = 'LoopGT.Domains.Toy.Challenges.WorstRatio.Calibration.Proof'
+
+    def setUp(self):
+        super().setUp()
+        # The Setup's target is checked alone and the calibration's two
+        # targets by one run: two runs of the program.
+        fake_repo.write_challenge(self.root)
+
+    def _audit_with(self, fake, jobs: int) -> list[tuple[str, str]]:
+        results = lean_audit.audit(self.root,
+                                   self.domain,
+                                   runner=fake,
+                                   jobs=jobs)
+        return [(result.theorem, result.status) for result in results]
+
+    def test_the_results_keep_the_order_of_the_targets(self):
+        outputs = {
+            _THEOREM:
+                fake_repo.checked_output('propext'),
+            f'{self._SPACE}.lowerMonotone':
+                fake_repo.checked_output('sorryAx', module='Init.Prelude'),
+            f'{self._SPACE}.notTheMisreading':
+                fake_repo.checked_output('propext')
+        }
+        expected = [(_THEOREM, lean_audit.PROVED),
+                    (f'{self._SPACE}.lowerMonotone', lean_audit.SORRY),
+                    (f'{self._SPACE}.notTheMisreading', lean_audit.PROVED)]
+        for jobs in (1, 2, 8):
+            with self.subTest(jobs=jobs):
+                self.assertEqual(self._audit_with(FakeLean(outputs), jobs),
+                                 expected)
+
+    def test_the_builds_end_before_the_first_check(self):
+        fake = FakeLean(fake_repo.checked_output('propext'))
+        self._audit_with(fake, 2)
+        first_check = min(index for index, command in enumerate(fake.commands)
+                          if str(lean_audit.CHECK_PROGRAM) in command)
+        self.assertLess(fake.commands.index(['lake', 'build', self._PROOFS]),
+                        first_check)
+
+    def test_two_jobs_run_two_checks_at_the_same_time(self):
+        fake = FakeLean(fake_repo.checked_output('propext'))
+        # Each check waits for the other one: neither ends unless both run.
+        together = threading.Barrier(2, timeout=60)
+
+        def runner(command, cwd):
+            if str(lean_audit.CHECK_PROGRAM) in command:
+                together.wait()
+            return fake(command, cwd)
+
+        self.assertEqual({status for _, status in self._audit_with(runner, 2)},
+                         {lean_audit.PROVED})
+
+    def test_one_job_runs_the_checks_one_after_the_other(self):
+        fake = FakeLean(fake_repo.checked_output('propext'))
+        running = []
+
+        def runner(command, cwd):
+            running.append(command)
+            self.assertEqual(len(running), 1)
+            try:
+                return fake(command, cwd)
+            finally:
+                running.pop()
+
+        self.assertEqual({status for _, status in self._audit_with(runner, 1)},
+                         {lean_audit.PROVED})
+
+
+class ParseGroupTest(unittest.TestCase):
+    """The reading of the output of a run for several targets."""
+
+    _REPORT = lean_audit.REPORT_PREFIX + '{"status": "checked"}'
+
+    def _lines(self, *lines: str) -> str:
+        return '\n'.join(lines)
+
+    def _target(self, index: int) -> str:
+        return f'{lean_audit.TARGET_PREFIX}{index}'
+
+    def test_each_target_has_the_report_after_its_line(self):
+        output = self._lines(
+            'a warning', self._target(0), self._REPORT, 'noise',
+            self._target(1),
+            lean_audit.REPORT_PREFIX + '{"status": "mismatch"}')
+        self.assertEqual(lean_audit.parse_group(output, 2), [{
+            'status': 'checked'
+        }, {
+            'status': 'mismatch'
+        }])
+
+    def test_a_target_without_exactly_one_report_has_none(self):
+        output = self._lines(self._target(0), self._REPORT, self._REPORT,
+                             self._target(1), self._target(2), self._REPORT)
+        self.assertEqual(lean_audit.parse_group(output, 3),
+                         [None, None, {
+                             'status': 'checked'
+                         }])
+
+    def test_targets_that_the_output_does_not_reach_have_none(self):
+        output = self._lines(self._target(0), self._REPORT)
+        self.assertEqual(lean_audit.parse_group(output, 3), [{
+            'status': 'checked'
+        }, None, None])
+
+    def test_a_report_that_is_no_object_is_none(self):
+        output = self._lines(self._target(0), lean_audit.REPORT_PREFIX + '[1]')
+        self.assertEqual(lean_audit.parse_group(output, 1), [None])
+
+    def test_lines_out_of_order_void_every_report(self):
+        for lines in (
+            (self._target(1), self._REPORT, self._target(0), self._REPORT),
+            (self._target(0), self._REPORT, self._target(0), self._REPORT),
+            (self._REPORT, self._target(0), self._REPORT),
+            (self._target(0), self._REPORT, self._target(1), self._REPORT,
+             self._target(2), self._REPORT),
+            (f'{self._target(0)} ', self._REPORT),
+        ):
+            with self.subTest(lines=lines):
+                self.assertEqual(lean_audit.parse_group(self._lines(*lines), 2),
+                                 [None, None])
 
 
 class ReportTest(_ToyDomainTestCase):

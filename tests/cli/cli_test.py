@@ -9,6 +9,7 @@ import unittest
 from unittest import mock
 
 from loopgt import cli
+from loopgt.core import lean_audit
 from loopgt.pipelines import auto_informal
 from loopgt.pipelines import auto_solve
 from loopgt.pipelines import blind_review
@@ -731,6 +732,26 @@ class BotCommandsTest(fake_repo.TestCase):
                 self.assertEqual(code, 2)
                 self.assertIn('no bot is set up in', output)
                 self.assertIn('bot create', output)
+
+
+class AuditTest(fake_repo.TestCase):
+    """The ``audit`` command: what it passes to the audit."""
+
+    def _jobs(self, *flags: str) -> int:
+        fake_repo.write_domain(self.root)
+        with mock.patch.dict(os.environ, {'LOOPGT_ROOT': str(self.root)}), \
+                mock.patch.object(lean_audit, 'audit',
+                                  return_value=[]) as audit, \
+                contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(io.StringIO()):
+            cli.main(['audit', 'toy', *flags])
+        return audit.call_args.kwargs['jobs']
+
+    def test_the_checks_run_one_after_the_other_by_default(self):
+        self.assertEqual(self._jobs(), 1)
+
+    def test_jobs_sets_how_many_checks_run_at_the_same_time(self):
+        self.assertEqual(self._jobs('--jobs', '4'), 4)
 
 
 if __name__ == '__main__':

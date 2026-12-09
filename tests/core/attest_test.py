@@ -10,6 +10,7 @@ from loopgt.core import seal
 from loopgt.launcher import backends
 from loopgt.launcher import run_record
 from loopgt.launcher import runner
+from tests import fake_lean
 from tests import fake_repo
 
 _UNIT = 'toy@worst_ratio'
@@ -358,6 +359,7 @@ class AttestRefusalTest(AttestTestCase):
     def test_a_calibration_that_is_not_proved_or_does_not_build(self):
         run = self._review()
 
+        @fake_lean.one_by_one
         def unproved(command, cwd):
             if list(command[:2]) != [
                     'lake', 'build'

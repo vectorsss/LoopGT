@@ -15,6 +15,7 @@ from loopgt.pipelines import paper_record
 from loopgt.pipelines import solve
 from loopgt.pipelines import solve_planning
 from loopgt.records import paper_runs
+from tests import fake_lean
 from tests import fake_repo
 from tests import fake_research
 from tests.pipelines import paper_test
@@ -33,6 +34,9 @@ class Lean:
         self.solved = solve_test.ProvedTheorems()
 
     def __call__(self, command, cwd):
+        return fake_lean.one_by_one(self._answer)(command, cwd)
+
+    def _answer(self, command, cwd):
         if list(command[:2]) == ['lake', 'build']:
             return 0, ''
         listed = cwd / fake_repo.PROVED_FILE
