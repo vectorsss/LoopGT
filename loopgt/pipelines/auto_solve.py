@@ -43,6 +43,7 @@ from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import seal_solutions
 from loopgt.pipelines import solve
+from loopgt.pipelines import solve_checks
 from loopgt.pipelines import solve_delivery
 from loopgt.records import searched as searched_lib
 from loopgt.records import solution_records
@@ -157,8 +158,8 @@ class _Delivery:
                                       f'{delivery.slug(claim)}')
         unit_dir = solution_records.result_dir(claim)
         files = [
-            path for _, _, path in solve.changes(repository, best['base'],
-                                                 best['commit'])
+            path for _, _, path in solve_checks.changes(
+                repository, best['base'], best['commit'])
         ]
         repository.git('switch', '-q', '-c', branch, best['base'])
         try:

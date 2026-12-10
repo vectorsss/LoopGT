@@ -43,6 +43,7 @@ from loopgt.pipelines import delivery
 from loopgt.pipelines import paper_record
 from loopgt.pipelines import seal_solutions
 from loopgt.pipelines import solve
+from loopgt.pipelines import solve_checks
 from loopgt.pipelines import solve_delivery
 from loopgt.records import searched
 
@@ -297,8 +298,8 @@ def _deliver_solution(paper: Any, question: str, best: dict) -> None:
     side = paper.side(line, claim)
     repository = paper.repository
     files = [
-        path for _, _, path in solve.changes(repository, best['base'],
-                                             best['commit'])
+        path for _, _, path in solve_checks.changes(repository, best['base'],
+                                                    best['commit'])
     ]
     repository.git('checkout', best['commit'], '--', *files)
     carried = solve_delivery.load(best.get(_CARRIED))
