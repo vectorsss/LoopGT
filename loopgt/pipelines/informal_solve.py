@@ -108,6 +108,7 @@ from loopgt.pipelines import pipeline
 from loopgt.pipelines import seal_solutions
 from loopgt.pipelines import solve as solve_lib
 from loopgt.pipelines import solve_briefs
+from loopgt.pipelines import solve_checks
 from loopgt.records import informal
 from loopgt.records import informal_new
 from loopgt.records import ledger
@@ -718,7 +719,7 @@ class _Scheduler:
             # Nothing started: a problem of the set-up, not of a prover.
             self._drop(jobs)
             raise errors[0]
-        tampered = solve_lib.packages_problems(self.root, self.git_runner)
+        tampered = solve_checks.packages_problems(self.root, self.git_runner)
         attempts: list[dict] = []
         drafts: list[informal_runs.Draft] = []
         for job, record in zip(jobs, records):

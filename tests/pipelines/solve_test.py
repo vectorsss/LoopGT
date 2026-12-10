@@ -17,6 +17,7 @@ from loopgt.core import solutions
 from loopgt.launcher import run_record
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import solve
+from loopgt.pipelines import solve_checks
 from loopgt.pipelines import solve_planning
 from loopgt.records import scaffold
 from tests import fake_lean
@@ -599,7 +600,8 @@ class LintTest(unittest.TestCase):
     def test_a_tree_without_the_gate_is_not_linted(self):
         with tempfile.TemporaryDirectory() as name:
             self.assertEqual(
-                solve.lint_problems(pathlib.Path(name), 'a', 'b', 'c', {}), [])
+                solve_checks.lint_problems(pathlib.Path(name), 'a', 'b', 'c',
+                                           {}), [])
 
     def test_what_the_lint_rejects_does_not_count(self):
         with tempfile.TemporaryDirectory() as name:
@@ -611,8 +613,9 @@ class LintTest(unittest.TestCase):
                 'import sys\nprint("Lean files of a pull request.")\n'
                 'print("FAIL: these Lean files hold what the strict rules '
                 'forbid")\nsys.exit(1)\n')
-            found = solve.lint_problems(pathlib.Path(name), 'a', 'b', 'c',
-                                        {'PATH': os.environ.get('PATH', '')})
+            found = solve_checks.lint_problems(
+                pathlib.Path(name), 'a', 'b', 'c',
+                {'PATH': os.environ.get('PATH', '')})
         self.assertEqual(len(found), 1)
         self.assertIn('the Lean lint rejects it', found[0])
         self.assertIn('FAIL', found[0])
