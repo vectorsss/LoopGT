@@ -27,3 +27,13 @@ indivisible items to three agents*, 2022 ([FN22]). Entries come from
     [FST21] is about goods. The proposition's proof, and the Lean proof, which
     follows it for three agents, do not use that the values are nonnegative.
 *   **Lean target**: `allButOneSame`.
+
+## From "no MMS allocation" to the fraction `39/40`
+
+*   **Where**: [FST21], Theorem 1 and its proof in Section 2.
+*   **Found**: a proof that differs from its statement. The theorem says that in
+    every allocation some agent gets at most `39/40` of her maximin share. The
+    proof shows that no allocation gives every agent her maximin share, `40`;
+    that the fraction is then at most `39/40` follows because the values are
+    integers, which the proof does not say.
+*   **Lean target**: `nineItems`, `nineItemsGap`.

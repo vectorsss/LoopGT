@@ -127,8 +127,92 @@ theorem allButOneSame : Stmt_allButOneSame := by
     rw [hm, hbv]
     exact hB _
 
-theorem nineItems : Stmt_nineItems := by
-  sorry
+/-- The values of [FST21], Section 2: the agents `R`, `C` and `U` are `0`, `1` and `2`, and the
+items `e_1, ..., e_9` are `0, ..., 8`. -/
+def nineValue : Fin 3 → Fin 9 → ℕ :=
+  ![![1, 16, 23, 26, 4, 10, 12, 19, 9],
+    ![1, 16, 22, 26, 4, 9, 13, 20, 9],
+    ![1, 15, 23, 25, 4, 10, 13, 20, 9]]
+
+/-- The instance of [FST21], Section 2, with nine items. -/
+def nineInstance : Instance 3 where
+  numItems := 9
+  value i j := nineValue i j
+
+theorem nineInstance_valid : nineInstance.Valid := ⟨fun _ _ => Nat.cast_nonneg _⟩
+
+/-- The value of a bundle of `nineInstance`, as a natural number. -/
+theorem nineInstance_bundleValue (i k : Fin 3) (B : Fin 9 → Fin 3) :
+    nineInstance.bundleValue i (nineInstance.bundle B k) =
+      ((∑ j, if B j = k then nineValue i j else 0 : ℕ) : ℝ) := by
+  rw [← Finset.sum_filter, Nat.cast_sum]
+  rfl
+
+/-- A maximin partition of each agent of `nineInstance`: the rows for `R`, the columns for `C`, and
+`e_2 e_4`, `e_3 e_5 e_7`, `e_1 e_6 e_8 e_9` for `U`. -/
+def ninePartition : Fin 3 → Fin 9 → Fin 3 :=
+  ![![0, 0, 0, 1, 1, 1, 2, 2, 2],
+    ![0, 1, 2, 0, 1, 2, 0, 1, 2],
+    ![2, 0, 1, 0, 1, 2, 1, 2, 2]]
+
+theorem nineInstance_mms (i : Fin 3) : nineInstance.mms i = 40 := by
+  refine le_antisymm ((nineInstance.mms_le_proportional i).trans ?_)
+    ((nineInstance.isGreatest_mms i).2 ⟨ninePartition i, fun k => ?_⟩)
+  · have h : nineInstance.bundleValue i Finset.univ = ((∑ j, nineValue i j : ℕ) : ℝ) := by
+      rw [Nat.cast_sum]
+      rfl
+    rw [h, show ∑ j, nineValue i j = 120 by clear h; revert i; decide +kernel]
+    norm_num
+  · have h : 40 ≤ ∑ j, if ninePartition i j = k then nineValue i j else 0 := by
+      revert i k; decide +kernel
+    rw [nineInstance_bundleValue]
+    exact_mod_cast h
+
+/-- In every allocation of `nineInstance` some agent receives at most `39`: the check of the `3^9`
+allocations, where `a₀, ..., a₈` are the agents who receive the items. -/
+theorem nine_check : ∀ a₀ a₁ a₂ a₃ a₄ a₅ a₆ a₇ a₈ : Fin 3,
+    ((if a₀ = 0 then 1 else 0) + (if a₁ = 0 then 16 else 0) + (if a₂ = 0 then 23 else 0) +
+      (if a₃ = 0 then 26 else 0) + (if a₄ = 0 then 4 else 0) + (if a₅ = 0 then 10 else 0) +
+      (if a₆ = 0 then 12 else 0) + (if a₇ = 0 then 19 else 0) + (if a₈ = 0 then 9 else 0) ≤ 39) ∨
+    ((if a₀ = 1 then 1 else 0) + (if a₁ = 1 then 16 else 0) + (if a₂ = 1 then 22 else 0) +
+      (if a₃ = 1 then 26 else 0) + (if a₄ = 1 then 4 else 0) + (if a₅ = 1 then 9 else 0) +
+      (if a₆ = 1 then 13 else 0) + (if a₇ = 1 then 20 else 0) + (if a₈ = 1 then 9 else 0) ≤ 39) ∨
+    ((if a₀ = 2 then 1 else 0) + (if a₁ = 2 then 15 else 0) + (if a₂ = 2 then 23 else 0) +
+      (if a₃ = 2 then 25 else 0) + (if a₄ = 2 then 4 else 0) + (if a₅ = 2 then 10 else 0) +
+      (if a₆ = 2 then 13 else 0) + (if a₇ = 2 then 20 else 0) + (if a₈ = 2 then 9 else 0) ≤ 39) :=
+  by decide +kernel
+
+theorem nine_exists_le (A : Fin 9 → Fin 3) :
+    ∃ i, (∑ j, if A j = i then nineValue i j else 0) ≤ 39 := by
+  rcases nine_check (A 0) (A 1) (A 2) (A 3) (A 4) (A 5) (A 6) (A 7) (A 8) with h | h | h
+  · exact ⟨0, by simpa [Fin.sum_univ_succ, nineValue, add_assoc] using h⟩
+  · exact ⟨1, by simpa [Fin.sum_univ_succ, nineValue, add_assoc] using h⟩
+  · exact ⟨2, by simpa [Fin.sum_univ_succ, nineValue, add_assoc] using h⟩
+
+theorem nineInstance_not_hasMMSAllocation {r : ℝ} (hr : 39 / 40 < r) :
+    ¬ nineInstance.HasMMSAllocation r := by
+  rintro ⟨A, hA⟩
+  obtain ⟨i, hi⟩ := nine_exists_le A
+  have h := hA i
+  rw [nineInstance_mms, nineInstance_bundleValue i i A] at h
+  have hi' : ((∑ j, if A j = i then nineValue i j else 0 : ℕ) : ℝ) ≤ 39 := by exact_mod_cast hi
+  linarith [h.trans hi']
+
+/-- `nineInstance` has a `39/40`-MMS allocation: `e_1 e_2 e_3 e_5` to `R`, `e_4 e_7` to `C` and
+`e_6 e_8 e_9` to `U`. -/
+theorem nineInstance_hasMMSAllocation : nineInstance.HasMMSAllocation (39 / 40) := by
+  refine ⟨(![0, 0, 0, 1, 0, 2, 1, 2, 2] : Fin 9 → Fin 3), fun i => ?_⟩
+  have h : 39 ≤ ∑ j, if (![0, 0, 0, 1, 0, 2, 1, 2, 2] : Fin 9 → Fin 3) j = i
+      then nineValue i j else 0 := by
+    revert i; decide +kernel
+  rw [nineInstance_mms, nineInstance_bundleValue i i ![0, 0, 0, 1, 0, 2, 1, 2, 2]]
+  have h' : (39 : ℝ) ≤ ((∑ j, if (![0, 0, 0, 1, 0, 2, 1, 2, 2] : Fin 9 → Fin 3) j = i
+      then nineValue i j else 0 : ℕ) : ℝ) := by exact_mod_cast h
+  linarith
+
+theorem nineItems : Stmt_nineItems :=
+  ⟨nineInstance, nineInstance_valid, rfl, nineInstance_mms, nineInstance_hasMMSAllocation,
+    fun _ => nineInstance_not_hasMMSAllocation⟩
 
 theorem nineItemsGap : Stmt_nineItemsGap := by
   sorry

@@ -95,3 +95,30 @@ is the instance with no items.
     `Instance.sum_bundleValue` and `Instance.mms_le_proportional`, for the
     agent `a`.
 *   **Hypotheses found unused.** `value_nonneg`.
+
+## `nineItems` (calibration)
+
+`Stmt_nineItems` is [FST21], Theorem 1 and its proof in Section 2: some
+instance with nine items, in which every maximin share is `40`, has no `r`-MMS
+allocation for any `r > 39/40`. It also says that this instance has a
+`39/40`-MMS allocation, which [FST21] has from Theorem 3.
+
+*   **Proof idea.** The instance of [FST21], Section 2. The partition that the
+    paper gives for each agent has three bundles worth `40`, and `40` is a
+    third of the value `120` of all the items, so every maximin share is `40`.
+    In every allocation some agent receives a bundle worth at most `39`, which
+    the kernel checks on all `3^9` allocations, in natural numbers; the proof
+    does not use the case analysis of the paper, which shows that no allocation
+    gives every agent `40` or more. The two agree because the values are
+    integers. The allocation that gives `e_1 e_2 e_3 e_5` to `R`, `e_4 e_7` to
+    `C` and `e_6 e_8 e_9` to `U`, worth `44`, `39` and `39`, is `39/40`-MMS, so
+    Theorem 3 is not needed.
+*   **Helper lemmas.** `nineValue` and `nineInstance`: the values and the
+    instance, with `nineInstance_valid`; `nineInstance_bundleValue`: the value
+    of a bundle as a natural number; `ninePartition` and `nineInstance_mms`:
+    the maximin partitions, and that every maximin share is `40`, by
+    `Instance.isGreatest_mms` and `Instance.mms_le_proportional`; `nine_check`
+    and `nine_exists_le`: the check of the allocations;
+    `nineInstance_not_hasMMSAllocation` and `nineInstance_hasMMSAllocation`:
+    the two halves of the statement.
+*   **Hypotheses found unused.** None (the statement is about one instance).
