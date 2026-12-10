@@ -1,13 +1,13 @@
 """The chain from a model's questions to its results.
 
-The lists of the site show the questions by where they stand and the claims
-by their grade, and a solution is a number beside its question. The chain
-shows what happened to each question of one model: under a question come
-the results on it, oldest first, which are the solutions of its challenge
-and the claim that answered it. The claims on no listed question follow.
-Every result has one line of the same form: what it did, how it was checked
-(its trust level, once its checks passed), how it was judged (its grade, or
-that it has none) and when.
+The chain shows what happened to each question: under a question come the
+results on it, oldest first, which are the solutions of its challenge and
+the claim that answered it. The page of a model has the chain of its
+questions, then the claims on no listed question; the list of questions
+has the chain of every model. There, on the list of results and on the
+overview, a result has one line of the same form: what it did, how it was
+checked (its trust level, once its checks passed), how it was judged (its
+grade, or that it has none) and when.
 
 A proof in natural language is not in the chain: no machine checked it, so
 it is counted with no claim and no solution, and the page of its question
@@ -113,7 +113,8 @@ def head(page: layout.Page,
 
     Args:
         page: The page.
-        result: The result.
+        result: The result, a claim or a solution. A proof in natural
+            language has a row of its own (``informal_view``).
         title: What it did to its question, in place of its title
             (``Link``).
     """
@@ -216,54 +217,25 @@ def listed_order(model: models.Model) -> list[models.Question]:
                                           (q.number or 10**9, q.anchor))
 
 
-def _with_results(page: layout.Page, question: models.Question,
-                  title: markup.Html) -> markup.Html:
-    """Returns the title of a question with, under it, how many solutions
-    it has and the claim that answered it, each a link."""
-    found = [
-        bound.result_id
-        for bound in (question.challenge.history if question.challenge else ())
-        if bound.result_id
-    ]
-    solved = len(found)
-    if solved and question.question_id:
-        title = markup.join(
-            title, el('br'),
-            page.link(text.count(solved, 'solution'),
-                      layout.question_path(question.question_id) + '#bounds',
-                      class_='qsolutions'))
-    # One of those solutions that answered it is counted there already.
-    answered = page.corpus.result(question.record.get('answered_by') or '')
-    if answered is not None and answered.result_id not in found:
-        title = markup.join(
-            title, el('br'),
-            el('span',
-               wording.ANSWERED_BY,
-               page.result(answered),
-               class_='qsolutions'))
-    return title
-
-
 def question_row(page: layout.Page,
                  model: models.Model,
                  question: models.Question,
                  links: Sequence[Link] | None = None) -> markup.Html:
     """Returns a question in one row of a list: its number, its title, its
-    bounds and where it stands.
+    bounds and where it stands, and under them the results on it, one line
+    each.
 
     Args:
         page: The page.
         model: The question's model.
         question: The question.
-        links: The results on it (``on_question``), which the row then
-            shows under the question, one line each. None for the number of
-            its solutions and the claim that answered it, each a link.
+        links: The results on it, if the caller has them (``on_question``).
     """
     title = page.inline(question.title, models.path(model.name, frontier.NAME))
     if question.question_id:
         title = page.link(title, layout.question_path(question.question_id))
     if links is None:
-        title = _with_results(page, question, title)
+        links = on_question(page, question)
     return el(
         'li',
         el('span', question.label or '', class_='qnum'),

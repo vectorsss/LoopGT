@@ -1586,12 +1586,8 @@ details > summary {
   font-size: 15px;
 }
 
-.qsolutions {
-  font-size: 13px;
-}
-
-/* The results on a question, under its row (chain.on_question): one line
-   each, across the row from the title on. */
+/* The results on a question, under its row (chain.question_row): one
+   line each, across the row from the title on. */
 .qresults {
   grid-column: 2 / -1;
   margin: 2px 0 0;
@@ -1612,12 +1608,6 @@ details > summary {
 
 .qresults .note {
   margin: 2px 0 0;
-}
-
-/* The line of the results that leads to the solutions. */
-.pointer {
-  margin-bottom: 48px;
-  padding-bottom: 16px;
 }
 
 .qbounds {

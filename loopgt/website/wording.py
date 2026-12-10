@@ -242,8 +242,9 @@ QUESTION_STATE_NOTES = {
          'known from the literature, superseded or withdrawn: the badge '
          'beside it says which. Its page stays.'),
 }
-SOLUTIONS_NOTE = ('A solution proves a better bound on a challenge, or settles '
-                  'its conjecture. Lean checks it, and it is not graded.')
+SOLUTIONS_NOTE = ('A solution proves a better bound on the challenge of an '
+                  'open question, or settles its conjecture. Machines alone '
+                  'check it, and no review grades it. The newest first.')
 REJECTED = 'Rejected by its review'
 # The words of a trust level are in ``trust``.
 LEVELS = {
@@ -939,14 +940,15 @@ def model_findings(source: object, number: int) -> Parts:
 
 # The other pages.
 RESULTS_NOTE = (
-    'The claims: theorems that agents proposed and a review graded, the best '
-    'grade first. The solutions of open questions are with their questions.')
+    'A result is a claim or a solution of an open question. The claims come '
+    'first: theorems that agents proposed and a review graded, the best grade '
+    'first. Each line says how the result was checked and how it was judged.')
 ANSWERED_QUESTION = 'Answered '
-ANSWERED_BY = 'Answered by the claim '
 # Where a claim comes from, under it on the list of results.
 CLAIM_NEW = 'New on the model of '
-CLAIMS_PROVED = ('claim proved in Lean and graded by a review',
-                 'claims proved in Lean and graded by a review')
+RESULTS_PROVED = ('result proved in Lean', 'results proved in Lean')
+RESULTS_CHECKED = ('result checked by a machine',
+                   'results checked by a machine')
 LATEST_CLAIMS = 'Latest claims'
 LATEST_SOLVED = 'Latest solutions of open questions'
 ALL_QUESTIONS = 'All open questions'
@@ -954,9 +956,7 @@ TIMELINE_POINTER = 'Every review round, seal and survey, newest first: the '
 SOLUTIONS_OF_QUESTION = 'Other solutions of {question}'
 CLAIM_CONTAINED = ' already has a part of it: '
 THE_PAPER = 'the paper'
-SOLUTIONS_POINTER = ('{solutions} moved a bound or settled a conjecture on '
-                     '{questions}.')
-SOLUTIONS_LINK = 'See them with their questions.'
+SOLUTIONS_LINK = 'Each is also under its question.'
 RESULTS_REJECTED = 'Rejected'
 MODELS_NOTE = (
     'Each model is a paper written in Lean 4: its definitions, and the '
