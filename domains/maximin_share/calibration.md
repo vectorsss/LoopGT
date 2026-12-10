@@ -28,3 +28,20 @@ not vacuously true.
     and that it is valid.
 *   **Hypotheses found unused.** None (the condition of the `Witness` is
     `True`).
+
+## `mmsIsGreatest` (calibration)
+
+`Stmt_mmsIsGreatest` is the definition of the maximin share in words ([S];
+[FN22], Definition 1; [FST21], Definition 6): `MMS_i` is the largest `x` for
+which some partition of the items has three bundles worth at least `x` to the
+agent `i`. The `Witness` conjunct is `familyNonempty`.
+
+*   **Proof idea.** There are finitely many partitions and at least one, so the
+    supremum over the partitions is attained, at some `B`; every bundle of `B`
+    is worth at least the infimum over its bundles. Conversely, a partition
+    with three bundles worth at least `x` has an infimum of at least `x`, and
+    the supremum is at least that.
+*   **Helper lemmas.** `Instance.isGreatest_mms`: the statement for any
+    instance with three agents. From Mathlib, `exists_eq_ciSup_of_finite` (a
+    supremum over a finite nonempty type is attained).
+*   **Hypotheses found unused.** `value_nonneg`.
