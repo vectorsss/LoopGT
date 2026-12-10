@@ -21,7 +21,7 @@
     "survey": false,
     "planning": true
   },
-  "recorded": "2026-12-10T07:02:27+00:00",
+  "recorded": "2026-12-10T10:06:52+00:00",
   "stages": [
     {
       "line": "setup maximin_share",
@@ -64,6 +64,11 @@
     },
     {
       "line": "seal maximin_share:mms_three_agents_goods_upper_1_over_22",
+      "merged": true,
+      "runs": []
+    },
+    {
+      "line": "manual",
       "merged": true,
       "runs": []
     },
