@@ -1344,6 +1344,106 @@ where `LOOPGT_RUN_DIR` is set.
     and `Model:` that `agents/prompts/join.md` asks for. HEAD goes back to
     `main`.
 
+### Actions, the executor and the Orchestrator
+
+What a pipeline does next was, until this section's code, a fixed order
+with a flag for each exception: a planner here, an Advisor there. On the
+side that controls the work, three layers now take its place. None of them
+can make a result count: Lean, the checkers and the gate decide that, as
+before, and a wrong decision costs tokens, which a cap in code bounds.
+
+*   **Actions** (`loopgt/pipelines/actions.py`). An action is a named unit
+    of work with a cost (none, one run, a round of runs) and a small set of
+    typed arguments. Before each step a task says which actions are
+    allowed now and with which arguments: its menu.
+*   **The executor** (`loopgt/pipelines/executor.py`). Code, written once
+    for every task. Before each step it reads the pause switch, asks the
+    task for its menu, takes from it what the cap no longer pays for,
+    gets a decision, refuses one that is not on the menu, carries the
+    action out and has the task record the step.
+*   **The Orchestrator** (`agents/roles/orchestrator.md`,
+    `agents/prompts/orchestrator.md`, `loopgt/pipelines/orchestrator.py`).
+    A role: one short run for each decision. It reads the digest that the
+    task writes of itself and the menu, and writes `decision.json` in its
+    run's directory: the action, its arguments and why. It works in a
+    fresh work tree of the task's base, which goes when the run ends, and
+    it starts nothing: the executor carries the decision out, and only one
+    that passes the menu.
+
+Without an Orchestrator the task's **default policy** decides: the order
+that the pipeline had before, as rules in code. The Orchestrator is off by
+default, so a command without `--orchestrator` does what it did.
+
+**The first task is the rounds on one challenge** (`loopgt/pipelines/
+solve_steps.py`). Its actions:
+
+| Action | Cost | What it does | On the menu |
+|---|---|---|---|
+| `advise` | one run | an Advisor reads how the attempts went and leaves notes on the process (above, "Solvers in parallel") | when an attempt ran and did not hold that no Advisor has read; once before a round |
+| `plan` | one run | a planner gives each Solver of the next round a route | when the round has no plan; once before a round. Optional `sides`: the direction of each Solver that the plan is for |
+| `literature` | one run | a Reviewer searches for what the Solvers did not know (below) | when the last round verified nothing and no search has run since the last verified attempt; once before a round |
+| `solve_round` | a round of runs | a round of Solvers and the checks of their attempts | until the rounds are run or a conjecture is settled. A plan in force fixes its Solvers; else optional `sides`, from one Solver to the most that a round has |
+| `stop` | none | ends the task | always |
+
+```bash
+python -m loopgt auto-solve <question> --orchestrator --budget 20000000
+python -m loopgt auto-solve <question> --decide-only
+python -m loopgt auto-paper <d> --source <paper> --auto-solve --orchestrator
+```
+
+*   **`--orchestrator`** has the Orchestrator decide each step of the
+    rounds. `--planning` and `--advisor` then say only what the default
+    policy does where the Orchestrator gives no decision, and `--rounds`
+    and `--solvers` stay the bounds of the menu. It is not for
+    `--informal`, whose provers run in a fixed order.
+*   **The cap.** `--budget` is the cap of the task, in weighted tokens
+    (below, "Profiles"). The runs of the command count toward it with the
+    runs they started, the Orchestrator's among them. Once it is spent no
+    action with a cost is on the menu, so the task stops; an action that
+    has started runs to its end. `--estimate --orchestrator` says that the
+    table is the default policy's and no prediction: give a cap.
+*   **A decision that does not pass.** A decision that is not on the menu,
+    or a run that wrote none, is asked for once more, with what was wrong.
+    After two tries the default policy decides that step, and after two
+    steps in a row that the Orchestrator did not decide, the rest of the
+    task: a backend that is down costs nothing more.
+*   **`--decide-only`** asks the Orchestrator once what it would do next
+    on the challenge as it stands, prints its decision beside the default
+    policy's, and carries nothing out: one short run, no Solver, and the
+    record of the attempts is not written. It exits with 0 if the decision
+    passes the menu.
+*   **The record.** Every step is kept in
+    `runs/solve/<d>@<question>.json` under `steps`: the action and its
+    arguments, who decided it (`orchestrator`, `default policy` or `cap`)
+    and why, the runs of the decision, and what came of it. Started again,
+    the task goes on after the last step. The Orchestrator's runs are runs
+    as any other, with `prompt.md` and `output.txt`, and they are
+    delivered with the runs of the solution that their round led to, as a
+    planner's are: a reader sees why the system did what it did.
+*   **Pausing.** While the file `runs/PAUSED` exists, no executor starts
+    an action: a task that finds it ends as it is, with its record kept,
+    and goes on when the command runs again without the file. A person
+    makes the file and removes it, by hand.
+
+**The literature search** (`loopgt/pipelines/solve_literature.py`,
+`agents/prompts/solve_literature.md`) is the first action that no fixed
+order starts: the default policy never chooses it. One Reviewer reads the
+digest of the task, forms its own queries and writes `literature.json`:
+findings, each with the record of its source (`docs/source_records.md`),
+and one conclusion of four.
+
+| Conclusion | What follows |
+|---|---|
+| `nothing_new` | the rounds go on |
+| `technique` | its findings go into every later brief of the challenge, as found by a search and checked by nobody |
+| `baseline_improved`, `answered` | the same, and the task stops: whether the challenge still asks an open question is a person's to read, so the inbox gets an entry |
+
+**The inbox** (`loopgt/pipelines/inbox.py`). An unattended task does not
+stop to ask. Where something is a person's to judge, it takes the careful
+default and appends an entry to `notes/inbox.md`, which is not committed:
+what happened, what waits to be decided, and what holds until then.
+Agents write none of it.
+
 ### Informal provers on one challenge
 
 ```bash
