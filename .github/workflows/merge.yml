@@ -1,0 +1,192 @@
+# Merging without a person.
+#
+# Merges a pull request that needs no person by ci/policy.json, once its
+# required checks have passed. docs/ci.md, "Merging without a person",
+# says what that takes.
+#
+# Both triggers below run this file, and all code in it, from the default
+# branch: a pull request cannot change what decides its merge. As in
+# gate.yml, nothing from the pull request is executed: the first job reads
+# it as data, with the default branch's code, and holds no secret.
+#
+# The second job holds the key of the merger, a GitHub App that is no
+# agent's identity. It checks out nothing and runs no code of the
+# repository: it asks GitHub for a token, approves the head commit that the
+# first job named, and merges it. The key is a secret of the environment
+# `merge`, which only `main` deploys to, so a run of any other ref, such as
+# one that a pull request's own workflow starts, cannot read it.
+#
+# pull_request_target is no trigger: GitHub blocks it in a public
+# repository unless an event policy allows the workflow file, and this
+# file needs none.
+name: Merge
+
+on:
+  # CI or the gate has ended for a pull request.
+  workflow_run:
+    workflows: [CI, Gate]
+    types: [completed]
+  # By hand, or by whoever delivered the pull request: after the label
+  # `hold` was taken off, or a draft was marked ready.
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        description: Number of the pull request
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: merge-${{ github.event.workflow_run.head_branch || inputs.pull_request }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # The branch that this workflow merges into, and whose code it runs. The
+  # environment `merge` names it too.
+  DEFAULT_BRANCH: main
+
+jobs:
+  decide:
+    name: Decide
+    # Nothing to do for a run on another branch, for a run of CI that a push
+    # started, or for one that did not succeed.
+    if: >-
+      github.ref == 'refs/heads/main'
+      && (github.event_name != 'workflow_run'
+      || (github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event != 'push'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    outputs:
+      merge: ${{ steps.decide.outputs.merge }}
+      number: ${{ steps.decide.outputs.number }}
+      head: ${{ steps.decide.outputs.head }}
+    steps:
+      - name: Find the pull request
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ inputs.pull_request }}
+          RUN_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          number="${NUMBER}"
+          if [[ -z "${number}" && -n "${RUN_OWNER}" && -n "${RUN_BRANCH}" ]]; then
+            # A run names the branch it was for, not its pull request. One
+            # branch has at most one open pull request to a base.
+            number="$(gh api -X GET "repos/${GITHUB_REPOSITORY}/pulls" \
+              -f state=open -f base="${DEFAULT_BRANCH}" \
+              -f head="${RUN_OWNER}:${RUN_BRANCH}" --jq '.[0].number // empty')"
+          fi
+          if [[ ! "${number}" =~ ^[0-9]+$ ]]; then
+            echo 'No open pull request to the default branch is meant.'
+            exit 0
+          fi
+          gh api "repos/${GITHUB_REPOSITORY}/pulls/${number}" \
+            > "${RUNNER_TEMP}/pull.json"
+          jq -r '"number=\(.number)", "head=\(.head.sha)",
+            "base_ref=\(.base.ref)", "state=\(.state)"' \
+            "${RUNNER_TEMP}/pull.json" >> "${GITHUB_OUTPUT}"
+      # The head of the default branch as it is now, not as it was when the
+      # event came: a run may have waited.
+      - name: Check out the default branch (the trusted code)
+        if: steps.find.outputs.state == 'open'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ env.DEFAULT_BRANCH }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        if: steps.find.outputs.state == 'open'
+        with:
+          python-version: '3.14'
+      - uses: ./.github/actions/pull-request-tree
+        if: steps.find.outputs.state == 'open'
+        with:
+          token: ${{ github.token }}
+          number: ${{ steps.find.outputs.number }}
+          head: ${{ steps.find.outputs.head }}
+          base-ref: ${{ steps.find.outputs.base_ref }}
+      - name: Check runs of its head, and who pushed its branch
+        if: steps.find.outputs.state == 'open'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate \
+            "repos/${GITHUB_REPOSITORY}/commits/${PR_HEAD}/check-runs?per_page=100" \
+            --jq '.check_runs[]' | jq -s '.' > "${RUNNER_TEMP}/checks.json"
+          branch="$(jq -r '.head.ref' "${RUNNER_TEMP}/pull.json")"
+          gh api --paginate -X GET "repos/${GITHUB_REPOSITORY}/activity" \
+            -f ref="refs/heads/${branch}" -f per_page=100 \
+            | jq -s 'add // []' > "${RUNNER_TEMP}/pushes.json"
+      - name: Decide
+        id: decide
+        if: steps.find.outputs.state == 'open'
+        env:
+          BASE_REF: ${{ steps.find.outputs.base_ref }}
+        run: |
+          # The whole name of the ref: a tag named like the short one would
+          # come first.
+          python -m ci.gate.merge --pull "${RUNNER_TEMP}/pull.json" \
+            --checks "${RUNNER_TEMP}/checks.json" \
+            --pushes "${RUNNER_TEMP}/pushes.json" --root "${PR_TREE}" \
+            --target "refs/remotes/origin/${BASE_REF}" \
+            --output "${GITHUB_OUTPUT}" --summary "${GITHUB_STEP_SUMMARY}"
+
+  merge:
+    name: Merge
+    needs: decide
+    if: needs.decide.outputs.merge == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: merge
+    permissions: {}
+    steps:
+      - name: Token of the merger
+        id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          app-id: ${{ secrets.MERGER_APP_ID }}
+          private-key: ${{ secrets.MERGER_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Approve and merge
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          NUMBER: ${{ needs.decide.outputs.number }}
+          HEAD: ${{ needs.decide.outputs.head }}
+        run: |
+          pull="repos/${GITHUB_REPOSITORY}/pulls/${NUMBER}"
+          # What somebody may have done since the decision.
+          since="$(gh api "${pull}" | jq -r --arg head "${HEAD}" \
+            --arg base "${DEFAULT_BRANCH}" '
+            if .merged then "it was merged"
+            elif .state != "open" then "it was closed"
+            elif .draft then "it became a draft"
+            elif .head.sha != $head then "its head moved"
+            elif .base.ref != $base then "its base changed"
+            elif any(.labels[]; (.name | ascii_downcase) == "hold")
+              then "it got the label \"hold\""
+            else "" end')"
+          if [[ -n "${since}" ]]; then
+            echo "Left as it is: since the decision, ${since}." \
+              | tee -a "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+          gh api -X POST "${pull}/reviews" -f commit_id="${HEAD}" \
+            -f event=APPROVE \
+            -f body='By `ci/policy.json` on the default branch this pull request needs no person, and its required checks passed on this commit.' \
+            --jq '"Approved: review \(.id)."'
+          # GitHub merges this commit or nothing, and only if the required
+          # checks passed on it and it contains the base branch.
+          gh api -X PUT "${pull}/merge" -f sha="${HEAD}" -f merge_method=merge \
+            --jq '"Merged: \(.sha)."' | tee -a "${GITHUB_STEP_SUMMARY}"

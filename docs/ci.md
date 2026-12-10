@@ -12,6 +12,7 @@ This page says what each workflow checks, why, and what it cannot check.
 | `gate.yml` | every pull request (`pull_request_target`) | `main` only | protected files, result reviews, source records, results index |
 | `nightly.yml` | daily at 03:17 UTC, and by hand | `main` | a fresh clone built exactly as `docs/quickstart.md` says |
 | `pages.yml` | every push to `main`, and by hand | `main` | builds the public site and deploys it to GitHub Pages |
+| `merge.yml` | when CI or the gate has ended for a pull request, and by hand | `main` only | nothing: it merges a pull request that needs no person, once its required checks have passed |
 
 ### `ci.yml`
 
@@ -116,6 +117,12 @@ builds the site, says that it is not deployed, and passes. It is no required
 check: *Unit tests* builds the site of every pull request. The deploying job
 alone has the permissions `pages: write` and `id-token: write`, and it runs no
 code of the repository.
+
+### `merge.yml`
+
+Merges a pull request that needs no person by `ci/policy.json`. Below,
+"Merging without a person", says when, as whom, and what keeps a pull
+request out of it.
 
 ## Whose rules apply
 
@@ -1070,11 +1077,76 @@ Otherwise the step says that the pull request needs no person. The report
 lists the parts with the number of their paths, and each reason with the
 paths behind it.
 
-Nothing acts on that answer yet. Every pull request is still merged by a
-person, and the step fails for nothing that a pull request holds but a
-policy that would not read. The answer is what a workflow that merges
-would read, and what a session of the owner reads before it merges for the
-owner.
+The step fails for nothing that a pull request holds but a policy that
+would not read. Its answer is what the workflow that merges acts on (next),
+and what a session of the owner reads before it merges for the owner.
+
+## Merging without a person
+
+`merge.yml` merges a pull request only if all of these hold. It runs
+`ci/gate/merge.py` to read them, from `main`:
+
+1.  It is open, it is no draft, its base is `main`, and its head branch
+    is in this repository.
+2.  It does not carry the label `hold`, in any case of the letters.
+3.  Each of the seven required checks (below, "Branch rulesets") has
+    completed with success on its head commit, as a check run of GitHub
+    Actions. The last run of a check counts.
+4.  Its head contains `main`.
+5.  Only maintainers pushed to its head branch, from the creation of the
+    branch to its head. The class goes by who opened the pull request,
+    and whoever may write to the repository, the bot among them, may push
+    to a branch that a maintainer opened one from. GitHub lists who
+    created a branch and who pushed to it; a list that does not start
+    with the creation of the branch, or does not end at the head, shows
+    nothing, and the pull request is left.
+6.  The class above gives it to no person.
+
+So it takes what the policy gives to `auto` from a maintainer: code,
+tests, documents and prompts outside the protected paths, records, the
+index, a solution, and content that a check holds to a review. It leaves
+every pull request that changes a protected path or public text, and every
+pull request that anybody else opened or pushed to, a bot included: those
+wait for the owner, or for a session of the owner. A pull request behind
+`main` waits too: whoever delivered it rebases it (`redeliver`), and the
+checks run again.
+
+**Keeping one for a person.** Open it as a draft, or give it the label
+`hold`. Neither can make the workflow merge anything: they only hold back
+what the policy lets through. The workflow looks at a pull request when CI
+or the gate ends for it. Taking the label off, or marking a draft ready,
+starts neither, so whoever does it asks for the look:
+`gh workflow run merge.yml -f pull_request=<number>`. Whoever may label a
+pull request may also take a label off, the bot among them: the label
+keeps a pull request from an accident, not from an agent that means to
+merge (below, "Identity tiers", tier 2).
+
+**What runs.** Both triggers take the workflow file and the code from
+`main`, as `gate.yml` does, so a pull request cannot change what decides
+its merge. The file needs no event policy: `pull_request_target` is none
+of its triggers. The job *Decide* reads the pull request as data: GitHub's
+description of it, the check runs of its head, the activity of its
+branch, and its files in a separate work tree. It executes nothing of it
+and holds no secret, and its token can only read. Its summary gives the
+class and either the reasons why the pull request is left or the words
+"The workflow merges it". Only then the job *Merge* starts. It checks out
+nothing and runs no code of the repository: it asks GitHub for a token of
+the merger, reads once more that nobody closed, merged, held, retargeted
+or pushed to the pull request since, approves the head commit that
+*Decide* named, and merges that commit with a merge commit. If the head
+moved in between, GitHub merges nothing.
+
+**The merger.** A second GitHub App, with `Contents` and `Pull requests`
+read and write on this repository and nothing else: no admin rights and no
+`workflows` permission. Its key is a secret of the environment `merge`, to
+which only `main` deploys, and belongs on no machine where agents run. It
+is not the bot of "Identity tiers": agents act as the bot, so a bot that
+merged would be every agent merging its own pull request.
+
+**What GitHub still enforces.** `main: required checks` has no bypass.
+When the merger asks for the merge, GitHub reads again that the last run
+of each required check succeeded on that commit and that the commit
+contains `main`, whatever `ci/gate/merge.py` read.
 
 ## Branch rulesets
 

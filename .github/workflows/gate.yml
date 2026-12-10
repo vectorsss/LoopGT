@@ -54,7 +54,9 @@ jobs:
           LOOPGT_ROOT: ${{ env.PR_TREE }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
-          if python -m loopgt freeze check --ref "origin/${BASE_REF}"; then
+          # The whole name of the ref: a tag named like the short one would
+          # come first.
+          if python -m loopgt freeze check --ref "refs/remotes/origin/${BASE_REF}"; then
             echo 'FROZEN, frozen.lock and the existing seals are unchanged.'
           else
             echo '::warning::This pull request changes FROZEN, frozen.lock or a seal. See the next step.'
