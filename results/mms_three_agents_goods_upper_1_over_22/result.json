@@ -1,0 +1,26 @@
+{
+  "id": "mms_three_agents_goods_upper_1_over_22",
+  "title": "Q18: an upper bound below the published one: 1/22",
+  "domain": "maximin_share",
+  "result_class": "bound",
+  "claim": "Solves the challenge maximin_share@mms_three_agents_goods of Q18: an upper bound below the published one: 1/22.",
+  "trust_level": "L1",
+  "status": "candidate",
+  "lean_theorem": "LoopGT.MaximinShare.MmsThreeAgentsGoodsUpper1Over22.solution",
+  "certificates": [],
+  "review_verdict": null,
+  "review_significance": null,
+  "human_signoff": null,
+  "research_run": null,
+  "review_run": null,
+  "unverified_sources": [],
+  "solves": {
+    "challenge": "maximin_share@mms_three_agents_goods",
+    "side": "upper",
+    "value": "1/22"
+  },
+  "declared": {
+    "agent": "Claude Code 2.1.341",
+    "model": "claude-opus-5-5"
+  }
+}
