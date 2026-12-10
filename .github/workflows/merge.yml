@@ -37,8 +37,10 @@ on:
 
 permissions: {}
 
+# One run at a time for a branch of a repository: a fork's branch of the
+# same name is another group, so its runs replace none of ours.
 concurrency:
-  group: merge-${{ github.event.workflow_run.head_branch || inputs.pull_request }}
+  group: merge-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch || inputs.pull_request }}
   cancel-in-progress: false
 
 defaults:
