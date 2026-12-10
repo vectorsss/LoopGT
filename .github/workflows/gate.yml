@@ -87,6 +87,18 @@ jobs:
           python -m ci.gate.lean_lint --root "${PR_TREE}" \
             --base "${PR_BASE}" --head "${PR_HEAD}" --branch "${BRANCH}" \
             --author "${AUTHOR}" --summary "${GITHUB_STEP_SUMMARY}"
+      # Says what the pull request is made of and whether its merge is the
+      # owner's by ci/policy.json. It judges nothing of the pull request, and
+      # fails only for a policy that would not read.
+      - name: Class
+        if: ${{ !cancelled() && env.PR_TREE != '' }}
+        env:
+          BRANCH: ${{ github.head_ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          python -m ci.gate.classes --root "${PR_TREE}" \
+            --base "${PR_BASE}" --head "${PR_HEAD}" --branch "${BRANCH}" \
+            --author "${AUTHOR}" --summary "${GITHUB_STEP_SUMMARY}"
 
   review:
     name: Result review

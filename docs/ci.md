@@ -89,7 +89,7 @@ private and not affected, but making it public requires allowing
 
 | Job | What it checks |
 |---|---|
-| Protected files | `freeze check` on the pull request's files; `freeze check --ref origin/main`, reported as a warning; then `ci/gate/protected.py` lists the protected paths the pull request changes and fails under the strict rules (below) if there are any; then `ci/gate/commit_messages.py` checks the commit messages (below); then `ci/gate/lean_lint.py` reads the Lean files (below, "Lean lint"), even if a step before it failed |
+| Protected files | `freeze check` on the pull request's files; `freeze check --ref origin/main`, reported as a warning; then `ci/gate/protected.py` lists the protected paths the pull request changes and fails under the strict rules (below) if there are any; then `ci/gate/commit_messages.py` checks the commit messages (below); then `ci/gate/lean_lint.py` reads the Lean files (below, "Lean lint"), even if a step before it failed; then `ci/gate/classes.py` says what the pull request is made of and whether its merge is the owner's (below, "The class of a pull request") |
 | Result review | `status`; then `ci/gate/review_gate.py` (below); then `ci/gate/source_records.py`, `ci/gate/run_records.py` and `ci/gate/results_index.py` (below), even if a step before them failed |
 
 Every `ci/gate/` step checks the pull request of a paper stage by stage
@@ -1018,6 +1018,63 @@ regenerated the index there, a stage of kind `index` does: the regenerated
 file on a branch of its own, merged with `git merge --no-ff` and the line
 `LoopGT-Stage: index`. A commit on the paper's branch itself cannot: it is
 strict.
+
+## The class of a pull request
+
+The checks above say whether a pull request is acceptable.
+`ci/gate/classes.py` says what it is made of, and whether its merge is the
+owner's to decide or needs no person once the required checks pass. The
+last step of *Protected files* prints both. It judges nothing: it reads the
+paths that changed, the rules that each part of the pull request was
+checked by, and the author.
+
+Every path that a pull request changes belongs to one part, the first of
+this table that takes it:
+
+| Part | Paths |
+|---|---|
+| `seals` | `sealed.lock` |
+| `protected` | a path that was protected before the pull request (above, "Protected files"): the CI, the agent rules, the Lean configuration, what `FROZEN` lists, what a seal protects at the base. A file that the pull request itself adds and seals is new content, not this |
+| `public_text` | what the project says of itself to a reader: `README.md`, `CITATION.cff`, `LICENSE`, `NOTICE`, `loopgt/website/`, `loopgt_research_papers/` |
+| `index` | `results/README.md` |
+| `records` | a record of runs, the published files of a run, the record of a paper (below, "Records of runs") |
+| `solution` | a file of a result that is a solution of a challenge (above, "Solutions") |
+| `result` | a file of any other result: a claim or an informal result |
+| `model` | any other file under `domains/`, `lean/` or `registry/` |
+| `code` | the rest: code, tests, documents, prompts |
+
+`ci/policy.json` names `auto` or `owner` for each part. The gate reads it
+from `main`, next to the code that reads it, as it reads the list of
+maintainers, and `ci/` is a protected path, so only a pull request that a
+code owner approves changes it. A policy that names another part, misses
+one, or gives `protected` to `auto` does not read: the paths that decide
+what the checks mean, the policy among them, are always the owner's. If
+`main`'s policy does not read, the step fails for everybody, so it refuses
+a pull request that would leave such a policy.
+
+The owner merges a pull request if one of these holds:
+
+1.  The policy gives one of its parts to the owner.
+2.  It changes `seals`, `result` or `model` where no check holds the change
+    to a review. The strict rules do (above, "Result review"), and so do
+    the shapes of the stages that a pipeline commits in the pull request of
+    a paper: `setup`, `challenge`, `seal` and `index` (above, "Stages of a
+    paper"). Under the owner's rules, and in a `manual` stage, nothing
+    does: there the owner's merge is the review. A solution needs none,
+    since its rules are the same for everybody.
+3.  Its author is no maintainer. A bot is never one.
+4.  Something that the step reads does not read, such as `sealed.lock`, or
+    the pull request changes no file.
+
+Otherwise the step says that the pull request needs no person. The report
+lists the parts with the number of their paths, and each reason with the
+paths behind it.
+
+Nothing acts on that answer yet. Every pull request is still merged by a
+person, and the step fails for nothing that a pull request holds but a
+policy that would not read. The answer is what a workflow that merges
+would read, and what a session of the owner reads before it merges for the
+owner.
 
 ## Branch rulesets
 
