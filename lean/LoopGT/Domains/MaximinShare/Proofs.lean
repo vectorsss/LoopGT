@@ -66,8 +66,39 @@ end Instance
 theorem mmsLeProportional : Stmt_mmsLeProportional :=
   ⟨familyNonempty, fun I _ _ => Instance.mms_le_proportional I⟩
 
+namespace Instance
+
+/-- A set of goods has a nonnegative value. -/
+theorem Valid.bundleValue_nonneg {n : ℕ} {I : Instance n} (hI : I.Valid) (i : Fin n)
+    (S : Finset (Fin I.numItems)) : 0 ≤ I.bundleValue i S :=
+  Finset.sum_nonneg fun j _ => hI.value_nonneg i j
+
+/-- The maximin share for goods is nonnegative. -/
+theorem Valid.mms_nonneg {I : Instance 3} (hI : I.Valid) (i : Fin 3) : 0 ≤ I.mms i :=
+  (I.isGreatest_mms i).2 ⟨fun _ => 0, fun _ => hI.bundleValue_nonneg i _⟩
+
+/-- With fewer than three items every maximin share is `0`. -/
+theorem Valid.mms_eq_zero {I : Instance 3} (hI : I.Valid) (hm : I.numItems < 3) (i : Fin 3) :
+    I.mms i = 0 := by
+  refine le_antisymm ?_ (hI.mms_nonneg i)
+  obtain ⟨B, hB⟩ := (I.isGreatest_mms i).1
+  have hB' : ¬ Function.Surjective B := fun h => by
+    have := Fintype.card_le_of_surjective B h
+    simp only [Fintype.card_fin] at this
+    omega
+  obtain ⟨k, hk⟩ := not_forall.1 hB'
+  have hempty : I.bundle B k = ∅ :=
+    Finset.filter_eq_empty_iff.2 fun j _ hj => hk ⟨j, hj⟩
+  simpa [hempty, bundleValue] using hB k
+
+end Instance
+
 theorem fewItems : Stmt_fewItems := by
-  sorry
+  refine ⟨⟨emptyInstance, emptyInstance_valid, by simp [emptyInstance]⟩, fun I hI hm => ?_⟩
+  have h0 : ∀ i, Instance.mms I i = 0 := Instance.Valid.mms_eq_zero hI hm
+  refine ⟨h0, fun r => ⟨fun _ => 0, fun i => ?_⟩⟩
+  rw [h0 i, mul_zero]
+  exact Instance.Valid.bundleValue_nonneg hI i _
 
 theorem allButOneSame : Stmt_allButOneSame := by
   sorry

@@ -60,3 +60,20 @@ three agents: the maximin share is at most the proportional share,
     `Finset.sum_fiberwise`); `Instance.isGreatest_mms`, for the maximin
     partition.
 *   **Hypotheses found unused.** `value_nonneg`.
+
+## `fewItems` (calibration)
+
+`Stmt_fewItems` is about small instances: with fewer than three items every
+maximin share is `0`, so every real `r` has an `r`-MMS allocation ([FN22],
+Section 1, names the case of fewer goods than agents). The `Witness` conjunct
+is the instance with no items.
+
+*   **Proof idea.** A map from fewer than three items to three bundles is not
+    onto, so every partition has an empty bundle, worth `0`, and the maximin
+    share is at most `0`. It is at least `0` because every bundle of goods is
+    worth at least `0`. Then `v_i(A_i) ≥ r * 0` holds for every allocation.
+*   **Helper lemmas.** `Instance.Valid.mms_eq_zero`: the maximin share is `0`
+    with fewer than three items; `Instance.Valid.bundleValue_nonneg` and
+    `Instance.Valid.mms_nonneg`: a set of goods and a maximin share are worth
+    at least `0`; `Instance.isGreatest_mms`.
+*   **Hypotheses found unused.** None.
