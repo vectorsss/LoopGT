@@ -121,8 +121,10 @@ def report_path(domain: str, question: str) -> str:
 
 
 def statement_path(domain: str, question: str) -> str:
-    """Returns the path of a statement without its hints, from the root."""
-    return f'{scout.directory(domain)}/{question}_statement.md'
+    """Returns the path of a statement without its hints, from the root: the
+    copy that the agents read before the question is listed. It has the name
+    of the one that the repository keeps (``statement.path``)."""
+    return f'{scout.directory(domain)}/{statement.file_name(question)}'
 
 
 def source(domain: str, question: str) -> str:

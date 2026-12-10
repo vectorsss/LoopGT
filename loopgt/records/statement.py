@@ -30,6 +30,13 @@ the question comes from its owner and holds the owner's definitions and what
 counts as an answer, because the agents that state the question in Lean read
 it there. The bounds of the section come from the caller, who has them from
 a search of the literature.
+
+The repository keeps the statement of a question that a paper listed
+(``path``): the text without its hints, as the agents read it, in the folder
+``statements`` of the domain, committed with the question. The question's
+section in the list can be rewritten by a later survey and leaves the list
+when the question is answered; the kept statement stays as it was, so the
+digest that the paper's record holds can be checked against it.
 """
 
 import dataclasses
@@ -37,6 +44,7 @@ import datetime
 import pathlib
 import re
 
+from loopgt.core import paths
 from loopgt.records import formulas
 from loopgt.records import frontier
 from loopgt.records import questions
@@ -54,6 +62,8 @@ REQUIRED = (QUESTION, DEFINITIONS, ANSWERED_WHEN)
 MAX_CHARACTERS = 20000
 # What a side of the question's section says when the caller has no bound.
 NO_BOUND = 'None known.'
+# The folder of a domain that keeps the statements of its questions.
+DIR_NAME = 'statements'
 # The last line of the question's part: who asked.
 OWNER_LINE = ('Asked by the owner in a statement file; no survey listed this '
               'question.')
@@ -61,6 +71,8 @@ OWNER_LINE = ('Asked by the owner in a statement file; no survey listed this '
 # What the question's section says of the Setup: no survey compared the two.
 _BEYOND = ('Not assessed: the question comes from a statement file, and its '
            'challenge says what it adds to the Setup.')
+# How the name of a kept statement ends, after the id of its question.
+_KEPT_SUFFIX = '_statement.md'
 _TITLE = re.compile(r'^# +(.+?) *$')
 _SECTION = re.compile(r'^## +(.+?) *$', re.MULTILINE)
 
@@ -100,6 +112,53 @@ class Statement:
             [f'## {name}\n\n{text}' for name, text in sections if text]) + '\n'
 
 
+def file_name(question: str) -> str:
+    """Returns the name of the file that holds a question's statement
+    without its hints."""
+    return f'{question}{_KEPT_SUFFIX}'
+
+
+def path(domain: str, question: str) -> str:
+    """Returns where a domain keeps the statement of a question, from the
+    root."""
+    return f'{paths.DOMAINS_DIR}/{domain}/{DIR_NAME}/{file_name(question)}'
+
+
+def folder_of(name: str) -> str | None:
+    """Returns the domain whose folder of statements holds a path from the
+    root, or None if none does."""
+    parts = name.split('/')
+    if (len(parts) > 3 and parts[0] == paths.DOMAINS_DIR and
+            parts[2] == DIR_NAME):
+        return parts[1]
+    return None
+
+
+def kept(name: str) -> tuple[str, str] | None:
+    """Returns the domain and the question of a kept statement, by its path
+    from the root; None if the path is not one (``path``)."""
+    parts = name.split('/')
+    if folder_of(name) is None or len(parts) != 4:
+        return None
+    question = parts[3].removesuffix(_KEPT_SUFFIX)
+    if question == parts[3] or not frontier.ID.fullmatch(question):
+        return None
+    return parts[1], question
+
+
+def keep(root: pathlib.Path, domain: str, statement: Statement) -> str:
+    """Writes a statement without its hints where its domain keeps it.
+
+    Returns:
+        The file's path, from the root.
+    """
+    found = path(domain, statement.question_id)
+    file = root / found
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(statement.public(), encoding='utf-8')
+    return found
+
+
 def question_id(name: str) -> str:
     """Returns the id that a statement file's name gives its question.
 
@@ -110,12 +169,12 @@ def question_id(name: str) -> str:
         StatementError: If the name does not end in ``.md`` or the rest is
             no id.
     """
-    path = pathlib.PurePath(name)
-    if path.suffix != '.md' or not frontier.ID.fullmatch(path.stem):
+    file = pathlib.PurePath(name)
+    if file.suffix != '.md' or not frontier.ID.fullmatch(file.stem):
         raise StatementError(
-            f'{path.name}: a statement file is named <id>.md, and the id of '
+            f'{file.name}: a statement file is named <id>.md, and the id of '
             f'its question is {frontier.ID_RULE}')
-    return path.stem
+    return file.stem
 
 
 def parse(name: str, text: str) -> Statement:

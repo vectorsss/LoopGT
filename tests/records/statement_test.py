@@ -174,6 +174,38 @@ class PublicTest(unittest.TestCase):
             statement.question_part(_parsed(_without('References'))))
 
 
+class KeptTest(unittest.TestCase):
+    """Where a domain keeps the statement of a question."""
+
+    def test_a_kept_statement_is_the_public_text_in_the_domains_folder(self):
+        found = _parsed()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            kept = statement.keep(root, 'toy', found)
+            self.assertEqual(
+                kept, 'domains/toy/statements/three_agents_statement.md')
+            self.assertEqual(kept, statement.path('toy', 'three_agents'))
+            self.assertEqual((root / kept).read_text(encoding='utf-8'),
+                             found.public())
+
+    def test_a_path_says_whose_statement_it_is(self):
+        kept = statement.path('toy', 'three_agents')
+        self.assertEqual(statement.kept(kept), ('toy', 'three_agents'))
+        self.assertEqual(statement.folder_of(kept), 'toy')
+        for other in ('domains/toy/statements/three_agents.md',
+                      'domains/toy/statements/Three_statement.md',
+                      'domains/toy/statements/more/three_agents_statement.md'):
+            with self.subTest(other=other):
+                self.assertIsNone(statement.kept(other))
+                self.assertEqual(statement.folder_of(other), 'toy')
+        for outside in ('domains/toy/frontier.md',
+                        'notes/sources/toy/three_agents_statement.md',
+                        'results/statements/three_agents_statement.md'):
+            with self.subTest(outside=outside):
+                self.assertIsNone(statement.kept(outside))
+                self.assertIsNone(statement.folder_of(outside))
+
+
 class RegisterTest(unittest.TestCase):
     """A statement's question in the list and in the register."""
 

@@ -109,12 +109,12 @@ answers by a solution is one that solution settles
 (``retirements.answer_problems``). Every question of a
 ``frontier.md`` it changes must be open in the register, and every open one
 listed. Under the strict rules, such a pull request changes nothing but one
-domain's ``frontier.md``, its register, its record of runs and the agent's
-review of its open questions, ``frontier_review_agent.md``: a survey, or a
-literature finding that retires a question as ``known``
-(``agents/prompts/join.md``). Under the strict rules, a pull request that
-changes challenges drafts one new challenge and nothing else
-(``challenge_drafts``).
+domain's ``frontier.md``, its register, its record of runs, the agent's
+review of its open questions, ``frontier_review_agent.md``, and the statement
+of a question that it lists (``statement_rules``): a survey, or a literature
+finding that retires a question as ``known`` (``agents/prompts/join.md``).
+Under the strict rules, a pull request that changes challenges drafts one new
+challenge and nothing else (``challenge_drafts``).
 
 A pull request under the strict rules, which is every one that does not come
 from a maintainer (``maintainers``), and that touches results carries a claim
@@ -176,6 +176,7 @@ from ci.gate import seal_checks
 from ci.gate import solution_rules
 from ci.gate import source_records
 from ci.gate import stages
+from ci.gate import statement_rules
 from ci import git
 
 VERDICTS = (seal.APPROVE, seal.REVISE, 'REJECT')
@@ -776,13 +777,14 @@ def _check_strict_questions(changed: Sequence[str], report: Report) -> None:
     }
     records = run_files.directory(f'{paths.DOMAINS_DIR}/{domain}') + '/'
     for path in sorted(set(changed) - allowed):
-        if path.startswith(records):
+        if path.startswith(records) or statement_rules.kept_by(path, domain):
             continue
         report.problems.append(
             f'{path}: a pull request that changes the open questions of '
             f'{domain} changes nothing but {frontier.path(domain)}, '
             f'{questions.path(domain)}, {frontier.review_path(domain)}, its '
-            'record of runs and the published files of its runs')
+            'record of runs, the published files of its runs and the '
+            'statement of a question that it lists')
 
 
 def _check_seals(root: pathlib.Path, base: str, touched: set[str],
@@ -871,6 +873,8 @@ def check(root: pathlib.Path,
         if result_id is not None
     }
     _check_questions(root, base, changed, report)
+    if strict:
+        report.problems.extend(statement_rules.problems(root, base, changed))
     report.problems.extend(
         solution_rules.searched_problems(root, base, head, changed))
     if not touched:

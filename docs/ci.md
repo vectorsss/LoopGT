@@ -199,7 +199,7 @@ nothing, and under the strict rules a commit that has one fails (below,
 |---|---|---|---|
 | `setup` | `<d>` | the Setup, as `auto-setup` commits and seals it | the owner's, and its shape |
 | `calibrate` | `<d>` | proofs of the Setup's targets, by a Prover | strict |
-| `survey` | `<d>` | the open questions, by a Researcher | strict |
+| `survey` | `<d>` | the open questions, by a Researcher, or a question from its owner's statement, with the statement | strict |
 | `challenge` | `<d>@<question>` | a challenge, as `auto-challenge` commits and seals it | the owner's, and its shape |
 | `research` | `<d>:<claim>` | a claim and its reviews, in rounds | strict |
 | `solve` | `<d>:<claim>` | one solution of a challenge | strict |
@@ -728,14 +728,25 @@ by another result is its review's to judge.
 
 Under the strict rules, a pull request that changes open questions changes
 those of one domain and nothing but its `frontier.md`, its `questions.json`,
-its record of runs and the agent's review of its questions,
-`frontier_review_agent.md`: a survey, or a literature finding that retires
+its record of runs, the agent's review of its questions,
+`frontier_review_agent.md`, and the statement of a question that it lists:
+a survey, a question from its owner's statement
+(`auto-paper --statement`), or a literature finding that retires
 one question as `known` (`agents/prompts/join.md`). A pull request that
 touches a result changes none of them, but for the one that
 `seal-solutions` delivers under the owner's rules: it retires the questions
 that the solutions it seals settle, as a stage of seals does (above). The
 owner checks the citation of a literature finding at its source before
 merging it.
+
+A domain keeps the statement of a question that its owner wrote down in
+`domains/<d>/statements/<id>_statement.md` (`loopgt/records/statement.py`,
+`ci/gate/statement_rules.py`). Under the strict rules a statement enters
+with its question and stays as it was: a pull request adds such a file only
+with the question `<id>` that it adds to the domain's register, as a
+statement without hints, which no agent before the Solvers is given; it
+changes or removes no statement that the base holds, and puts nothing else
+into the folder. Under the owner's rules the folder is the owner's.
 
 Under the strict rules, a pull request that changes a challenge drafts one
 new challenge and does nothing else (`docs/domain_packs.md`, "Challenges"):

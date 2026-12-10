@@ -20,6 +20,11 @@ domains/<name>/
                        number for good (Q13), and why a question left the
                        list; a survey retires, its pipeline numbers, and
                        seal-solutions retires a settled one
+  statements/<question>_statement.md
+                       the statement of a question that its owner wrote
+                       down, without its hints; the paper that lists the
+                       question commits it, and it stays as it was
+                       (docs/agents.md, "A whole paper")
   runs.json            the agent runs that made the model; only pipelines
                        write it (docs/agents.md, "Records of runs")
   claims/<claim>.json  one research statement per file: theorem, statement
