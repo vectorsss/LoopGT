@@ -1,0 +1,26 @@
+All eight targets are proved and committed, and the checks at the end of the run pass. This is the final report.
+
+## Result
+
+The full `audit maximin_share` at the end of the run:
+
+| Target | Audit status | Commit |
+|---|---|---|
+| `familyNonempty` | `proved` | `134e1ee` |
+| `mmsIsGreatest` | `proved` | `e3b3ebf` |
+| `mmsLeProportional` | `proved` | `67f2754` |
+| `fewItems` | `proved` | `aca7d31` |
+| `allButOneSame` | `proved` | `b2e578b` |
+| `nineItems` | `proved` | `5ce5ac8` |
+| `nineItemsGap` | `proved` | `b262e64` |
+| `exceedsGapMonotone` | `proved` | `d2a1145` |
+
+- **Other checks:** `lake build LoopGT.Domains.MaximinShare`, the strict Lean lint, `freeze check --ref origin/main` and `status` all pass. No `sorry` is left in `Proofs.lean`, and the work tree is clean.
+- **`nineItems`:** the kernel checks all 3^9 allocations with `decide +kernel`, instead of following the paper's case analysis. The `39/40` half uses an explicit allocation, so the paper's Theorem 3 is not needed.
+- **Findings:** `domains/maximin_share/findings.md` has three entries, all about the two papers behind the calibration targets:
+    - The gap is ambiguous for an agent whose maximin share is `0`.
+    - Proposition 7 of Feige, Sapir and Tauber also holds for values of any sign.
+    - The last step of their Theorem 1, to `39/40`, relies on the values being integers, which the proof does not say.
+- **Setup:** nothing in the frozen Setup looked wrong, and no statement turned out false.
+
+Each commit message is one subject line plus the co-author trailer, as in the `pollution_shapley` calibration. The decisions are in `notes/maximin_share_prover_decisions.md` and the report is in `notes/calibration_maximin_share.md`. Nothing has been pushed.
