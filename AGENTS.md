@@ -12,8 +12,13 @@ domain packs under `domains/`.
 
 ## Roles
 
-Each role is defined in one file under `agents/roles/`. That file is the
-whole instruction set for the role, whichever agent plays it.
+Each role is defined in one file under `agents/roles/`: who it is and
+what it never does, whichever agent plays it. How it works is in that
+file or in a prompt under `agents/prompts/`, by default
+`agents/prompts/<role>.md`, which `python -m loopgt run` gives the agent
+with the role file. A prompt or a task may replace a role file's
+procedure where it says so; it never lifts what the role file says the
+role never does.
 
 | Role | File | Does | Never does |
 |---|---|---|---|

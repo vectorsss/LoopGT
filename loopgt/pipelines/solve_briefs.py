@@ -126,7 +126,8 @@ def brief(
     """
     lines = [
         f'Solve the challenge `{challenge.unit}` in the direction `{side}`, '
-        'as `agents/roles/solver.md` says, in this work tree.', ''
+        'as `agents/roles/solver.md` and `agents/prompts/solver.md` say, '
+        'in this work tree.', ''
     ]
     lines += standing_lines(best)
     if side not in best:
@@ -147,7 +148,7 @@ def brief(
         'hypothesis (no `--assuming`). Commit it on the branch you are on; '
         'do not push and open no pull request: the scheduler that started '
         'you checks it and delivers it. End with the four lines of '
-        '`agents/roles/solver.md`, "When a pipeline started you".'
+        '`agents/prompts/solver.md`, "When a pipeline started you".'
     ]
     return '\n'.join(lines) + '\n'
 

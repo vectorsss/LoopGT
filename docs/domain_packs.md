@@ -595,7 +595,7 @@ JSON file names `assuming` and whose statement imports both challenges.
     `loopgt/records/templates/checkers/`.
 2.  The Modeler writes the Setup, the calibration statements, the review
     checklist and the source records (`docs/source_records.md`). It writes checkers and fixtures only when its task asks for
-    them or a claim needs a certificate (`agents/roles/modeler.md`);
+    them or a claim needs a certificate (`agents/prompts/modeler.md`);
     `auto-setup --checkers` asks for them.
 3.  The Setup is reviewed and protected, in one of two ways
     (`docs/review_modes.md`):

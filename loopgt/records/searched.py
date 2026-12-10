@@ -1,7 +1,7 @@
 """What Solvers searched without success: reported, never verified.
 
 A Solver that searched without finding what it looked for says so in the
-last of the lines that end its run (``agents/roles/solver.md``)::
+last of the lines that end its run (``agents/prompts/solver.md``)::
 
     SEARCHED: <range or family>; <method>; <outcome>
 

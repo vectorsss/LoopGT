@@ -63,7 +63,7 @@ class RunOptions:
     """How to run a role, independent of which backend runs it.
 
     Attributes:
-        task: The task text appended to the role file.
+        task: The task text appended to the role file and its procedure.
         headless: Run non-interactively.
         permission: Permission level, one of ``backends.PERMISSIONS``.
         extra_args: Arguments passed to the agent unchanged.

@@ -124,7 +124,8 @@ class SetupOptions:
             on a ``seal/`` branch if HEAD is on ``main``; any other branch
             but a ``seal/`` one is refused (``pipeline.check_seal_branch``).
         checkers: Ask the Modeler for certificate checkers and fixtures.
-            Without it the Modeler writes none (``agents/roles/modeler.md``).
+            Without it the Modeler writes none
+            (``agents/prompts/modeler.md``).
         bot: The agents act on GitHub as the bot (``run_record.RunOptions``).
         statement: The source is a statement of a question and the report on
             its literature (``literature.source``), not a paper: the Modeler

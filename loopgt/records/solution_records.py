@@ -269,7 +269,7 @@ def proof_text(domain: domains.Domain, solution: solutions.Solution) -> str:
             f'# Solution `{solution.claim}`: proof\n\n' + textwrap.fill(
                 f'Prove `{solutions.STATEMENT}` here. Helper lemmas go in '
                 'this file or in other files of this folder, in the namespace '
-                f'`{found}` (`agents/roles/solver.md`).',
+                f'`{found}` (`agents/prompts/solver.md`).',
                 width=100,
                 break_long_words=False,
                 break_on_hyphens=False) + '\n-/\n\n'

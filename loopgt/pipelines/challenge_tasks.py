@@ -135,7 +135,7 @@ def _drafter_parts(subject: Subject) -> list[str]:
     if subject.assumed:
         return head + [
             'Give this hypothesis its calibration, as `docs/domain_packs.md`, '
-            '"Calibration of a challenge", and `agents/roles/modeler.md`, '
+            '"Calibration of a challenge", and `agents/prompts/modeler.md`, '
             f'"Challenges", describe: the targets in {targets} and their '
             f'statements in {calibration}. Its statement stays as it was '
             f'submitted: change nothing in {json_file} or {lean_file}.'
@@ -146,7 +146,7 @@ def _drafter_parts(subject: Subject) -> list[str]:
         f'{lean_file}, its calibration, {targets} and {calibration}, and the '
         f'records of its sources, {records}, as '
         '`docs/domain_packs.md`, "Challenges" and "Calibration of a '
-        'challenge", and `agents/roles/modeler.md`, "Challenges", describe. '
+        'challenge", and `agents/prompts/modeler.md`, "Challenges", describe. '
         'If they do not exist, scaffold them with `python -m loopgt '
         f'new-challenge {unit.domain} {unit.question} --kind {subject.kind}`; '
         'choose the kind that the question needs.',

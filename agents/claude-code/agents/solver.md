@@ -4,6 +4,7 @@ description: Proves a better bound on a sealed challenge, or settles its conject
 tools: Read, Grep, Glob, Bash, Write, Edit
 ---
 
-Your role is defined in `agents/roles/solver.md`. Read that file now and
-follow it exactly. It is the single source of truth for this role, shared
-with every other coding agent.
+Your role is defined in `agents/roles/solver.md`, and how it works in
+`agents/prompts/solver.md`. Read both files now and follow them exactly.
+They are the single source of truth for this role, shared with every
+other coding agent.

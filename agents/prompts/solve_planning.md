@@ -12,7 +12,7 @@ leave.
 
 ## 1. Read
 
-*   `AGENTS.md` and `agents/roles/solver.md`.
+*   `AGENTS.md`, `agents/roles/solver.md` and `agents/prompts/solver.md`.
 *   The challenge that your task names: its JSON file, its Lean file with
     the statement of each direction, and its calibration; the domain's
     `Setup.lean`, and its `findings.md` and `frontier.md` if they exist.

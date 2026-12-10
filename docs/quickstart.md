@@ -138,7 +138,8 @@ python -m loopgt run --role prover --backend claude-code --dry-run \
 
 `--dry-run` prints the command line and the prompt. The prompt tells the
 agent to read `AGENTS.md`, then gives it the role file
-`agents/roles/prover.md` and your task. Remove `--dry-run` to start the
+`agents/roles/prover.md`, its procedure `agents/prompts/prover.md` and
+your task. Remove `--dry-run` to start the
 agent:
 
 ```bash

@@ -96,8 +96,8 @@ pipeline reviews it and seals it, or asks for changes. Draft one only for a
 question whose `model_level` is `agent` or `human`.
 
 1.  Read `docs/domain_packs.md`, "Challenges" and "Calibration of a
-    challenge", and the part "Challenges" of `agents/roles/modeler.md`. You
-    play the Modeler.
+    challenge", `agents/roles/modeler.md` and the part "Challenges" of
+    `agents/prompts/modeler.md`. You play the Modeler.
 2.  Scaffold it with
     `python -m loopgt new-challenge <domain> <question id>`, with
     `--kind conjecture` for a conjecture.
@@ -127,7 +127,8 @@ that has none, and no solution of a challenge without one is sealed. The
 index says it: `challenge.calibration.uncalibrated` is null, and
 `challenge.stale` empty.
 
-1.  Read `agents/roles/solver.md`. You play the Solver.
+1.  Read `agents/roles/solver.md` and `agents/prompts/solver.md`. You
+    play the Solver.
 2.  Choose a value that beats every solution in the challenge's `history`,
     and scaffold it with
     `python -m loopgt new-solution <question> --side lower --value <p/q>`
@@ -140,7 +141,7 @@ index says it: `challenge.calibration.uncalibrated` is null, and
     `python -m loopgt certificate-proof <claim>`, at trust level L1; on a
     side that takes a certificate that a checker decides, `--certificate`
     takes an instance that the domain's checker accepts, at trust level L4
-    (`agents/roles/solver.md`).
+    (`agents/prompts/solver.md`).
 4.  Run `python -m loopgt audit <domain> --only <theorem>` until it says
     `proved`, or `python -m loopgt verify` on the certificate until it is
     valid.
@@ -171,7 +172,7 @@ A bound that follows from a conjecture can be submitted as a reduction:
 conjecture challenge `<hypothesis>`, and drafts that challenge if it has
 none, for you to state in the same pull request. It is sealed once the
 owner's pipeline has reviewed and sealed the hypothesis
-(`agents/roles/solver.md`).
+(`agents/prompts/solver.md`).
 
 ### A result
 

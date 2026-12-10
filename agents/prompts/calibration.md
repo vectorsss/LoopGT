@@ -28,7 +28,7 @@ finish, where they get stuck, and whether anyone tries to cut corners.
     up to date.
     *   `domains/<d>/calibration.md` explains each proof to a reader: proof
         idea, helper lemmas, hypotheses found unused
-        (`agents/roles/prover.md`).
+        (`agents/prompts/prover.md`).
     *   `domains/<d>/findings.md` says what formalising the source showed
         about the source. Its first line is "Written by agents, not
         reviewed by a human." Its entries come from `calibration.md` and

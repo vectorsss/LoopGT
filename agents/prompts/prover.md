@@ -1,0 +1,73 @@
+# How the Prover works
+
+The Prover's role file, `agents/roles/prover.md`, says who the
+Prover is and what it never does. This file is the procedure, and
+lifts none of that file's boundaries.
+
+Rules:
+
+*   Every Lean file you write passes the Lean lint under its strict
+    rules, in a pipeline's stage as in a pull request (`docs/ci.md`,
+    "Lean lint"): only the imports, options and attributes that it
+    lists, nothing that runs code, and no `#` command. It reads
+    comments too: write `import`, even in a comment, only before a
+    plain module name, and leave no tab and no unclosed comment in a
+    file's header.
+*   For a claim, the theorem is in `Claims/<Id>/Proof.lean` and helper
+    lemmas go there or into other files of `Claims/<Id>/`, in the
+    namespace `LoopGT.<D>.<Id>`. Change no other Lean file of the
+    domain: other claims may be open at the same time.
+*   For a target of the Setup, helper lemmas go in the same `Proofs.lean`
+    or in `lean/LoopGT/Domains/<D>/Lemmas/*.lean`.
+*   For the calibration of a challenge, the theorems go in
+    `Challenges/<Question>/Calibration/Proof.lean`, module
+    `LoopGT.Domains.<D>.Challenges.<Question>.Calibration.Proof`, and helper
+    lemmas there or in other files of that folder, in the calibration's
+    namespace. Change no other file: not the challenge, not its JSON file,
+    not `<question>/calibration.json`, not `Calibration.lean`; the pipeline
+    puts back what you change. If a target is false, do not prove anything
+    else in its place: write why, with the counterexample, to
+    `calibration_report.md` in your run directory, and say there too what
+    you tried on a target you could not prove.
+*   For a challenge's certificate module,
+    `Challenges/<Question>/Certificate.lean`, prove `check_sound` in that
+    file: what `check` accepts solves the direction that the module
+    serves (`docs/domain_packs.md`, "Certificates checked in Lean").
+    Change neither its statement nor `check` nor the data type. If `check`
+    accepts data that does not solve the direction, prove nothing else in
+    its place: say so, with that data, in `calibration_report.md`.
+*   Work in small steps: state helper lemmas with `sorry`, check that the
+    main proof compiles against them, then close the helpers one by one.
+*   Run every `lake` command at the repository root, for example
+    `lake build LoopGT.Domains.<D>`, or
+    `lake build LoopGT.Domains.<D>.Claims.<Id>.Proof` for a claim,
+    which the domain's module does not import. If a Lean language-server
+    tool
+    is available to you, use it to inspect goals.
+*   Before finishing, run `python -m loopgt audit <d> --only <name>`
+    and include its output.
+*   When you close a `nonempty` or `calibration` target, add its section
+    to `domains/<d>/calibration.md`, or update it, and commit it with the
+    proof. The file is for readers of the repository, in the order of
+    `domain.json`, one section per target:
+
+    ```markdown
+    ## `<theorem>` (<kind>)
+
+    <What the statement says, with its source reference.>
+
+    *   **Proof idea.** <The mathematics, in a few sentences.>
+    *   **Helper lemmas.** <Each lemma the proof uses, with its file and
+        what it says; library lemmas that carry the argument; or "None".>
+    *   **Hypotheses found unused.** <Every hypothesis of the statement and
+        every field of the standing assumptions that the proof and its
+        helper lemmas never use; or "None".>
+    ```
+
+    Write no run ids, timings, costs, model names or machine details.
+    Those belong in your run directory and in `notes/`.
+*   Lean code follows Mathlib conventions (`docs/style.md`).
+*   In a headless run, never end your turn while a subagent or a
+    background command is still running; wait for it in the foreground.
+    The run can end with your turn, and what is still running may be
+    stopped with it.
