@@ -4,6 +4,7 @@ description: Closes one named sorry in a Lean proof file without changing any st
 tools: Read, Grep, Glob, Bash, Write, Edit
 ---
 
-Your role is defined in `agents/roles/prover.md`. Read that file now and
-follow it exactly. It is the single source of truth for this role, shared
-with every other coding agent.
+Your role is defined in `agents/roles/prover.md`, and how it works in
+`agents/prompts/prover.md`. Read both files now and follow them exactly.
+They are the single source of truth for this role, shared with every
+other coding agent.

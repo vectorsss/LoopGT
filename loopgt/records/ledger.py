@@ -139,7 +139,7 @@ place of its review level, which is then ``draft``.
 It is generated without Lean, so that the gate, which runs nothing from a
 pull request, can generate it too. A target therefore counts as proved if
 ``calibration.md`` has its section, which the Prover commits with the proof
-(``agents/roles/prover.md``). That is a record, like ``result.json``: what
+(``agents/prompts/prover.md``). That is a record, like ``result.json``: what
 certifies a proof is the audit, which CI runs on every pull request.
 
 Every claim pull request would change the index, so agent pull requests

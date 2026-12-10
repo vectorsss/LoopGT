@@ -4,6 +4,7 @@ description: Runs numerical and symbolic experiments on a frozen domain and turn
 tools: Read, Grep, Glob, Bash, Write
 ---
 
-Your role is defined in `agents/roles/explorer.md`. Read that file now and
-follow it exactly. It is the single source of truth for this role, shared
-with every other coding agent.
+Your role is defined in `agents/roles/explorer.md`, and how it works in
+`agents/prompts/explorer.md`. Read both files now and follow them exactly.
+They are the single source of truth for this role, shared with every
+other coding agent.

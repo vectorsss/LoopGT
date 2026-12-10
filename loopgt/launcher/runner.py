@@ -9,8 +9,9 @@ The run directory
 
 Every run gets a directory ``runs/<run_id>/``:
 
-* ``prompt.md``: the role file followed by the task. The agent is not handed
-  this text on its command line. It is handed one line that tells it to read
+* ``prompt.md``: the role file, the procedure that it names and the task.
+  The agent is not handed this text on its command line. It is handed one
+  line that tells it to read
   the file. That works the same for every agent, keeps long prompts out of
   process listings, and leaves an exact record of what the agent was asked.
 * ``run.json``: the run record. It is written with status ``running``
@@ -156,8 +157,12 @@ IdentityProbe = Callable[[Mapping[str, str]], Mapping[str, str | None]]
 VersionProbe = Callable[[Sequence[str], pathlib.Path, Mapping[str, str]],
                         str | None]
 
-# One file per role.
+# One file per role: who it is and what it never does.
 ROLES_DIR = 'agents/roles'
+# How a role works, where its role file does not say: the prompt of the
+# role's name, which follows the role file in the prompt of a run if the
+# role file names it.
+PROCEDURES_DIR = 'agents/prompts'
 _VERSION = re.compile(r'\d+(?:\.\d+)+[0-9A-Za-z.+-]*')
 _VERSION_TIMEOUT = 60
 
@@ -168,13 +173,21 @@ def list_roles(root: pathlib.Path) -> list[str]:
 
 
 def compose_prompt(root: pathlib.Path, role: str, task: str) -> str:
-    """Builds the prompt for a role: its role file followed by the task.
+    """Builds the prompt for a role: its role file, its procedure, the task.
+
+    The role file says who the role is and what it never does. Its
+    procedure, ``agents/prompts/<role>.md``, says how it works, for a role
+    whose file does not, and follows the role file: an agent then reads
+    both without being told to open a second file. Only a procedure that
+    the role file names is the role's: role files are protected and
+    prompts are not, so a prompt that a pull request adds under a role's
+    name, a Reviewer's for example, reaches no run.
 
     Args:
         root: Repository root.
         role: Name of a role file under ``agents/roles/``.
-        task: What this run should do. May be empty for roles whose file
-            already describes the whole job.
+        task: What this run should do. May be empty for roles whose files
+            already describe the whole job.
 
     Returns:
         The prompt text.
@@ -185,13 +198,16 @@ def compose_prompt(root: pathlib.Path, role: str, task: str) -> str:
     if role not in list_roles(root):
         raise run_record.RunRefusedError(
             f'unknown role "{role}"; available: {", ".join(list_roles(root))}')
-    role_file = root / ROLES_DIR / f'{role}.md'
+    role_text = (root / ROLES_DIR / f'{role}.md').read_text('utf-8').strip()
     parts = [
         'Before anything else, read AGENTS.md in the repository root and '
         'follow it. Your role for this session is defined below.',
         STAY_IN_TREE,
-        role_file.read_text(encoding='utf-8').strip(),
+        role_text,
     ]
+    procedure = f'{PROCEDURES_DIR}/{role}.md'
+    if f'`{procedure}`' in role_text and (root / procedure).is_file():
+        parts.append((root / procedure).read_text('utf-8').strip())
     if task.strip():
         parts.append('# Task\n\n' + task.strip())
     return '\n\n'.join(parts) + '\n'

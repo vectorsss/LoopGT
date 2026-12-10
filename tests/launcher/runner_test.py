@@ -835,5 +835,55 @@ class ReviewRunTest(fake_repo.TestCase):
         self.assertFalse((self.root / 'runs').exists())
 
 
+class ProcedureTest(unittest.TestCase):
+    """A role's procedure, the prompt of its name, follows its role file."""
+
+    def setUp(self):
+        super().setUp()
+        # pylint: disable-next=consider-using-with
+        temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(temp_dir.cleanup)
+        self.root = pathlib.Path(temp_dir.name)
+        for folder in ('roles', 'prompts'):
+            (self.root / 'agents' / folder).mkdir(parents=True)
+        self.role_file = self.root / 'agents' / 'roles' / 'prover.md'
+        self.role_file.write_text(
+            '# Role: Prover\n\nProve, as `agents/prompts/prover.md` says.\n')
+
+    def test_compose_prompt_puts_the_procedure_after_the_role_file(self):
+        prompts = self.root / 'agents' / 'prompts'
+        (prompts / 'prover.md').write_text('# How the Prover works\n\nSteps.\n')
+        (prompts / 'other.md').write_text('# Another prompt\n')
+        prompt = runner.compose_prompt(self.root, 'prover', 'Close the sorry.')
+        self.assertIn(' says.\n\n# How the Prover works\n\nSteps.\n\n# Task\n',
+                      prompt)
+        self.assertNotIn('Another prompt', prompt)
+
+    def test_a_procedure_that_the_role_file_does_not_name_is_left_out(self):
+        # Role files are protected and prompts are not: a prompt of a
+        # role's name that a pull request adds must not reach its runs.
+        self.role_file.write_text('# Role: Prover\n\nProve things.\n')
+        (self.root / 'agents' / 'prompts' /
+         'prover.md').write_text('# Slipped in\n')
+        prompt = runner.compose_prompt(self.root, 'prover', 'Close the sorry.')
+        self.assertNotIn('Slipped in', prompt)
+        self.assertIn('Prove things.\n\n# Task\n', prompt)
+
+    def test_the_roles_of_the_repository_name_their_procedures(self):
+        root = pathlib.Path(__file__).resolve().parents[2]
+        named = []
+        for role in runner.list_roles(root):
+            procedure = f'{runner.PROCEDURES_DIR}/{role}.md'
+            role_file = root / runner.ROLES_DIR / f'{role}.md'
+            if f'`{procedure}`' in role_file.read_text('utf-8'):
+                named.append(role)
+                self.assertTrue((root / procedure).is_file(), procedure)
+            else:
+                # A prompt of the role's name would reach no run.
+                self.assertFalse((root / procedure).exists(), procedure)
+        self.assertEqual(
+            named, ['explorer', 'modeler', 'prover', 'researcher', 'solver'])
+
+
 if __name__ == '__main__':
     unittest.main()

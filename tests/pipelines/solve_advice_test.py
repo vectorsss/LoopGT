@@ -201,10 +201,10 @@ class TaskTest(unittest.TestCase):
         self.assertIn('at most 400 characters', prompt)
         self.assertIn('at most 800 characters', prompt)
 
-    def test_the_role_names_the_prompt(self):
-        role = (_REPO_ROOT / 'agents' / 'roles' /
-                f'{solve_advice.ADVISOR_ROLE}.md').read_text('utf-8')
-        self.assertIn(f'`{solve_advice.PROMPT}`', role)
+    def test_the_procedure_of_the_role_names_the_prompt(self):
+        procedure = (_REPO_ROOT / 'agents' / 'prompts' /
+                     f'{solve_advice.ADVISOR_ROLE}.md').read_text('utf-8')
+        self.assertIn(f'`{solve_advice.PROMPT}`', procedure)
 
 
 class NotesTest(fake_repo.TestCase):

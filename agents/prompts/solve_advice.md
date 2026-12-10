@@ -31,8 +31,9 @@ note, "and the potential argument is the one to follow" is not.
 
 ## 2. Read
 
-*   `AGENTS.md` and `agents/roles/solver.md`, with what a pipeline asks of a
-    Solver ("When a pipeline started you").
+*   `AGENTS.md`, `agents/roles/solver.md` and `agents/prompts/solver.md`,
+    with what a pipeline asks of a Solver ("When a pipeline started
+    you").
 *   Your task. It lists the attempts since the last advice: for each its
     direction, its outcome, the problems that the scheduler recorded when it
     checked the attempt, and the four lines that end the run. The scheduler's
@@ -54,7 +55,7 @@ attempt. Prefer one exact note to three general ones.
     its own folder `Claims/<Id>/` and `results/<id>/`".
 *   Name the rule, the file or the command, so that a Solver can check the
     note.
-*   Write nothing that `agents/roles/solver.md` already says in the same
+*   Write nothing that the Solver's two files already say in the same
     words, unless attempts broke it.
 *   Your notes replace the notes in force, so a note that you do not
     write is gone. Repeat every note in force that still holds, reworded

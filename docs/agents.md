@@ -137,7 +137,7 @@ a separate account (tier 3 in `docs/ci.md`).
 
 | Flag | Effect |
 |---|---|
-| `--task`, `--task-file` | task text appended to the role file |
+| `--task`, `--task-file` | task text appended to the role file and its procedure |
 | `--headless` | non-interactive run; the agent exits when done |
 | `--permission <level>` | what the agent may do without asking (below). Default: `LOOPGT_PERMISSION`, else `guarded`, or `auto` for a headless run |
 | `--unrestricted` | the same as `--permission unrestricted` |
@@ -179,7 +179,8 @@ run started in the background can be found in `runs/`.
 
 Every run gets a directory `runs/<run_id>/`.
 
-*   `prompt.md` is the role file followed by the task. The agent is not
+*   `prompt.md` is the role file, the procedure that the role file
+    names, `agents/prompts/<role>.md`, and the task. The agent is not
     given this text on its command line. It is given one line: read the
     file and follow it. This is the same for every agent, keeps long
     prompts out of process listings and shell quoting, and leaves an exact
@@ -236,7 +237,8 @@ starts it in the background with its output in a log file, reads the run
 id from the launcher's first line, and waits until `status` in
 `runs/<run id>/run.json` is no longer `running`. In a headless run it
 waits in the foreground and never ends its turn while a subagent or a
-background command is still running (`agents/roles/`): the run can end
+background command is still running (the role files and their
+procedures): the run can end
 with the turn.
 
 ## What every run guarantees

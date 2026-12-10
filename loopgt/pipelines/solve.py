@@ -135,7 +135,7 @@ STATE_DIR = 'solve'
 # not complete.
 VERIFIED = 'verified'
 NOT_VERIFIED = 'not verified'
-# The lines that end a Solver's run (agents/roles/solver.md).
+# The lines that end a Solver's run (agents/prompts/solver.md).
 CLOSING_KEYS = ('ATTEMPT', 'METHOD', 'OBSTACLE', 'SEARCHED')
 _CLOSING = re.compile(
     r'^\s*\**(ATTEMPT|METHOD|OBSTACLE|SEARCHED)\**:\**[ \t]*(.*)$', re.M)
