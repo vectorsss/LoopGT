@@ -281,6 +281,11 @@ it is acceptable (`docs/ci.md`).
 *   `domains/<d>/paper_runs/`: one record per paper that `auto-paper`
     built on the model: what it merged, what it left aside and why, and
     the runs of every stage (`docs/agents.md`, "A whole paper").
+*   `domains/<d>/statements/<question>_statement.md`: the statement of a
+    question that its owner wrote down, without its hints. `auto-paper
+    --statement` commits it in the stage that lists the question, and it
+    stays as it was. Agents leave the folder alone (`docs/ci.md`, "Result
+    review").
 *   `results/<id>/sources.json` and `domains/<d>/sources.json`: what the
     result or the model cites, as records (`docs/source_records.md`). A new
     result or model needs its file, and no PDF enters the repository.
