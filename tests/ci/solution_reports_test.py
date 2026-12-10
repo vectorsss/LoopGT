@@ -184,5 +184,48 @@ class ReportedTest(_TestCase):
         self._assert_problem(problems, 'may change only the status')
 
 
+class RecordedLaterTest(_TestCase):
+    """The record of runs of a solution that the base has: the owner's to
+    add to, with ``record-runs``."""
+
+    def test_the_owner_records_the_runs_of_a_merged_solution(self):
+        # As a pipeline that wrote no record with it delivered it.
+        scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
+        self.base = self._commit_all('Merge the solution')
+        self._runs()
+        self.assertEqual(self._problems(strict=False), [])
+        # No agent adds to it, and no contributor.
+        self._assert_problem(self._problems(),
+                             'does not change a solution that the base has')
+
+    def test_its_record_only_grows(self):
+        scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
+        self._runs()
+        self.base = self._commit_all('Merge the solution')
+        self._runs(run_ids=(_OTHER,))
+        self.assertEqual(self._problems(strict=False), [])
+        output = self.root / _RESULT / 'runs' / _SOLVER / 'output.txt'
+        output.write_text('Something else.\n')
+        self._assert_problem(self._problems(strict=False),
+                             'a published file of a run never changes')
+
+    def test_nothing_else_of_the_solution_comes_with_it(self):
+        scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
+        self.base = self._commit_all('Merge the solution')
+        self._runs()
+        self._searched()
+        (self.root / _RESULT / 'notes.md').write_text('x\n')
+        problems = self._problems(strict=False)
+        self._assert_problem(
+            problems, f'{_RESULT}/notes.md: a pull request may change only '
+            'the status')
+        self._assert_problem(
+            problems, f'{_RESULT}/searched.json: a pull request may change '
+            'only the status')
+        self._assert_problem(problems, 'comes only with the solution')
+        self.assertFalse(
+            [problem for problem in problems if '/runs' in problem], problems)
+
+
 if __name__ == '__main__':
     unittest.main()
