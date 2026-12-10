@@ -207,10 +207,12 @@ class _Batch:
                         encoding='utf-8')
 
     def left(self) -> list[str]:
-        """The questions that were not worked on, in the batch's order."""
+        """The questions whose work has not ended, in the batch's order:
+        those not started, and those that the pause switch stopped."""
+        tasks = self.state['tasks']
         return [
             question for question in self.options.questions
-            if question not in self.state['tasks']
+            if question not in tasks or tasks[question].get('paused')
         ]
 
     def waiting(self) -> list[str]:
@@ -352,18 +354,25 @@ class _Batch:
             'branch': found.branch,
             'pull_request': found.delivered.pull_request,
         } for found in outcome.solutions]
+        # What a start that the pause switch stopped had delivered.
+        before = (self.state['tasks'].get(question) or {}).get('solutions')
         self.state['tasks'][question] = {
             'challenge': outcome.challenge,
             'attempts': outcome.attempts,
             'ended': outcome.ended,
             'crossing': outcome.crossing,
-            'solutions': solutions,
+            'solutions': [*(before or ()), *solutions],
+            **({
+                'paused': True
+            } if outcome.paused else {}),
         }
         self.state['run_ids'] += [
             run for run in outcome.run_ids if run not in self.state['run_ids']
         ]
         self._save()
         self._say(question, outcome.challenge, outcome.crossing, solutions)
+        if outcome.paused:
+            return f'{question}: paused, its rounds are not over'
         if outcome.crossing:
             return f'{question}: not delivered: {outcome.crossing}'
         if not solutions:
@@ -452,6 +461,16 @@ class _Batch:
                 'the command of the batch again then, and it seals them. A '
                 'pull request that is behind main needs `python -m loopgt '
                 'redeliver <branch>`.', 'They are delivered and not sealed.')
+        where = outcome.delivered.pull_request or outcome.delivered.branch
+        if outcome.sealed and where:
+            inbox.add(
+                self.root, self.unit,
+                f'The seal of {len(outcome.sealed)} solution(s) of the batch '
+                f'is on {where}: ' + ', '.join(outcome.sealed),
+                'Its merge. The gate gives a seal that is no stage of a '
+                'paper to a person, since no check holds it to a review.',
+                'The solutions are merged with the status candidate, and '
+                'sealed on that branch only.')
         words = [f'sealed {len(outcome.sealed)}']
         if outcome.failed:
             words.append(f'{len(outcome.failed)} did not pass')
@@ -506,7 +525,7 @@ class _Batch:
     def _question_lines(self, question: str) -> list[str]:
         """What the digest says of one question."""
         task = self.state['tasks'].get(question)
-        if task is not None:
+        if task is not None and not task.get('paused'):
             if 'failed' in task:
                 return [f'*   `{question}`: set aside: {task["failed"]}']
             found = '; '.join(

@@ -122,9 +122,11 @@ from loopgt.pipelines import budget
 from loopgt.pipelines import calibration
 from loopgt.pipelines import challenge
 from loopgt.pipelines import delivery
+from loopgt.pipelines import executor as executor_lib
 from loopgt.pipelines import paper_record
 from loopgt.pipelines import paper_research
 from loopgt.pipelines import paper_solve
+from loopgt.pipelines import paper_stages
 from loopgt.pipelines import paper_statement
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import redelivery
@@ -947,20 +949,26 @@ def check_options(domain: str, options: PaperOptions) -> None:
 def _run(paper: _Paper) -> str:
     """Runs the stages asked for, then the end. Returns why it stopped, or
     ''."""
-    stages = (_setup_stage, _calibrate_stage, _survey_stage, _challenge_stage,
-              paper_solve.solve_stage, paper_research.research_stage)
+    stages = list(
+        zip(UNTIL,
+            (_setup_stage, _calibrate_stage, _survey_stage, _challenge_stage,
+             paper_solve.solve_stage, paper_research.research_stage)))
     last = paper.options.until
     try:
+        stages = stages[:UNTIL.index(last) + 1]
         if paper.state.statement:
             # No Researcher chooses candidates for a question that its owner
             # asked.
-            last = SOLVE if last == RESEARCH else last
-            paper_statement.literature_stage(paper)
-        for stage, name in zip(stages, UNTIL):
-            paper.check_budget()
-            stage(paper)
-            if name == last:
-                break
+            stages = [(paper_stages.LITERATURE,
+                       paper_statement.literature_stage),
+                      *(stage for stage in stages if stage[0] != RESEARCH)]
+        # The stages are the actions of a task (``paper_stages``): the
+        # executor reads the pause switch before each.
+        ended = executor_lib.run(paper_stages.Stages(paper, stages),
+                                 paper.root,
+                                 log=paper.log)
+        if ended.paused:
+            raise _Stop(ended.why)
         problems = _finish(paper)
         if problems:
             raise _Stop('the checks of the end fail:\n  ' +

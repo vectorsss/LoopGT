@@ -1426,7 +1426,15 @@ python -m loopgt auto-paper <d> --source <paper> --auto-solve --orchestrator
 *   **Pausing.** While the file `runs/PAUSED` exists, no executor starts
     an action: a task that finds it ends as it is, with its record kept,
     and goes on when the command runs again without the file. A person
-    makes the file and removes it, by hand.
+    makes the file and removes it, by hand. The switch holds for every
+    task of the executor: the rounds on a challenge, a batch of questions
+    (below), and the stages of a paper, which `auto-paper` runs as the
+    actions of a task too (`loopgt/pipelines/paper_stages.py`). A paper
+    stops between two stages, or inside its solve stage between two
+    steps, and the next run of the command goes on. The order of a
+    paper's stages is fixed by what each needs, so no Orchestrator is
+    asked there: with `--orchestrator` one decides the steps on each
+    challenge of the solve stage.
 
 **The literature search** (`loopgt/pipelines/solve_literature.py`,
 `agents/prompts/solve_literature.md`) is the first action that no fixed

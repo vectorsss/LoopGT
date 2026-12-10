@@ -6,6 +6,7 @@ The work on a question and the sealing are stand-ins here, except in
 with a scripted Solver, as in ``auto_solve_test``.
 """
 
+import dataclasses
 import json
 import shutil
 import unittest
@@ -230,6 +231,33 @@ class BatchTest(_Case):
         self.assertEqual(self.worked_on(), [])
         self.assertEqual(outcome.left, QUESTIONS)
 
+    def test_a_question_that_the_switch_stopped_is_not_done(self):
+
+        def work(_root, question, *_, **__):
+            if len(self.solving.call_args_list) == 1:
+                executor.pause_file(self.root).parent.mkdir(parents=True,
+                                                            exist_ok=True)
+                executor.pause_file(self.root).write_text('')
+                return dataclasses.replace(solved(question, value='3'),
+                                           paused=True)
+            return solved(question)
+
+        self.solving.side_effect = work
+        first = self.run_batch()
+        self.assertTrue(first.paused)
+        self.assertEqual(first.left, QUESTIONS)
+        self.assertEqual(first.steps[0]['result'],
+                         'first: paused, its rounds are not over')
+        executor.pause_file(self.root).unlink()
+        second = self.run_batch()
+        self.assertEqual(self.worked_on(),
+                         ['first', 'first', 'second', 'third'])
+        self.assertEqual(second.left, ())
+        # What the stopped start delivered is still the batch's.
+        self.assertEqual(
+            [found['unit'] for found in second.tasks['first']['solutions']],
+            ['toy:first_upper_3', 'toy:first_upper_2'])
+
     def test_a_batch_names_each_question_once(self):
         for questions in ((), ('first', 'first')):
             with self.subTest(questions=questions):
@@ -268,7 +296,8 @@ class SealTest(_Case):
 
     def test_the_default_policy_seals_once_at_the_end(self):
         self.sealing.return_value = seal_solutions.SealSolutionsOutcome(
-            sealed=('toy:first_upper_2', 'toy:second_upper_2'))
+            sealed=('toy:first_upper_2', 'toy:second_upper_2'),
+            delivered=delivery.Delivered(branch='seal/solutions-1'))
         outcome = self.run_batch(seal=True)
         self.assertEqual([step['action'] for step in outcome.steps],
                          ['solve', 'solve', 'solve', 'seal', 'stop'])
@@ -279,9 +308,13 @@ class SealTest(_Case):
         self.assertEqual(outcome.sealed,
                          ('toy:first_upper_2', 'toy:second_upper_2'))
         self.assertEqual(outcome.waiting, ('toy:third_upper_2',))
-        self.assertEqual(outcome.steps[3]['result'],
-                         'sealed 2, 1 not merged yet')
-        entry = self.inbox()[-1]
+        self.assertEqual(
+            outcome.steps[3]['result'],
+            'sealed 2, 1 not merged yet, the seal is on seal/solutions-1')
+        self.assertTrue(
+            any('The seal of 2 solution(s) of the batch is on '
+                'seal/solutions-1' in entry for entry in self.inbox()))
+        entry = self.inbox()[0]
         self.assertIn('toy:third_upper_2', entry)
         self.assertIn('redeliver', entry)
 

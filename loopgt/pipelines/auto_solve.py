@@ -118,6 +118,7 @@ class AutoSolveOutcome:
         run_ids: The runs of this invocation, the Solvers' and those
             before a round or a step, without the runs they started.
         ended: Why the rounds of this invocation ended.
+        paused: Whether the pause switch ended them: they are not over.
     """
     challenge: str
     attempts: int
@@ -127,6 +128,7 @@ class AutoSolveOutcome:
     not_delivered: tuple[dict, ...] = ()
     run_ids: tuple[str, ...] = ()
     ended: str = ''
+    paused: bool = False
 
 
 def _subject(question: str, best: Mapping[str, str | None]) -> str:
@@ -403,4 +405,5 @@ def auto_solve(root: pathlib.Path,
         not_delivered=tuple(searched_lib.from_attempts(outcome.challenge,
                                                        left)),
         run_ids=outcome.run_ids,
-        ended=outcome.ended)
+        ended=outcome.ended,
+        paused=outcome.paused)

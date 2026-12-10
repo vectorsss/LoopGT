@@ -129,6 +129,11 @@ def solve_stage(paper: Any) -> None:
                               git_runner=paper.git_runner,
                               log=paper.log)
         _record_attempts(paper, question, outcome)
+        if outcome.paused:
+            # The rounds of this challenge are not over: the next run of
+            # the paper goes on with them.
+            paper.save()
+            raise paper_record.Stop(outcome.ended)
         said = searched.from_attempts(outcome.challenge, outcome.attempts)
         carried = solve_delivery.carried(
             paper.root, outcome,

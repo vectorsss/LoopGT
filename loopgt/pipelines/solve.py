@@ -205,6 +205,8 @@ class SolveOutcome:
             ``run_id``, and its ``conclusion``, ``summary`` and
             ``findings``, None and none if what it wrote was not used.
         ended: Why this invocation ended, as its last step says.
+        paused: Whether the pause switch ended it (``executor``): its
+            rounds are then not over.
     """
     challenge: str
     best: dict[str, dict]
@@ -216,6 +218,7 @@ class SolveOutcome:
     steps: tuple[dict, ...] = ()
     searches: tuple[dict, ...] = ()
     ended: str = ''
+    paused: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
@@ -917,4 +920,6 @@ def solve(root: pathlib.Path,
                                         scheduler.unit, scheduler.base)
         if options.orchestrator else None,
         log=log)
-    return dataclasses.replace(scheduler.outcome(), ended=ended.why)
+    return dataclasses.replace(scheduler.outcome(),
+                               ended=ended.why,
+                               paused=ended.paused)
