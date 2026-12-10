@@ -16,61 +16,39 @@ For each direction with a verified attempt, unless the sides cross, it
 writes the branch of an ordinary solution, ``agent/solve-<claim>``, from the
 base: one commit with the attempt's files, which ``new-solution`` wrote and
 the Solver proved, and with what its contributor reports of how it was
-made:
+made: the record of its runs, with their published files, and what the
+Solvers searched without success. ``solve_delivery`` writes them and says
+which run goes with which solution; the ``solve`` stage of a paper delivers
+its solutions with the same (``paper_solve``). The outcome names each run
+that a record leaves out, with why.
 
-*   the record of its runs, ``results/<claim>/runs.json``, with their
-    published files, ``results/<claim>/runs/<run id>/``, which
-    ``unit_runs.record_runs`` writes as for every pipeline, without paths of
-    the machine or credentials (``run_files``);
-*   what the Solvers searched without success,
-    ``results/<claim>/searched.json`` (``loopgt.records.searched``).
-
-Each run goes with one solution: the one of its direction, and a run in a
-direction without one with the first solution delivered, ``lower`` before
-``upper``. The runs they started come with them. The run of a round's
-planner (``solve``, "Planning") goes with the first solution delivered that
-has an attempt of its round. A run that was voided,
-has not ended, or lacks a field that the gate asks of a new entry
-(``unit_runs.REQUIRED``) is left out, with what it searched, and the
-outcome says so. A run is delivered once: the attempts' file
-(``solve.state_path``) names the runs delivered.
-
-The gate takes these records only in the pull request that adds the
-solution, as what its contributor reports: it checks their form, not that
-the runs happened (``ci/gate/solution_rules.py``). Nothing is delivered
-without a verified attempt, since a pull request of failed attempts alone
-is not accepted: what the Solvers searched then stays in the attempts'
-file, and the outcome lists it.
+Nothing is delivered without a verified attempt, since a pull request of
+failed attempts alone is not accepted: what the Solvers searched then stays
+in the attempts' file, and the outcome lists it.
 
 ``deliver``: ``none`` leaves each verified attempt on its scheduler's
 branch; ``commit`` writes the solutions' branches; ``push`` also pushes
 each; ``pr`` also opens a pull request of each against ``main``.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 import dataclasses
 import json
 import os
 import pathlib
 
-from loopgt.core import paths
 from loopgt.launcher import run_record
 from loopgt.launcher import runner
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import seal_solutions
 from loopgt.pipelines import solve
+from loopgt.pipelines import solve_delivery
 from loopgt.records import searched as searched_lib
 from loopgt.records import solution_records
-from loopgt.records import unit_runs
 
 # The longest subject of a commit that the gate takes.
 _SUBJECT = 72
-# What the attempts' file adds to the scheduler's: the runs delivered.
-_DELIVERED = 'delivered'
-# The outcomes of a run that a record of runs keeps (``unit_runs.OUTCOMES``)
-# without the voided one: nothing a voided run made may be used.
-_KEPT = (run_record.COMPLETED, run_record.FAILED)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -139,19 +117,6 @@ def _subject(question: str, best: Mapping[str, str | None]) -> str:
             f'Solve {question}: {best["side"]}'[:_SUBJECT])
 
 
-def _left_out(record: Mapping[str, object]) -> str:
-    """Why a run stays out of a record of runs, or ''."""
-    if not record:
-        return f'its record is not in {paths.RUNS_DIR}/'
-    if record.get('status') not in _KEPT:
-        return f'its status is {record.get("status")}'
-    missing = unit_runs.missing(unit_runs.entry(record, None))
-    if missing:
-        return ('it was not recorded with ' + ', '.join(missing) +
-                ', which the gate asks of a new entry')
-    return ''
-
-
 @dataclasses.dataclass
 class _Delivery:
     """The delivery of one invocation's verified attempts."""
@@ -171,47 +136,25 @@ class _Delivery:
             The solutions delivered, and every run delivered so far, by this
             invocation or before it.
         """
-        delivered = list(_state(self.root, self.unit).get(_DELIVERED, []))
+        delivered = solve_delivery.delivered(self.root, self.unit)
         found = []
         if self.level == delivery.NONE:
             return found, delivered
-        for number, side in enumerate(sorted(outcome.best)):
-            attempts = _assigned(outcome, delivered, side, number == 0)
-            planners = _planners(outcome, attempts, delivered)
-            found.append(self.one(outcome.best[side], attempts, planners))
-            delivered += [attempt['run_id'] for attempt in attempts]
-            delivered += planners
-            _note_delivered(self.root, self.unit, delivered)
+        for side, carried in solve_delivery.carried(self.root, outcome,
+                                                    delivered).items():
+            found.append(self.one(outcome.best[side], carried))
+            delivered += carried.taken
+            solve_delivery.note_delivered(self.root, self.unit, delivered)
         return found, delivered
 
-    def runs(self, attempts: Sequence[dict],
-             planners: Sequence[str]) -> tuple[list[str], dict]:
-        """The runs of some attempts and of the planners of their rounds,
-        with the runs they started, that a record keeps; and each that it
-        leaves out, with why."""
-        kept, left = [], {}
-        own = [*planners, *(attempt['run_id'] for attempt in attempts)]
-        for run_id in unit_runs.with_descendants(self.root, own):
-            why = _left_out(pipeline.read_record(self.root, run_id))
-            if why:
-                left[run_id] = why
-            else:
-                kept.append(run_id)
-        return kept, left
-
-    def one(self, best: dict, attempts: Sequence[dict],
-            planners: Sequence[str]) -> SolutionDelivered:
+    def one(self, best: dict,
+            carried: solve_delivery.Carried) -> SolutionDelivered:
         """Writes one solution's branch, from the base, and delivers it."""
         claim = best['claim']
         repository = self.repository
         home = repository.branch() or repository.git('rev-parse', 'HEAD')
         branch = repository.free_name(f'{delivery.AGENT_PREFIX}solve-'
                                       f'{delivery.slug(claim)}')
-        kept, left = self.runs(attempts, planners)
-        entries = [
-            found for found in searched_lib.from_attempts(self.unit, attempts)
-            if found['run_id'] in kept
-        ]
         unit_dir = solution_records.result_dir(claim)
         files = [
             path for _, _, path in solve.changes(repository, best['base'],
@@ -220,11 +163,7 @@ class _Delivery:
         repository.git('switch', '-q', '-c', branch, best['base'])
         try:
             repository.git('checkout', best['commit'], '--', *files)
-            unit_runs.record_runs(self.root, unit_dir,
-                                  [(run_id, None) for run_id in kept])
-            if entries:
-                (self.root / searched_lib.path(claim)).write_text(
-                    searched_lib.dump(entries), encoding='utf-8')
+            solve_delivery.write(self.root, claim, carried)
             commit = repository.commit(
                 f'{_subject(self.question, best)}\n\nSolver run '
                 f'{best["run_id"]} proved it, and auto-solve audited it again '
@@ -244,12 +183,14 @@ class _Delivery:
                                   value=best['value'],
                                   branch=branch,
                                   commit=commit or '',
-                                  runs=tuple(kept),
-                                  left_out=left,
-                                  searched=len(entries))
-        self.log(f'{self.unit}: {claim} is on {branch}, with {len(kept)} '
-                 f'run(s) and {len(entries)} line(s) of what was searched' +
-                 (f'; left out: {", ".join(sorted(left))}' if left else ''))
+                                  runs=carried.runs,
+                                  left_out=dict(carried.left_out),
+                                  searched=len(carried.searched))
+        self.log(f'{self.unit}: {claim} is on {branch}, with '
+                 f'{len(found.runs)} run(s) and {found.searched} line(s) of '
+                 'what was searched' +
+                 (f'; left out: {", ".join(sorted(found.left_out))}' if found.
+                  left_out else ''))
         return dataclasses.replace(found,
                                    delivered=delivery.publish(
                                        repository, self.level, branch,
@@ -277,61 +218,6 @@ class _Delivery:
             f'Agent: {declared.get("agent") or "-"}',
             f'Model: {declared.get("model") or "-"}'
         ]) + '\n'
-
-
-def _state(root: pathlib.Path, unit: str) -> dict:
-    """The attempts' file of the scheduler, as it left it."""
-    try:
-        found = json.loads(
-            solve.state_path(root, unit).read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        found = None
-    return found if isinstance(found, dict) else {}
-
-
-def _note_delivered(root: pathlib.Path, unit: str,
-                    run_ids: Sequence[str]) -> None:
-    """Adds runs to those that the attempts' file names as delivered."""
-    state = _state(root, unit)
-    if not state:
-        return
-    state[_DELIVERED] = list(
-        dict.fromkeys([*state.get(_DELIVERED, []), *run_ids]))
-    text = json.dumps(state, indent=2) + '\n'
-    solve.state_path(root, unit).write_text(text, encoding='utf-8')
-
-
-def _assigned(outcome: solve.SolveOutcome, delivered: Sequence[str], side: str,
-              first: bool) -> list[dict]:
-    """The attempts whose runs go with the solution of a direction (module
-    docstring, "Delivery"); with the first, those of the directions without
-    a solution."""
-    sides = {side}
-    if first:
-        sides |= {attempt['side'] for attempt in outcome.attempts}
-        sides -= set(outcome.best) - {side}
-    found = []
-    for attempt in outcome.attempts:
-        run_id = attempt.get('run_id')
-        if run_id and run_id not in delivered and attempt['side'] in sides:
-            found.append(attempt)
-    return found
-
-
-def _planners(outcome: solve.SolveOutcome, attempts: Sequence[dict],
-              delivered: Sequence[str]) -> list[str]:
-    """The planners' runs that go with a solution: those of the rounds of
-    its attempts that no solution carries yet (module docstring,
-    "Delivery")."""
-    rounds = {
-        (attempt.get('base'), attempt.get('round')) for attempt in attempts
-    }
-    return [
-        plan['run_id']
-        for plan in outcome.plans
-        if (plan.get('base'),
-            plan.get('round')) in rounds and plan['run_id'] not in delivered
-    ]
 
 
 def auto_solve(root: pathlib.Path,
