@@ -209,6 +209,24 @@ class AutoSetupTest(_SetupTestCase):
         self.assertIn('asks for certificate checkers', agents.tasks[0])
         self.assertNotIn('does not ask', agents.tasks[0])
 
+    def test_a_paper_is_calibrated_on_its_own_results(self):
+        agents = ScriptedAgents(['APPROVE'])
+        self._auto_setup(agents)
+        self.assertIn('(a known result from the source)', agents.tasks[0])
+        for task in agents.tasks:
+            self.assertNotIn(setup.STATEMENT_NOTE, task)
+
+    def test_the_agents_are_told_that_the_source_is_a_statement(self):
+        agents = ScriptedAgents(['APPROVE'])
+        outcome = self._auto_setup(agents, statement=True)
+        self.assertTrue(outcome.sealed)
+        self.assertEqual(agents.roles, ['modeler', 'setup_reviewer'])
+        self.assertIn('the value of a small instance', agents.tasks[0])
+        self.assertNotIn('a known result from the source', agents.tasks[0])
+        for task in agents.tasks:
+            self.assertIn(setup.STATEMENT_NOTE, task)
+            self.assertIn('Source: papers/toy.pdf', task)
+
     def test_missing_nonempty_target_is_sent_back_by_seal(self):
         agents = ScriptedAgents(['APPROVE', 'APPROVE'],
                                 modeler_kinds=[('calibration',),

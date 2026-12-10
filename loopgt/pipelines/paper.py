@@ -60,6 +60,16 @@ the gate run on the paper's branch, as a maintainer's pull request, if the
 work tree has them (``paper_record.Gate``); a stage that fails them is not
 merged.
 
+From a statement
+================
+
+With ``statement`` the paper has no source: it starts from a question that
+its owner wrote down (``paper_statement``). A Reviewer searches the
+literature of the question first, the Setup is made for the statement
+unless the domain has a sealed one, the question joins the list of open
+questions in place of a survey, and the challenge and the Solvers take that
+question alone. No research follows.
+
 Where it stops, and how it goes on
 ==================================
 
@@ -115,6 +125,7 @@ from loopgt.pipelines import delivery
 from loopgt.pipelines import paper_record
 from loopgt.pipelines import paper_research
 from loopgt.pipelines import paper_solve
+from loopgt.pipelines import paper_statement
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import redelivery
 from loopgt.pipelines import research_outcome
@@ -163,6 +174,9 @@ class PaperOptions:
         questions: A file of the owner's questions for the survey
             (``survey.read_questions``), or None. The paper keeps its path,
             as it keeps ``source``.
+        statement: A statement file (``paper_statement.read``), or None:
+            the paper starts from the owner's question and has no source
+            (module docstring). The paper keeps its path too.
         auto_solve: Run Solvers on the sealed challenges (stage 5).
         solvers: How many Solvers run at once, at most.
         solve_rounds: How many rounds of Solvers each challenge gets.
@@ -187,6 +201,7 @@ class PaperOptions:
     max_rounds: int = setup.DEFAULT_MAX_ROUNDS
     survey: bool = False
     questions: str | None = None
+    statement: str | None = None
     auto_solve: bool = False
     solvers: int = paper_solve.DEFAULT_SOLVERS
     solve_rounds: int = paper_solve.DEFAULT_ROUNDS
@@ -463,11 +478,15 @@ def _setup_stage(paper: _Paper) -> None:
     if name in domains.list_names(paper.root) and seal.level(
             paper.root, name) != seal.DRAFT:
         return
-    source = paper.options.source or paper.state.source
-    if not source:
-        raise _Stop(f'the Setup of {name} is not sealed yet, so auto-paper '
-                    'needs --source: the paper or notes to formalise')
-    paper.state.source = source
+    source = paper_statement.setup_source(paper)
+    from_statement = source is not None
+    if not from_statement:
+        source = paper.options.source or paper.state.source
+        if not source:
+            raise _Stop(f'the Setup of {name} is not sealed yet, so auto-paper '
+                        'needs --source, the paper or notes to formalise, or '
+                        '--statement, a question to start from')
+        paper.state.source = source
     line = f'{SETUP} {name}'
     side = paper.side(line, f'{name}-setup')
     options = paper.options
@@ -481,7 +500,8 @@ def _setup_stage(paper: _Paper) -> None:
                                    allow_unlocked=options.allow_unlocked,
                                    deliver=delivery.COMMIT,
                                    checkers=options.checkers,
-                                   bot=options.bot),
+                                   bot=options.bot,
+                                   statement=from_statement),
                                environ=paper.environ,
                                executor=paper.executor,
                                build_runner=paper.build_runner,
@@ -568,6 +588,9 @@ def _record_proved(paper: _Paper) -> None:
 def _survey_stage(paper: _Paper) -> None:
     """Stage 3 (module docstring)."""
     name = paper.domain
+    if paper.state.statement:
+        paper_statement.register_stage(paper)
+        return
     if (paper.root / frontier.path(name)).is_file():
         if not (paper.options.survey and _survey_due(paper)):
             if paper.options.questions:
@@ -628,6 +651,9 @@ def _challenge_stage(paper: _Paper) -> None:
     """Stage 4 (module docstring)."""
     name = paper.domain
     listed = paper_record.open_questions(paper.root, name)
+    only = paper_record.statement_question(paper.state)
+    if only:
+        listed = [question for question in listed if question == only]
     sealed = [
         question for question in listed
         if seal.level(paper.root, f'{name}@{question}') != seal.DRAFT
@@ -817,17 +843,23 @@ def auto_paper(root: pathlib.Path,
 
     Raises:
         PipelineError: If the domain's name is not valid, the options do not
-            fit, the file of questions cannot be read, HEAD is where a paper
+            fit, the file of questions or the statement cannot be read, the
+            paper has a source and gets a statement or the other way round,
+            HEAD is where a paper
             cannot start or go on, a pipeline fails, or ``origin`` has a push
             that this command did not make.
         delivery.DeliveryError: If the work tree has changes, or a git or gh
             command fails.
     """
-    _check_options(domain, options)
+    check_options(domain, options)
     questions = (survey.read_questions(root, options.questions)[0]
                  if options.questions else None)
+    asked = (paper_statement.read(root, options.statement)
+             if options.statement else None)
     pipeline.require_idle(root)
     repository = delivery.Repository(root, git_runner)
+    if asked is not None:
+        paper_statement.require_unlisted(repository, root, domain, asked[1])
     paper = _Paper(root,
                    domain,
                    options,
@@ -844,7 +876,15 @@ def auto_paper(root: pathlib.Path,
     if paper.session.paper_runs is None:
         paper.session.paper_runs = frozenset(
             run for runs in paper.state.runs.values() for run in runs)
-    if options.source:
+    if asked is not None:
+        paper_statement.enter(paper, asked[0], asked[1])
+    elif paper.state.statement and (options.source or questions or
+                                    options.survey):
+        raise pipeline.PipelineError(
+            f'{paper.branch} is the paper of a statement, which has no '
+            'source and no survey: run auto-paper without --source, '
+            '--questions and --survey')
+    elif options.source:
         paper.state.source = options.source
         paper.save()
     if questions:
@@ -871,7 +911,7 @@ def _outcome(paper: _Paper, stopped: str) -> PaperOutcome:
         merge_command=merge_command(url, head) if url and not stopped else None)
 
 
-def _check_options(domain: str, options: PaperOptions) -> None:
+def check_options(domain: str, options: PaperOptions) -> None:
     """Refuses a domain name or options that do not fit."""
     if not domains.is_valid_name(domain):
         raise pipeline.PipelineError(f'"{domain}" is not a valid domain name')
@@ -888,6 +928,12 @@ def _check_options(domain: str, options: PaperOptions) -> None:
     if not delivery.at_least(options.deliver, delivery.COMMIT):
         raise pipeline.PipelineError(
             'a paper commits every stage: deliver is commit, push or pr')
+    if options.statement and (options.source or options.questions or
+                              options.survey):
+        raise pipeline.PipelineError(
+            'a paper that starts from a statement has no source and no '
+            'survey: --statement goes without --source, --questions and '
+            '--survey')
 
 
 def _run(paper: _Paper) -> str:
@@ -895,11 +941,17 @@ def _run(paper: _Paper) -> str:
     ''."""
     stages = (_setup_stage, _calibrate_stage, _survey_stage, _challenge_stage,
               paper_solve.solve_stage, paper_research.research_stage)
+    last = paper.options.until
     try:
+        if paper.state.statement:
+            # No Researcher chooses candidates for a question that its owner
+            # asked.
+            last = SOLVE if last == RESEARCH else last
+            paper_statement.literature_stage(paper)
         for stage, name in zip(stages, UNTIL):
             paper.check_budget()
             stage(paper)
-            if name == paper.options.until:
+            if name == last:
                 break
         problems = _finish(paper)
         if problems:

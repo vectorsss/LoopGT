@@ -68,6 +68,11 @@ class State:
         source: The source the Setup was made from.
         questions: The file of the owner's questions for the survey, from
             the root (``paper.PaperOptions``), or None.
+        statement: For a paper that starts from a statement
+            (``paper_statement``): its ``file``, from the root, the
+            ``question`` it asks, by its id, and ``literature``, the run
+            that searched its literature, or None before that. None for a
+            paper with a source.
         in_progress: The stage that stopped halfway: its ``branch`` and its
             ``stage`` line, or None.
         skipped: The questions whose challenge was not sealed.
@@ -101,6 +106,7 @@ class State:
     domain: str
     source: str | None = None
     questions: str | None = None
+    statement: dict | None = None
     in_progress: dict | None = None
     skipped: list[str] = dataclasses.field(default_factory=list)
     candidates: list[dict] = dataclasses.field(default_factory=list)
@@ -112,6 +118,12 @@ class State:
     solved: list[dict] = dataclasses.field(default_factory=list)
     survey_reviews: list[dict] = dataclasses.field(default_factory=list)
     uncalibrated: dict[str, str] = dataclasses.field(default_factory=dict)
+
+
+def statement_question(state: State) -> str | None:
+    """Returns the question of a paper that starts from a statement, by its
+    id; None for a paper with a source."""
+    return (state.statement or {}).get('question')
 
 
 def state_path(root: pathlib.Path, branch: str) -> pathlib.Path:

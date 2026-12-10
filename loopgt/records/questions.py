@@ -67,6 +67,12 @@ class QuestionsError(ValueError):
     """A register cannot be read."""
 
 
+def has_link(text: str) -> bool:
+    """Whether a citation says where its source can be read: a web address,
+    a DOI or an arXiv id."""
+    return bool(_LINK.search(text))
+
+
 def path(domain: str) -> str:
     """Returns the path of a domain's register, relative to the root."""
     return f'{paths.DOMAINS_DIR}/{domain}/{NAME}'
@@ -182,7 +188,7 @@ def _status_problems(record: dict, known: Collection[str]) -> list[str]:
         return []
     if not isinstance(value, str) or not value.strip():
         return [f'the status "{status}" needs "{field}"']
-    if status == KNOWN and not _LINK.search(value):
+    if status == KNOWN and not has_link(value):
         return [
             f'the status "{status}" needs a "{field}" with a link: a DOI, an '
             'arXiv id or a web address'
