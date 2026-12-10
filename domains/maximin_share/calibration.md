@@ -122,3 +122,15 @@ allocation for any `r > 39/40`. It also says that this instance has a
     `nineInstance_not_hasMMSAllocation` and `nineInstance_hasMMSAllocation`:
     the two halves of the statement.
 *   **Hypotheses found unused.** None (the statement is about one instance).
+
+## `nineItemsGap` (calibration)
+
+`Stmt_nineItemsGap` is [FST21], Theorem 1, in the form
+`Gap(n = 3, m = 9) ≥ 1/40`: every value below `1/40` is exceeded by the gap of
+a valid instance with nine items.
+
+*   **Proof idea.** The instance of `nineItems` serves every `b < 1/40`: it has
+    no `(1 - b)`-MMS allocation, since `1 - b > 39/40`.
+*   **Helper lemmas.** `nineInstance_valid` and
+    `nineInstance_not_hasMMSAllocation`.
+*   **Hypotheses found unused.** None.

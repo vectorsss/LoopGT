@@ -214,8 +214,9 @@ theorem nineItems : Stmt_nineItems :=
   ⟨nineInstance, nineInstance_valid, rfl, nineInstance_mms, nineInstance_hasMMSAllocation,
     fun _ => nineInstance_not_hasMMSAllocation⟩
 
-theorem nineItemsGap : Stmt_nineItemsGap := by
-  sorry
+theorem nineItemsGap : Stmt_nineItemsGap := fun b hb =>
+  ⟨nineInstance, nineInstance_valid, rfl,
+    nineInstance_not_hasMMSAllocation (by linarith)⟩
 
 theorem exceedsGapMonotone : Stmt_exceedsGapMonotone := by
   sorry
