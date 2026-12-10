@@ -1,0 +1,16 @@
+I proved the conjecture `pollution_shapley@irrational_behavior_proof`: Yeung's condition in its form for costs holds in every valid game, including games where an emission bound binds. The audit reports `LoopGT.PollutionShapley.IrrationalBehaviorProofProof.solution` as `proved`, using only `propext`, `Classical.choice` and `Quot.sound`. The proof builds, the Lean lint finds nothing in the new files, and `freeze check` passes. It is committed on the current branch as `e5bac70`; as instructed, I did not push or open a pull request.
+
+**How the proof works:**
+1. At the Nash equilibrium, a coalition's value is `c_K + a_{|K|}·S` with `a_k = kπ/(ρ+δ)` (the existing lemma `charFun_eq`). Since `a_{k+1} − a_k = a_1` and the Shapley weights sum to 1, `φ_i(S,t) = Σ_{K∋i} w_K (c_K − c_{K∖i}) + a_1·S`.
+2. Adding player `i` to a coalition never costs more than `i`'s cost alone: `c_K − c_{K∖i} ≤ c_{i}`. To see this, take the profile where `K∖i` plays its optimum and `i` plays its Nash emission. The optimal emissions of a coalition of at least one player are no higher than the Nash emissions, and the marginal damage `a_1` is nonnegative. `flowCost_ge` then bounds `K`'s optimum by this profile's cost. The bound does not need interior emissions.
+3. So `F_i − φ_i = κ_i` is a constant and `κ_i ≥ 0`: the Shapley value is individually rational.
+4. The existing proof `timeConsistentIDP` holds for every valid game. It gives the integrability part of the condition and `φ_i(S⁰,0) = ∫₀ᵗ e^{−ρτ}β_i + e^{−ρt}φ_i(S^I(t),t)`. The right side of the condition is therefore `φ_i(S⁰,0) + e^{−ρt}κ_i`, which is at most `φ_i(S⁰,0) + κ_i = F_i(S⁰,0)`.
+
+**Files:**
+- `Claims/IrrationalBehaviorProofProof/Proof.lean` has the helper lemmas and `solution`.
+- `Claims/IrrationalBehaviorProofProof/Weights.lean` has the lemma that the Shapley weights sum to 1. It is copied into this claim's namespace from the `minimax_shapley_shift` claim so the proof does not import another claim's files.
+- The files `new-solution` wrote are unchanged.
+
+ATTEMPT: proved stmt
+METHOD: Showed each marginal cost c_K − c_{K∖i} ≤ c_{i} (K∖i at its optimum, i at Nash), so F_i − φ_i is a nonnegative constant, then combined this with the time-consistent IDP of `timeConsistentIDP` and e^{−ρt} ≤ 1.
+OBSTACLE: none

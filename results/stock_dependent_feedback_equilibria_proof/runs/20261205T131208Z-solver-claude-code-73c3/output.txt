@@ -1,0 +1,23 @@
+I proved the conjecture: the answer to the challenge's yes-or-no question is **yes**. The audit reports `solution` as `proved` from `propext`, `Classical.choice` and `Quot.sound` only. The solution is committed on this branch as `36bac15`; I did not push it or open a pull request.
+
+**The equilibrium.** The game is `game2` from the challenge's calibration: two players, ρ = δ = γ = π = 1, ē = (1, 1). Its constant equilibrium is (1/2, 1/2). Both players instead play `strat S = max 0 (min S (1/2))`: they emit the stock itself below 1/2 and the constant 1/2 above it. This strategy is Lipschitz, stays within the emission bounds, and differs between the stocks 0 and 1, so it depends on the stock.
+
+**Why it is an equilibrium.** Each player's value is V(S) = 1/2 + S − S²/2 for S ≤ 1/2 and 5/8 + S/2 above. V has a continuous derivative and satisfies each player's Hamilton–Jacobi–Bellman equation against `strat`, with `strat` as the best response. The key identity is:
+
+(d−1)²/2 + S + V′(S)·(d + strat S − S) = V(S) + (d − strat S)²/2
+
+The proof then shows that a player who deviates to any admissible emission path d pays exactly V(S) plus the discounted integral of (d − strat Y)²/2. That extra term is never negative and is zero on the equilibrium path. The main tool is Mathlib's fundamental theorem of calculus for absolutely continuous functions, together with Lebesgue's differentiation theorem; the time horizon is then taken to infinity.
+
+**Stock paths.** The stock path is built explicitly from every starting state:
+- from S = 0 it stays at 0;
+- from S ≥ 1/2 it is 1 + (S−1)e^{−(τ−t)};
+- from 0 < S < 1/2 it is S·e^{τ−t} until it reaches 1/2, then 1 − e^{−(τ−t)}/(4S).
+
+**Checks.**
+- The `freeze check`, Lean lint, solution rules, review gate and commit-message gate all pass.
+- The files that `new-solution` wrote are unchanged except `Proof.lean`.
+- Helper lemmas are in `Basic.lean`, `Verification.lean` and `Path.lean` in the claim's folder, and they import the challenge's calibration proofs.
+
+ATTEMPT: proved stmt
+METHOD: In game2, both players playing max 0 (min S (1/2)) is shown to be a feedback Nash equilibrium by an HJB verification argument with the C¹ value V(S) = 1/2 + S − S²/2 for S ≤ 1/2 and 5/8 + S/2 above, using Mathlib's FTC for absolutely continuous functions, plus explicit piecewise stock paths.
+OBSTACLE: none

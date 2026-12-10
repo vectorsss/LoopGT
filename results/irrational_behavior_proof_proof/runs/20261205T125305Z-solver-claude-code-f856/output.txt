@@ -1,0 +1,14 @@
+I couldn't refute the challenge, because the conjecture is true in every valid game. I made no solution and no commit. The reasoning is written up in `runs/20261205T125305Z-solver-claude-code-f856/solver_report.md`.
+
+**Why it can't be refuted:**
+1. **The condition comes down to one number per player.** Coalition values change linearly with the stock, all at the same rate, so a player's Nash cost and Shapley value differ by a constant. The Setup is autonomous and the IDP (4) is time-consistent, so the condition at time `t` simplifies to `e^{-ρt} d_i ≤ d_i`. Here `d_i` is player `i`'s Nash cost minus its Shapley value. The condition fails only if `d_i < 0`.
+2. **`d_i` is never negative, even when emission bounds bind.** When player `i` joins a coalition, it never adds more cost than its Nash cost. The rest of the coalition, optimising against Nash outsiders, emits at most its Nash emissions, so `i` faces no more pollution than under Nash. So the Shapley value is at most the Nash cost.
+3. **A numerical check agrees.** Over 200,000 random valid games with up to 4 players, many with binding bounds, the smallest gap between Nash cost and Shapley value was −7·10⁻¹⁵. That is rounding error, never a real negative value.
+
+The calibration's `game2` fits this: the gap there is 1/8, and the slack is `(1 − e^{-t})/8`.
+
+The next attempt should work in the `proof` direction rather than `refutation`.
+
+ATTEMPT: failed
+METHOD: Reduced the condition, using time consistency of the IDP and the linearity of every coalition value in the stock, to `d_i = F_i − φ_i ≥ 0`, then proved by a marginal-contribution argument, and checked numerically on 200,000 random valid games, that it holds in every valid game, binding bounds included.
+OBSTACLE: The conjecture is true, so no refutation exists; the next attempt should try the `proof` direction, along this marginal-contribution argument.

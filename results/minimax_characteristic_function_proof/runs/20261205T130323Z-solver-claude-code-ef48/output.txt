@@ -1,0 +1,24 @@
+I could not refute the challenge, and I don't think anyone can: the conjecture `stmt` appears to be true, so `¬ stmt` has no proof. I committed nothing.
+
+**Why it holds.** Two facts drive it:
+- **Outsiders.** Players outside a coalition affect its cost only through the pollution stock, and that cost goes up with each of their emissions. So the worst case for the coalition is every outsider emitting their maximum `ē_j`.
+- **Members.** Once the outsiders are fixed there, the members' cost splits player by player. The best each member can do is emit a constant.
+
+This gives a closed form: `v(K) = k·a·S + (1/ρ)·[k·a·E − Σ_{i∈K} φ_i(k)]`, where:
+- `k = |K|`, the number of players in the coalition;
+- `a = π/(ρ+δ)`;
+- `E = Σ_j ē_j`, the sum of all maximum emissions;
+- `φ_i(k) = max_{y∈[0,ē_i]} (k·a·y − γ·y²/2)`.
+
+Each `φ_i` is convex and nondecreasing in `k`. That makes the sum `Σ_{i∈K} φ_i(|K|)` supermodular, and everything else in `v` is additive across players. So `v` is submodular, which is exactly convexity for costs. This covers every valid game, every `S ≥ 0` and `t ≥ 0`, including games where some player's emissions hit the bounds.
+
+**Checks.**
+- **Numerical:** I tested the closed form on 3000 random valid games with up to 5 players, including cases with `ē_i = 0` or very small. The worst gap was about −2e−13, which is rounding error.
+- **Not checked in Lean:** the derivation above is a proof sketch.
+- **Lean definitions:** the challenge's definitions avoid Lean's default values: every set is nonempty and bounded, and every integral converges. So there is no loophole there either. The challenge itself is sound, and the `proof` direction is the one worth running.
+
+The full argument is in `runs/20261205T130323Z-solver-claude-code-ef48/refutation_report.md`.
+
+ATTEMPT: failed
+METHOD: Derived the closed form of the minimax characteristic function (outsiders at ē_j, members' cost minimised pointwise) and checked whether it can fail convexity for costs, by argument and by a random numerical search.
+OBSTACLE: The conjecture is true (v(K) = k a S + (1/ρ)[k a E − Σ_{i∈K} φ_i(|K|)] with φ_i convex and nondecreasing, so v is submodular), so no refutation exists; run the proof direction instead.
