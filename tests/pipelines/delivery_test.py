@@ -177,6 +177,25 @@ class RepositoryTest(git_fixture.GitTestCase):
             ['gh', 'pr', 'ready', 'paper/x'],
         ])
 
+    def test_a_pull_request_that_waits_is_opened_with_the_label(self):
+        delivery.publish(self.repository,
+                         delivery.PR,
+                         'main', ['c1'],
+                         'T',
+                         'B',
+                         hold=True)
+        create = [
+            call for call in self.calls if call[:3] == ['gh', 'pr', 'create']
+        ]
+        self.assertEqual(create[0][-2:], ['--label', 'hold'])
+
+    def test_no_label_makes_a_pull_request_merge(self):
+        delivery.publish(self.repository, delivery.PR, 'main', ['c1'], 'T', 'B')
+        create = [
+            call for call in self.calls if call[:3] == ['gh', 'pr', 'create']
+        ]
+        self.assertNotIn('--label', create[0])
+
     def test_publish_respects_the_level(self):
         nothing = delivery.publish(self.repository, delivery.COMMIT, 'main',
                                    ['c1'], 'T', 'B')

@@ -173,6 +173,7 @@ python -m loopgt auto-paper <d> --source <paper>           # one paper, one pull
 python -m loopgt auto-setup <d> ...                        # unattended Setup review and seal
 python -m loopgt auto-challenge <d> <question>             # unattended challenge review and seal
 python -m loopgt auto-solve <question>                     # Solvers on a challenge; solutions as PRs
+python -m loopgt auto-batch <question>...                  # a batch of questions under one cap
 python -m loopgt calibrate [<d>...]                        # unattended calibration
 python -m loopgt auto-research <d>                         # unattended research rounds
 python -m loopgt blind-review <id>                         # second review, not recorded
@@ -187,7 +188,8 @@ python -m loopgt redeliver <branch>                        # rebase onto main, a
 python -m loopgt record-runs <unit> <run>...               # record runs made by hand
 ```
 
-`auto-solve` seals nothing, so a contributor runs it too, on a fork.
+`auto-solve` seals nothing, so a contributor runs it too, on a fork, and
+so does `auto-batch` without `--seal`.
 The commands that change `sealed.lock` by hand are the owner's alone:
 `seal`, `unseal`, `attest <d>@<q> --review <run>`, which records the
 calibration of a sealed challenge, and `revoke <key> --reason <text>`,

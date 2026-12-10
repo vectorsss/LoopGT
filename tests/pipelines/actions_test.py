@@ -47,6 +47,38 @@ class ArgumentTest(unittest.TestCase):
                          ['"query" is longer than 20 characters'])
 
 
+class ChoiceTest(unittest.TestCase):
+    """An argument that takes one value out of a few."""
+
+    ARGUMENT = actions.Argument('question',
+                                actions.CHOICE,
+                                'The question to work on.',
+                                choices=('first', 'second'),
+                                required=True)
+
+    def test_a_value_of_the_choices_passes(self):
+        self.assertEqual(self.ARGUMENT.problems('second'), [])
+
+    def test_another_value_does_not(self):
+        for value in ('third', ['first'], None, 1):
+            with self.subTest(value=value):
+                self.assertEqual(self.ARGUMENT.problems(value),
+                                 ['"question" takes one of first, second'])
+
+    def test_the_menu_shows_the_values(self):
+        self.assertEqual(
+            self.ARGUMENT.line(),
+            '`question` (required): one of "first", "second". The question '
+            'to work on.')
+
+    def test_a_task_is_a_cost_of_its_own(self):
+        action = actions.Action('solve', actions.TASK, 'Works on a question.')
+        self.assertEqual(actions.render([actions.Offer(action)]), [
+            '*   `solve` (costs a task of its own, with its rounds of runs). '
+            'Works on a question.'
+        ])
+
+
 class ProblemsTest(unittest.TestCase):
     """Whether a decision is on the menu."""
 

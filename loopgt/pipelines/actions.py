@@ -49,13 +49,21 @@ from collections.abc import Mapping, Sequence
 import dataclasses
 
 # What an action costs, which is what a cap counts: nothing, one run of an
-# agent, or a round of runs.
+# agent, a round of runs, or a whole task with rounds of its own.
 NONE = 'none'
 RUN = 'run'
 ROUND = 'round'
-COSTS = (NONE, RUN, ROUND)
-# The two kinds of an argument.
+TASK = 'task'
+COSTS = (NONE, RUN, ROUND, TASK)
+_COST_WORDS = {
+    NONE: 'costs nothing',
+    RUN: 'costs one run',
+    ROUND: 'costs a round of runs',
+    TASK: 'costs a task of its own, with its rounds of runs',
+}
+# The kinds of an argument.
 TEXT = 'text'
+CHOICE = 'choice'
 CHOICES = 'choices'
 # The longest reason that a decision may give, in characters.
 LONGEST_WHY = 1200
@@ -87,10 +95,11 @@ class Argument:
 
     Attributes:
         name: Its name.
-        kind: ``TEXT``, a text, or ``CHOICES``, a list of values out of
-            ``choices``, where a value may repeat.
+        kind: ``TEXT``, a text; ``CHOICE``, one value out of ``choices``;
+            or ``CHOICES``, a list of values out of ``choices``, where a
+            value may repeat.
         meaning: What it says, and what holds if it is left out.
-        choices: For ``CHOICES``, the values.
+        choices: For ``CHOICE`` and ``CHOICES``, the values.
         least: For ``CHOICES``, the fewest values of the list.
         most: For ``CHOICES``, the most values of the list.
         longest: For ``TEXT``, the most characters.
@@ -115,6 +124,12 @@ class Argument:
                     f'"{self.name}" is longer than {self.longest} characters'
                 ]
             return []
+        if self.kind == CHOICE:
+            if not isinstance(value, str) or value not in self.choices:
+                return [
+                    f'"{self.name}" takes one of ' + ', '.join(self.choices)
+                ]
+            return []
         if not isinstance(value, list) or not all(
                 isinstance(item, str) for item in value):
             return [f'"{self.name}" is no list of texts']
@@ -132,6 +147,9 @@ class Argument:
         """The argument, as the menu shows it."""
         if self.kind == TEXT:
             form = f'a text of at most {self.longest} characters'
+        elif self.kind == CHOICE:
+            form = 'one of ' + ', '.join(
+                f'"{choice}"' for choice in self.choices)
         else:
             form = (f'a list of {self.least} to {self.most} of ' +
                     ', '.join(f'"{choice}"' for choice in self.choices))
@@ -252,12 +270,8 @@ def render(menu: Sequence[Offer]) -> list[str]:
     lines = []
     for offer in menu:
         action = offer.action
-        cost = {
-            NONE: 'costs nothing',
-            RUN: 'costs one run',
-            ROUND: 'costs a round of runs'
-        }[action.cost]
-        lines.append(f'*   `{action.name}` ({cost}). {action.does}' +
+        lines.append(f'*   `{action.name}` ({_COST_WORDS[action.cost]}). '
+                     f'{action.does}' +
                      (f' Now: {offer.now}' if offer.now else ''))
         for argument in offer.arguments:
             lines.append(f'    *   {argument.line()}')

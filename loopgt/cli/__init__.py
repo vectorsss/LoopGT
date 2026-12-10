@@ -40,6 +40,9 @@ Commands:
                             --informal, Informal Provers: each proof in
                             natural language that agents accept is the
                             pull request of an informal result.
+    auto-batch <question>...  A batch of questions, one after another,
+                            under one cap: auto-solve on each, and with
+                            --seal the merged solutions sealed.
     auto-research <domain>  Unattended rounds of the research loop, or with
                             --survey, a survey of the open questions.
     blind-review <claim>    A second review of a claim by a Reviewer who does

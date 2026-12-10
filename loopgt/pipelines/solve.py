@@ -794,18 +794,18 @@ class _Scheduler:
                 self.repository.git('branch', '-q', '-D', branch)
 
 
-def _roles(options: SolveOptions) -> tuple[str, ...]:
+def roles(options: SolveOptions) -> tuple[str, ...]:
     """The roles that the scheduler starts with these options: with an
     Orchestrator, every role that an action of the menu starts."""
-    roles = [SOLVER_ROLE]
+    found = [SOLVER_ROLE]
     if options.planning or options.orchestrator:
-        roles.append(solve_planning.PLANNER_ROLE)
+        found.append(solve_planning.PLANNER_ROLE)
     if ((options.advisor or options.orchestrator) and
-            solve_advice.ADVISOR_ROLE not in roles):
-        roles.append(solve_advice.ADVISOR_ROLE)
+            solve_advice.ADVISOR_ROLE not in found):
+        found.append(solve_advice.ADVISOR_ROLE)
     if options.orchestrator:
-        roles += [solve_literature.ROLE, orchestrator.ROLE]
-    return tuple(roles)
+        found += [solve_literature.ROLE, orchestrator.ROLE]
+    return tuple(found)
 
 
 def _require_packages(root: pathlib.Path, git_runner: delivery.Runner) -> None:
@@ -860,7 +860,7 @@ def start(root: pathlib.Path,
                                     executor=executor,
                                     log=log,
                                     bot=options.bot,
-                                    roles=_roles(options))
+                                    roles=roles(options))
     if attempts:
         _require_packages(root, git_runner)
     base = repository.git('rev-parse', 'HEAD')

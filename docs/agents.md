@@ -1343,6 +1343,9 @@ where `LOOPGT_RUN_DIR` is set.
     `main`, whose description ends with the lines `Question:`, `Agent:`
     and `Model:` that `agents/prompts/join.md` asks for. HEAD goes back to
     `main`.
+*   **Merging.** `--merge wait` opens each pull request with the label
+    `hold`, which keeps it for a person; by default the policy on `main`
+    decides (below, "A batch of questions").
 
 ### Actions, the executor and the Orchestrator
 
@@ -1443,6 +1446,55 @@ stop to ask. Where something is a person's to judge, it takes the careful
 default and appends an entry to `notes/inbox.md`, which is not committed:
 what happened, what waits to be decided, and what holds until then.
 Agents write none of it.
+
+### A batch of questions
+
+```bash
+python -m loopgt auto-batch <question> <question> ... \
+  --budget 40M --deliver pr --merge auto --seal
+```
+
+works on several questions, one after another, as one task of the
+executor one level above the rounds on a challenge
+(`loopgt/pipelines/batch.py`). **The command line is the go** for the
+whole batch: the questions, one cap for all of them, and what becomes of
+the pull requests. Nothing in the batch asks again, and nothing outside
+it starts. It starts agents and, with `--seal`, seals, so the operator
+runs it, never an agent from inside its run.
+
+| Action | Cost | What it does | On the menu |
+|---|---|---|---|
+| `solve` | a task | the whole of `auto-solve` on one question: its rounds, with the Orchestrator if the batch has one, and the delivery of what holds. Argument `question` | while a question of the batch has not been worked on |
+| `seal` | none | brings `main` up to date and seals the solutions of the batch that are merged and that the audit proves, as `seal-solutions` does | with `--seal`, while a solution of the batch is delivered and not sealed; once after each `solve` and once for each start of the command |
+| `stop` | none | ends the batch | always |
+
+*   **The default policy** takes the questions in the order given, seals
+    once at the end, and stops. With `--orchestrator`, one run before each
+    step chooses the next question or ends the batch, and the Orchestrator
+    also decides the steps on each question; `--budget` is then required.
+*   **One cap.** `--budget` bounds every run of the batch over every
+    start of the command: a question gets what is left when it starts,
+    and once the cap is spent none starts. `--estimate` prints what the
+    Solvers of each question would take, and starts nothing.
+*   **The pull requests.** With `--deliver pr`, `--merge auto` leaves
+    each to the policy on `main` (`ci/policy.json`): the workflow that
+    merges takes one that needs no person once its checks passed
+    (`docs/ci.md`, "Merging without a person"). `--merge wait` opens each
+    with the label `hold`, which keeps it for a person. A start can only
+    hold back: nothing that it says makes a pull request merge.
+    `auto-solve` takes `--merge` too.
+*   **What does not stop it.** A question whose work cannot start or
+    fails is set aside with the reason, and the batch goes on. What waits
+    for a person is an entry in `notes/inbox.md`: a pull request that is
+    kept for a person, sides that cross, a merged solution that does not
+    pass the audit, solutions that were not merged when the batch sealed.
+*   **Started again**, with the same questions or the same `--name`, the
+    batch goes on from its record, `runs/batch/<name>.json`: it works on
+    what is left and seals what was merged since. It does not wait for a
+    merge and it does not rebase a pull request that fell behind `main`:
+    that one needs `python -m loopgt redeliver <branch>`.
+*   **Exit.** 0 once every question was worked on; 1 while one is left,
+    or the pause switch ended it.
 
 ### Informal provers on one challenge
 

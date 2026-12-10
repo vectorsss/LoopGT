@@ -29,6 +29,12 @@ in the attempts' file, and the outcome lists it.
 ``deliver``: ``none`` leaves each verified attempt on its scheduler's
 branch; ``commit`` writes the solutions' branches; ``push`` also pushes
 each; ``pr`` also opens a pull request of each against ``main``.
+
+``merge``: what becomes of such a pull request is the policy's on ``main``
+(``ci/policy.json``): the workflow that merges takes one that needs no
+person once its checks passed (``docs/ci.md``, "Merging without a
+person"). ``wait`` opens each pull request with the label ``hold``, which
+keeps it for a person; nothing that a start says can make one merge.
 """
 
 from collections.abc import Mapping
@@ -62,9 +68,13 @@ class AutoSolveOptions:
     Attributes:
         scheduler: The scheduler's options.
         deliver: How far delivery goes, one of ``delivery.LEVELS``.
+        merge: ``delivery.MERGE_AUTO``, or ``delivery.MERGE_WAIT`` to keep
+            each pull request it opens for a person (module docstring,
+            "Delivery").
     """
     scheduler: solve.SolveOptions = solve.SolveOptions()
     deliver: str = delivery.COMMIT
+    merge: str = delivery.MERGE_AUTO
 
 
 @dataclasses.dataclass(frozen=True)
@@ -105,6 +115,9 @@ class AutoSolveOutcome:
         solutions: Each solution delivered.
         not_delivered: What the Solvers searched without success that no
             solution took along (``searched``): it stays on this machine.
+        run_ids: The runs of this invocation, the Solvers' and those
+            before a round or a step, without the runs they started.
+        ended: Why the rounds of this invocation ended.
     """
     challenge: str
     attempts: int
@@ -112,6 +125,8 @@ class AutoSolveOutcome:
     best: dict[str, dict] = dataclasses.field(default_factory=dict)
     solutions: tuple[SolutionDelivered, ...] = ()
     not_delivered: tuple[dict, ...] = ()
+    run_ids: tuple[str, ...] = ()
+    ended: str = ''
 
 
 def _subject(question: str, best: Mapping[str, str | None]) -> str:
@@ -130,6 +145,7 @@ class _Delivery:
     question: str
     level: str
     log: pipeline.Log
+    hold: bool = False
 
     def every(
             self, outcome: solve.SolveOutcome
@@ -197,10 +213,12 @@ class _Delivery:
                   left_out else ''))
         return dataclasses.replace(found,
                                    delivered=delivery.publish(
-                                       repository, self.level, branch,
-                                       [commit] if commit else [],
+                                       repository,
+                                       self.level,
+                                       branch, [commit] if commit else [],
                                        _subject(self.question, best),
-                                       self.body(found, best)))
+                                       self.body(found, best),
+                                       hold=self.hold))
 
     def body(self, found: SolutionDelivered, best: Mapping[str, str]) -> str:
         """The description of a solution's pull request."""
@@ -352,6 +370,8 @@ def auto_solve(root: pathlib.Path,
     environ = os.environ if environ is None else environ
     if options.deliver not in delivery.LEVELS:
         raise pipeline.PipelineError(f'unknown delivery "{options.deliver}"')
+    if options.merge not in delivery.MERGES:
+        raise pipeline.PipelineError(f'unknown merge mode "{options.merge}"')
     domain = _domain(root, question, environ)
     repository = delivery.Repository(root, git_runner)
     if repository.branch() != delivery.DEFAULT_BRANCH:
@@ -367,8 +387,9 @@ def auto_solve(root: pathlib.Path,
                           runner_factory=runner_factory,
                           git_runner=git_runner,
                           log=log)
-    found, delivered = _Delivery(root, repository, outcome.challenge, question,
-                                 options.deliver, log).every(outcome)
+    found, delivered = _Delivery(
+        root, repository, outcome.challenge, question, options.deliver, log,
+        options.merge == delivery.MERGE_WAIT).every(outcome)
     left = [
         attempt for attempt in outcome.attempts
         if attempt.get('run_id') and attempt['run_id'] not in delivered
@@ -380,4 +401,6 @@ def auto_solve(root: pathlib.Path,
         best=outcome.best,
         solutions=tuple(found),
         not_delivered=tuple(searched_lib.from_attempts(outcome.challenge,
-                                                       left)))
+                                                       left)),
+        run_ids=outcome.run_ids,
+        ended=outcome.ended)

@@ -11,11 +11,14 @@ your own run on reading the digest, not on the mathematics.
 ## 1. Read
 
 *   `AGENTS.md`.
-*   The digest in your task: what stands in each direction; what is left
-    of the rounds and of the cap; every attempt with its outcome, the
-    problems that the checks recorded and the lines that ended its run;
-    the notes in force; what a literature search found; and the steps so
-    far, each with who decided it, why, and what came of it.
+*   The digest in your task. Its first section says what kind of task
+    this is. For the rounds on one challenge it holds what stands in each
+    direction; what is left of the rounds and of the cap; every attempt
+    with its outcome, the problems that the checks recorded and the lines
+    that ended its run; the notes in force; what a literature search
+    found; and the steps so far, each with who decided it, why, and what
+    came of it. For a batch of questions it holds each question with what
+    is on record of it, what is left of the cap, and the steps so far.
 *   The menu in your task: the actions that are allowed now, what each
     costs, and the arguments that each takes now.
 *   Only if the digest leaves you between two actions: the challenge's
@@ -24,6 +27,8 @@ your own run on reading the digest, not on the mathematics.
     solve.
 
 ## 2. Decide
+
+### The rounds on one challenge
 
 Ask these in order, and take the first that applies and is on the menu.
 
@@ -59,6 +64,28 @@ Rules:
     the round takes no `sides`.
 *   You may disagree with the order that the default policy would take.
     That is what you are for. Say why.
+
+### A batch of questions
+
+The menu holds `solve` with the questions that wait, `seal` if solutions
+of the batch wait to be sealed, and `stop`. The work on a question is a
+task of its own, whose steps are decided inside it: here you choose only
+where the tokens of the batch go next.
+
+1.  **Is there a reason to end the batch?** Stop if what is left of the
+    cap does not pay for one round on any question that waits, or if every
+    question that waits has attempts on record that met an obstacle which
+    nothing since has answered. If `seal` is on the menu, take it before
+    you stop: it costs nothing.
+2.  **Otherwise, `solve`.** Name the question where the next tokens are
+    most likely to verify something. A question with no attempt on record
+    tells you nothing yet, so it comes before one whose attempts stalled.
+    Among questions with attempts, take the one whose last obstacle reads
+    as closest to a proof. Keep the order of the batch unless the digest
+    gives you a reason for another, and say the reason.
+3.  **`seal` between two questions** only if nothing else is worth its
+    cost: it seals what is merged, and what merges later is sealed when
+    the batch ends or starts again.
 
 ## 3. Write the decision
 

@@ -14,13 +14,13 @@ import json
 import pathlib
 import sys
 
+from loopgt.cli import batch
 from loopgt.cli import common
 from loopgt.cli import informal
 from loopgt.core import challenges
 from loopgt.core import solutions
 from loopgt.pipelines import auto_solve
 from loopgt.pipelines import blind_review
-from loopgt.pipelines import budget
 from loopgt.pipelines import calibration
 from loopgt.pipelines import challenge_sources
 from loopgt.pipelines import challenge
@@ -184,26 +184,6 @@ def _cmd_auto_paper(args: argparse.Namespace, root: pathlib.Path,
     return 0 if outcome.complete else common.EXIT_UNFINISHED
 
 
-def _add_planning_flag(parser: argparse.ArgumentParser) -> None:
-    """Adds ``--planning`` and ``--no-planning`` (``solve``, "Planning")."""
-    parser.add_argument(
-        '--planning',
-        action=argparse.BooleanOptionalAction,
-        default=True,
-        help='before a round of Solvers that is worth a plan, one with two '
-        'Solvers in a direction or with attempts on record, a planner gives '
-        'each Solver a route (default: on; docs/agents.md, "Solvers in '
-        'parallel")')
-
-
-def _budget(value: str) -> int:
-    """Reads ``--budget``: tokens, with ``k`` or ``M``."""
-    try:
-        return budget.parse(value)
-    except ValueError as error:
-        raise argparse.ArgumentTypeError(str(error)) from error
-
-
 def _challenges(value: str) -> int | None:
     """Reads ``--challenges``: a number from 0, or ``all``."""
     if value == 'all':
@@ -296,8 +276,8 @@ def _add_paper_command(commands) -> None:
         default=solve.DEFAULT_ROUNDS,
         help='with --auto-solve, how many rounds of Solvers each challenge '
         f'gets (default: {solve.DEFAULT_ROUNDS})')
-    _add_planning_flag(paper_parser)
-    _add_advisor_flag(paper_parser)
+    common.add_planning_flag(paper_parser)
+    common.add_advisor_flag(paper_parser)
     paper_parser.add_argument(
         '--orchestrator',
         action='store_true',
@@ -306,7 +286,7 @@ def _add_paper_command(commands) -> None:
         '(docs/agents.md, "Actions, the executor and the Orchestrator")')
     paper_parser.add_argument(
         '--budget',
-        type=_budget,
+        type=common.budget,
         help='the weighted tokens that the agent runs of this command may '
         'use, such as 10M: past it the paper stops at the next stage or '
         'question, and the next run goes on (default: no limit; '
@@ -358,20 +338,6 @@ def _add_challenge_command(commands) -> None:
     challenge_parser.set_defaults(run=_waiting(_cmd_auto_challenge))
 
 
-def _add_advisor_flag(parser: argparse.ArgumentParser) -> None:
-    """Adds ``--advisor`` and ``--no-advisor`` (``solve``, "Advice")."""
-    parser.add_argument(
-        '--advisor',
-        action=argparse.BooleanOptionalAction,
-        default=False,
-        help='before a round of Solvers that follows an attempt that did not '
-        'hold, an Advisor reads how the attempts went and leaves notes on '
-        'the process, none on the mathematics, for every later Solver of the '
-        'challenge; without it no Advisor runs, and the notes that one left '
-        'stay in the briefs (default: off; docs/agents.md, "Solvers in '
-        'parallel")')
-
-
 def _cmd_auto_solve(args: argparse.Namespace, root: pathlib.Path) -> int:
     if args.informal:
         if args.orchestrator or args.decide_only:
@@ -406,7 +372,9 @@ def _cmd_auto_solve(args: argparse.Namespace, root: pathlib.Path) -> int:
         return 0 if found['orchestrator'] and not found['problems'] else 1
     outcome = auto_solve.auto_solve(
         root, args.question,
-        auto_solve.AutoSolveOptions(scheduler=scheduler, deliver=args.deliver))
+        auto_solve.AutoSolveOptions(scheduler=scheduler,
+                                    deliver=args.deliver,
+                                    merge=args.merge))
     print(json.dumps(dataclasses.asdict(outcome), indent=2))
     if outcome.crossing:
         print(f'NOT DELIVERED: {outcome.crossing}', file=sys.stderr)
@@ -441,8 +409,8 @@ def _add_solve_command(commands) -> None:
         help='how many rounds of Solvers the challenge gets from this commit '
         'of main, counting those run before (default: '
         f'{solve.DEFAULT_ROUNDS})')
-    _add_planning_flag(solve_parser)
-    _add_advisor_flag(solve_parser)
+    common.add_planning_flag(solve_parser)
+    common.add_advisor_flag(solve_parser)
     solve_parser.add_argument(
         '--orchestrator',
         action='store_true',
@@ -459,7 +427,7 @@ def _add_solve_command(commands) -> None:
         'policy\'s and carry nothing out: one short run and no Solver')
     solve_parser.add_argument(
         '--budget',
-        type=_budget,
+        type=common.budget,
         help='the weighted tokens that the runs of this command may use, '
         'such as 10M: once they are spent nothing with a cost starts, and '
         'the next run goes on (default: no limit; docs/agents.md, '
@@ -481,6 +449,7 @@ def _add_solve_command(commands) -> None:
         help='none: leave each verified attempt on its Solver\'s branch; '
         'commit: one branch per solution, from main; push: also push each; '
         'pr: also open a pull request of each (default: commit)')
+    common.add_merge_flag(solve_parser)
     informal.add_solve_flags(solve_parser)
     solve_parser.set_defaults(run=_cmd_auto_solve)
 
@@ -950,6 +919,7 @@ def add_commands(commands) -> None:
 
     _add_challenge_command(commands)
     _add_solve_command(commands)
+    batch.add_commands(commands)
     _add_research_command(commands)
     _add_blind_review_command(commands)
     informal.add_commands(commands)

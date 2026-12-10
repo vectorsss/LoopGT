@@ -58,6 +58,13 @@ NONE = 'none'
 COMMIT = 'commit'
 PUSH = 'push'
 PR = 'pr'
+# What becomes of a pull request that a pipeline opens: the policy of the
+# default branch decides, or it carries the label that keeps it for a
+# person (ci/gate/merge.py).
+MERGE_AUTO = 'auto'
+MERGE_WAIT = 'wait'
+MERGES = (MERGE_AUTO, MERGE_WAIT)
+HOLD_LABEL = 'hold'
 LEVELS = (NONE, COMMIT, PUSH, PR)  # Each includes the previous ones.
 
 DEFAULT_BRANCH = 'main'
@@ -348,7 +355,8 @@ class Repository:
                           branch: str,
                           title: str,
                           body: str,
-                          draft: bool = False) -> str:
+                          draft: bool = False,
+                          hold: bool = False) -> str:
         """Opens a pull request for a pushed branch, or finds the open one.
 
         Args:
@@ -356,6 +364,8 @@ class Repository:
             title: Title of a new pull request.
             body: Description of a new pull request.
             draft: Open a new one as a draft.
+            hold: Open a new one with the label that keeps it for a person
+                (``HOLD_LABEL``).
 
         Returns:
             The URL of the pull request.
@@ -365,7 +375,8 @@ class Repository:
             return str(existing.get('url', ''))
         output = self._run('gh', 'pr', 'create', '--base', DEFAULT_BRANCH,
                            '--head', branch, '--title', title, '--body', body,
-                           *(('--draft',) if draft else ()))
+                           *(('--draft',) if draft else ()),
+                           *(('--label', HOLD_LABEL) if hold else ()))
         return output.splitlines()[-1] if output else ''
 
     def edit_pull_request(self, branch: str, body: str) -> None:
@@ -456,8 +467,13 @@ def check_author(pull_request: dict | None, bot_login: str | None) -> None:
             'without --bot')
 
 
-def publish(repository: Repository, level: str, branch: str,
-            commits: Sequence[str], title: str, body: str) -> Delivered:
+def publish(repository: Repository,
+            level: str,
+            branch: str,
+            commits: Sequence[str],
+            title: str,
+            body: str,
+            hold: bool = False) -> Delivered:
     """Pushes a branch and opens its pull request, as far as ``level`` says.
 
     Args:
@@ -467,6 +483,8 @@ def publish(repository: Repository, level: str, branch: str,
         commits: The commits being delivered, for the record.
         title: Title of a new pull request.
         body: Description of a new pull request.
+        hold: Open a new pull request with the label that keeps it for a
+            person.
 
     Returns:
         What was done.
@@ -477,7 +495,7 @@ def publish(repository: Repository, level: str, branch: str,
         repository.push(branch)
         pushed = True
     if at_least(level, PR) and pushed:
-        url = repository.open_pull_request(branch, title, body)
+        url = repository.open_pull_request(branch, title, body, hold=hold)
     return Delivered(level=level,
                      branch=branch,
                      commits=tuple(commits),
