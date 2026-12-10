@@ -7,6 +7,9 @@ RESULTS = '{results} on this model: {kinds}.'
 NO_RESULTS = 'No result on this model yet.'
 # After them, what the chain shows and no check has passed yet.
 WAITING = 'Not verified yet: {kinds}.'
+# The same count for the whole site, on the list of results.
+ALL_RESULTS = '{results}: {kinds}.'
+NO_RESULT = 'No result yet.'
 NOTE = ('Under each question are the results on it, oldest first: the '
         'solutions of its challenge, each with the bound that it moved or how '
         'it settled the conjecture, and the claim that answered it. A line '

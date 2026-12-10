@@ -94,5 +94,42 @@ class ChainTest(fixture.SiteTestCase):
         self.assertIn('known_bound Lean, L1 Known', shown)
 
 
+class ListsTest(fixture.SiteTestCase):
+    """The lists of the site have a result as the chain has it."""
+
+    def test_the_list_of_results_counts_what_is_verified(self):
+        files = build.files(self.corpus())
+        shown = _text(files['results.html'])
+        self.assertIn(
+            f'Results 2 results: 2 claims. Not verified yet: 1 claim. '
+            f'{wording.RESULTS_NOTE} Incremental: 1 Trees: a better bound '
+            'Lean, L1 Incremental 2026-11-23 New on the model of', shown)
+        self.assertIn(
+            f'Not graded yet: 1 new_claim {wording.NOT_VERIFIED} Not graded '
+            'yet', shown)
+        # No solution: no section of them.
+        self.assertNotIn(wording.SOLUTIONS, shown)
+        self.assertNotIn('id="solutions"', files['results.html'])
+
+    def test_the_overview_says_what_checked_the_results(self):
+        shown = _text(build.files(self.corpus())['index.html'])
+        self.assertIn(
+            f'2 {wording.RESULTS_PROVED[1]} 2 claims (1 incremental, 1 known)',
+            shown)
+        # A result that a checker of certificates verified is not proved in
+        # Lean.
+        self.commit(
+            fixture.claim('certified',
+                          trust_level='L4',
+                          status='verified',
+                          review_verdict='APPROVE',
+                          review_significance='INCREMENTAL'))
+        shown = _text(build.files(self.corpus())['index.html'])
+        self.assertIn(
+            f'3 {wording.RESULTS_CHECKED[1]} 3 claims (2 incremental, 1 '
+            'known)', shown)
+        self.assertIn('certified Certificate, L4 Incremental', shown)
+
+
 if __name__ == '__main__':
     unittest.main()

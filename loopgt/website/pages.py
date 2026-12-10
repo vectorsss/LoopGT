@@ -8,6 +8,7 @@ from loopgt.records import sources
 from loopgt.website import bounds
 from loopgt.website import bounds_bar
 from loopgt.website import chain
+from loopgt.website import chain_wording
 from loopgt.website import figure_wording
 from loopgt.website import history
 from loopgt.website import informal_view
@@ -27,6 +28,8 @@ _CARDS = 6
 _LATEST = 6
 # The events that the overview shows.
 _HEADLINES = frozenset({history.SEALED, history.REPRODUCED, history.SURVEYED})
+# The trust levels of a result that Lean proved (``docs/trust_levels.md``).
+_LEAN_LEVELS = ('L1', 'L3')
 
 
 def facts(page: layout.Page, paper: papers.Paper) -> list[tuple[str, str, str]]:
@@ -133,18 +136,17 @@ def loop(page: layout.Page, counts: bool = True) -> markup.Html:
 def _counts(page: layout.Page) -> markup.Html:
     corpus = page.corpus
     proved = _proved(page)
-    numbers = collections.Counter(r.grade for r in proved)
-    split = [
-        f'{numbers[grade]} {wording.grade(grade).lower()}'
-        for grade in ledger.GRADES
-        if numbers[grade]
-    ]
-    solutions = sum(r.solution and r.grade is None for r in proved)
-    if solutions:
-        split.append(text.count(solutions, 'solution'))
+    claims = [r for r in proved if not r.solution]
+    solved = len(proved) - len(claims)
+    kinds = []
+    if claims:
+        graded = wording.grades(collections.Counter(r.grade for r in claims))
+        kinds.append(f'{text.count(len(claims), "claim")} ({graded})')
+    if solved:
+        kinds.append(text.count(solved, 'solution'))
+    # Lean proved them all, unless one rests on a checker of certificates.
+    in_lean = all(r.record.trust_level in _LEAN_LEVELS for r in proved)
     units = len(corpus.models) + len(corpus.results)
-    solved = sum(r.solution for r in proved)
-    claims = len(proved) - solved
     # Each box: what it shows, the count that chooses its words, its words
     # for one and for more, and a line under them.
     boxes = [
@@ -152,8 +154,9 @@ def _counts(page: layout.Page) -> markup.Html:
          wording.PAPERS_ON_RECORD, ''),
         (_reproduced(page), _reproduced(page), wording.REPRODUCED_STATEMENTS,
          ''),
-        (claims, claims, wording.CLAIMS_PROVED,
-         ', '.join(split[:-1] if solutions else split)),
+        (len(proved), len(proved),
+         wording.RESULTS_PROVED if in_lean else wording.RESULTS_CHECKED,
+         ' · '.join(kinds)),
         (_listed(page), _listed(page), wording.QUESTIONS_OPEN,
          bounds_bar.standing(page, corpus.models)),
         (wording.OF_ALL.format(count=len(corpus.human_units), all=units), units,
@@ -171,24 +174,11 @@ def _counts(page: layout.Page) -> markup.Html:
 
 def _solved_rows(page: layout.Page,
                  found: Sequence[results.Result]) -> markup.Html:
-    """Returns solutions, each with where its question stands now."""
-    rows = []
-    for result in found:
-        question = bounds_bar.question_of(page, result.result_id)
-        rows.append(
-            el(
-                'li',
-                el('div',
-                   page.link(result.title,
-                             layout.result_path(result.result_id),
-                             class_='title'),
-                   el('span',
-                      bounds_bar.state_badge(question) if question else None,
-                      ' ',
-                      layout.time(result.date),
-                      class_='aside'),
-                   class_='row')))
-    return el('ul', *rows, class_='rows')
+    """Returns solutions, one line each, as every list of results has
+    them (``chain.head``)."""
+    return el('ul',
+              *(el('li', chain.head(page, result)) for result in found),
+              class_='rows')
 
 
 def _result_rows(page: layout.Page,
@@ -431,7 +421,7 @@ def claim_rows(page: layout.Page,
             for question in answering.get(result.result_id, ())
         ]
         rows.append(
-            el('li', page.result_head(result),
+            el('li', chain.head(page, result),
                el('p', _origin(page, result, answered), class_='note')))
     return el('ul', *rows, class_='rows')
 
@@ -458,10 +448,12 @@ def _origin(page: layout.Page, result: results.Result,
 
 
 def result_list(page: layout.Page) -> str:
-    """Returns the claims, the best grade first. The solutions of open
-    questions are on the list of questions, beside their bounds; a line
-    here leads there."""
+    """Returns the results: the claims, the best grade first, then the
+    solutions of open questions, the newest first, which are also under
+    their questions on the list of questions. Every line has the same form
+    (``chain.head``)."""
     claims = [r for r in page.corpus.results if r.is_claim]
+    solved = [r for r in page.corpus.results if r.solution]
     content = []
     for grade in (*ledger.GRADES, None):
         found = [
@@ -472,37 +464,31 @@ def result_list(page: layout.Page) -> str:
             content.append(
                 layout.section(f'{wording.grade(grade)}: {len(found)}',
                                claim_rows(page, found)))
+    if solved:
+        content.append(
+            layout.section(f'{wording.SOLUTIONS}: {len(solved)}',
+                           el('p',
+                              wording.SOLUTIONS_NOTE,
+                              ' ',
+                              page.link(wording.SOLUTIONS_LINK,
+                                        layout.QUESTIONS),
+                              class_='note'),
+                           _solved_rows(page, solved),
+                           anchor='solutions'))
     content.append(informal_view.in_list(page))
     if page.corpus.rejected:
         content.append(
             layout.section(
                 f'{wording.RESULTS_REJECTED}: {len(page.corpus.rejected)}',
                 _result_rows(page, page.corpus.rejected)))
-    solved = [r for r in page.corpus.results if r.solution]
-    if solved:
-        questions = {
-            question.question_id
-            for model in page.corpus.models
-            for question in model.questions + model.retired
-            if question.challenge and any(
-                bound.result_id for bound in question.challenge.history)
-        }
-        content.append(
-            layout.section(wording.SOLUTIONS,
-                           el(
-                               'p',
-                               wording.SOLUTIONS_POINTER.format(
-                                   solutions=text.count(len(solved),
-                                                        'solution'),
-                                   questions=text.count(len(questions),
-                                                        'question')), ' ',
-                               page.link(wording.SOLUTIONS_LINK,
-                                         layout.QUESTIONS)),
-                           el('p', wording.SOLUTIONS_NOTE, class_='note'),
-                           class_='part boxed pointer'))
     return page.render(wording.RESULTS,
                        el('section',
                           el('h1', wording.RESULTS),
+                          el(
+                              'p',
+                              chain.counted([*claims, *solved],
+                                            chain_wording.ALL_RESULTS,
+                                            chain_wording.NO_RESULT)),
                           el('p', wording.RESULTS_NOTE, class_='note'),
                           class_='head'),
                        *content,
@@ -547,9 +533,9 @@ def model_list(page: layout.Page) -> str:
 
 
 def question_list(page: layout.Page) -> str:
-    """Returns the questions: one row each, by model
-    (``chain.listed_order``),
-    with filters by where they stand. Each question's page has the rest."""
+    """Returns the questions: one row each with the results on it, by
+    model (``chain.listed_order``), with filters by where they stand. Each
+    question's page has the rest."""
     counts = collections.Counter()
     groups = []
     total = 0
@@ -602,6 +588,7 @@ def question_list(page: layout.Page) -> str:
                           el('p',
                              bounds_bar.standing(page, page.corpus.models),
                              class_='note'),
+                          el('p', chain_wording.NOTE, class_='note'),
                           class_='head'),
                        el('div', filters, keys, *groups, data_filtered=True),
                        description=wording.QUESTIONS_LEAD,

@@ -293,13 +293,13 @@ class OtherPagesTest(_SiteTestCase):
         shown = _text(self._files()['index.html'])
         for words in ('4 papers on record',
                       '1 published statement reproduced in Lean',
-                      '2 claims proved in Lean and graded by a review 1 '
-                      'incremental, 1 known', '2 open questions 3 listed:',
+                      '2 results proved in Lean 2 claims (1 incremental, 1 '
+                      'known)', '2 open questions 3 listed:',
                       '0 of 4 models and results reviewed by a human',
                       'Reproduced 1 of 2 statements', 'questions 3 listed: 2',
                       'Claims 1 incremental, 1 known, 1 not graded yet',
                       'Literature 3 cited by its claims',
-                      'Trees: a better bound Incremental'):
+                      'Trees: a better bound Lean, L1 Incremental'):
             self.assertIn(words, shown)
         # No solution yet: no list of the latest.
         self.assertNotIn(wording.LATEST_SOLVED, shown)
