@@ -513,6 +513,15 @@ python -m loopgt record-runs <domain>@<question> <run id>...
 A challenge's runs go into its model's record, as `<domain>` puts them;
 `seal` and `attest` name that form when they cannot publish a review run.
 
+A solution takes the record of its runs along when a pipeline delivers it
+(below, "Solving one challenge"), and under the strict rules nothing of it
+changes afterwards. The runs of a solution that no pipeline recorded with
+it go into its own record all the same, `<domain>:<claim>`, in a pull
+request under the owner's rules or in a `manual` stage of a paper: there
+the gate lets the record of a solution on the base grow, and nothing else
+of the solution change but its status (`docs/ci.md`, "Solutions"). They do
+not go into its model's record, which holds the runs that made the model.
+
 Each run comes with the interrupted runs it resumed and the runs it started,
 as in a pipeline. The command refuses a run that has not ended or was
 voided, and refuses to run inside an agent's run (`LOOPGT_RUN_DIR` set): no

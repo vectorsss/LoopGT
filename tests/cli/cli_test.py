@@ -24,6 +24,7 @@ from loopgt.pipelines import revision
 from loopgt.pipelines import scout
 from loopgt.pipelines import survey
 from tests import fake_repo
+from tests.records import unit_runs_test
 
 # Variables of an enclosing run that would change what ``run`` does.
 _INHERITED = ('LOOPGT_PERMISSION', 'LOOPGT_HEADLESS', 'LOOPGT_BOT',
@@ -326,6 +327,26 @@ class SolutionCommandsTest(fake_repo.TestCase):
         self.assertEqual(code, 0)
         self.assertIn('wrote domains/toy/challenges/big_conjecture.json',
                       output)
+
+    def test_record_runs_says_how_a_solutions_record_is_committed(self):
+        fake_repo.write_solvable(self.root)
+        self._main('new-solution', 'worst_ratio', '--side', 'upper', '--value',
+                   '7/4', '--agent', 'a', '--model', 'm')
+        run_id = '20261205T100000Z-solver-claude-code-1a2b'
+        folder = self.root / 'runs' / run_id
+        folder.mkdir(parents=True)
+        (folder / 'run.json').write_text(
+            json.dumps(unit_runs_test.run_record(run_id)))
+        with mock.patch.dict(os.environ):
+            os.environ.pop('LOOPGT_RUN_DIR', None)
+            code, output = self._main('record-runs',
+                                      'toy:worst_ratio_upper_7_over_4', run_id)
+        self.assertEqual(code, 0, output)
+        self.assertIn(
+            'added 1 run(s) to results/worst_ratio_upper_7_over_4/runs.json',
+            output)
+        self.assertIn('under the owner\'s rules, or in a manual stage', output)
+        self.assertNotIn('review commit', output)
 
     def test_new_informal_says_what_to_write(self):
         fake_repo.write_solvable(self.root)

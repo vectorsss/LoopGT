@@ -871,6 +871,17 @@ delivers it,
 under the owner's rules, with the status `verified` and nothing else of
 the solution changed.
 
+Of a solution that the base has, a pull request under the strict rules
+changes nothing. Under the owner's rules it changes two things and no
+other: the status, which `seal-solutions` sets, and the record of its runs,
+`results/<id>/runs.json` with the published files `results/<id>/runs/<run
+id>/`, to which the operator's `record-runs` adds the runs that no pipeline
+recorded with the solution (`docs/agents.md`, "Runs started by hand").
+"Records of runs" (below) checks what is added as for every record:
+entries and published files are only added, in their form. They stay what
+somebody reports, and nothing checks them. `searched.json` still comes
+with its solution or not at all.
+
 **Runs.** `result.json` names the research run and the review run. The
 ledger (`status`, which this job runs first) requires both once a review
 exists, requires the review run to be a `reviewer` run and the research run

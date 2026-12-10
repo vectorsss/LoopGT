@@ -17,6 +17,7 @@ import sys
 from loopgt.cli import common
 from loopgt.cli import informal
 from loopgt.core import challenges
+from loopgt.core import solutions
 from loopgt.pipelines import auto_solve
 from loopgt.pipelines import blind_review
 from loopgt.pipelines import budget
@@ -681,7 +682,14 @@ def _cmd_record_runs(args: argparse.Namespace, root: pathlib.Path) -> int:
         print(f'note: result.json names {run_id}, which {written.file} still '
               'lacks; the gate refuses the pull request until it has it')
     files = ' '.join(unit_runs.committed_paths(written.file.rsplit('/', 1)[0]))
-    if ':' in args.unit:
+    claim = args.unit.partition(':')[2]
+    if claim and solutions.find(root, claim) is not None:
+        print(f'Commit {files} in a pull request under the owner\'s rules, or '
+              'in a manual stage of a paper: a solution has no review, and '
+              'under the strict rules nothing of a solution on the base '
+              'changes. There the gate lets the record of its runs grow, and '
+              'nothing else of it change but its status.')
+    elif claim:
         print(f'Commit {files} with the review commit of the round: under '
               'the strict rules the gate accepts a result\'s record only in a '
               'commit that also changes its review.md. If HEAD is that commit '

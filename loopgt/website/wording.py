@@ -743,9 +743,10 @@ RUNS_OF_MODEL = (
     'operator\'s own configuration of the agent could reach the run.')
 RUNS_OF_SOLUTION = (
     'The agent runs that made this solution, as its contributor reports '
-    'them: auto-solve published their records with the solution. Nothing '
-    'checks them; the audit checks the proof. "Not kept out" lists what of '
-    'the operator\'s own configuration of the agent could reach the run.')
+    'them: their records were published with the solution, or by the owner '
+    'afterwards. Nothing checks them; the audit checks the proof. "Not kept '
+    'out" lists what of the operator\'s own configuration of the agent '
+    'could reach the run.')
 RUN_COLUMNS = ('Run', 'Agent', 'Model', 'Effort', 'Not kept out', 'Started',
                'Tokens', 'Outcome')
 # The published files of a run (loopgt.records.run_files), as its row links

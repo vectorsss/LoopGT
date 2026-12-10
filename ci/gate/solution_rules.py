@@ -63,9 +63,21 @@ its hypothesis.
 The first solution that passes counts: the branch rulesets keep a pull
 request up to date with ``main``, so two solutions never pass against the
 same base. A pull request under the owner's rules may instead change
-solutions that the base has: ``seal-solutions`` sets their status after it
-sealed them without a review (``seal.seal_derived``), and changes nothing of
-them but ``status`` in ``result.json``.
+solutions that the base has, in two ways and no other:
+
+*   ``seal-solutions`` sets their status after it sealed them without a
+    review (``seal.seal_derived``), and changes nothing of ``result.json``
+    but ``status``.
+*   The operator's ``record-runs`` adds to the record of their runs:
+    entries of ``runs.json`` and the published files of those runs,
+    ``runs/<run id>/``. A solution takes its record along when a pipeline
+    delivers it (rule 1); this is for the runs that no pipeline recorded
+    with it, which would otherwise have no place in the solution's result,
+    where the runs of every other result are. ``run_records`` checks what
+    is added as for every record: entries and published files are only
+    added, in their form. They are still what somebody reports, now the
+    owner, and nothing checks them. What was searched, ``searched.json``,
+    comes with its solution or not at all (``searched_problems``).
 """
 
 from collections.abc import Sequence
@@ -274,14 +286,19 @@ def _load_new(
     return solution, challenge, expected
 
 
+def _is_runs(result_id: str, path: str) -> bool:
+    """Whether a path is a solution's record of runs or a published file of
+    one of its runs."""
+    directory = solution_records.result_dir(result_id)
+    return (path == f'{directory}/{unit_runs.FILE_NAME}' or
+            path.startswith(f'{run_files.directory(directory)}/'))
+
+
 def is_reported(result_id: str, path: str) -> bool:
     """Whether a path is one of what a solution's contributor reports
     (rule 1 of the module docstring): its record of runs, the published
     files of its runs or its record of what was searched."""
-    directory = solution_records.result_dir(result_id)
-    return (path in (f'{directory}/{unit_runs.FILE_NAME}',
-                     searched.path(result_id)) or
-            path.startswith(f'{run_files.directory(directory)}/'))
+    return _is_runs(result_id, path) or path == searched.path(result_id)
 
 
 def _check_files(root: pathlib.Path, base: str, head: str,
@@ -489,14 +506,17 @@ def _owned(root: pathlib.Path, domain_name: str, result_id: str,
 
 def _check_sealed(root: pathlib.Path, base: str, head: str, result_id: str,
                   changed: Sequence[str]) -> list[str]:
-    """Checks a pull request that changes a solution of the base."""
+    """Checks a pull request that changes a solution of the base: its
+    status, and what it adds to the record of its runs, which
+    ``run_records`` checks (module docstring)."""
     record_path = f'{paths.RESULTS_DIR}/{result_id}/{ledger.RECORD_NAME}'
     domain_name = solution_at(root, base, result_id)[0]
     problems = [
         f'{path}: a pull request may change only the status of the solution '
-        f'{result_id}, in {record_path}'
+        f'{result_id}, in {record_path}, and add to the record of its runs'
         for path in changed
-        if path != record_path and _owned(root, domain_name, result_id, path)
+        if path != record_path and not _is_runs(result_id, path) and
+        _owned(root, domain_name, result_id, path)
     ]
     before = _json_at(root, base, record_path)
     after = _json_at(root, head, record_path)
