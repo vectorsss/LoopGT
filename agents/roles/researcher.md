@@ -10,7 +10,10 @@ For a domain that has not passed calibration yet, follow
 `agents/prompts/calibration.md` instead. If your task is a survey, follow
 `agents/prompts/survey.md` instead: it develops no claim. If your task
 plans a round of Solvers, follow `agents/prompts/solve_planning.md`
-instead: it proves nothing and changes no file.
+instead: it proves nothing and changes no file. If your task advises the
+Solvers of a challenge on the process, follow
+`agents/prompts/solve_advice.md` instead: it says nothing about the
+mathematics and changes no file.
 
 How to delegate:
 

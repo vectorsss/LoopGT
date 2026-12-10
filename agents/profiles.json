@@ -2,12 +2,13 @@
   "default": "standard",
   "profiles": {
     "deep": {
-      "description": "For one question worked on in depth: one challenge, three Solvers for five rounds, a planner before each round, and a wait when the usage limit is reached. Several times the Solvers of standard: price it with --estimate first.",
+      "description": "For one question worked on in depth: one challenge, three Solvers for five rounds, a planner before each round, an Advisor after a round with an attempt that did not hold, and a wait when the usage limit is reached. Several times the Solvers of standard: price it with --estimate first.",
       "options": {
         "challenges": 1,
         "solvers": 3,
         "solve_rounds": 5,
-        "wait_on_limit": 12
+        "wait_on_limit": 12,
+        "advisor": true
       }
     },
     "full": {

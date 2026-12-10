@@ -45,8 +45,9 @@ def add_solve_flags(parser: argparse.ArgumentParser) -> None:
         'direction in natural language, agents check the proof, and an '
         'accepted one is delivered as the pull request of an informal '
         'result, which Lean has not read (docs/review_modes.md, "Informal '
-        'results"); --solvers is then how many provers run at once, and no '
-        'planner gives them routes, whatever --planning says')
+        'results"); --solvers is then how many provers run at once, no '
+        'planner gives them routes and no Advisor notes, whatever --planning '
+        'and --advisor say')
     parser.add_argument(
         '--side',
         action='append',

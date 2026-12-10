@@ -87,6 +87,15 @@ class PipelineError(RuntimeError):
     """The pipeline stopped because a run failed or a check refused."""
 
 
+# What stops a run in a work tree of its own before it has a record: the
+# work tree cannot be made, no backend serves the role, the runner refuses
+# the run, or the agent is not installed. A pipeline that can go on without
+# the run, such as a round of Solvers without its planner, catches these.
+NOT_RUN = (PipelineError, delivery.DeliveryError, OSError,
+           backends.BackendError, run_record.RunRefusedError,
+           run_record.AgentNotFoundError)
+
+
 def log_to_stderr(message: str) -> None:
     """Default log: one line per event on standard error."""
     print(f'=== {message}', file=sys.stderr, flush=True)
@@ -254,6 +263,13 @@ def keep_run(tree: pathlib.Path, root: pathlib.Path, run_id: str) -> None:
     target = root / paths.RUNS_DIR / run_id
     if source.is_dir() and not target.exists():
         shutil.copytree(source, target)
+
+
+def keep_runs(tree: pathlib.Path, root: pathlib.Path, run_id: str) -> None:
+    """Copies a run made in another work tree, and the runs it started, into
+    the root's ``runs/``, before that work tree goes."""
+    for found in [run_id, *unit_runs.descendants(tree, [run_id])]:
+        keep_run(tree, root, found)
 
 
 def drop_seal(root: pathlib.Path, unit_name: str) -> bool:

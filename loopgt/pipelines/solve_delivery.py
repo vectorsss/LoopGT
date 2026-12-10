@@ -21,11 +21,12 @@ It checks their form, not that the runs happened.
 Each run goes with one solution: the one of its direction, and a run in a
 direction without one with the first solution delivered, ``lower`` before
 ``upper``. The runs they started come with them. The run of a round's
-planner (``solve``, "Planning") goes with the first solution delivered that
-has an attempt of its round. A run that was voided, has not ended, or lacks
-a field that the gate asks of a new entry (``unit_runs.REQUIRED``) is left
-out, with what it searched. A run is delivered once: the attempts' file
-(``solve.state_path``) names the runs delivered.
+planner (``solve``, "Planning"), and the one of its Advisor ("Advice"), go
+with the first solution delivered that has an attempt of its round. A run
+that was voided, has not ended, or lacks a field that the gate asks of a
+new entry (``unit_runs.REQUIRED``) is left out, with what it searched. A
+run is delivered once: the attempts' file (``solve.state_path``) names the
+runs delivered.
 """
 
 from collections.abc import Mapping, Sequence
@@ -56,8 +57,9 @@ class Carried:
         runs: The runs in its record, in order.
         left_out: Each run left out of its record, with why.
         searched: The entries of its ``searched.json``.
-        taken: The Solvers' and the planners' runs that go with it, kept or
-            left out: they are delivered once the solution is.
+        taken: The Solvers', the planners' and the Advisors' runs that go
+            with it, kept or left out: they are delivered once the solution
+            is.
     """
     runs: tuple[str, ...] = ()
     left_out: dict[str, str] = dataclasses.field(default_factory=dict)
@@ -145,16 +147,17 @@ def _assigned(outcome: solve.SolveOutcome, taken: Sequence[str], side: str,
 
 def _planners(outcome: solve.SolveOutcome, attempts: Sequence[dict],
               taken: Sequence[str]) -> list[str]:
-    """The planners' runs that go with a solution: those of the rounds of
-    its attempts that no solution carries yet (module docstring)."""
+    """The planners' and the Advisors' runs that go with a solution: those
+    of the rounds of its attempts that no solution carries yet (module
+    docstring), the Advisors' first."""
     rounds = {
         (attempt.get('base'), attempt.get('round')) for attempt in attempts
     }
     return [
-        plan['run_id']
-        for plan in outcome.plans
-        if (plan.get('base'),
-            plan.get('round')) in rounds and plan['run_id'] not in taken
+        entry['run_id']
+        for entry in (*outcome.advice, *outcome.plans)
+        if (entry.get('base'),
+            entry.get('round')) in rounds and entry['run_id'] not in taken
     ]
 
 

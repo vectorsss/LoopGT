@@ -21,6 +21,8 @@ UNIT = 'toy@worst_ratio'
 LOWER = 'worst_ratio_lower_17_over_12'
 UPPER = 'worst_ratio_upper_2'
 PLANNER = '20261205T090000Z-researcher-claude-code-0a0a'
+ADVISOR = '20261205T085000Z-researcher-claude-code-5e5e'
+LATE_ADVISOR = '20261205T120000Z-researcher-claude-code-6f6f'
 FIRST = '20261205T100000Z-solver-claude-code-1a1a'
 SECOND = '20261205T100000Z-solver-claude-code-2b2b'
 THIRD = '20261205T110000Z-solver-claude-code-3c3c'
@@ -60,14 +62,15 @@ class _TestCase(unittest.TestCase):
         (folder / 'prompt.md').write_text('Solve the challenge.\n')
         (folder / 'output.txt').write_text('Done.\n')
 
-    def outcome(self, best, attempts, plans=()) -> solve.SolveOutcome:
+    def outcome(self, best, attempts, plans=(), advice=()):
         """What the scheduler found, as far as a delivery reads it."""
         return solve.SolveOutcome(challenge=UNIT,
                                   best=best,
                                   attempts=tuple(attempts),
                                   crossing='',
                                   run_ids=(),
-                                  plans=tuple(plans))
+                                  plans=tuple(plans),
+                                  advice=tuple(advice))
 
 
 class CarriedTest(_TestCase):
@@ -120,6 +123,41 @@ class CarriedTest(_TestCase):
                          plans), [FIRST, PLANNER])
         self.assertEqual(again['upper'].runs, (SECOND, THIRD))
         self.assertEqual(again['upper'].searched, ())
+
+    def test_an_advisor_goes_with_the_solution_of_its_round(self):
+        for run_id in (ADVISOR, LATE_ADVISOR, PLANNER, FIRST, THIRD):
+            self.run_of(run_id)
+        self.run_of(HELPER, parent_run=ADVISOR)
+        attempts = [
+            _attempt(FIRST, 'upper'),
+            _attempt(THIRD, 'upper', number=2)
+        ]
+        base = 'b' * 40
+        plans = [{'base': base, 'round': 2, 'run_id': PLANNER}]
+        # The Advisor of the second round, whose advice was not used, and
+        # the one of a third round that has no attempt.
+        advice = [{
+            'base': base,
+            'round': 2,
+            'run_id': ADVISOR,
+            'notes': None
+        }, {
+            'base': base,
+            'round': 3,
+            'run_id': LATE_ADVISOR,
+            'notes': ['Commit early.']
+        }]
+        found = solve_delivery.carried(
+            self.root,
+            self.outcome({'upper': _best(THIRD, 'upper', UPPER)}, attempts,
+                         plans, advice), [])
+        # The Advisor first, then the planner, then the attempts; what the
+        # Advisor started comes with it.
+        self.assertEqual(found['upper'].runs,
+                         (ADVISOR, PLANNER, FIRST, THIRD, HELPER))
+        self.assertEqual(found['upper'].taken, (FIRST, THIRD, ADVISOR, PLANNER))
+        # The run of a round that delivers nothing is not published.
+        self.assertNotIn(LATE_ADVISOR, found['upper'].runs)
 
     def test_a_run_that_a_record_cannot_keep_is_left_out(self):
         self.run_of(FIRST)

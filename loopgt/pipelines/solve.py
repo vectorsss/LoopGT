@@ -40,7 +40,8 @@ its run. A verified attempt's branch stays, so that a later Solver can read
 its proof with ``git show``. The runs that a Solver started are kept with
 its own. Where an informal result stands in its direction, the brief names
 its proof, for the Solver to prove its lemmas in Lean, and the planner
-reads the same line.
+reads the same line. With notes of an Advisor in force, the brief has them
+(below, "Advice").
 
 Planning
 ========
@@ -54,6 +55,21 @@ split the Solvers between the directions otherwise than the scheduler
 deals them. Its run is recorded with the round (``plans`` in the file of
 the attempts) and counts for the budget; without a plan that passes its
 check the round runs with plain briefs.
+
+Advice
+======
+
+With ``advisor``, a round that follows an attempt that ran and did not
+hold, and that no Advisor has read, starts with one Advisor's run, before
+the planner's: it reads how those attempts went and is asked for a few
+notes on the process, none on the mathematics (``solve_advice``). The
+notes replace the notes of the challenge, which are kept beside the file
+of the attempts, and every later brief has them. Its run is recorded with
+the round (``advice`` in the file of the attempts) and counts for the
+budget. Without an advice that passes its check the notes in force stay,
+and the next round asks again; the round runs either way. The notes in
+force are in every brief whatever ``advisor`` says: the option decides
+only whether an Advisor runs.
 
 Checking
 ========
@@ -104,6 +120,7 @@ from loopgt.pipelines import budget
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import seal_solutions
+from loopgt.pipelines import solve_advice
 from loopgt.pipelines import solve_briefs
 from loopgt.pipelines import solve_checks
 from loopgt.pipelines import solve_planning
@@ -142,6 +159,8 @@ class SolveOptions:
             round starts.
         planning: Start a planner before each round that is worth a plan
             (module docstring, "Planning").
+        advisor: Start an Advisor before each round that follows an attempt
+            that did not hold (module docstring, "Advice").
     """
     solvers: int = DEFAULT_SOLVERS
     rounds: int = DEFAULT_ROUNDS
@@ -150,6 +169,7 @@ class SolveOptions:
     bot: bool = False
     budget: int | None = None
     planning: bool = True
+    advisor: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
@@ -163,11 +183,14 @@ class SolveOutcome:
             and ``run_id``. Empty if the sides cross.
         attempts: Every attempt, in the order they ran (module docstring).
         crossing: Why the sides cannot both hold, or ''.
-        run_ids: The runs of this invocation: the Solvers', and the
-            planners'.
+        run_ids: The runs of this invocation: the Solvers', the planners'
+            and the Advisors'.
         plans: The plan of each round that had a planner's run: its
             ``base`` and ``round``, its ``run_id`` and its ``routes``, none
             if the plan was not used.
+        advice: The advice of each round that had an Advisor's run: its
+            ``base`` and ``round``, its ``run_id`` and its ``notes``, None
+            if the advice was not used.
     """
     challenge: str
     best: dict[str, dict]
@@ -175,6 +198,7 @@ class SolveOutcome:
     crossing: str
     run_ids: tuple[str, ...]
     plans: tuple[dict, ...] = ()
+    advice: tuple[dict, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -233,6 +257,28 @@ def rounds_planned(root: pathlib.Path, challenge: challenges.Challenge,
     state = _load_state(root, challenge.unit, base)
     left = max(rounds - int(state.get('rounds') or 0), 0)
     first = solve_planning.wanted(dealt(challenge, solvers), state['attempts'])
+    return left if first else max(left - 1, 0)
+
+
+def rounds_advised(root: pathlib.Path, challenge: challenges.Challenge,
+                   base: str, rounds: int) -> int:
+    """How many of the rounds that a challenge still has from a commit may
+    start with an Advisor (module docstring, "Advice"): every one but the
+    first, which has one only if an attempt that ran and did not hold
+    waits for one. A later round has none if every attempt before it held,
+    so this is the most.
+
+    Args:
+        root: Repository root.
+        challenge: The challenge.
+        base: The commit.
+        rounds: How many rounds the challenge gets from the commit, counting
+            those run before.
+    """
+    state = _load_state(root, challenge.unit, base)
+    left = max(rounds - int(state.get('rounds') or 0), 0)
+    first = solve_advice.wanted(state['attempts'],
+                                int(state.get('advised') or 0))
     return left if first else max(left - 1, 0)
 
 
@@ -362,13 +408,6 @@ def _trees(root: pathlib.Path, repository: delivery.Repository, base: str,
         ]
 
 
-def _keep_runs(tree: pathlib.Path, root: pathlib.Path, run_id: str) -> None:
-    """Copies a Solver's run, and the runs it started, into the root's
-    ``runs/`` before its work tree goes."""
-    for found in [run_id, *unit_runs.descendants(tree, [run_id])]:
-        pipeline.keep_run(tree, root, found)
-
-
 def _output(root: pathlib.Path, run_id: str) -> str:
     try:
         return (root / paths.RUNS_DIR / run_id /
@@ -434,6 +473,69 @@ class _Scheduler:
         deals them (``dealt``)."""
         return dealt(self.challenge, self.options.solvers)
 
+    def _context(self) -> pipeline.Context:
+        """The context of a run that the scheduler starts at the root."""
+        return pipeline.make_context(self.root,
+                                     self.options.permission,
+                                     self.options.allow_unlocked,
+                                     environ=self.environ,
+                                     executor=self.executor,
+                                     log=self.log,
+                                     bot=self.options.bot)
+
+    def _notes_file(self) -> pathlib.Path:
+        return solve_advice.path(state_path(self.root, self.challenge.unit))
+
+    def advise(self) -> None:
+        """Asks an Advisor for notes on the process before the next round,
+        if an attempt that did not hold waits for one (module docstring,
+        "Advice"), and puts its notes in force."""
+        attempts = self.state['attempts']
+        seen = int(self.state.get('advised') or 0)
+        if not (self.options.advisor and solve_advice.wanted(attempts, seen)):
+            return
+        file = self._notes_file()
+        text = solve_advice.task(self.challenge,
+                                 solve_advice.unread(attempts, seen),
+                                 solve_advice.notes(file))
+        run_id, advice = solve_advice.make(self._context(), self.repository,
+                                           self.challenge, self.base, text)
+        if not run_id:
+            return
+        self.run_ids.append(run_id)
+        # The run is recorded before its advice is put in force, so that
+        # nothing that follows loses it. ``notes`` stays None for an advice
+        # that is not in force.
+        entry = {
+            'base': self.base,
+            'round': self.state['rounds'] + 1,
+            'run_id': run_id,
+            'notes': None
+        }
+        self.state.setdefault('advice', []).append(entry)
+        _save_state(self.root, self.state)
+        if advice is None:
+            return
+        try:
+            solve_advice.write(file, self.challenge.unit, run_id, advice.notes)
+        except OSError as error:
+            self.log(f'{self.challenge.unit}: the advice of run {run_id} is '
+                     f'not used, since its notes could not be kept: {error}')
+            return
+        # It read what its task listed: the attempts so far.
+        entry['notes'] = list(advice.notes)
+        self.state['advised'] = len(attempts)
+        _save_state(self.root, self.state)
+        try:
+            solve_advice.suggest(self.root, self.challenge.unit, run_id,
+                                 advice.suggestions)
+        except OSError as error:
+            self.log(f'{self.challenge.unit}: the suggestions of run {run_id} '
+                     f'could not be kept: {error}')
+        self.log(f'{self.challenge.unit}: the Advisor\'s run {run_id} left '
+                 f'{len(advice.notes)} note(s) on the process and '
+                 f'{len(advice.suggestions)} suggestion(s) for the owner')
+
     def plan(self, best: Mapping[str, dict],
              sides: Sequence[str]) -> list[solve_planning.Route]:
         """Asks a planner for the routes of the next round, if the round is
@@ -447,13 +549,7 @@ class _Scheduler:
         if not (self.options.planning and
                 solve_planning.wanted(sides, attempts)):
             return []
-        context = pipeline.make_context(self.root,
-                                        self.options.permission,
-                                        self.options.allow_unlocked,
-                                        environ=self.environ,
-                                        executor=self.executor,
-                                        log=self.log,
-                                        bot=self.options.bot)
+        context = self._context()
         text = solve_planning.task(self.challenge, sides, [
             *solve_briefs.standing_lines(best), *solve_briefs.informal_lines(
                 solve_briefs.informal_proofs(self.root, self.challenge))
@@ -484,6 +580,7 @@ class _Scheduler:
         found = []
         number = len(self.state['attempts'])
         proofs = solve_briefs.informal_proofs(self.root, self.challenge)
+        noted = solve_advice.notes(self._notes_file())
         for index, side in enumerate(sides):
             number += 1
             earlier = [
@@ -502,7 +599,7 @@ class _Scheduler:
                 _Job(
                     number, side, branch,
                     solve_briefs.brief(self.challenge, side, best, earlier,
-                                       route, others, proofs),
+                                       route, others, proofs, noted),
                     route.family if route else ''))
         return found
 
@@ -632,6 +729,7 @@ class _Scheduler:
         """Runs one round and records its attempts."""
         best = self.best()
         sides = self.sides()
+        self.advise()
         routes = self.plan(best, sides)
         if routes:
             sides = [route.side for route in routes]
@@ -648,7 +746,7 @@ class _Scheduler:
                 for tree, record in zip(trees, records):
                     if isinstance(record, run_record.RunRecord):
                         self.run_ids.append(record.run_id)
-                        _keep_runs(tree, self.root, record.run_id)
+                        pipeline.keep_runs(tree, self.root, record.run_id)
         except BaseException:
             self._drop(jobs)
             raise
@@ -745,7 +843,8 @@ class _Scheduler:
                             attempts=tuple(self.state['attempts']),
                             crossing=found,
                             run_ids=tuple(self.run_ids),
-                            plans=tuple(self.state.get('plans') or ()))
+                            plans=tuple(self.state.get('plans') or ()),
+                            advice=tuple(self.state.get('advice') or ()))
 
     def prune(self) -> None:
         """Deletes the branches of verified attempts that a better one
@@ -756,6 +855,16 @@ class _Scheduler:
             if (attempt['outcome'] == VERIFIED and branch not in kept and
                     self._exists(branch)):
                 self.repository.git('branch', '-q', '-D', branch)
+
+
+def _roles(options: SolveOptions) -> tuple[str, ...]:
+    """The roles that the scheduler starts with these options."""
+    roles = [SOLVER_ROLE]
+    if options.planning:
+        roles.append(solve_planning.PLANNER_ROLE)
+    if options.advisor and solve_advice.ADVISOR_ROLE not in roles:
+        roles.append(solve_advice.ADVISOR_ROLE)
+    return tuple(roles)
 
 
 def solve(root: pathlib.Path,
@@ -812,17 +921,14 @@ def solve(root: pathlib.Path,
         raise delivery.DeliveryError(
             'the work tree has uncommitted changes; commit or stash them first')
     # The permission of the Solver, checked before any tree is made.
-    pipeline.make_context(
-        root,
-        options.permission,
-        options.allow_unlocked,
-        environ=environ,
-        executor=executor,
-        log=log,
-        bot=options.bot,
-        roles=(SOLVER_ROLE,
-               solve_planning.PLANNER_ROLE) if options.planning else
-        (SOLVER_ROLE,))
+    pipeline.make_context(root,
+                          options.permission,
+                          options.allow_unlocked,
+                          environ=environ,
+                          executor=executor,
+                          log=log,
+                          bot=options.bot,
+                          roles=_roles(options))
     found = solve_checks.packages_problems(root, git_runner)
     if found:
         raise pipeline.PipelineError(
