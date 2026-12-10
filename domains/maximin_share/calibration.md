@@ -134,3 +134,15 @@ a valid instance with nine items.
 *   **Helper lemmas.** `nineInstance_valid` and
     `nineInstance_not_hasMMSAllocation`.
 *   **Hypotheses found unused.** None.
+
+## `exceedsGapMonotone` (calibration)
+
+`Stmt_exceedsGapMonotone` is the condition that `lean/LoopGT/Core.lean`,
+"Worst cases over a family", puts on a worst case: on a valid instance, a gap
+above `δ` is a gap above every `δ' ≤ δ`. The `Witness` conjunct is
+`familyNonempty`.
+
+*   **Proof idea.** A `(1 - δ')`-MMS allocation is `(1 - δ)`-MMS, because
+    `1 - δ ≤ 1 - δ'` and the maximin shares are at least `0`.
+*   **Helper lemmas.** `Instance.Valid.mms_nonneg`.
+*   **Hypotheses found unused.** None.

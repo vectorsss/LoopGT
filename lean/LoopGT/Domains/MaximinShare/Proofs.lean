@@ -219,6 +219,10 @@ theorem nineItemsGap : Stmt_nineItemsGap := fun b hb =>
     nineInstance_not_hasMMSAllocation (by linarith)⟩
 
 theorem exceedsGapMonotone : Stmt_exceedsGapMonotone := by
-  sorry
+  refine ⟨familyNonempty, fun (I : Instance 3) hI _ δ δ' hδ h => ?_⟩
+  rintro ⟨A, hA⟩
+  refine h ⟨A, fun i => (mul_le_mul_of_nonneg_right ?_ ?_).trans (hA i)⟩
+  · linarith
+  · exact Instance.Valid.mms_nonneg hI i
 
 end LoopGT.MaximinShare
