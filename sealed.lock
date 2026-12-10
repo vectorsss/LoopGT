@@ -1528,6 +1528,25 @@
       },
       "sealed_at": "2026-12-06T17:00:02+00:00"
     },
+    "maximin_share": {
+      "domain": "maximin_share",
+      "files": {
+        "domains/maximin_share/domain.json": "5ed4503cdd7ae9a6f442a2ce754de9d8372c79d11aa80eee8ce5510c02fd44b6",
+        "lean/LoopGT/Domains/MaximinShare/Setup.lean": "73792c8a7db7875e764e09d056fa7c764c920dfd0a66debf65c6d31983aa39e2",
+        "lean/LoopGT/Domains/MaximinShare/Statements.lean": "35ac7309ad52b07374175ba9bdfbf76e493135ae955d699a0d6e0ecacc5bc388"
+      },
+      "imports": {},
+      "kind": "setup",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/maximin_share/setup_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261210T002137Z-setup_reviewer-claude-code-fba9",
+        "sha256": "98577125c1baf0a7b6de09dadfd4ef5253aaa1ad6646fbe0b993fcb3d06d5a4c"
+      },
+      "sealed_at": "2026-12-10T00:24:37+00:00"
+    },
     "pollution_shapley": {
       "domain": "pollution_shapley",
       "files": {

@@ -1,0 +1,48 @@
+{
+  "name": "maximin_share",
+  "title": "Maximin share allocations of indivisible goods to three agents with additive valuations",
+  "lean_module": "LoopGT.Domains.MaximinShare",
+  "result_classes": ["bound", "construction", "property"],
+  "targets": [
+    {
+      "theorem": "LoopGT.MaximinShare.familyNonempty",
+      "statement": "LoopGT.MaximinShare.Stmt_nonempty",
+      "kind": "nonempty"
+    },
+    {
+      "theorem": "LoopGT.MaximinShare.mmsIsGreatest",
+      "statement": "LoopGT.MaximinShare.Stmt_mmsIsGreatest",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.MaximinShare.mmsLeProportional",
+      "statement": "LoopGT.MaximinShare.Stmt_mmsLeProportional",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.MaximinShare.fewItems",
+      "statement": "LoopGT.MaximinShare.Stmt_fewItems",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.MaximinShare.allButOneSame",
+      "statement": "LoopGT.MaximinShare.Stmt_allButOneSame",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.MaximinShare.nineItems",
+      "statement": "LoopGT.MaximinShare.Stmt_nineItems",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.MaximinShare.nineItemsGap",
+      "statement": "LoopGT.MaximinShare.Stmt_nineItemsGap",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.MaximinShare.exceedsGapMonotone",
+      "statement": "LoopGT.MaximinShare.Stmt_exceedsGapMonotone",
+      "kind": "calibration"
+    }
+  ]
+}

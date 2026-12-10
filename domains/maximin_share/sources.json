@@ -1,0 +1,28 @@
+{
+  "sources": [
+    {
+      "authors": ["U. Feige", "A. Sapir", "L. Tauber"],
+      "title": "A Tight Negative Example for MMS Fair Allocations",
+      "venue": "Web and Internet Economics (WINE 2021), Lecture Notes in Computer Science 13112, pages 355-372",
+      "year": 2021,
+      "doi": "10.1007/978-3-030-94676-0_20",
+      "arxiv": "2104.04977v2",
+      "links": ["https://arxiv.org/abs/2104.04977v2", "https://doi.org/10.1007/978-3-030-94676-0_20"],
+      "read": "full",
+      "note": "The arXiv version was read, as far as the model uses it: Sections 1, 2 and 7. Definitions: Section 1.3 and Definition 6; calibration targets: Theorem 1 with its proof in Section 2, and Proposition 7. The proceedings version, first online in January 2022, was not read.",
+      "full_names": ["Uriel Feige", "Ariel Sapir", "Laliv Tauber"]
+    },
+    {
+      "authors": ["U. Feige", "A. Norkin"],
+      "title": "Improved maximin fair allocation of indivisible items to three agents",
+      "venue": "arXiv preprint",
+      "year": 2022,
+      "doi": null,
+      "arxiv": "2205.05363v1",
+      "links": ["https://arxiv.org/abs/2205.05363v1"],
+      "read": "full",
+      "note": "Read as far as the model uses it: Sections 1, 2 and 3.1 to 3.3. Definitions: Section 1.2 and Definitions 1 and 3; calibration target: Proposition 7.",
+      "full_names": ["Uriel Feige", "Alexey Norkin"]
+    }
+  ]
+}

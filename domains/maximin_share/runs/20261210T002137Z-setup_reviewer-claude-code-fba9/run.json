@@ -1,0 +1,37 @@
+{
+  "run_id": "20261210T002137Z-setup_reviewer-claude-code-fba9",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.341",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "e4388bf895c276e1204efb160e24c8c77d844a6b",
+  "started": "2026-12-10T00:21:37+00:00",
+  "finished": "2026-12-10T00:24:37+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "maximin_share",
+  "review_kind": "content",
+  "reviewed_files": {
+    "domains/maximin_share/domain.json": "5ed4503cdd7ae9a6f442a2ce754de9d8372c79d11aa80eee8ce5510c02fd44b6",
+    "lean/LoopGT/Domains/MaximinShare/Setup.lean": "73792c8a7db7875e764e09d056fa7c764c920dfd0a66debf65c6d31983aa39e2",
+    "lean/LoopGT/Domains/MaximinShare/Statements.lean": "35ac7309ad52b07374175ba9bdfbf76e493135ae955d699a0d6e0ecacc5bc388"
+  },
+  "reviewed_imports": {},
+  "review_sha256": "98577125c1baf0a7b6de09dadfd4ef5253aaa1ad6646fbe0b993fcb3d06d5a4c",
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 18,
+    "output_tokens": 16461,
+    "cache_read_input_tokens": 504451,
+    "cache_creation_input_tokens": 94918
+  }
+}
