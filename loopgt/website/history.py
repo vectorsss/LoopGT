@@ -8,6 +8,13 @@ read from the prose of ``summary.md``, whose wording may change. A run id
 starts with the time the run started, and that is the time of an event if
 the record names a run that the commit before did not. Otherwise it is the
 author date of the commit.
+
+After its seal a result's directory still gets commits. One that publishes
+the records of runs, the files of ``runs/<run id>/`` with their entries in
+the record of runs, changes nothing of the result, so it is an event of its
+own (``PUBLISHED``) that counts the runs. Every other file that changes
+after the seal is named (``CHANGED``), the files of a run that an earlier
+commit published included.
 """
 
 from collections.abc import Iterable, Sequence
@@ -37,10 +44,11 @@ REVISED = 'revised'
 REVIEWED = 'reviewed'
 SEALED = 'sealed'
 CHANGED = 'changed'
+PUBLISHED = 'published'
 RECHECKED = 'rechecked'
 CORRECTED = 'corrected'
 # What happens to a result after its seal, which only its own page shows.
-AFTER_SEAL = frozenset({CHANGED, RECHECKED, CORRECTED})
+AFTER_SEAL = frozenset({CHANGED, PUBLISHED, RECHECKED, CORRECTED})
 REPRODUCED = 'reproduced'
 SURVEYED = 'surveyed'
 FINDINGS = 'findings'
@@ -86,7 +94,8 @@ class Event:
         commit: The commit.
         backend: The agent that did it, if recorded.
         model: The model it ran on, if recorded.
-        number: The number of the review round, from 1, or a count.
+        number: The number of the review round, from 1, or a count: of
+            the runs, of ``PUBLISHED``.
         total: The number of statements, of ``REPRODUCED``.
         verdict: The verdict of a review.
         grade: The grade of a review, or the finding of a recheck.
@@ -195,6 +204,8 @@ class _ResultHistory:
         self._record: dict[str, Any] | None = None
         self._rounds = 0
         self._is_sealed = False
+        # The runs whose files the commits read so far published.
+        self._runs: set[str] = set()
         self.events: list[Event] = []
 
     def _show(self, commit: gitlog.Commit, name: str) -> str:
@@ -234,6 +245,7 @@ class _ResultHistory:
             self._add_research(REVISED, commit, record)
         if has_review and not self._is_sealed:
             self._add_review(commit, record)
+        self._runs.update(self._run_files(own))
         self._record = record or self._record
 
     def _add_research(self, kind: str, commit: gitlog.Commit,
@@ -294,13 +306,43 @@ class _ResultHistory:
                       commit.hash,
                       verdict=outcome(self._show(commit,
                                                  correct.REVIEW_FILE))[0]))
-        elif files:
+        else:
+            self._add_files(commit, files)
+
+    def _add_files(self, commit: gitlog.Commit, files: Sequence[str]) -> None:
+        """Tells the runs that a commit publishes from the other files that
+        it changes (module docstring)."""
+        new = {
+            run: names
+            for run, names in self._run_files(files).items()
+            if run not in self._runs
+        }
+        published = {name for names in new.values() for name in names}
+        if new:
+            # Their entries are in the record of runs.
+            published.add(unit_runs.FILE_NAME)
+        rest = tuple(name for name in files if name not in published)
+        if rest:
             self.events.append(
-                Event(CHANGED,
+                Event(CHANGED, self._id, commit.when, commit.hash,
+                      details=rest))
+        if new:
+            self.events.append(
+                Event(PUBLISHED,
                       self._id,
                       commit.when,
                       commit.hash,
-                      details=files))
+                      number=len(new)))
+
+    def _run_files(self, files: Iterable[str]) -> dict[str, list[str]]:
+        """The published files of runs among files of the result's
+        directory, by run."""
+        found: dict[str, list[str]] = {}
+        for name in files:
+            located = run_files.locate(self._directory + name)
+            if located is not None and located.name:
+                found.setdefault(located.run_id, []).append(name)
+        return found
 
     def _read(self, commit: gitlog.Commit, files: Sequence[str],
               read: Sequence[int]) -> tuple[str, ...]:
