@@ -5,7 +5,7 @@
   "result_class": "bound",
   "claim": "Solves the challenge maximin_share@mms_three_agents_goods of Q18: an upper bound below the published one: 1/22.",
   "trust_level": "L1",
-  "status": "candidate",
+  "status": "verified",
   "lean_theorem": "LoopGT.MaximinShare.MmsThreeAgentsGoodsUpper1Over22.solution",
   "certificates": [],
   "review_verdict": null,

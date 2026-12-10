@@ -1644,6 +1644,34 @@
       },
       "sealed_at": "2026-12-10T00:24:37+00:00"
     },
+    "maximin_share:mms_three_agents_goods_upper_1_over_22": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "maximin_share@mms_three_agents_goods",
+        "side": "upper",
+        "theorem": "LoopGT.MaximinShare.MmsThreeAgentsGoodsUpper1Over22.solution",
+        "value": "1/22"
+      },
+      "domain": "maximin_share",
+      "files": {
+        "domains/maximin_share/claims/mms_three_agents_goods_upper_1_over_22.json": "1269fdd9ebd89b1548bb6a65febd6ba60694e9367f0f8bf9bb4e2dd0738b37c3",
+        "lean/LoopGT/Domains/MaximinShare/Claims/MmsThreeAgentsGoodsUpper1Over22.lean": "5ced1bfbd041c6939074b4a745a35a9aaded741f68c790971b29ff565dd513cf"
+      },
+      "imports": {
+        "domains/maximin_share/challenges/mms_three_agents_goods.json": "bf30c34a5d9c4d5fe88984ebf3f394b3f0fa0cf331a1895b26b860e99bb1c9a9",
+        "lean/LoopGT/Domains/MaximinShare/Challenges/MmsThreeAgentsGoods.lean": "beef8fec87b52d2833c7db22330582d2363439f1b88de5d68d84ba794259aff4",
+        "lean/LoopGT/Domains/MaximinShare/Setup.lean": "73792c8a7db7875e764e09d056fa7c764c920dfd0a66debf65c6d31983aa39e2"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "maximin_share@mms_three_agents_goods/calibration/20261210T010302Z"
+      ],
+      "sealed_at": "2026-12-10T07:02:01+00:00"
+    },
     "maximin_share@mms_three_agents_goods": {
       "domain": "maximin_share",
       "files": {
