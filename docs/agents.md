@@ -1064,6 +1064,31 @@ model of its own and judges no mathematics:
     logged, and the round runs with plain briefs. A first round with one
     Solver for each direction has no planner, since it has nothing to tell
     apart yet, and `--no-planning` starts none at all.
+*   **Advice.** With `--advisor`, a round that follows an attempt that ran
+    and did not hold, and that no Advisor has read, starts with one run of
+    an Advisor, before the planner's: a Researcher that follows
+    `agents/prompts/solve_advice.md` in a work tree of its own
+    (`loopgt/pipelines/solve_advice.py`). Its task lists those attempts:
+    the outcome of each, the problems that the scheduler recorded when it
+    checked it, and its four closing lines. It writes `advice.json` in its
+    run directory: at most five notes on the process, such as a Lean API
+    that attempts trip over or a rule of the checks that they break, and
+    at most three suggestions for the owner. Its prompt asks it to say
+    nothing about the mathematics and to call no route promising or dead:
+    that is the planner's. Nothing can check that, so the scheduler checks
+    the form and nothing else, and a brief gives the notes as advice that
+    nobody checked. The notes replace the notes of the challenge, which
+    are kept in `runs/solve/<d>@<question>.advice.md`, one a line, and
+    every later brief of the challenge has the first five of that file,
+    with `--advisor` or without it: the flag decides only whether an
+    Advisor runs. Edit the file to change or remove them; the next advice
+    replaces what it holds. The suggestions are appended to
+    `notes/advisor_suggestions.md`, which is not committed: the owner
+    decides what enters the review examples or a role. An Advisor that
+    does not start or fails, or an advice without that form, is logged,
+    the notes in force stay, the round runs, and the next round asks
+    again. A round has no Advisor while every attempt since the last
+    advice held, and nothing runs after the last round.
 *   **Checking.** No Solver's word counts. An attempt holds if its branch
     only adds files, regular ones, that make one solution of that challenge
     and direction; the gate's Lean lint passes on them under the strict
@@ -1290,9 +1315,10 @@ where `LOOPGT_RUN_DIR` is set.
     without success, `results/<claim>/searched.json`. Each run goes with
     one solution: the one of its direction, and a run in a direction
     without a solution with the first one delivered. The runs a Solver
-    started come with it. The run of a round's planner goes with the first
-    solution delivered that has an attempt of its round, so the planner of
-    a round that leads to no solution is not published. A run that was
+    started come with it. The run of a round's planner, and the one of
+    its Advisor, go with the first solution delivered that has an attempt
+    of its round, so those of a round that leads to no solution are not
+    published. A run that was
     voided, has not ended, or lacks
     one of the fields that the gate asks of a new entry is left out, with
     what it searched, and the outcome names it. A run goes with one
@@ -1342,8 +1368,8 @@ it, on `main`, as `auto-solve`.
     may take over with their proofs. A draft has to beat the best of its
     direction, not the values of earlier attempts. The proofs and the
     reports of the earlier drafts are in its work tree, under
-    `runs/earlier/`. No planner gives the provers routes: `--planning`
-    plans rounds of Solvers only.
+    `runs/earlier/`. No planner gives the provers routes and no Advisor
+    notes: `--planning` and `--advisor` are about rounds of Solvers only.
 *   **Drafts.** What a prover commits is a draft if it is one informal
     result of its direction and nothing else, which the ledger takes, and
     which says more than is known and nothing that Lean has refuted. The
@@ -1536,9 +1562,11 @@ neither by `--profile` nor by `LOOPGT_PROFILE`, gets the file's `default`:
 `standard`, `lite` and `deep` also wait when a usage limit is reached
 (`--wait-on-limit 12`, below); `full` leaves every flag as it is. `deep`
 puts the Solvers of several challenges on one: three at once for five
-rounds, each round with a planner, since a direction then has two Solvers
-(above, "Solvers in parallel"). Its Solvers alone are fifteen runs, so
-price it with `--estimate` first, and give it a `--budget`.
+rounds, each round with a planner, since a direction then has two Solvers,
+and with an Advisor after a round with an attempt that did not hold
+(`"advisor": true`; above, "Solvers in parallel"). Its Solvers alone are
+fifteen runs, so price it with `--estimate` first, and give it a
+`--budget`.
 
 *   A profile's `options` are defaults of the command's flags; a flag on the
     command line wins, and a command without the flag ignores it.
@@ -1573,7 +1601,9 @@ unknown, and the estimate takes the most that a recorded paper made, up to
 hard to prove, can double a challenge, and one Solver's run can take
 several times the average. A round's planner is one more run, of a
 Researcher: its cost is part of the Solvers' once a record has one, and is
-not counted before.
+not counted before. An Advisor is one more run of a round that follows an
+attempt that did not hold: `auto-solve --estimate` says how many rounds
+may have one, and counts none.
 
 `auto-solve <question> --estimate` prices the Solvers of that command on
 one challenge in the same way: the rounds that the challenge still has from
@@ -1600,8 +1630,8 @@ nothing. A profile may set a budget too (`"budget": 10000000`).
 
 `auto-solve <question> --budget 10M` caps one command of `auto-solve` in
 the same way. Before each round the scheduler adds up the tokens of the
-Solvers' and the planners' runs of this command, with the runs they
-started; once they reach
+Solvers', the planners' and the Advisors' runs of this command, with the
+runs they started; once they reach
 the budget no further round starts, what the rounds verified is delivered,
 and the next run of the command goes on with the rounds that are left.
 

@@ -82,10 +82,12 @@ class ProblemsTest(unittest.TestCase):
         self.assertFalse(paper_runs.is_record('domains/toy/runs.json'))
 
     def test_a_record_from_before_later_options(self):
-        # Before --planning, before --survey too, and before --auto-solve.
-        for gone in (('planning',), ('survey', 'planning'),
-                     ('auto_solve', 'solvers', 'solve_rounds', 'survey',
-                      'planning')):
+        # Before --advisor, before --planning too, before --survey, and
+        # before --auto-solve.
+        for gone in (('advisor',), ('planning', 'advisor'),
+                     ('survey', 'planning',
+                      'advisor'), ('auto_solve', 'solvers', 'solve_rounds',
+                                   'survey', 'planning', 'advisor')):
             with self.subTest(gone=gone):
                 found = record()
                 for key in gone:

@@ -3,6 +3,7 @@
 A Solver's brief names the challenge and its direction, the best solution of
 each direction, the earlier attempts in its direction and, in a round with a
 plan, its route and the families of the other Solvers (``solve_planning``).
+With notes of an Advisor in force, it has them (``solve_advice``).
 
 It also names the informal result that stands in its direction, if there
 is one (``docs/review_modes.md``, "Informal results"): a proof in natural
@@ -18,6 +19,7 @@ import pathlib
 
 from loopgt.core import challenges
 from loopgt.core import paths
+from loopgt.pipelines import solve_advice
 from loopgt.pipelines import solve_planning
 from loopgt.records import informal
 from loopgt.records import informal_new
@@ -85,13 +87,27 @@ def _route_lines(route: solve_planning.Route,
     return lines
 
 
-def brief(challenge: challenges.Challenge,
-          side: str,
-          best: Mapping[str, dict],
-          earlier: Sequence[dict],
-          route: solve_planning.Route | None = None,
-          others: Sequence[solve_planning.Route] = (),
-          proofs: Mapping[str, dict] | None = None) -> str:
+def _note_lines(noted: Sequence[str]) -> list[str]:
+    """The part of a brief that gives a Solver the notes of the Advisor."""
+    return [
+        '', 'Notes on the process for the Solvers of this challenge, from an '
+        'Advisor that read earlier attempts or from the operator '
+        f'(`{solve_advice.PROMPT}`):', '', *(f'*   {note}' for note in noted),
+        '', 'They are advice on how to work, not an order, and nobody checked '
+        'them. A note is asked to say nothing about the mathematics: where '
+        'one does, it carries no weight.'
+    ]
+
+
+def brief(
+    challenge: challenges.Challenge,
+    side: str,
+    best: Mapping[str, dict],
+    earlier: Sequence[dict],
+    route: solve_planning.Route | None = None,
+    others: Sequence[solve_planning.Route] = (),
+    proofs: Mapping[str, dict] | None = None,
+    noted: Sequence[str] = ()) -> str:
     """Returns a Solver's task (``solve``, "The brief").
 
     Args:
@@ -105,6 +121,8 @@ def brief(challenge: challenges.Challenge,
         others: The routes of the other Solvers of the round.
         proofs: The informal result that stands in each direction
             (``informal_proofs``); the brief names the one of ``side``.
+        noted: The notes of the Advisor in force for the challenge
+            (``solve_advice.notes``).
     """
     lines = [
         f'Solve the challenge `{challenge.unit}` in the direction `{side}`, '
@@ -122,6 +140,8 @@ def brief(challenge: challenges.Challenge,
         lines += [earlier_line(attempt) for attempt in earlier]
     if route is not None:
         lines += _route_lines(route, others)
+    if noted:
+        lines += _note_lines(noted)
     lines += [
         '', 'In this run: one solution, in this direction, with no '
         'hypothesis (no `--assuming`). Commit it on the branch you are on; '

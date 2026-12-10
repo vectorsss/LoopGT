@@ -10,6 +10,7 @@ import pathlib
 import types
 import unittest
 
+from loopgt.launcher import run_record
 from loopgt.pipelines import solve
 from loopgt.pipelines import solve_planning
 from tests import fake_repo
@@ -154,7 +155,9 @@ class PlannedRoundTest(fake_repo.TestCase):
         """Runs the scheduler with a scripted Solver and a scripted planner
         that writes ``routes``, one plan a run."""
         self.solver = solve_test.ScriptedSolver(self.lean, plans)
-        self.planner = solve_test.ScriptedPlanner(routes)
+        # A callable in the place of the plans plays the planner itself.
+        self.planner = (routes if callable(routes) else
+                        solve_test.ScriptedPlanner(routes))
         options.setdefault('rounds', 1)
         options.setdefault('planning', True)
         return solve.solve(self.root,
@@ -332,6 +335,33 @@ class PlannedRoundTest(fake_repo.TestCase):
         kept = outcome.plans[0]
         self.assertEqual(kept['routes'], [])
         self.assertIn(kept['run_id'], outcome.run_ids)
+
+    def test_a_planner_that_cannot_start_leaves_plain_briefs(self):
+
+        def not_installed(argv, cwd, env, stdin):
+            raise run_record.AgentNotFoundError('no agent on PATH')
+
+        outcome = self.solve(
+            {
+                'lower': [{
+                    'value': '17/12'
+                }, {
+                    'value': '3/2'
+                }],
+                'upper': [{
+                    'value': '2'
+                }]
+            },
+            not_installed,
+            solvers=3)
+        self.assertTrue(
+            any('no plan for this round, since the planner did not run: no '
+                'agent on PATH' in line for line in self.lines), self.lines)
+        # The round runs, with plain briefs and no planner's run.
+        self.assertEqual(len(outcome.attempts), 3)
+        self.assertEqual(outcome.plans, ())
+        self.assertNotIn('Route for this run',
+                         '\n'.join(self.solver.tasks['lower']))
 
     def test_a_planner_that_fails_or_writes_no_plan_leaves_plain_briefs(self):
         plans = {

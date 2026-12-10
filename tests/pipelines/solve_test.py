@@ -17,6 +17,7 @@ from loopgt.core import solutions
 from loopgt.launcher import run_record
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import solve
+from loopgt.pipelines import solve_advice
 from loopgt.pipelines import solve_checks
 from loopgt.pipelines import solve_planning
 from loopgt.records import scaffold
@@ -149,6 +150,9 @@ class ScriptedPlanner:
         tasks: The task of each run.
     """
 
+    # The file that the run writes.
+    name = solve_planning.NAME
+
     def __init__(self, plans):
         self.plans = list(plans)
         self.tasks: list[str] = []
@@ -160,17 +164,26 @@ class ScriptedPlanner:
         plan = self.plans.pop(0)
         if plan is None:
             return 1
-        (folder / solve_planning.NAME
+        (folder / self.name
         ).write_text(plan if isinstance(plan, str) else json.dumps(plan))
         return 0
 
 
-def agents(solver, planner):
-    """Returns an executor that plays the Solvers and the planner."""
+class ScriptedAdvisor(ScriptedPlanner):
+    """Plays the Advisor of a round, as ``ScriptedPlanner`` plays its
+    planner: it writes the next of its advices to its run directory."""
+    name = solve_advice.NAME
+
+
+def agents(solver, planner, advisor=None):
+    """Returns an executor that plays the Solvers, the planner and the
+    Advisor. The last two are Researchers: their tasks tell them apart."""
 
     def executor(argv, cwd, env, stdin):
-        agent = (planner if env['LOOPGT_ROLE'] == solve_planning.PLANNER_ROLE
-                 else solver)
+        if env['LOOPGT_ROLE'] != solve_planning.PLANNER_ROLE:
+            return solver(argv, cwd, env, stdin)
+        task = (cwd / env[run_record.RUN_DIR_ENV] / 'prompt.md').read_text()
+        agent = advisor if 'This run advises:' in task else planner
         return agent(argv, cwd, env, stdin)
 
     return executor

@@ -188,13 +188,15 @@ class AutoSolveEstimateTest(fake_repo.TestCase):
                   solvers,
                   rounds,
                   question=_QUESTION,
-                  planning=False) -> str:
+                  planning=False,
+                  advisor=False) -> str:
         return estimate.of_auto_solve(self.root,
                                       question,
                                       solvers,
                                       rounds,
                                       git_runner=fake_repo.git_runner,
-                                      planning=planning)
+                                      planning=planning,
+                                      advisor=advisor)
 
     def test_the_rounds_times_the_solvers_of_a_round(self):
         text = self._estimate(3, 2)
@@ -233,6 +235,46 @@ class AutoSolveEstimateTest(fake_repo.TestCase):
             }))
         self.assertIn('With planning, 1 of the round(s) start with one more',
                       self._estimate(2, 1, planning=True))
+
+    def test_the_rounds_that_may_start_with_an_advisor_are_named(self):
+        self.assertNotIn('With the Advisor', self._estimate(2, 3))
+        # Every round but the first, at most.
+        self.assertIn(
+            'With the Advisor, at most 2 of the round(s) start with one more',
+            self._estimate(2, 3, advisor=True))
+        self.assertNotIn('With the Advisor', self._estimate(2, 1, advisor=True))
+        unit = f'toy@{self._QUESTION}'
+        path = solve.state_path(self.root, unit)
+        path.parent.mkdir(parents=True)
+        state = {
+            'challenge': unit,
+            'attempts': [{
+                'side': 'lower',
+                'outcome': 'verified',
+                'run_id': 'r1'
+            }, {
+                'side': 'upper',
+                'outcome': 'not verified',
+                'run_id': 'r2'
+            }],
+            'base': fake_repo.git(self.root, 'rev-parse', 'HEAD'),
+            'rounds': 1
+        }
+        # With an attempt that ran and did not hold, and that no Advisor
+        # has read, the next round too: both of the two that are left.
+        path.write_text(json.dumps(state))
+        self.assertIn('With the Advisor, at most 2 of the round(s)',
+                      self._estimate(2, 3, advisor=True))
+        # Once an Advisor has read it, or if every attempt held, not the
+        # next round.
+        path.write_text(json.dumps({**state, 'advised': 2}))
+        self.assertIn('With the Advisor, at most 1 of the round(s)',
+                      self._estimate(2, 3, advisor=True))
+        path.write_text(json.dumps({
+            **state, 'attempts': state['attempts'][:1]
+        }))
+        self.assertIn('With the Advisor, at most 1 of the round(s)',
+                      self._estimate(2, 3, advisor=True))
 
     def test_the_rounds_run_from_this_commit_are_not_counted(self):
         unit = f'toy@{self._QUESTION}'

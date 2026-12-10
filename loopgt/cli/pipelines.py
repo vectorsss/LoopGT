@@ -145,6 +145,7 @@ def _paper_options(args: argparse.Namespace) -> paper.PaperOptions:
         solvers=args.solvers,
         solve_rounds=args.solve_rounds,
         planning=args.planning,
+        advisor=args.advisor,
         budget=args.budget,
         skip_build=args.skip_build,
         permission=common.permission_flag(args),
@@ -295,6 +296,7 @@ def _add_paper_command(commands) -> None:
         help='with --auto-solve, how many rounds of Solvers each challenge '
         f'gets (default: {solve.DEFAULT_ROUNDS})')
     _add_planning_flag(paper_parser)
+    _add_advisor_flag(paper_parser)
     paper_parser.add_argument(
         '--budget',
         type=_budget,
@@ -349,6 +351,20 @@ def _add_challenge_command(commands) -> None:
     challenge_parser.set_defaults(run=_waiting(_cmd_auto_challenge))
 
 
+def _add_advisor_flag(parser: argparse.ArgumentParser) -> None:
+    """Adds ``--advisor`` and ``--no-advisor`` (``solve``, "Advice")."""
+    parser.add_argument(
+        '--advisor',
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help='before a round of Solvers that follows an attempt that did not '
+        'hold, an Advisor reads how the attempts went and leaves notes on '
+        'the process, none on the mathematics, for every later Solver of the '
+        'challenge; without it no Advisor runs, and the notes that one left '
+        'stay in the briefs (default: off; docs/agents.md, "Solvers in '
+        'parallel")')
+
+
 def _cmd_auto_solve(args: argparse.Namespace, root: pathlib.Path) -> int:
     if args.informal:
         return informal.auto_solve(args, root)
@@ -359,7 +375,8 @@ def _cmd_auto_solve(args: argparse.Namespace, root: pathlib.Path) -> int:
                                    args.question,
                                    args.solvers,
                                    args.rounds,
-                                   planning=args.planning))
+                                   planning=args.planning,
+                                   advisor=args.advisor))
         return 0
     outcome = auto_solve.auto_solve(
         root, args.question,
@@ -370,7 +387,8 @@ def _cmd_auto_solve(args: argparse.Namespace, root: pathlib.Path) -> int:
             allow_unlocked=args.allow_unlocked,
             bot=args.bot,
             budget=args.budget,
-            planning=args.planning),
+            planning=args.planning,
+            advisor=args.advisor),
                                     deliver=args.deliver))
     print(json.dumps(dataclasses.asdict(outcome), indent=2))
     if outcome.crossing:
@@ -407,6 +425,7 @@ def _add_solve_command(commands) -> None:
         'of main, counting those run before (default: '
         f'{solve.DEFAULT_ROUNDS})')
     _add_planning_flag(solve_parser)
+    _add_advisor_flag(solve_parser)
     solve_parser.add_argument(
         '--budget',
         type=_budget,

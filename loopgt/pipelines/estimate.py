@@ -306,7 +306,8 @@ def of_auto_solve(root: pathlib.Path,
                   solvers: int,
                   rounds: int,
                   git_runner: delivery.Runner = delivery.run_subprocess,
-                  planning: bool = False) -> str:
+                  planning: bool = False,
+                  advisor: bool = False) -> str:
     """Returns what ``auto-solve <question> --estimate`` prints.
 
     Args:
@@ -318,6 +319,8 @@ def of_auto_solve(root: pathlib.Path,
         git_runner: Replaces git in tests.
         planning: The rounds that are worth a plan start with a planner
             (``solve``, "Planning").
+        advisor: The rounds that follow an attempt that did not hold start
+            with an Advisor (``solve``, "Advice").
 
     Raises:
         PipelineError: If no register has the question, or its challenge
@@ -333,16 +336,20 @@ def of_auto_solve(root: pathlib.Path,
     done = solve.rounds_run(root, challenge.unit, base)
     planned = solve.rounds_planned(root, challenge, base, solvers,
                                    rounds) if planning else 0
+    advised = solve.rounds_advised(root, challenge, base,
+                                   rounds) if advisor else 0
     return render_solve(root, solve_row(root, challenge, solvers, rounds, done),
-                        challenge.unit, planned)
+                        challenge.unit, planned, advised)
 
 
 def render_solve(root: pathlib.Path,
                  row: Row,
                  unit: str,
-                 planned: int = 0) -> str:
+                 planned: int = 0,
+                 advised: int = 0) -> str:
     """The estimate of ``auto-solve`` on a challenge, with what it rests
-    on; ``planned`` of its rounds start with a planner."""
+    on; ``planned`` of its rounds start with a planner, and ``advised`` of
+    them, at most, with an Advisor."""
     lines = [
         f'Estimate for the Solvers on {unit}, from the papers this '
         'repository records; no agent starts.', '', *_table([row]), ''
@@ -363,6 +370,13 @@ def render_solve(root: pathlib.Path,
             'more run, a planner\'s. The count leaves it out, and the tokens '
             'hold it only if the paper that the average is of had planners '
             '(docs/agents.md, "Solvers in parallel").'
+        ]
+    if advised:
+        lines += [
+            '', f'With the Advisor, at most {advised} of the round(s) start '
+            'with one more run, an Advisor\'s: a round has one only after an '
+            'attempt that did not hold. The count and the tokens leave it '
+            'out.'
         ]
     return '\n'.join(lines) + '\n'
 

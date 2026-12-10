@@ -94,6 +94,12 @@ class LoadTest(fake_repo.TestCase):
             }, {'lite'})
         self.assertEqual(found['deep'].options['challenges'], 1)
         self.assertGreater(found['deep'].options['solvers'], 2)
+        # Only one question in depth has rounds enough for an Advisor.
+        self.assertEqual(
+            {
+                name for name, profile in found.items()
+                if profile.options.get('advisor')
+            }, {'deep'})
         # The Reviewers keep the model that the operator sets.
         for profile in found.values():
             for by_role in profile.models.values():
@@ -206,6 +212,29 @@ class FlagTest(fake_repo.TestCase):
         args, _ = self._parse(
             ['auto-solve', 'toy@q', '--profile', 'small', '--no-planning'], {})
         self.assertFalse(args.planning)
+
+    def test_the_advisor_is_a_switch_that_is_off_by_default(self):
+        for command in (['auto-solve', 'toy@q'], ['auto-paper', 'toy']):
+            with self.subTest(command=command):
+                args, _ = self._parse([*command, '--profile', 'small'], {})
+                self.assertFalse(args.advisor)
+                args, _ = self._parse([*command, '--advisor'], {})
+                self.assertTrue(args.advisor)
+        table = json.loads((self.root / profiles.PROFILES_FILE).read_text())
+        table['profiles']['small']['options']['advisor'] = True
+        _write(self.root, table)
+        args, said = self._parse(['auto-solve', 'toy@q', '--profile', 'small'],
+                                 {})
+        self.assertTrue(args.advisor)
+        self.assertIn('--advisor;', said)
+        args, _ = self._parse(
+            ['auto-solve', 'toy@q', '--profile', 'small', '--no-advisor'], {})
+        self.assertFalse(args.advisor)
+        # A paper takes the profile's too.
+        args, said = self._parse(['auto-paper', 'toy', '--profile', 'small'],
+                                 {})
+        self.assertTrue(args.advisor)
+        self.assertIn('--advisor;', said)
 
     def test_planning_is_on_without_a_profile_that_says_otherwise(self):
         for command in (['auto-solve', 'toy@q'], ['auto-paper', 'toy']):

@@ -51,11 +51,13 @@ class AutoSolveTest(fake_repo.TestCase):
               deliver=delivery.COMMIT,
               environ=None,
               planner=None,
+              advisor=None,
               **options) -> auto_solve.AutoSolveOutcome:
         """Runs auto-solve with a scripted Solver that follows plans, and
-        a scripted planner if one is given."""
+        a scripted planner and a scripted Advisor if they are given."""
         options.setdefault('rounds', 1)
         options.setdefault('planning', planner is not None)
+        options.setdefault('advisor', advisor is not None)
         return auto_solve.auto_solve(
             self.root,
             QUESTION,
@@ -64,7 +66,7 @@ class AutoSolveTest(fake_repo.TestCase):
             environ=fake_repo.ENVIRON if environ is None else environ,
             executor=fake_repo.reporting(
                 solve_test.agents(solve_test.ScriptedSolver(self.lean, plans),
-                                  planner)),
+                                  planner, advisor)),
             runner_factory=lambda env: self.lean,
             git_runner=self.git_runner,
             log=_quiet)
@@ -270,6 +272,53 @@ class AutoSolveTest(fake_repo.TestCase):
         later = [run for found in second.solutions for run in found.runs]
         self.assertEqual(len(later), 2)
         self.assertFalse(set(delivered) & set(later))
+
+    def test_an_advisor_goes_with_the_first_solution_of_its_round(self):
+        advisor = solve_test.ScriptedAdvisor([{
+            'notes': ['Import only what the proof uses.']
+        }])
+        outcome = self.solve(
+            {
+                'lower': [{
+                    'value': '17/12'
+                }, {
+                    'value': '3/2'
+                }],
+                'upper': [{
+                    'value': '9/5',
+                    'proves': False
+                }, {
+                    'value': '2'
+                }]
+            },
+            advisor=advisor,
+            rounds=2)
+        self.assertEqual(len(advisor.tasks), 1)
+        self.assertEqual([found.claim for found in outcome.solutions],
+                         ['worst_ratio_lower_3_over_2', UPPER])
+        lower, upper = outcome.solutions[0], outcome.solutions[1]
+        # The Advisor read the first round and started the second, whose
+        # attempts both solutions have: it goes with the first of them, with
+        # its prompt, and the failed attempt with the solution of its side.
+        self.assertEqual(
+            sorted(entry['role']
+                   for entry in self.entries(lower.branch, lower.claim)),
+            ['researcher', 'solver', 'solver'])
+        self.assertEqual(
+            [entry['role'] for entry in self.entries(upper.branch, UPPER)],
+            ['solver', 'solver'])
+        advised = [
+            entry['run_id']
+            for entry in self.entries(lower.branch, lower.claim)
+            if entry['role'] == 'researcher'
+        ]
+        self.assertIn(f'results/{lower.claim}/runs/{advised[0]}/prompt.md',
+                      self.files(lower.branch))
+        # The notes themselves are not committed: they are in runs/.
+        self.assertFalse(
+            [path for path in self.files(lower.branch) if 'advice' in path])
+        self.assert_gate_passes(lower.branch)
+        self.assert_gate_passes(upper.branch)
 
     def test_a_planner_goes_with_the_first_solution_of_its_round(self):
         planner = solve_test.ScriptedPlanner([{

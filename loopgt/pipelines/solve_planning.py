@@ -215,8 +215,8 @@ def make(context: pipeline.Context, repository: delivery.Repository,
         with seal_solutions.fresh_tree(root, repository, base) as tree:
             record = pipeline.run_role(dataclasses.replace(context, root=tree),
                                        PLANNER_ROLE, text)
-            pipeline.keep_run(tree, root, record.run_id)
-    except (pipeline.PipelineError, delivery.DeliveryError, OSError) as error:
+            pipeline.keep_runs(tree, root, record.run_id)
+    except pipeline.NOT_RUN as error:
         context.log(f'{challenge.unit}: no plan for this round, since the '
                     f'planner did not run: {error}')
         return None, []

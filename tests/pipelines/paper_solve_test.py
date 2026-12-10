@@ -60,9 +60,10 @@ class AutoSolveTest(paper_test.PaperTestCase):
                     plans,
                     gate=paper_test.gate,
                     planner=None,
+                    advisor=None,
                     **options) -> paper.PaperOutcome:
         """Runs auto-paper with --auto-solve and a scripted Solver, and a
-        scripted planner if one is given."""
+        scripted planner and a scripted Advisor if they are given."""
         self.agents.solver = fake_repo.reporting(
             solve_test.ScriptedSolver(self.lean.solved, plans))
         options.setdefault('source', 'papers/toy.pdf')
@@ -71,14 +72,19 @@ class AutoSolveTest(paper_test.PaperTestCase):
         # The challenge has one side, so one Solver a round.
         options.setdefault('solvers', 1)
         options.setdefault('planning', planner is not None)
+        options.setdefault('advisor', advisor is not None)
 
         def agents(argv, cwd, env, stdin):
             # A planner is a Researcher whose task names its prompt; a
-            # Solver's brief names that prompt too, with its route.
+            # Solver's brief names that prompt too, with its route. An
+            # Advisor is a Researcher too, and its task says what it does.
             task = (cwd / env['LOOPGT_RUN_DIR'] / 'prompt.md').read_text()
-            planning = (env['LOOPGT_ROLE'] == solve_planning.PLANNER_ROLE and
-                        solve_planning.PROMPT in task)
-            agent = planner if planning else self.agents
+            researcher = env['LOOPGT_ROLE'] == solve_planning.PLANNER_ROLE
+            agent = self.agents
+            if researcher and 'This run advises:' in task:
+                agent = advisor
+            elif researcher and solve_planning.PROMPT in task:
+                agent = planner
             return agent(argv, cwd, env, stdin)
 
         return paper.auto_paper(self.root,
@@ -243,6 +249,46 @@ class AutoSolveTest(paper_test.PaperTestCase):
             paper_test.gate(self.root, base, 'HEAD', outcome.branch,
                             paper_record.GATE_MODULES), [])
 
+    def test_an_advised_round_is_recorded_with_its_advisor(self):
+        advisor = solve_test.ScriptedAdvisor([{
+            'notes': ['Import only what the proof uses.']
+        }])
+        # The first attempt does not hold, so the second round has an
+        # Advisor, and its Solver the note.
+        outcome = self.solve_paper(
+            {'lower': [{
+                'value': '4/3',
+                'proves': False
+            }, {
+                'value': '17/12'
+            }]},
+            advisor=advisor,
+            solve_rounds=2)
+        self.assertTrue(outcome.complete, outcome.stopped)
+        self.assertEqual(len(advisor.tasks), 1)
+        self.assertIn(f'solve toy:{SOLUTION}', self.stages(outcome.branch))
+        record = self.paper_record(outcome.branch)
+        self.assertTrue(record['options']['advisor'])
+        # The Advisor's run is the challenge's, with the attempt that failed.
+        runs = {
+            run['entry']['run_id']: (run['stage'], run['entry']['role'])
+            for run in record['runs']
+            if run['stage'].startswith('solve ')
+        }
+        self.assertEqual(sorted(runs.values()),
+                         [(f'solve toy:{SOLUTION}', 'solver'),
+                          (f'solve toy@{QUESTION}', 'researcher'),
+                          (f'solve toy@{QUESTION}', 'solver')])
+        # The solution carries the three of them, the Advisor first.
+        carried = self.solution_runs(outcome.branch)
+        self.assertEqual([entry['role'] for entry in carried],
+                         ['researcher', 'solver', 'solver'])
+        self.assertEqual({entry['run_id'] for entry in carried}, set(runs))
+        base = self.git('merge-base', 'main', outcome.branch)
+        self.assertEqual(
+            paper_test.gate(self.root, base, 'HEAD', outcome.branch,
+                            paper_record.GATE_MODULES), [])
+
     def test_until_solve_stops_before_research(self):
         outcome = self.solve_paper({'lower': [{
             'value': '17/12'
@@ -369,7 +415,7 @@ class AutoSolveTest(paper_test.PaperTestCase):
         outcome = self.solve_paper({'lower': [{'value': '17/12'}]})
         record = self.paper_record(outcome.branch)
         for key in ('auto_solve', 'solvers', 'solve_rounds', 'survey',
-                    'planning'):
+                    'planning', 'advisor'):
             del record['options'][key]
         self.assertNotIn('searched', record)
         name = paper_runs.path('toy', outcome.branch)
