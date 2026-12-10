@@ -21,7 +21,10 @@ defaults:
 
 jobs:
   tests:
-    name: Unit tests (Python ${{ matrix.python }})
+    # The required checks go by these names. A run for a pull request to
+    # another branch carries another name, so that it cannot stand in for
+    # one against the default branch (docs/ci.md, "Branch rulesets").
+    name: "Unit tests (Python ${{ matrix.python }})${{ github.base_ref != '' && github.base_ref != github.event.repository.default_branch && format(' [base {0}]', github.base_ref) || '' }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -45,7 +48,10 @@ jobs:
         run: python -m loopgt site --out "${RUNNER_TEMP}/site"
 
   lint:
-    name: Lint
+    # The required checks go by these names. A run for a pull request to
+    # another branch carries another name, so that it cannot stand in for
+    # one against the default branch (docs/ci.md, "Branch rulesets").
+    name: "Lint${{ github.base_ref != '' && github.base_ref != github.event.repository.default_branch && format(' [base {0}]', github.base_ref) || '' }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -65,7 +71,10 @@ jobs:
         run: pylint loopgt ci domains tests agents/claude-code/hooks
 
   checks:
-    name: Verification checks
+    # The required checks go by these names. A run for a pull request to
+    # another branch carries another name, so that it cannot stand in for
+    # one against the default branch (docs/ci.md, "Branch rulesets").
+    name: "Verification checks${{ github.base_ref != '' && github.base_ref != github.event.repository.default_branch && format(' [base {0}]', github.base_ref) || '' }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -107,7 +116,10 @@ jobs:
         run: python -m loopgt status
 
   lean:
-    name: Lean build and audit
+    # The required checks go by these names. A run for a pull request to
+    # another branch carries another name, so that it cannot stand in for
+    # one against the default branch (docs/ci.md, "Branch rulesets").
+    name: "Lean build and audit${{ github.base_ref != '' && github.base_ref != github.event.repository.default_branch && format(' [base {0}]', github.base_ref) || '' }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     permissions:

@@ -30,7 +30,10 @@ defaults:
 
 jobs:
   protected:
-    name: Protected files
+    # The required checks go by these names. A run for a pull request to
+    # another branch carries another name, so that it cannot stand in for
+    # one against the default branch (docs/ci.md, "Branch rulesets").
+    name: "Protected files${{ github.base_ref != '' && github.base_ref != github.event.repository.default_branch && format(' [base {0}]', github.base_ref) || '' }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -103,7 +106,10 @@ jobs:
             --author "${AUTHOR}" --summary "${GITHUB_STEP_SUMMARY}"
 
   review:
-    name: Result review
+    # The required checks go by these names. A run for a pull request to
+    # another branch carries another name, so that it cannot stand in for
+    # one against the default branch (docs/ci.md, "Branch rulesets").
+    name: "Result review${{ github.base_ref != '' && github.base_ref != github.event.repository.default_branch && format(' [base {0}]', github.base_ref) || '' }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

@@ -3,7 +3,8 @@ description: >-
   Provides the checking code that a run may trust. For a pull request this
   is a work tree of the base revision, so that a pull request that edits
   the command line, the ledger or ci/ is still judged by the code on the
-  base branch.
+  base branch. A base revision without ci/ fails the run: nothing would
+  judge the pull request but its own code.
   For a push to the default branch it is the pushed revision itself. Sets
   TRUSTED to the directory and LOOPGT_ROOT to the tree under test.
 outputs:
@@ -22,13 +23,13 @@ runs:
         dir="${GITHUB_WORKSPACE}"
         if [[ "${EVENT}" == pull_request ]]; then
           base="$(git rev-parse HEAD^1)"
-          if git cat-file -e "${base}:ci/__init__.py" 2> /dev/null; then
-            dir="${RUNNER_TEMP}/trusted"
-            git worktree add --quiet --detach "${dir}" "${base}"
-            echo "Checking code from the base revision ${base}."
-          else
-            echo "::warning::The base revision has no ci/ package, so this run uses the pull request's own checking code. This happens only for the pull request that introduces CI."
+          if ! git cat-file -e "${base}:ci/__init__.py" 2> /dev/null; then
+            echo "::error::The base revision ${base} has no ci/ package, so nothing that this run may trust can judge the pull request."
+            exit 1
           fi
+          dir="${RUNNER_TEMP}/trusted"
+          git worktree add --quiet --detach "${dir}" "${base}"
+          echo "Checking code from the base revision ${base}."
         fi
         echo "dir=${dir}" >> "${GITHUB_OUTPUT}"
         echo "TRUSTED=${dir}" >> "${GITHUB_ENV}"

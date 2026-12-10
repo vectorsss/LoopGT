@@ -207,7 +207,11 @@ class RequiredTest(unittest.TestCase):
         jobs = set()
         for name in ('ci.yml', 'gate.yml'):
             text = (_ROOT / '.github/workflows' / name).read_text()
-            jobs.update(re.findall(r'^    name: (.+)$', text, re.M))
+            # A name ends with what tells a run for another base apart.
+            jobs.update(
+                re.findall(r'^    name: "(.+?)\$\{\{ github\.base_ref', text,
+                           re.M))
+        self.assertEqual(len(jobs), 6)
         for check in merge.load_required():
             pattern = re.sub(r'3\\.(10|x)', r'\\$\\{\\{ matrix\\.python \\}\\}',
                              re.escape(check.context))
