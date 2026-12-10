@@ -84,9 +84,11 @@ them as data. No secrets are used, and the token can only read.
 Two consequences. A change to `gate.yml` or to `ci/` takes effect only once
 it is merged; the pull request that changes them is still judged by the old
 version. And from 2026-12-02 GitHub blocks `pull_request_target` in *public*
-repositories unless an Actions event policy allows it; this repository is
-private and not affected, but making it public requires allowing
-`gate.yml` in that policy.
+repositories unless an Actions event policy allows it. This repository is
+public, and its policy "Gate: allow pull_request_target" allows the event
+for `.github/workflows/gate.yml` alone
+(`gh api repos/<owner>/<repo>/actions/policies`). A second workflow that
+used the event would need a line there.
 
 | Job | What it checks |
 |---|---|
@@ -1142,6 +1144,13 @@ read and write on this repository and nothing else: no admin rights and no
 which only `main` deploys, and belongs on no machine where agents run. It
 is not the bot of "Identity tiers": agents act as the bot, so a bot that
 merged would be every agent merging its own pull request.
+
+Checked on 2026-12-11, on a pull request that brought a workflow of its
+own naming the environment (128, closed): GitHub refused the job before
+any of its steps ran, with `Branch "refs/pull/128/merge" is not allowed to
+deploy to merge due to environment protection rules`. The same day
+*Decide* ran from `main`, started by hand for a draft, and left it with
+its reasons.
 
 **What GitHub still enforces.** `main: required checks` has no bypass.
 When the merger asks for the merge, GitHub reads again that the last run
