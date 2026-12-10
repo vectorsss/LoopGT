@@ -1160,13 +1160,29 @@ contains `main`, whatever `ci/gate/merge.py` read.
 
 ## Branch rulesets
 
-Two rulesets, so that the owner can bypass the code-owner review but not
-the required checks. Their definitions are in `.github/rulesets/`.
+Four rulesets. The first two are apart so that the owner can bypass the
+code-owner review but not the required checks; the last two say who moves
+`main` and who moves a tag. Their definitions are in `.github/rulesets/`.
 
-| Ruleset | Rules | Bypass |
-|---|---|---|
-| `main: required checks` | changes only through pull requests; the seven checks below must pass on a branch that is up to date; no force push, no deletion; merge or rebase, no squash, so that the research and review commits survive | nobody |
-| `main: code-owner review` | a code owner approves pull requests that change an owned path; new pushes dismiss the approval, and the last push must be approved by someone other than its author | repository admins, for pull requests only |
+| Ruleset | File | Rules | Bypass |
+|---|---|---|---|
+| `main: required checks` | `main-checks.json` | changes only through pull requests; the seven checks below must pass on a branch that is up to date; no force push, no deletion; merge or rebase, no squash, so that the research and review commits survive | nobody |
+| `main: code-owner review` | `main-code-owners.json` | a code owner approves pull requests that change an owned path; new pushes dismiss the approval, and the last push must be approved by someone other than its author | repository admins, for pull requests only |
+| `main: who merges` | `main-merge.json` | nobody updates `main` | repository admins and the merger (above, "Merging without a person"), for pull requests only |
+| `tags: admins only` | `tags.json` | nobody creates, moves or deletes a tag | repository admins |
+
+**Who merges.** Without the third ruleset, whoever may write to the
+repository could merge a pull request whose checks passed and that
+changes no owned path: the bot among them, which agents act as. With it a
+merge is the owner's or the merger's, and the merger takes only what
+`ci/gate/merge.py` lets through. The merger is in no other bypass list.
+Its own approval is what satisfies the rule on the last push for a pull
+request that changes no owned path; one that changes an owned path, such
+as `sealed.lock`, still needs a code owner or the admin bypass.
+
+**Tags.** The pipelines name the trusted reference by its short name,
+`origin/main`, in a few places, and git resolves a tag of that name before
+the branch. So nobody but an admin creates a tag.
 
 Required checks: `Unit tests (Python 3.10)`, `Unit tests (Python 3.x)`,
 `Lint`, `Verification checks`, `Lean build and audit`, `Protected files`,
@@ -1192,7 +1208,12 @@ To create them (admin rights):
 ```bash
 gh api -X POST repos/<owner>/<repo>/rulesets --input .github/rulesets/main-checks.json
 gh api -X POST repos/<owner>/<repo>/rulesets --input .github/rulesets/main-code-owners.json
+gh api -X POST repos/<owner>/<repo>/rulesets --input .github/rulesets/main-merge.json
+gh api -X POST repos/<owner>/<repo>/rulesets --input .github/rulesets/tags.json
 ```
+
+`main-merge.json` names the merger by the id of its App; another
+repository puts its own there.
 
 **Availability.** Rulesets, required checks and code-owner review are
 enforced on private repositories only with GitHub Pro, Team or Enterprise.
@@ -1202,9 +1223,10 @@ On GitHub Free they are available for public repositories only; there,
 that has them it answers `404 Branch not protected`. That endpoint covers
 classic branch protection only, so `404` says nothing about rulesets.
 
-**State.** Both rulesets are active on this repository (private, GitHub
-Pro) and have been since 2026-11-19. To see the rules in force on `main`,
-which is what decides a merge:
+**State.** The first two rulesets have been active on this repository
+since 2026-11-19, the other two since 2026-12-11; the repository is
+public. To see the rules in force on `main`, which is what decides a
+merge:
 
 ```bash
 gh api repos/<owner>/<repo>/rulesets --jq '.[] | {name, enforcement}'
@@ -1222,6 +1244,14 @@ someone else approves it; and the owner merges such a pull request
 through the admin bypass (`gh pr merge <n> --merge --admin`). The GraphQL
 fields `reviewDecision` and `viewerCanMergeAsAdmin` do not reflect
 rulesets; the second command above does.
+
+Checked on 2026-12-11, with a token of the bot: creating a tag and moving
+one were refused (HTTP 422), and so was the merge of a pull request whose
+checks had passed (HTTP 405). The same day the merger approved and merged
+a pull request of the class `code` that a maintainer had opened (130):
+the merge is recorded as the App's, with its approval, and it started CI
+and the site's build on `main`. A pull request that changes an owned path
+has not gone through the merger yet.
 
 ## Identity tiers
 
