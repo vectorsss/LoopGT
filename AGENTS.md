@@ -92,39 +92,42 @@ See `docs/agents.md` for backends, models and endpoints.
     specification is below review level `human`. Never report an informal
     result, trust level `I`, as verified or proved: agents read its proof,
     and no machine did.
-4.  A research statement goes into its own claim unit
-    (`domains/<d>/claims/<id>.json` and its statement file
-    `Claims/<Id>.lean`), and its proof into the claim's own folder
-    `Claims/<Id>/`, all in the namespace `LoopGT.<D>.<Id>`
-    (`python -m loopgt new-claim <d> <id>`,
-    `docs/domain_packs.md`). It counts only after the Reviewer approved it
-    and it was frozen by a human or sealed (`docs/review_modes.md`). Until
-    then it is a draft. An open question stated in Lean is a challenge
-    unit of its own (`domains/<d>/challenges/<question>.json` and
-    `Challenges/<Question>.lean`, `python -m loopgt new-challenge`), drafted
-    by the Modeler and sealed only by the owner's pipeline,
-    `auto-challenge`. A challenge carries a calibration: theorems that
-    Lean proves about its definitions, so that a misstated challenge is
-    caught before anyone solves it (`docs/domain_packs.md`, "Calibration of
-    a challenge"). The calibration is evidence, not content: a challenge
-    is calibrated when it is sealed or frozen, not stale, and exactly one
-    record in force in `sealed.lock` attests it, for its sealed content,
-    and passes the checks of that record with its published review run.
-    So a sealed challenge gets one without being unsealed, from the
-    owner's `attest`. A solution of a
-    sealed or frozen, calibrated challenge
-    (`python -m loopgt new-solution`) is a claim generated from it, so it
-    needs no review: after its merge, `seal-solutions` seals it once the
-    audit proves it, or the domain's checker accepts its certificate, and
-    it is `verified`. A reduction (`new-solution --assuming`) is a
-    solution under the hypothesis of a conjecture challenge, which its
-    pull request may add as a draft; it is sealed only once
-    `auto-challenge` has sealed that hypothesis. A proof in natural
-    language of what a sealed, calibrated challenge asks is an informal
-    result (`python -m loopgt new-informal`, `docs/review_modes.md`,
-    "Informal results"): `results/<id>/` alone, with its proof in
-    `proof.md` and no claim unit, never sealed and never `verified`. It
-    counts as proved only once a solution proves its statement in Lean.
+4.  A research statement, an open question and a proof of one each take
+    one of four forms, and the form says what makes it count
+    (`docs/domain_packs.md`, `docs/review_modes.md`):
+    *   A **claim** (`python -m loopgt new-claim <d> <id>`): a research
+        statement goes into its own claim unit,
+        `domains/<d>/claims/<id>.json` and its statement file
+        `Claims/<Id>.lean`, and its proof into the claim's own folder
+        `Claims/<Id>/`, all in the namespace `LoopGT.<D>.<Id>`. It counts
+        only after the Reviewer approved it and it was frozen by a human
+        or sealed. Until then it is a draft.
+    *   A **challenge** (`python -m loopgt new-challenge`): an open
+        question stated in Lean, `domains/<d>/challenges/<question>.json`
+        and `Challenges/<Question>.lean`, drafted by the Modeler and
+        sealed only by the owner's pipeline. It carries a calibration:
+        theorems that Lean proves about its definitions, so that a
+        misstated challenge is caught before anyone solves it
+        (`docs/domain_packs.md`, "Calibration of a challenge"). The
+        calibration is evidence, not content: a challenge is calibrated
+        when it is sealed or frozen, not stale, and exactly one record in
+        force attests it, for its sealed content, and passes the checks
+        of that record with its published review run. So a sealed
+        challenge gets one without being unsealed, from the owner.
+    *   A **solution** (`python -m loopgt new-solution`) of a sealed or
+        frozen, calibrated challenge: a claim generated from it, so it
+        needs no review. Machines decide: after its merge it is sealed,
+        and `verified`, once the audit proves it or the domain's checker
+        accepts its certificate. A reduction (`new-solution --assuming`)
+        is a solution under the hypothesis of a conjecture challenge,
+        which its pull request may add as a draft; it is sealed only once
+        that hypothesis is.
+    *   An **informal result** (`python -m loopgt new-informal`,
+        `docs/review_modes.md`, "Informal results"): a proof in natural
+        language of what a sealed, calibrated challenge asks, in
+        `results/<id>/` alone, as `proof.md`, with no claim unit. It is
+        never sealed and never `verified`, and it counts as proved only
+        once a solution proves its statement in Lean.
 5.  No new `axiom`, no `native_decide`, no `sorry` in a submitted result.
     Published theorems you want to rely on go through `registry/` (human
     approval).
@@ -139,7 +142,8 @@ See `docs/agents.md` for backends, models and endpoints.
 
 ## Commands
 
-Run everything from the repository root.
+Run everything from the repository root. An agent may run these, as its
+role allows:
 
 ```bash
 python -m unittest discover -s tests -t . -p '*_test.py'   # unit tests
@@ -158,6 +162,12 @@ python -m loopgt certificate-proof <claim>                 # a solution's proof 
 python -m loopgt backends                                  # list agent backends
 python -m loopgt run --role <role> ...                     # start a role in a new process
 python -m loopgt levels                                    # review level of each unit
+```
+
+These start agents, seal, force-push or record runs, so the operator runs
+them, never an agent from inside its run (`docs/agents.md`):
+
+```bash
 python -m loopgt auto-paper <d> --source <paper>           # one paper, one pull request
 python -m loopgt auto-setup <d> ...                        # unattended Setup review and seal
 python -m loopgt auto-challenge <d> <question>             # unattended challenge review and seal
@@ -176,8 +186,6 @@ python -m loopgt redeliver <branch>                        # rebase onto main, a
 python -m loopgt record-runs <unit> <run>...               # record runs made by hand
 ```
 
-The last sixteen start agents, seal, force-push or record runs, so the
-operator runs them, never an agent from inside its run (`docs/agents.md`).
 `auto-solve` seals nothing, so a contributor runs it too, on a fork.
 The commands that change `sealed.lock` by hand are the owner's alone:
 `seal`, `unseal`, `attest <d>@<q> --review <run>`, which records the
@@ -241,17 +249,15 @@ it is acceptable (`docs/ci.md`).
     A later round is pushed to the same branch. The pull request is
     complete only at a final verdict: `APPROVE`, whatever the grade, or
     the status `rejected`.
-*   An approved claim graded `SUBSTANTIVE` or `INCREMENTAL` is merged with
-    the status `candidate`, because an agent pull request cannot change
-    `sealed.lock`. After the merge, on the machine that holds the review
-    run's record, `python -m loopgt seal-claim <id> --deliver pr`
-    seals it, audits it and sets `approved` (`SUBSTANTIVE`) or `verified`
-    (`INCREMENTAL`) in a pull request of its own. A claim graded
+*   What follows an approval is the operator's, not an agent's
+    (`docs/review_modes.md`). An approved claim graded `SUBSTANTIVE` or
+    `INCREMENTAL` is merged with the status `candidate`, then sealed and
+    audited in a pull request of its own, which sets `approved`
+    (`SUBSTANTIVE`) or `verified` (`INCREMENTAL`). A claim graded
     `SUBSTANTIVE` is sealed only after a second review by another model
-    agrees (`docs/review_modes.md`, "Second review"). An approved claim graded
-    `KNOWN` is by default closed without merging, after the owner has
-    recorded its lesson in `agents/review_examples/negative_examples.md`
-    (`docs/review_modes.md`).
+    agrees ("Second review"). An approved claim graded `KNOWN` is by
+    default closed without merging, after the owner has recorded its
+    lesson in `agents/review_examples/negative_examples.md`.
 *   A commit message is a subject of at most 72 characters, then, after a
     blank line, at most two sentences. On an agent pull request the gate
     fails a longer subject and reports the rest (`docs/ci.md`).
