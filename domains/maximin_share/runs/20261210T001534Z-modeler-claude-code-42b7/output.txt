@@ -1,0 +1,22 @@
+The `maximin_share` Setup draft is written, and `lake build LoopGT.Domains.MaximinShare` succeeds. The Lean lint, `freeze check` and `status` pass. All eight targets are still `sorry` for the Provers; nothing is committed.
+
+## Files
+- **Lean:** `Setup.lean`, `Statements.lean` and `Proofs.lean` (`sorry` stubs) in `lean/LoopGT/Domains/MaximinShare/`. `new-domain` also wrote `MaximinShare.lean` and added one line to `lean/LoopGT.lean`.
+- **Domain pack:** `domain.json`, `setup_review.md` (quotes the statement's question, definitions and "Answered when") and `sources.json` in `domains/maximin_share/`. There are no checkers, as asked.
+- **Decisions:** `notes/maximin_share_modeler_decisions.md`.
+
+## The model
+- **Instances:** three agents, any finite number of items, real values `v_i(j) ≥ 0`. `Valid` excludes chores; the type excludes any other number of agents.
+- **Definitions:** an allocation maps each item to one agent, so bundles may be empty. `MMS_i` is the max over partitions of the least bundle value.
+
+## Targets
+- One `nonempty` target and seven calibration targets.
+- The main one is the Feige–Sapir–Tauber instance: every maximin share is 40 and its largest `r` is exactly 39/40. A brute force over all 3⁹ allocations confirmed it.
+
+## Open choices
+- **The quantity is stated as the gap `1 - r`**, because the Core's worst cases are largest values. For the challenge the sides swap: beating 11/12 is an `upper` side with baseline 1/12, and beating 39/40 is a `lower` side with baseline 1/40.
+- **Instances with fewer than three items, or with a zero maximin share, stay in.** The statement allows them. Any zero share imposes no condition, and such an instance with fewer than three items has no gap.
+- **The 11/12 bound is not a target**, because its published proof is the output of a mixed integer solver.
+
+## For a human
+Nothing blocks the review. The gap form is the one choice worth checking before the seal.
