@@ -1,10 +1,13 @@
 """Tests for the runs on the pages of a result and of a model."""
 
+import hashlib
 import re
 
 from loopgt.records import paper_runs
+from loopgt.records import statement
 from loopgt.records import unit_runs
 from loopgt.website import build
+from loopgt.website import wording
 from tests.records import paper_runs_test
 from tests.records import unit_runs_test
 from tests import website_fixture as fixture
@@ -112,3 +115,42 @@ class RunsTest(fixture.SiteTestCase):
                       'toy@worst_ratio : not sealed',
                       'Questions whose challenge was not sealed: worst_ratio'):
             self.assertIn(words, shown)
+
+    def test_a_paper_links_the_statement_that_the_model_keeps(self):
+        question = 'toy_tree_games'
+        kept = statement.path('toy', question)
+        public = ('# Tree games\n\n## Question\n\nHow bad can it be?\n\n'
+                  '## Definitions\n\nA tree game.\n\n## Answered when\n\n'
+                  'A better bound.\n')
+        record = paper_runs_test.record()
+        record['source'] = {
+            'name': statement.file_name(question),
+            'sha256': hashlib.sha256(public.encode()).hexdigest(),
+            'description': None
+        }
+        self.commit({
+            'domains/toy/paper_runs/toy-1202-1000.json':
+                paper_runs.dump(record),
+            kept:
+                public,
+        })
+        corpus = self.corpus()
+        files = build.files(corpus)
+        address = (f'https://github.com/vectorsss/LoopGT/blob/'
+                   f'{corpus.head.hash}/{kept}')
+        self.assertIn(
+            f'<a href="{address}"><code>{statement.file_name(question)}'
+            '</code></a>', files['models/toy.html'])
+        # The question's page leads to it too.
+        self.assertIn(
+            f'<dt>{wording.QUESTION_STATEMENT}</dt><dd><a href="{address}">',
+            files[f'questions/{question}.html'])
+        # A file with another text is not the one that the record names.
+        self.commit({kept: public + '\nMore.\n'})
+        page = build.files(self.corpus())['models/toy.html']
+        self.assertIn(f'Source: {statement.file_name(question)}', _text(page))
+        self.assertNotIn(f'/{kept}"', page)
+
+    def test_a_question_of_a_survey_has_no_statement(self):
+        page = build.files(self.corpus())['questions/toy_tree_games.html']
+        self.assertNotIn(wording.QUESTION_STATEMENT, _text(page))

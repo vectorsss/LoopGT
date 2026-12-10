@@ -9,6 +9,7 @@ so that links and citations keep working after the question left the list.
 from loopgt.core import seal
 from loopgt.records import frontier
 from loopgt.records import questions
+from loopgt.records import statement
 from loopgt.website import agents
 from loopgt.website import bounds
 from loopgt.website import bounds_bar
@@ -82,6 +83,19 @@ def _challenge(page: layout.Page,
                 calibrated, ')')
 
 
+def _statement(page: layout.Page, model: models.Model,
+               question: models.Question) -> markup.Html | None:
+    """Links the statement of a question that its owner wrote down, as the
+    model keeps it; None for a question that a survey listed."""
+    if model.statement_of(question.question_id) is None:
+        return None
+    return el('a',
+              wording.QUESTION_STATEMENT_LINK,
+              href=wording.file_url(
+                  page.corpus.head.hash,
+                  statement.path(model.name, question.question_id)))
+
+
 def _facts(page: layout.Page, model: models.Model,
            question: models.Question) -> markup.Html:
     link = card = None
@@ -96,6 +110,7 @@ def _facts(page: layout.Page, model: models.Model,
         (wording.QUESTION_ID, el('code', question.question_id)),
         (wording.QUESTION_CARD, card),
         (wording.QUESTION_LISTED, question.record.get('listed')),
+        (wording.QUESTION_STATEMENT, _statement(page, model, question)),
         (wording.QUESTION_MODEL,
          page.link(model.title, layout.model_path(model.name))),
         (wording.QUESTION_CHALLENGE, _challenge(page, question)),
