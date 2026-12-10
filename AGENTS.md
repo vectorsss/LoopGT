@@ -50,14 +50,19 @@ See `docs/agents.md` for backends, models and endpoints.
     If one of these files looks wrong, write the issue to
     `notes/frozen_issues.md` and stop. Every run and every audit checks
     them, and a change voids the run.
-    One exception, the maintainer session: when the owner asks for a
-    change to frozen files in a session the owner started with
-    `LOOPGT_MAINTAINER=1`, never in an agent run, the agent may edit the
-    files `FROZEN` lists and `FROZEN` itself, and run `freeze lock`, on a
-    branch for a pull request that the owner reviews. What `sealed.lock`
-    protects, `sealed.lock` itself and the commands on seals stay out of
-    bounds, and a Setup or claim goes into `FROZEN` only when the owner
-    says its review is done.
+    One exception, the maintainer session: in a session that the owner
+    started with `LOOPGT_MAINTAINER=1`, never in an agent run, the agent
+    may change every file, those that `FROZEN` lists and that `sealed.lock`
+    protects and the three lists themselves among them, and run
+    `freeze lock` and the commands on seals, on a branch for a pull
+    request. The session merges that pull request itself once the
+    required checks have passed and reports the merge to the owner, who
+    may ask to see one first. Two things need the owner's word each time,
+    for the unit that it names: a Setup or claim goes into `FROZEN` only
+    when the owner says its review is done, and a unit is sealed,
+    unsealed, attested or revoked by hand only when the owner asks for it.
+    The session says in the pull request which protected files it changed
+    and why.
 2.  State every claim through a predicate in `lean/LoopGT/Core.lean`
     (`Holds`, `Bounded`, `Witness`, `Weaker`, `StrictlyWeaker`, `Tighter`)
     where one fits. A claimed generalisation needs `StrictlyWeaker` proved

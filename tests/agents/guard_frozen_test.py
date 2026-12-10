@@ -128,17 +128,20 @@ class GuardFrozenTest(unittest.TestCase):
                           'cd notes && python -m loopgt freeze lock',
                           'python -m loopgt unseal toy')
 
-    def test_the_owner_commands_on_seals_are_blocked_in_every_session(self):
-        for maintainer in ('', '1'):
-            self.environ['LOOPGT_MAINTAINER'] = maintainer
-            for command in _COMMANDS:
-                self._assert_bash(2, f'python -m loopgt {command}',
-                                  f'python3 -m loopgt --x {command}',
-                                  f'loopgt {command}',
-                                  f'env A=1 loopgt {command}',
-                                  f"bash -c 'cd notes && loopgt {command}'",
-                                  f'echo "unbalanced && loopgt {command}',
-                                  f'echo "x && python3 -mloopgt {command}')
+    def test_the_owner_commands_on_seals_are_blocked(self):
+        for command in _COMMANDS:
+            forms = (f'python -m loopgt {command}',
+                     f'python3 -m loopgt --x {command}', f'loopgt {command}',
+                     f'env A=1 loopgt {command}',
+                     f"bash -c 'cd notes && loopgt {command}'",
+                     f'echo "unbalanced && loopgt {command}',
+                     f'echo "x && python3 -mloopgt {command}')
+            self.environ['LOOPGT_MAINTAINER'] = ''
+            self._assert_bash(2, *forms)
+            # A maintainer session runs them, at the owner's word
+            # (AGENTS.md, rule 1).
+            self.environ['LOOPGT_MAINTAINER'] = '1'
+            self._assert_bash(0, *forms)
 
     def test_the_commands_are_blocked_in_every_form_that_runs_them(self):
         # Reserved words of the shell, prefixes whose options take values,
@@ -156,11 +159,8 @@ class GuardFrozenTest(unittest.TestCase):
                  'python3 -mloopgt {}', 'python3 -W ignore -m loopgt {}',
                  'python3 -Wignore -X dev -m loopgt {}', 'python3 loopgt {}',
                  'python3 ./loopgt/ {}', 'python3 loopgt/__main__.py {}')
-        for maintainer in ('', '1'):
-            self.environ['LOOPGT_MAINTAINER'] = maintainer
-            for command in _COMMANDS:
-                self._assert_bash(2, *(form.format(command) for form in forms))
-        self.environ['LOOPGT_MAINTAINER'] = ''
+        for command in _COMMANDS:
+            self._assert_bash(2, *(form.format(command) for form in forms))
         self._assert_bash(2, 'timeout 5 rm -f domains/toy/domain.json',
                           'nice -n 5 python -m loopgt freeze lock')
 
@@ -187,14 +187,17 @@ class GuardFrozenTest(unittest.TestCase):
             'sudo -u git python3 -m loopgt {}',
             'flock /tmp/python.lock python3 -m loopgt {}',
         )
-        for maintainer in (False, True):
-            for command in _COMMANDS:
-                for form in forms:
-                    text = form.format(command)
-                    with self.subTest(command=text, maintainer=maintainer):
-                        self.assertIsNotNone(
-                            guard_frozen.judge_bash(text, self.root, self.root,
-                                                    maintainer))
+        for command in _COMMANDS:
+            for form in forms:
+                text = form.format(command)
+                with self.subTest(command=text):
+                    self.assertIsNotNone(
+                        guard_frozen.judge_bash(text, self.root, self.root,
+                                                False))
+                    # A maintainer session runs every command.
+                    self.assertIsNone(
+                        guard_frozen.judge_bash(text, self.root, self.root,
+                                                True))
         # Python code that names the package and a command runs it.
         for code in ("import runpy, sys; sys.argv[1:] = ['unseal', 'toy']; "
                      "runpy.run_module('loopgt', run_name='__main__')",
@@ -277,22 +280,25 @@ class GuardFrozenTest(unittest.TestCase):
                           f'cd {self.elsewhere} && rm -rf loopgt FROZEN',
                           f'echo x > {self.elsewhere}/frozen.lock')
 
-    def test_maintainer_session_may_change_frozen_files_and_lock(self):
+    def test_maintainer_session_may_change_every_file_of_the_project(self):
         self.environ['LOOPGT_MAINTAINER'] = '1'
-        for path in ('loopgt/core/freeze.py', 'FROZEN'):
+        # Frozen files and their list, the locks, and a sealed file.
+        for path in ('loopgt/core/freeze.py', 'FROZEN', 'frozen.lock',
+                     'sealed.lock', 'domains/toy/domain.json'):
             with self.subTest(path=path):
                 self.assertEqual(self._edit(path), 0)
         self._assert_bash(0, 'python -m loopgt freeze lock',
-                          'sed -i s/a/b/ loopgt/core/freeze.py')
+                          'sed -i s/a/b/ loopgt/core/freeze.py',
+                          'python -m loopgt unseal toy',
+                          'rm domains/toy/domain.json', 'echo x > frozen.lock')
 
-    def test_maintainer_session_keeps_seals_locks_and_hook(self):
+    def test_maintainer_session_keeps_the_hook_s_configuration(self):
         self.environ['LOOPGT_MAINTAINER'] = '1'
-        for path in ('frozen.lock', 'sealed.lock', 'domains/toy/domain.json',
-                     '.claude/settings.json'):
+        for path in ('.claude/settings.json', '.claude/hooks/guard_frozen.py'):
             with self.subTest(path=path):
                 self.assertEqual(self._edit(path), 2)
-        self._assert_bash(2, 'python -m loopgt unseal toy',
-                          'rm domains/toy/domain.json', 'echo x > frozen.lock')
+        self._assert_bash(2, 'echo x > .claude/settings.json',
+                          'rm -rf .claude/hooks', 'rm -rf .claude')
 
     def test_agent_run_is_never_a_maintainer_session(self):
         for variable in ('LOOPGT_ROLE', 'LOOPGT_RUN_DIR'):
@@ -401,22 +407,23 @@ class SealedFilesTest(fake_repo.TestCase):
                              runner=fake_repo.lean_from_proved_file)
         return key
 
-    def test_review_and_attested_files_are_protected_in_every_session(self):
-        for maintainer in (False, True):
-            for name in (self.review, *self.materials):
-                with self.subTest(name=name, maintainer=maintainer):
-                    self.assertTrue(self._blocked(name, maintainer))
-            # The proofs of a calibration are audited, never protected.
-            self.assertFalse(self._blocked(self.proof, maintainer))
+    def test_review_and_attested_files_are_protected(self):
+        for name in (self.review, *self.materials):
+            with self.subTest(name=name):
+                self.assertTrue(self._blocked(name))
+                # Not from a maintainer session (AGENTS.md, rule 1).
+                self.assertFalse(self._blocked(name, True))
+        # The proofs of a calibration are audited, never protected.
+        self.assertFalse(self._blocked(self.proof))
         self._assert_parity()
 
     def test_the_review_of_an_attested_record_is_protected(self):
         self._attest()
         review = challenges.calibration_review_file('toy', 'worst_ratio')
-        for maintainer in (False, True):
-            for name in (review, *self.materials):
-                with self.subTest(name=name, maintainer=maintainer):
-                    self.assertTrue(self._blocked(name, maintainer))
+        for name in (review, *self.materials):
+            with self.subTest(name=name):
+                self.assertTrue(self._blocked(name))
+                self.assertFalse(self._blocked(name, True))
         self._assert_parity()
 
     def test_a_revoked_record_protects_nothing(self):
