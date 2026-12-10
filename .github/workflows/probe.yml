@@ -1,0 +1,27 @@
+# Not to merge. Checks that a workflow which a pull request brings cannot
+# read the environment `merge`: its job names the environment and says
+# whether it got a secret, never the secret.
+name: Probe
+
+on:
+  pull_request:
+
+permissions: {}
+
+jobs:
+  probe:
+    name: Probe the environment
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: merge
+    steps:
+      - name: Did this run get a secret?
+        env:
+          FIRST: ${{ secrets.MERGER_APP_ID }}
+          SECOND: ${{ secrets.MERGER_PRIVATE_KEY }}
+        run: |
+          if [[ -n "${FIRST}" || -n "${SECOND}" ]]; then
+            echo 'READABLE: a run of a pull request got a secret of the environment.'
+            exit 1
+          fi
+          echo 'The job ran, and both secrets are empty.'
