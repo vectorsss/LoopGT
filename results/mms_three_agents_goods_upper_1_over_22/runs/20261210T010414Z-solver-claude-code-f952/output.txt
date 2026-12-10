@@ -1,0 +1,21 @@
+I found no instance that beats 39/40, so I proved nothing and committed nothing.
+
+**Method.** Two items that share the same bundle for all three agents can be merged. So every instance reduces to a subset of a 3×3×3 grid of cells, one item per cell. I searched these subsets, up to symmetry, by branch and bound over linear programs.
+
+| Items | Structures searched | Outcome |
+|---|---|---|
+| 9 | all 100,446 | best is 39/40, the published instance; target was 0.983 |
+| 10–13 | all 179,686; 276,646; 368,072; 424,308 | every one finished; none below 0.97499 |
+| 15 | 46,962 sampled | none below 0.9749; 5,064 hit the node limit |
+| 16 | 13,832 sampled | none below 0.9749; 2,723 hit the node limit |
+| 14–16 | 380 extensions of near misses | none below 0.9749; 334 hit the node or time limit |
+
+- **Not proved:** the search is in floating point, so "an improvement needs at least 14 items" is numerical evidence only.
+- **Near misses:** the best instance I found without the known 9-item core reaches 41/42, with 10 items. Extensions of these near misses were mostly left undecided, so they are the likeliest place for an improvement.
+- **Literature:** two web searches found no three-agent bound below 39/40; the closest sources were [Feige, Sapir and Tauber](https://arxiv.org/abs/2104.04977) and [Feige and Norkin](https://arxiv.org/abs/2205.05363).
+- **Certificate route:** `check_sound` in `Challenges/MmsThreeAgentsGoods/Certificate.lean` is still a `sorry`. Until it is proved, a certificate there won't pass the audit, so a solver must prove soundness in their own claim folder.
+
+ATTEMPT: failed
+METHOD: Reduced an instance to a subset of the 27 cells of a 3x3x3 grid (the item's bundle in each agent's maximin partition) and ran floating-point LP branch and bound, with propagation of refuted bundle constraints, for an instance below 39/40.
+OBSTACLE: No instance with at most 13 items goes below 39/40 numerically, and the cost per structure grows steeply with the number of items; the next attempt should finish 14 items, above all the supersets of the 10- and 11-item near misses at 41/42 and 43/44, where the search mostly hit its limits.
+SEARCHED: three agents, all structures of 9 to 13 items up to symmetry, 60,794 sampled structures of 15 and 16 items (7,787 cut off by the node limit) and 380 extensions of near misses to 14 to 16 items (334 cut off); floating-point LP branch and bound; no ratio below 39/40 (thresholds 0.97499 up to 13 items, 0.9749 above), and 41/42 the best found without the known 9-item core
