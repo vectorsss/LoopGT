@@ -1,14 +1,27 @@
 name: Pull request as data
 description: >-
-  For pull_request_target workflows. The workspace holds the default
-  branch, which is the trusted code. This action fetches the pull request's head
-  commit and writes its files to a separate work tree, as data: nothing in
-  that tree is ever executed. Sets PR_TREE, PR_HEAD and PR_BASE (the merge
-  base).
+  For workflows that run the default branch's code on a pull request. The
+  workspace holds the default branch, which is the trusted code. This action
+  fetches the pull request's head commit and writes its files to a separate
+  work tree, as data: nothing in that tree is ever executed. Sets PR_TREE,
+  PR_HEAD and PR_BASE (the merge base). A pull_request_target workflow names
+  the token alone; any other names the pull request too.
 inputs:
   token:
     description: Token with read access to the repository contents.
     required: true
+  number:
+    description: The pull request's number, if the event is not its own.
+    required: false
+    default: ''
+  head:
+    description: Its head commit, if the event is not its own.
+    required: false
+    default: ''
+  base-ref:
+    description: Its base branch, if the event is not its own.
+    required: false
+    default: ''
 runs:
   using: composite
   steps:
@@ -16,9 +29,9 @@ runs:
       shell: bash
       env:
         TOKEN: ${{ inputs.token }}
-        PR_NUMBER: ${{ github.event.pull_request.number }}
-        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        BASE_REF: ${{ github.event.pull_request.base.ref }}
+        PR_NUMBER: ${{ inputs.number || github.event.pull_request.number }}
+        HEAD_SHA: ${{ inputs.head || github.event.pull_request.head.sha }}
+        BASE_REF: ${{ inputs.base-ref || github.event.pull_request.base.ref }}
         GIT_LFS_SKIP_SMUDGE: '1'
       run: |
         # The checkout did not persist credentials, so pass them to this one
