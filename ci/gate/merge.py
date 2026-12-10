@@ -10,15 +10,22 @@ nothing of it.
 
 The workflow merges a pull request only if all of these hold:
 
-1.  It is open, it is no draft, and its base is the default branch.
-2.  It does not carry the label ``hold``. Whoever delivers a pull request
-    sets that label to keep it for a person. A label can only hold back
-    what the policy lets through: none makes the workflow merge.
+1.  It is open, it is no draft, its base is the default branch, and its
+    head branch is in the same repository.
+2.  It does not carry the label ``hold``, in any case of the letters.
+    Whoever delivers a pull request sets that label to keep it for a
+    person. A label can only hold back what the policy lets through: none
+    makes the workflow merge.
 3.  Every check that the ruleset of the default branch requires
     (``.github/rulesets/main-checks.json``) has completed with success on
     its head commit, as a check run of the app that the ruleset names.
 4.  Its head contains the head of its base branch.
-5.  ``classes.decide`` gives it to no person.
+5.  Only maintainers pushed to its head branch, from the creation of the
+    branch to its head, as far as GitHub lists the branch's activity.
+    ``classes.decide`` goes by who opened the pull request, and whoever
+    may write to the repository may push to a branch that a maintainer
+    opened one from.
+6.  ``classes.decide`` gives it to no person.
 
 GitHub enforces 3 and 4 again when the merge is asked for, since the
 ruleset of the required checks has no bypass. They are read here so that
@@ -30,7 +37,7 @@ in the workflow that is the default branch, never the pull request.
 Usage::
 
     python -m ci.gate.merge --pull pull.json --checks checks.json \
-        --root TREE --target origin/main
+        --pushes pushes.json --root TREE --target refs/remotes/origin/main
 """
 
 import argparse
@@ -54,6 +61,8 @@ _RULESET_FILE = pathlib.Path(__file__).resolve().parents[2] / RULESET_PATH
 _REQUIRED_RULE = 'required_status_checks'
 _COMMIT = re.compile(r'[0-9a-f]{40}')
 _OPEN = 'open'
+# The activity that starts the list of a branch.
+_CREATION = 'branch_creation'
 _COMPLETED = 'completed'
 _SUCCESS = 'success'
 
@@ -72,6 +81,8 @@ class Pull:
         draft: Whether it is a draft.
         base: Its base branch.
         default: The default branch of the repository.
+        repository: The repository of its base, as ``owner/name``.
+        source: The repository of its head branch; empty if it is gone.
         branch: Its head branch.
         head: Its head commit, 40 hexadecimal digits.
         author: The login of its author.
@@ -82,10 +93,26 @@ class Pull:
     draft: bool
     base: str
     default: str
+    repository: str
+    source: str
     branch: str
     head: str
     author: str
     labels: frozenset[str]
+
+
+@dataclasses.dataclass(frozen=True)
+class Push:
+    """One entry of the activity that GitHub lists for a branch.
+
+    Attributes:
+        kind: What happened, such as ``push`` or ``branch_creation``.
+        actor: The login of who did it; empty if GitHub names nobody.
+        after: The commit that the branch pointed to afterwards.
+    """
+    kind: str
+    actor: str
+    after: str
 
 
 @dataclasses.dataclass(frozen=True)
@@ -154,12 +181,17 @@ def parse_pull(text: str) -> Pull:
     head = _field(found, what, str, 'head', 'sha')
     if not _COMMIT.fullmatch(head):
         raise MergeError(f'"head.sha" of {what} is no commit: {head!r}')
+    source = _field(found, what, object, 'head', 'repo')
     return Pull(number=_field(found, what, int, 'number'),
                 state=_field(found, what, str, 'state'),
                 draft=_field(found, what, bool, 'draft'),
                 base=_field(found, what, str, 'base', 'ref'),
                 default=_field(found, what, str, 'base', 'repo',
                                'default_branch'),
+                repository=_field(found, what, str, 'base', 'repo',
+                                  'full_name'),
+                source='' if source is None else _field(
+                    found, what, str, 'head', 'repo', 'full_name'),
                 branch=_field(found, what, str, 'head', 'ref'),
                 head=head,
                 author=_field(found, what, str, 'user', 'login'),
@@ -194,6 +226,31 @@ def parse_runs(text: str) -> tuple[Run, ...]:
                 status=_field(run, what, str, 'status'),
                 conclusion=conclusion or ''))
     return tuple(runs)
+
+
+def parse_pushes(text: str) -> tuple[Push, ...]:
+    """Reads the activity of a branch.
+
+    Args:
+        text: A JSON list of the entries that
+            ``GET /repos/{owner}/{repo}/activity`` gives for the branch.
+
+    Raises:
+        MergeError: If it is no such list.
+    """
+    what = 'an entry of the activity'
+    found = _loads(text, 'the activity of the branch')
+    if not isinstance(found, list):
+        raise MergeError('the activity of the branch is no list')
+    pushes = []
+    for entry in found:
+        actor = _field(entry, what, object, 'actor')
+        pushes.append(
+            Push(kind=_field(entry, what, str, 'activity_type'),
+                 actor='' if actor is None else _field(entry, what, str,
+                                                       'actor', 'login'),
+                 after=_field(entry, what, str, 'after')))
+    return tuple(pushes)
 
 
 def parse_required(text: str) -> tuple[Check, ...]:
@@ -250,8 +307,43 @@ def held(pull: Pull) -> list[str]:
     if pull.base != pull.default:
         reasons.append(f'its base is "{pull.base}", not the default branch '
                        f'"{pull.default}"')
-    if HOLD in pull.labels:
+    if pull.source != pull.repository:
+        reasons.append('its head branch is in another repository: ' +
+                       (f'"{pull.source}"' if pull.source else 'one that is '
+                        'gone'))
+    if any(label.lower() == HOLD for label in pull.labels):
         reasons.append(f'it carries the label "{HOLD}"')
+    return reasons
+
+
+def pushed_by_others(pull: Pull, pushes: Sequence[Push],
+                     logins: frozenset[str] | set[str]) -> list[str]:
+    """Says why the head of a pull request is not known to come from
+    maintainers alone (module docstring, 5).
+
+    Args:
+        pull: The pull request.
+        pushes: The activity that GitHub lists for its head branch.
+        logins: The maintainers, in lower case (``maintainers.load``).
+
+    Returns:
+        One clause per reason; empty if the list starts with the creation
+        of the branch, ends at the head, and names maintainers alone.
+    """
+    reasons = []
+    if not any(push.kind == _CREATION for push in pushes):
+        reasons.append('GitHub does not list the creation of its head branch, '
+                       'so not everybody who pushed to it is known')
+    if not any(push.after == pull.head for push in pushes):
+        reasons.append('GitHub lists no push that left its head branch at its '
+                       'head')
+    others = sorted({
+        push.actor or 'somebody without a login'
+        for push in pushes
+        if push.actor.lower() not in logins
+    })
+    reasons.extend(f'"{other}" pushed to its head branch, who is no maintainer'
+                   for other in others)
     return reasons
 
 
@@ -294,9 +386,51 @@ def render(pull: Pull, class_report: str, reasons: Sequence[str]) -> str:
         lines.extend(f'    {reason}' for reason in reasons)
     else:
         lines.append('The workflow merges it: it is open and no draft, '
-                     f'nothing holds it, its required checks passed on its '
-                     f'head, and its head contains "{pull.base}".')
+                     'nothing holds it, its required checks passed on its '
+                     f'head, its head contains "{pull.base}", and only '
+                     'maintainers pushed to its branch.')
     return class_report + '\n'.join(lines) + '\n'
+
+
+def _read(path: str) -> str:
+    return pathlib.Path(path).read_text(encoding='utf-8', errors='replace')
+
+
+def decide(root: pathlib.Path, target: str, pull: Pull, runs: Sequence[Run],
+           pushes: Sequence[Push]) -> tuple[str, list[str]]:
+    """Says whether the workflow merges a pull request (module docstring).
+
+    Args:
+        root: The pull request's tree, or any directory of a repository
+            that holds its head commit.
+        target: The revision of the head of its base branch.
+        pull: The pull request.
+        runs: The check runs of its head commit.
+        pushes: The activity that GitHub lists for its head branch.
+
+    Returns:
+        The report of its class, and one clause per reason why the
+        workflow leaves it; no reason if the workflow merges it.
+
+    Raises:
+        git.GitError: If a git command fails.
+        MergeError: If the ruleset does not read.
+        maintainers.MaintainersError: If the list of maintainers does not.
+        classes.PolicyError: If the policy does not.
+    """
+    reasons = held(pull) + unmet(load_required(), runs)
+    base = git.merge_base(root, target, pull.head)
+    if base != git.resolve(root, target):
+        reasons.append(f'its head does not contain "{pull.base}": the '
+                       'branch moved on, and a merge needs it rebased')
+    logins = maintainers.load()
+    reasons.extend(pushed_by_others(pull, pushes, logins))
+    rules = maintainers.rules(pull.branch, pull.author, logins)
+    decision = classes.decide(root, base, pull.head, rules, logins,
+                              classes.load_policy())
+    if decision.reasons:
+        reasons.append(f'by {classes.POLICY_PATH} the owner merges it')
+    return classes.render(decision, rules), reasons
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -306,6 +440,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument('--checks',
                         required=True,
                         help='the check runs of its head, a JSON list')
+    parser.add_argument('--pushes',
+                        required=True,
+                        help='the activity of its head branch, a JSON list')
     parser.add_argument('--root', default='.', help='pull request tree')
     parser.add_argument('--target',
                         required=True,
@@ -313,30 +450,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument('--output', default='', help='file to append to')
     parser.add_argument('--summary', default='', help='file to append to')
     args = parser.parse_args(argv)
-    root = pathlib.Path(args.root)
     try:
-        pull = parse_pull(
-            pathlib.Path(args.pull).read_text(encoding='utf-8',
-                                              errors='replace'))
-        runs = parse_runs(
-            pathlib.Path(args.checks).read_text(encoding='utf-8',
-                                                errors='replace'))
-        reasons = held(pull) + unmet(load_required(), runs)
-        base = git.merge_base(root, args.target, pull.head)
-        if base != git.resolve(root, args.target):
-            reasons.append(f'its head does not contain "{pull.base}": the '
-                           'branch moved on, and a merge needs it rebased')
-        logins = maintainers.load()
-        rules = maintainers.rules(pull.branch, pull.author, logins)
-        decision = classes.decide(root, base, pull.head, rules, logins,
-                                  classes.load_policy())
+        pull = parse_pull(_read(args.pull))
+        found, reasons = decide(pathlib.Path(args.root), args.target, pull,
+                                parse_runs(_read(args.checks)),
+                                parse_pushes(_read(args.pushes)))
     except (OSError, git.GitError, maintainers.MaintainersError,
             classes.PolicyError, MergeError) as error:
         print(f'error: {error}')
         return 2
-    if decision.reasons:
-        reasons.append(f'by {classes.POLICY_PATH} the owner merges it')
-    report = render(pull, classes.render(decision, rules), reasons)
+    report = render(pull, found, reasons)
     print(report, end='')
     if args.summary:
         with open(args.summary, 'a', encoding='utf-8') as summary:

@@ -43,7 +43,9 @@ runs:
         git cat-file -e "${HEAD_SHA}^{commit}"
         tree="${RUNNER_TEMP}/pull-request"
         git worktree add --quiet --detach "${tree}" "${HEAD_SHA}"
-        base="$(git merge-base "origin/${BASE_REF}" "${HEAD_SHA}")"
+        # The whole name of the ref: a tag named like the short one would
+        # come first.
+        base="$(git merge-base "refs/remotes/origin/${BASE_REF}" "${HEAD_SHA}")"
         {
           echo "PR_TREE=${tree}"
           echo "PR_HEAD=${HEAD_SHA}"

@@ -4,7 +4,7 @@
 # required checks have passed. docs/ci.md, "Merging without a person",
 # says what that takes.
 #
-# Every trigger below runs this file, and all code in it, from the default
+# Both triggers below run this file, and all code in it, from the default
 # branch: a pull request cannot change what decides its merge. As in
 # gate.yml, nothing from the pull request is executed: the first job reads
 # it as data, with the default branch's code, and holds no secret.
@@ -13,8 +13,12 @@
 # agent's identity. It checks out nothing and runs no code of the
 # repository: it asks GitHub for a token, approves the head commit that the
 # first job named, and merges it. The key is a secret of the environment
-# `merge`, which only the default branch deploys to, so a workflow that a
-# pull request brings cannot read it.
+# `merge`, which only `main` deploys to, so a run of any other ref, such as
+# one that a pull request's own workflow starts, cannot read it.
+#
+# pull_request_target is no trigger: GitHub blocks it in a public
+# repository unless an event policy allows the workflow file, and this
+# file needs none.
 name: Merge
 
 on:
@@ -22,10 +26,8 @@ on:
   workflow_run:
     workflows: [CI, Gate]
     types: [completed]
-  # What can free a pull request whose checks have passed already.
-  pull_request_target:
-    types: [unlabeled, ready_for_review]
-  # By hand, or by whoever delivered the pull request.
+  # By hand, or by whoever delivered the pull request: after the label
+  # `hold` was taken off, or a draft was marked ready.
   workflow_dispatch:
     inputs:
       pull_request:
@@ -36,12 +38,17 @@ on:
 permissions: {}
 
 concurrency:
-  group: merge-${{ github.event.pull_request.number || github.event.workflow_run.head_sha || inputs.pull_request }}
+  group: merge-${{ github.event.workflow_run.head_branch || inputs.pull_request }}
   cancel-in-progress: false
 
 defaults:
   run:
     shell: bash
+
+env:
+  # The branch that this workflow merges into, and whose code it runs. The
+  # environment `merge` names it too.
+  DEFAULT_BRANCH: main
 
 jobs:
   decide:
@@ -49,7 +56,7 @@ jobs:
     # Nothing to do for a run on another branch, for a run of CI that a push
     # started, or for one that did not succeed.
     if: >-
-      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      github.ref == 'refs/heads/main'
       && (github.event_name != 'workflow_run'
       || (github.event.workflow_run.conclusion == 'success'
       && github.event.workflow_run.event != 'push'))
@@ -68,20 +75,20 @@ jobs:
         id: find
         env:
           GH_TOKEN: ${{ github.token }}
-          NUMBER: ${{ github.event.pull_request.number || inputs.pull_request }}
-          RUN_HEAD: ${{ github.event.workflow_run.head_sha }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          NUMBER: ${{ inputs.pull_request }}
+          RUN_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
           number="${NUMBER}"
-          if [[ -z "${number}" && "${RUN_HEAD}" =~ ^[0-9a-f]{40}$ ]]; then
-            # A run names the commit it was for, not always its pull request.
-            number="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${RUN_HEAD}/pulls" \
-              | jq -r --arg head "${RUN_HEAD}" --arg base "${DEFAULT_BRANCH}" \
-                '[.[] | select(.state == "open" and .head.sha == $head
-                  and .base.ref == $base)][0].number // empty')"
+          if [[ -z "${number}" && -n "${RUN_OWNER}" && -n "${RUN_BRANCH}" ]]; then
+            # A run names the branch it was for, not its pull request. One
+            # branch has at most one open pull request to a base.
+            number="$(gh api -X GET "repos/${GITHUB_REPOSITORY}/pulls" \
+              -f state=open -f base="${DEFAULT_BRANCH}" \
+              -f head="${RUN_OWNER}:${RUN_BRANCH}" --jq '.[0].number // empty')"
           fi
           if [[ ! "${number}" =~ ^[0-9]+$ ]]; then
-            echo 'No open pull request to the default branch has this head.'
+            echo 'No open pull request to the default branch is meant.'
             exit 0
           fi
           gh api "repos/${GITHUB_REPOSITORY}/pulls/${number}" \
@@ -89,10 +96,13 @@ jobs:
           jq -r '"number=\(.number)", "head=\(.head.sha)",
             "base_ref=\(.base.ref)", "state=\(.state)"' \
             "${RUNNER_TEMP}/pull.json" >> "${GITHUB_OUTPUT}"
+      # The head of the default branch as it is now, not as it was when the
+      # event came: a run may have waited.
       - name: Check out the default branch (the trusted code)
         if: steps.find.outputs.state == 'open'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          ref: ${{ env.DEFAULT_BRANCH }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
@@ -106,7 +116,7 @@ jobs:
           number: ${{ steps.find.outputs.number }}
           head: ${{ steps.find.outputs.head }}
           base-ref: ${{ steps.find.outputs.base_ref }}
-      - name: Check runs of its head
+      - name: Check runs of its head, and who pushed its branch
         if: steps.find.outputs.state == 'open'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -114,16 +124,23 @@ jobs:
           gh api --paginate \
             "repos/${GITHUB_REPOSITORY}/commits/${PR_HEAD}/check-runs?per_page=100" \
             --jq '.check_runs[]' | jq -s '.' > "${RUNNER_TEMP}/checks.json"
+          branch="$(jq -r '.head.ref' "${RUNNER_TEMP}/pull.json")"
+          gh api --paginate -X GET "repos/${GITHUB_REPOSITORY}/activity" \
+            -f ref="refs/heads/${branch}" -f per_page=100 \
+            | jq -s 'add // []' > "${RUNNER_TEMP}/pushes.json"
       - name: Decide
         id: decide
         if: steps.find.outputs.state == 'open'
         env:
           BASE_REF: ${{ steps.find.outputs.base_ref }}
         run: |
+          # The whole name of the ref: a tag named like the short one would
+          # come first.
           python -m ci.gate.merge --pull "${RUNNER_TEMP}/pull.json" \
-            --checks "${RUNNER_TEMP}/checks.json" --root "${PR_TREE}" \
-            --target "origin/${BASE_REF}" --output "${GITHUB_OUTPUT}" \
-            --summary "${GITHUB_STEP_SUMMARY}"
+            --checks "${RUNNER_TEMP}/checks.json" \
+            --pushes "${RUNNER_TEMP}/pushes.json" --root "${PR_TREE}" \
+            --target "refs/remotes/origin/${BASE_REF}" \
+            --output "${GITHUB_OUTPUT}" --summary "${GITHUB_STEP_SUMMARY}"
 
   merge:
     name: Merge
@@ -149,13 +166,16 @@ jobs:
           HEAD: ${{ needs.decide.outputs.head }}
         run: |
           pull="repos/${GITHUB_REPOSITORY}/pulls/${NUMBER}"
-          # What a person may have done since the decision.
-          since="$(gh api "${pull}" | jq -r --arg head "${HEAD}" '
+          # What somebody may have done since the decision.
+          since="$(gh api "${pull}" | jq -r --arg head "${HEAD}" \
+            --arg base "${DEFAULT_BRANCH}" '
             if .merged then "it was merged"
             elif .state != "open" then "it was closed"
             elif .draft then "it became a draft"
             elif .head.sha != $head then "its head moved"
-            elif any(.labels[]; .name == "hold") then "it got the label \"hold\""
+            elif .base.ref != $base then "its base changed"
+            elif any(.labels[]; (.name | ascii_downcase) == "hold")
+              then "it got the label \"hold\""
             else "" end')"
           if [[ -n "${since}" ]]; then
             echo "Left as it is: since the decision, ${since}." \

@@ -18,6 +18,7 @@ _ROOT = pathlib.Path(__file__).resolve().parents[2]
 _HEAD = 'a' * 40
 _APP = 15368
 _REQUIRED = (merge.Check('Lint', _APP), merge.Check('Unit tests', _APP))
+_OWNERS = frozenset({'owner'})
 _POLICY = {
     part:
         classes.OWNER if part in (classes.PROTECTED,
@@ -40,12 +41,16 @@ def _pull(**changes: object) -> dict:
         }],
         'head': {
             'ref': 'fix',
-            'sha': _HEAD
+            'sha': _HEAD,
+            'repo': {
+                'full_name': 'owner/project'
+            }
         },
         'base': {
             'ref': 'main',
             'repo': {
-                'default_branch': 'main'
+                'default_branch': 'main',
+                'full_name': 'owner/project'
             }
         },
     }
@@ -73,6 +78,22 @@ def _runs(*runs: dict) -> tuple[merge.Run, ...]:
     return merge.parse_runs(json.dumps(list(runs)))
 
 
+def _push(actor: str | None = 'owner',
+          after: str = _HEAD,
+          kind: str = 'push') -> dict:
+    return {
+        'activity_type': kind,
+        'after': after,
+        'actor': None if actor is None else {
+            'login': actor
+        }
+    }
+
+
+def _created(actor: str | None = 'owner', after: str = _HEAD) -> dict:
+    return _push(actor, after, 'branch_creation')
+
+
 class ParseTest(unittest.TestCase):
     """Reading what GitHub says."""
 
@@ -84,10 +105,21 @@ class ParseTest(unittest.TestCase):
                        draft=False,
                        base='main',
                        default='main',
+                       repository='owner/project',
+                       source='owner/project',
                        branch='fix',
                        head=_HEAD,
                        author='owner',
                        labels=frozenset({'documentation'})))
+
+    def test_a_head_whose_repository_is_gone(self):
+        found = merge.parse_pull(
+            json.dumps(_pull(head={
+                'ref': 'fix',
+                'sha': _HEAD,
+                'repo': None
+            })))
+        self.assertEqual(found.source, '')
 
     def test_what_is_no_pull_request(self):
         for text, words in (
@@ -100,8 +132,13 @@ class ParseTest(unittest.TestCase):
             (json.dumps(_pull(labels=['hold'])), 'a label .* has no "name"'),
             (json.dumps(_pull(head={
                 'ref': 'fix',
-                'sha': 'HEAD'
+                'sha': 'HEAD',
+                'repo': None
             })), '"head.sha" of .* is no commit'),
+            (json.dumps(_pull(head={
+                'ref': 'fix',
+                'sha': _HEAD
+            })), 'has no "head.repo"'),
             (json.dumps(_pull(base={'ref': 'main'})),
              'has no "base.repo.default_branch"'),
         ):
@@ -128,6 +165,32 @@ class ParseTest(unittest.TestCase):
             with self.subTest(text=text):
                 with self.assertRaisesRegex(merge.MergeError, words):
                     merge.parse_runs(text)
+
+    def test_the_activity_of_a_branch(self):
+        self.assertEqual(
+            merge.parse_pushes(
+                json.dumps([_push(None, 'b' * 40),
+                            _created('Owner', 'c' * 40)])),
+            (merge.Push('push', '', 'b' * 40),
+             merge.Push('branch_creation', 'Owner', 'c' * 40)))
+        self.assertEqual(merge.parse_pushes('[]'), ())
+
+    def test_what_is_no_activity(self):
+        for text, words in (
+            ('', 'is not JSON'),
+            ('{}', 'is no list'),
+            ('[{}]', 'has no "actor"'),
+            (json.dumps([{
+                **_push(), 'actor': {}
+            }]), 'has no "actor.login"'),
+            (json.dumps([{
+                'actor': None,
+                'after': _HEAD
+            }]), 'has no "activity_type"'),
+        ):
+            with self.subTest(text=text):
+                with self.assertRaisesRegex(merge.MergeError, words):
+                    merge.parse_pushes(text)
 
 
 class RequiredTest(unittest.TestCase):
@@ -200,12 +263,14 @@ class HeldTest(unittest.TestCase):
                          ['it is not open: its state is "closed"'])
         self.assertEqual(self.held(draft=True), ['it is a draft'])
         self.assertEqual(
-            self.held(base={
-                'ref': 'paper/toy',
-                'repo': {
-                    'default_branch': 'main'
-                }
-            }), ['its base is "paper/toy", not the default branch "main"'])
+            self.held(
+                base={
+                    'ref': 'paper/toy',
+                    'repo': {
+                        'default_branch': 'main',
+                        'full_name': 'owner/project'
+                    }
+                }), ['its base is "paper/toy", not the default branch "main"'])
         self.assertEqual(
             self.held(labels=[{
                 'name': 'bug'
@@ -217,13 +282,75 @@ class HeldTest(unittest.TestCase):
                 'name': 'hold'
             }])), 3)
 
-    def test_only_the_label_itself_holds(self):
+    def test_a_head_in_another_repository_is_not_taken(self):
+        self.assertEqual(
+            self.held(head={
+                'ref': 'fix',
+                'sha': _HEAD,
+                'repo': {
+                    'full_name': 'other/project'
+                }
+            }), ['its head branch is in another repository: "other/project"'])
+        self.assertEqual(
+            self.held(head={
+                'ref': 'fix',
+                'sha': _HEAD,
+                'repo': None
+            }), ['its head branch is in another repository: one that is gone'])
+
+    def test_the_label_holds_in_any_case_and_nothing_like_it_does(self):
+        for name in ('Hold', 'HOLD'):
+            self.assertEqual(self.held(labels=[{
+                'name': name
+            }]), ['it carries the label "hold"'])
         self.assertEqual(
             self.held(labels=[{
-                'name': 'Hold'
-            }, {
                 'name': 'on hold'
+            }, {
+                'name': 'holds'
             }]), [])
+
+
+class PushedTest(unittest.TestCase):
+    """Whether maintainers alone pushed the head branch."""
+
+    def pushed(self, *pushes: dict) -> list[str]:
+        """Why these pushes do not show that maintainers alone pushed."""
+        return merge.pushed_by_others(
+            merge.parse_pull(json.dumps(_pull())),
+            merge.parse_pushes(json.dumps(list(pushes))), _OWNERS)
+
+    def test_a_branch_that_maintainers_alone_pushed(self):
+        self.assertEqual(self.pushed(_created()), [])
+        self.assertEqual(
+            self.pushed(_push('Owner'), _push(after='b' * 40),
+                        _created(after='c' * 40)), [])
+
+    def test_anybody_else_who_pushed_is_named_once(self):
+        self.assertEqual(
+            self.pushed(_push(), _push('agent[bot]', 'b' * 40),
+                        _push('agent[bot]', 'd' * 40),
+                        _created(after='c' * 40)),
+            ['"agent[bot]" pushed to its head branch, who is no maintainer'])
+        self.assertEqual(
+            self.pushed(_push(), _created('else', 'c' * 40)),
+            ['"else" pushed to its head branch, who is no maintainer'])
+        self.assertEqual(self.pushed(_push(None), _created(after='c' * 40)), [
+            '"somebody without a login" pushed to its head branch, who is no '
+            'maintainer'
+        ])
+
+    def test_a_list_without_the_creation_of_the_branch_shows_nothing(self):
+        self.assertEqual(self.pushed(_push()), [
+            'GitHub does not list the creation of its head branch, so not '
+            'everybody who pushed to it is known'
+        ])
+        self.assertEqual(len(self.pushed()), 2)
+
+    def test_a_list_that_does_not_reach_the_head_shows_nothing(self):
+        self.assertEqual(
+            self.pushed(_push(after='b' * 40), _created(after='c' * 40)),
+            ['GitHub lists no push that left its head branch at its head'])
 
 
 class UnmetTest(unittest.TestCase):
@@ -300,14 +427,20 @@ class MainTest(git_fixture.GitTestCase):
     def run_main(self,
                  pull: dict | None = None,
                  runs: list[dict] | None = None,
-                 text: str | None = None) -> tuple[int, str, str]:
+                 pushes: list[dict] | None = None,
+                 text: str | None = None,
+                 target: str | None = None) -> tuple[int, str, str]:
         """Runs the command on the branch.
 
         Args:
             pull: The fields of the pull request that differ from an open
                 one of a maintainer at the branch's head.
             runs: Its check runs; by default every required one passed.
+            pushes: The activity of its branch; by default a maintainer
+                created it at its head.
             text: What the file of the pull request holds, if not ``pull``.
+            target: The revision of its base branch, if not the first
+                commit.
 
         Returns:
             The exit code, what it printed and what it wrote as its output.
@@ -315,13 +448,19 @@ class MainTest(git_fixture.GitTestCase):
         head = self.git('rev-parse', 'HEAD').strip()
         found = _pull(head={
             'ref': 'fix',
-            'sha': head
+            'sha': head,
+            'repo': {
+                'full_name': 'owner/project'
+            }
         },
                       user={'login': self.author})
         found.update(pull or {})
+        if pushes is None:
+            pushes = [_created(self.author, head)]
         (self.folder / 'pull.json').write_text(text or json.dumps(found))
         (self.folder / 'checks.json').write_text(
             json.dumps(self.passed if runs is None else runs))
+        (self.folder / 'pushes.json').write_text(json.dumps(pushes))
         output = self.folder / 'output'
         output.write_text('')
         out = io.StringIO()
@@ -329,8 +468,9 @@ class MainTest(git_fixture.GitTestCase):
             code = merge.main([
                 '--pull',
                 str(self.folder / 'pull.json'), '--checks',
-                str(self.folder / 'checks.json'), '--root',
-                str(self.root), '--target', self.target, '--output',
+                str(self.folder / 'checks.json'), '--pushes',
+                str(self.folder / 'pushes.json'), '--root',
+                str(self.root), '--target', target or self.target, '--output',
                 str(output), '--summary',
                 str(self.folder / 'summary.md')
             ])
@@ -366,12 +506,29 @@ class MainTest(git_fixture.GitTestCase):
                 self.assertTrue(output.startswith('merge=false\n'))
                 self.assertIn(f'its author "{author}" is no maintainer', text)
 
+    def test_a_push_of_anybody_else_to_a_maintainers_branch_is_left(self):
+        first = self.commit({'loopgt/tool.py': 'x = 2\n'})
+        head = self.commit({'loopgt/tool.py': 'x = 3\n'})
+        _, text, output = self.run_main(pushes=[
+            _push('loopgt-agent[bot]', head),
+            _created(self.author, first)
+        ])
+        self.assertTrue(output.startswith('merge=false\n'))
+        self.assertIn(
+            '\n    "loopgt-agent[bot]" pushed to its head branch, who is no '
+            'maintainer\n', text)
+        self.assertIn('it needs no person to merge it', text)
+        _, text, output = self.run_main(pushes=[])
+        self.assertTrue(output.startswith('merge=false\n'))
+        self.assertIn('GitHub does not list the creation of its head branch',
+                      text)
+
     def test_a_label_a_draft_or_a_missing_check_holds_it(self):
         self.commit({'loopgt/tool.py': 'x = 2\n'})
         for pull, runs, words in (
             ({
                 'labels': [{
-                    'name': 'hold'
+                    'name': 'Hold'
                 }]
             }, None, 'it carries the label "hold"'),
             ({
@@ -400,17 +557,34 @@ class MainTest(git_fixture.GitTestCase):
         # Only what the branch changed is placed, not what its base gained.
         self.assertIn('\n    code: 1 path(s)\n', text)
 
+    def test_a_tag_named_like_the_base_does_not_stand_in_for_it(self):
+        self.commit({'README.md': 'A project.\n'})
+        inside = self.commit({'loopgt/tool.py': 'x = 2\n'})
+        self.git('update-ref', 'refs/remotes/origin/main', self.target)
+        # The tag hides the first commit from whoever asks by the short
+        # name, which is why the workflow asks by the whole one.
+        self.git('tag', 'origin/main', f'{inside}~1')
+        self.assertEqual(self.git('rev-parse', '--verify', '-q', 'origin/main'),
+                         self.git('rev-parse', f'{inside}~1'))
+        _, text, output = self.run_main(target='refs/remotes/origin/main')
+        self.assertTrue(output.startswith('merge=false\n'))
+        self.assertIn('\n    public_text: 1 path(s)\n', text)
+
     def test_what_does_not_read_is_an_error_and_merges_nothing(self):
         self.commit({'loopgt/tool.py': 'x = 2\n'})
         code, text, output = self.run_main(text='{}')
         self.assertEqual(code, 2)
         self.assertIn('error: the pull request has no "labels"', text)
         self.assertEqual(output, '')
-        code, text, output = self.run_main(
-            {'head': {
+        code, text, output = self.run_main({
+            'head': {
                 'ref': 'fix',
-                'sha': 'b' * 40
-            }})
+                'sha': 'b' * 40,
+                'repo': {
+                    'full_name': 'owner/project'
+                }
+            }
+        })
         self.assertEqual(code, 2)
         self.assertIn('error: git merge-base', text)
         self.assertEqual(output, '')
@@ -429,11 +603,10 @@ class WorkflowTest(unittest.TestCase):
         self.text = (_ROOT / '.github/workflows/merge.yml').read_text()
         self.decide, self.merge = self.text.split('\n  merge:\n')
 
-    def test_no_trigger_is_a_pull_requests_own_event(self):
+    def test_no_trigger_is_an_event_of_the_pull_request(self):
         triggers = self.text.split('\non:\n')[1].split('\npermissions:')[0]
-        self.assertEqual(
-            re.findall(r'^  (\w+):', triggers, re.M),
-            ['workflow_run', 'pull_request_target', 'workflow_dispatch'])
+        self.assertEqual(re.findall(r'^  (\w+):', triggers, re.M),
+                         ['workflow_run', 'workflow_dispatch'])
 
     def test_it_follows_the_workflows_of_the_required_checks(self):
         names = set()
@@ -456,6 +629,11 @@ class WorkflowTest(unittest.TestCase):
         self.assertNotIn(': write', self.decide)
         self.assertIn('persist-credentials: false', self.decide)
 
+    def test_the_trusted_code_is_the_default_branch_as_it_is_now(self):
+        self.assertIn('\n  DEFAULT_BRANCH: main\n', self.text)
+        self.assertIn("github.ref == 'refs/heads/main'", self.decide)
+        self.assertIn('          ref: ${{ env.DEFAULT_BRANCH }}\n', self.decide)
+
     def test_an_action_of_another_repository_is_pinned_to_a_commit(self):
         used = re.findall(r'uses: (\S+)', self.text)
         self.assertEqual(len(used), 4)
@@ -468,9 +646,20 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn('-f commit_id="${HEAD}"', self.merge)
         self.assertIn('-f sha="${HEAD}"', self.merge)
         self.assertIn('.head.sha != $head', self.merge)
+        self.assertIn('.base.ref != $base', self.merge)
 
     def test_the_label_is_the_one_that_the_decision_reads(self):
-        self.assertIn(f'.name == "{merge.HOLD}"', self.merge)
+        self.assertIn(f'(.name | ascii_downcase) == "{merge.HOLD}"', self.merge)
+        self.assertEqual(merge.HOLD, merge.HOLD.lower())
+
+    def test_a_base_branch_is_named_by_its_whole_ref(self):
+        for path in ('.github/workflows/merge.yml',
+                     '.github/workflows/gate.yml',
+                     '.github/actions/pull-request-tree/action.yml'):
+            text = (_ROOT / path).read_text()
+            with self.subTest(path=path):
+                self.assertIn('"refs/remotes/origin/${BASE_REF}"', text)
+                self.assertNotRegex(text, r'(?<!refs/remotes/)origin/\$')
 
 
 if __name__ == '__main__':
