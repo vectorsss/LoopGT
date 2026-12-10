@@ -1,0 +1,9 @@
+The Setup for `maximin_share` says what the owner's statement says, so my verdict is **APPROVE**, with no required changes and no doubts for a human. The review is in `domains/maximin_share/setup_review_agent.md`.
+
+- **Definitions:** each one matches the statement. In particular, the maximin share takes the maximum of the minimum over complete three-bundle partitions, with empty bundles allowed. It is not the proportional share, which would have settled the question wrongly.
+- **Degenerate instances:** chores are excluded by `Valid`, and any number of agents other than three by the type. Instances with few or no items stay in, as the statement allows.
+- **The quantity:** the Setup states the question through the gap `1 - r`, which swaps the two bounds. I proved in Lean, in a scratch file in the run directory, that both directions unfold to the statement's lower and upper bounds.
+- **Calibration:** the cited targets match their sources. A brute force over all `3^9` partitions of the nine-item example gives maximin shares of 40, 40 and 40, and a best ratio of exactly 39/40.
+- **Records and commands:** both source records are right and their links open. The selftest, `freeze check` and `lake build` pass. The eight calibration proofs in `Proofs.lean` are still `sorry`; that file is not part of the unit.
+
+The review also lists three optional wording suggestions. I changed no file of the unit.

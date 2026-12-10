@@ -1,0 +1,15 @@
+I proved `upper (1/22)`: every three-agent instance with goods has a 21/22-MMS allocation, up from the published 11/12. The audit reports `LoopGT.MaximinShare.MmsThreeAgentsGoodsUpper1Over22.solution` as `proved`, resting only on the three standard axioms. It is committed as `af993c7` on this branch and not pushed.
+
+**How the proof works:**
+1. Scale every agent's maximin bundles to 22 and suppose no allocation gives everyone 21. Then, for each agent's partition, the other two agents both accept the same single bundle and no other.
+2. Take two agents' partitions as a 3×3 grid of cells. A 50-leaf case tree, found by LP search and checked in the Lean kernel with `decide +kernel`, shows the overlap of the two accepted bundles is worth little to the three agents together.
+3. Apply this to all three pairs. The three accepted bundles would then be worth more than all the items, which is a contradiction.
+
+**Going lower:** I also tried gaps of 2/45, 1/23 and 1/24, and stopped those searches unfinished. At 2/45 and 1/23, floating-point search found values where every allocation built from only two agents' partitions fails. A better bound there will need bundles that split cells by the third agent's partition as well.
+
+The starting point was Feige and Norkin's 11/12 proof ([arXiv:2205.05363](https://arxiv.org/abs/2205.05363)). A short web search found no better published bound; it also pointed to [arXiv:2510.10423](https://arxiv.org/html/2510.10423), which cites 11/12 but which I did not read in full.
+
+ATTEMPT: proved 1/22
+METHOD: For each pair of agents, a 50-leaf kernel-checked case tree on the 3×3 grid of their maximin partitions, with the third agent, bounds the overlap of the bundles the other agents accept, and adding the three pairs' bounds gives a contradiction.
+OBSTACLE: none
+SEARCHED: c = 2/45, 1/23 and 1/24, on the 27 cells of the three maximin partitions; floating-point LP branch and bound with backjumping, stopped unfinished (at most about 15 minutes per run); no proof found, and at 2/45 and 1/23 values exist where every allocation built from two agents' partitions fails

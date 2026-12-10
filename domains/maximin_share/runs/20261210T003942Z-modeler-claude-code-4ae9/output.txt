@@ -1,0 +1,31 @@
+The challenge `maximin_share@mms_three_agents_goods` is drafted, with its calibration, source records and a certificate module. The three Lean modules build and pass the Lean lint; the only `sorry` is the proof of `check_sound`, left for the Prover. The ledger and freeze checks pass. In a trial audit with placeholder proofs, since deleted, no calibration target came out `vacuous`. Nothing is committed.
+
+## What the challenge says
+
+A solution's value `c` is the gap `1 - r`, as the Setup states it, so the two sides swap:
+
+| Side | What it proves about `r` | Core predicate | Baseline |
+|---|---|---|---|
+| `lower c` | an upper bound `1 - c` below 39/40 | `RaisesLowerBoundInLimit` | 1/40: Feige, Sapir and Tauber, Theorem 1 |
+| `upper c` | a lower bound `1 - c` above 11/12 | `LowersUpperBound`, with the `Witness` conjunct | 1/12: Feige and Norkin, Theorem 12 (computer assisted) |
+
+I opened both sources, and two web searches found no newer bound.
+
+## Calibration
+
+There are 13 targets: two `monotone`, one `floor`, one `baseline`, one `known`, and one `distinguish` for each of the eight misreadings.
+
+- **Floor:** it covers `c < 1/40`, not `c = 1/40`. Ruling out 1/40 itself would settle an open part of the question.
+- **Misreading 5, any number of agents:** no counterexample instance can be stated, because `exceedsGap` only takes three agents. The type excludes the misreading, and `inLimit` and `goodsThreeAgents` fix `lower` to three agents.
+- **Misreadings on the open range:** for some, such as swapped baselines or a cap of nine items, the target can't be proved under the misreading, but it isn't outright false either.
+
+## Certificate module
+
+It serves `lower`: a solver gives integer item values and each agent's partition, and `check` searches all allocations. With the baseline lowered for the test, it accepted the published nine-item instance at a gap of 1/40 and refused it at 1/39. A prototype of the search handled a synthetic 27-item instance in under a second.
+
+## For a human
+
+- Confirm that you are happy with solutions being submitted as gaps rather than as values of `r`.
+- The 11/12 baseline rests on the output of an online solver. I did not rerun it.
+
+My decisions are in `notes/maximin_share_mms_three_agents_goods_modeler_decisions.md`.

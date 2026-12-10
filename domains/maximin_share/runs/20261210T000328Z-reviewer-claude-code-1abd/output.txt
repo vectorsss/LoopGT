@@ -1,0 +1,18 @@
+The question is still open, and your two bounds, $11/12$ and $39/40$, are the best published. The search is finished, and the report is in `notes/sources/maximin_share/mms_three_agents_goods_literature.md`. It marks the question `ANSWERED: no`.
+
+- **Latest confirmation:** Feige and Grinberg (arXiv:2612.06238, 3 December 2026) still give both values as the best known.
+- **Upper bound:** I checked the published nine-item instance by brute force. Every maximin share is 40, and the best allocation leaves some agent with 39.
+- **Lower bound:** the proof of $11/12$ relies on a mixed integer program run in an online solver, which I did not rerun. I found only the arXiv preprint, with no journal or proceedings version.
+- **Definitions:** yours agree with the standard ones. If one agent's maximin share is replaced by her proportional share, the answer becomes exactly $11/12$, so a model that makes this swap would wrongly settle the question.
+
+**Texts:** I added six PDFs to the folder. Two texts remain to fetch by hand, Gourvès and Monnot 2019 and Budish 2011; neither can change the answer.
+
+**Where I searched:**
+- arXiv, by keyword and recent listings
+- the papers citing your two references, through Semantic Scholar and OpenAlex
+- one survey, Wikipedia's pages on the topic, and general web searches, including for AI-found or computer-found instances
+
+**What I did not find or could not check:**
+- I found no improved bound for three agents, no instance with ten or more items worse than $39/40$, and no exact value.
+- Google Scholar was not searched, DBLP refused automated access, and I searched no textbooks.
+- I picked citing papers by title and read most of them only in part, so a result mentioned only inside an unrelated paper could be missed.

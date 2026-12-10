@@ -1,0 +1,7 @@
+{
+  "theorem": "LoopGT.MaximinShare.MmsThreeAgentsGoodsUpper1Over22.solution",
+  "statement": "LoopGT.MaximinShare.MmsThreeAgentsGoodsUpper1Over22.Stmt_solution",
+  "challenge": "mms_three_agents_goods",
+  "side": "upper",
+  "value": "1/22"
+}

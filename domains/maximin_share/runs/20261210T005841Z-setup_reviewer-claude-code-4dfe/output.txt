@@ -1,0 +1,18 @@
+I approve the challenge `maximin_share@mms_three_agents_goods`, with no required changes. The review ends with `VERDICT: APPROVE`.
+
+- **Statement:** `lower` and `upper` say what the question asks, through the gap `1 - r`, so the question's two bounds change places. Neither side can be won trivially.
+- **Baselines:** `1/40` matches Feige, Sapir and Tauber, Theorem 1, and `1/12` matches Feige and Norkin, Theorem 12. Two web searches found no newer bound.
+- **Calibration:** all 13 targets say what their kinds require, and each of the eight misreadings is ruled out. I rechecked the facts about the calibration's instances by enumerating all allocations.
+- **Builds:** the challenge, its calibration and the calibration's proofs all build. I did not rerun the audit.
+
+I left two optional suggestions:
+- A sentence in the docstring of `Stmt_gapSides` is imprecise about which predicate it means.
+- `Stmt_gapSides` could also state `upperBaseline = 1/12` outright.
+
+The review lists both papers under "Unverified sources". I read each in part, did not read the WINE proceedings version, and did not rerun the solver computation behind `11/12`.
+
+`check_sound` in `Certificate.lean` is still a `sorry`. That file is outside this review.
+
+The review is in `domains/maximin_share/challenges/mms_three_agents_goods_review_agent.md`.
+
+Sources: [arXiv:2104.04977](https://arxiv.org/abs/2104.04977), [arXiv:2205.05363](https://arxiv.org/abs/2205.05363), [arXiv:2511.13056](https://arxiv.org/pdf/2511.13056v1), [arXiv:2611.41740](https://arxiv.org/pdf/2611.41740)

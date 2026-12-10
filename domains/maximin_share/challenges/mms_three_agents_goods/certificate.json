@@ -1,0 +1,9 @@
+{
+  "challenge": "maximin_share@mms_three_agents_goods",
+  "side": "lower",
+  "objects": [
+    ["items", "share", "need"],
+    ["value", "bundle"],
+    ["first", "second", "third"]
+  ]
+}

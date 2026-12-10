@@ -1,0 +1,14 @@
+All 13 calibration targets of `maximin_share@mms_three_agents_goods` are proved, and no target turned out false.
+
+- **Audit:** `python -m loopgt audit maximin_share` exits 0. It reports each of the 13 targets, and the Setup's 8, as `proved` from the three standard axioms alone.
+- **Other checks:** The Lean lint finds nothing in the new file, and `freeze check` passes. Nothing is committed.
+
+The proofs are in `lean/LoopGT/Domains/MaximinShare/Challenges/MmsThreeAgentsGoods/Calibration/Proof.lean`, the only Lean file I wrote:
+
+- **Unit items:** the maximin shares follow from a pigeonhole bound, since some bundle is worth at most a third of the total, rounded down.
+- **Nine and ten items:** the kernel checks all `3^9` allocations of `nineItems`, and some agent always receives at most 39. `tenItems` reduces to this, since its tenth item is worth 0.
+- **Proportional instance:** the kernel checks all `3^8` partitions to show that agent U's maximin share is at most 33. An explicit allocation then gives every agent her share.
+- **`upper` and `lower`:** two equivalences restate them through `HasMMSAllocation`, and the remaining targets follow from those.
+
+- **No import of the domain's proofs:** the file does not import the domain's `Proofs.lean`, though a few lemmas overlap. This way the calibration's record will not depend on a file that may change later. The decision is in `notes/maximin_share_mms_three_agents_goods_prover_decisions.md`.
+- **Still open:** `Certificate.lean` still has a `sorry` in `check_sound`, which was not part of this task.

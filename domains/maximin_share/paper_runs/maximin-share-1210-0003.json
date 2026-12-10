@@ -1,0 +1,354 @@
+{
+  "schema": 1,
+  "domain": "maximin_share",
+  "branch": "paper/maximin-share-1210-0003",
+  "source": {
+    "name": "mms_three_agents_goods_statement.md",
+    "sha256": "9e76ad7a1c62d0080bb868dd7bdc10cde7b1e89aa459452d517499be8006fbf2",
+    "description": null
+  },
+  "options": {
+    "until": "solve",
+    "candidates": 1,
+    "challenges": 4,
+    "allow_open_calibration": false,
+    "checkers": false,
+    "max_rounds": 2,
+    "bot": false,
+    "auto_solve": true,
+    "solvers": 2,
+    "solve_rounds": 1,
+    "survey": false,
+    "planning": true
+  },
+  "recorded": "2026-12-10T10:06:52+00:00",
+  "stages": [
+    {
+      "line": "setup maximin_share",
+      "merged": true,
+      "runs": [
+        "20261210T001534Z-modeler-claude-code-42b7",
+        "20261210T002137Z-setup_reviewer-claude-code-fba9"
+      ]
+    },
+    {
+      "line": "calibrate maximin_share",
+      "merged": true,
+      "runs": [
+        "20261210T002458Z-prover-claude-code-1b86"
+      ]
+    },
+    {
+      "line": "survey maximin_share",
+      "merged": true,
+      "runs": [
+        "20261210T000328Z-reviewer-claude-code-1abd"
+      ]
+    },
+    {
+      "line": "challenge maximin_share@mms_three_agents_goods",
+      "merged": true,
+      "runs": [
+        "20261210T003445Z-setup_reviewer-claude-code-2a18",
+        "20261210T003942Z-modeler-claude-code-4ae9",
+        "20261210T005424Z-prover-claude-code-6ac8",
+        "20261210T005841Z-setup_reviewer-claude-code-4dfe"
+      ]
+    },
+    {
+      "line": "solve maximin_share:mms_three_agents_goods_upper_1_over_22",
+      "merged": true,
+      "runs": [
+        "20261210T010414Z-solver-claude-code-6f74"
+      ]
+    },
+    {
+      "line": "seal maximin_share:mms_three_agents_goods_upper_1_over_22",
+      "merged": true,
+      "runs": []
+    },
+    {
+      "line": "manual",
+      "merged": true,
+      "runs": []
+    },
+    {
+      "line": "solve maximin_share@mms_three_agents_goods",
+      "merged": false,
+      "runs": [
+        "20261210T010414Z-solver-claude-code-f952"
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "stage": "survey maximin_share",
+      "entry": {
+        "run_id": "20261210T000328Z-reviewer-claude-code-1abd",
+        "role": "reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.341",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "e4388bf895c276e1204efb160e24c8c77d844a6b",
+        "started": "2026-12-10T00:03:28+00:00",
+        "finished": "2026-12-10T00:15:34+00:00",
+        "tokens": {
+          "input_tokens": 274229,
+          "output_tokens": 47346,
+          "cache_read_input_tokens": 1763706,
+          "cache_creation_input_tokens": 210578
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "setup maximin_share",
+      "entry": {
+        "run_id": "20261210T001534Z-modeler-claude-code-42b7",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.341",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "e4388bf895c276e1204efb160e24c8c77d844a6b",
+        "started": "2026-12-10T00:15:34+00:00",
+        "finished": "2026-12-10T00:21:37+00:00",
+        "tokens": {
+          "input_tokens": 30,
+          "output_tokens": 35541,
+          "cache_read_input_tokens": 1594492,
+          "cache_creation_input_tokens": 166926
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "setup maximin_share",
+      "entry": {
+        "run_id": "20261210T002137Z-setup_reviewer-claude-code-fba9",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.341",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "e4388bf895c276e1204efb160e24c8c77d844a6b",
+        "started": "2026-12-10T00:21:37+00:00",
+        "finished": "2026-12-10T00:24:37+00:00",
+        "tokens": {
+          "input_tokens": 18,
+          "output_tokens": 16461,
+          "cache_read_input_tokens": 504451,
+          "cache_creation_input_tokens": 94918
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "calibrate maximin_share",
+      "entry": {
+        "run_id": "20261210T002458Z-prover-claude-code-1b86",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.341",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "f2781c8246615588e0fbba5eb7d6844f75a4d10b",
+        "started": "2026-12-10T00:24:58+00:00",
+        "finished": "2026-12-10T00:34:03+00:00",
+        "tokens": {
+          "input_tokens": 36,
+          "output_tokens": 24013,
+          "cache_read_input_tokens": 1406534,
+          "cache_creation_input_tokens": 99616
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge maximin_share@mms_three_agents_goods",
+      "entry": {
+        "run_id": "20261210T003445Z-setup_reviewer-claude-code-2a18",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.341",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "87ec58f9febf8584457869d096bf9aab84c6f17a",
+        "started": "2026-12-10T00:34:45+00:00",
+        "finished": "2026-12-10T00:39:42+00:00",
+        "tokens": {
+          "input_tokens": 254203,
+          "output_tokens": 40001,
+          "cache_read_input_tokens": 924913,
+          "cache_creation_input_tokens": 200847
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge maximin_share@mms_three_agents_goods",
+      "entry": {
+        "run_id": "20261210T003942Z-modeler-claude-code-4ae9",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.341",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "87ec58f9febf8584457869d096bf9aab84c6f17a",
+        "started": "2026-12-10T00:39:42+00:00",
+        "finished": "2026-12-10T00:54:15+00:00",
+        "tokens": {
+          "input_tokens": 30364,
+          "output_tokens": 68536,
+          "cache_read_input_tokens": 3630275,
+          "cache_creation_input_tokens": 225301
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge maximin_share@mms_three_agents_goods",
+      "entry": {
+        "run_id": "20261210T005424Z-prover-claude-code-6ac8",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.341",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "87ec58f9febf8584457869d096bf9aab84c6f17a",
+        "started": "2026-12-10T00:54:24+00:00",
+        "finished": "2026-12-10T00:58:21+00:00",
+        "tokens": {
+          "input_tokens": 20,
+          "output_tokens": 20693,
+          "cache_read_input_tokens": 662635,
+          "cache_creation_input_tokens": 95508
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge maximin_share@mms_three_agents_goods",
+      "entry": {
+        "run_id": "20261210T005841Z-setup_reviewer-claude-code-4dfe",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.341",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "87ec58f9febf8584457869d096bf9aab84c6f17a",
+        "started": "2026-12-10T00:58:42+00:00",
+        "finished": "2026-12-10T01:03:02+00:00",
+        "tokens": {
+          "input_tokens": 28882,
+          "output_tokens": 24284,
+          "cache_read_input_tokens": 1198076,
+          "cache_creation_input_tokens": 155777
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve maximin_share@mms_three_agents_goods",
+      "entry": {
+        "run_id": "20261210T010414Z-solver-claude-code-f952",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.341",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "c801a731b3c2e7ddbe9422f438a7a36f9c023bff",
+        "started": "2026-12-10T01:04:14+00:00",
+        "finished": "2026-12-10T06:59:06+00:00",
+        "tokens": {
+          "input_tokens": 60965,
+          "output_tokens": 62410,
+          "cache_read_input_tokens": 3651554,
+          "cache_creation_input_tokens": 416983
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve maximin_share:mms_three_agents_goods_upper_1_over_22",
+      "entry": {
+        "run_id": "20261210T010414Z-solver-claude-code-6f74",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.341",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "c801a731b3c2e7ddbe9422f438a7a36f9c023bff",
+        "started": "2026-12-10T01:04:14+00:00",
+        "finished": "2026-12-10T02:15:26+00:00",
+        "tokens": {
+          "input_tokens": 14686,
+          "output_tokens": 138564,
+          "cache_read_input_tokens": 12237905,
+          "cache_creation_input_tokens": 301046
+        },
+        "outcome": "completed"
+      }
+    }
+  ],
+  "calibration": {
+    "proved": [
+      "LoopGT.MaximinShare.allButOneSame",
+      "LoopGT.MaximinShare.exceedsGapMonotone",
+      "LoopGT.MaximinShare.familyNonempty",
+      "LoopGT.MaximinShare.fewItems",
+      "LoopGT.MaximinShare.mmsIsGreatest",
+      "LoopGT.MaximinShare.mmsLeProportional",
+      "LoopGT.MaximinShare.nineItems",
+      "LoopGT.MaximinShare.nineItemsGap"
+    ]
+  },
+  "candidates": [],
+  "aside": [],
+  "questions_not_sealed": [],
+  "searched": [
+    {
+      "challenge": "maximin_share@mms_three_agents_goods",
+      "side": "lower",
+      "run_id": "20261210T010414Z-solver-claude-code-f952",
+      "text": "three agents, all structures of 9 to 13 items up to symmetry, 60,794 sampled structures of 15 and 16 items (7,787 cut off by the node limit) and 380 extensions of near misses to 14 to 16 items (334 cut off); floating-point LP branch and bound; no ratio below 39/40 (thresholds 0.97499 up to 13 items, 0.9749 above), and 41/42 the best found without the known 9-item core"
+    },
+    {
+      "challenge": "maximin_share@mms_three_agents_goods",
+      "side": "upper",
+      "run_id": "20261210T010414Z-solver-claude-code-6f74",
+      "text": "c = 2/45, 1/23 and 1/24, on the 27 cells of the three maximin partitions; floating-point LP branch and bound with backjumping, stopped unfinished (at most about 15 minutes per run); no proof found, and at 2/45 and 1/23 values exist where every allocation built from two agents' partitions fails"
+    }
+  ]
+}
