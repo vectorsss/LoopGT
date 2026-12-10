@@ -5,13 +5,12 @@ from loopgt.records import frontier
 from loopgt.records import ledger
 from loopgt.records import paper_runs
 from loopgt.records import statement
-from loopgt.website import bounds_bar
+from loopgt.website import chain
 from loopgt.website import layout
 from loopgt.website import markup
 from loopgt.website.markup import el
 from loopgt.website.markup import join
 from loopgt.website import models
-from loopgt.website import pages
 from loopgt.website import paper_page
 from loopgt.website import runs
 from loopgt.website import wording
@@ -62,20 +61,6 @@ def _targets(page: layout.Page, model: models.Model) -> markup.Html:
     return layout.section(wording.CALIBRATION, *content, anchor='reproduced')
 
 
-def _results(page: layout.Page, model: models.Model) -> markup.Html | None:
-    """Returns the claims on the model; its solutions are with its
-    questions."""
-    found = [
-        r for r in page.corpus.results
-        if r.record.domain == model.name and r.is_claim
-    ]
-    if not found:
-        return None
-    return layout.section(f'{wording.CLAIMS_ON_MODEL}: {len(found)}',
-                          pages.claim_rows(page, found),
-                          anchor='results')
-
-
 def _findings(page: layout.Page, model: models.Model) -> markup.Html:
     """Returns the findings, each with its id."""
     base = models.path(model.name, ledger.FINDINGS_NAME)
@@ -95,22 +80,6 @@ def _findings(page: layout.Page, model: models.Model) -> markup.Html:
                           el('p', layout.badge(wording.NOT_REVIEWED, 'amber')),
                           *content,
                           anchor='findings')
-
-
-def _questions(page: layout.Page, model: models.Model) -> markup.Html | None:
-    """Returns the questions of the model as the list of questions shows
-    them: bounds, solutions and where each stands."""
-    found = pages.listed_order(model)
-    if not found:
-        return None
-    return layout.section(
-        f'{wording.MODEL_QUESTIONS}: {len(model.questions)}',
-        el('p', bounds_bar.standing(page, [model]), ' ',
-           layout.badge(wording.NOT_REVIEWED, 'amber')),
-        el('ol',
-           *(pages.question_row(page, model, question) for question in found),
-           class_='qlist'),
-        anchor='questions')
 
 
 def _text(page: layout.Page, label: str, content: str | None,
@@ -225,9 +194,8 @@ def render(page: layout.Page, model: models.Model) -> str:
                        _head(page, model),
                        about,
                        _targets(page, model),
-                       _results(page, model),
+                       chain.section(page, model),
                        _findings(page, model),
-                       _questions(page, model),
                        _papers(page, model),
                        runs.section(model.runs, wording.RUNS_OF_MODEL,
                                     f'{paths.DOMAINS_DIR}/{model.name}',

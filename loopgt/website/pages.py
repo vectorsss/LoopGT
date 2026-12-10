@@ -3,11 +3,11 @@
 import collections
 from collections.abc import Sequence
 
-from loopgt.records import frontier
 from loopgt.records import ledger
 from loopgt.records import sources
 from loopgt.website import bounds
 from loopgt.website import bounds_bar
+from loopgt.website import chain
 from loopgt.website import figure_wording
 from loopgt.website import history
 from loopgt.website import informal_view
@@ -15,7 +15,6 @@ from loopgt.website import layout
 from loopgt.website import loop_figure
 from loopgt.website import markup
 from loopgt.website.markup import el
-from loopgt.website import models
 from loopgt.website import papers
 from loopgt.website import roles_figure
 from loopgt.website import results
@@ -418,22 +417,10 @@ def _reference(page: layout.Page, paper: papers.Paper) -> markup.Html:
         el('span', ' — ', *why, class_='why'))
 
 
-def _answers(page: layout.Page) -> dict[str, list[models.Question]]:
-    """Returns the questions that each result answered, as the registers
-    record them, by the result's id."""
-    found = collections.defaultdict(list)
-    for model in page.corpus.models:
-        for question in model.retired:
-            answered = question.record.get('answered_by')
-            if isinstance(answered, str):
-                found[answered].append(question)
-    return found
-
-
 def claim_rows(page: layout.Page,
                found: Sequence[results.Result]) -> markup.Html:
     """Returns claims, each with the questions it answered."""
-    answers = _answers(page)
+    answering = chain.answers(page)
     rows = []
     for result in found:
         answered = [
@@ -441,7 +428,7 @@ def claim_rows(page: layout.Page,
                 markup.join(f'{question.label} · ' if question.label else None,
                             page.inline(question.title)),
                 layout.question_path(question.question_id))
-            for question in answers.get(result.result_id, ())
+            for question in answering.get(result.result_id, ())
         ]
         rows.append(
             el('li', page.result_head(result),
@@ -464,19 +451,9 @@ def _origin(page: layout.Page, result: results.Result,
             wording.CLAIM_NEW,
             page.paper(model) if model else page.model(result.record.domain)
         ]
-    places = collections.defaultdict(list)
-    for relation in found:
-        if relation.label == wording.CONTAINS:
-            places[relation.paper].append(', '.join(
-                filter(None, (relation.value, relation.place))))
-    for paper, where in places.items():
-        # The paper just named is not named again.
-        named = (wording.THE_PAPER
-                 if paper is model and not answered else page.paper(paper))
-        parts += [
-            ' · ', named, wording.CLAIM_CONTAINED,
-            '; '.join(filter(None, where))
-        ]
+    # The paper just named is not named again.
+    for phrase in chain.contained(page, result, None if answered else model):
+        parts += [' · ', *phrase]
     return markup.join(*parts)
 
 
@@ -569,64 +546,15 @@ def model_list(page: layout.Page) -> str:
                        current=wording.MODELS)
 
 
-def question_row(page: layout.Page, model: models.Model,
-                 question: models.Question) -> markup.Html:
-    """Returns a question in one row of the list: its number, its title, its
-    bounds and where it stands."""
-    title = page.inline(question.title, models.path(model.name, frontier.NAME))
-    if question.question_id:
-        title = page.link(title, layout.question_path(question.question_id))
-    found = [
-        bound.result_id
-        for bound in (question.challenge.history if question.challenge else ())
-        if bound.result_id
-    ]
-    solved = len(found)
-    if solved and question.question_id:
-        title = markup.join(
-            title, el('br'),
-            page.link(text.count(solved, 'solution'),
-                      layout.question_path(question.question_id) + '#bounds',
-                      class_='qsolutions'))
-    # One of those solutions that answered it is counted there already.
-    answered = page.corpus.result(question.record.get('answered_by') or '')
-    if answered is not None and answered.result_id not in found:
-        title = markup.join(
-            title, el('br'),
-            el('span',
-               wording.ANSWERED_BY,
-               page.result(answered),
-               class_='qsolutions'))
-    return el('li',
-              el('span', question.label or '', class_='qnum'),
-              el('span', title, class_='qtitle'),
-              el('span',
-                 *(() if bounds_bar.left_unsettled(question) else
-                   (bounds_bar.mini(question),
-                    el('span', bounds_bar.short(question), class_='qtext'))),
-                 class_='qbounds'),
-              el('span', bounds_bar.state_badge(question), class_='qstate'),
-              id=question.anchor,
-              data_tags=' '.join(bounds.tags(question)))
-
-
-def listed_order(model: models.Model) -> list[models.Question]:
-    """Returns a model's questions as the lists show them: the open ones in
-    the order of the survey, which ranks them, then those that left the
-    list, by number."""
-    return list(model.questions) + sorted(model.retired,
-                                          key=lambda q:
-                                          (q.number or 10**9, q.anchor))
-
-
 def question_list(page: layout.Page) -> str:
-    """Returns the questions: one row each, by model (``listed_order``),
+    """Returns the questions: one row each, by model
+    (``chain.listed_order``),
     with filters by where they stand. Each question's page has the rest."""
     counts = collections.Counter()
     groups = []
     total = 0
     for model in page.corpus.models:
-        found = listed_order(model)
+        found = chain.listed_order(model)
         if not found:
             continue
         total += len(found)
@@ -642,7 +570,8 @@ def question_list(page: layout.Page) -> str:
                     ()),
                   class_='byline'),
                el('ol',
-                  *(question_row(page, model, question) for question in found),
+                  *(chain.question_row(page, model, question)
+                    for question in found),
                   class_='qlist'),
                id=model.name,
                class_='part',

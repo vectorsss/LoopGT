@@ -15,6 +15,7 @@ import fractions
 import math
 import re
 
+from loopgt.website import chain_wording
 from loopgt.website import markdown
 from loopgt.website import models
 from loopgt.website import wording
@@ -223,6 +224,34 @@ def settled_by(question: models.Question) -> list[str]:
     return list(question.challenge.closing)
 
 
+def _value(step: Step) -> str:
+    """Returns the value that a solution gave its side, after the one that
+    it improved, and the conjecture that it assumes if it is a reduction."""
+    value = step.after.shown if step.after else step.bound.value
+    if step.before is not None:
+        value = f'{step.before.shown} → {value}'
+    if step.bound.assuming:
+        value += wording.BOUND_ASSUMING.format(assuming=step.bound.assuming)
+    return value
+
+
+def moves(challenge: models.Challenge) -> dict[str, str]:
+    """Returns what each solution of a challenge did, in the words of a
+    line under its question: ``Lower bound 13/9 → 158/107`` or ``Conjecture
+    proved``. By the result's id: the bounds as the challenge's history has
+    them, oldest first, then what settled a conjecture.
+    """
+    moved = progress(challenge)
+    found = {
+        step.bound.result_id:
+            chain_wording.DID[step.bound.side].format(value=_value(step))
+        for step in moved.steps
+    }
+    for bound in moved.proofs:
+        found[bound.result_id] = chain_wording.DID.get(bound.side, bound.side)
+    return found
+
+
 def solution_titles(
     found: Iterable[tuple[models.Question,
                           models.Challenge]]) -> dict[str, str]:
@@ -243,14 +272,8 @@ def solution_titles(
             name = f'{question.label} · {name}'
         moved = progress(challenge)
         for step in moved.steps:
-            value = step.after.shown if step.after else step.bound.value
-            if step.before is not None:
-                value = f'{step.before.shown} → {value}'
-            if step.bound.assuming:
-                value += wording.BOUND_ASSUMING.format(
-                    assuming=step.bound.assuming)
             titles[step.bound.result_id] = wording.SOLUTION_TITLE.format(
-                question=name, side=step.bound.side, value=value)
+                question=name, side=step.bound.side, value=_value(step))
         for bound in moved.proofs:
             titles[bound.result_id] = wording.SOLUTION_SETTLES.format(
                 question=name,

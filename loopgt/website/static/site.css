@@ -1590,6 +1590,30 @@ details > summary {
   font-size: 13px;
 }
 
+/* The results on a question, under its row (chain.on_question): one line
+   each, across the row from the title on. */
+.qresults {
+  grid-column: 2 / -1;
+  margin: 2px 0 0;
+  padding: 0 0 0 12px;
+  border-left: 2px solid var(--line);
+  list-style: none;
+  font-size: 14px;
+}
+
+.qresults > li {
+  padding: 3px 0;
+}
+
+.qresults .title {
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.qresults .note {
+  margin: 2px 0 0;
+}
+
 /* The line of the results that leads to the solutions. */
 .pointer {
   margin-bottom: 48px;

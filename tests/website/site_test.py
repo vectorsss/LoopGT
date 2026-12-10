@@ -363,8 +363,8 @@ class OtherPagesTest(_SiteTestCase):
         shown = _text(page)
         for words in ('Alpha-Beta (2005): a toy game', 'Model review: Agent',
                       'Reproduced in Lean: 1 of 2', 'Stmt_nonempty says',
-                      'Claims on this model: 3', 'The sign of a',
-                      'Open questions: 2'):
+                      'Questions and results 3 listed: 2 open',
+                      'On no listed question: 3', 'The sign of a'):
             self.assertIn(words, shown)
         self.assertIn('id="finding-the-sign-of-a"', page)
 
