@@ -1,0 +1,40 @@
+{
+  "run_id": "20261210T005841Z-setup_reviewer-claude-code-4dfe",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.341",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "87ec58f9febf8584457869d096bf9aab84c6f17a",
+  "started": "2026-12-10T00:58:42+00:00",
+  "finished": "2026-12-10T01:03:02+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "maximin_share@mms_three_agents_goods",
+  "review_kind": "content",
+  "reviewed_files": {
+    "domains/maximin_share/challenges/mms_three_agents_goods.json": "bf30c34a5d9c4d5fe88984ebf3f394b3f0fa0cf331a1895b26b860e99bb1c9a9",
+    "lean/LoopGT/Domains/MaximinShare/Challenges/MmsThreeAgentsGoods.lean": "beef8fec87b52d2833c7db22330582d2363439f1b88de5d68d84ba794259aff4",
+    "domains/maximin_share/challenges/mms_three_agents_goods/calibration.json": "bee104bd8ee680a6f23808da0fea06fc7dd5e381b09547e21b5887fb4531630e",
+    "lean/LoopGT/Domains/MaximinShare/Challenges/MmsThreeAgentsGoods/Calibration.lean": "752f81d5712208ddc36009122d8c587db3c653ca0af82c693072203232b3cad1"
+  },
+  "reviewed_imports": {
+    "lean/LoopGT/Domains/MaximinShare/Setup.lean": "73792c8a7db7875e764e09d056fa7c764c920dfd0a66debf65c6d31983aa39e2"
+  },
+  "review_sha256": "f9de91dac1f5737f96aed03cd91c77bd99f5c5ecdc13cc960a6433d9877a9ad6",
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 28882,
+    "output_tokens": 24284,
+    "cache_read_input_tokens": 1198076,
+    "cache_creation_input_tokens": 155777
+  }
+}

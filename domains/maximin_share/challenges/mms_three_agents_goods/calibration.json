@@ -1,0 +1,85 @@
+{
+  "challenge": "maximin_share@mms_three_agents_goods",
+  "targets": [
+    {
+      "theorem": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.lowerMonotone",
+      "statement": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.Stmt_lowerMonotone",
+      "kind": "monotone",
+      "side": "lower"
+    },
+    {
+      "theorem": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.upperMonotone",
+      "statement": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.Stmt_upperMonotone",
+      "kind": "monotone",
+      "side": "upper"
+    },
+    {
+      "theorem": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.upperFloor",
+      "statement": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.Stmt_upperFloor",
+      "kind": "floor",
+      "side": "upper",
+      "source": "U. Feige, A. Sapir and L. Tauber, A tight negative example for MMS fair allocations, WINE 2021, LNCS 13112, pp. 355-372, 2021, Theorem 1 and its proof in Section 2: the instance with three agents and nine items in which no allocation gives every agent more than 39/40 of her maximin share, so it exceeds every gap below 1/40 and no c < 1/40 is an upper bound; at c = 1/40 itself the question is open, https://arxiv.org/abs/2104.04977v2 (proceedings: https://doi.org/10.1007/978-3-030-94676-0_20)"
+    },
+    {
+      "theorem": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.lowerBaselineHolds",
+      "statement": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.Stmt_lowerBaselineHolds",
+      "kind": "baseline",
+      "side": "lower",
+      "source": "U. Feige, A. Sapir and L. Tauber, A tight negative example for MMS fair allocations, WINE 2021, LNCS 13112, pp. 355-372, 2021, Theorem 1: Gap(n = 3, m = 9) >= 1/40, https://arxiv.org/abs/2104.04977v2 (proceedings: https://doi.org/10.1007/978-3-030-94676-0_20)"
+    },
+    {
+      "theorem": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.knownNineItems",
+      "statement": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.Stmt_knownNineItems",
+      "kind": "known",
+      "source": "U. Feige, A. Sapir and L. Tauber, A tight negative example for MMS fair allocations, WINE 2021, LNCS 13112, pp. 355-372, 2021, Section 2 (the instance, with the maximin share 40 of every agent), Theorem 1 (no allocation gives every agent more than 39/40 of it) and Theorem 3 (some allocation gives every agent 39/40 of it), https://arxiv.org/abs/2104.04977v2 (proceedings: https://doi.org/10.1007/978-3-030-94676-0_20)"
+    },
+    {
+      "theorem": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.gapSides",
+      "statement": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.Stmt_gapSides",
+      "kind": "distinguish",
+      "note": "misreading 1: the bounds on r put into the Core's worst-case predicates without passing to the gap 1 - r, exceeds I r := not I.HasMMSAllocation r, or with only half of the passage, the baselines 11/12 and 39/40 beside exceedsGap, or 1/12 and 1/40 on the wrong sides; inLimit says the same of the lower side"
+    },
+    {
+      "theorem": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.inLimit",
+      "statement": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.Stmt_inLimit",
+      "kind": "distinguish",
+      "note": "misreading 2: an upper bound u on r taken to need an instance with no u-MMS allocation, RaisesLowerBound with exceedsGap in place of RaisesLowerBoundInLimit, so that an instance whose best allocation is exactly u-MMS does not show u"
+    },
+    {
+      "theorem": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.everyInstance",
+      "statement": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.Stmt_everyInstance",
+      "kind": "distinguish",
+      "note": "misreading 3: the wrong quantifier over the instances, a lower bound l on r as some instance with an l-MMS allocation, or an upper bound u on r as every instance without an r-MMS allocation for r > u"
+    },
+    {
+      "theorem": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.anyNumberOfItems",
+      "statement": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.Stmt_anyNumberOfItems",
+      "kind": "distinguish",
+      "note": "misreading 4: the number of items restricted, to exactly nine, at most nine or at most 27, in place of any finite number"
+    },
+    {
+      "theorem": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.goodsThreeAgents",
+      "statement": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.Stmt_goodsThreeAgents",
+      "kind": "distinguish",
+      "note": "misreading 5: instances that are too general, chores (Instance.Valid dropped) or any number of agents in place of three"
+    },
+    {
+      "theorem": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.zeroShare",
+      "statement": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.Stmt_zeroShare",
+      "kind": "distinguish",
+      "note": "misreading 6: the condition v_i(A_i) >= r MMS_i restated so that it breaks at MMS_i = 0, as a ratio v_i(A_i) / MMS_i, as the sSup of the r with an r-MMS allocation, or as a strict inequality"
+    },
+    {
+      "theorem": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.maximinShare",
+      "statement": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.Stmt_maximinShare",
+      "kind": "distinguish",
+      "note": "misreading 7: another share in place of the maximin share over three bundles, the proportional share for every agent or for one fixed agent, the minimax share, or a maximin share over two or four bundles"
+    },
+    {
+      "theorem": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.oneAllocation",
+      "statement": "LoopGT.MaximinShare.Challenges.MmsThreeAgentsGoods.Calibration.Stmt_oneAllocation",
+      "kind": "distinguish",
+      "note": "misreading 8: the agents not satisfied by one allocation together, some agent in place of every agent, an allocation for each agent, or an item given to two agents"
+    }
+  ]
+}

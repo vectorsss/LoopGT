@@ -1,0 +1,14 @@
+{
+  "question": "mms_three_agents_goods",
+  "kind": "bound",
+  "lower": {
+    "predicate": "RaisesLowerBoundInLimit",
+    "type": "Rat",
+    "baseline": "U. Feige, A. Sapir and L. Tauber, A tight negative example for MMS fair allocations, WINE 2021, LNCS 13112, pp. 355-372, 2021, Theorem 1 (an instance with three agents and nine items in which no allocation gives every agent more than 39/40 of her maximin share, so the gap 1 - r is at least 1/40), https://arxiv.org/abs/2104.04977v2 (proceedings: https://doi.org/10.1007/978-3-030-94676-0_20)"
+  },
+  "upper": {
+    "predicate": "LowersUpperBound",
+    "type": "Rat",
+    "baseline": "U. Feige and A. Norkin, Improved maximin fair allocation of indivisible items to three agents, arXiv preprint, 2022, Theorem 12 (every instance with three agents and goods has an 11/12-MMS allocation, so the gap 1 - r is at most 1/12; computer assisted), https://arxiv.org/abs/2205.05363v1"
+  }
+}

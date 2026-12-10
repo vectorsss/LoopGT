@@ -1,0 +1,18 @@
+I listed eight misreadings of the question in `runs/20261210T003445Z-setup_reviewer-claude-code-2a18/misreadings.md`, the most likely first:
+
+1. **Direction:** bounds on `r` go into the Core's worst-case predicates without passing to the gap `1 - r`, or the baselines `11/12` and `39/40` are misplaced.
+2. **Attainment:** an upper bound `u` is taken to need an instance with no `u`-MMS allocation, which would shut out the exact value.
+3. **Instances:** "some instance" and "every instance" are confused.
+4. **Number of items:** it is capped at nine or at 27. Under the cap at nine, `39/40` is already a theorem.
+5. **Too general:** chores, or any number of agents, are admitted.
+6. **Zero maximin share:** a ratio, `sSup` or a strict inequality breaks when an agent's maximin share is `0`.
+7. **Wrong share:** the proportional share, the minimax share, or a split into another number of bundles is used.
+8. **Agents:** the agents need not all be satisfied by one allocation.
+
+Each item has a fact that tells it apart, most with exact numbers. I checked the main numeric instances by brute force, and read the relevant parts of both papers.
+
+For the Modeler:
+- **Floor:** the floor on the guarantee's side can be proved only for gaps below `1/40`. At `1/40` itself the statement is open.
+- **27 items:** Feige and Norkin state no theorem about 27 items. The claim follows from their Proposition 9, so item 4 treats a cap at 27 as not the question as asked.
+
+I wrote nothing to `notes/`, since the misreadings prompt says to write nothing else into the repository. I did not read `notes/` or other agents' runs.

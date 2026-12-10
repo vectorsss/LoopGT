@@ -1,0 +1,47 @@
+{
+  "sources": [
+    {
+      "authors": [
+        "U. Feige",
+        "A. Sapir",
+        "L. Tauber"
+      ],
+      "title": "A Tight Negative Example for MMS Fair Allocations",
+      "venue": "Web and Internet Economics (WINE 2021), Lecture Notes in Computer Science 13112, pages 355-372",
+      "year": 2021,
+      "doi": "10.1007/978-3-030-94676-0_20",
+      "arxiv": "2104.04977v2",
+      "links": [
+        "https://arxiv.org/abs/2104.04977v2",
+        "https://doi.org/10.1007/978-3-030-94676-0_20"
+      ],
+      "read": "full",
+      "note": "The arXiv version was read as far as the challenge uses it: Sections 1, 2 and 7, and the beginning of Section 5 for the proof of Theorem 3. Baseline of the lower side: Theorem 1 (39/40, so a gap of 1/40). Calibration: Theorem 1 with its instance in Section 2 (upperFloor, lowerBaselineHolds, knownNineItems, inLimit, anyNumberOfItems), Theorem 3 (knownNineItems), and Theorems 2 and 3 in the docstring of anyNumberOfItems. The proceedings version was not read; its DOI was opened.",
+      "full_names": [
+        "Uriel Feige",
+        "Ariel Sapir",
+        "Laliv Tauber"
+      ]
+    },
+    {
+      "authors": [
+        "U. Feige",
+        "A. Norkin"
+      ],
+      "title": "Improved maximin fair allocation of indivisible items to three agents",
+      "venue": "arXiv preprint",
+      "year": 2022,
+      "doi": null,
+      "arxiv": "2205.05363v1",
+      "links": [
+        "https://arxiv.org/abs/2205.05363v1"
+      ],
+      "read": "full",
+      "note": "Read as far as the challenge uses it: Sections 1, 2 and 3.1 to 3.4; the code in the appendices was not read, and its mixed integer program was not run. Baseline of the upper side: Theorem 12 (11/12, so a gap of 1/12), which Theorem 14, proved in Section 3.4 with the output of a solver, implies. Calibration: the instance of Proposition 13 (maximinShare).",
+      "full_names": [
+        "Uriel Feige",
+        "Alexey Norkin"
+      ]
+    }
+  ]
+}
