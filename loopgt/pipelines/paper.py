@@ -185,6 +185,9 @@ class PaperOptions:
         advisor: An Advisor leaves notes on the process before a round of
             Solvers that follows an attempt that did not hold (``solve``,
             "Advice").
+        orchestrator: The Orchestrator decides the steps of the Solvers on
+            each challenge, in place of the fixed order (``solve``,
+            "Steps").
         budget: The weighted tokens that the agent runs of this command may
             use (``budget``); past it, the paper stops at the next stage or
             the next question, and the next run goes on. None for no limit.
@@ -210,6 +213,7 @@ class PaperOptions:
     solve_rounds: int = paper_solve.DEFAULT_ROUNDS
     planning: bool = True
     advisor: bool = False
+    orchestrator: bool = False
     budget: int | None = None
     skip_build: bool = False
     permission: str | None = None

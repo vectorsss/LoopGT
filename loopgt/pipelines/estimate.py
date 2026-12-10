@@ -301,6 +301,16 @@ def solve_row(root: pathlib.Path,
                average.minutes * count / solvers if average else None, note)
 
 
+# What ``auto-solve --estimate --orchestrator`` adds to the estimate.
+ORCHESTRATED = (
+    '\nWith --orchestrator the steps are the Orchestrator\'s to choose from '
+    'the menu, so the table above is what the default policy would take and '
+    'no prediction: it may stop earlier, split a round otherwise, or add an '
+    'Advisor, a planner or one literature search before a round, and each '
+    'of its decisions is one short run more. What bounds the command is '
+    '--budget.')
+
+
 def of_auto_solve(root: pathlib.Path,
                   question: str,
                   solvers: int,

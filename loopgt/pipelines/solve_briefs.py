@@ -3,7 +3,8 @@
 A Solver's brief names the challenge and its direction, the best solution of
 each direction, the earlier attempts in its direction and, in a round with a
 plan, its route and the families of the other Solvers (``solve_planning``).
-With notes of an Advisor in force, it has them (``solve_advice``).
+With notes of an Advisor in force, it has them (``solve_advice``), and
+with findings of a literature search, those (``solve_literature``).
 
 It also names the informal result that stands in its direction, if there
 is one (``docs/review_modes.md``, "Informal results"): a proof in natural
@@ -99,6 +100,18 @@ def _note_lines(noted: Sequence[str]) -> list[str]:
     ]
 
 
+def _finding_lines(found: Sequence[str]) -> list[str]:
+    """The part of a brief that gives a Solver what a search found."""
+    return [
+        '', 'What a search of the literature found for this challenge '
+        '(`agents/prompts/solve_literature.md`):', '', *found, '',
+        'An agent found and read these sources, and nobody checked what it '
+        'says of them: read a source yourself before you build on it. A '
+        'theorem of a paper is no step of a proof in Lean; prove what you '
+        'use.'
+    ]
+
+
 def brief(
     challenge: challenges.Challenge,
     side: str,
@@ -107,7 +120,9 @@ def brief(
     route: solve_planning.Route | None = None,
     others: Sequence[solve_planning.Route] = (),
     proofs: Mapping[str, dict] | None = None,
-    noted: Sequence[str] = ()) -> str:
+    noted: Sequence[str] = (),
+    found: Sequence[str] = ()
+) -> str:
     """Returns a Solver's task (``solve``, "The brief").
 
     Args:
@@ -123,6 +138,8 @@ def brief(
             (``informal_proofs``); the brief names the one of ``side``.
         noted: The notes of the Advisor in force for the challenge
             (``solve_advice.notes``).
+        found: What a literature search found for the challenge, as lines
+            (``solve_literature.finding_lines``).
     """
     lines = [
         f'Solve the challenge `{challenge.unit}` in the direction `{side}`, '
@@ -143,6 +160,8 @@ def brief(
         lines += _route_lines(route, others)
     if noted:
         lines += _note_lines(noted)
+    if found:
+        lines += _finding_lines(found)
     lines += [
         '', 'In this run: one solution, in this direction, with no '
         'hypothesis (no `--assuming`). Commit it on the branch you are on; '

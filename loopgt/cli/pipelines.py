@@ -146,6 +146,7 @@ def _paper_options(args: argparse.Namespace) -> paper.PaperOptions:
         solve_rounds=args.solve_rounds,
         planning=args.planning,
         advisor=args.advisor,
+        orchestrator=args.orchestrator,
         budget=args.budget,
         skip_build=args.skip_build,
         permission=common.permission_flag(args),
@@ -298,6 +299,12 @@ def _add_paper_command(commands) -> None:
     _add_planning_flag(paper_parser)
     _add_advisor_flag(paper_parser)
     paper_parser.add_argument(
+        '--orchestrator',
+        action='store_true',
+        help='with --auto-solve, the Orchestrator decides the steps of the '
+        'Solvers on each challenge in place of the fixed order '
+        '(docs/agents.md, "Actions, the executor and the Orchestrator")')
+    paper_parser.add_argument(
         '--budget',
         type=_budget,
         help='the weighted tokens that the agent runs of this command may '
@@ -367,6 +374,10 @@ def _add_advisor_flag(parser: argparse.ArgumentParser) -> None:
 
 def _cmd_auto_solve(args: argparse.Namespace, root: pathlib.Path) -> int:
     if args.informal:
+        if args.orchestrator or args.decide_only:
+            raise pipeline.PipelineError(
+                '--orchestrator and --decide-only: not with --informal, '
+                'whose provers run in a fixed order')
         return informal.auto_solve(args, root)
     informal.refuse_flags(args)
     if args.estimate:
@@ -377,19 +388,25 @@ def _cmd_auto_solve(args: argparse.Namespace, root: pathlib.Path) -> int:
                                    args.rounds,
                                    planning=args.planning,
                                    advisor=args.advisor))
+        if args.orchestrator:
+            print(estimate.ORCHESTRATED)
         return 0
+    scheduler = solve.SolveOptions(solvers=args.solvers,
+                                   rounds=args.rounds,
+                                   permission=common.permission_flag(args),
+                                   allow_unlocked=args.allow_unlocked,
+                                   bot=args.bot,
+                                   budget=args.budget,
+                                   planning=args.planning,
+                                   advisor=args.advisor,
+                                   orchestrator=args.orchestrator)
+    if args.decide_only:
+        found = auto_solve.decide(root, args.question, scheduler)
+        print(json.dumps(found, indent=2))
+        return 0 if found['orchestrator'] and not found['problems'] else 1
     outcome = auto_solve.auto_solve(
         root, args.question,
-        auto_solve.AutoSolveOptions(scheduler=solve.SolveOptions(
-            solvers=args.solvers,
-            rounds=args.rounds,
-            permission=common.permission_flag(args),
-            allow_unlocked=args.allow_unlocked,
-            bot=args.bot,
-            budget=args.budget,
-            planning=args.planning,
-            advisor=args.advisor),
-                                    deliver=args.deliver))
+        auto_solve.AutoSolveOptions(scheduler=scheduler, deliver=args.deliver))
     print(json.dumps(dataclasses.asdict(outcome), indent=2))
     if outcome.crossing:
         print(f'NOT DELIVERED: {outcome.crossing}', file=sys.stderr)
@@ -427,11 +444,26 @@ def _add_solve_command(commands) -> None:
     _add_planning_flag(solve_parser)
     _add_advisor_flag(solve_parser)
     solve_parser.add_argument(
+        '--orchestrator',
+        action='store_true',
+        help='the Orchestrator decides each step from a menu that code '
+        'checks, in place of the fixed order: the runs before a round, the '
+        'split of its Solvers, and when to stop; give a cap with --budget '
+        '(default: off; docs/agents.md, "Actions, the executor and the '
+        'Orchestrator")')
+    solve_parser.add_argument(
+        '--decide-only',
+        action='store_true',
+        help='ask the Orchestrator once what it would do next on the '
+        'challenge as it stands, print its decision beside the default '
+        'policy\'s and carry nothing out: one short run and no Solver')
+    solve_parser.add_argument(
         '--budget',
         type=_budget,
         help='the weighted tokens that the runs of this command may use, '
-        'such as 10M: past it no further round starts, and the next run '
-        'goes on (default: no limit; docs/agents.md, "Profiles")')
+        'such as 10M: once they are spent nothing with a cost starts, and '
+        'the next run goes on (default: no limit; docs/agents.md, '
+        '"Profiles")')
     solve_parser.add_argument(
         '--estimate',
         action='store_true',

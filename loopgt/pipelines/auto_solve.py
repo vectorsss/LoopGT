@@ -36,10 +36,13 @@ import dataclasses
 import json
 import os
 import pathlib
+from typing import Any
 
 from loopgt.launcher import run_record
 from loopgt.launcher import runner
+from loopgt.pipelines import actions
 from loopgt.pipelines import delivery
+from loopgt.pipelines import orchestrator
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import seal_solutions
 from loopgt.pipelines import solve
@@ -221,6 +224,100 @@ class _Delivery:
         ]) + '\n'
 
 
+def _domain(root: pathlib.Path, question: str, environ: Mapping[str,
+                                                                str]) -> str:
+    """Returns the domain of a question, for a command that starts agents.
+
+    Raises:
+        PipelineError: If this runs inside an agent's run, or no register
+            has the question.
+    """
+    if environ.get(run_record.RUN_DIR_ENV, '').strip():
+        raise pipeline.PipelineError(
+            f'{run_record.RUN_DIR_ENV} is set, so this is an agent\'s run: '
+            'auto-solve starts agents and records their runs, which only the '
+            'operator does, outside every agent run')
+    try:
+        return solution_records.find_domain(root, question)
+    except solution_records.SolutionRecordsError as error:
+        raise pipeline.PipelineError(str(error)) from error
+
+
+def decide(root: pathlib.Path,
+           question: str,
+           options: solve.SolveOptions = solve.SolveOptions(),
+           environ: Mapping[str, str] | None = None,
+           executor: runner.Executor = runner.run_subprocess,
+           git_runner: delivery.Runner = delivery.run_subprocess,
+           log: pipeline.Log = pipeline.log_to_stderr) -> dict[str, Any]:
+    """Asks the Orchestrator once what it would do next on a challenge, and
+    carries nothing out: ``auto-solve --decide-only``.
+
+    One run of the Orchestrator reads the digest and the menu of the
+    challenge as it stands, from HEAD (``solve_steps``). Its decision is
+    checked against the menu and returned beside the one of the default
+    policy. No step is kept, no Solver starts and the file of the attempts
+    is not written: the only trace is the record of the run. It shows what
+    the Orchestrator would do, for the price of one short run.
+
+    Args:
+        root: Repository root, a clean work tree whose HEAD is the base.
+        question: The question of the challenge.
+        options: The options that the steps would have.
+        environ: Environment with the ``LOOPGT_*`` settings. Defaults to
+            ``os.environ``.
+        executor: Replaces the agent subprocess in tests.
+        git_runner: Replaces git in tests.
+        log: Receives progress lines.
+
+    Returns:
+        ``challenge``; ``menu``, the names of the actions allowed now;
+        ``default``, the decision of the default policy; ``run_id``, the
+        Orchestrator's run, None if it did not start; ``orchestrator``, its
+        decision, None if it gave none that could be read; and
+        ``problems``, why that decision does not pass the menu, if it does
+        not.
+
+    Raises:
+        PipelineError: If this runs inside an agent's run, no register has
+            the question, or the steps could not start (``solve.solve``).
+    """
+    environ = os.environ if environ is None else environ
+    task, context = solve.start(root,
+                                _domain(root, question, environ),
+                                question,
+                                dataclasses.replace(options, orchestrator=True),
+                                environ=environ,
+                                executor=executor,
+                                git_runner=git_runner,
+                                log=log,
+                                attempts=False)
+    scheduler = task.scheduler
+    menu = task.menu()
+    run_id, decision = None, None
+    if actions.names(menu) == [actions.STOP.name]:
+        log(f'{task.unit}: the menu holds stop alone, so there is nothing to '
+            'decide and no run starts')
+    else:
+        run_id, decision = orchestrator.make(
+            context, scheduler.repository, task.unit, scheduler.base,
+            orchestrator.task(task.unit, task.digest(), menu, ()))
+    return {
+        'challenge':
+            task.unit,
+        'menu':
+            actions.names(menu),
+        'default':
+            dataclasses.asdict(task.default(menu)),
+        'run_id':
+            run_id,
+        'orchestrator':
+            None if decision is None else dataclasses.asdict(decision),
+        'problems': [] if decision is None else actions.problems(
+            menu, decision),
+    }
+
+
 def auto_solve(root: pathlib.Path,
                question: str,
                options: AutoSolveOptions = AutoSolveOptions(),
@@ -253,17 +350,9 @@ def auto_solve(root: pathlib.Path,
             start (``solve.solve``).
     """
     environ = os.environ if environ is None else environ
-    if environ.get(run_record.RUN_DIR_ENV, '').strip():
-        raise pipeline.PipelineError(
-            f'{run_record.RUN_DIR_ENV} is set, so this is an agent\'s run: '
-            'auto-solve starts agents and records their runs, which only the '
-            'operator does, outside every agent run')
     if options.deliver not in delivery.LEVELS:
         raise pipeline.PipelineError(f'unknown delivery "{options.deliver}"')
-    try:
-        domain = solution_records.find_domain(root, question)
-    except solution_records.SolutionRecordsError as error:
-        raise pipeline.PipelineError(str(error)) from error
+    domain = _domain(root, question, environ)
     repository = delivery.Repository(root, git_runner)
     if repository.branch() != delivery.DEFAULT_BRANCH:
         raise pipeline.PipelineError(

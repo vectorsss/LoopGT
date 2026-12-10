@@ -30,6 +30,7 @@ role never does.
 | Setup Reviewer | `agents/roles/setup_reviewer.md` | compares a Setup with its source, definition by definition | edit the Setup it reviews |
 | Solver | `agents/roles/solver.md` | proves a better bound on a sealed challenge, or settles its conjecture, as a solution | change a file of the solution but its proof |
 | Informal Prover | `agents/roles/informal_prover.md` | proves in natural language what a sealed challenge asks, as a blueprint of lemmas that agents check | call its proof verified, change a file of the result but its proof |
+| Orchestrator | `agents/roles/orchestrator.md` | decides what a task does next: one action out of the menu that code gives it, in one short run for each step (`docs/agents.md`, "Actions, the executor and the Orchestrator") | start a run, change a file, judge whether a result holds |
 | Verifier | not an LLM | `python -m loopgt audit`, `verify`, `selftest`, `freeze check` | |
 
 Play one role per session. To start a role in a separate process, with any

@@ -121,7 +121,8 @@ def solve_stage(paper: Any) -> None:
                                   allow_unlocked=options.allow_unlocked,
                                   bot=options.bot,
                                   planning=options.planning,
-                                  advisor=options.advisor),
+                                  advisor=options.advisor,
+                                  orchestrator=options.orchestrator),
                               environ=paper.environ,
                               executor=paper.executor,
                               runner_factory=paper.runner_factory,
@@ -194,11 +195,18 @@ def _record_attempts(paper: Any, question: str,
         line = (f'{SOLVE} {name}:{kept[run_id]}'
                 if run_id in kept else f'{SOLVE} {name}@{question}')
         paper.record_runs(line, [run_id])
-    # The planners' and the Advisors' runs are the challenge's, whatever
+    # The planners', the Advisors' and the searches' runs, and the
+    # Orchestrator's that decided the steps, are the challenge's, whatever
     # their rounds found.
-    for entry in (*outcome.plans, *outcome.advice):
-        if entry['run_id'] not in seen:
-            paper.record_runs(f'{SOLVE} {name}@{question}', [entry['run_id']])
+    around = [
+        entry['run_id']
+        for entry in (*outcome.plans, *outcome.advice, *outcome.searches)
+    ]
+    for step in outcome.steps:
+        around += step.get('runs') or ()
+    for run_id in dict.fromkeys(around):
+        if run_id not in seen:
+            paper.record_runs(f'{SOLVE} {name}@{question}', [run_id])
 
 
 def _resume(paper: Any) -> None:

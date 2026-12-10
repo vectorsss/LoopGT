@@ -21,8 +21,13 @@ It checks their form, not that the runs happened.
 Each run goes with one solution: the one of its direction, and a run in a
 direction without one with the first solution delivered, ``lower`` before
 ``upper``. The runs they started come with them. The run of a round's
-planner (``solve``, "Planning"), and the one of its Advisor ("Advice"), go
-with the first solution delivered that has an attempt of its round. A run
+planner (``solve``, "Planning"), the one of its Advisor ("Advice"), the one
+of a literature search before it (``solve_literature``) and the
+Orchestrator's runs that decided its steps (``solve``, "Steps") go with the
+first solution delivered that has an attempt of its round; the
+Orchestrator's runs that decided a step after the last round, the one that
+stopped the task among them, go with the first solution delivered. So a
+reader of a solution sees why the system did what it did. A run
 that was voided, has not ended, or lacks a field that the gate asks of a
 new entry (``unit_runs.REQUIRED``) is left out, with what it searched. A
 run is delivered once: the attempts' file (``solve.state_path``) names the
@@ -57,7 +62,8 @@ class Carried:
         runs: The runs in its record, in order.
         left_out: Each run left out of its record, with why.
         searched: The entries of its ``searched.json``.
-        taken: The Solvers', the planners' and the Advisors' runs that go
+        taken: The Solvers' runs and the runs around them (module
+            docstring), the planners' and the Advisors' among them, that go
             with it, kept or left out: they are delivered once the solution
             is.
     """
@@ -146,19 +152,34 @@ def _assigned(outcome: solve.SolveOutcome, taken: Sequence[str], side: str,
 
 
 def _planners(outcome: solve.SolveOutcome, attempts: Sequence[dict],
-              taken: Sequence[str]) -> list[str]:
-    """The planners' and the Advisors' runs that go with a solution: those
-    of the rounds of its attempts that no solution carries yet (module
-    docstring), the Advisors' first."""
+              taken: Sequence[str], first: bool) -> list[str]:
+    """The runs around the Solvers' that go with a solution: the
+    Advisors', the planners', the searches' and the Orchestrator's of the
+    rounds of its attempts, which no solution carries yet (module
+    docstring), in that order; with the first solution, the Orchestrator's
+    of the steps after the last round too."""
     rounds = {
         (attempt.get('base'), attempt.get('round')) for attempt in attempts
     }
-    return [
+    found = [
         entry['run_id']
-        for entry in (*outcome.advice, *outcome.plans)
+        for entry in (*outcome.advice, *outcome.plans, *outcome.searches)
         if (entry.get('base'),
             entry.get('round')) in rounds and entry['run_id'] not in taken
     ]
+    last = {}
+    for attempt in outcome.attempts:
+        base, number = attempt.get('base'), attempt.get('round') or 0
+        last[base] = max(last.get(base, 0), number)
+    for step in outcome.steps:
+        base, number = step.get('base'), step.get('round') or 0
+        if (base, number) in rounds or (first and base in last and
+                                        number > last[base]):
+            found += [
+                run_id for run_id in step.get('runs') or ()
+                if run_id not in taken and run_id not in found
+            ]
+    return found
 
 
 def carried(root: pathlib.Path, outcome: solve.SolveOutcome,
@@ -179,7 +200,7 @@ def carried(root: pathlib.Path, outcome: solve.SolveOutcome,
     found = {}
     for number, side in enumerate(sorted(outcome.best)):
         attempts = _assigned(outcome, taken, side, number == 0)
-        planners = _planners(outcome, attempts, taken)
+        planners = _planners(outcome, attempts, taken, number == 0)
         own = [*planners, *(attempt['run_id'] for attempt in attempts)]
         kept, left = [], {}
         for run_id in unit_runs.with_descendants(root, own):
