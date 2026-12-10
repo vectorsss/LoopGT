@@ -36,8 +36,10 @@ What is specific to Claude Code:
     `agents/claude-code/` changes, from a checkout of `main`: the hook in
     `.claude/` is a copy of the checkout's.
 *   **Maintainer session.** Start Claude Code with
-    `LOOPGT_MAINTAINER=1` when you want it to make a change to frozen
-    files for you (`AGENTS.md`, rule 1). The hook then lets the files
-    `FROZEN` lists, `FROZEN` itself and `freeze lock` through; what
-    `sealed.lock` protects, the locks and the commands on seals stay
-    blocked.
+    `LOOPGT_MAINTAINER=1` when you want it to change protected files for
+    you (`AGENTS.md`, rule 1). The hook then lets every file and every
+    command through, `freeze lock` and the commands on seals included,
+    and blocks one thing: a write to its own copy in `.claude/`. What
+    rule 1 still asks of such a session is not the hook's to check: your
+    word before a freeze, and before a command on a seal, for the unit
+    that you name.

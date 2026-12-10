@@ -48,12 +48,15 @@ read runs unseen, as any script can.
 
 Maintainer sessions: Claude Code that the owner started with
 ``LOOPGT_MAINTAINER=1``, outside an agent run (neither ``LOOPGT_ROLE`` nor
-``LOOPGT_RUN_DIR`` is set), may change the files that ``FROZEN`` lists and
-``FROZEN`` itself, and may run ``freeze lock`` (``AGENTS.md``, rule 1).
-What ``sealed.lock`` protects, the locks, the hook's configuration and the
-owner's commands on seals stay blocked. The pipelines seal from their own
-process, which this hook does not see. The launcher never passes
-the variable to an agent (``loopgt/launcher/agent_env.py``).
+``LOOPGT_RUN_DIR`` is set), may change every file of the project and run
+every command, ``freeze lock`` and the commands on seals among them
+(``AGENTS.md``, rule 1). The hook then blocks one thing: a write to its
+own configuration, which is a copy that ``install.sh`` makes and no agent
+edits. What the rule still asks of such a session, the owner's word before
+a freeze or a command on a seal, no hook can read: it is the rule's, and
+the pull request shows what was done. The pipelines seal from their own
+process, which this hook does not see. The launcher never passes the
+variable to an agent (``loopgt/launcher/agent_env.py``).
 
 The hook is a convenience: a script can write any file. The checks that
 count are ``freeze check`` in every run and audit, and CI
@@ -89,8 +92,9 @@ _FILE_TOOLS = frozenset({'Edit', 'Write', 'MultiEdit', 'NotebookEdit'})
 _LIST = 'FROZEN'
 _FROZEN_LOCK = 'frozen.lock'
 _SEAL_LOCK = 'sealed.lock'
-# Protected in every session: the locks and the hook's configuration.
-_ALWAYS = (_FROZEN_LOCK, _SEAL_LOCK, '.claude/hooks/', '.claude/settings.json')
+# Protected in every session: the hook's own configuration.
+_ALWAYS = ('.claude/hooks/', '.claude/settings.json')
+_LOCKS = (_FROZEN_LOCK, _SEAL_LOCK)
 
 # The commands this hook stops, by the words that run them.
 LOCK = guard_bash.LOCK
@@ -501,13 +505,13 @@ def protected(root: pathlib.Path, maintainer: bool) -> list[str]:
         maintainer: Whether the session is a maintainer session.
 
     Returns:
-        The locks, the hook's configuration and the files that
-        ``sealed.lock`` protects; outside a maintainer session also
-        ``FROZEN`` and its entries, which may name directories and globs.
+        The hook's configuration; outside a maintainer session also the
+        locks, the files that ``sealed.lock`` protects, and ``FROZEN``
+        with its entries, which may name directories and globs.
     """
-    entries = list(_ALWAYS) + sealed_files(root)
+    entries = list(_ALWAYS)
     if not maintainer:
-        entries += [_LIST] + _frozen_list(root)
+        entries += [*_LOCKS, *sealed_files(root), _LIST, *_frozen_list(root)]
     return entries
 
 
@@ -551,15 +555,15 @@ def _mentions(text: str, entry: str) -> bool:
 
 def _write_message(maintainer: bool) -> str:
     if maintainer:
-        return ('BLOCKED: this writes a file that sealed.lock protects (a '
-                'sealed file, the review of a seal or the file of a record in '
-                'force), a lock or the hook\'s configuration. Only the owner '
-                'changes them, with the commands on seals or `freeze lock`.')
+        return ('BLOCKED: this writes the hook\'s own configuration, '
+                '.claude/hooks/ or .claude/settings.json. It is a copy that '
+                'agents/claude-code/install.sh makes: change the source, and '
+                'the owner runs the script again.')
     return ('BLOCKED: this writes a frozen file, a file that sealed.lock '
             'protects (a sealed file, the review of a seal or the file of a '
-            'record in force) or a lock. Only a human may change them, or an '
-            'agent in a maintainer session the frozen files (AGENTS.md, rule '
-            '1). If one looks wrong, write the issue to '
+            'record in force), a lock or the hook\'s configuration. Only a '
+            'human may change them, or an agent in a maintainer session '
+            '(AGENTS.md, rule 1). If one looks wrong, write the issue to '
             'notes/frozen_issues.md and stop.')
 
 
@@ -567,18 +571,19 @@ def _action_message(action: str) -> str:
     if action == LOCK:
         return ('BLOCKED: only a human, or an agent in a maintainer session '
                 '(AGENTS.md, rule 1), may run `freeze lock`.')
-    return (f'BLOCKED: only the owner may run `{action}`, in every session '
-            '(AGENTS.md, rule 1). The pipelines seal by themselves.')
+    return (f'BLOCKED: only the owner, or an agent in a maintainer session '
+            f'at the owner\'s word (AGENTS.md, rule 1), may run `{action}`. '
+            'The pipelines seal by themselves.')
 
 
 def _blocking_action(actions: set[str], maintainer: bool) -> str | None:
     """Returns the message for the first command that the session may not
-    run, or None."""
-    for action in _OWNER_COMMANDS:
+    run, or None: a maintainer session may run them all."""
+    if maintainer:
+        return None
+    for action in (*_OWNER_COMMANDS, LOCK):
         if action in actions:
             return _action_message(action)
-    if LOCK in actions and not maintainer:
-        return _action_message(LOCK)
     return None
 
 
