@@ -1,0 +1,30 @@
+# Calibration of `maximin_share`
+
+The source is the owner's statement of the question `mms_three_agents_goods`
+([S], quoted in `setup_review.md`): the largest `r` such that every instance
+with three agents and additive valuations over indivisible goods has an `r`-MMS
+allocation. The targets restate known facts about its definitions, from
+
+*   [FST21]: U. Feige, A. Sapir and L. Tauber, *A tight negative example for
+    MMS fair allocations*, WINE 2021, https://arxiv.org/abs/2104.04977v2;
+*   [FN22]: U. Feige and A. Norkin, *Improved maximin fair allocation of
+    indivisible items to three agents*, 2022,
+    https://arxiv.org/abs/2205.05363v1.
+
+The audit (`python -m loopgt audit maximin_share`) is what certifies the
+proofs; this file only explains them. Sections follow the order of
+`domain.json`. Every lemma named without a file is in `Proofs.lean`, and the
+standing assumption `Instance.Valid` has one field, `value_nonneg`.
+
+## `familyNonempty` (nonempty)
+
+`Stmt_nonempty` says that some instance with three agents satisfies the
+standing assumption that the items are goods, so results about the family are
+not vacuously true.
+
+*   **Proof idea.** The instance with no items: it has no value that could be
+    negative.
+*   **Helper lemmas.** `emptyInstance` and `emptyInstance_valid`: that instance,
+    and that it is valid.
+*   **Hypotheses found unused.** None (the condition of the `Witness` is
+    `True`).

@@ -5,16 +5,23 @@ public import LoopGT.Domains.MaximinShare.Statements
 /-!
 # Domain `maximin_share`: proofs
 
-Agent-editable. Each theorem proves one `Stmt_*` from `Statements.lean`.
-Helper lemmas go here or in `Lemmas/*.lean`.
+Agent-editable. Each theorem proves one `Stmt_*` from `Statements.lean`, which also gives the
+sources cited here. Helper lemmas go here or in `Lemmas/*.lean`.
 -/
 
 @[expose] public section
 
 namespace LoopGT.MaximinShare
 
-theorem familyNonempty : Stmt_nonempty := by
-  sorry
+/-- The instance with three agents and no items. -/
+def emptyInstance : Instance 3 where
+  numItems := 0
+  value _ _ := 0
+
+theorem emptyInstance_valid : emptyInstance.Valid := ⟨fun _ _ => le_rfl⟩
+
+theorem familyNonempty : Stmt_nonempty :=
+  ⟨emptyInstance, emptyInstance_valid, trivial⟩
 
 theorem mmsIsGreatest : Stmt_mmsIsGreatest := by
   sorry
