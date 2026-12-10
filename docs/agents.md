@@ -459,6 +459,7 @@ The pipelines write it, without an LLM, from the run records:
 | `calibrate` | each Prover run that committed, and the runs it started | a commit of its own after the Provers' commits |
 | `auto-research --survey` | the survey's run and the runs it started | a commit of its own after the survey's commit |
 | `auto-solve` | the Solvers' runs of each direction and the runs they started, in the record of its solution, as what its contributor reports | the solution's commit |
+| `auto-paper --auto-solve` | the same runs, in the record of each solution of its `solve` stages, by the same code; and the entry of every run of every stage, in the record of the paper | the solution's commit; the `index` stage |
 
 A pipeline commits the runs that it made itself. Before `auto-setup` and
 `auto-challenge` commit a domain's record, and before `auto-paper` keeps a
@@ -1076,7 +1077,14 @@ model of its own and judges no mathematics:
     `lake-manifest.json`, unchanged, before a round and after it; if a
     round changed them, none of its attempts counts and the paper stops.
 *   **Delivery.** The best of each direction is merged in a `solve` stage,
-    its files in one commit, and sealed at once by `seal-solutions` in a
+    in one commit: its files, and what it carries of how it was made, the
+    record of its runs, `results/<claim>/runs.json`, with their published
+    files, and what its Solvers searched without success,
+    `results/<claim>/searched.json`. They are written as for a solution
+    that `auto-solve` delivers, by the same code
+    (`loopgt/pipelines/solve_delivery.py`; below, "Solving one challenge"),
+    and with the solution, since the gate takes them at no other time from
+    a pipeline. The solution is sealed at once by `seal-solutions` in a
     `seal` stage. If the best lower bound exceeds the best upper one, or a
     conjecture is both proved and refuted, nothing is merged and the paper
     stops, every time it runs with `--auto-solve`: the challenge cannot mean
@@ -1091,7 +1099,8 @@ model of its own and judges no mathematics:
     goes on from the rounds it ran. The report of the paper lists each solution, the last
     obstacle of each direction left without one, and what each Solver said
     it searched without success, which the record of the paper keeps
-    under `searched` (`loopgt/records/searched.py`). The question's page
+    under `searched` (`loopgt/records/searched.py`), whether or not a
+    solution carries it too. The question's page
     on the site lists those lines under its challenge as searched without
     success, reported and not verified.
 

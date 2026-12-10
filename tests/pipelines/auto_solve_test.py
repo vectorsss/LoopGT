@@ -5,7 +5,6 @@ The Solvers are scripted and Lean is a stand-in, as in ``solve_test``; git,
 the work trees, the runs, the records and the gate are real.
 """
 
-import json
 import shutil
 import unittest
 
@@ -382,25 +381,6 @@ class AutoSolveTest(fake_repo.TestCase):
         with self.assertRaisesRegex(pipeline.PipelineError,
                                     'no register has the question'):
             auto_solve.auto_solve(self.root, 'no_such_question')
-
-
-class LeftOutTest(unittest.TestCase):
-    """What a solution's record of runs leaves out."""
-
-    def test_a_voided_or_incomplete_run_is_left_out(self):
-        # pylint: disable=protected-access
-        record = json.loads(
-            json.dumps(solve_test.unit_runs_test.run_record(solve_test.HELPER)))
-        self.assertEqual(auto_solve._left_out(record), '')
-        self.assertIn('its status is voided',
-                      auto_solve._left_out({
-                          **record, 'status': 'voided'
-                      }))
-        self.assertIn('not recorded with effort',
-                      auto_solve._left_out({
-                          **record, 'effort': None
-                      }))
-        self.assertIn('its record is not in runs/', auto_solve._left_out({}))
 
 
 if __name__ == '__main__':

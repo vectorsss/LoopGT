@@ -3,19 +3,25 @@
 With ``auto_solve``, the scheduler (``loopgt.pipelines.solve``) runs on each
 sealed challenge of the paper's domain, in turn, from the paper's tip. The
 best verified attempt of each direction is merged in a ``solve`` stage,
-``solve <d>:<claim>``, whose branch holds its files in one commit, taken
-from the attempt's commit; ``seal-solutions`` then seals that solution
-alone in a ``seal`` stage, ``seal <d>:<claim>``. If the sides of a challenge
-cross, the paper stops.
+``solve <d>:<claim>``, whose branch holds one commit: the solution's files,
+taken from the attempt's commit, and what the solution carries of how it
+was made, the record of its runs with their published files and what its
+Solvers searched without success. ``solve_delivery`` writes them and says
+which run goes with which solution, as for a solution that ``auto-solve``
+delivers. They come with the solution: under the strict rules, which a
+``solve`` stage gets, nothing of a solution changes once it is added.
+``seal-solutions`` then seals that solution alone in a ``seal`` stage,
+``seal <d>:<claim>``. If the sides of a challenge cross, the paper stops.
 
 What the paper remembers of each challenge is in its state, ``solved``
-(``paper_record.State``): the best attempts not delivered yet, so that a
-paper that stopped halfway delivers them when it goes on, the solutions
-delivered, and what the Solvers said they searched without success, which
-the record of the paper keeps (``loopgt.records.searched``). A stage that
-stopped halfway goes on, and one that fails the checks of the gate stays on
-its branch (``_resume``). A challenge whose sides cross stops the paper
-every time it runs with ``auto_solve``.
+(``paper_record.State``): the best attempts not delivered yet, each with
+what it carries, so that a paper that stopped halfway delivers them when it
+goes on, the solutions delivered, and what the Solvers said they searched
+without success, which the record of the paper keeps too, with the entry of
+every run of the stage (``loopgt.records.searched``, ``paper_runs``). A
+stage that stopped halfway goes on, and one that fails the checks of the
+gate stays on its branch (``_resume``). A challenge whose sides cross stops
+the paper every time it runs with ``auto_solve``.
 While a later stage is in progress, a research round or a claim's seal, no
 Solver starts: the solutions would move the paper's tip from under it. That
 happens when ``auto_solve`` is first given to a paper whose research has
@@ -37,6 +43,7 @@ from loopgt.pipelines import delivery
 from loopgt.pipelines import paper_record
 from loopgt.pipelines import seal_solutions
 from loopgt.pipelines import solve
+from loopgt.pipelines import solve_delivery
 from loopgt.records import searched
 
 SOLVE = 'solve'
@@ -45,6 +52,9 @@ _SEAL = 'seal'
 _RESEARCH = 'research'
 # The longest subject of a commit that the gate takes.
 _SUBJECT = 72
+# What a best attempt not delivered yet carries, in the paper's state
+# (``solve_delivery.Carried.dump``).
+_CARRIED = 'carried'
 _GO_ON = ('. Run auto-paper without --auto-solve to go on without the '
           'Solvers')
 DEFAULT_SOLVERS = solve.DEFAULT_SOLVERS
@@ -117,6 +127,9 @@ def solve_stage(paper: Any) -> None:
                               log=paper.log)
         _record_attempts(paper, question, outcome)
         said = searched.from_attempts(outcome.challenge, outcome.attempts)
+        carried = solve_delivery.carried(
+            paper.root, outcome,
+            solve_delivery.delivered(paper.root, outcome.challenge))
         entry = {
             'question': question,
             'attempts': len(outcome.attempts),
@@ -127,7 +140,9 @@ def solve_stage(paper: Any) -> None:
                     challenges.load(paper.root, name, question))
                 if side not in outcome.best
             } if not outcome.crossing else {},
-            'pending': [outcome.best[side] for side in sorted(outcome.best)],
+            'pending': [{
+                **outcome.best[side], _CARRIED: carried[side].dump()
+            } for side in sorted(outcome.best)],
             'solutions': [],
             'searched': said,
         }
@@ -233,7 +248,9 @@ def _exists(paper: Any, branch: str) -> bool:
 
 def _delivered(paper: Any, claim: str, keep: bool = True) -> dict | None:
     """Takes a best attempt out of the ones still to deliver; notes it as a
-    delivered solution if ``keep``. Returns it, or None."""
+    delivered solution if ``keep``, and the runs that went with it as
+    delivered, so that no later solution takes them along. Returns it, or
+    None."""
     for entry in paper.state.solved:
         for best in entry['pending']:
             if best['claim'] != claim:
@@ -247,6 +264,9 @@ def _delivered(paper: Any, claim: str, keep: bool = True) -> dict | None:
                     'sealed': False,
                     'why': None,
                 })
+                solve_delivery.note_delivered(
+                    paper.root, f'{paper.domain}@{entry["question"]}',
+                    solve_delivery.load(best.get(_CARRIED)).taken)
             paper.save()
             return best
     return None
@@ -269,7 +289,8 @@ def _deliver_pending(paper: Any, entry: dict) -> None:
 
 def _deliver_solution(paper: Any, question: str, best: dict) -> None:
     """Merges a verified attempt in a ``solve`` stage: its files, taken from
-    its commit, in one commit on a branch from the paper's tip."""
+    its commit, and what it carries of how it was made (module docstring),
+    in one commit on a branch from the paper's tip."""
     name = paper.domain
     claim = best['claim']
     line = f'{SOLVE} {name}:{claim}'
@@ -280,12 +301,20 @@ def _deliver_solution(paper: Any, question: str, best: dict) -> None:
                                              best['commit'])
     ]
     repository.git('checkout', best['commit'], '--', *files)
+    carried = solve_delivery.load(best.get(_CARRIED))
+    unit_dir = solve_delivery.write(paper.root, claim, carried)
+    paper.log(f'{name}:{claim}: its result carries the records of '
+              f'{len(carried.runs)} run(s) and {len(carried.searched)} line(s) '
+              'of what was searched' +
+              (f'; left out: {", ".join(sorted(carried.left_out))}' if carried.
+               left_out else ''))
     subject = _subject(
         f'Solve {question}: {best["side"]} {best["value"] or ""}'.rstrip(),
         f'Solve {question}: {best["side"]}')
     repository.commit(
         f'{subject}\n\nSolver run {best["run_id"]} proved it, and auto-solve '
-        'audited it again in a fresh work tree.', files)
+        'audited it again in a fresh work tree. The records of its runs are '
+        'as its contributor reports them.', [*files, unit_dir])
     paper.merge(
         side, line,
         _subject(f'Merge the solution {claim}',

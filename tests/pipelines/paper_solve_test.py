@@ -13,8 +13,11 @@ from loopgt.core import solutions
 from loopgt.pipelines import paper
 from loopgt.pipelines import paper_record
 from loopgt.pipelines import solve
+from loopgt.pipelines import solve_delivery
 from loopgt.pipelines import solve_planning
 from loopgt.records import paper_runs
+from loopgt.records import searched
+from loopgt.records import unit_runs
 from tests import fake_lean
 from tests import fake_repo
 from tests import fake_research
@@ -89,6 +92,11 @@ class AutoSolveTest(paper_test.PaperTestCase):
                                 log=self.lines.append,
                                 runner_factory=lambda env: self.lean)
 
+    def solution_runs(self, branch: str) -> list[dict]:
+        """The record of runs of the solution on a branch."""
+        return unit_runs.parse(
+            self.git('show', f'{branch}:results/{SOLUTION}/runs.json'))
+
     def test_the_best_solution_is_merged_and_sealed_before_research(self):
         outcome = self.solve_paper(
             {'lower': [{
@@ -105,9 +113,14 @@ class AutoSolveTest(paper_test.PaperTestCase):
         self.assertEqual(self.stages(outcome.branch), expected)
         self.assertEqual(self.status(SOLUTION), 'verified')
         self.assertEqual(seal.level(self.root, f'toy:{SOLUTION}'), seal.AGENT)
-        # The solve stage holds the solution's files alone, in one commit.
+        # The solve stage holds, in one commit, the solution's files and
+        # the record of its runs, with the published files of its Solver.
         merge = self.git('log', '--merges', '--format=%H',
                          f'--grep=solve toy:{SOLUTION}', outcome.branch)
+        self.assertEqual(
+            self.git('rev-list', '--count', f'{merge}^1..{merge}^2'), '1')
+        run_id, = (
+            entry['run_id'] for entry in self.solution_runs(outcome.branch))
         files = self.git('diff', '--name-only', f'{merge}^1', merge).split()
         self.assertEqual(
             sorted(files),
@@ -119,8 +132,15 @@ class AutoSolveTest(paper_test.PaperTestCase):
                 f'{solutions.camel_case(SOLUTION)}/Proof.lean',
                 f'results/{SOLUTION}/claim.md',
                 f'results/{SOLUTION}/result.json',
+                f'results/{SOLUTION}/runs.json',
+                f'results/{SOLUTION}/runs/{run_id}/output.txt',
+                f'results/{SOLUTION}/runs/{run_id}/prompt.md',
+                f'results/{SOLUTION}/runs/{run_id}/run.json',
                 f'results/{SOLUTION}/summary.md',
             ]))
+        # No later solution of the challenge takes that run along.
+        self.assertEqual(solve_delivery.delivered(self.root, f'toy@{QUESTION}'),
+                         [run_id])
         # No Solver's branch or work tree is left.
         self.assertEqual(
             sorted(self.git('branch', '--format=%(refname:short)').split()),
@@ -140,7 +160,7 @@ class AutoSolveTest(paper_test.PaperTestCase):
             s for s in record['stages'] if s['line'] == f'solve toy:{SOLUTION}'
         ][0]
         self.assertTrue(stage['merged'])
-        self.assertEqual(len(stage['runs']), 1)
+        self.assertEqual(stage['runs'], [run_id])
 
     def test_a_direction_without_a_verified_solution_is_reported(self):
         outcome = self.solve_paper({
@@ -180,11 +200,14 @@ class AutoSolveTest(paper_test.PaperTestCase):
         }])
         # Two Solvers on the one side of the challenge: a round with a plan.
         outcome = self.solve_paper(
-            {'lower': [{
-                'value': '17/12'
-            }, {
-                'value': '4/3'
-            }]},
+            {
+                'lower': [{
+                    'value': '17/12'
+                }, {
+                    'value': '4/3',
+                    'searched': 'two players; exhaustive; nothing above 4/3'
+                }]
+            },
             planner=planner,
             solvers=2)
         self.assertTrue(outcome.complete, outcome.stopped)
@@ -202,6 +225,19 @@ class AutoSolveTest(paper_test.PaperTestCase):
                          [(f'solve toy:{SOLUTION}', 'solver'),
                           (f'solve toy@{QUESTION}', 'researcher'),
                           (f'solve toy@{QUESTION}', 'solver')])
+        # The solution carries the three of them, the planner first, and
+        # what the attempt that lost said it searched.
+        carried = self.solution_runs(outcome.branch)
+        self.assertEqual([entry['role'] for entry in carried],
+                         ['researcher', 'solver', 'solver'])
+        self.assertEqual({entry['run_id'] for entry in carried}, set(runs))
+        said, = searched.parse(
+            self.git('show',
+                     f'{outcome.branch}:results/{SOLUTION}/searched.json'))
+        self.assertEqual(
+            (said['side'], said['text']),
+            ('lower', 'two players; exhaustive; nothing above 4/3'))
+        self.assertEqual(record['searched'], [said])
         base = self.git('merge-base', 'main', outcome.branch)
         self.assertEqual(
             paper_test.gate(self.root, base, 'HEAD', outcome.branch,
@@ -256,6 +292,11 @@ class AutoSolveTest(paper_test.PaperTestCase):
         self.assertEqual(stages.count(f'solve toy:{SOLUTION}'), 1)
         self.assertIn(f'seal toy:{SOLUTION}', stages)
         self.assertEqual(self.status(SOLUTION), 'verified')
+        # The solution that the second run delivered has its record too.
+        run_id, = (
+            entry['run_id'] for entry in self.solution_runs(outcome.branch))
+        self.assertEqual(solve_delivery.delivered(self.root, f'toy@{QUESTION}'),
+                         [run_id])
 
     def test_a_solve_stage_that_fails_the_gate_stays_aside(self):
 
