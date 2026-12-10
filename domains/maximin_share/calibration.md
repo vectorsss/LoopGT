@@ -77,3 +77,21 @@ is the instance with no items.
     `Instance.Valid.mms_nonneg`: a set of goods and a maximin share are worth
     at least `0`; `Instance.isGreatest_mms`.
 *   **Hypotheses found unused.** None.
+
+## `allButOneSame` (calibration)
+
+`Stmt_allButOneSame` is [FST21], Proposition 7, for three agents: an instance in
+which all agents, or all agents but one, have the same valuation has a `1`-MMS
+allocation. The agent whose valuation may differ is `a`. The `Witness` conjunct
+is the instance with no items.
+
+*   **Proof idea.** The proof of [FST21]. Take a maximin partition `B` of an
+    agent `b ≠ a`. The agent `a` gets the bundle `k` of `B` that `a` values
+    most, worth at least `v_a(M) / 3 ≥ MMS_a`. The other agents get the other
+    bundles, in Lean by exchanging the numbers `a` and `k`; all of them value
+    every bundle of `B` as `b` does, at `MMS_b` or more, and their maximin
+    share is `MMS_b`.
+*   **Helper lemmas.** `Instance.isGreatest_mms`, for the partition `B`;
+    `Instance.sum_bundleValue` and `Instance.mms_le_proportional`, for the
+    agent `a`.
+*   **Hypotheses found unused.** `value_nonneg`.

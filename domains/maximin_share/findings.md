@@ -19,3 +19,11 @@ indivisible items to three agents*, 2022 ([FN22]). Entries come from
     Setup follows [S], `v_i(A_i) ≥ r * MMS_i`, which then always holds. [FN22],
     Section 3.1, assumes positive maximin shares without loss of generality.
 *   **Lean target**: `fewItems`.
+
+## Proposition 7 holds for values of any sign
+
+*   **Where**: [FST21], Proposition 7.
+*   **Found**: a statement that holds more generally. Outside Section 6,
+    [FST21] is about goods. The proposition's proof, and the Lean proof, which
+    follows it for three agents, do not use that the values are nonnegative.
+*   **Lean target**: `allButOneSame`.

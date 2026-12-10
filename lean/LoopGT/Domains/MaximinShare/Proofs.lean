@@ -101,7 +101,31 @@ theorem fewItems : Stmt_fewItems := by
   exact Instance.Valid.bundleValue_nonneg hI i _
 
 theorem allButOneSame : Stmt_allButOneSame := by
-  sorry
+  refine ⟨⟨emptyInstance, emptyInstance_valid, 0, fun _ _ _ _ => rfl⟩, fun (I : Instance 3) _ => ?_⟩
+  rintro ⟨a, ha⟩
+  -- `B` is a maximin partition of an agent `b ≠ a`, and `k` is the bundle that `a` likes best.
+  obtain ⟨b, hb⟩ := exists_ne a
+  obtain ⟨B, hB⟩ := (I.isGreatest_mms b).1
+  obtain ⟨k, hk⟩ := Finite.exists_max fun k => I.bundleValue a (I.bundle B k)
+  -- The agent `a` gets the bundle `k`, and the agent `k` the bundle `a`.
+  have hbundle : ∀ i, I.bundle (fun j => Equiv.swap a k (B j)) i =
+      I.bundle B (Equiv.swap a k i) := fun i => by
+    ext j
+    simp [Instance.bundle, Equiv.swap_apply_eq_iff]
+  refine ⟨fun j => Equiv.swap a k (B j), fun i => ?_⟩
+  rw [one_mul, hbundle]
+  by_cases hi : i = a
+  · subst hi
+    rw [Equiv.swap_apply_left]
+    have hsum := I.sum_bundleValue i B
+    rw [Fin.sum_univ_three] at hsum
+    linarith [hk 0, hk 1, hk 2, I.mms_le_proportional i]
+  · have hv : I.value i = I.value b := ha i b hi hb
+    have hbv : ∀ S, I.bundleValue i S = I.bundleValue b S := fun S => by
+      simp only [Instance.bundleValue, hv]
+    have hm : I.mms i = I.mms b := by simp only [Instance.mms, hbv]
+    rw [hm, hbv]
+    exact hB _
 
 theorem nineItems : Stmt_nineItems := by
   sorry
