@@ -1,0 +1,6 @@
+{
+  "unverified_sources": [
+    "U. Feige, A. Sapir and L. Tauber, *A tight negative example for MMS fair allocations*, WINE 2021, LNCS 13112, pp. 355-372, DOI 10.1007/978-3-030-94676-0_20. I read the arXiv version (arXiv:2104.04977v2) in part: Sections 1, 2 and 7, with Theorem 1 and its proof, and Section 5 in part; not the proceedings version, so whether it keeps the numbering is unverified.",
+    "U. Feige and A. Norkin, *Improved maximin fair allocation of indivisible items to three agents*, arXiv:2205.05363v1. I read Sections 1, 2 and 3.1 to 3.5, with Theorems 12 and 14 and Proposition 13; not the rest of Section 3 or the appendices, and I did not rerun the mixed integer program on which the baseline `11/12` rests."
+  ]
+}
