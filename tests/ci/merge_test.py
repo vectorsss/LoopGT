@@ -1,6 +1,7 @@
 """Tests for ci.gate.merge."""
 
 import contextlib
+import datetime
 import io
 import json
 import pathlib
@@ -80,18 +81,33 @@ def _runs(*runs: dict) -> tuple[merge.Run, ...]:
 
 def _push(actor: str | None = 'owner',
           after: str = _HEAD,
-          kind: str = 'push') -> dict:
+          kind: str = 'push',
+          minute: int = 30) -> dict:
+    """An entry of a branch's activity, at a minute of one hour."""
     return {
         'activity_type': kind,
         'after': after,
+        'timestamp': f'2026-12-10T21:{minute:02d}:15Z',
         'actor': None if actor is None else {
             'login': actor
         }
     }
 
 
-def _created(actor: str | None = 'owner', after: str = _HEAD) -> dict:
-    return _push(actor, after, 'branch_creation')
+def _created(actor: str | None = 'owner',
+             after: str = _HEAD,
+             minute: int = 10) -> dict:
+    return _push(actor, after, 'branch_creation', minute)
+
+
+def _when(minute: int) -> datetime.datetime:
+    return datetime.datetime(2026,
+                             12,
+                             10,
+                             21,
+                             minute,
+                             15,
+                             tzinfo=datetime.timezone.utc)
 
 
 class ParseTest(unittest.TestCase):
@@ -171,9 +187,14 @@ class ParseTest(unittest.TestCase):
             merge.parse_pushes(
                 json.dumps([_push(None, 'b' * 40),
                             _created('Owner', 'c' * 40)])),
-            (merge.Push('push', '', 'b' * 40),
-             merge.Push('branch_creation', 'Owner', 'c' * 40)))
+            (merge.Push('push', '', 'b' * 40, _when(30)),
+             merge.Push('branch_creation', 'Owner', 'c' * 40, _when(10))))
         self.assertEqual(merge.parse_pushes('[]'), ())
+        self.assertEqual(
+            merge.parse_pushes(
+                json.dumps([{
+                    **_push(), 'timestamp': '2026-12-11T00:30:15+03:00'
+                }]))[0].when, _when(30))
 
     def test_what_is_no_activity(self):
         for text, words in (
@@ -185,7 +206,19 @@ class ParseTest(unittest.TestCase):
             }]), 'has no "actor.login"'),
             (json.dumps([{
                 'actor': None,
-                'after': _HEAD
+                'after': _HEAD,
+                'activity_type': 'push'
+            }]), 'has no "timestamp"'),
+            (json.dumps([{
+                **_push(), 'timestamp': 'yesterday'
+            }]), 'is no time'),
+            (json.dumps([{
+                **_push(), 'timestamp': '2026-12-10T21:30:15'
+            }]), 'has no zone'),
+            (json.dumps([{
+                'actor': None,
+                'after': _HEAD,
+                'timestamp': '2026-12-10T21:30:15Z'
             }]), 'has no "activity_type"'),
         ):
             with self.subTest(text=text):
@@ -327,13 +360,13 @@ class PushedTest(unittest.TestCase):
     def test_a_branch_that_maintainers_alone_pushed(self):
         self.assertEqual(self.pushed(_created()), [])
         self.assertEqual(
-            self.pushed(_push('Owner'), _push(after='b' * 40),
+            self.pushed(_push('Owner'), _push(after='b' * 40, minute=20),
                         _created(after='c' * 40)), [])
 
     def test_anybody_else_who_pushed_is_named_once(self):
         self.assertEqual(
-            self.pushed(_push(), _push('agent[bot]', 'b' * 40),
-                        _push('agent[bot]', 'd' * 40),
+            self.pushed(_push(), _push('agent[bot]', 'b' * 40, minute=25),
+                        _push('agent[bot]', 'd' * 40, minute=20),
                         _created(after='c' * 40)),
             ['"agent[bot]" pushed to its head branch, who is no maintainer'])
         self.assertEqual(
@@ -345,16 +378,49 @@ class PushedTest(unittest.TestCase):
         ])
 
     def test_a_list_without_the_creation_of_the_branch_shows_nothing(self):
-        self.assertEqual(self.pushed(_push()), [
-            'GitHub does not list the creation of its head branch, so not '
-            'everybody who pushed to it is known'
-        ])
-        self.assertEqual(len(self.pushed()), 2)
+        reason = ('GitHub does not list the creation of its head branch, so '
+                  'not everybody who pushed to it is known')
+        self.assertEqual(self.pushed(_push()), [reason])
+        self.assertEqual(self.pushed(_push('agent[bot]')), [reason])
+        self.assertEqual(self.pushed(), [reason])
 
-    def test_a_list_that_does_not_reach_the_head_shows_nothing(self):
+    def test_a_list_that_does_not_end_at_the_head_shows_nothing(self):
+        reason = ('the last push that GitHub lists did not leave its head '
+                  'branch at its head')
         self.assertEqual(
             self.pushed(_push(after='b' * 40), _created(after='c' * 40)),
-            ['GitHub lists no push that left its head branch at its head'])
+            [reason])
+        # The head was pushed, and something else after it.
+        self.assertEqual(
+            self.pushed(_push(after='b' * 40, minute=40), _push(),
+                        _created(after='c' * 40)), [reason])
+
+    def test_a_name_that_an_earlier_branch_had_starts_anew(self):
+        gone = _push('merge[bot]', '0' * 40, 'branch_deletion', 5)
+        self.assertEqual(
+            self.pushed(_created(), gone,
+                        _push('agent[bot]', 'b' * 40, 'push', 3),
+                        _created('agent[bot]', 'c' * 40, 1)), [])
+        # The other way round, the branch of now is somebody else's.
+        self.assertEqual(
+            self.pushed(_created('agent[bot]', minute=20),
+                        _push('owner', '0' * 40, 'branch_deletion', 5),
+                        _created(minute=1)),
+            ['"agent[bot]" pushed to its head branch, who is no maintainer'])
+
+    def test_the_entries_go_by_their_time_and_then_by_their_place(self):
+        # Not in GitHub's order: the time decides.
+        self.assertEqual(
+            self.pushed(_created(after='c' * 40), _push(),
+                        _push(after='b' * 40, minute=20)), [])
+        # Of two entries of one moment, GitHub lists the newer first.
+        self.assertEqual(
+            self.pushed(_push(minute=10), _created(after='c' * 40)), [])
+        self.assertEqual(
+            self.pushed(_created(after='c' * 40), _push(minute=10)), [
+                'the last push that GitHub lists did not leave its head '
+                'branch at its head'
+            ])
 
 
 class UnmetTest(unittest.TestCase):
@@ -651,6 +717,13 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn('-f sha="${HEAD}"', self.merge)
         self.assertIn('.head.sha != $head', self.merge)
         self.assertIn('.base.ref != $base', self.merge)
+
+    def test_a_run_group_is_a_branch_of_one_repository(self):
+        self.assertIn(
+            '  group: merge-${{ github.event.workflow_run.head_repository.'
+            'full_name }}-${{ github.event.workflow_run.head_branch || '
+            'inputs.pull_request }}\n', self.text)
+        self.assertIn('  cancel-in-progress: false\n', self.text)
 
     def test_the_label_is_the_one_that_the_decision_reads(self):
         self.assertIn(f'(.name | ascii_downcase) == "{merge.HOLD}"', self.merge)

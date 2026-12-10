@@ -1095,13 +1095,14 @@ and what a session of the owner reads before it merges for the owner.
     completed with success on its head commit, as a check run of GitHub
     Actions. The last run of a check counts.
 4.  Its head contains `main`.
-5.  Only maintainers pushed to its head branch, from the creation of the
-    branch to its head. The class goes by who opened the pull request,
-    and whoever may write to the repository, the bot among them, may push
-    to a branch that a maintainer opened one from. GitHub lists who
-    created a branch and who pushed to it; a list that does not start
-    with the creation of the branch, or does not end at the head, shows
-    nothing, and the pull request is left.
+5.  Only maintainers pushed to its head branch, from the last creation
+    of the branch to its head. The class goes by who opened the pull
+    request, and whoever may write to the repository, the bot among them,
+    may push to a branch that a maintainer opened one from. GitHub lists
+    who created a branch and who pushed to it; a list without a creation
+    of the branch, or one that does not end at the head, shows nothing,
+    and the pull request is left. A name that an earlier branch had starts
+    anew with its next creation.
 6.  The class above gives it to no person.
 
 So it takes what the policy gives to `auto` from a maintainer: code,
