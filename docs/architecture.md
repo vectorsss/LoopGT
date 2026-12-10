@@ -24,7 +24,7 @@ the second row against the first.
 | Exploration | per-domain numerical and symbolic tools | `domains/<d>/explore/`, `runs/` |
 | Agents | rules, role definitions, prompts, rubric, examples | `AGENTS.md`, `agents/roles/`, `agents/prompts/`, `agents/review_examples/` |
 | Launcher | starts a role with any agent CLI, guards frozen files, records the run | `loopgt/launcher/runner.py`, `agents/backends.json` |
-| Orchestration | the loop that connects the roles | a Researcher session today; headless loop planned |
+| Orchestration | the loop that connects the roles: pipelines, started by the operator, that run the roles of a unit in rounds or in parallel and commit what passes the checks; `auto-paper` runs them as the stages of a paper. No agent orchestrates: the planner of a round of Solvers advises and decides nothing | `loopgt/pipelines/`, `docs/agents.md` |
 | Ledger | one record per result, with trust level and status | `results/`, `loopgt/records/ledger.py` |
 
 ## Result classes
