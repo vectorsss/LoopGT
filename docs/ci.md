@@ -1095,13 +1095,14 @@ and what a session of the owner reads before it merges for the owner.
     completed with success on its head commit, as a check run of GitHub
     Actions. The last run of a check counts.
 4.  Its head contains `main`.
-5.  Only maintainers pushed to its head branch, from the creation of the
-    branch to its head. The class goes by who opened the pull request,
-    and whoever may write to the repository, the bot among them, may push
-    to a branch that a maintainer opened one from. GitHub lists who
-    created a branch and who pushed to it; a list that does not start
-    with the creation of the branch, or does not end at the head, shows
-    nothing, and the pull request is left.
+5.  Only maintainers pushed to its head branch, from the last creation
+    of the branch to its head. The class goes by who opened the pull
+    request, and whoever may write to the repository, the bot among them,
+    may push to a branch that a maintainer opened one from. GitHub lists
+    who created a branch and who pushed to it; a list without a creation
+    of the branch, or one that does not end at the head, shows nothing,
+    and the pull request is left. A name that an earlier branch had starts
+    anew with its next creation.
 6.  The class above gives it to no person.
 
 So it takes what the policy gives to `auto` from a maintainer: code,
@@ -1171,6 +1172,20 @@ Required checks: `Unit tests (Python 3.10)`, `Unit tests (Python 3.x)`,
 `Lint`, `Verification checks`, `Lean build and audit`, `Protected files`,
 `Result review`. They are pinned to the GitHub Actions app, so a status
 posted through the API cannot stand in for one.
+
+GitHub counts a required check by the commit and by the name of the check
+run, whatever pull request its run was for. So the jobs of `ci.yml` and
+`gate.yml` carry these names only on a push and on a pull request to
+`main`: for a pull request to any other branch the name ends with
+` [base <branch>]`, and such a run satisfies nothing. Without that,
+whoever may write to the repository could point a pull request at a
+branch whose `ci/` they wrote, get passing runs on its head commit and
+point it back, or open a second pull request from the same commit against
+such a branch. For the same reason `.github/actions/trusted-tools` fails
+where the base revision has no `ci/`, instead of judging a pull request by
+its own code. The names are safe from a bot because a bot cannot push a
+workflow file: its App has no `workflows` permission (below, "Identity
+tiers").
 
 To create them (admin rights):
 

@@ -20,11 +20,13 @@ The workflow merges a pull request only if all of these hold:
     (``.github/rulesets/main-checks.json``) has completed with success on
     its head commit, as a check run of the app that the ruleset names.
 4.  Its head contains the head of its base branch.
-5.  Only maintainers pushed to its head branch, from the creation of the
-    branch to its head, as far as GitHub lists the branch's activity.
-    ``classes.decide`` goes by who opened the pull request, and whoever
-    may write to the repository may push to a branch that a maintainer
-    opened one from.
+5.  Only maintainers pushed to its head branch, from the last creation
+    of the branch to its head, as far as GitHub lists the branch's
+    activity. ``classes.decide`` goes by who opened the pull request, and
+    whoever may write to the repository may push to a branch that a
+    maintainer opened one from. A name that a branch had before, and that
+    was deleted since, starts anew: what GitHub lists of the earlier
+    branch, its deletion included, says nothing of this one.
 6.  ``classes.decide`` gives it to no person.
 
 GitHub enforces 3 and 4 again when the merge is asked for, since the
@@ -43,6 +45,7 @@ Usage::
 import argparse
 from collections.abc import Sequence
 import dataclasses
+import datetime
 import json
 import pathlib
 import re
@@ -109,10 +112,12 @@ class Push:
         kind: What happened, such as ``push`` or ``branch_creation``.
         actor: The login of who did it; empty if GitHub names nobody.
         after: The commit that the branch pointed to afterwards.
+        when: When it happened.
     """
     kind: str
     actor: str
     after: str
+    when: datetime.datetime
 
 
 @dataclasses.dataclass(frozen=True)
@@ -245,11 +250,21 @@ def parse_pushes(text: str) -> tuple[Push, ...]:
     pushes = []
     for entry in found:
         actor = _field(entry, what, object, 'actor')
+        stamp = _field(entry, what, str, 'timestamp')
+        try:
+            # Python 3.10 does not read the "Z" that GitHub writes.
+            when = datetime.datetime.fromisoformat(stamp.replace('Z', '+00:00'))
+        except ValueError as error:
+            raise MergeError(
+                f'"timestamp" of {what} is no time: {stamp!r}') from error
+        if when.tzinfo is None:
+            raise MergeError(f'"timestamp" of {what} has no zone: {stamp!r}')
         pushes.append(
             Push(kind=_field(entry, what, str, 'activity_type'),
                  actor='' if actor is None else _field(entry, what, str,
                                                        'actor', 'login'),
-                 after=_field(entry, what, str, 'after')))
+                 after=_field(entry, what, str, 'after'),
+                 when=when))
     return tuple(pushes)
 
 
@@ -323,23 +338,37 @@ def pushed_by_others(pull: Pull, pushes: Sequence[Push],
 
     Args:
         pull: The pull request.
-        pushes: The activity that GitHub lists for its head branch.
+        pushes: The activity that GitHub lists for its head branch, the
+            newest entry first, as GitHub gives it.
         logins: The maintainers, in lower case (``maintainers.load``).
 
     Returns:
-        One clause per reason; empty if the list starts with the creation
-        of the branch, ends at the head, and names maintainers alone.
+        One clause per reason; empty if the list holds a creation of the
+        branch, ends at the head, and names maintainers alone from the
+        last creation on.
     """
+    # The oldest first. Of two entries of one moment the one that GitHub
+    # lists later is the older.
+    ordered = [
+        push for _, push in sorted(enumerate(pushes),
+                                   key=lambda item: (item[1].when, -item[0]))
+    ]
+    starts = [
+        index for index, push in enumerate(ordered) if push.kind == _CREATION
+    ]
+    if not starts:
+        return [
+            'GitHub does not list the creation of its head branch, so not '
+            'everybody who pushed to it is known'
+        ]
+    life = ordered[starts[-1]:]
     reasons = []
-    if not any(push.kind == _CREATION for push in pushes):
-        reasons.append('GitHub does not list the creation of its head branch, '
-                       'so not everybody who pushed to it is known')
-    if not any(push.after == pull.head for push in pushes):
-        reasons.append('GitHub lists no push that left its head branch at its '
-                       'head')
+    if life[-1].after != pull.head:
+        reasons.append('the last push that GitHub lists did not leave its '
+                       'head branch at its head')
     others = sorted({
         push.actor or 'somebody without a login'
-        for push in pushes
+        for push in life
         if push.actor.lower() not in logins
     })
     reasons.extend(f'"{other}" pushed to its head branch, who is no maintainer'
