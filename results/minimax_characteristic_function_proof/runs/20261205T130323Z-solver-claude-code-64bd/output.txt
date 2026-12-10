@@ -1,0 +1,19 @@
+I proved the conjecture `pollution_shapley@minimax_characteristic_function`: in every valid game, the game built on von Neumann and Morgenstern's characteristic function is convex for costs, in every subgame `Γ(S, t)`. The proof needs no condition on `S` or `t`, and it covers games where emissions hit their bounds, not just the interior case.
+
+**Audit:** `python -m loopgt audit pollution_shapley --only MinimaxCharacteristicFunctionProof.solution` reports `proved`, using only `propext`, `Classical.choice` and `Quot.sound`. There is no `sorry`, no new axiom and no `native_decide`. The Lean lint passes under the strict rules, as do the commit-message check and the solution-rules gate, and `freeze check` is OK.
+
+**The proof** (`Claims/MinimaxCharacteristicFunctionProof/Proof.lean`):
+- **Closed form.** The challenge's sealed calibration already shows that the worst case for a coalition `K` is every outsider emitting its maximum `ē`. That gives `v(K) = flowCost K x̂_K / ρ + a_k·S`, and no constant emissions that equal `ē` outside `K` do better (`flowCost_ge`).
+- **Combining two coalitions.** For coalitions `K` and `M`, let `K ∪ M` emit `min(x̂_K, x̂_M)` and `K ∩ M` emit `max(x̂_K, x̂_M)`. Both still equal `ē` outside their coalition, because `x̂ ≤ ē`.
+- **Emission costs** are equal on both sides, player by player.
+- **Damage terms** compare emission by emission: `a_u·min + a_n·max ≤ a_k·x̂_K + a_m·x̂_M`. This uses `a_u + a_n = a_k + a_m` (the damage weight is linear in coalition size, and `|K∪M| + |K∩M| = |K| + |M|`) and `a_k, a_m ≤ a_u`.
+- **Stock terms** `a·S` add up to the same on both sides.
+- The `Witness` part uses the calibration's valid game `gameA`.
+
+**Commit:** `310cfaa` on `agent/solve-minimax-characteristic-function-proof-1205-1303-1`, not pushed and with no PR, as instructed. It contains only the six files `new-solution` wrote, and of those only `Proof.lean` was edited. The proof imports the calibration proof module, which the lint allows.
+
+`freeze check --ref origin/main` reports that `FROZEN` and `frozen.lock` differ. My commit touches neither file: the difference is already in the commits this branch starts from, ahead of the local `origin/main` ref.
+
+ATTEMPT: proved
+METHOD: Used the calibration's closed form (outsiders emit ē, so v(K) = flowCost K x̂_K/ρ + a_k S), let K∪M emit min(x̂_K, x̂_M) and K∩M emit max(x̂_K, x̂_M), and compared emission costs player by player and damage terms with a_u + a_n = a_k + a_m and a_k, a_m ≤ a_u.
+OBSTACLE: none

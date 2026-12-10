@@ -1,0 +1,17 @@
+I didn't produce a refutation, and I committed nothing: the refutation direction looks false.
+
+**The counterexample.** Take the calibration's `game2` (two players, ρ = δ = γ = π = 1, ē = (1, 1)), with both players playing φ(S) = `max 0 (min S (1/2))`. This strategy is in the challenge's class: it is locally Lipschitz, stays within [0, 1], and depends on the stock. I believe it is a feedback Nash equilibrium in every subgame:
+
+- **Rewriting the cost.** Because the damage is linear in the stock, player i's cost equals p*·S plus ∫ e^{-s}[C(e_i) + p*·e_i + p*·e_j] ds, where p* = π/(ρ+δ) = 1/2.
+- **Candidate value function.** U(S) = −S²/2 + S/2 + 1/2 on [0, 1/2], and U = 5/8 above 1/2. It is continuously differentiable and bounded, with U′ = max 0 (1/2 − S).
+- **It solves the HJB equation.** For every S ≥ 0, U satisfies ρU = min over x in [0, 1] of the running cost plus U′ times the change in stock. The minimiser is x = 1/2 − U′, which is exactly φ(S).
+- **No deviation helps.** Because U is bounded, the standard verification argument shows that no measurable deviation lowers a player's cost.
+- **Intuition.** At S = 0 both players emit 0 and the stock stays at 0. If one player emits more, the stock rises, the other player's emission follows it, and the extra damage cancels what the deviator saved.
+
+**Checks.** I checked the HJB identity by hand. I also ran a simulation (time step 0.001, horizon 25) from starting stocks 0, 0.1, 0.3, 0.5, 0.8, 1.5 and 3. Constant, random piecewise and affine feedback deviations never lowered the deviator's cost. Neither check is a Lean proof.
+
+If this holds, `stmt` is true and `¬ stmt` cannot be proved. The challenge itself seems correctly stated; this direction just has the wrong answer. The argument is in `runs/20261205T131208Z-solver-claude-code-b6f8/refutation_report.md`, which isn't committed because `runs/` is not tracked. The branch is unchanged. This same profile is a candidate witness for the `proof` direction.
+
+ATTEMPT: failed
+METHOD: Analysed the HJB system of the symmetric game2 and found a C¹ bounded value function whose feedback minimiser, φ(S) = max 0 (min S (1/2)), depends on the stock; I checked it against deviations numerically instead of attempting a uniqueness proof.
+OBSTACLE: The refutation appears false: in game2, φ(S) = max 0 (min S (1/2)) for both players looks like a stock-dependent equilibrium (value U = −S²/2 + S/2 + 1/2 on [0, 1/2], 5/8 above), so ¬stmt cannot be proved; the next attempt should go to the proof direction with this witness.
