@@ -12,6 +12,7 @@ from loopgt.records import paper_runs
 from loopgt.records import searched
 from loopgt.records import unit_runs
 from loopgt.website import build
+from loopgt.website import chain_wording
 from loopgt.website import figure_wording
 from loopgt.website import wording
 from tests import fake_repo
@@ -388,6 +389,42 @@ class ChallengeTest(fixture.SiteTestCase):
         self.assertIn('<span class="qbounds"></span>', row)
         self.assertIn(f'{figure_wording.BOUNDS_LEFT} Published',
                       _text(files['questions/toy_tree_games.html']))
+
+    def test_a_model_shows_a_solution_under_its_question(self):
+        self._add_challenge(sealed=True)
+        solved = {
+            'id': 'tree_lower_7_over_4',
+            'domain': 'toy',
+            'result_class': 'bound',
+            'claim': 'A lower bound.',
+            'trust_level': 'L1',
+            'status': 'verified',
+            'solves': {
+                'challenge': _UNIT,
+                'side': 'lower',
+                'value': '7/4'
+            },
+        }
+        self.commit(
+            {'results/tree_lower_7_over_4/result.json': json.dumps(solved)})
+        page = self._files()['models/toy.html']
+        shown = _text(page)
+        self.assertIn(
+            '3 listed: 2 open (1 with bounds moved, 1 with no solution yet), '
+            f'1 superseded · 1 solution {wording.NOT_REVIEWED} 3 results on '
+            'this model: 2 claims and 1 solution. Not verified yet: 1 claim.',
+            shown)
+        # Its line is the bound that it moved, with how it was checked and
+        # that no review graded it, in place of the number of solutions.
+        row = page[page.index('id="toy_tree_games"'):page.
+                   index('<li id="toy_star_games"')]
+        self.assertIn(
+            'Q1 Tree games [?, ?] → [7/4, ?] Open Bounds moved Lower bound '
+            f'7/4 Lean, L1 {chain_wording.NOT_GRADED} ', _text(row))
+        self.assertIn('href="../results/tree_lower_7_over_4.html"', row)
+        self.assertNotIn('qsolutions', row)
+        # The claims on no question are still apart.
+        self.assertIn(f'{chain_wording.UNLISTED}: 3', shown)
 
     def test_what_was_searched_and_reported_runs_are_shown_as_such(self):
         self._add_challenge(sealed=True)

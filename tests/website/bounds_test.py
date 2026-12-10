@@ -237,6 +237,40 @@ class PictureTest(unittest.TestCase):
         self.assertIsNone(bounds_bar.mini(_question(challenge)))
 
 
+class MovesTest(unittest.TestCase):
+    """What each solution did, as a line under its question says it."""
+
+    def test_bounds_and_reductions(self):
+        challenge = _challenge(
+            _solution('a', 'lower', '10/7'), _solution('u', 'upper', '9/5'),
+            _solution('r', 'lower', '3/2', assuming='toy@big'), **_BASELINES)
+        found = bounds.moves(challenge)
+        self.assertEqual(
+            found, {
+                'a':
+                    'Lower bound 27/19 → 10/7',
+                'u':
+                    'Upper bound 2 → 9/5',
+                'r': ('Lower bound 10/7 → 3/2, assuming the conjecture '
+                      'toy@big'),
+            })
+        # Oldest first, as the history has them.
+        self.assertEqual(list(found), ['a', 'u', 'r'])
+
+    def test_a_side_with_no_published_bound(self):
+        found = bounds.moves(_challenge(_solution('c', 'upper', '19/10')))
+        self.assertEqual(found, {'c': 'Upper bound 1.9'})
+
+    def test_a_conjecture(self):
+        challenge = _challenge(_solution('p', 'proof'),
+                               _solution('q', 'refutation'),
+                               kind='conjecture')
+        self.assertEqual(bounds.moves(challenge), {
+            'p': 'Conjecture proved',
+            'q': 'Conjecture refuted'
+        })
+
+
 class SolutionTitlesTest(unittest.TestCase):
     """The title of each solution."""
 

@@ -951,7 +951,6 @@ LATEST_CLAIMS = 'Latest claims'
 LATEST_SOLVED = 'Latest solutions of open questions'
 ALL_QUESTIONS = 'All open questions'
 TIMELINE_POINTER = 'Every review round, seal and survey, newest first: the '
-CLAIMS_ON_MODEL = 'Claims on this model'
 SOLUTIONS_OF_QUESTION = 'Other solutions of {question}'
 CLAIM_CONTAINED = ' already has a part of it: '
 THE_PAPER = 'the paper'
@@ -964,7 +963,6 @@ MODELS_NOTE = (
     'statements of the paper that were proved about them.')
 MODEL_NO_SOURCE = 'No source is on record.'
 MODEL_RESULTS = 'Results on this model'
-MODEL_QUESTIONS = 'Open questions'
 CALIBRATION = 'What was reproduced'
 CALIBRATION_NOTE = (
     'The text is from calibration.md. A statement counts as proved if it has a '
