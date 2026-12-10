@@ -179,6 +179,10 @@ def event_text(event: history.Event, informal: bool = False) -> markup.Html:
     if event.kind == history.CHANGED:
         files = text.listing(event.details)
         return markup.escape(wording.EVENT_AFTER.format(files=files))
+    if event.kind == history.PUBLISHED:
+        return markup.escape(
+            wording.EVENT_PUBLISHED.format(
+                runs=text.count(event.number, 'run')))
     if event.kind == history.RECHECKED:
         said = wording.EVENT_RECHECKED.format(
             outcome=wording.rechecked(event.verdict, event.grade))

@@ -847,6 +847,8 @@ EVENT_PROPOSED = 'Claim proposed.'
 EVENT_REVISED = 'Claim revised.'
 EVENT_SEALED = 'Sealed. The statement cannot change any more.'
 EVENT_AFTER = 'After the seal, changed: {files}.'
+# A commit that publishes the records of runs changes nothing of the result.
+EVENT_PUBLISHED = 'After the seal, the records of {runs} were published.'
 EVENT_RECHECKED = ('Rechecked against texts that its review could not read in '
                    'full: {outcome}.')
 EVENT_READ = ' Read in full: {read}.'

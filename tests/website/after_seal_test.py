@@ -1,15 +1,19 @@
 """Tests of what the site shows of a sealed result's recheck and
-correction, and of the recheck of a model and of a challenge."""
+correction, of the runs published and the files changed after its seal, and
+of the recheck of a model and of a challenge."""
 
 import json
 import re
 import unittest
 
+from loopgt.records import run_files
+from loopgt.records import unit_runs
 from loopgt.website import build
 from loopgt.website import history
 from loopgt.website import wording
 from tests import fake_repo
 from tests import website_fixture as fixture
+from tests.records import unit_runs_test
 
 _RESULT = 'results/better_bound.html'
 
@@ -86,6 +90,87 @@ class AfterSealTest(fixture.SiteTestCase):
         # No approved correction: the files are the sealed ones.
         self.assertIn(wording.FILES_SEALED, text)
         self.assertNotIn(wording.corrected(wording.FILE_CLAIM), text)
+
+
+class PublishedRunsTest(fixture.SiteTestCase):
+    """The records of runs that a commit publishes after the seal."""
+
+    _DIR = 'results/better_bound'
+    _SOLVERS = ('20261207T090000Z-solver-claude-code-0a1b',
+                '20261207T090000Z-solver-codex-2c3d')
+    _CHANGED = wording.EVENT_AFTER.split('{', maxsplit=1)[0]
+
+    def _publish(self, *runs: str) -> dict[str, str]:
+        """Returns the files of a commit that publishes runs: their entries
+        in the record of runs and the files of each."""
+        record = self.root / self._DIR / unit_runs.FILE_NAME
+        entries = unit_runs.parse(record.read_text(encoding='utf-8'))
+        files = {
+            f'{self._DIR}/{unit_runs.FILE_NAME}':
+                unit_runs.dump(entries +
+                               [unit_runs_test.entry(run) for run in runs])
+        }
+        for run in runs:
+            texts = {
+                run_files.RECORD_NAME:
+                    json.dumps(unit_runs_test.run_record(run)),
+                run_files.PROMPT_NAME:
+                    'Solve it.\n',
+                run_files.OUTPUT_NAME:
+                    'Solved.\n',
+            }
+            for name, content in texts.items():
+                files[run_files.path(self._DIR, run, name)] = content
+        return files
+
+    def _history(self) -> str:
+        """Returns the text of the result's page."""
+        return _text(build.files(self.corpus())[_RESULT])
+
+    def test_published_runs_are_counted_and_their_files_not_named(self):
+        self.commit(self._publish(*self._SOLVERS))
+        found = self.corpus()
+        shown = found.result('better_bound')
+        self.assertEqual(shown.last(history.PUBLISHED).number, 2)
+        self.assertIsNone(shown.last(history.CHANGED))
+        # Like every event after the seal, it stays on the result's page.
+        self.assertFalse([
+            event for event in found.events if event.kind in history.AFTER_SEAL
+        ])
+        text = self._history()
+        self.assertIn('After the seal, the records of 2 runs were published.',
+                      text)
+        self.assertNotIn(self._CHANGED, text)
+
+    def test_what_else_the_commit_changes_is_named(self):
+        files = self._publish(self._SOLVERS[0])
+        files[f'{self._DIR}/evidence.md'] = 'More evidence.\n'
+        self.commit(files)
+        shown = self.corpus().result('better_bound')
+        self.assertEqual(shown.last(history.CHANGED).details, ('evidence.md',))
+        self.assertEqual(shown.last(history.PUBLISHED).number, 1)
+        text = self._history()
+        self.assertIn(f'{self._CHANGED}evidence.md.', text)
+        self.assertIn('After the seal, the records of 1 run were published.',
+                      text)
+
+    def test_a_published_file_that_changes_is_named(self):
+        # The fixture published this run with its review, before the seal.
+        changed = f'{run_files.DIR_NAME}/{fixture.REVIEW_RUN}/output.txt'
+        self.commit({f'{self._DIR}/{changed}': 'Approved, it says now.\n'})
+        shown = self.corpus().result('better_bound')
+        self.assertEqual(shown.last(history.CHANGED).details, (changed,))
+        self.assertIsNone(shown.last(history.PUBLISHED))
+        # So is the record of runs, if no run comes with it.
+        self.commit({
+            f'{self._DIR}/{unit_runs.FILE_NAME}':
+                self._publish(self._SOLVERS[0])
+                [f'{self._DIR}/{unit_runs.FILE_NAME}']
+        })
+        shown = self.corpus().result('better_bound')
+        self.assertEqual(
+            shown.last(history.CHANGED).details, (unit_runs.FILE_NAME,))
+        self.assertIsNone(shown.last(history.PUBLISHED))
 
 
 class UnitRecheckTest(fixture.SiteTestCase):
