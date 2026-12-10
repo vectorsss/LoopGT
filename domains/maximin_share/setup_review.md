@@ -65,8 +65,16 @@ $v_i(A_i) \ge r \cdot 0$ always holds:
 *   an agent who values every item $0$, or whose maximin share is $0$ for
     another reason ([S]: $v_i(j) \ge 0$).
 
-Such an instance has no gap above any $\delta$, so it cannot witness an upper
-bound on the quantity.
+Such an instance has no gap above any $\delta \ge 0$, so it cannot witness an
+upper bound on the quantity below $1$. In the first case it has no gap above
+any $\delta$ at all. In the second a $1$-MMS allocation exists: one of the
+other two agents cuts the items into her three maximin bundles, the other
+takes the bundle she values most, which is worth at least a third of all the
+items to her and so at least her maximin share (`Stmt_mmsLeProportional`), the
+first takes one of the two that are left, and the agent whose share is $0$ the
+last. A gap above a negative $\delta$ is possible there: with three items that
+two agents value $1$ each and the third agent $0$, no allocation is
+$3/2$-MMS.
 
 ## Definitions
 
@@ -85,8 +93,10 @@ bound on the quantity.
 
 ### The quantity
 
-The quantity of [S] is $\rho = \min_I \max \{r : I \text{ has an } r
-\text{-MMS allocation}\}$, a smallest value over the instances. The worst
+The quantity of [S] is $\rho = \sup \{r \in \mathbb{R} : \text{every instance
+has an } r\text{-MMS allocation}\}$. The supremum is attained, since an
+instance has finitely many allocations, so $\rho$ is the largest such $r$, as
+[S] says. It is a worst case over the instances, but a smallest value. The worst
 cases of `lean/LoopGT/Core.lean` are largest values, and its relation
 `exceeds i b` must get weaker as `b` decreases. So the Setup states the gap
 $1 - \rho$, which [FST21] calls $\mathrm{Gap}$ and $\delta_3$. The two sides of
