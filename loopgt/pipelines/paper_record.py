@@ -33,6 +33,7 @@ from loopgt.records import paper_runs
 from loopgt.records import questions
 from loopgt.records import run_files
 from loopgt.records import sources
+from loopgt.records import statement
 from loopgt.records import unit_runs
 
 TRAILER = 'LoopGT-Stage'
@@ -124,6 +125,24 @@ def statement_question(state: State) -> str | None:
     """Returns the question of a paper that starts from a statement, by its
     id; None for a paper with a source."""
     return (state.statement or {}).get('question')
+
+
+def named_source(root: pathlib.Path, state: State) -> str | None:
+    """Returns the paper's source as its record and its report name it.
+
+    For a paper of a statement whose question is listed, that is the
+    statement that the repository keeps (``statement.path``), which the
+    stage that listed the question committed: the copy that the agents
+    read lies under ``notes/``, which a reader of the repository does not
+    have. The two have the same name and, as the stage wrote them, the
+    same text.
+    """
+    question = statement_question(state)
+    if question:
+        kept = statement.path(state.domain, question)
+        if (root / kept).is_file():
+            return kept
+    return state.source
 
 
 def state_path(root: pathlib.Path, branch: str) -> pathlib.Path:
@@ -773,7 +792,7 @@ def build_record(root: pathlib.Path, repository: delivery.Repository,
         'branch':
             state.branch,
         'source':
-            _source(root, state.source),
+            _source(root, named_source(root, state)),
         'options': {
             key: options.get(key) for key in paper_runs.OPTION_KEYS
         },
@@ -883,10 +902,10 @@ def report(root: pathlib.Path,
     right, then whether the results matter, then what the machines checked,
     what it cost and what needs a person.
     """
+    source = named_source(root, state)
     lines = [
         f'The paper of `{state.domain}`, built by `auto-paper`' +
-        (f' from `{state.source}`' if state.source else '') +
-        f' on `{state.branch}`.', '',
+        (f' from `{source}`' if source else '') + f' on `{state.branch}`.', '',
         (f'**Stopped:** {stopped.splitlines()[0]}'
          if stopped else '**Status:** every stage asked for is done.'), '',
         '## Is the specification right?', '', *_specification(root, state), '',

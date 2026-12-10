@@ -20,7 +20,11 @@ differences:
     (``statement.register``), on an ``agent/`` branch that is merged as a
     stage of the kind ``survey``: for the gate it is what a survey's stage
     is, a change of the domain's open questions and, in its last commit, of
-    the model's record of runs, which gets the run of the search.
+    the model's record of runs, which gets the run of the search. The same
+    commit that lists the question holds its statement without the hints,
+    where the domain keeps it (``statement.path``): the gate lets a
+    statement enter with its question, and the paper's record and report
+    name that file from then on (``paper_record.named_source``).
 4.  ``challenges`` and ``solve`` take the statement's question and no other
     question of the domain (``paper_record.statement_question``).
 5.  No research follows: the paper ends with ``solve``.
@@ -37,7 +41,9 @@ in the run's directory, and the next run searches again.
 
 No agent before the Solvers is given the hints: their tasks hold the
 statement without them and never name the owner's file. Nothing gives the
-hints to the Solvers yet either.
+hints to the Solvers yet either. The tasks name the copy beside the report,
+under ``notes/``, which is there before the question is listed; the kept
+statement has its name and its text.
 """
 
 import datetime
@@ -273,23 +279,26 @@ def register_stage(paper: Any) -> None:
         raise paper_record.Stop(
             f'{literature.report_path(domain, name)} is not there or has '
             'problems, so the question was not listed: run auto-paper again')
+    asked = _statement(paper)
     repository = paper.repository
     branch = repository.free_name(
         f'{delivery.AGENT_PREFIX}{delivery.slug(domain)}-'
         f'{delivery.slug(name)}-statement-{delivery.stamp()}')
     repository.switch_new(branch)
     try:
-        statement.register(paper.root, domain, _statement(paper), found.lower,
-                           found.upper,
+        statement.register(paper.root, domain, asked, found.lower, found.upper,
                            datetime.datetime.now(datetime.timezone.utc).date(),
                            pipeline.numbers_elsewhere(repository))
     except (statement.StatementError, questions.QuestionsError) as error:
         paper.drop(branch)
         raise paper_record.Stop(
             f'the question {name} was not listed: {error}') from error
+    kept = statement.keep(paper.root, domain, asked)
     repository.commit(
         f'List {name} from its statement\n\nIts owner states the question in '
-        'a statement file, and a search of its literature gave the bounds.',
-        [frontier.path(domain), questions.path(domain)])
+        'a statement file, and a search of its literature gave the bounds. '
+        'The statement is kept with it, without its hints.',
+        [frontier.path(domain),
+         questions.path(domain), kept])
     _record_search(paper)
     paper.merge(branch, f'{_KIND} {domain}', f'Merge the question {name}')

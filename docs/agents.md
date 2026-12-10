@@ -1180,6 +1180,13 @@ The paper then differs from one with a source in five ways:
 3.  No survey runs. The question joins `frontier.md` as you state it, with
     your definitions, what counts as an answer and the bounds of the report,
     and the register gives it its number. The stage is of the kind `survey`.
+    The commit that lists the question also holds your statement without
+    its hints, `domains/<d>/statements/<id>_statement.md`. A later survey
+    may rewrite the question's section, and the section leaves the list
+    when the question is answered; this file stays as it was. From then on
+    the paper's record and its report name it, and not the copy under
+    `notes/`, which has the same name and text. The gate lets a statement
+    enter only with its question (`docs/ci.md`, "Result review").
 4.  The challenge and the Solvers take this question alone, also in a domain
     that lists others.
 5.  No research follows: the paper ends with the `solve` stage.
