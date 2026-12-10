@@ -57,6 +57,7 @@ from loopgt.records import questions as register_lib
 from loopgt.records import run_files
 from loopgt.records import searched as searched_lib
 from loopgt.records import sources
+from loopgt.records import statement
 from loopgt.records import unit_runs
 from loopgt.website import papers
 from loopgt.website import text
@@ -290,6 +291,8 @@ class Model:
             run.
         papers: The records of the papers that ``auto-paper`` built on it
             (``paper_runs``) that have their form, the newest first.
+        statements: The statements that it keeps (``statement.path``): the
+            question of each and the digest of its file.
         stale: Why the seal of its Setup is stale, each reason once
             (``ledger.stale``); empty if it is not.
         recheck: Its last recheck, or None if it has none.
@@ -307,8 +310,14 @@ class Model:
     retired: tuple[Question, ...] = ()
     published: tuple[tuple[str, tuple[str, ...]], ...] = ()
     papers: tuple[dict, ...] = ()
+    statements: tuple[tuple[str, str], ...] = ()
     stale: tuple[str, ...] = ()
     recheck: Recheck | None = None
+
+    def statement_of(self, question: str) -> str | None:
+        """Returns the digest of the statement that the model keeps for a
+        question, or None if it keeps none."""
+        return dict(self.statements).get(question)
 
     @property
     def calibration(self) -> tuple[Target, ...]:
@@ -742,6 +751,19 @@ def paper_records(root: pathlib.Path, name: str) -> tuple[dict, ...]:
         sorted(found, key=lambda record: record['recorded'], reverse=True))
 
 
+def kept_statements(root: pathlib.Path,
+                    name: str) -> tuple[tuple[str, str], ...]:
+    """The statements that a model keeps: the question of each and the
+    digest of its file, by question."""
+    folder = root / paths.DOMAINS_DIR / name / statement.DIR_NAME
+    found = []
+    for file in sorted(folder.glob('*')):
+        kept = statement.kept(file.relative_to(root).as_posix())
+        if kept is not None and file.is_file():
+            found.append((kept[1], freeze.digest(file)))
+    return tuple(found)
+
+
 def load(
     root: pathlib.Path,
     name: str,
@@ -816,4 +838,5 @@ def load(
                      for run_id, names in run_files.published(
                          root, f'{paths.DOMAINS_DIR}/{name}').items()),
                  papers=paper_records(root, name),
+                 statements=kept_statements(root, name),
                  recheck=_recheck(root, recheck_lib.MODEL, name, changed))

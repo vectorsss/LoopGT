@@ -1,6 +1,7 @@
 """Tests for loopgt.pipelines.paper_statement: a paper that starts from a
 statement, with scripted agents."""
 
+import hashlib
 import json
 import pathlib
 import unittest
@@ -166,6 +167,41 @@ class StatementPaperTest(_StatementTestCase):
         self.assertIn(
             _SEARCH,
             self.show(outcome.branch, f'domains/toy/runs/{run}/prompt.md'))
+
+    def test_the_statement_is_kept_with_its_question(self):
+        before = self.run_statement(until=paper.CALIBRATE)
+        self.assertTrue(before.complete, before.stopped)
+        copy = f'{_FOLDER}/{QUESTION}_statement.md'
+        kept = statement.path('toy', QUESTION)
+        # Before the question is listed, the paper names the copy that the
+        # agents read.
+        self.assertIn(f'built by `auto-paper` from `{copy}`', before.report)
+        outcome = self.run_paper(source=None, until=paper.SURVEY)
+        self.assertTrue(outcome.complete, outcome.stopped)
+        # The commit that lists the question holds its statement, without
+        # the hints, where the domain keeps it.
+        public = statement.parse(_FILE, _TEXT).public()
+        self.assertEqual(self.show(outcome.branch, kept), public.strip())
+        self.assertNotIn('potential', public)
+        (listing,) = self.git('log', outcome.branch, '--format=%H', '--grep',
+                              f'^List {QUESTION} from its statement').split()
+        self.assertEqual(
+            sorted(
+                self.git('show', '--name-only', '--format=', listing).split()),
+            sorted([frontier.path('toy'),
+                    questions.path('toy'), kept]))
+        # From then on the record and the report name the kept file, which
+        # has the name and the text of the copy.
+        self.assertEqual(
+            self.paper_record(outcome.branch)['source'], {
+                'name': f'{QUESTION}_statement.md',
+                'sha256': hashlib.sha256(public.encode()).hexdigest(),
+                'description': None
+            })
+        self.assertEqual(
+            self.paper_record(before.branch)['source'],
+            self.paper_record(outcome.branch)['source'])
+        self.assertIn(f'built by `auto-paper` from `{kept}`', outcome.report)
 
     def test_the_paper_keeps_its_statement_and_does_not_search_again(self):
         first = self.run_statement(until=paper.CALIBRATE)

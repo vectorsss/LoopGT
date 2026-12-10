@@ -4,6 +4,7 @@ from loopgt.core import paths
 from loopgt.records import frontier
 from loopgt.records import ledger
 from loopgt.records import paper_runs
+from loopgt.records import statement
 from loopgt.website import bounds_bar
 from loopgt.website import layout
 from loopgt.website import markup
@@ -132,6 +133,25 @@ def _tokens(record: dict) -> str | None:
         wording.counter(name, count) for name, count in totals.items())
 
 
+def _source(page: layout.Page, model: models.Model,
+            source: dict) -> markup.Html:
+    """What a paper was built from, by its name. A statement that the model
+    keeps is linked, if its file has the digest that the record holds."""
+    name = el(
+        'code',
+        source.get('name') or source.get('description') or
+        wording.RUN_NOT_RECORDED)
+    for question, digest in model.statements:
+        if (source.get('name') == statement.file_name(question) and
+                source.get('sha256') == digest):
+            return el('a',
+                      name,
+                      href=wording.file_url(
+                          page.corpus.head.hash,
+                          statement.path(model.name, question)))
+    return name
+
+
 def _paper(page: layout.Page, model: models.Model, record: dict) -> markup.Html:
     """One record of a paper."""
     base = paper_runs.path(model.name, record['branch'])
@@ -168,10 +188,7 @@ def _paper(page: layout.Page, model: models.Model, record: dict) -> markup.Html:
                  ' · ',
                  wording.PAPER_SOURCE,
                  ': ',
-                 el(
-                     'code',
-                     source.get('name') or source.get('description') or
-                     wording.RUN_NOT_RECORDED),
+                 _source(page, model, source),
                  ' · ',
                  wording.paper_facts(merged, len(record['stages']),
                                      len(record['runs'])),

@@ -468,6 +468,10 @@ def question_title(label: str, title: str) -> str:
 QUESTION_ID = 'Id'
 QUESTION_NUMBER = 'Number'
 QUESTION_LISTED = 'Listed'
+# A question that its owner wrote down (loopgt.records.statement): the text
+# that the model keeps, without the hints.
+QUESTION_STATEMENT = 'Asked in'
+QUESTION_STATEMENT_LINK = "its owner's statement"
 QUESTION_MODEL = 'Model'
 QUESTION_CITE = 'Cite as'
 QUESTION_STATUS = {
