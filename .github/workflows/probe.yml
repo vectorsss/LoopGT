@@ -1,0 +1,136 @@
+# Not to merge. Runs the job Decide of merge.yml as a pull request's own
+# workflow, with the code of this branch and a token that can only read,
+# and the action that fetches a pull request the way gate.yml calls it.
+name: Probe
+
+on:
+  pull_request:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  DEFAULT_BRANCH: main
+
+jobs:
+  decide:
+    name: Decide
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    outputs:
+      merge: ${{ steps.decide.outputs.merge }}
+      number: ${{ steps.decide.outputs.number }}
+      head: ${{ steps.decide.outputs.head }}
+    steps:
+      - name: Find the pull request
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ''
+          RUN_OWNER: ${{ github.event.pull_request.head.repo.owner.login }}
+          RUN_BRANCH: ${{ github.head_ref }}
+        run: |
+          number="${NUMBER}"
+          if [[ -z "${number}" && -n "${RUN_OWNER}" && -n "${RUN_BRANCH}" ]]; then
+            # A run names the branch it was for, not its pull request. One
+            # branch has at most one open pull request to a base.
+            number="$(gh api -X GET "repos/${GITHUB_REPOSITORY}/pulls" \
+              -f state=open -f base="${DEFAULT_BRANCH}" \
+              -f head="${RUN_OWNER}:${RUN_BRANCH}" --jq '.[0].number // empty')"
+          fi
+          if [[ ! "${number}" =~ ^[0-9]+$ ]]; then
+            echo 'No open pull request to the default branch is meant.'
+            exit 0
+          fi
+          gh api "repos/${GITHUB_REPOSITORY}/pulls/${number}" \
+            > "${RUNNER_TEMP}/pull.json"
+          jq -r '"number=\(.number)", "head=\(.head.sha)",
+            "base_ref=\(.base.ref)", "state=\(.state)"' \
+            "${RUNNER_TEMP}/pull.json" >> "${GITHUB_OUTPUT}"
+      # The head of the default branch as it is now, not as it was when the
+      # event came: a run may have waited.
+      - name: Check out the default branch (the trusted code)
+        if: steps.find.outputs.state == 'open'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        if: steps.find.outputs.state == 'open'
+        with:
+          python-version: '3.14'
+      - uses: ./.github/actions/pull-request-tree
+        if: steps.find.outputs.state == 'open'
+        with:
+          token: ${{ github.token }}
+          number: ${{ steps.find.outputs.number }}
+          head: ${{ steps.find.outputs.head }}
+          base-ref: ${{ steps.find.outputs.base_ref }}
+      - name: Check runs of its head, and who pushed its branch
+        if: steps.find.outputs.state == 'open'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate \
+            "repos/${GITHUB_REPOSITORY}/commits/${PR_HEAD}/check-runs?per_page=100" \
+            --jq '.check_runs[]' | jq -s '.' > "${RUNNER_TEMP}/checks.json"
+          branch="$(jq -r '.head.ref' "${RUNNER_TEMP}/pull.json")"
+          gh api --paginate -X GET "repos/${GITHUB_REPOSITORY}/activity" \
+            -f ref="refs/heads/${branch}" -f per_page=100 \
+            | jq -s 'add // []' > "${RUNNER_TEMP}/pushes.json"
+      - name: Decide
+        id: decide
+        if: steps.find.outputs.state == 'open'
+        env:
+          BASE_REF: ${{ steps.find.outputs.base_ref }}
+        run: |
+          # The whole name of the ref: a tag named like the short one would
+          # come first.
+          python -m ci.gate.merge --pull "${RUNNER_TEMP}/pull.json" \
+            --checks "${RUNNER_TEMP}/checks.json" \
+            --pushes "${RUNNER_TEMP}/pushes.json" --root "${PR_TREE}" \
+            --target "refs/remotes/origin/${BASE_REF}" \
+            --output "${GITHUB_OUTPUT}" --summary "${GITHUB_STEP_SUMMARY}"
+
+  gate:
+    name: The action as the gate calls it
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.14'
+      - uses: ./.github/actions/pull-request-tree
+        with:
+          token: ${{ github.token }}
+      - name: Lock files against the base branch
+        env:
+          LOOPGT_ROOT: ${{ env.PR_TREE }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          echo "tree ${PR_TREE}, head ${PR_HEAD}, base ${PR_BASE}"
+          [[ "${PR_BASE}" == "$(git rev-parse refs/remotes/origin/main)" ]]
+          python -m loopgt freeze check --ref "refs/remotes/origin/${BASE_REF}"
+      - name: Class
+        env:
+          BRANCH: ${{ github.head_ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          python -m ci.gate.classes --root "${PR_TREE}" \
+            --base "${PR_BASE}" --head "${PR_HEAD}" --branch "${BRANCH}" \
+            --author "${AUTHOR}" --summary "${GITHUB_STEP_SUMMARY}"
