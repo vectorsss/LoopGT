@@ -45,3 +45,18 @@ agent `i`. The `Witness` conjunct is `familyNonempty`.
     instance with three agents. From Mathlib, `exists_eq_ciSup_of_finite` (a
     supremum over a finite nonempty type is attained).
 *   **Hypotheses found unused.** `value_nonneg`.
+
+## `mmsLeProportional` (calibration)
+
+`Stmt_mmsLeProportional` is the part about goods of [FN22], Proposition 7, for
+three agents: the maximin share is at most the proportional share,
+`MMS_i ≤ v_i(M) / 3`. The `Witness` conjunct is `familyNonempty`.
+
+*   **Proof idea.** The three bundles of a maximin partition of the agent are
+    each worth at least `MMS_i`, and their values sum to `v_i(M)`.
+*   **Helper lemmas.** `Instance.mms_le_proportional`: the statement for any
+    instance with three agents; `Instance.sum_bundleValue`: the values of the
+    bundles of a partition sum to the value of all the items (Mathlib's
+    `Finset.sum_fiberwise`); `Instance.isGreatest_mms`, for the maximin
+    partition.
+*   **Hypotheses found unused.** `value_nonneg`.

@@ -46,8 +46,25 @@ end Instance
 theorem mmsIsGreatest : Stmt_mmsIsGreatest :=
   ⟨familyNonempty, fun I _ _ => Instance.isGreatest_mms I⟩
 
-theorem mmsLeProportional : Stmt_mmsLeProportional := by
-  sorry
+namespace Instance
+
+/-- The values of the bundles of a partition sum to the value of all the items. -/
+theorem sum_bundleValue {n : ℕ} (I : Instance n) (i : Fin n) (B : I.Partition) :
+    ∑ k, I.bundleValue i (I.bundle B k) = I.bundleValue i Finset.univ :=
+  Finset.sum_fiberwise Finset.univ B (I.value i)
+
+/-- For three agents the maximin share is at most a third of the value of all the items. -/
+theorem mms_le_proportional (I : Instance 3) (i : Fin 3) :
+    I.mms i ≤ I.bundleValue i Finset.univ / 3 := by
+  obtain ⟨B, hB⟩ := (I.isGreatest_mms i).1
+  have hsum := I.sum_bundleValue i B
+  rw [Fin.sum_univ_three] at hsum
+  linarith [hB 0, hB 1, hB 2]
+
+end Instance
+
+theorem mmsLeProportional : Stmt_mmsLeProportional :=
+  ⟨familyNonempty, fun I _ _ => Instance.mms_le_proportional I⟩
 
 theorem fewItems : Stmt_fewItems := by
   sorry
