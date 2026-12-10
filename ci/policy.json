@@ -1,0 +1,13 @@
+{
+  "merge": {
+    "seals": "auto",
+    "protected": "owner",
+    "public_text": "owner",
+    "index": "auto",
+    "records": "auto",
+    "solution": "auto",
+    "result": "auto",
+    "model": "auto",
+    "code": "auto"
+  }
+}
