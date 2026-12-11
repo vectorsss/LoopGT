@@ -1,0 +1,1343 @@
+\section{Introduction}
+\label{sec:introduction}
+
+Many situations have a group of users who share a set of resources. Drivers
+share roads, firms share machines, and programs share the links of a computer
+network. Each user chooses a bundle of resources that serves its purpose, and a
+resource becomes more costly as more users choose it. If the users decide for
+themselves, a stable outcome is a Nash equilibrium, in which no user gains by
+changing its own bundle. Such an outcome need not be a good one: a planner who
+assigns the bundles may be able to make every user better off. This paper is
+about the user who fares worst. How much more can this user pay at an
+equilibrium than the worst-off user pays in the outcome that the planner would
+choose?
+
+We study this question in congestion games with affine latencies. A resource,
+which we call a facility, costs each of its users $ak+b$ if it has $k$ users,
+where $a$ and $b$ are nonnegative numbers that depend on the facility. A player
+pays the sum of the costs of the facilities in its strategy. The \emph{maximum
+social cost} of an outcome is the largest cost that a player pays in it. The
+\emph{pure price of anarchy} of a class of games is the largest ratio, over the
+games of the class, between the maximum social cost of a pure Nash equilibrium
+and the smallest maximum social cost of any outcome of the same game.
+
+\paragraph{What was known.}
+Christodoulou and Koutsoupias~\cite{christodoulou2005} bounded the price of
+anarchy of affine congestion games for the total cost of the players and for
+their maximum cost. For the total cost, the price of anarchy of all games is at
+most $5/2$. The maximum cost behaves differently, because a single player may
+suffer from the congestion that many others cause. For games with $N$ players
+they proved the upper bound $1+\sqrt{5N/2}$ and gave games with $N=k^2-k+1$
+players, for every $k\ge 2$, in which the ratio is $k$. The price of anarchy of
+the maximum cost therefore grows like $\sqrt N$, with a leading constant
+between $1$ and $\sqrt{5/2}\approx 1.58$.
+
+In these examples the worst-off player uses about $\sqrt N$ facilities at once.
+If every strategy is a single facility, and the cost of a facility is
+proportional to the number of its users, the price of anarchy is only of order
+$\log N/\log\log N$~\cite{gairing2004,gairing2006}. Christodoulou and
+Koutsoupias asked how the price of anarchy passes from one order of growth to
+the other as the number of facilities in each strategy grows. For strategies with
+more than one facility, no upper bound that depends on their size was known.
+
+In a symmetric game all players have the same strategies, and then the price of
+anarchy stays bounded. Christodoulou and Koutsoupias proved that it is at most
+$5/2$ for every $N$, and for every $N\ge 3$ they gave games in which the ratio is
+$(5N+1)/(2N+2)$. The authors' version of their paper, which is available at
+\url{https://cgi.di.uoa.gr/~gchristo/p67-christodoulou.pdf}, says more. It
+announces that $(5N+1)/(2N+2)$ is the exact value and leaves the details to a full
+version, so that the announcement comes without a proof. It also states the lower
+bound $(5N-2)/(2N+1)$, which is $8/5$ for two players.
+
+Important symmetric games come from networks: every player travels from the same
+source to the same sink, and its strategies are the paths between them. Hao and
+Michini~\cite{hao2021,hao2024a} studied the maximum cost in these games. They
+showed that, on every class of networks that is closed under composition in
+series, the price of anarchy of the maximum cost is at least that of the total
+cost. On series-parallel networks, which are built from single edges by composition
+in series and in parallel, the latter is at least $27/19\approx 1.421$ in the limit
+of many players~\cite{hao2024b}, and so the same holds for the maximum cost. The
+upper bound for the maximum cost on these networks was the bound $5/2$ for all
+symmetric games. Epstein, Feldman and
+Mansour~\cite{epstein2009} had shown that on extension-parallel networks, where one
+of the two parts of every series composition is a single edge, every pure Nash
+equilibrium minimizes the maximum cost.
+
+\paragraph{Our results.}
+We prove bounds for these four classes of games.
+Table~\ref{tab:results} compares them with what was known.
+
+\begin{table}[t]
+\centering
+\caption{The pure price of anarchy of the maximum social cost in affine
+congestion games with $N$ players. In the second row $s$ is fixed. The entry $8/5$ is
+from the authors' version of~\cite{christodoulou2005}, which also announces, without
+a proof, that $(5N+1)/(2N+2)$ is the exact value for symmetric games. The last row is
+about the limit superior as $N\to\infty$.}
+\label{tab:results}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Class of games & Known lower bound & Known upper bound & This paper\\
+\midrule
+All games & $\sqrt N-O(1)$ & $1+\sqrt{5N/2}$ & at most $\sqrt N+o(\sqrt N)$\\
+Strategy size at most $s$ & order $\log N/\log\log N$ &
+$1+\sqrt{5N/2}$ & at most $N^{o(1)}$\\
+Symmetric, $N\ge 3$ & $(5N+1)/(2N+2)$ & $5/2$ & $(5N+1)/(2N+2)$\\
+Symmetric, $N=2$ & $8/5$ & $5/2$ & $5/3$\\
+Symmetric, series-parallel & $27/19$ & $5/2$ & from $57453/40000$ to $2$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For all games with $N$ players, Theorem~\ref{res:max_cost_sqrt_constant_upper_1}
+gives the upper bound $\sqrt N+o(\sqrt N)$. Together with the known examples it
+shows that the price of anarchy is $\sqrt N$ up to lower-order terms. If every
+strategy has at most $s$ facilities, where $s$ is fixed,
+Theorem~\ref{res:max_cost_strategy_size_upper_0} gives the upper bound
+$N^{o(1)}$. A growth like $\sqrt N$, or like any other power of $N$, therefore
+needs strategies whose size grows with the number of players. For symmetric
+games, Theorem~\ref{res:symmetric_max_cost_exact} gives the exact value, which is
+$(5N+1)/(2N+2)$ for every $N\ge 3$, $5/3$ for $N=2$ and $1$ for $N=1$. It thus
+proves the announced formula for $N\ge 3$. For one and two players the formula, which
+would give $3/2$ and $11/6$, does not hold. For symmetric games on series-parallel networks,
+Theorem~\ref{res:max_cost_series_parallel_symmetric_upper_2} lowers the upper
+bound from $5/2$ to $2$, and
+Theorem~\ref{res:max_cost_series_parallel_symmetric_lower_57453_over_40000}
+raises the lower bound from $27/19$ to $57453/40000=1.436325$.
+Theorems~\ref{res:max_cost_sqrt_constant_upper_1}
+to~\ref{res:max_cost_series_parallel_symmetric_lower_57453_over_40000} were
+formally verified in the Lean proof assistant.
+
+\paragraph{Ideas of the proofs.}
+Fix a pure Nash equilibrium and compare it with another outcome, which we call
+the \emph{target}. At the equilibrium no player gains by switching to another one of
+its strategies, so its cost is at most what it would pay after the switch. All four
+upper bounds of this paper rest on conditions of this kind. They differ in the
+switches that they consider, and in how they compare the costs after these switches
+with the costs in the target.
+
+\emph{All games.} Here every player considers the switch to its own strategy in the
+target. The earlier proof takes two steps. The worst-off player does
+not gain by switching to its target strategy, so its cost is at most a term that
+measures the congestion that it would meet there. This congestion is then
+bounded by the total cost of the equilibrium, which is at most $5/2$ times the
+total cost of the target. The factor $5/2$ is the price of separating the two
+steps. We put the congestion that the worst-off player would meet into the same
+inequality as the conditions of all players, with a weight of $2\sqrt N$. The
+facilities outside the worst-off player's target strategy then contribute at
+most their cost in the target, with a factor $1$ in place of $5/2$.
+
+\emph{Strategies of bounded size.} Again a player considers the switch to its own
+target strategy, but the conditions of different players are not added up. Each of
+them is used by itself, and then the players are counted. Suppose that a player pays
+a lot at the equilibrium. Then one of the few facilities of its target strategy must
+be very expensive there, since the player would otherwise switch. All users of this
+facility at the equilibrium pay a lot as well. In the target, where every player
+pays little, the same facility can have only a small fraction of these users.
+Counting over all such facilities shows that the players with a very high cost are
+far outnumbered by the players whose cost is smaller by a constant factor. If we
+lower the cost by this factor again and again, the number of players grows faster
+than geometrically, and $N$ players allow only about $\sqrt{\log N}$ steps.
+
+\emph{Symmetric games.} Every player may switch to the target strategy of every
+other player. The earlier proof of the bound $5/2$ uses these conditions for the
+worst-off player, and for the other players it uses only the general bound on
+the total cost. We use the conditions of all players for all target strategies,
+and we keep track of the facilities that a player already uses, since switching
+does not increase their load. A suitable combination of the two sums gives the
+exact value.
+
+\emph{Series-parallel networks, upper bound.} On a network, a player may switch
+to any path, also to one that nobody uses in the target. This proof uses a single
+switch of the worst-off player, and the difficulty is to find the right path for it.
+We look for a path that avoids the facilities that the equilibrium overcrowds. For this we take every
+path of the target four times and subtract every path of the equilibrium once.
+The result is a flow with positive and negative values on the edges. On a
+series-parallel network the positive part of this flow alone still carries at least
+its full value from the source to the sink, and so some path costs no more than the
+average over this positive part.
+
+\emph{Series-parallel networks, lower bound.} We build a network from a single
+edge in many levels. Each level adds one parallel edge for a few new players, and
+then places copies of the network one after the other, with the roles of the
+players rotated so that all of them pay the same. This rotation is the device of
+Hao and Michini~\cite{hao2021}. All parameters of the network enter the ratio through
+one sequence of numbers. A formula for long blocks of equal levels reduces the bound
+on this sequence to a short numerical calculation.
+
+\paragraph{Organisation.}
+Section~\ref{sec:model} defines the games and the price of anarchy.
+Section~\ref{sec:general} treats all games, Section~\ref{sec:size} strategies of
+bounded size, and Section~\ref{sec:symmetric} symmetric games.
+Sections~\ref{sec:spupper} and~\ref{sec:splower} prove the upper and the lower
+bound for series-parallel networks. Section~\ref{sec:conclusion} concludes with
+open questions.
+
+\section{Model}
+\label{sec:model}
+
+\paragraph{Games.}
+We use the model of Christodoulou and Koutsoupias~\cite{christodoulou2005}. An
+\emph{affine congestion game}, or \emph{game} for short, has $N\ge 1$ players and
+a finite set $E$ of \emph{facilities}. Every player $i$ has a nonempty set
+$\Sigma_i$ of \emph{strategies}, and each strategy is a subset of $E$. Every
+facility $e$ has a \emph{latency function} $f_e(k)=a_ek+b_e$ with $a_e\ge 0$ and
+$b_e\ge 0$. The game is \emph{symmetric} if all players have the same set of
+strategies.
+
+A \emph{profile} $A=(A_1,\dots,A_N)$ assigns to every player $i$ a strategy
+$A_i\in\Sigma_i$. The \emph{load} $n_e(A)$ of a facility $e$ is the number of
+players $i$ with $e\in A_i$. Every user of the facility pays $f_e(n_e(A))$, so
+the \emph{cost} of player $i$ is
+\[
+  c_i(A)=\sum_{e\in A_i}f_e(n_e(A)).
+\]
+We write $\Sum(A)=\sum_i c_i(A)$ for the total cost and $\Max(A)=\max_i c_i(A)$
+for the maximum cost, and we use throughout that $\Sum(A)\le N\Max(A)$.
+For a strategy $S\in\Sigma_i$, the profile $(A_{-i},S)$ is obtained from $A$ if
+player $i$ switches to $S$ and all others keep their strategies. A profile $A$ is
+a \emph{pure Nash equilibrium}, or \emph{equilibrium} for short, if
+$c_i(A)\le c_i(A_{-i},S)$ for every player $i$ and every $S\in\Sigma_i$.
+
+\paragraph{The price of anarchy.}
+The pure price of anarchy of the maximum social cost of a class of games is the
+supremum of the ratios
+\[
+  \frac{\Max(A)}{\Max(P)}
+\]
+over all games of the class, all equilibria $A$ of the game and all profiles $P$
+of the game with $\Max(P)>0$. Since $P$ ranges over all profiles, the equilibrium
+is compared in particular with the profiles of smallest maximum cost. Nothing is
+lost by the condition $\Max(P)>0$. Indeed, if $\Max(P)=0$, then every facility
+that is used in $P$ has latency $0$ at a positive load, so that $a_e=b_e=0$.
+A player who switches from an equilibrium $A$ to its strategy in $P$ then pays
+nothing, and hence $\Max(A)=0$ as well. A number $r\ge 0$ is therefore an upper
+bound on the price of anarchy if and only if $\Max(A)\le r\Max(P)$ for all
+games, equilibria $A$ and profiles $P$ of the class.
+
+We write $\PoA(N)$ for the price of anarchy of all games with $N$ players,
+$\PoAsize{s}(N)$ for that of the games with $N$ players in which every strategy
+of every player has at most $s$ facilities, and $\PoAsym(N)$ for that of the
+symmetric games with $N$ players.
+
+\begin{example}
+\label{ex:two}
+Two players share the five facilities of Table~\ref{tab:example}, and both
+have the four strategies
+\[
+  \{1,2,4\},\qquad \{3,5\},\qquad \{2,3\},\qquad \{4,5\}.
+\]
+In the profile $A=(\{1,2,4\},\{3,5\})$ every facility has one user, so player
+$1$ pays $3+1+1=5$ and player $2$ pays $2+2=4$. This profile is an equilibrium.
+If player $1$ switches to $\{3,5\}$, it shares both facilities and pays $8$; if it
+switches to $\{2,3\}$ or to $\{4,5\}$, it keeps one facility, shares the other
+one, and pays $1+4=5$. If player $2$ switches to $\{1,2,4\}$, it pays
+$6+2+2=10$, and if it switches to $\{2,3\}$ or to $\{4,5\}$, it pays $2+2=4$. In
+the profile $P=(\{2,3\},\{4,5\})$ both players pay $1+2=3$. The ratio
+$\Max(A)/\Max(P)$ is $5/3$. Theorem~\ref{res:symmetric_max_cost_exact} shows
+that no symmetric game with two players has a larger ratio.
+\end{example}
+
+\begin{table}[t]
+\centering
+\caption{The facilities of the game of Example~\ref{ex:two}, and who uses them in
+the profiles $A$ and $P$.}
+\label{tab:example}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Facility $e$ & $1$ & $2$ & $3$ & $4$ & $5$\\
+\midrule
+Latency $f_e(k)$ & $3k$ & $k$ & $2k$ & $k$ & $2k$\\
+User in $A$ & player $1$ & player $1$ & player $2$ & player $1$ & player $2$\\
+User in $P$ & none & player $1$ & player $1$ & player $2$ & player $2$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Networks.}
+In a network game the facilities are the edges of a network with a source $s$ and
+a sink $t$, and every player may choose any path from $s$ to $t$, regarded as the
+set of its edges. Network games in this sense are symmetric. We consider
+\emph{series-parallel} networks, which are defined recursively. A single edge
+from $s$ to $t$ is a series-parallel network. If $H_1$ and $H_2$ are
+series-parallel networks with disjoint sets of edges, then so are the following
+two.
+\begin{itemize}[nosep]
+\item Their \emph{series composition}, in which the sink of $H_1$ is identified
+  with the source of $H_2$. Its paths are the unions of a path of $H_1$ and a
+  path of $H_2$.
+\item Their \emph{parallel composition}, in which the two sources are identified,
+  and the two sinks as well. Its paths are the paths of $H_1$ and the paths of
+  $H_2$.
+\end{itemize}
+We write $\PoAsp(N)$ for the price of anarchy of the network games with $N$
+players on series-parallel networks with affine latencies. Every such game is a
+symmetric affine congestion game.
+
+\paragraph{Two facts.}
+We use the following throughout. First, let $h_e$ be a number for every
+facility $e$. Adding $h_e$ over the facilities of every player counts each
+facility as often as it has users, so that, for every profile $X$,
+\begin{equation}
+\label{eq:count}
+  \sum_{i=1}^{N}\sum_{e\in X_i}h_e=\sum_{e\in E}n_e(X)\,h_e,
+  \qquad\text{and in particular}\qquad
+  \Sum(X)=\sum_{e\in E}n_e(X)\,f_e(n_e(X)).
+\end{equation}
+Second, a player $i$ that switches from $A_i$ to $S$ raises the load of the
+facilities in $S\setminus A_i$ by one and leaves the load of those in
+$S\cap A_i$ as it is. At an equilibrium $A$ it does not gain, so for every
+$S\in\Sigma_i$
+\begin{equation}
+\label{eq:nash}
+  c_i(A)\le\sum_{e\in S\cap A_i}f_e(n_e(A))+\sum_{e\in S\setminus A_i}f_e(n_e(A)+1)
+  \le\sum_{e\in S}f_e(n_e(A)+1).
+\end{equation}
+In the proofs, $A$ is an equilibrium, $P$ is a profile with which we compare it,
+and we write $x_e=n_e(A)$ and $y_e=n_e(P)$ for their loads.
+
+\section{All games}
+\label{sec:general}
+
+In this section we bound the price of anarchy of all games with $N$ players. The
+games of Christodoulou and Koutsoupias~\cite[Theorem~6]{christodoulou2005} show
+that it is at least about $\sqrt N$, and their upper bound is
+$1+\sqrt{5N/2}$~\cite[Theorem~5]{christodoulou2005}. The following theorem
+replaces the leading constant $\sqrt{5/2}$ by $1$.
+
+\begin{theorem}
+\label{res:max_cost_sqrt_constant_upper_1}
+There is a function $g\colon\NN\to\RR$ with $g(N)/\sqrt N\to 0$ as
+$N\to\infty$ such that, for every affine congestion game with any number $N$ of
+players, every pure Nash equilibrium $A$ and every profile $P$ satisfy
+\[
+  \Max(A)\le\bigl(\sqrt N+g(N)\bigr)\Max(P).
+\]
+\end{theorem}
+
+The theorem follows from the next proposition, which shows that the constant
+function $g(N)=2$ has this property.
+
+\begin{proposition}
+\label{prop:sqrt}
+In every game with $N$ players, every equilibrium $A$ and every profile $P$
+satisfy $\Max(A)\le(\sqrt N+2)\Max(P)$.
+\end{proposition}
+
+Before the proof, we describe where the bound comes from. Let $i$ be a player and
+let
+\[
+  T=\sum_{e\in P_i}a_ex_e .
+\]
+This is the part of the cost of the strategy $P_i$ that is due to the players who
+use its facilities at the equilibrium. It is the only reason why player $i$ may
+pay more than $\Max(P)$ after a switch to $P_i$, so we have to show that $T$ is
+at most about $\sqrt N\Max(P)$. For this, consider the switches of all players to
+their strategies in $P$. The equilibrium conditions say that a sum of terms
+$\Delta_e$, one for every facility, is nonnegative. We shall see that $\Delta_e$
+is at most the cost $y_ef_e(y_e)$ that the facility causes in $P$, and that it is
+much smaller, by about $a_ex_e^2$, if $x_e$ is large. The sum of the terms
+$y_ef_e(y_e)$ is only $\Sum(P)\le N\Max(P)$, which leaves little room for large
+loads on the facilities of $P_i$.
+
+\begin{proof}[Proof of Proposition~\ref{prop:sqrt}]
+Fix an equilibrium $A$, a profile $P$ and a player $i$. Let $M=\Max(P)$ and let
+$T$ be defined as above. We show that $c_i(A)\le(\sqrt N+2)M$.
+
+\emph{The switch of player $i$.} By~\eqref{eq:nash} with $S=P_i$,
+\[
+  c_i(A)\le\sum_{e\in P_i}\bigl(a_e(x_e+1)+b_e\bigr)
+  =\sum_{e\in P_i}(a_e+b_e)+T .
+\]
+Every facility $e\in P_i$ has $y_e\ge 1$, so $a_e+b_e\le f_e(y_e)$. The first sum
+is therefore at most $c_i(P)\le M$, and we obtain
+\begin{equation}
+\label{eq:sqrt-switch}
+  c_i(A)\le M+T .
+\end{equation}
+
+\emph{The switches of all players.} We apply~\eqref{eq:nash} to every player $j$
+with $S=P_j$, add the inequalities and use~\eqref{eq:count}. This gives
+\[
+  \Sum(A)\le\sum_{j}\sum_{e\in P_j}f_e(x_e+1)=\sum_{e\in E}y_e\,f_e(x_e+1).
+\]
+Since $\Sum(A)=\sum_ex_ef_e(x_e)$, this says that
+\begin{equation}
+\label{eq:sqrt-slack}
+  \sum_{e\in E}\Delta_e\ge 0,
+  \qquad\text{where}\qquad
+  \Delta_e=y_e\,f_e(x_e+1)-x_e\,f_e(x_e).
+\end{equation}
+
+\emph{One facility.} We claim that for every facility $e$ and every
+$\lambda\ge 0$
+\begin{align}
+\label{eq:sqrt-out}
+  \Delta_e&\le y_ef_e(y_e),\\
+\label{eq:sqrt-in}
+  \Delta_e+\lambda a_ex_e&\le y_ef_e(y_e)
+    +\Bigl(\frac\lambda2+\frac14\Bigr)a_ey_e+\frac{\lambda^2}{4}a_e .
+\end{align}
+We drop the index $e$. A direct computation shows that the right-hand side minus
+the left-hand side of~\eqref{eq:sqrt-out} equals
+\[
+  a\,(x^2-xy+y^2-y)+b\,x .
+\]
+The bracket is nonnegative for all nonnegative integers $x$ and $y$: it is $x^2$
+for $y=0$ and $x(x-1)$ for $y=1$, and it equals
+$(x-\frac y2)^2+\frac34y^2-y\ge 0$ for $y\ge 2$. For~\eqref{eq:sqrt-in} the same
+difference equals
+\[
+  a\,\Bigl(x-\frac{y+\lambda}{2}\Bigr)^2+\frac34\,a\,(y^2-y)+b\,x ,
+\]
+and all three terms are nonnegative.
+
+\emph{Conclusion.} We add~\eqref{eq:sqrt-in} over the facilities in $P_i$ and
+\eqref{eq:sqrt-out} over all others. By~\eqref{eq:sqrt-slack} the terms
+$\Delta_e$ add up to at least $0$, so
+\[
+  \lambda T\le\Sum(P)+\Bigl(\frac\lambda2+\frac14\Bigr)\sum_{e\in P_i}a_ey_e
+  +\frac{\lambda^2}{4}\sum_{e\in P_i}a_e .
+\]
+Both sums on the right are at most $c_i(P)\le M$, and $\Sum(P)\le NM$. With
+$\lambda=2\sqrt N$ we get
+\[
+  2\sqrt N\,T\le NM+\Bigl(\sqrt N+\frac14\Bigr)M+NM ,
+  \qquad\text{hence}\qquad
+  T\le\Bigl(\sqrt N+\frac12+\frac1{8\sqrt N}\Bigr)M\le(\sqrt N+1)M .
+\]
+By~\eqref{eq:sqrt-switch}, $c_i(A)\le(\sqrt N+2)M$. Since $i$ was arbitrary, the
+proposition follows.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{res:max_cost_sqrt_constant_upper_1}]
+Take $g(N)=2$ for all $N$ and apply Proposition~\ref{prop:sqrt}.
+\end{proof}
+
+The proposition determines the price of anarchy of all games up to an additive
+constant.
+
+\begin{corollary}
+\label{cor:sqrt}
+For every $N\ge 1$, $\sqrt N-1<\PoA(N)\le\sqrt N+2$.
+\end{corollary}
+
+\begin{proof}
+The upper bound is Proposition~\ref{prop:sqrt}. The lower bound uses the games
+of Christodoulou and Koutsoupias, in the following form. Let $k$ be the largest
+integer with $k^2-k+1\le N$. One \emph{central} player has a single strategy, which
+consists of $k$ facilities with latency $f(n)=n$. For each of these $k$
+facilities there are $k-1$ further players, each of whom chooses between this
+facility and a private facility with latency $f(n)=kn$. This makes
+$k(k-1)+1\le N$ players. The remaining players, if any, have a single strategy
+each, a facility whose latency is $0$.
+
+Suppose that all players who have a choice use the facilities of the central
+player. Each of these facilities then has load $k$, so the central player pays
+$k^2$, and each of the others pays $k$, which is also what its private facility
+would cost. This is an equilibrium with maximum cost $k^2$. If instead all of them
+use their private facilities, every player pays at most $k$, and the central
+player pays $k$. The ratio is $k$, so $\PoA(N)\ge k$. By the choice of $k$ we have
+$N<(k+1)^2-(k+1)+1=k^2+k+1\le(k+1)^2$, and therefore $k>\sqrt N-1$.
+\end{proof}
+
+\section{Strategies of bounded size}
+\label{sec:size}
+
+In the games of Corollary~\ref{cor:sqrt} the central player uses about $\sqrt N$
+facilities. We now suppose that every strategy has at most $s$ facilities. The
+corollary's games with $k=s$ show that $\PoAsize{s}(N)\ge s$ once
+$N\ge s^2-s+1$, and the order of growth $\log N/\log\log N$ for $s=1$ shows
+that the price of anarchy is unbounded as $N$ grows. For $s\ge 2$, the only upper
+bound that was known is the bound of order $\sqrt N$ for all games. The next theorem shows
+that for a fixed $s$ the price of anarchy grows more slowly than every power of
+$N$, that is, $\PoAsize{s}(N)=N^{o(1)}$.
+
+\begin{theorem}
+\label{res:max_cost_strategy_size_upper_0}
+For every integer $s\ge 0$ there is a function $g_s\colon\NN\to\RR$ with
+$g_s(N)/\ln N\to 0$ as $N\to\infty$ such that, for every affine congestion game
+with any number $N$ of players in which every strategy of every player has at most
+$s$ facilities, every pure Nash equilibrium $A$ and every profile $P$ satisfy
+\[
+  \Max(A)\le e^{g_s(N)}\Max(P).
+\]
+\end{theorem}
+
+Again we prove an explicit bound.
+
+\begin{proposition}
+\label{prop:size}
+Let $s\ge 2$. In every game with $N$ players in which every strategy has at most
+$s$ facilities, every equilibrium $A$ and every profile $P$ satisfy
+\[
+  \Max(A)\le (2s)^{\,4+\sqrt{2\ln N}}\,\Max(P).
+\]
+\end{proposition}
+
+To prove it, we count the players who pay a lot. For an equilibrium $A$ and a
+number $t$, let $Y(t)$ be the set of the players $j$ with $c_j(A)\ge t$. The main
+step compares the number of players who pay at least $t$ with the number of those
+who pay at least a smaller amount $u$. If $u$ is much larger than $\Max(P)$, there
+are many more of the latter.
+
+\begin{lemma}
+\label{lem:count}
+Let $s\ge 1$, suppose that every strategy has at most $s$ facilities, let $A$ be an
+equilibrium and $P$ a profile, and let $M=\Max(P)$. If $u\ge M$, $u>0$ and
+$t\ge s(u+M)$, then
+\[
+  (u-M)\,\abs{Y(t)}\le s\,M\,\abs{Y(u)} .
+\]
+\end{lemma}
+
+\begin{proof}
+We call a facility $e$ \emph{expensive} if $f_e(x_e)\ge u$, and we write $F$ for
+the set of expensive facilities. We first note that every facility $e$ that is
+used in $P$ satisfies
+\begin{equation}
+\label{eq:size-coeff}
+  a_ey_e+b_e\le M ,
+\end{equation}
+since a player who uses it in $P$ pays at least this much.
+
+\emph{Every player in $Y(t)$ has an expensive facility in its strategy in $P$.}
+Let $j\in Y(t)$. Every facility $e\in P_j$ has $a_e\le M$ by~\eqref{eq:size-coeff},
+so~\eqref{eq:nash} gives
+\[
+  t\le c_j(A)\le\sum_{e\in P_j}f_e(x_e+1)\le\sum_{e\in P_j}\bigl(f_e(x_e)+M\bigr).
+\]
+If no facility of $P_j$ were expensive, the last sum would be smaller than
+$s(u+M)$, or it would be empty and equal to $0<s(u+M)$. Both contradict
+$t\ge s(u+M)$.
+
+\emph{Counting in $P$.} By the first step, every player in $Y(t)$ uses at least
+one expensive facility in $P$, so
+\begin{equation}
+\label{eq:size-p}
+  \abs{Y(t)}\le\sum_{e\in F}y_e .
+\end{equation}
+
+\emph{Counting in $A$.} A player who uses an expensive facility in $A$ pays at
+least $u$, so it belongs to $Y(u)$. Each player in $Y(u)$ uses at most $s$
+facilities, and hence
+\begin{equation}
+\label{eq:size-a}
+  \sum_{e\in F}x_e\le s\,\abs{Y(u)} .
+\end{equation}
+
+\emph{Comparing the two.} For every $e\in F$ we claim that
+\begin{equation}
+\label{eq:size-cmp}
+  (u-M)\,y_e\le M\,x_e .
+\end{equation}
+This is clear if $y_e=0$. Otherwise~\eqref{eq:size-coeff} gives $b_e\le M$ and
+$a_ey_e\le M$. Since $e$ is expensive, $u-M\le f_e(x_e)-b_e=a_ex_e$, and
+multiplying by $y_e$ gives $(u-M)y_e\le a_ey_ex_e\le Mx_e$.
+
+The lemma follows from~\eqref{eq:size-p}, \eqref{eq:size-cmp}
+and~\eqref{eq:size-a}, in this order.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:size}]
+Let $M=\Max(P)$. If $M=0$, then $\Max(A)=0$, as we saw in Section~\ref{sec:model}.
+So let $M>0$, and let $K=2s\ge 4$. For every integer $j\ge 0$ we apply
+Lemma~\ref{lem:count} with $u=K^{j+1}M$ and $t=K^{j+2}M$. This is possible, since
+$t=2su\ge s(u+M)$. After division by $M$ the lemma reads
+\[
+  (K^{j+1}-1)\,\abs{Y(K^{j+2}M)}\le s\,\abs{Y(K^{j+1}M)} .
+\]
+Since $K^{j+1}-1\ge\frac12K^{j+1}=sK^j$, we obtain
+\[
+  \abs{Y(K^{j+2}M)}\le K^{-j}\,\abs{Y(K^{j+1}M)} .
+\]
+In words, each time the cost grows by a factor of $K$, the number of players who
+pay so much falls by a factor that itself grows by $K$. For an integer $m\ge 1$ we
+multiply these inequalities for $j=0,1,\dots,m-1$. Since $\abs{Y(KM)}\le N$, we get
+\[
+  \abs{Y(K^{m+1}M)}\le K^{-m(m-1)/2}\,N .
+\]
+We choose $m=\bigl\lceil\sqrt{2\ln N}\,\bigr\rceil+2$. Then
+$m(m-1)/2>\frac12\cdot 2\ln N=\ln N$, and $\ln K\ge\ln 4>1$, so
+$K^{m(m-1)/2}>N$. The set $Y(K^{m+1}M)$ thus has fewer than one player, so it is
+empty. Every player pays less than $K^{m+1}M$ at $A$, and
+$m+1\le\sqrt{2\ln N}+4$, which proves the proposition.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{res:max_cost_strategy_size_upper_0}]
+Let $s'=\max\{s,2\}$ and $g_s(N)=\bigl(4+\sqrt{2\ln N}\bigr)\ln(2s')$. The
+inequality of the theorem is Proposition~\ref{prop:size} for $s'$, and
+$g_s(N)/\ln N\to 0$ because $\sqrt{\ln N}/\ln N\to 0$.
+\end{proof}
+
+The explicit bound also covers strategies that grow slowly with the number of
+players. If $s$ depends on $N$ in such a way that $\ln s/\sqrt{\ln N}\to 0$, the
+exponent $(4+\sqrt{2\ln N})\ln(2s)$ is still of smaller order than $\ln N$, and so
+the price of anarchy is still $N^{o(1)}$.
+
+\section{Symmetric games}
+\label{sec:symmetric}
+
+In a symmetric game every player can imitate every other player. This limits how
+much worse off one player can be than the others, and the price of anarchy is
+bounded. Christodoulou and Koutsoupias proved the upper bound
+$5/2$~\cite[Theorem~7]{christodoulou2005} and gave games with ratio
+$(5N+1)/(2N+2)$~\cite[Theorem~8]{christodoulou2005}. As we said in
+Section~\ref{sec:introduction}, the authors' version of their paper adds two
+statements. Its Theorem~3 gives the lower bound $(5N-2)/(2N+1)$, which is $8/5$ for two
+players, and a remark after its Theorem~6 announces, without a proof, that
+$(5N+1)/(2N+2)$ is the exact value. The next theorem determines the exact value for
+every $N$. It confirms the announced value for $N\ge 3$, and it differs from it for
+$N=1$ and $N=2$.
+
+\begin{theorem}
+\label{res:symmetric_max_cost_exact}
+The pure price of anarchy of the maximum social cost of symmetric affine
+congestion games with $N$ players is
+\[
+  \PoAsym(N)=
+  \begin{cases}
+    \dfrac{5N+1}{2N+2} & \text{for every } N\ge 3,\\[2ex]
+    \dfrac53 & \text{for } N=2,\\[1.5ex]
+    1 & \text{for } N=1.
+  \end{cases}
+\]
+\end{theorem}
+
+Since $\frac{5N+1}{2N+2}=\frac52-\frac{2}{N+1}$, the value increases with $N$ and
+approaches $5/2$. For $N=1$ and $N=2$ it lies below $\frac{5N+1}{2N+2}$, so that the
+bound $\Max(A)\le\frac{5N+1}{2N+2}\Max(P)$ holds for every equilibrium $A$ and every
+profile $P$ of a symmetric game with any number $N\ge 1$ of players. We prove the
+upper bounds first and then give the games that attain them.
+
+\subsection{Upper bounds}
+
+Let $A$ be an equilibrium and $P$ a profile of a symmetric game, and fix a player
+$i$. We write $z_e=1$ if $e\in A_i$ and $z_e=0$ otherwise.
+
+By symmetry, player $i$ may switch to the strategy $P_j$ of any player $j$. The
+first inequality in~\eqref{eq:nash} says that
+$c_i(A)\le\sum_{e\in P_j}\bigl(f_e(x_e)+(1-z_e)a_e\bigr)$. We add this over all
+$j$ and use~\eqref{eq:count}:
+\begin{equation}
+\label{eq:sym-one}
+  N\,c_i(A)\le\sum_{e\in E}y_e\bigl(f_e(x_e)+(1-z_e)\,a_e\bigr).
+\end{equation}
+The same holds for every other player in place of $i$. Adding
+\eqref{eq:sym-one} over all $N$ players, and noting that $N-x_e$ of them do not use
+the facility $e$ at $A$, we get
+\begin{equation}
+\label{eq:sym-all}
+  N\Sum(A)\le\sum_{e\in E}y_e\bigl(N f_e(x_e)+(N-x_e)\,a_e\bigr).
+\end{equation}
+These two inequalities hold together, and neither is enough by itself. The first
+bounds the cost of player $i$, but its right-hand side grows with the loads of the
+equilibrium. The second limits these loads, since its left-hand side grows with
+their squares. We therefore add a multiple of the first to the second.
+
+\begin{lemma}
+\label{lem:combine}
+Let $D$, $\mu$ and $\nu$ be real numbers with $\mu\ge 0$. For a facility $e$, let
+\begin{align*}
+  R_e={}&\mu\Bigl(N z_ef_e(x_e)-y_e\bigl(f_e(x_e)+(1-z_e)a_e\bigr)\Bigr)\\
+  &+\Bigl(N x_ef_e(x_e)-y_e\bigl(N f_e(x_e)+(N-x_e)a_e\bigr)\Bigr)
+  +\nu\,y_ef_e(y_e)-D\,z_ef_e(x_e) .
+\end{align*}
+If $R_e\ge 0$ for every facility $e$, then $D\,c_i(A)\le\nu\Sum(P)$.
+\end{lemma}
+
+\begin{proof}
+We have $c_i(A)=\sum_ez_ef_e(x_e)$, and by~\eqref{eq:count}
+$\Sum(A)=\sum_ex_ef_e(x_e)$ and $\Sum(P)=\sum_ey_ef_e(y_e)$. If we add $R_e$ over
+all facilities, the first bracket becomes the left-hand side minus the right-hand
+side of~\eqref{eq:sym-one}, and the second one that of~\eqref{eq:sym-all}. Both are
+at most $0$. Hence $0\le\sum_eR_e\le\nu\Sum(P)-D\,c_i(A)$.
+\end{proof}
+
+\begin{proposition}
+\label{prop:sym-upper}
+Let $A$ be an equilibrium and $P$ a profile of a symmetric game with $N$ players.
+Then $\Max(A)\le\frac{5N+1}{2N+2}\Max(P)$. If $N=2$, then
+$\Max(A)\le\frac53\Max(P)$. If $N=1$, then $\Max(A)\le\Max(P)$.
+\end{proposition}
+
+\begin{proof}
+\emph{Any number of players.} We use Lemma~\ref{lem:combine} with
+\[
+  D=2N(N+1),\qquad \mu=2N+1,\qquad \nu=5N+1 ,
+\]
+for which $\mu N-D=-N$. We drop the index $e$ and collect the terms with $b$ and
+those with $a$. The coefficient of $b$ in $R_e$ is
+\[
+  -Nz-(2N+1)y+Nx-Ny+(5N+1)y=N(x-z)+2Ny .
+\]
+It is nonnegative, since $z=1$ only if player $i$ uses the facility, and then
+$x\ge 1$. The coefficient of $a$ in $R_e$ depends on $z$. It is
+\begin{align*}
+  Q_0&=Nx^2-3Nxy+(5N+1)y^2-(3N+1)y && \text{if } z=0,\\
+  Q_1&=Nx^2-Nx-3Nxy+(5N+1)y^2-Ny && \text{if } z=1 .
+\end{align*}
+We show that both are nonnegative for all nonnegative integers $x$ and $y$, with
+$x\ge 1$ in the second case. For $y=0$ we have $Q_0=Nx^2$ and
+$Q_1=Nx(x-1)$. For $y=1$ we have
+\[
+  Q_0=N(x-1)(x-2)\ge 0
+  \qquad\text{and}\qquad
+  Q_1=N(x-2)^2+1>0 ,
+\]
+where the first inequality holds because $x$ is an integer. For $y\ge 2$ we
+complete the squares:
+\begin{align*}
+  Q_0&=N\Bigl(x-\frac{3y}{2}\Bigr)^2+y\Bigl(\Bigl(\frac{11}{4}N+1\Bigr)y-(3N+1)\Bigr),\\
+  Q_1&=N\Bigl(x-\frac{3y+1}{2}\Bigr)^2
+     +y\Bigl(\Bigl(\frac{11}{4}N+1\Bigr)y-\frac52N\Bigr)-\frac N4 .
+\end{align*}
+For $y\ge 2$ the large bracket in $Q_0$ is at least
+$\frac{11}{2}N+2-3N-1>0$, and the one in $Q_1$ is at least $3N+2$, so that
+$Q_1\ge 2(3N+2)-\frac N4>0$.
+
+By Lemma~\ref{lem:combine},
+$2N(N+1)\,c_i(A)\le(5N+1)\Sum(P)\le(5N+1)N\Max(P)$. Dividing by $2N(N+1)$ gives
+the bound, since $i$ was arbitrary.
+
+\emph{Two players.} We use Lemma~\ref{lem:combine} with $N=2$, $D=6$, $\mu=2$ and
+$\nu=5$. The coefficient of $b$ in $R_e$ is
+$-2z-2y+2x-2y+5y=2(x-z)+y\ge 0$. The coefficient of $a$ is
+\begin{align*}
+  Q_0&=2x^2-3xy+5y^2-4y && \text{if } z=0,\\
+  Q_1&=2x^2-2x-3xy+5y^2-2y && \text{if } z=1 .
+\end{align*}
+For $y=0$ we have $Q_0=2x^2$ and $Q_1=2x(x-1)$. For $y=1$ we have
+$Q_0=(2x-1)(x-1)$ and $Q_1=(2x-3)(x-1)$, which are nonnegative for every integer
+$x\ge 0$ and every integer $x\ge 1$, respectively. For $y\ge 2$ we have
+\begin{align*}
+  Q_0&=2\Bigl(x-\frac{3y}{4}\Bigr)^2+\frac{31}{8}y^2-4y>0 ,\\
+  Q_1&=2\Bigl(x-\frac{3y+2}{4}\Bigr)^2+\frac{31}{8}y^2-\frac72y-\frac12>0 .
+\end{align*}
+Lemma~\ref{lem:combine} gives $6\,c_i(A)\le 5\Sum(P)\le 10\Max(P)$.
+
+\emph{One player.} A single player who switches from $A$ to its strategy in $P$
+brings about the profile $P$. So $\Max(A)\le\Max(P)$ at every equilibrium $A$.
+\end{proof}
+
+\subsection{Games that attain the bounds}
+
+For $N=1$, a game with one facility of latency $f(k)=k$ and one strategy has ratio
+$1$. For $N=2$, the game of Example~\ref{ex:two} has ratio $5/3$. For $N\ge 3$ we
+use the games of Christodoulou and Koutsoupias, and we give the calculation to keep
+the paper self-contained.
+
+\begin{proposition}[Christodoulou and Koutsoupias~\cite{christodoulou2005}]
+\label{prop:sym-lower}
+For every $N\ge 3$ there is a symmetric game with $N$ players that has an
+equilibrium $A$ and a profile $P$ with $\Max(A)=\frac{5N+1}{2N+2}\Max(P)>0$.
+\end{proposition}
+
+\begin{proof}
+Let $n=N-1\ge 2$. We number the players $0,1,\dots,n$. There is a facility
+$(j,a,b)$ for every $j\in\{0,\dots,n\}$ and all $a,b\in\{1,\dots,n\}$, and there is
+one \emph{special} facility. All latencies have the form $f(k)=\sigma k$. The
+slope $\sigma$ is
+\[
+  \alpha=(n-1)(n+6)\ \text{ if } a=b,\qquad
+  \gamma=n-2\ \text{ if } a\ne b,\qquad
+  \beta=n(n-1)(5n+6)\ \text{ for the special facility.}
+\]
+Every player has the following strategies: for every $j\in\{0,\dots,n\}$ the set
+$P_j$ of all facilities $(j,a,b)$; for every $i\in\{1,\dots,n\}$ the set $A_i$ of
+all facilities $(j,a,b)$ with $a=i$ or $b=i$; and the set $B$ that contains only
+the special facility.
+
+\emph{The profile $P$.} Player $j$ plays $P_j$. All loads are $1$, and every
+player pays
+\[
+  n\alpha+n(n-1)\gamma=n(n-1)(n+6+n-2)=n(n-1)(2n+4).
+\]
+
+\emph{The profile $A$.} Player $0$ plays $B$, and player $i\ge 1$ plays $A_i$. A
+facility $(j,a,b)$ has load $1$ if $a=b$ and load $2$ if $a\ne b$. Player $0$ pays
+$\beta=n(n-1)(5n+6)$. Player $i\ge 1$ uses, for each of the $n+1$ values of $j$, one
+facility of slope $\alpha$ with load $1$ and $2(n-1)$ facilities of slope $\gamma$
+with load $2$. It pays
+\[
+  (n+1)\bigl(\alpha+4(n-1)\gamma\bigr)=(n+1)(n-1)(n+6+4n-8)=(n+1)(n-1)(5n-2).
+\]
+
+\emph{Player $0$ does not gain by a switch.} If it switches to $P_j$, it pays
+$n\cdot 2\alpha+n(n-1)\cdot 3\gamma=n(n-1)(5n+6)=\beta$. If it switches to $A_i$,
+it pays $(n+1)\bigl(2\alpha+2(n-1)\cdot 3\gamma\bigr)=8n(n+1)(n-1)$, which is at
+least $\beta$ because $8(n+1)\ge 5n+6$.
+
+\emph{Player $i\ge 1$ does not gain by a switch.} Suppose that it switches to
+$P_j$. The facilities $(j,a,b)$ with $a=i$ or $b=i$ keep their load, and the others
+gain one user. So the player pays $\alpha$ once, $2\alpha$ for $n-1$ facilities,
+$2\gamma$ for $2(n-1)$ facilities and $3\gamma$ for $(n-1)(n-2)$ facilities. The
+sum is
+\begin{align*}
+  (2n-1)\alpha+(n-1)(3n-2)\gamma
+  &=(n-1)\bigl((2n-1)(n+6)+(3n-2)(n-2)\bigr)\\
+  &=(n-1)(5n^2+3n-2)=(n-1)(n+1)(5n-2),
+\end{align*}
+which is its present cost. If it switches to $A_{i'}$, it pays at least what player
+$i'$ pays at $A$, which is the same amount. If it switches to $B$, it pays
+$2\beta=2n(n-1)(5n+6)$, which is more.
+
+So $A$ is an equilibrium, and
+\[
+  \frac{\Max(A)}{\Max(P)}\ge\frac{n(n-1)(5n+6)}{n(n-1)(2n+4)}
+  =\frac{5n+6}{2n+4}=\frac{5N+1}{2N+2}.
+\]
+Proposition~\ref{prop:sym-upper} shows that equality holds.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{res:symmetric_max_cost_exact}]
+The upper bounds are Proposition~\ref{prop:sym-upper}. They are attained for
+$N\ge 3$ by Proposition~\ref{prop:sym-lower}, for $N=2$ by Example~\ref{ex:two} and
+for $N=1$ by the game with one facility.
+\end{proof}
+
+\section{Series-parallel networks: the upper bound}
+\label{sec:spupper}
+
+We turn to network games on series-parallel networks. They are symmetric, so
+Theorem~\ref{res:symmetric_max_cost_exact} applies to them, but its bound tends to
+$5/2$ as $N$ grows. The next theorem gives a smaller bound for all large $N$.
+
+\begin{theorem}
+\label{res:max_cost_series_parallel_symmetric_upper_2}
+There is a number $N_0$ such that, in every network game on a series-parallel
+network with affine latencies and at least $N_0$ players, every pure Nash
+equilibrium $A$ and every profile $P$ satisfy
+\[
+  \Max(A)\le 2\Max(P).
+\]
+In particular, $\limsup_{N\to\infty}\PoAsp(N)\le 2$.
+\end{theorem}
+
+We shall see that $N_0=1$ has this property. For $N\le 3$ the bound of
+Theorem~\ref{res:symmetric_max_cost_exact} is at most $2$ already, and for every
+$N\ge 4$ the bound $2$ is the smaller one.
+
+The proof uses more than symmetry. In a symmetric game a player can imitate the
+others. In a network game it can also choose a path that is put together from
+pieces of other players' paths, and it can so avoid the edges that the equilibrium
+overcrowds. To find such a path, we assign a coefficient to every path of $P$ and a
+negative coefficient to every path of $A$, and we add the coefficients on every
+edge. An edge that has far more users at $A$ than in $P$ receives a negative value.
+The following lemma finds a path that is cheap when only the edges with positive
+values count. We write $\pos{v}=\max\{v,0\}$.
+
+\begin{lemma}
+\label{lem:flow}
+Let $\pi_1,\dots,\pi_m$ be paths of a series-parallel network with edge set $E$,
+where the same path may occur several times, and let $\kappa_1,\dots,\kappa_m$ be
+real numbers. Let
+\[
+  V=\sum_{l=1}^{m}\kappa_l
+  \qquad\text{and}\qquad
+  v_e=\sum_{l\,:\,e\in\pi_l}\kappa_l\quad\text{for } e\in E .
+\]
+Let $w_e\ge 0$ be a weight for every edge $e$. Then some path $q$ of the network
+satisfies
+\[
+  \pos V\sum_{e\in q}w_e\le\sum_{e\in E}\pos{v_e}\,w_e .
+\]
+\end{lemma}
+
+If all $\kappa_l$ are positive, this is clear on every network: the right-hand side
+is then $\sum_l\kappa_l\sum_{e\in\pi_l}w_e$, and the cheapest of the paths $\pi_l$
+costs at most the weighted average. The point of the lemma is that negative
+coefficients are allowed.
+
+\begin{proof}
+We use induction on the construction of the network. For a path $q$ we write
+$w(q)=\sum_{e\in q}w_e$.
+
+If the network is a single edge $e$, then every path $\pi_l$ consists of $e$, so
+$v_e=V$, and the path $q=\{e\}$ satisfies the claim with equality.
+
+Suppose that the network is the series composition of $H_1$ and $H_2$. Every
+$\pi_l$ is the union of a path of $H_1$ and a path of $H_2$. We keep the coefficient
+$\kappa_l$ for both. The sum of the coefficients is $V$ in each of the two parts,
+and the values $v_e$ are the same as in the whole network. By induction there is a
+path $q_1$ of $H_1$ and a path $q_2$ of $H_2$ that satisfy the claim in their parts.
+Adding the two inequalities shows that $q=q_1\cup q_2$ satisfies it in the whole
+network.
+
+Suppose that the network is the parallel composition of $H_1$ and $H_2$. Every
+$\pi_l$ is a path of $H_1$ or a path of $H_2$. Let $V_1$ and $V_2$ be the sums of the
+coefficients of the former and of the latter, so that $V=V_1+V_2$. The values $v_e$
+on the edges of $H_1$ depend only on the paths in $H_1$, and likewise for $H_2$. By
+induction there are paths $q_1$ of $H_1$ and $q_2$ of $H_2$ with
+\[
+  \pos{V_1}w(q_1)+\pos{V_2}w(q_2)\le\sum_{e\in E}\pos{v_e}\,w_e .
+\]
+Let $q$ be the one of $q_1$ and $q_2$ with the smaller weight. Since
+$\pos V\le\pos{V_1}+\pos{V_2}$, we have
+$\pos Vw(q)\le\pos{V_1}w(q_1)+\pos{V_2}w(q_2)$, and the claim follows.
+\end{proof}
+
+\begin{proposition}
+\label{prop:sp-upper}
+In every network game on a series-parallel network with affine latencies and any
+number $N\ge 1$ of players, every equilibrium $A$ and every profile $P$ satisfy, for
+every player $i$,
+\[
+  c_i(A)\le\frac2N\Sum(P)\le 2\Max(P).
+\]
+\end{proposition}
+
+\begin{proof}
+We give each of the $N$ paths of $P$ the coefficient $4$ and each of the $N$ paths of
+$A$ the coefficient $-1$. Then $V=4N-N=3N$ and $v_e=4y_e-x_e$. As the weight of an
+edge we take $w_e=f_e(x_e+1)$, which is the cost of the edge to a player who joins
+it at $A$. By Lemma~\ref{lem:flow} there is a path $q$ with
+\begin{equation}
+\label{eq:sp-flow}
+  3N\sum_{e\in q}f_e(x_e+1)\le\sum_{e\in E}\pos{4y_e-x_e}\,f_e(x_e+1).
+\end{equation}
+
+We claim that, for every edge $e$,
+\begin{equation}
+\label{eq:sp-edge}
+  \pos{4y_e-x_e}\,f_e(x_e+1)\le 6\,y_e\,f_e(y_e).
+\end{equation}
+We drop the index $e$. If $4y\le x$, the left-hand side is $0$. Otherwise it is
+$(4y-x)\bigl(a(x+1)+b\bigr)$. For the part with $b$ we have $4y-x\le 6y$. For the
+part with $a$ we have to show that $(4y-x)(x+1)\le 6y^2$ for nonnegative integers
+$x$ and $y$. For $y=0$ the left-hand side is at most $0$. For $y=1$,
+\[
+  6-(4-x)(x+1)=x^2-3x+2=(x-1)(x-2)\ge 0 ,
+\]
+because $x$ is an integer. For $y\ge 2$,
+\[
+  6y^2-(4y-x)(x+1)=\Bigl(x-\frac{4y-1}{2}\Bigr)^2+2y^2-2y-\frac14>0 .
+\]
+This proves~\eqref{eq:sp-edge}. By~\eqref{eq:count}, the right-hand side
+of~\eqref{eq:sp-flow} is thus at most $\sum_e6y_ef_e(y_e)=6\Sum(P)$.
+
+Every player $i$ may switch to $q$. By~\eqref{eq:nash} with $S=q$,
+by~\eqref{eq:sp-flow} and by~\eqref{eq:sp-edge},
+\[
+  c_i(A)\le\sum_{e\in q}f_e(x_e+1)\le\frac{6\Sum(P)}{3N}=\frac2N\Sum(P)\le 2\Max(P).
+  \qedhere
+\]
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{res:max_cost_series_parallel_symmetric_upper_2}]
+Take $N_0=1$ and apply Proposition~\ref{prop:sp-upper}.
+\end{proof}
+
+The proposition compares the cost of every player with the average cost in $P$. If
+we add it over all players, we also get $\Sum(A)\le 2\Sum(P)$, which is the bound of
+Hao and Michini~\cite{hao2024b} for the total cost.
+
+\section{Series-parallel networks: the lower bound}
+\label{sec:splower}
+
+We now construct games on series-parallel networks in which the ratio is large. The
+lower bound that was known for many players is
+$27/19\approx 1.421$~\cite{hao2021,hao2024b}.
+
+\begin{theorem}
+\label{res:max_cost_series_parallel_symmetric_lower_57453_over_40000}
+For every number $N_0$ and every $b<57453/40000$ there is a network game on a
+series-parallel network with affine latencies and at least $N_0$ players that has a
+pure Nash equilibrium $A$ and a profile $P$ with
+\[
+  \Max(A)>b\,\Max(P).
+\]
+In other words, $\limsup_{N\to\infty}\PoAsp(N)\ge 57453/40000=1.436325$.
+\end{theorem}
+
+\subsection{The idea}
+
+The simplest example consists of two parallel edges, one with latency $f(k)=k$ and
+one with the constant latency $n$, and of $n$ players, where $n$ is even. If all
+players use the first edge, each of them pays $n$, and nobody gains by leaving. The
+total cost is $n^2$. If half of the players use the second edge, the total cost is
+$\frac{n^2}{4}+\frac{n^2}{2}$. The total cost at the equilibrium is thus $4/3$ times
+as large as in the other profile. The reason is that the equilibrium overcrowds the
+first edge, while the planner sends away players for whom this makes no difference.
+
+We improve this example in two ways. The first is a device of Hao and
+Michini~\cite{hao2021} that turns a ratio of total costs into a ratio of maximum
+costs. It places as many copies of a network one after the other as there are
+players, and it lets the players rotate through the roles that they have in one
+copy. Then all players pay the same amount, namely the total cost of one copy. The
+second way is to replace the first edge by a larger network that the equilibrium
+overcrowds in many places at once. We build this network in levels. At each level,
+all players pay the same cost $C$. We add a parallel edge for a few new players,
+whose latency is chosen so that the old players are just indifferent between
+staying and moving to it. The new players pay less than the old ones, so we rotate
+the roles to make all costs equal again, and the next level can begin. In the other
+profile, only one player uses the new edge.
+
+\subsection{Routings and their compositions}
+
+A \emph{routing} of $n$ players on a series-parallel network assigns to each of them
+a path of the network. It is thus a profile of the network game with $n$ players,
+and we use the notions of load, cost and equilibrium for it. The \emph{entry cost}
+of a routing $A$ on a network with edge set $E$ is
+\[
+  \eps(A)=\min_{q}\sum_{e\in q}f_e(n_e(A)+1),
+\]
+where $q$ ranges over the paths of the network. This is what an additional player
+would have to pay.
+
+\begin{lemma}
+\label{lem:compose}
+Let $A$ be a routing of $n$ players on $H$ that is an equilibrium, and let $A'$ be a
+routing of $n'$ players on $H'$ that is an equilibrium, where $H$ and $H'$ have
+disjoint edge sets.
+\begin{enumerate}[label=(\roman*),nosep]
+\item If $n=n'$, let every player $i$ follow its path in $A$ and then its path in
+  $A'$. This routing on the series composition of $H$ and $H'$ is an equilibrium.
+  Its entry cost is $\eps(A)+\eps(A')$.
+\item Suppose that no player pays more than $\eps(A')$ in $A$, and that no player
+  pays more than $\eps(A)$ in $A'$. Then the $n+n'$ players of both routings form an
+  equilibrium on the parallel composition of $H$ and $H'$. Its entry cost is
+  $\min\{\eps(A),\eps(A')\}$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(i) The cost of a path of the series composition is the sum of the costs of its two
+parts, and the loads in one part do not depend on the paths in the other. A player
+who switches pays at least its present cost in each part. The entry cost is a sum
+for the same reason.
+
+(ii) A player of $A$ does not gain by a switch to another path of $H$, since $A$ is
+an equilibrium. If it switches to a path of $H'$, it pays at least $\eps(A')$ there,
+which is at least its present cost. The same holds for the players of $A'$. The
+cheapest path for an additional player lies in $H$ or in $H'$, and so the entry cost
+is the smaller of the two.
+\end{proof}
+
+The \emph{rotation} of a routing $A$ of $n$ players on $H$ is the following routing of
+the same $n$ players on the series composition of $n$ copies of $H$. We number the
+players and the copies by $0,\dots,n-1$. In copy $r$, player $i$ follows the path
+that player $i+r$ has in $A$, where $i+r$ is taken modulo $n$.
+
+\begin{lemma}
+\label{lem:rotate}
+In the rotation of a routing $A$ of $n$ players, every player pays $\Sum(A)$. If $A$
+is an equilibrium, then so is its rotation, and the entry cost of the rotation is
+$n\,\eps(A)$.
+\end{lemma}
+
+\begin{proof}
+In every copy the loads are those of $A$, because the players have only exchanged
+their roles. Over the $n$ copies, a player takes every role exactly once, so it pays
+the sum of all costs of $A$. The other statements follow from
+Lemma~\ref{lem:compose}(i).
+\end{proof}
+
+\subsection{The network}
+
+Let $p_1,\dots,p_m$ be positive integers, which we choose later. We define networks
+$H_0,H_1,\dots,H_m$, numbers $n_k$ and $C_k$, and two routings $A^k$ and $P^k$ on
+each $H_k$. The routing $A^k$ has $n_k$ players, and in it every player will pay
+$C_k$. The routing $P^k$ has $k+4$ players.
+
+The network $H_0$ is a single edge with latency $f(x)=x$. In $A^0$ it has $n_0=38$
+players, so that each of them pays $C_0=38$. In $P^0$ it has $4$ players.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[>=stealth,
+  vertex/.style={circle,draw,fill=white,inner sep=1.6pt},
+  box/.style={draw,rounded corners=2pt,minimum height=6.5mm,font=\small}]
+  \node[vertex] (s) at (0,0) {};
+  \node[vertex] (t) at (4.6,0) {};
+  \node[box,minimum width=18mm,fill=black!6] (h) at (2.3,0.75) {$H_{k-1}$};
+  \draw (s) to[out=60,in=180] (h.west);
+  \draw (h.east) to[out=0,in=120] (t);
+  \draw (s) to[out=-50,in=180] (2.3,-0.75) to[out=0,in=-130] (t);
+  \node[font=\footnotesize] at (2.3,1.35) {$n_{k-1}$ players, $C_{k-1}$ each};
+  \node[font=\footnotesize,fill=white,inner sep=1pt] at (2.3,-0.75)
+    {latency $\frac{C_{k-1}}{p_k+1}\,x$};
+  \node[font=\footnotesize] at (2.3,-1.35) {$p_k$ new players};
+  \node[font=\small] at (2.3,-2.05) {the network $G_k$};
+  \begin{scope}[xshift=6.4cm]
+    \node[vertex] (a0) at (0,0) {};
+    \node[vertex] (a1) at (1.8,0) {};
+    \node[vertex] (a2) at (3.6,0) {};
+    \node[vertex] (a3) at (5.4,0) {};
+    \node[vertex] (a4) at (7.2,0) {};
+    \foreach \u/\v in {a0/a1,a1/a2,a3/a4}{
+      \draw (\u) to[out=50,in=130] (\v);
+      \draw (\u) to[out=-50,in=-130] (\v);}
+    \foreach \x in {0.9,2.7,6.3} \node[font=\small] at (\x,0) {$G_k$};
+    \node at (4.5,0) {$\cdots$};
+    \node[font=\footnotesize] at (3.6,-1.0)
+      {$n_k=n_{k-1}+p_k$ copies, roles rotated};
+    \node[font=\small] at (3.6,-2.05) {the network $H_k$};
+  \end{scope}
+\end{tikzpicture}
+\caption{One level of the construction. The network $G_k$ is $H_{k-1}$ with a new
+parallel edge, and $H_k$ consists of $n_k$ copies of $G_k$ in series. The numbers of
+players and the costs are those of the equilibrium.}
+\label{fig:level}
+\end{figure}
+
+Let $k\ge 1$, and suppose that $H_{k-1}$ and everything that belongs to it have been
+defined. Figure~\ref{fig:level} shows the next step. Let
+\[
+  n_k=n_{k-1}+p_k,
+  \qquad
+  C_k=C_{k-1}\Bigl(n_{k-1}+\frac{p_k^2}{p_k+1}\Bigr).
+\]
+The network $G_k$ is the parallel composition of $H_{k-1}$ and a \emph{new edge} with
+the latency $f(x)=\frac{C_{k-1}}{p_k+1}x$. The network $H_k$ is the series
+composition of $n_k$ copies of $G_k$. The two routings on $H_k$ are the following.
+\begin{itemize}[nosep]
+\item On $G_k$, route $n_{k-1}$ players through $H_{k-1}$ as in $A^{k-1}$ and $p_k$
+  new players over the new edge. The routing $A^k$ is the rotation of this routing.
+\item On $G_k$, route $k+3$ players through $H_{k-1}$ as in $P^{k-1}$ and one new
+  player over the new edge. In $P^k$ the players follow these paths in every copy,
+  without rotation.
+\end{itemize}
+The network $H_k$ has more than $n_k$ times as many edges as $H_{k-1}$, so it soon
+becomes very large. The proof only needs the numbers $n_k$, the costs $C_k$ and the
+total costs of the routings $P^k$, and all of these follow simple recursions.
+
+\begin{lemma}
+\label{lem:chain}
+For every $k\in\{0,\dots,m\}$, the routing $A^k$ is an equilibrium on $H_k$, every
+player pays $C_k$ in it, and its entry cost is at least $C_k$.
+\end{lemma}
+
+\begin{proof}
+We use induction on $k$. For $k=0$ every player pays $38$, there is no other path,
+and an additional player would pay $39$.
+
+Let $k\ge 1$, and write $C=C_{k-1}$, $n=n_{k-1}$ and $p=p_k$. Consider the routing
+on $G_k$. The old players pay $C$ each by induction. The new edge with $p$ users
+costs an additional player $\frac{C}{p+1}(p+1)=C$. So an old player is indifferent
+between its present path and the new edge. A new player pays $\frac{p}{p+1}C<C$, and by
+induction the entry cost of $A^{k-1}$ on $H_{k-1}$ is at least $C$. By
+Lemma~\ref{lem:compose}(ii), the routing on $G_k$ is an equilibrium, and its entry
+cost is exactly $C$. Its total cost is
+\[
+  nC+p\cdot\frac{p}{p+1}C=C_k .
+\]
+By Lemma~\ref{lem:rotate}, the rotation $A^k$ is an equilibrium in which every player
+pays $C_k$, and its entry cost is $n_kC=(n+p)C$. This is at least
+$C_k=\bigl(n+\frac{p^2}{p+1}\bigr)C$.
+\end{proof}
+
+We turn to the routings $P^k$. Let $O_k=\Sum(P^k)$ be the total cost of $P^k$. Then
+$O_0=4\cdot 4=16$. In each of the $n_k$ copies of $G_k$, the players in $H_{k-1}$ pay
+$O_{k-1}$ in total, and the player on the new edge pays $\frac{C_{k-1}}{p_k+1}$, so
+\begin{equation}
+\label{eq:opt-rec}
+  O_k=n_k\Bigl(O_{k-1}+\frac{C_{k-1}}{p_k+1}\Bigr).
+\end{equation}
+
+\begin{proposition}
+\label{prop:sp-lower}
+Suppose that $w=n_m-m-4\ge 0$, and let $\theta=O_m/C_m$. For every integer $j\ge 1$
+there is a network game with $jn_m$ players on a series-parallel network that has an
+equilibrium $A$ and a profile $P$ with
+\[
+  \frac{\Max(A)}{\Max(P)}=\frac{n_m}{w+\theta}.
+\]
+\end{proposition}
+
+\begin{proof}
+Let $G$ be the parallel composition of $H_m$ and an edge with the constant latency
+$C_m$. We consider two routings of $n_m$ players on $G$. In the first, all players use
+$H_m$ as in $A^m$ and pay $C_m$ each. The edge of constant latency costs the same, so
+by Lemma~\ref{lem:chain} this is an equilibrium, and its entry cost is $C_m$. Its
+total cost is $n_mC_m$. In the second, $m+4$ players use $H_m$ as in $P^m$, and the
+other $w$ players use the edge of constant latency. Its total cost is $O_m+wC_m$.
+
+We rotate both routings on the series composition of $n_m$ copies of $G$. By
+Lemma~\ref{lem:rotate}, all players pay $n_mC_m$ in the first rotation and
+$O_m+wC_m$ in the second one. The first is an equilibrium, and its entry cost is
+$n_mC_m$ as well.
+
+Finally, we put $j$ copies of the resulting network in parallel, each with its own
+$n_m$ players. In the equilibrium routing the entry cost of every copy equals the
+cost of every player, so $j-1$ applications of Lemma~\ref{lem:compose}(ii)
+show that the $jn_m$ players together are in equilibrium. Since the costs have not changed, the ratio of the
+maximum costs is $n_mC_m/(O_m+wC_m)$. Dividing by $C_m$ gives the claim.
+\end{proof}
+
+\subsection{The choice of the parameters}
+
+It remains to choose the numbers $p_k$ so that the ratio of
+Proposition~\ref{prop:sp-lower} is large. The reciprocal of this ratio is the sum of
+the two terms $w/n_m$ and $\theta/n_m$, and both should be small. The first term is the
+share of the players who take the edge of constant latency in the profile $P$. Let us
+look at what one level with $n$ old and $p$ new players does to the two terms. It
+adds $p-1$ players to the edge of constant latency, because only one of the new
+players uses the new edge in $P$. The first term thus moves towards
+$(p-1)/p$, and its distance from this number shrinks by the factor $n/(n+p)$. The proof
+of Lemma~\ref{lem:numbers} below shows that the second term moves towards $1/p^2$, and
+that its distance shrinks by the factor $n/(n+\tau)$ with $\tau=p^2/(p+1)$. So a small
+value of $p$ is good for the first term and a large value is good for the second one.
+Since $\tau<p$, the second term forgets the early levels more slowly than the first
+one. The early levels therefore matter mainly for the second term, and the late levels
+for the first one, and this is why $p_k$ should decrease.
+
+We let $p_k$ decrease from $8$ to $1$ in eight blocks. Each block consists of
+consecutive levels with the same value of $p_k$, and the number of its levels is the
+following:
+\[
+  \begin{array}{l|cccccccc}
+  \text{value of } p_k & 8&7&6&5&4&3&2&1\\\hline
+  \text{number of levels} & 8&24&71&225&720&2361&7966&26062
+  \end{array}
+\]
+The total number of levels is $m=37437$. The number of players is
+\[
+  n_m=38+8\cdot 8+24\cdot 7+71\cdot 6+225\cdot 5+720\cdot 4+2361\cdot 3
+      +7966\cdot 2+26062=53778 ,
+\]
+so that $w=53778-37437-4=16337$. Each of the first seven blocks multiplies the number
+of players by a factor between $2.3$ and $2.7$, and the last one by about $1.9$. The
+number of levels therefore grows roughly threefold from one block to the next. These
+lengths are close to the best ones for blocks of this kind. A numerical evaluation
+shows that the ratio falls if one of the eight lengths is changed by ten per cent, and
+that it rises by less than $3\cdot 10^{-6}$ if all of them are doubled. The numbers
+$38$ and $4$ at the start matter little as well, since the many levels that follow
+dilute their effect. The following lemma completes the proof.
+
+\begin{lemma}
+\label{lem:numbers}
+For this choice, $\theta/n_m<0.3924334$.
+\end{lemma}
+
+\begin{proof}
+Let $\varphi_k=\dfrac{O_k}{n_kC_k}$, so that $\varphi_0=\frac{16}{38^2}$ and
+$\theta/n_m=\varphi_m$. From~\eqref{eq:opt-rec} and the definition of $C_k$, with
+$n=n_{k-1}$, $p=p_k$ and $\tau=\frac{p^2}{p+1}$, we get
+\[
+  \varphi_k=\frac{O_{k-1}/C_{k-1}+\frac1{p+1}}{n+\tau}
+  =\frac{n\,\varphi_{k-1}+\frac{\tau}{p^2}}{n+\tau},
+  \qquad\text{hence}\qquad
+  \frac1{p^2}-\varphi_k=\frac{n}{n+\tau}\Bigl(\frac1{p^2}-\varphi_{k-1}\Bigr).
+\]
+So within a block of constant $p$, the distance of $\varphi_k$ from $1/p^2$ shrinks
+by the factor $\frac{n}{n+\tau}$ at each level, where $n$ runs through the numbers of
+players before the levels of the block. Suppose that the number of players is $n'$
+before the first level and $n''$ after the last level of the block. Let $\varphi'$ and
+$\varphi''$ be the values of $\varphi_k$ at these two points. Then
+\begin{equation}
+\label{eq:block}
+  \varphi''=\frac1{p^2}-\Bigl(\frac1{p^2}-\varphi'\Bigr)\prod_n\frac{n}{n+\tau},
+\end{equation}
+where $n$ runs through $n',\,n'+p,\,\dots,\,n''-p$.
+
+We bound the product from below. Let $c=\frac{p-\tau}{2}=\frac{p}{2(p+1)}$. We claim
+that
+\begin{equation}
+\label{eq:factor}
+  \frac{n}{n+\tau}\ge\Bigl(\frac{n-c}{n+p-c}\Bigr)^{p/(p+1)}.
+\end{equation}
+Put $u=n+\frac\tau2$. Then $n=u-\frac\tau2$, $n+\tau=u+\frac\tau2$,
+$n-c=u-\frac p2$ and $n+p-c=u+\frac p2$. After taking logarithms, \eqref{eq:factor}
+says that
+\[
+  \ln\frac{u+\tau/2}{u-\tau/2}\le\frac{p}{p+1}\,\ln\frac{u+p/2}{u-p/2}.
+\]
+Let $h(x)=\frac1x\ln\frac{1+x}{1-x}=2\bigl(1+\frac{x^2}{3}+\frac{x^4}{5}+\cdots\bigr)$
+for $0<x<1$. Since $\frac{p}{p+1}=\frac{\tau}{p}$, the inequality says that
+$h\bigl(\frac{\tau}{2u}\bigr)\le h\bigl(\frac{p}{2u}\bigr)$. This holds because $h$ is
+increasing and $\tau<p$. Here $\frac{p}{2u}<1$, as $n>c$.
+
+If we multiply~\eqref{eq:factor} over all $n$ of a block, the right-hand sides
+telescope, and we obtain
+\[
+  \prod_n\frac{n}{n+\tau}\ge\beta,
+  \qquad\text{where}\qquad
+  \beta=\Bigl(\frac{n'-c}{n''-c}\Bigr)^{p/(p+1)} .
+\]
+By~\eqref{eq:block}, every upper bound $\bar\varphi'\le 1/p^2$ on $\varphi'$ gives the
+upper bound $\frac1{p^2}-\bigl(\frac1{p^2}-\bar\varphi'\bigr)\beta$ on $\varphi''$.
+Table~\ref{tab:blocks} lists the results, starting with
+$\varphi_0=\frac{16}{38^2}<0.0110804$. Its last two columns are numerical evaluations of
+the formula for $\beta$ and of this upper bound, to seven decimals. In each row, $\beta$ is computed from $p$, $n'$ and
+$n''$ and rounded down. The bound on $\varphi''$ is then computed from this rounded
+value and from the bound in the row above, and it is rounded up. Every bound in the
+last column is smaller than the value $1/p^2$ for the next block, as required. The last
+entry is the claim.
+\end{proof}
+
+The ratio was also checked without any rounding: the recursions for $C_k$ and $O_k$,
+carried out in exact arithmetic through all $37437$ levels, confirm that
+$n_mC_m>\frac{57453}{40000}(O_m+wC_m)$.
+
+\begin{table}[t]
+\centering
+\caption{The eight blocks in the proof of Lemma~\ref{lem:numbers}: the number of new
+players per level, the number of players before and after the block, a lower bound on
+the factor $\beta$, and an upper bound on the value $\varphi''$ after the block.}
+\label{tab:blocks}
+\begin{tabular}{@{}rrrcc@{}}
+\toprule
+$p$ & $n'$ & $n''$ & $\beta\ge$ & $\varphi''\le$\\
+\midrule
+$8$ & $38$ & $102$ & $0.4130225$ & $0.0137480$\\
+$7$ & $102$ & $270$ & $0.4256617$ & $0.0175732$\\
+$6$ & $270$ & $696$ & $0.4437535$ & $0.0232495$\\
+$5$ & $696$ & $1821$ & $0.4485203$ & $0.0324871$\\
+$4$ & $1821$ & $4701$ & $0.4682189$ & $0.0484474$\\
+$3$ & $4701$ & $11784$ & $0.5019466$ & $0.0796573$\\
+$2$ & $11784$ & $27716$ & $0.5654185$ & $0.1536851$\\
+$1$ & $27716$ & $53778$ & $0.7178967$ & $0.3924334$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proof}[Proof of
+Theorem~\ref{res:max_cost_series_parallel_symmetric_lower_57453_over_40000}]
+By Proposition~\ref{prop:sp-lower} there is, for every $j\ge 1$, a game with
+$53778\,j$ players in which the ratio is
+\[
+  \frac{n_m}{w+\theta}=\frac{1}{\frac{16337}{53778}+\frac{\theta}{n_m}}
+  >\frac{1}{0.3037860+0.3924334}=\frac{1}{0.6962194}>1.436328>\frac{57453}{40000},
+\]
+where the first inequality is Lemma~\ref{lem:numbers}. Given $N_0$, we choose $j$ with
+$53778\,j\ge N_0$.
+\end{proof}
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We have bounded the pure price of anarchy of the maximum social cost for four
+classes of affine congestion games. For all games with $N$ players it is $\sqrt N$ up
+to an additive constant. For strategies of bounded size it grows more slowly than
+every power of $N$. For symmetric games it is known exactly for every $N$, and for
+symmetric games on series-parallel networks its limit superior lies between
+$57453/40000$ and $2$. The following questions remain.
+
+The first question is about strategies of bounded size. For a fixed $s\ge 2$, the
+price of anarchy lies between the order $\log N/\log\log N$, which single facilities
+already give, and the bound $(2s)^{4+\sqrt{2\ln N}}$ of Proposition~\ref{prop:size}.
+What is its order of growth? More generally, let the size $s$ grow with $N$. The price
+of anarchy is $N^{o(1)}$ as long as $\ln s$ is of smaller order than $\sqrt{\ln N}$,
+and it is at least $s$ as long as $s$ is at most about $\sqrt N$. The range between
+these two statements would complete the answer to the question of Christodoulou and
+Koutsoupias.
+
+The second question is the value for series-parallel networks. The lower bound comes
+from one family of nested networks, and the upper bound from one choice of the
+coefficients in Lemma~\ref{lem:flow}, so both may leave room. It is also open how the
+value depends on the number $N\ge 2$ of players.
+
+The third question is how far the upper bound $2$ extends beyond series-parallel
+networks. Its proof uses the structure of the network only in Lemma~\ref{lem:flow},
+but this lemma does not hold on all networks. Consider the network with vertices $s,u,v,t$
+and edges $su$, $sv$, $uv$, $ut$ and $vt$. Give the paths $sut$ and $svt$ the
+coefficient $1$ and the path $suvt$ the coefficient $-1$, so that $V=1$ and only the
+edges $ut$ and $sv$ have positive values. If these two edges have weight $0$ and the
+other three have weight $1$, the right-hand side of the lemma is $0$, while every path
+from $s$ to $t$ has a positive weight. On the other hand,
+Proposition~\ref{prop:sp-upper} needs the lemma only for the coefficients $4$ and $-1$
+and for weights that come from an equilibrium. For which larger classes of networks
+does the conclusion of the lemma hold in these cases, and for which of them does the
+upper bound $2$ hold?
