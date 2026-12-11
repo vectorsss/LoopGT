@@ -19,7 +19,10 @@ axis the voters' ideal divisions have coordinates `x_1, ..., x_n`; the outcome
 has the point of `[min x_i, max x_i]` nearest to the default. So the outcome
 leaves the default along an axis only as far as every voter wants it to. It is
 the coordinate-wise median of the `n` reports and `n - 1` copies of the
-default.
+default. The kind is known: Barberà, Massó and Serizawa (1998), Section 4,
+after Example 3, assert without proof that it works on every convex set
+(`claim.md`, "What was known", with a counterexample for four projects). The
+proofs below are for the axes and defaults of the claim.
 
 For three projects the first two properties below are known (`claim.md`, "What
 was known"): the proof in Lean does not cite them, and proves them again.
@@ -58,7 +61,8 @@ The three cases:
     computation; the theorem states sign proportionality.)
 *   **`l_2` and any `m`** (`Euclid.lean`). The coordinate `k` is
     `k p_k - (p_0 + ... + p_{k-1})`. These axes are orthogonal
-    (`sum_sq_eq`). The outcome takes the smallest report in each coordinate.
+    (`sum_sq_eq`). The outcome takes the smallest report in each coordinate:
+    the default is the first unit division, where every coordinate is least.
     Going down from the last project, the total share of the first `k`
     projects is at least that of every voter, so every share is nonnegative
     (`exists_division`).

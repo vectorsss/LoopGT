@@ -27,18 +27,25 @@ least three projects and two or more voters, no strategy-proof mechanism is
 Pareto efficient and sign proportional, and ask for mechanisms under a weaker
 efficiency condition. The claim shows that weakening it to unanimity reverses
 their result for three projects, whatever the norm, and for four projects and
-the usual norms. The mechanism is simple: start from a default division and
-move along fixed axes only as far as all voters agree.
+the usual norms. The mechanism is simple, and of a kind that Barberà, Massó and
+Serizawa (1998) describe: start from a default division and move along fixed
+axes only as far as all voters agree.
 
 **What was known.** For three projects, a mechanism of this kind that is
 strategy-proof, unanimous and anonymous follows at once from known results:
 coordinate-wise medians along suitable axes are strategy-proof on the whole
 plane, and they lie in the convex hull of their points, so the outcome is a
 division (Gershkov, Moldovanu and Shi 2020; Peters, van der Stel and Storcken
-1993). New for three projects is a default division that makes the mechanism
-sign proportional. New for four projects are that the outcome is a division and
-that the mechanism is fair, and, for the `l_2` norm and four or more projects,
-that the outcome is a division.
+1993). For any number of projects, Barberà, Massó and Serizawa (Games and
+Economic Behavior 1998, Section 4) assert without proof that a rule of this
+kind stays in the set of outcomes for every convex set, whatever the axes and
+the default. For four projects that is false in general.
+
+**What is new.** For three projects, a default division that makes the
+mechanism sign proportional. For four projects, axes and a default for which
+the outcome is a division, with a proof, and that the mechanism is fair. For
+the `l_2` norm and four or more projects, axes and a default for which the
+outcome is a division, with a proof.
 
 **Limits.** The fair mechanisms are not Pareto efficient where the theorem of
 Bai, Xu and Li applies, and the one for four projects responds little to

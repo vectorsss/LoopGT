@@ -166,7 +166,7 @@
         "https://arxiv.org/abs/2608.01228v1"
       ],
       "read": "full",
-      "note": "Theorem 5.3 and the text around it read, the rest searched for unanimity. Cited for the impossibility with Pareto efficiency under the l_2 norm, which it proves independently of the model's source; it has no mechanism for the l_2 norm and three or more projects.",
+      "note": "Theorem 5.3, Corollary 3.12 and the text around them read, the rest searched for unanimity. Cited for the impossibility with Pareto efficiency under the l_2 norm, which it proves independently of the model's source. For l_t norms, l_2 included, and three or more projects it has a strategy-proof mechanism with single-minded positive share, the constant uniform division (Corollary 3.12, for at least as many voters as projects); that one is not unanimous.",
       "full_names": [
         "Xiaohui Bei",
         "Felix Brandt",
@@ -176,6 +176,41 @@
         "Warut Suksompong"
       ],
       "uses": []
+    },
+    {
+      "authors": [
+        "S. Barberà",
+        "J. Massó",
+        "S. Serizawa"
+      ],
+      "title": "Strategy-proof voting on compact ranges",
+      "venue": "Games and Economic Behavior 25, pages 272-291",
+      "year": 1998,
+      "doi": "10.1006/game.1997.0643",
+      "arxiv": null,
+      "links": [
+        "https://ddd.uab.cat/pub/artpub/1998/142827/gamecobeh_a1998v25n2p272iENG.pdf",
+        "https://doi.org/10.1006/game.1997.0643"
+      ],
+      "read": "full",
+      "note": "Read as the authors' final preprint of January 1998: Sections 1, 2 and 4 and the statements of Section 3; the proof of Theorem 3.1 in part.",
+      "full_names": [
+        "Salvador Barberà",
+        "Jordi Massó",
+        "Shigehiro Serizawa"
+      ],
+      "uses": [
+        {
+          "role": "construction",
+          "place": "Section 4, the remark after Example 3 (leave a box only as far as all voters agree)",
+          "value": null
+        },
+        {
+          "role": "contains_result",
+          "place": "Section 4, the remark after Example 3",
+          "value": "strategy-proof and unanimous rules on every convex set, so without fairness: asserted without proof, right for three projects, false in general for four"
+        }
+      ]
     }
   ]
 }

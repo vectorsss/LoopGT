@@ -1,43 +1,43 @@
-# Response to the review of round 1
+# Response to the review of round 2
 
 The review is `review.md` of run
-`20261211T143111Z-reviewer-claude-code-b229`. Its two required changes are
+`20261211T145400Z-reviewer-claude-code-c4c2`. Its two required changes are
 made. Both are changes of prose: the claim unit, its statement and its proof
 are unchanged.
 
 ## Required changes
 
-1.  *Do not present the feasibility of the outcome for three projects as
-    new.* Done, after reading the cited passages in the version that
-    `sources.json` links (Section 2, the remark on phantom peaks with its
-    footnote 20, Theorem 4 and Theorem 5).
-    *   `claim.md` has an entry "Part 1 without its fairness" under "What was
-        known". It says that a planar coordinate-wise median of an odd number
-        of points lies in their convex hull, citing Gershkov, Moldovanu and
-        Shi, and that part 1 without sign proportionality, and part 4 for at
-        most three projects, therefore follow from known results. The sentence
-        that called it new is gone, and "Baseline and what is new" lists what
-        is new.
-    *   `summary.md` has a paragraph "What was known" with the same content,
-        in place of the sentence that called it new.
-    *   `evidence.md` says that the proof in Lean proves the known properties
-        again. `sources.json` gives Gershkov, Moldovanu and Shi the role
-        `contains_result` for that part.
-2.  *State the source's theorem with its condition of two or more voters in
-    `summary.md`.* Done: "Why it matters" names it.
+1.  *Cite Barberà, Massó and Serizawa (1998) as the closest known result.*
+    Done, after reading the preprint: Sections 1, 2 and 4 and the statements
+    of Section 3.
+    *   (a) `claim.md`, "What was known", begins with an entry "The
+        construction and its feasibility". It says what Theorem 3.1 with
+        Proposition 1, Example 2, and the remark after Example 3 contain, and
+        that the remark is asserted for every convex set without proof. It
+        gives the review's counterexample for four projects, which I
+        recomputed in exact arithmetic. It adds that part 4 uses the same axes
+        with another default. The entry "Normalisation" names Example 2 beside
+        the quotation from Freeman et al.
+    *   (b) `claim.md`, "Baseline and what is new", and `summary.md`, "What is
+        new", no longer call it new that the outcome is a division. They say
+        that new over the remark are axes and defaults for which it is true,
+        with a proof. Both credit the rule that moves only as far as all
+        voters agree to the paper, and so does `evidence.md`.
+    *   (c) `sources.json` has a record of the paper with the roles
+        `construction` and `contains_result`; the `value` of the latter says
+        that the remark is asserted without proof.
+2.  *Correct the record of Bei et al.* Done: the note names the constant
+    uniform division of Corollary 3.12 and says that it is not unanimous.
+    `claim.md`, "The impossibility", says so too.
 
 ## Refutation
 
-`review_refutation.md` found no counterexample. Its remark that the mechanism
-of part 4 is sign proportional in degenerate cases (`n = 1` or `m = 1`) is
-taken up in `claim.md`, "Limits".
+`review_refutation.md` found no counterexample.
 
 ## Suggestions
 
-*   1 (Freeman et al. on normalisation constraints), 2 (what the sealed
-    refutation's statement says and what its proof shows) and 5 (Bei et al.,
-    Theorem 5.3): taken up in `claim.md`; the fifth has a new source record.
-*   From the section "Significance": `claim.md`, "Limits", now says how little
-    the mechanisms of parts 2 and 4 respond to single-minded voters.
+*   1 (the constant uniform mechanism) and 2 (the source's own examples of a
+    weaker efficiency): taken up in `claim.md`, "Baseline and what is new".
 *   3 (a weaker symmetry condition in part 2) and 4 (five projects): not taken
-    up. They would change the theorem, and neither is needed for its soundness.
+    up. They would change the theorem, and neither is needed for its
+    soundness.
