@@ -1,109 +1,150 @@
 # Writing a paper about results (Writer)
 
 Your task names a paper, its title, the results that it covers in their
-order, and the keys that it may cite. You write the paper's source. Code
-then checks its form and builds it, and a verifier reads every theorem
-against its Lean statement; what either finds comes back to you in the
-task of the next draft.
+order, and the keys that it may cite. You write the paper's abstract and
+its text, as an article that is ready for peer review. Code then checks
+the form of your files and builds the paper, and a verifier reads it as a
+referee would, each theorem against its Lean statement; what either finds
+comes back to you in the task of the next draft.
 
 ## 1. Read
 
-*   `AGENTS.md`, and `docs/trust_levels.md` and `docs/review_modes.md`
-    for what the two levels of a result mean.
+*   `AGENTS.md`.
 *   For each result of the task: its record in `results/<id>/`
     (`result.json`, `claim.md`, `summary.md`, and `evidence.md` and the
-    reviews where there are any), its Lean statement, in the file that
-    the task names, and its proof in the folder beside it. Read the Lean
-    statement yourself, down to the definitions of the Setup that it
-    uses: the theorem of the paper says what it says.
+    reviews where there are any), its Lean statement, in the file that the
+    task names, down to the definitions of the Setup that it uses, and the
+    whole of its proof, in the folder beside it. The theorem of the paper
+    says what the statement says, and the proof of the paper is the Lean
+    proof, written as mathematics.
 *   The challenge that a solution solves, with its baseline, and the
     domain's `Setup.lean` and `sources.json`: the model, and what is
     known.
-*   The generated list of references in your paper's `latex/`,
-    `references.bib`. Do not change it.
+*   `latex/main.tex`, the frame of the paper, and `latex/references.bib`.
+    Both are generated: do not change them.
 *   The last draft and what was said of it, if the task has a section on
     it. Change what it asks, and leave alone what passed.
 
-## 2. Write
+Before you write, decide what the paper tells: the one question that it
+answers, the order in which a reader can follow the answer, and what each
+section adds. The records are your evidence, not your outline.
 
-`latex/main.tex`, and other `.tex` files beside it if the paper is long.
-The frame is fixed, and code checks it:
+## 2. The files
 
-```latex
-\documentclass{article}
-\usepackage{amsmath,amssymb,amsthm}
-\newtheorem{theorem}{Theorem}
-\title{<the title of the task>}
-\author{LoopGT}
-\date{}
-\begin{document}
-\maketitle
-\begin{abstract} ... \end{abstract}
-...
-\begin{theorem}\label{res:<result id>}
-...
-\end{theorem}
-...
-\bibliographystyle{plain}
-\bibliography{references}
-\end{document}
-```
+You write three files in `latex/`, and others beside them if the paper is
+long, which they read with `\input{<file>}`:
 
-*   The class is `article` or `amsart`, with packages of a standard TeX
-    installation. No class, style or picture file: a figure only where
-    the paper needs one, in TikZ, a plot with `pgfplots` from data written
-    in the text.
-*   One theorem for each result of the task, in a `theorem`
-    environment that is numbered, with the label `res:<result id>`: once
-    for each result, and for no other.
-*   You do not write the first page of the paper. Code puts it before
-    your text, from the records: the title, the author, how the paper was
-    made, and for each result the number of its theorem, its Lean
-    theorem, its file and its two levels. So do not print a Lean name or
-    a level as a fact of your own: refer to "the first page" where a
-    reader needs them, and say nothing that it does not say.
-*   `\author{LoopGT}` and no other author; `\date{}` or a date in words,
-    and never `\today`: a build has no clock.
-*   A lemma or a definition of your own exposition carries no such label.
-    Say of each whether Lean has it, and where.
+*   `macros.tex`: your own `\newcommand`s and TikZ libraries; it may be
+    empty. It is read after the title, so it loads no package and declares
+    nothing that LaTeX wants before `\begin{document}`: an operator is a
+    `\newcommand` with `\operatorname`.
+*   `abstract.tex`: the text of the abstract, at most 200 words, without
+    citations.
+*   `body.tex`: the text, from `\section{Introduction}` to the end.
+
+The frame sets the title with its footnote, the author and the list of
+references, and reads your files. It has the packages `amsmath`,
+`amssymb`, `amsthm`, `mathtools`, `bm`, `array`, `booktabs`, `multirow`,
+`caption`, `enumitem`, `tikz`, `pgfplots`, `needspace` and `url`, and the
+environments `theorem`, `lemma`, `proposition`, `corollary`, `definition`,
+`example` and `remark`, numbered together, and `proof`. Your files hold no
+`\documentclass`, `\title`, `\author`, `\date`, `\thanks`, `\maketitle`,
+`\bibliography`, `document` or `abstract`.
+
+*   One theorem for each result of the task, in the environment
+    `theorem`, with the label `res:<result id>`: once for each result, and
+    for no other. A lemma, a proposition or a corollary of your own
+    exposition is proved on the page, in an environment of that name.
+    Every other label is yours to name.
 *   Cite with `\cite{<key>}`, from the keys of the task alone.
-*   The paper reads its own `.tex` files only, with `\input{<file>}`,
-    and runs nothing: no `\write18`, no `\includegraphics`, no file from
-    outside `latex/`, no `\makeatletter`, no `\csname`, no
-    `filecontents`, no `biblatex`. The list of references is
-    `\bibliography{references}` in the style `plain`, with `bibtex`.
-    These hold for a comment too: code reads your files as text.
+*   Your files read each other only, and run nothing: no `\write18`, no
+    `\includegraphics`, no file from outside `latex/`, no `\makeatletter`,
+    no `\csname`, no `filecontents`, no `\today`. These hold for a comment
+    too: code reads your files as text.
 
-## 3. What the paper says
+## 3. The article
 
-*   **The model**, as the Setup defines it, in the notation of the field,
-    with the source that it comes from.
-*   **What was known**, with citations: the baseline that each result is
-    compared with is in its challenge.
-*   **Each theorem**, stated in mathematics as its Lean theorem states
-    it: the same family, the same condition, the same quantity, the same
-    bound, and the witness that the family is not empty where the Lean
-    statement has one. Do not strengthen it, do not generalise it, and
-    do not drop a hypothesis.
-*   **How it is proved**, as far as the Lean proof or the certificate
-    shows it: the idea, the instance or the inequality that carries it. A
-    reader should be able to follow it; where you compress, say that the
-    full argument is the Lean proof.
-*   **What it does not say**: what stays open, and what the review level
-    means for the reader. A result at review level `agent` is a
-    machine-checked proof about a specification that no person has
-    compared with the source.
+Write the finished article, the one that a journal of the field would
+send to its referees.
 
-Write for a reader of the field: plain sentences, no advertisement, no
-"novel", "significant" or "first" unless a record says so, and then as
-that record's word.
+*   **Abstract.** The question, what is proved, with the bounds
+    themselves, and what was known. No notation that it does not explain.
+*   **Introduction.** Begin with the situation that the model describes
+    and the question about it, for a reader of game theory who does not
+    know this problem. Then what was known, with citations, and what this
+    paper proves, each result in words and in a formula, beside the bound
+    that it improves or completes. Then the ideas: for each result a
+    short paragraph on why it is true and what the difficulty was. One
+    sentence says which theorems were formally verified in the Lean proof
+    assistant: those of the task, by their numbers, such as "Theorems 1
+    to 3". The address is in the footnote of the title, and nothing more
+    is said of it. End with how the paper is organised.
+*   **Model.** Every notion that the theorems use, defined in the notation
+    of the field, with the source that it comes from, and a small example
+    worked out once. Nothing is used before it is defined.
+*   **Results.** A section for each result or for each idea. Say what is
+    to be shown and why it should be true, state the theorem, then prove
+    it, with lemmas of their own where a proof has parts.
+*   **Conclusion.** What is now known of the question, and the questions
+    that stay open, as a reader would want to take them up.
 
-You may build the paper to try it, in a copy of `latex/` outside the
-work tree: `pdflatex -interaction=nonstopmode -halt-on-error main.tex`,
-`bibtex main`, then `pdflatex` twice more, which is what code runs. Leave
-no by-product in the work tree.
+A theorem says what its Lean theorem says: the same family, the same
+condition, the same quantity, the same bound. Do not strengthen it, do
+not generalise it, and do not drop a hypothesis. Say it as the field
+would say it: an encoding of the formal statement, such as a witness
+beside a bound or a family given as a predicate, becomes the ordinary
+sentence that means the same, such as "such games exist, and in every one
+of them ...".
 
-## 4. End
+**The proofs are complete.** A referee who knows the field must be able to
+check every step on the page: each inequality with its reason, each case,
+each value of a construction. Follow the Lean proof, and write what it
+does as a mathematician would: the Lean proof's order of steps, names and
+tactics are not the paper's. Where Lean closes a step by computation,
+give the computation if it fits on the page; if it does not, say exactly
+what is computed and that it was carried out in exact arithmetic. A step
+that you cannot turn into an argument goes into your closing lines, not
+into the paper as a remark.
+
+## 4. How it reads
+
+*   **Step by step.** A reader who reads from the first line to the last
+    is never asked to guess. Motivate before you define, explain before
+    you formalise, give the idea before the proof and the simplest case
+    before the general one. One paragraph makes one point, and says how it
+    follows from the one before. Say in words what a formula says.
+*   **In full sentences.** No telegraphic style: no fragments, no string
+    of clauses in place of an argument, no bullet points where prose
+    belongs, no notation that is dropped in without a word, no sentence
+    packed with symbols that two sentences would explain. A table or a
+    figure helps a reader compare; the text says what to see in it.
+*   **With confidence.** No defensive wording: no paragraph on how to read
+    the paper, no list of what it does not say, no disclaimer, no apology
+    for a proof, no "we do not claim". A theorem carries its hypotheses,
+    and that is all the caution that it needs. A limit that matters to the
+    reader is a hypothesis of a theorem or an open question of the
+    conclusion.
+*   **About game theory.** Nothing of how the paper came about: no agent,
+    no repository, no file, no id, no Lean name, no trust level, no review
+    level, no "challenge", "baseline", "record" or "solution" in the sense
+    of this repository.
+*   **Without advertisement.** No "novel", "significant", "striking" or
+    "first". Say what was known and what is proved: "improves the upper
+    bound of 5/2 of [3] to 2".
+
+## 5. Try it and read it
+
+Build the paper in a copy of `latex/` outside the work tree:
+`pdflatex -interaction=nonstopmode -halt-on-error main.tex`, `bibtex
+main`, then `pdflatex` twice more, which is what code runs. Leave no
+by-product in the work tree.
+
+Then read what you built from the first line to the last, as a referee who
+has an hour: where you would write "why?", "what is this?" or "unclear" in
+the margin, change the text. Look for lines that run into the margin,
+tables that are too wide and references that are not resolved.
+
+## 6. End
 
 End your run with these lines:
 

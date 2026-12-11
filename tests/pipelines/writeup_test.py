@@ -28,8 +28,11 @@ from tests.records import writeups_test
 RESULT = writeups_test.RESULT
 NAME = writeups_test.NAME
 TITLE = writeups_test.TITLE
-MAIN = writeups_test.MAIN
+BODY = writeups_test.BODY
+TEXTS = writeups_test.TEXTS
 LATEX = f'{writeups.folder(NAME)}/{writeups.LATEX_DIR}'
+# The files of the source of a paper, by path.
+SOURCE = [f'{LATEX}/{name}' for name in writeup_build_test.SOURCE]
 SELECTION = {
     'title': TITLE,
     'results': [RESULT],
@@ -165,7 +168,7 @@ class WriteupTest(_Case):
     """The default policy, from the choice of the results to the paper."""
 
     def test_a_paper_is_chosen_written_verified_and_delivered(self):
-        self.agents = Agents([SELECTION], [{'main.tex': MAIN}], [verdict()])
+        self.agents = Agents([SELECTION], [TEXTS], [verdict()])
         outcome = self.write_up()
         self.assertEqual(self.actions(outcome),
                          ['compare', 'write', 'verify', 'deliver', 'stop'])
@@ -173,8 +176,8 @@ class WriteupTest(_Case):
             (outcome.title, outcome.results, outcome.branch, outcome.ended),
             (TITLE, (RESULT,), 'writeup/toy_bound', 'the paper is delivered'))
         self.assertEqual(self.files(outcome.branch), [
-            f'{writeups.folder(NAME)}/README.md', f'{LATEX}/main.tex',
-            f'{LATEX}/references.bib', f'{writeups.folder(NAME)}/paper.pdf'
+            f'{writeups.folder(NAME)}/README.md', *SOURCE,
+            f'{writeups.folder(NAME)}/paper.pdf'
         ])
         self.assertEqual(
             fake_repo.git(self.root, 'log', '--format=%s',
@@ -205,13 +208,13 @@ class WriteupTest(_Case):
         self.assertIn('Everything a paper says is public text', entry)
 
     def test_what_is_delivered_passes_the_ledger(self):
-        self.agents = Agents([SELECTION], [{'main.tex': MAIN}], [verdict()])
+        self.agents = Agents([SELECTION], [TEXTS], [verdict()])
         outcome = self.write_up()
         fake_repo.git(self.root, 'checkout', '-q', outcome.branch)
         self.assertEqual(writeups.problems(self.root), [])
 
     def test_the_operator_may_name_the_results(self):
-        self.agents = Agents([], [{'main.tex': MAIN}], [verdict()])
+        self.agents = Agents([], [TEXTS], [verdict()])
         outcome = self.write_up(results=(RESULT,), title=TITLE)
         self.assertEqual(self.actions(outcome),
                          ['write', 'verify', 'deliver', 'stop'])
@@ -219,7 +222,7 @@ class WriteupTest(_Case):
             self.agents.tasks_of(writeup.WRITER)[0].count(TITLE), 1)
 
     def test_what_each_run_is_told(self):
-        self.agents = Agents([SELECTION], [{'main.tex': MAIN}], [verdict()])
+        self.agents = Agents([SELECTION], [TEXTS], [verdict()])
         self.write_up()
         compare, write = self.agents.tasks_of(writeup.WRITER)
         verify, = self.agents.tasks_of(writeup.VERIFIER)
@@ -233,7 +236,7 @@ class WriteupTest(_Case):
         self.assertIn('*   `smith2010`', verify)
 
     def test_a_delivery_that_opens_a_pull_request(self):
-        self.agents = Agents([SELECTION], [{'main.tex': MAIN}], [verdict()])
+        self.agents = Agents([SELECTION], [TEXTS], [verdict()])
         outcome = self.write_up(deliver=delivery.PR)
         self.assertEqual(outcome.delivered['pull_request'],
                          'https://github.com/o/r/pull/9')
@@ -241,7 +244,7 @@ class WriteupTest(_Case):
                       (self.root / inbox.PATH).read_text())
 
     def test_started_again_a_paper_is_not_written_twice(self):
-        self.agents = Agents([SELECTION], [{'main.tex': MAIN}], [verdict()])
+        self.agents = Agents([SELECTION], [TEXTS], [verdict()])
         self.write_up()
         again = self.write_up()
         self.assertEqual(self.actions(again)[-1], 'stop')
@@ -256,12 +259,10 @@ class DraftsTest(_Case):
         self.options = {'results': (RESULT,), 'title': TITLE}
 
     def test_a_draft_out_of_form_is_written_again(self):
-        bad = MAIN.replace(r'\label{res:better_bound}', '')
+        bad = BODY.replace(r'\label{res:better_bound}', '')
         self.agents = Agents([], [{
-            'main.tex': bad
-        }, {
-            'main.tex': MAIN
-        }], [verdict()])
+            **TEXTS, 'body.tex': bad
+        }, TEXTS], [verdict()])
         outcome = self.write_up(**self.options)
         self.assertEqual(self.actions(outcome),
                          ['write', 'write', 'verify', 'deliver', 'stop'])
@@ -275,7 +276,7 @@ class DraftsTest(_Case):
         self.assertEqual(len(self.agents.tasks_of(writeup.VERIFIER)), 1)
 
     def test_a_draft_that_does_not_build_is_written_again(self):
-        self.agents = Agents([], [{'main.tex': MAIN}], [])
+        self.agents = Agents([], [TEXTS], [])
         self.tools.fails = '! Undefined control sequence.\nl.3 \\foo\n'
         outcome = self.write_up(drafts=1, **self.options)
         self.assertEqual(self.actions(outcome), ['write', 'stop'])
@@ -285,21 +286,19 @@ class DraftsTest(_Case):
                       outcome.ended)
         self.assertIsNone(outcome.delivered)
 
-    def test_a_draft_whose_pdf_lacks_the_facts_is_written_again(self):
-        self.agents = Agents([], [{'main.tex': MAIN}], [])
+    def test_a_draft_whose_pdf_lacks_the_footnote_is_written_again(self):
+        self.agents = Agents([], [TEXTS], [])
         self.tools.text = 'A paper with words of its own.\n'
         outcome = self.write_up(drafts=1, **self.options)
         self.assertEqual(self.actions(outcome), ['write', 'stop'])
-        self.assertIn('the first page of the PDF does not hold the note',
+        self.assertIn('the first page of the PDF does not hold the title',
                       outcome.drafts[0]['problems'][0])
         self.assertEqual(self.agents.tasks_of(writeup.VERIFIER), [])
 
     def test_the_verifier_asks_for_a_revision(self):
-        better = MAIN.replace('at most $2$', 'at most $2$, and no less')
-        self.agents = Agents([], [{
-            'main.tex': MAIN
-        }, {
-            'main.tex': better
+        better = BODY.replace('at most $2$', 'at most $2$, and no less')
+        self.agents = Agents([], [TEXTS, {
+            **TEXTS, 'body.tex': better
         }], [verdict(False, False, notes=['Say what stays open.']),
              verdict()])
         outcome = self.write_up(**self.options)
@@ -317,14 +316,10 @@ class DraftsTest(_Case):
         # What is delivered is the source that the verifier accepted.
         self.assertEqual(second['digest'], outcome.drafts[1]['digest'])
         self.assertIn('and no less', self.show(outcome.branch,
-                                               'latex/main.tex'))
+                                               'latex/body.tex'))
 
     def test_a_revision_that_changes_nothing_is_not_verified_again(self):
-        self.agents = Agents([], [{
-            'main.tex': MAIN
-        }, {
-            'main.tex': MAIN
-        }], [verdict(False, False)])
+        self.agents = Agents([], [TEXTS, TEXTS], [verdict(False, False)])
         outcome = self.write_up(drafts=2, **self.options)
         self.assertEqual(self.actions(outcome),
                          ['write', 'verify', 'write', 'stop'])
@@ -340,8 +335,10 @@ class DraftsTest(_Case):
         def plant(tree: pathlib.Path) -> None:
             top = tree / writeups.folder(NAME)
             latex = tree / LATEX
-            (latex / 'main.tex').write_text(MAIN)
-            for name in ('plot.png', 'latexmkrc', 'extra.bib', 'notes.txt'):
+            for name, text in TEXTS.items():
+                (latex / name).write_text(text)
+            for name in ('plot.png', 'latexmkrc', 'extra.bib', 'notes.txt',
+                         'main.tex'):
                 (latex / name).write_text('Mine.\n')
             (latex / 'sub').mkdir()
             (latex / 'sub' / 'deep.sty').write_text('Mine.\n')
@@ -358,26 +355,24 @@ class DraftsTest(_Case):
         draft = outcome.drafts[0]['commit']
         self.assertEqual(
             fake_repo.git(self.root, 'diff', '--name-only', 'main',
-                          draft).split(), [
-                              f'{writeups.folder(NAME)}/README.md',
-                              f'{LATEX}/main.tex', f'{LATEX}/references.bib'
-                          ])
+                          draft).split(),
+            [f'{writeups.folder(NAME)}/README.md', *SOURCE])
         self.assertEqual(
             fake_repo.git(self.root, 'diff', '--name-only', 'main',
-                          outcome.branch).split(),
-            [
-                f'{writeups.folder(NAME)}/README.md', f'{LATEX}/main.tex',
-                f'{LATEX}/references.bib', f'{writeups.folder(NAME)}/paper.pdf'
-            ])
-        self.assertNotIn('Mine', self.show(draft, 'latex/references.bib'))
-        self.assertNotIn('Mine', self.show(draft, 'README.md'))
+                          outcome.branch).split(), [
+                              f'{writeups.folder(NAME)}/README.md', *SOURCE,
+                              f'{writeups.folder(NAME)}/paper.pdf'
+                          ])
+        for generated in ('latex/references.bib', 'latex/main.tex',
+                          'README.md'):
+            self.assertNotIn('Mine', self.show(draft, generated))
         # Nor did the build see anything else.
-        self.assertEqual(self.tools.calls[0][3], ['main.tex', 'references.bib'])
+        self.assertEqual(self.tools.calls[0][3], writeup_build_test.SOURCE)
 
     def test_a_folder_that_is_a_link_is_not_read(self):
         with tempfile.TemporaryDirectory() as outside:
-            secret = pathlib.Path(outside) / 'main.tex'
-            secret.write_text(MAIN.replace('at most $2$', 'a secret'))
+            secret = pathlib.Path(outside) / 'body.tex'
+            secret.write_text(BODY.replace('at most $2$', 'a secret'))
 
             def link(tree: pathlib.Path) -> None:
                 shutil.rmtree(tree / LATEX)
@@ -387,7 +382,7 @@ class DraftsTest(_Case):
             outcome = self.write_up(drafts=1, **self.options)
             self.assertEqual(
                 sorted(path.name for path in pathlib.Path(outside).iterdir()),
-                ['main.tex'])
+                ['body.tex'])
             self.assertIn('a secret', secret.read_text())
         draft, = outcome.drafts
         self.assertEqual(draft['problems'],
@@ -402,11 +397,12 @@ class DraftsTest(_Case):
             secret.write_text('a secret\n')
 
             def link(tree: pathlib.Path) -> None:
-                (tree / LATEX / 'main.tex').write_text(MAIN)
+                for name, text in TEXTS.items():
+                    (tree / LATEX / name).write_text(text)
                 (tree / LATEX / 'intro.tex').symlink_to(secret)
                 (tree / LATEX / 'more.bib').symlink_to(secret)
 
-            self.agents = Agents([], [link, {'main.tex': MAIN}], [verdict()])
+            self.agents = Agents([], [link, TEXTS], [verdict()])
             outcome = self.write_up(**self.options)
         first, second = outcome.drafts
         self.assertEqual(first['problems'],
@@ -418,7 +414,7 @@ class DraftsTest(_Case):
         self.assertIsNotNone(outcome.delivered)
 
     def test_a_writer_that_fails_ends_the_invocation(self):
-        self.agents = Agents([], [None, {'main.tex': MAIN}], [verdict()])
+        self.agents = Agents([], [None, TEXTS], [verdict()])
         outcome = self.write_up(**self.options)
         self.assertEqual(self.actions(outcome), ['write', 'stop'])
         self.assertIn('of the writer ended with status', outcome.ended)
@@ -434,7 +430,7 @@ class DeliveryTest(_Case):
     def setUp(self):
         super().setUp()
         self.options = {'results': (RESULT,), 'title': TITLE}
-        self.agents = Agents([], [{'main.tex': MAIN}], [verdict()])
+        self.agents = Agents([], [TEXTS], [verdict()])
 
     def subjects(self) -> list[str]:
         """The subjects of the commits of the paper's branch."""
@@ -553,7 +549,7 @@ class ChecksTest(_Case):
         self.assertEqual((chosen, wrong), (SELECTION, []))
 
     def test_a_verdict_that_accepts_what_is_not_faithful_is_not_used(self):
-        self.agents = Agents([], [{'main.tex': MAIN}], [verdict(True, False)])
+        self.agents = Agents([], [TEXTS], [verdict(True, False)])
         outcome = self.write_up(results=(RESULT,), title=TITLE)
         self.assertEqual(self.actions(outcome), ['write', 'verify', 'stop'])
         self.assertIn('a verdict that accepts has every theorem faithful',
@@ -638,7 +634,7 @@ class StartTest(_Case):
                             results=(RESULT,),
                             title='Another title')
         # With the same ones, or with none, it goes on.
-        self.agents = Agents([], [{'main.tex': MAIN}], [verdict()])
+        self.agents = Agents([], [TEXTS], [verdict()])
         self.assertIsNotNone(
             self.write_up(results=(RESULT,), title=TITLE).delivered)
 
@@ -668,7 +664,7 @@ class StartTest(_Case):
 
     def test_a_branch_that_the_record_does_not_know(self):
         fake_repo.git(self.root, 'branch', 'writeup/toy_bound')
-        self.agents = Agents([], [{'main.tex': MAIN}])
+        self.agents = Agents([], [TEXTS])
         outcome = self.write_up(results=(RESULT,), title=TITLE)
         self.assertIn('the branch writeup/toy_bound exists', outcome.ended)
         self.assertEqual(self.agents.tasks, [])
@@ -681,11 +677,11 @@ class StartTest(_Case):
         self.assertTrue(outcome.paused)
         self.assertEqual(self.agents.tasks, [])
         switch.unlink()
-        self.agents = Agents([SELECTION], [{'main.tex': MAIN}], [verdict()])
+        self.agents = Agents([SELECTION], [TEXTS], [verdict()])
         self.assertIsNotNone(self.write_up().delivered)
 
     def test_a_spent_cap_starts_no_further_run(self):
-        self.agents = Agents([SELECTION], [{'main.tex': MAIN}], [verdict()])
+        self.agents = Agents([SELECTION], [TEXTS], [verdict()])
         with mock.patch.object(budget, 'spent',
                                lambda root, runs: 10.0 * len(runs)):
             outcome = self.write_up(cap=15.0)

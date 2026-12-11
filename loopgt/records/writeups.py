@@ -3,34 +3,37 @@
 A write-up is a paper about results that the ledger holds. It lives in
 ``loopgt_research_papers/<name>/`` (``DIR``), one folder for each paper:
 
-*   ``latex/``: its source. ``main.tex`` and the other ``.tex`` files are
-    the writer's. ``references.bib`` is generated from the source records
-    (``bibliography``) and never written by hand.
-*   ``paper.pdf``: the paper as built (``loopgt.pipelines.writeup_build``):
-    a first page that code writes from the records (``cover_tex``), then
-    the pages of the writer's text.
+*   ``latex/``: its source. ``main.tex``, the frame, and
+    ``references.bib`` are generated (``frame_tex``, ``bibliography``); the
+    other ``.tex`` files are the writer's: ``macros.tex``,
+    ``abstract.tex``, ``body.tex`` (``WRITTEN``) and any that these read.
+*   ``paper.pdf``: the paper as built (``loopgt.pipelines.writeup_build``).
 *   ``README.md``: what the paper covers and what checked it, generated
     (``readme``).
 
-Facts by code, prose by the writer
-==================================
+The paper and its README
+========================
 
-What a reader must be able to rely on does not come from the run that
-writes the text, and does not pass through the text:
+The PDF is an article for the readers of its field, such as a referee who
+has never seen this repository. It says what is proved and how, and one
+footnote of its title says that LoopGT made it (``NOTE``). It names no
+trust level and no review level.
 
-*   The first page of the PDF is typeset from ``cover_tex`` alone, in a
-    run of TeX that reads nothing the writer wrote: the title, the author
-    "LoopGT", the note on how the paper was made (``NOTE``), and for each
-    result that the paper covers the number of its theorem in the text,
-    its Lean theorem and file, its trust level with what checked the
-    proof, and its review level with who compared the specification with
-    its source. So a paper cannot call a result more than its levels say
-    (``AGENTS.md``, rule 3) on the page that a reader is told to go by,
-    and when a level changes the ledger reports the paper as out of date
-    until it is built again.
-*   The writer's text gives each covered result a theorem with
-    ``\\label{res:<result id>}``: the number on the first page is that
-    label's, and it is a number or nothing.
+What a reader of the repository relies on is in the README, which code
+writes from the records: for each result that the paper covers, the number
+of its theorem in the text, its Lean theorem and file, its trust level and
+its review level (``AGENTS.md``, rule 3). Nothing of it passes through the
+run that writes the text, and when a level changes the ledger reports the
+README as out of date until the paper is built again.
+
+So the writer's files hold prose alone:
+
+*   The frame sets the title, the author "LoopGT", the footnote, the
+    packages and the theorem environments, the same for every paper. It
+    reads the writer's files only once the title is typeset, its footnote
+    included, so that none of their commands says how.
+*   The text gives each covered result a theorem with
+    ``\\label{res:<result id>}``: the number in the README is that label's.
 *   ``references.bib`` holds one entry for each source record of the
     paper's domain, results and challenges (``loopgt.records.sources``),
     as they were when the paper was built, and the text cites no other
@@ -43,8 +46,8 @@ statements is the verifier's reading and then a person's.
 
 A paper covers a result only if a machine checked it and its specification
 is sealed or frozen (``coverable``): the status ``verified``, ``approved``
-or ``accepted``, a trust level other than L5 and I, and a review level
-above ``draft``.
+or ``accepted``, the trust level L1, since the footnote of every paper says
+that Lean proved its results, and a review level above ``draft``.
 
 The README
 ==========
@@ -80,64 +83,89 @@ DIR = 'loopgt_research_papers'
 README_NAME = 'README.md'
 PDF_NAME = 'paper.pdf'
 LATEX_DIR = 'latex'
+# The frame of a paper, which code writes, and the files that its writer
+# writes in every paper: the commands of its own, the abstract, the text.
 MAIN_NAME = 'main.tex'
+WRITTEN = ('macros.tex', 'abstract.tex', 'body.tex')
 BIB_NAME = 'references.bib'
 AUTHOR = 'LoopGT'
 LICENCE = 'CC-BY-4.0'
 # The label of the theorem of a result, before the result's id.
 LABEL_PREFIX = 'res:'
-# The document classes that a paper may use: no class file is committed.
-CLASSES = ('article', 'amsart')
 NOT_BUILT = '-'
 
 _NAME = re.compile(r'[a-z][a-z0-9_]{0,59}')
 _TEX_NAME = re.compile(r'[a-z][a-z0-9_]{0,59}\.tex')
 _LONGEST_TITLE = 160
-# The number of a theorem, as the first page and the README give it: 2,
-# 1.3, or A.1 in an appendix. The writer's text sets it, so it is no word.
+# The number of a theorem, as the README gives it: 2, 1.3, or A.1 in an
+# appendix. The writer's text sets it, so it is no word.
 NUMBER = re.compile(r'(?:[0-9]{1,3}|[A-Z])(?:\.[0-9]{1,3}){0,3}')
 # The characters of a title: it goes into TeX, Markdown and a pull request
 # as it is.
 _TITLE = re.compile(r"[A-Za-z0-9 ,.:;'/+?!-]+")
 # The most bytes of one file of a paper's source.
 MOST_BYTES = 1 << 20
-# What checked a proof, by trust level (docs/trust_levels.md).
-_TRUST = {
-    'L1': 'the Lean kernel checked its proof, with the standard axioms only',
-    'L2': 'the kernel of another proof assistant checked its proof',
-    'L3': 'the Lean kernel checked its proof from a published theorem that a '
-          'person approved as an axiom',
-    'L4': 'a frozen checker with exact arithmetic checked its certificate',
-}
-# Who compared a specification with its source, by review level
-# (docs/review_modes.md).
-_REVIEW = {
-    seal.AGENT:
-        'an agent compared its specification with the source, and no person '
-        'has',
-    seal.HUMAN: 'a person compared its specification with the source',
-}
-# The note on how a paper was made, which its first page carries.
-NOTE = (
-    'This paper was written by LoopGT, an automated loop for research in '
-    'game theory. Agents, which are large language models, proposed its '
-    'results, proved them and wrote this text, and another agent compared '
-    'each theorem of the text with its formal statement. What stands behind '
-    'a theorem is named with it: the Lean theorem that states it, its trust '
-    'level, which says what checked the proof, and its review level, which '
-    'says who compared the formal specification with the mathematics that '
-    'it is meant to say. A theorem whose review level is below human is a '
-    'checked proof about a specification that no person has read, and it '
-    'is not to be taken as final.')
-# The author in the PDF's own record, and nothing of the machine or of the
-# time of the build in the file: the same source gives the same PDF.
-# What the first page says of itself.
-COVER_NOTE = (
-    'This page was generated from the records of the results, in a step '
-    'that reads nothing of the text that follows. Where that text says '
-    'otherwise of a result, this page holds.')
-# The file of the writer's pages in the build of the whole paper.
-BODY_NAME = 'body.pdf'
+# The trust level of what a paper may cover (docs/trust_levels.md): the Lean
+# kernel checked its proof, as the footnote says. And the review levels
+# (docs/review_modes.md): those at which the specification was compared
+# with its source.
+_TRUST = 'L1'
+_REVIEW = (seal.AGENT, seal.HUMAN)
+REPOSITORY_URL = 'https://github.com/vectorsss/LoopGT'
+# The footnote of every paper's title, before the address of the proofs.
+NOTE = ('This paper was entirely obtained by LoopGT, an automated discovery '
+        'loop for research in game theory, whose agents are large language '
+        'models: they found the results, proved them in the Lean proof '
+        'assistant and wrote the text. The LoopGT harness was built by Chi '
+        'Zhao. The Lean proofs are available at')
+# The frame of a paper (``frame_tex``): what comes before its title, its
+# text, after the title is typeset, and its list of references.
+_PREAMBLE = (
+    '% Generated by `python -m loopgt build-writeup`. Do not edit: the text',
+    '% is in abstract.tex and body.tex, and its commands are in macros.tex.',
+    r'\documentclass[11pt]{article}',
+    r'\usepackage[T1]{fontenc}',
+    r'\usepackage{lmodern}',
+    r'\usepackage[margin=1in]{geometry}',
+    r'\usepackage{microtype}',
+    r'\usepackage{amsmath,amssymb,amsthm,mathtools,bm}',
+    r'\usepackage{array,booktabs,multirow,caption,enumitem}',
+    r'\usepackage{tikz,pgfplots}',
+    r'\pgfplotsset{compat=1.16}',
+    r'\usepackage{needspace,url}',
+    r'\newtheorem{theorem}{Theorem}',
+    r'\newtheorem{lemma}[theorem]{Lemma}',
+    r'\newtheorem{proposition}[theorem]{Proposition}',
+    r'\newtheorem{corollary}[theorem]{Corollary}',
+    r'\theoremstyle{definition}',
+    r'\newtheorem{definition}[theorem]{Definition}',
+    r'\newtheorem{example}[theorem]{Example}',
+    r'\theoremstyle{remark}',
+    r'\newtheorem{remark}[theorem]{Remark}',
+)
+_TEXT = (
+    r'\begin{document}',
+    r'\maketitle',
+    r'\input{macros}',
+    r'\begin{abstract}',
+    r'\input{abstract}',
+    r'\end{abstract}',
+    r'\input{body}',
+)
+_REFERENCES = (r'\bibliographystyle{plain}', r'\bibliography{references}')
+# How a paper was made, as its README says it.
+HOW = ('This paper was entirely obtained by LoopGT, an automated discovery '
+       'loop for research in game theory. Its agents, which are large language '
+       'models, proposed the results, proved them in Lean and wrote the text, '
+       'and another agent compared each theorem of the text with its Lean '
+       'statement. The LoopGT harness was built by Chi Zhao.')
+LEVELS = (
+    'What stands behind a theorem is its trust level, which says what '
+    'checked the proof, and its review level, which says who compared the '
+    'formal specification with the mathematics that it is meant to say. A '
+    'theorem whose review level is below `human` is a checked proof about a '
+    'specification that no person has read, and it is not to be taken as '
+    'final.')
 _TEX_SPECIAL = {
     '\\': r'\textbackslash{}',
     '&': r'\&',
@@ -152,17 +180,12 @@ _TEX_SPECIAL = {
 }
 # A comment: a percent sign that an even number of backslashes precedes.
 _COMMENT = re.compile(r'(?<!\\)((?:\\\\)*)%.*')
-_CLASS = re.compile(r'\\documentclass\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}')
-_AUTHOR_USE = re.compile(r'\\author\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}')
-_DATE = re.compile(r'\\date\s*\{')
 _CITE = re.compile(
     r'\\[A-Za-z]*cite[A-Za-z]*\*?\s*(?:\[[^\]]*\]\s*)*\{([^}]*)\}')
 _LABEL = re.compile(r'\\label\s*\{\s*' + re.escape(LABEL_PREFIX) + r'([^}]*)\}')
 _INPUT = re.compile(
     r'\\(?:input|include|subfile|InputIfFileExists)\s*\{([^}]*)\}')
 _BARE_INPUT = re.compile(r'\\input\s+[^\s{\\]')
-_STYLE = re.compile(r'\\bibliographystyle\s*\{([^}]*)\}')
-_BIBLIOGRAPHY = re.compile(r'\\bibliography\s*\{([^}]*)\}')
 _BIB_KEY = re.compile(r'^@[A-Za-z]+\{([^,\s]+),', re.M)
 
 
@@ -170,6 +193,16 @@ def _command(name: str) -> tuple[str, re.Pattern]:
     return '\\' + name, re.compile(r'\\' + name + r'(?![A-Za-z])')
 
 
+def _environment(name: str) -> tuple[str, re.Pattern]:
+    return (f'the environment {name}',
+            re.compile(r'\\(?:begin|end)\s*\{\s*' + name + r'\s*\}'))
+
+
+# What the frame holds, so the writer's files do not.
+_FRAME = (*(_command(name)
+            for name in ('documentclass', 'title', 'author', 'date', 'thanks',
+                         'maketitle', 'bibliography', 'bibliographystyle')),
+          *(_environment(name) for name in ('document', 'abstract')))
 # What a paper has no use for, comments included: a picture from a file,
 # since a figure is TikZ; what reads, writes or runs something; what builds
 # the name of a command; another bibliography than the generated one; and
@@ -334,8 +367,9 @@ def coverable(row: Row) -> str | None:
     if row.trust == informal.TRUST_LEVEL:
         return ('it is an informal result: no machine read its proof, and a '
                 'paper covers none yet')
-    if row.trust not in _TRUST:
-        return f'its trust level is {row.trust}, which no machine stands for'
+    if row.trust != _TRUST:
+        return (f'its trust level is {row.trust}, and a paper says of its '
+                'results that Lean proved them')
     if row.status not in ledger.CHECKED_STATUSES:
         return f'its status is {row.status}, so nothing has checked it yet'
     if row.review not in _REVIEW:
@@ -360,88 +394,25 @@ def tex(text: str) -> str:
     return ''.join(_TEX_SPECIAL.get(char, char) for char in text)
 
 
-_BREAK = re.compile(r'(?<=[./_])(?=.)|(?<=[a-z0-9])(?=[A-Z])')
-
-
-def _breakable(text: str) -> str:
-    """A long name, in typewriter type, that a line may break in: after a
-    dot, a slash or an underscore, and before a capital letter inside a
-    word."""
-    return r'\texttt{' + r'\allowbreak{}'.join(
-        tex(part) for part in _BREAK.split(text)) + '}'
-
-
-def _levels(row: Row) -> str:
-    return (f'Trust level {row.trust}: {_TRUST[row.trust]}. '
-            f'Review level {row.review}: {_REVIEW[row.review]}.')
-
-
-def result_text(row: Row) -> str:
-    """Returns what the first page says of a result, as plain text: the
-    PDF holds it, whole (``writeup_build.text_problems``)."""
-    where = '' if row.file == '-' else f', stated in {row.file}'
-    return f'Lean theorem {row.theorem}{where}. {_levels(row)}'
-
-
-def cover_tex(title: str, found: Sequence[Row], numbers: Mapping[str,
-                                                                 str]) -> str:
-    """Returns the source of a paper as built: a first page from the
-    records, then the pages of the writer's text (module docstring).
-
-    Nothing of the writer's is in it but the title of the record and the
-    number of each theorem, which ``NUMBER`` holds to a number. It reads
-    one file, the PDF of the writer's text (``BODY_NAME``), as pages.
+def frame_tex(title: str, cites: bool = True) -> str:
+    """Returns ``latex/main.tex``, the frame of a paper (module docstring).
 
     Args:
         title: The paper's title.
-        found: The rows of the results, in the paper's order.
-        numbers: The number of each result's theorem in the text.
+        cites: Whether the paper has a list of references: the records hold
+            a source that it may cite.
 
     Raises:
-        WriteupError: If the title or a number is not in its form, or a
-            result has no number.
+        WriteupError: If the title is not in its form.
     """
     why = title_problem(title)
     if why:
         raise WriteupError(why)
-    items = []
-    for row in found:
-        number = numbers.get(row.result, '')
-        if not NUMBER.fullmatch(number):
-            raise WriteupError(
-                f'{row.result}: the number of its theorem is "{number}", and '
-                'a number is digits with dots, as 2, 1.3 or A.1')
-        where = ('' if row.file == '-' else ', stated in ' +
-                 _breakable(row.file))
-        items.append(r'\item[Theorem ' + number + '] (' +
-                     _breakable(row.result) + ') Lean theorem ' +
-                     _breakable(row.theorem) + where + '. ' + tex(_levels(row)))
+    note = tex(NOTE) + r' \protect\url{' + REPOSITORY_URL + '}.'
     return '\n'.join([
-        '% Generated from the records of the results by `python -m loopgt',
-        '% build-writeup`, for one build; it is not kept.',
-        r'\documentclass[11pt]{article}',
-        # With these fonts an underscore of a name is a character of the
-        # PDF's text, so a name can be copied from the page.
-        r'\usepackage[T1]{fontenc}',
-        r'\usepackage{lmodern}',
-        r'\usepackage{pdfpages}',
-        r'\pdfinfo{/Author (' + AUTHOR + ')}',
-        # The same records and the same text give the same file.
-        r'\pdfinfoomitdate=1 \pdfsuppressptexinfo=-1 \pdftrailerid{}',
-        r'\begin{document}',
-        # The pages of the text carry their own numbers.
-        r'\pagestyle{empty}\emergencystretch=8em',
-        r'\noindent{\Large\bfseries ' + tex(title) + r'\par}\medskip',
-        r'\noindent{\large ' + AUTHOR + r'\par}\bigskip',
-        r'\noindent\textbf{How this paper was made.} ' + tex(NOTE) +
-        r'\par\medskip',
-        r'\noindent\textbf{What each theorem rests on.} ' + tex(COVER_NOTE) +
-        r'\par',
-        r'\begin{description}',
-        *items,
-        r'\end{description}',
-        r'\includepdf[pages=-]{' + BODY_NAME + '}',
-        r'\end{document}',
+        *_PREAMBLE, r'\title{' + tex(title) + r'\thanks{' + note + '}}',
+        r'\author{' + AUTHOR + '}', r'\date{}', *_TEXT,
+        *(_REFERENCES if cites else ()), r'\end{document}'
     ]) + '\n'
 
 
@@ -543,23 +514,6 @@ def _uncommented(text: str) -> str:
     return '\n'.join(_COMMENT.sub(r'\1', line) for line in text.splitlines())
 
 
-def _main_problems(main: str) -> list[str]:
-    """What is wrong with the frame of ``main.tex``, without comments."""
-    wrong = []
-    classes = _CLASS.findall(main)
-    if len(classes) != 1 or classes[0].strip() not in CLASSES:
-        wrong.append(f'{MAIN_NAME} has one \\documentclass, one of ' +
-                     ', '.join(CLASSES))
-    authors = [author.strip() for author in _AUTHOR_USE.findall(main)]
-    if authors != [AUTHOR]:
-        wrong.append(f'the paper has one \\author, \\author{{{AUTHOR}}}, and '
-                     'names nobody else as its author')
-    if not _DATE.search(main):
-        wrong.append(f'{MAIN_NAME} gives its date in words, or \\date{{}}: a '
-                     'build has no clock')
-    return wrong
-
-
 def _result_problems(live: str, raw: str, results: Sequence[str]) -> list[str]:
     """Each covered result has its label once, and no other result has
     one, in a comment either."""
@@ -592,23 +546,16 @@ def cited(texts: Mapping[str, str]) -> list[str]:
 
 
 def _citation_problems(live: str, raw: str, keys: Sequence[str]) -> list[str]:
-    """Every key is one of the records', and a paper that cites has the
-    generated list of references in the one style."""
+    """Every key is one of the records', and a paper that can cite does."""
     wrong = [
         f'the key {key} is cited, and {BIB_NAME} has no such entry: every '
         'citation comes from a source record'
         for key in _keys(raw)
         if key not in keys
     ]
-    styles = {style.strip() for style in _STYLE.findall(raw)}
-    lists = {name.strip() for name in _BIBLIOGRAPHY.findall(raw)}
-    if styles - {'plain'} or lists - {'references'}:
-        wrong.append(r'the one list of references is \bibliography{references} '
-                     r'in \bibliographystyle{plain}')
-    if _keys(live) and (not _STYLE.search(live) or
-                        not _BIBLIOGRAPHY.search(live)):
-        wrong.append(r'a paper that cites ends with \bibliographystyle{plain} '
-                     r'and \bibliography{references}')
+    if keys and not _keys(live):
+        wrong.append('the paper cites no source: it says where its model and '
+                     'what was known come from')
     return wrong
 
 
@@ -623,27 +570,29 @@ def tex_problems(texts: Mapping[str, str], results: Sequence[str],
 
     Args:
         texts: The content of each ``.tex`` file of the writer, by its
-            name; the generated file is not among them.
+            name; the generated files are not among them.
         results: The results that the paper covers.
         keys: The keys of ``references.bib``.
 
     Returns:
-        One message per violation: a file name that is none, no
-        ``main.tex``, a class outside ``CLASSES``, another author, no
-        date, a result without its label or with it twice, a result that
-        the paper does not cover, a key that the records do not have,
-        another list of references or style, a file read that is not the
-        paper's own, or a command that a paper has no use for.
+        One message per violation: a file name that is none, a file that
+        every paper has and this one does not, a part of the frame, a
+        result without its label or with it twice, a result that the paper
+        does not cover, a key that the records do not have, no citation
+        at all, a file read that is not the writer's own, or a command
+        that a paper has no use for.
     """
     wrong = [
-        f'{name}: the writer\'s files are named like {MAIN_NAME}, in lower '
-        'case' for name in sorted(texts) if not _TEX_NAME.fullmatch(name)
+        f'{name}: the writer\'s files are named like {WRITTEN[0]}, in lower '
+        'case' for name in sorted(texts) if not is_source_name(name)
     ]
-    if MAIN_NAME not in texts:
-        return [*wrong, f'there is no {MAIN_NAME}']
+    wrong += [f'there is no {name}' for name in WRITTEN if name not in texts]
     raw = '\n'.join(texts[name] for name in sorted(texts))
     live = _uncommented(raw)
-    wrong += _main_problems(_uncommented(texts[MAIN_NAME]))
+    for what, pattern in _FRAME:
+        if pattern.search(live):
+            wrong.append(f'{what} is not for the writer\'s files: code writes '
+                         f'the frame, {MAIN_NAME}')
     wrong += _result_problems(live, raw, results)
     wrong += _citation_problems(live, raw, keys)
     own = {name[:-len('.tex')] for name in texts}
@@ -687,16 +636,15 @@ def readme(found: Sequence[Row], facts: Facts) -> str:
         f'*   Domain: `{facts.domain}`',
         f'*   Licence of this folder: {LICENCE}. The code of the repository '
         'is Apache-2.0.',
-        f'*   `{PDF_NAME}`: sha256 `{facts.sha256 or NOT_BUILT}`. Its first '
-        'page is generated from the records; the pages after it are built '
-        f'from `{LATEX_DIR}/`.', f'*   `{LATEX_DIR}/{BIB_NAME}`: sha256 '
+        f'*   `{PDF_NAME}`: sha256 `{facts.sha256 or NOT_BUILT}`. It is '
+        f'built from `{LATEX_DIR}/`.', f'*   `{LATEX_DIR}/{BIB_NAME}`: sha256 '
         f'`{facts.bibliography or NOT_BUILT}`, generated from the source '
         'records as they were at that build.', f'*   Checked: {checked}.',
         '*   Made by the runs: ' +
         (', '.join(f'`{run}`' for run in facts.runs) or NOT_BUILT) +
         '. Their records are on the machine that ran them, not in the '
-        'repository.', '', '## How it was made', '', NOTE, '',
-        '## What each theorem rests on', '',
+        'repository.', '', '## How it was made', '', HOW, '',
+        '## What each theorem rests on', '', LEVELS, '',
         '| Theorem | Result | Lean theorem | File | Trust level | Review '
         'level | Status |', '|---|---|---|---|---|---|---|'
     ]
@@ -795,7 +743,7 @@ def source_digest(texts: Mapping[str, str]) -> str:
 
 def writer_files(latex: pathlib.Path) -> dict[str, str]:
     """Reads the writer's files of a paper: the ``.tex`` files of its
-    ``latex/``.
+    ``latex/`` but the frame.
 
     Raises:
         WriteupError: If ``latex/`` is no plain folder, or one of the files
@@ -806,6 +754,8 @@ def writer_files(latex: pathlib.Path) -> dict[str, str]:
         raise WriteupError(f'{LATEX_DIR}/ is not a plain folder')
     texts = {}
     for path in sorted(latex.glob('*.tex')):
+        if path.name == MAIN_NAME:
+            continue
         if path.is_symlink() or not path.is_file():
             raise WriteupError(f'{LATEX_DIR}/{path.name} is not a plain file')
         if path.stat().st_size > MOST_BYTES:
@@ -821,7 +771,7 @@ def writer_files(latex: pathlib.Path) -> dict[str, str]:
 
 def is_source_name(name: str) -> bool:
     """Whether a file name is one that a writer's file may have."""
-    return bool(_TEX_NAME.fullmatch(name))
+    return bool(_TEX_NAME.fullmatch(name)) and name != MAIN_NAME
 
 
 def bib_keys(text: str) -> list[str]:
@@ -869,18 +819,23 @@ def _hash_problems(top: pathlib.Path, facts: Facts) -> list[str]:
 
 
 def _source_problems(top: pathlib.Path, facts: Facts) -> list[str]:
-    """The writer's files are in their form and are what the verifier
-    read."""
+    """The frame is the generated one, and the writer's files are in their
+    form and are what the verifier read."""
     try:
         texts = writer_files(top / LATEX_DIR)
         keys = bib_keys(
             (top / LATEX_DIR / BIB_NAME).read_text(encoding='utf-8'))
+        frame = (top / LATEX_DIR / MAIN_NAME).read_text(encoding='utf-8')
+        generated = frame_tex(facts.title, bool(keys))
     except (OSError, UnicodeDecodeError, WriteupError) as error:
         return [
             str(error) if isinstance(error, WriteupError) else
-            f'{LATEX_DIR}/{BIB_NAME} cannot be read'
+            f'{LATEX_DIR}/{BIB_NAME} or {LATEX_DIR}/{MAIN_NAME} cannot be read'
         ]
     wrong = tex_problems(texts, facts.results, keys)
+    if frame != generated:
+        wrong.append(f'{LATEX_DIR}/{MAIN_NAME} is not the generated frame: '
+                     'build the paper again')
     if facts.verifier and source_digest(texts) != facts.source:
         wrong.append('the source is not what the verifier read: have it '
                      'verified again, or build the paper again, which takes '
