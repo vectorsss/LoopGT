@@ -1,0 +1,18 @@
+I wrote the plan to `plan.json` in the run directory, and it passes the scheduler's form check. It keeps the scheduler's split: one Solver on `upper`, one on `lower`. I changed no tracked file, committed nothing and developed no claim, so there is no review level to report.
+
+The numbers below come from my own floating-point LP experiments in `scratch/`, which nobody has checked. They are targets, not proved bounds.
+
+**Upper: a better bound looks within reach.**
+- **Limit of the current proof:** the 2000/1469 argument stops at about μ = 0.2640 (PoA ≈ 1.3588), because of one facility type: equilibrium load 2, optimal load 1.
+- **Way past it:** if the multipliers also depend on the cost level, with two bands cut at 2M/3 (M is the largest threshold), the LP limit drops to about μ = 0.2624 (PoA ≈ 1.3557).
+- **First target:** μ = 263/1000, which is the value 1000/737.
+- **Further gain:** a fuller version of the same idea reached about 1.353 in the LP. The published lower bound is about 1.35188.
+
+**Lower: I expect no improvement.**
+- **Two threshold classes:** every exact-structure LP I ran stayed below 1.351885. That covers all class sizes up to 12 players and a few sizes up to 46.
+- **Three classes:** a middle threshold, tried on a coarse grid, never helped.
+- **Route:** it tests three or four classes at 13 to 60 players, with an explicit instruction to stop early if those collapse to two.
+
+Routes:
+- `upper`, two-band multipliers in the layer-cake argument: now, because it removes the exact obstacle that stopped the last attempt, and four small changes to a verified proof are enough.
+- `lower`, threshold-class LP with three or more thresholds: now, because it is the main case the earlier search and my own runs left largely open.

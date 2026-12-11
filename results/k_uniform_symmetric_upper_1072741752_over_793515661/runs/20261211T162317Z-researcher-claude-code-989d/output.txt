@@ -1,0 +1,20 @@
+I've written the plan to `runs/20261211T162317Z-researcher-claude-code-989d/plan.json`: one route for `upper` and one for `lower`, as the scheduler suggested. It passes the scheduler's form check. I changed no tracked file and committed nothing, and the plan has no review level because it claims no result.
+
+**What changed for `upper`:** the 800/591 proof loses accuracy in two places.
+- **Load bound:** it uses `N - x ≤ r(t)·x` at every level `t`. The Nash condition gives the stronger `N - x ≤ r(c⁺)·x`, taken at the facility's own `c⁺`.
+- **Multiplier:** it lets `λ` vary with the level, although only its integral matters.
+
+With both fixed, one number `Λ` and the weight `c(t) = min(μ, K/r(t))` seem to be enough, with no node tables. The route aims for 13519/10000, with 169/125 as the fallback.
+
+**How far I checked it:** only in floating point, and nothing is proved. I ran:
+- random searches over threshold distributions;
+- a grid check of the finite inequality the route needs, with the plan's constants (`μ = 3519/13519`, `K = 121/200`);
+- a per-facility check on random thresholds for up to 39 players.
+
+None of them found a violation. The margin at the tightest point is about 2·10⁻⁵, so the Lean step there is delicate.
+
+**What this suggests for `lower`:** the same checks pass down to 1.351885, just above the published lower bound (about 1.3518848). If that holds up, no `lower` value can be proved, and you may not want to spend more Solvers there. This round still has to keep one, so I gave it a short test with an early stop.
+
+Routes:
+- **upper**, integrated dual certificate (one `Λ`, level weights `c(t)`): it removes the limit of about 1.3531 that the last attempt reported, and its first step is a real-number inequality that Lean can check early.
+- **lower**, falsify the dual certificate, then build its game: direct game searches have stalled below the published bound, so a violation is the best lead left, and finding none suggests the direction is closed.

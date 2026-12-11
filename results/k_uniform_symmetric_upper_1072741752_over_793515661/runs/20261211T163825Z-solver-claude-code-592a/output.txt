@@ -1,0 +1,9 @@
+I proved an upper bound of 125413/92769 ≈ 1.35188478910, which beats the previous best of 800/591 ≈ 1.35364. The audit reports `proved` from the three standard axioms, and the Lean lint, review gate, protected-path and frozen-file checks all pass. It is committed as 95e1caa on the current branch.
+
+- **Little room left:** numerically, the published lower bound is 1.35188478908. The new upper bound is within about 3·10⁻¹¹ of it, so almost nothing is left to gain in either direction. The smallest μ this argument allows gives that same number, as far as I computed it. The lower-bound solver this round has essentially no gap to work in.
+- **How it was done:** I followed the planner's route, with one multiplier and the count integrated over cost levels with weight min(μ, K/r), K = 121/200. It worked with less: μ is 32644/125413 instead of 3519/13519. I also took the minimum defining Λ only over the underloaded facilities, so no argument about thresholds was needed.
+
+ATTEMPT: proved 125413/92769
+METHOD: Integrated dual certificate: the high/low-player double count integrated over cost levels in [M/2, M] with weight min(μ, K/r(t)), K = 121/200, and one multiplier Λ (the least of M/2 and the values at underloaded facilities), so each overloaded facility reduces to polynomial corner inequalities, the tight one being 2δ⁴-(3-μ)δ²+2μδ+2μ ≥ 0.
+OBSTACLE: none
+SEARCHED: none
