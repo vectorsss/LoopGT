@@ -73,5 +73,11 @@
     "title": "Anonymous efficient mechanisms with three projects",
     "listed": "2026-12-11",
     "status": "open"
+  },
+  "proportional_unanimous_l2_every_size": {
+    "number": 31,
+    "title": "No strategy-proof, unanimous and proportional mechanism for the Euclidean norm, for any number of voters and projects",
+    "listed": "2026-12-11",
+    "status": "open"
   }
 }
