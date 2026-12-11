@@ -143,7 +143,12 @@ class BuildWriteupTest(_Commands):
 
     def build(self, name: str = NAME, missing=()) -> tuple[int, str, str]:
         """Runs the command with stand-in tools."""
-        with mock.patch.object(writeup_build, 'run_subprocess', self.tools), \
+        real = writeup_build.rebuild
+
+        def rebuild(root, name):
+            return real(root, name, self.tools, {})
+
+        with mock.patch.object(writeup_build, 'rebuild', rebuild), \
                 mock.patch.object(writeup_build, 'missing_tools',
                                   return_value=list(missing)):
             return self.main('build-writeup', name)
@@ -152,6 +157,7 @@ class BuildWriteupTest(_Commands):
         writeups_test.write_result(self.root, status='approved')
         code, output, _ = self.build()
         self.assertEqual(code, 0, output)
+        self.assertEqual(len(self.tools.named('pdflatex')), 4)
         top = self.root / writeups.folder(NAME)
         self.assertIn(
             'built loopgt_research_papers/toy_bound/paper.pdf, sha256 ' +
