@@ -1,4 +1,4 @@
-Written by agents, not reviewed.
+Written by agents and reviewed by an agent, not by a person.
 
 # Open questions on `budget_aggregation`
 
@@ -81,6 +81,34 @@ WINE 2024 (read as arXiv:2405.20303v2).
 *   **Our claims.** none
 *   **Beyond the Setup.** nothing
 
+## Distance to the mean that does not tend to the worst possible one
+
+*   **Id.** `mean_distance_l1_many_projects`
+*   **Question.** With the $\ell_1$ norm, is there a constant
+    $\varepsilon > 0$ such that for every $n$ and $m$ some strategy-proof
+    mechanism $A$ has
+    $\lVert A(P) - \frac{1}{n} \sum_i p_i \rVert_1 \le 2 - \varepsilon$ at
+    every profile $P$? A proof or a refutation answers it. I. Caragiannis, G.
+    Christodoulou and N. Protopapas, *Truthful aggregation of budget
+    proposals with proportionality guarantees*, Artificial Intelligence 335
+    (2024) 104178, https://doi.org/10.1016/j.artint.2024.104178 ([CCP24], read
+    as arXiv:2203.09971v1, whose numbering is used), Section 5, call it their
+    most interesting open question.
+*   **Lower bound.** On the worst-case distance: $1/2$ for every
+    strategy-proof mechanism and every $m$ ([CCP24], Theorem 6), and
+    $(m - 1)/m$ for even $n$ if the mechanism is also anonymous, neutral and
+    continuous ([BFSU24], Theorem 2), which stays below $1$. For the
+    independent markets and the piecewise uniform mechanism it is at least
+    $2 - 8/m^{1/3}$ for $m \ge 8$ ([CCP24], Theorem 9).
+*   **Upper bound.** $5/3$ for all $m \le 6$: R. Freeman and U.
+    Schmidt-Kraepelin, *Project-fair and truthful mechanisms for budget
+    aggregation*, AAAI 2024, 9704-9712,
+    https://doi.org/10.1609/aaai.v38i9.28828 (read as arXiv:2309.02613v2),
+    Corollary 10. For arbitrary $m$ no bound $2 - \varepsilon$ is known.
+*   **Our claims.** none
+*   **Beyond the Setup.** The mean of a profile and the worst-case
+    $\ell_1$ distance of a mechanism to it.
+
 ## Impossibility for every norm
 
 *   **Id.** `every_norm_proportional`
@@ -122,55 +150,6 @@ WINE 2024 (read as arXiv:2405.20303v2).
 *   **Our claims.** none
 *   **Beyond the Setup.** nothing
 
-## Distance to the mean that does not tend to the worst possible one
-
-*   **Id.** `mean_distance_l1_many_projects`
-*   **Question.** With the $\ell_1$ norm, is there a constant
-    $\varepsilon > 0$ such that for every $n$ and $m$ some strategy-proof
-    mechanism $A$ has
-    $\lVert A(P) - \frac{1}{n} \sum_i p_i \rVert_1 \le 2 - \varepsilon$ at
-    every profile $P$? A proof or a refutation answers it. I. Caragiannis, G.
-    Christodoulou and N. Protopapas, *Truthful aggregation of budget
-    proposals with proportionality guarantees*, Artificial Intelligence 335
-    (2024) 104178, https://doi.org/10.1016/j.artint.2024.104178 ([CCP24], read
-    as arXiv:2203.09971v1, whose numbering is used), Section 5, call it their
-    most interesting open question.
-*   **Lower bound.** On the worst-case distance: $1/2$ for every
-    strategy-proof mechanism and every $m$ ([CCP24], Theorem 6), and
-    $(m - 1)/m$ for even $n$ if the mechanism is also anonymous, neutral and
-    continuous ([BFSU24], Theorem 2), which stays below $1$. For the
-    independent markets and the piecewise uniform mechanism it is at least
-    $2 - 8/m^{1/3}$ for $m \ge 8$ ([CCP24], Theorem 9).
-*   **Upper bound.** $5/3$ for all $m \le 6$: R. Freeman and U.
-    Schmidt-Kraepelin, *Project-fair and truthful mechanisms for budget
-    aggregation*, AAAI 2024, 9704-9712,
-    https://doi.org/10.1609/aaai.v38i9.28828 (read as arXiv:2309.02613v2),
-    Corollary 10. For arbitrary $m$ no bound $2 - \varepsilon$ is known.
-*   **Our claims.** none
-*   **Beyond the Setup.** The mean of a profile and the worst-case
-    $\ell_1$ distance of a mechanism to it.
-
-## Strategy-proofness and core fair share for the Euclidean norm
-
-*   **Id.** `core_fair_share_l2`
-*   **Question.** With the $\ell_2$ norm, $m \ge 3$ and $n \ge 2$, is there a
-    strategy-proof mechanism that satisfies core fair share? A coalition $S$
-    blocks $q$ if some division $q'$ has
-    $d(p_i, \frac{|S|}{n} q' + (1 - \frac{|S|}{n}) q'') < d(p_i, q)$ for all
-    $i \in S$ and all divisions $q''$; core fair share says that no coalition
-    blocks the outcome ([BGSS25], Definitions 3 and 4). A mechanism for every
-    such $n$ and $m$, or a proof that there is none for some of them, answers
-    it. [BGSS25], Section 8, ask it for $\ell_p$ preferences and name
-    $\ell_2$.
-*   **Lower bound.** None: the answer is not a value. With Leontief utilities
-    such a mechanism exists ([BGSS25], Proposition 2 and Theorem 3).
-*   **Upper bound.** None: the answer is not a value. With the $\ell_1$ norm
-    and $m > n$ there is none that is also anonymous, neutral and continuous:
-    no such mechanism gives every voter the overlap $1/n$ ([BBGPSS26],
-    Proposition 4.4), which core fair share of single voters implies.
-*   **Our claims.** none
-*   **Beyond the Setup.** Blocking coalitions and core fair share.
-
 ## Individual fair share and strategy-proofness for the sum norm
 
 *   **Id.** `individual_fair_share_l1`
@@ -187,6 +166,66 @@ WINE 2024 (read as arXiv:2405.20303v2).
     moving-phantom rule is one ([BBGPSS26], Propositions 4.4 and 4.5).
 *   **Our claims.** none
 *   **Beyond the Setup.** nothing; the condition is a bound on `disutility`.
+
+## Continuity of strategy-proof and unanimous mechanisms
+
+*   **Id.** `strategyproof_unanimous_continuous`
+*   **Question.** With the $\ell_2$ norm and $m \ge 3$, is every
+    strategy-proof and unanimous mechanism continuous in the profile? A proof
+    or a mechanism that is not continuous answers it. [BXL27], Section 5, call
+    the space of strategy-proof mechanisms a compelling open question.
+*   **Lower bound.** None: the answer is not a value. Proved on the whole
+    Euclidean space of every finite dimension, where a strategy-proof
+    mechanism is continuous if and only if its range is convex: J. Jia,
+    *Strategyproof aggregation in Euclidean spaces: rigidity and median
+    optimality*, arXiv:2609.19394v2, 2026, Theorem 7.1 (statement read, proof
+    not checked).
+*   **Upper bound.** None: the answer is not a value; no case in which it
+    fails was found.
+*   **Our claims.** none
+*   **Beyond the Setup.** Continuity of a mechanism.
+
+## Unanimous mechanisms that are not moving phantoms
+
+*   **Id.** `unanimous_non_phantom_l1`
+*   **Question.** With the $\ell_1$ norm, is there for every $n \ge 2$ and
+    $m \ge 3$ a mechanism that is strategy-proof, unanimous, anonymous,
+    neutral and continuous and is not a moving-phantom mechanism? A
+    construction for all these $n$ and $m$, or a proof that there is none for
+    some of them, answers it. [BFSU24], Section 4, pose it and say that they
+    have no complete answer.
+*   **Lower bound.** None: the answer is not a value. Such a mechanism exists
+    for $n = 2$ and $m = 3$ ([BFSU24], Theorem 5). Without unanimity there is
+    one for all $n$ and all $m \ge 3$ ([BFSU24], Theorem 4).
+*   **Upper bound.** None: the answer is not a value. With $m = 2$ there is
+    none ([FPPV21], Theorem 4.8).
+*   **Our claims.** none
+*   **Beyond the Setup.** Neutrality, continuity and moving-phantom
+    mechanisms.
+
+## Distance to the mean with four projects
+
+*   **Id.** `mean_distance_l1_four_projects`
+*   **Question.** With the $\ell_1$ norm and $m = 4$, what is the least $r$
+    such that for every $n$ some strategy-proof mechanism $A$ has
+    $\lVert A(P) - \frac{1}{n} \sum_i p_i \rVert_1 \le r$ at every profile
+    $P$?
+*   **Lower bound.** $1/2$: I. Caragiannis, G. Christodoulou and N.
+    Protopapas, *Truthful aggregation of budget proposals with
+    proportionality guarantees*, Artificial Intelligence 335 (2024) 104178,
+    https://doi.org/10.1016/j.artint.2024.104178 (read as arXiv:2203.09971v1),
+    Theorem 6. If the mechanism is also anonymous, neutral and continuous,
+    $3/4$: [BFSU24], Theorem 2.
+*   **Upper bound.** $1$: R. Freeman and U. Schmidt-Kraepelin, *Project-fair
+    and truthful mechanisms for budget aggregation*, AAAI 2024, 9704-9712,
+    https://doi.org/10.1609/aaai.v38i9.28828 (read as arXiv:2309.02613v2),
+    Corollary 10, the Ladder mechanism. Their Section 7 says that a more
+    global analysis may tighten it. For $m = 3$ the value is $2/3$ among
+    anonymous, neutral and continuous mechanisms (the same corollary and
+    [BFSU24], Theorem 2).
+*   **Our claims.** none
+*   **Beyond the Setup.** The mean of a profile and the worst-case
+    $\ell_1$ distance of a mechanism to it.
 
 ## Voters with different strictly convex norms
 
@@ -231,48 +270,6 @@ WINE 2024 (read as arXiv:2405.20303v2).
 *   **Beyond the Setup.** The $\ell_\infty$ norm, as `IsLp` has real
     exponents.
 
-## Distance to the mean with four projects
-
-*   **Id.** `mean_distance_l1_four_projects`
-*   **Question.** With the $\ell_1$ norm and $m = 4$, what is the least $r$
-    such that for every $n$ some strategy-proof mechanism $A$ has
-    $\lVert A(P) - \frac{1}{n} \sum_i p_i \rVert_1 \le r$ at every profile
-    $P$?
-*   **Lower bound.** $1/2$: I. Caragiannis, G. Christodoulou and N.
-    Protopapas, *Truthful aggregation of budget proposals with
-    proportionality guarantees*, Artificial Intelligence 335 (2024) 104178,
-    https://doi.org/10.1016/j.artint.2024.104178 (read as arXiv:2203.09971v1),
-    Theorem 6. If the mechanism is also anonymous, neutral and continuous,
-    $3/4$: [BFSU24], Theorem 2.
-*   **Upper bound.** $1$: R. Freeman and U. Schmidt-Kraepelin, *Project-fair
-    and truthful mechanisms for budget aggregation*, AAAI 2024, 9704-9712,
-    https://doi.org/10.1609/aaai.v38i9.28828 (read as arXiv:2309.02613v2),
-    Corollary 10, the Ladder mechanism. Their Section 7 says that a more
-    global analysis may tighten it. For $m = 3$ the value is $2/3$ among
-    anonymous, neutral and continuous mechanisms (the same corollary and
-    [BFSU24], Theorem 2).
-*   **Our claims.** none
-*   **Beyond the Setup.** The mean of a profile and the worst-case
-    $\ell_1$ distance of a mechanism to it.
-
-## Continuity of strategy-proof and unanimous mechanisms
-
-*   **Id.** `strategyproof_unanimous_continuous`
-*   **Question.** With the $\ell_2$ norm and $m \ge 3$, is every
-    strategy-proof and unanimous mechanism continuous in the profile? A proof
-    or a mechanism that is not continuous answers it. [BXL27], Section 5, call
-    the space of strategy-proof mechanisms a compelling open question.
-*   **Lower bound.** None: the answer is not a value. Proved on the whole
-    Euclidean space of every finite dimension, where a strategy-proof
-    mechanism is continuous if and only if its range is convex: J. Jia,
-    *Strategyproof aggregation in Euclidean spaces: rigidity and median
-    optimality*, arXiv:2609.19394v2, 2026, Theorem 7.1 (statement read, proof
-    not checked).
-*   **Upper bound.** None: the answer is not a value; no case in which it
-    fails was found.
-*   **Our claims.** none
-*   **Beyond the Setup.** Continuity of a mechanism.
-
 ## Anonymous efficient mechanisms with three projects
 
 *   **Id.** `anonymous_efficient_three_projects`
@@ -296,44 +293,6 @@ WINE 2024 (read as arXiv:2405.20303v2).
     review zbMATH 1452732.
 *   **Our claims.** none
 *   **Beyond the Setup.** Coordinate-wise medians in an orthonormal basis.
-
-## Least loss of efficiency under sign proportionality
-
-*   **Id.** `pareto_gap_l2`
-*   **Question.** With the $\ell_2$ norm and $m = 3$, let $g(A)$ be the
-    supremum of the $t$ such that at some profile some division gives every
-    voter a disutility lower by at least $t$ than the outcome of $A$ does.
-    Does the infimum of $g(A)$ over the strategy-proof and sign proportional
-    mechanisms for $n$ voters tend to $0$ as $n \to \infty$? A proof or a
-    refutation answers it. [BXL27], Section 5, propose to minimise the largest
-    improvement in disutility, or to seek asymptotic Pareto efficiency as the
-    number of voters grows.
-*   **Lower bound.** None: the answer is not a value. No family
-    with $g(A) \to 0$ was found, in [BXL27], in [BBGPSS26] or by a web search
-    for approximate efficiency in budget aggregation.
-*   **Upper bound.** None: the answer is not a value. For each $n \ge 2$ no
-    strategy-proof and sign proportional mechanism is Pareto efficient
-    ([BXL27], Theorem 1); no positive bound on $g(A)$ is known.
-*   **Our claims.** none
-*   **Beyond the Setup.** The largest common improvement $g(A)$.
-
-## Unanimous mechanisms that are not moving phantoms
-
-*   **Id.** `unanimous_non_phantom_l1`
-*   **Question.** With the $\ell_1$ norm, is there for every $n \ge 2$ and
-    $m \ge 3$ a mechanism that is strategy-proof, unanimous, anonymous,
-    neutral and continuous and is not a moving-phantom mechanism? A
-    construction for all these $n$ and $m$, or a proof that there is none for
-    some of them, answers it. [BFSU24], Section 4, pose it and say that they
-    have no complete answer.
-*   **Lower bound.** None: the answer is not a value. Such a mechanism exists
-    for $n = 2$ and $m = 3$ ([BFSU24], Theorem 5). Without unanimity there is
-    one for all $n$ and all $m \ge 3$ ([BFSU24], Theorem 4).
-*   **Upper bound.** None: the answer is not a value. With $m = 2$ there is
-    none ([FPPV21], Theorem 4.8).
-*   **Our claims.** none
-*   **Beyond the Setup.** Neutrality, continuity and moving-phantom
-    mechanisms.
 
 ## Proposals
 
