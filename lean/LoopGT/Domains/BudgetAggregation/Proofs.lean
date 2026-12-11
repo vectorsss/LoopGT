@@ -6,6 +6,7 @@ public import LoopGT.Domains.BudgetAggregation.Lemmas.Lp
 public import LoopGT.Domains.BudgetAggregation.Lemmas.Mechanisms
 public import LoopGT.Domains.BudgetAggregation.Lemmas.TwoVoters
 public import LoopGT.Domains.BudgetAggregation.Lemmas.Dictatorship
+public import LoopGT.Domains.BudgetAggregation.Lemmas.Fairness
 
 /-!
 # Domain `budget_aggregation`: proofs
@@ -102,8 +103,9 @@ theorem dictatorshipIff : Stmt_dictatorshipIff :=
     ⟨fun ⟨hU, hA⟩ => hA.dictatorship hV hE hU hm,
       fun hA => ⟨hA.unanimous, hA.weaklyGroupStrategyProof⟩⟩⟩
 
-theorem impossibility : Stmt_impossibility := by
-  sorry
+theorem impossibility : Stmt_impossibility :=
+  ⟨exists_strictlyConvex, fun _ hV ⟨hE, hm, hn⟩ ⟨_, hA, hP, hS⟩ =>
+    hA.not_signProportional hV hE hP hm hn hS⟩
 
 theorem lpImpossibility : Stmt_lpImpossibility := by
   sorry

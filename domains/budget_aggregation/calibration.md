@@ -212,3 +212,27 @@ two voters, three projects and the `ℓ_2` norm.
     and `WeaklyGroupStrategyProof.dictatorship`.
 *   **Hypotheses found unused.** `2 ≤ E.numVoters`. Strict convexity serves
     only for the segment lemma, `WeaklyGroupStrategyProof.mem_segment`.
+
+## `impossibility` (calibration)
+
+`Stmt_impossibility` is [BXL27], Theorem 1: with a strictly convex norm,
+`m ≥ 3` and `n ≥ 2`, no mechanism is strategy-proof, Pareto efficient and sign
+proportional. The witness is `exists_strictlyConvex`.
+
+*   **Proof idea.** The one of [BXL27]. Let one voter report `p` and all
+    others `q`. As a function of `p` and `q` the outcome is on `[p, q]`, as a
+    division off the segment is worse for every voter than some other one. And
+    neither report can be replaced to advantage: if the voters of a block
+    change their reports one after the other, none of the steps helps them.
+    So one of the two reports always wins (the first part of the proof of
+    `dictatorshipIff`). At `p = e_0` and `q = e_1` the outcome is then `e_0`
+    or `e_1`, and gives nothing to a project that a voter wants.
+*   **Helper lemmas.** In `Lemmas/Fairness.lean`:
+    `StrategyProof.not_signProportional`, on
+    `SignProportional.not_block_dictatorship` and
+    `SignProportional.ne_unitDivision`. In `Lemmas/Dictatorship.lean`:
+    `StrategyProof.le_of_agree` (a block of voters does not gain) and
+    `StrategyProof.block_dictatorship_of_paretoEfficient`.
+*   **Hypotheses found unused.** None of the statement's; of
+    `Environment.Valid`, all fields are used, though `n ≥ 2` and `m ≥ 3` imply
+    `numVoters_pos` and `numProjects_pos`.
