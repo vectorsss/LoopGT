@@ -31,27 +31,6 @@ numbering is used). [BFSU24] is M. de Berg, R. Freeman, U. Schmidt-Kraepelin
 and M. Utke, *Truthful budget aggregation: beyond moving-phantom mechanisms*,
 WINE 2024 (read as arXiv:2405.20303v2).
 
-## Strategy-proof, unanimous and proportional mechanisms for the Euclidean norm
-
-*   **Id.** `proportional_unanimous_l2`
-*   **Question.** With the $\ell_2$ norm, $m \ge 3$ and $n \ge 2$, is there a
-    mechanism that is strategy-proof, unanimous and proportional? A mechanism
-    for every such $n$ and $m$, or a proof that there is none for some of
-    them, answers it. [FPPV21], Section 7, ask for strategy-proof mechanisms
-    for the $\ell_2$ distance, and [BXL27], Section 5, for concrete ones with
-    Pareto efficiency weakened.
-*   **Lower bound.** None: the answer is not a value. Such mechanisms exist
-    for $m = 2$ ([BBGPSS26], Theorem 4.6, the uniform phantom rule). For the
-    $\ell_1$ norm a strategy-proof and proportional mechanism exists for all
-    $n$ and $m$: independent markets, [FPPV21], Section 5.
-*   **Upper bound.** None: the answer is not a value. There is none if
-    unanimity is strengthened to Pareto efficiency ([BXL27], Corollary 1) or
-    strategy-proofness to weak group strategy-proofness ([BXL27],
-    Corollary 3). [BGSS25], Remark 4, hold that proportionality is less
-    natural for $\ell_2$ than for $\ell_1$ preferences.
-*   **Our claims.** none
-*   **Beyond the Setup.** nothing
-
 ## Distance to the mean that does not tend to the worst possible one
 
 *   **Id.** `mean_distance_l1_many_projects`
