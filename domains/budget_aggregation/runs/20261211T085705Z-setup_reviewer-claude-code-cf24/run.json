@@ -1,0 +1,40 @@
+{
+  "run_id": "20261211T085705Z-setup_reviewer-claude-code-cf24",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.345",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "10b514a2153fb76f21872acb8ad0329065cdce44",
+  "started": "2026-12-11T08:57:05+00:00",
+  "finished": "2026-12-11T09:00:26+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "budget_aggregation@efficient_strategyproof_dictatorship",
+  "review_kind": "content",
+  "reviewed_files": {
+    "domains/budget_aggregation/challenges/efficient_strategyproof_dictatorship.json": "c79629e55b0e46c2b2bd1c1fd096b98cba7ed2a09cb98302b08442d3c105eb05",
+    "lean/LoopGT/Domains/BudgetAggregation/Challenges/EfficientStrategyproofDictatorship.lean": "61c525ccacd85a8136d3c6544100bc7c6aa33cc0518471669d653f0d76c0df22",
+    "domains/budget_aggregation/challenges/efficient_strategyproof_dictatorship/calibration.json": "50f6bae03ebc6027d9fca7e3608b745157b92c6ff00973038e63cd0562cc5740",
+    "lean/LoopGT/Domains/BudgetAggregation/Challenges/EfficientStrategyproofDictatorship/Calibration.lean": "4fa69ac947b43cae3995ea25374470fa4abec68bc604fc558c76edd8a54e035e"
+  },
+  "reviewed_imports": {
+    "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+  },
+  "review_sha256": "8637903dbd535b57e859fa9fe4feeb610adb024512d0b46133a621d28e9ab766",
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 24,
+    "output_tokens": 16074,
+    "cache_read_input_tokens": 841429,
+    "cache_creation_input_tokens": 114163
+  }
+}
