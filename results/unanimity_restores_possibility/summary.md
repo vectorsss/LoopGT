@@ -22,18 +22,29 @@ LoopGT.BudgetAggregation.UnanimityRestoresPossibility.unanimityRestoresPossibili
 **Review level.** `draft`: the claim unit is not yet sealed or frozen. The
 Setup is at level `agent`.
 
-**Why it matters.** Bai, Xu and Li prove that with a strictly convex norm and
-at least three projects no strategy-proof mechanism is Pareto efficient and
-sign proportional, and ask for mechanisms under a weaker efficiency
-condition. The claim shows that weakening it to unanimity reverses their
-result for three projects, whatever the norm, and for four projects and the
-usual norms. The mechanism is simple: start from a
-default division and move along fixed axes only as far as all voters agree.
-For the `l_2` norm, two voters and three projects, sign proportionality cannot
-be raised to proportionality: a sealed result of this domain excludes that. That coordinate-wise medians
-along suitable axes are strategy-proof on the whole plane is known; that they
-stay in the simplex and can be made fair there is the new part. Five or more
-projects remain open.
+**Why it matters.** Bai, Xu and Li prove that with a strictly convex norm, at
+least three projects and two or more voters, no strategy-proof mechanism is
+Pareto efficient and sign proportional, and ask for mechanisms under a weaker
+efficiency condition. The claim shows that weakening it to unanimity reverses
+their result for three projects, whatever the norm, and for four projects and
+the usual norms. The mechanism is simple: start from a default division and
+move along fixed axes only as far as all voters agree.
+
+**What was known.** For three projects, a mechanism of this kind that is
+strategy-proof, unanimous and anonymous follows at once from known results:
+coordinate-wise medians along suitable axes are strategy-proof on the whole
+plane, and they lie in the convex hull of their points, so the outcome is a
+division (Gershkov, Moldovanu and Shi 2020; Peters, van der Stel and Storcken
+1993). New for three projects is a default division that makes the mechanism
+sign proportional. New for four projects are that the outcome is a division and
+that the mechanism is fair, and, for the `l_2` norm and four or more projects,
+that the outcome is a division.
+
+**Limits.** The fair mechanisms are not Pareto efficient where the theorem of
+Bai, Xu and Li applies, and the one for four projects responds little to
+single-minded voters. For the `l_2` norm, two voters and three projects, sign
+proportionality cannot be raised to proportionality, as the proof of a sealed
+result of this domain shows. Fairness for five or more projects remains open.
 
 ## Review record
 

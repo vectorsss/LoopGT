@@ -21,6 +21,9 @@ leaves the default along an axis only as far as every voter wants it to. It is
 the coordinate-wise median of the `n` reports and `n - 1` copies of the
 default.
 
+For three projects the first two properties below are known (`claim.md`, "What
+was known"): the proof in Lean does not cite them, and proves them again.
+
 *   **Strategy-proof.** A voter who changes her report cannot move a
     coordinate of the outcome closer to her own (`IsClip.between`). If the
     norm is monotone along the axes, no misreport helps (`Axes.exists_rule`).
@@ -68,9 +71,9 @@ The three cases:
     (`efficient_strategyproof_dictatorship_proof`) say that strategy-proof and
     Pareto efficient mechanisms are unfair or dictatorships. No conflict: the
     rules here are not efficient.
-*   `proportional_unanimous_l2_refutation`: no strategy-proof, unanimous and
-    proportional mechanism for `l_2`, `n = 2`, `m = 3`. No conflict: sign
-    proportionality is weaker.
+*   `proportional_unanimous_l2_refutation`: its proof shows that there is no
+    strategy-proof, unanimous and proportional mechanism for `l_2`, `n = 2`,
+    `m = 3`. No conflict: sign proportionality is weaker.
 
 ## What was tried for five projects (L5, no claim)
 

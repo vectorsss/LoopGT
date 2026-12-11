@@ -51,7 +51,7 @@
         "https://arxiv.org/abs/1905.00457v2"
       ],
       "read": "full",
-      "note": "Read as arXiv:1905.00457v2, whose numbering is used: Sections 6 and 7 at the cited places, the rest searched for unanimity, range respect and the l_2 norm.",
+      "note": "Read as arXiv:1905.00457v2, whose numbering is used: Sections 1, 6 and 7 at the cited places, the rest searched for unanimity, range respect and the l_2 norm.",
       "full_names": [
         "Rupert Freeman",
         "David M. Pennock",
@@ -87,7 +87,7 @@
         "https://pluto.huji.ac.il/~alexg/pdf/monotonic10.pdf"
       ],
       "read": "full",
-      "note": "Read as the authors' version of 27 July 2020: Sections 1 to 3 and 6.1 at the cited places, the rest searched for bounded outcome spaces; the outcome space is R^d throughout.",
+      "note": "Read as the authors' version of 27 July 2020: Sections 1 to 3 and 6.1 at the cited places, the rest searched for bounded outcome spaces; the outcome space is R^d throughout, so part 1 follows from it only with the remark in claim.md.",
       "full_names": [
         "Alex Gershkov",
         "Benny Moldovanu",
@@ -98,6 +98,11 @@
           "role": "construction",
           "place": "Theorem 1 and Theorem 5 (coordinate-wise medians in a basis with an orthant-monotonic norm; Auerbach bases)",
           "value": null
+        },
+        {
+          "role": "contains_result",
+          "place": "Theorem 1, the remark on phantom peaks and footnote 20 in Section 2, and Theorem 5",
+          "value": "three projects without sign proportionality and single-minded positive share, as an immediate consequence"
         }
       ]
     },
@@ -141,6 +146,35 @@
       ],
       "read": "none",
       "note": "Not read by the Reviewer: the publisher's page asks for a login. It might characterise anonymous, unanimous and strategy-proof schemes on a convex subset of the Euclidean plane.",
+      "uses": []
+    },
+    {
+      "authors": [
+        "X. Bei",
+        "F. Brandt",
+        "M. Greger",
+        "J. Peters",
+        "E. Segal-Halevi",
+        "W. Suksompong"
+      ],
+      "title": "Individual fairness in budget aggregation",
+      "venue": "arXiv preprint",
+      "year": 2026,
+      "doi": null,
+      "arxiv": "2608.01228v1",
+      "links": [
+        "https://arxiv.org/abs/2608.01228v1"
+      ],
+      "read": "full",
+      "note": "Theorem 5.3 and the text around it read, the rest searched for unanimity. Cited for the impossibility with Pareto efficiency under the l_2 norm, which it proves independently of the model's source; it has no mechanism for the l_2 norm and three or more projects.",
+      "full_names": [
+        "Xiaohui Bei",
+        "Felix Brandt",
+        "Matthias Greger",
+        "Jannik Peters",
+        "Erel Segal-Halevi",
+        "Warut Suksompong"
+      ],
       "uses": []
     }
   ]

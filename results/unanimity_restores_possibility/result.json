@@ -8,11 +8,11 @@
   "status": "candidate",
   "lean_theorem": "LoopGT.BudgetAggregation.UnanimityRestoresPossibility.unanimityRestoresPossibility",
   "certificates": [],
-  "review_verdict": "REVISE",
-  "review_significance": "INCREMENTAL",
+  "review_verdict": null,
+  "review_significance": null,
   "human_signoff": null,
-  "research_run": "20261211T140345Z-researcher-claude-code-062d",
-  "review_run": "20261211T143111Z-reviewer-claude-code-b229",
+  "research_run": "20261211T144449Z-researcher-claude-code-d859",
+  "review_run": null,
   "unverified_sources": [
     "H. Peters, H. van der Stel and T. Storcken, Generalized median solutions, strategy-proofness and strictly convex norms, ZOR - Methods and Models of Operations Research 38 (1993), 19-53, https://doi.org/10.1007/BF01416005",
     "H. Peters, H. van der Stel and T. Storcken, Range convexity, continuity, and strategy-proofness of voting schemes, ZOR - Methods and Models of Operations Research 38 (1993), 213-229, https://doi.org/10.1007/BF01414216"
