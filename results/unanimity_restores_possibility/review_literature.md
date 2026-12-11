@@ -1,126 +1,98 @@
-# Independent literature search: `unanimity_restores_possibility`
+# Literature search of the Reviewer
 
-Written by the Reviewer after reading `claim.md` and the claim unit only,
-before `evidence.md`, `sources.json`, `review_refutation.md`, the proof or
-the frontier of the domain.
+Run `20261211T145400Z-reviewer-claude-code-c4c2`. Written after reading `claim.md`, the claim unit
+and the sealed Setup only, before the Researcher's evidence, the proof, the earlier review and
+`domains/budget_aggregation/frontier.md`. It replaces the search of the earlier round.
 
 ## What was searched
 
-Web search, arXiv listing, Crossref and OpenAlex, by the mathematical
-statement as well as by the budget vocabulary: strategy-proof + unanimous +
-anonymous rules for norm or Euclidean preferences; peaks in a simplex,
-triangle, polytope or convex compact set; coordinate-wise medians that stay
-in a convex set; `l_2` and general norms in budget aggregation and
-portioning; follow-ups of the source paper; belief aggregation and
-probability pooling; facility location in normed spaces.
+Web searches for: the source [BXL27] and its follow-ups; budget aggregation and portioning with
+`l_2`, `l_p` or norm-induced preferences; strategy-proofness with unanimity on a simplex, a triangle
+or a compact convex set; generalised medians under feasibility constraints; medians in rotated or
+Birkhoff-James orthogonal axes; constrained facility location; aggregation of probability vectors;
+polyhedra closed under medians. Texts opened: those marked "read" below, as far as they bear on
+the claim.
 
-How far each text was read is stated with it. Search summaries are marked
-as such.
+## Closest results, strongest first
 
-## Follow-ups of the source
+1.  **S. Barberà, J. Massó and S. Serizawa, "Strategy-proof voting on compact ranges", Games and
+    Economic Behavior 25 (1998) 272-291.** Read: the authors' final preprint,
+    https://ddd.uab.cat/pub/artpub/1998/142827/gamecobeh_a1998v25n2p272iENG.pdf.
+    The closest text for the *method and for feasibility*, which is what the claim has to prove.
+    *   Outcomes form a full-dimensional compact set `Z` of `R^d`, and ideal points lie in `Z`, so
+        that unanimity is kept: the situation of the claim, with `d = m - 1`. Preferences are
+        multidimensional single-peaked in fixed axes. A norm that is strictly monotone in each
+        orthant of these axes (strictly convex and orthant-monotonic) induces such preferences.
+    *   Theorem 3.1 and Proposition 1: a generalised median scheme is strategy-proof there, and it
+        maps into `Z` exactly if it has the *intersection property*.
+    *   Section 4, Example 2: on a "triangular" set `{z >= 0, sum x_k z_k <= X}`, that is the budget
+        simplex with one project as slack, anonymous unanimous schemes exist in every dimension, for
+        example the coordinate-wise minimum. The authors avoid the word "budget set" on purpose.
+        (Its axes are the shares of the other projects. The `l_2` norm on differences of divisions
+        is not orthant-monotonic in them, so this does not give part 4.)
+    *   Section 4, after Example 3: the rule "a generalised median inside a box, and unanimous
+        agreement in a coordinate needed to leave the box" is said to be a strategy-proof rule onto
+        `Z` for *any convex set* `Z`, in any dimension, "for the reader to check". With a box that
+        shrinks to a point this is the coordinate-wise median with `n - 1` copies of a default
+        point. So a published text asserts, without proof, unanimous anonymous strategy-proof rules
+        on every convex set, the simplex included. In the plane the assertion is right. **From
+        dimension 3 on it is false as printed**, by my own check: for two voters at `(1, .1, 1)` and
+        `(.1, 1, 1)` and a small box at the origin the rule gives about `(.1, .1, 1)`, outside the
+        hull of the box and the two points; and on the simplex with `m = 4, 5, 6`, with the uniform
+        division as default, it gives negative shares in random orthonormal axes and in Helmert
+        axes. So it gives parts 1 and 4 for `m <= 3` without fairness, and for `m >= 4` only the
+        idea: that the axes of parts 2 and 4 stay in the simplex needs a proof.
+2.  **A. Gershkov, B. Moldovanu and X. Shi, "Monotonic norms and orthogonal issues in
+    multidimensional voting", JET 189 (2020) 105103.** Read: the authors' version,
+    https://pluto.mscc.huji.ac.il/~alexg/pdf/monotonic10.pdf. Theorem 1: coordinate-wise medians, also
+    with phantoms, are strategy-proof exactly in a basis in which the norm is orthant-monotonic. In
+    the plane every norm has such a basis (Birkhoff-James). Outcome space `R^d`. This is the
+    incentive half of every part.
+3.  **X. Bei, F. Brandt, M. Greger, J. Peters, E. Segal-Halevi and W. Suksompong, "Individual
+    fairness in budget aggregation", arXiv:2608.01228.** Read: Sections 1, 3 to 6. Theorem 5.3: no
+    strategy-proof Pareto efficient rule with single-minded positive share for `l_2`, `m >= 3`,
+    `n >= 2`. Corollary 3.12: the constant uniform division is strategy-proof and fair in a strong
+    sense. So fairness without unanimity is trivial: the constant uniform rule has every property
+    of a "fair" mechanism of the claim but unanimity. No rule for `l_2` that is strategy-proof and
+    unanimous is given.
+4.  **R. Freeman, D. Pennock, D. Peters and J. Wortman Vaughan, "Truthful aggregation of budget
+    proposals", JET 193 (2021) 105234.** Read: https://www.jennwv.com/papers/budgetagg-journal.pdf,
+    Sections 1, 6 and the conclusion. Part 3 for `p = 1`. The conclusion also *poses the question*
+    "whether there exist incentive-compatible aggregation mechanisms when we define preferences with
+    respect to the l_2 or the l_infinity distance". A second source for the motivation.
+5.  **The source [BXL27], Section 5**, as the claim quotes it, proposes the question. I found no
+    follow-up of it, and no other text that mentions sign proportionality.
+6.  **H. Peters, H. van der Stel and T. Storcken (IJGT 1992; "Generalized median solutions,
+    strategy-proofness and strictly convex norms", 1993), K. Kim and F. Roush (MSS 1984), H. van der
+    Stel (MSS 2000).** Known from texts that quote them. Planar norms, whole plane.
+7.  **J. Jia, arXiv:2609.19394 (2026).** Read: introduction and related work. Whole space `R^d`.
+    Rigidity of coordinate-wise rules; supports that nothing else was known beyond medians.
+8.  **S. Chen and P. Wang, arXiv:2609.26302 (2026).** Read: introduction and Theorem 1. Outcomes on
+    a strictly convex *boundary*: dictatorship. Not the simplex.
+9.  **S. Barberà, J. Massó and A. Neme, "Voting under constraints", JET 76 (1997) 298-321.** Abstract
+    only. The intersection property for finite sets of alternatives.
+10. **X. Sui and C. Boutilier, AAMAS 2015.** Searched for constraints: finitely many feasible
+    places, approximate strategy-proofness. No bearing.
 
-The DOI 10.1016/j.geb.2026.104086 is in Crossref (created 2026-11-21) with
-no citations counted. I found no preprint, no open copy and no follow-up. I
-could not read the paper itself: the publisher's page gave no text.
+## The standard argument
 
-## Closest results found
+*   Strategy-proofness is item 2. Feasibility is a closure property: a polyhedron given by
+    inequalities in at most two variables each is closed under coordinate-wise medians, and one whose
+    inequalities each bound one variable from above by a nonnegative combination of the others is
+    closed under coordinate-wise maxima.
+*   Parts 1 and 2: every polygon is of the first kind, and so is the simplex with `m = 4` in the axes
+    `x1 - x2`, `x3 - x4`, `x1 + x2 - x3 - x4`. Part 4: the simplex in Helmert axes is of the second.
+*   What no text has, as far as I found: sign proportionality of such a rule, that is the choice of
+    the default in part 1 for every norm; the axes of parts 2 and 4.
 
-1.  **Gershkov, Moldovanu, Shi, "Monotonic norms and orthogonal issues in
-    multidimensional voting", JET 189 (2020) 105103.** Read: Theorems 1, 2,
-    3 and 5, Corollary 1 and the remark on phantoms, in the working paper
-    (tecipa-644). Theorem 1: coordinate-wise medians are strategy-proof
-    exactly in a basis in which the norm is orthant-monotonic. Theorem 2:
-    in every normed space there are at least two Auerbach bases; in the
-    plane an Auerbach basis is enough (Section 6.1). They say that the
-    results extend to generalised medians with fixed phantom peaks. Outcome
-    and peaks range over all of `R^d`; a constraint set does not occur.
-2.  **Peters, van der Stel, Storcken, "Generalized median solutions,
-    strategy-proofness and strictly convex norms", ZOR 38 (1993) 19-53.**
-    Not read; known as quoted by 1 (its Theorem 5): strictly convex norm on
-    `R^2`, odd `n`: anonymous, Pareto optimal and strategy-proof exactly
-    for coordinate-wise medians in a basis of two mutually Birkhoff-James
-    orthogonal vectors. So planar medians lie in the convex hull of the
-    peaks, which in a triangle is feasibility for free.
-3.  **Jia, "Strategyproof aggregation in Euclidean spaces: rigidity and
-    median optimality", arXiv 2609.19394 (v2, Nov 2026).** Read: Section 1
-    and parts of Section 4. Euclidean norm, peaks in all of `R^d`. Its
-    proof of Theorem 4.1 uses that a closed convex set closed under
-    coordinate-wise medians of three points has only facet normals with at
-    most two nonzero coordinates. It has no result for peaks restricted to
-    a simplex.
-4.  **Bei, Brandt, Greger, Peters, Segal-Halevi, Suksompong, "Individual
-    fairness in budget aggregation", arXiv 2608.01228 (Aug 2026).** Read:
-    Table 1, Sections 5 and 6, the statements of Appendix C. Theorem 5.3:
-    for `l_2`, `n >= 2`, `m >= 3`, no rule is strategy-proof, Pareto
-    efficient and satisfies single-minded positive share; for `n = 2` the
-    strategy-proof and efficient rules are the dictatorships. This is the
-    `l_2` case of the impossibility that the claim takes as its baseline
-    (Corollary 4 of the source as `claim.md` reports it), from an earlier,
-    open text. It does not consider unanimity in place of efficiency and
-    has no positive result for `l_2`.
-5.  **Freeman, Pennock, Peters, Wortman Vaughan (JET 2021)** and the
-    moving-phantom literature (arXiv 2405.20303, 2309.02613, 2602.23027):
-    `l_1` only. **Brandt, Greger, Segal-Halevi, Suksompong**, arXiv
-    2402.15904: impossibilities for `l_1`, `l_infinity`, no positive result
-    for other norms. Abstracts and search summaries only.
-6.  **Range results on Euclidean spaces**: Peters, van der Stel, Storcken,
-    "Range convexity, continuity, and strategy-proofness of voting
-    schemes", ZOR 38 (1993) 213-229; Peremans, Peters, van der Stel,
-    Storcken (1997); Bordes, Laffond, Le Breton, SERIEs 2 (2011) 469-483.
-    Not read (search summaries, bibliographic pages). They restrict the
-    range while peaks stay anywhere, as far as I can tell, which is a
-    different domain.
-7.  **Chen, Wang, "Strategy-proof choice on strictly convex frontiers",
-    arXiv 2609.26302.** Abstract: dictatorship under unanimity on the
-    *boundary* of a strictly convex body. Not about a simplex.
+## Baseline that I take
 
-I found no text that states the claim, or any part of parts 1 to 4 for a
-strictly convex norm on the simplex.
+Items 1 and 2 together: strategy-proof, unanimous, anonymous rules on every planar convex set for
+every norm, so part 1 without sign proportionality; a construction, asserted too generally, for
+higher dimension. New over this: sign proportionality (part 1), feasibility and fairness at `m = 4`
+(part 2), feasibility for every `m` with `l_2` (part 4).
 
-## Baseline I will grade against
+## Added after step 3
 
-Not the source's impossibility, but result 1 together with the planar hull
-property in 2. From them alone, for `m = 3`:
-
-*   take an Auerbach basis of the plane (exists for every norm);
-*   take the coordinate-wise median, in that basis, of the `n` peaks and
-    `n - 1` copies of a default division `c`.
-
-It is strategy-proof by 1, anonymous and unanimous by construction. The
-outcome is a division, because the coordinate-wise median of an odd number
-of points of the plane lies in their convex hull: for a linear function
-`a x + b y` a strict majority is at least the median in the term `a x`, a
-strict majority in the term `b y`, and the two share a point. So everything
-of part 1 except sign proportionality is immediate from known results. What
-is left is the choice of `c` (and single-minded positive share, which sign
-proportionality implies, since `||e_j - q|| <= (1 - q_j) max_k
-||e_j - e_k||`). To be checked in the review: whether that choice is also a
-short argument.
-
-## Open after this search
-
-*   Whether the source itself contains a positive result or a remark that
-    gives a part of the claim. I could not read it.
-*   Whether the 1993 papers of Peters, van der Stel and Storcken treat peaks
-    in a convex subset of the plane. I could not read them.
-
-## Postscript, added after step 3
-
-What stands above was written first and is unchanged. Four texts were opened
-afterwards:
-
-*   The source (a copy is in `notes/sources/`): read in full. It has no
-    positive result for `m >= 3`. Section 5 asks for strategy-proof
-    mechanisms and advises to weaken Pareto efficiency; the weakenings it
-    names are quantitative, not unanimity. Its footnote 1 and Table 1 say
-    that result 4 above is independent of it.
-*   Freeman, Pennock, Peters, Wortman Vaughan, arXiv 1905.00457v2, Sections
-    1, 6 and 7 in part: Section 7 asks whether strategy-proof mechanisms
-    exist for the `l_2` or the `l_infinity` distance. Section 1 says that a
-    generalised median in each coordinate "does not work with normalization
-    constraints".
-*   Gershkov, Moldovanu, Shi, the version of 27 July 2020, footnote 20: the
-    marginal median is Pareto optimal, that is, in the convex hull of the
-    peaks, for `d = 2`. So the hull property used above is in print there.
-*   Bei et al., arXiv 2608.01228, Theorem 4.6: for `m = 2` all properties
-    hold together. It does not touch `m >= 3`.
+*   The DOI of item 1 is 10.1006/game.1997.0643 (Crossref). Nothing in the result cites item 1.
+*   An exact form of the counterexample in item 1 is in `review.md`.
