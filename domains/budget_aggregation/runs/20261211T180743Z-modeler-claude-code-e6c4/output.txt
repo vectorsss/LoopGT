@@ -1,0 +1,27 @@
+The challenge `budget_aggregation@proportional_unanimous_l2_every_size` is drafted as a conjecture, with 12 calibration targets and its source records. Both Lean modules build, the Lean lint finds nothing, and `status`, `selftest` and `freeze check` pass. I wrote no proofs and committed nothing.
+
+**What it says.** `stmt` says that some valid environment is in the class (Euclidean norm, `n ≥ 2`, `m ≥ 3`), and that in every such environment no mechanism is strategy-proof, unanimous and proportional. One mechanism for one pair `(n, m)` refutes it. A conjecture has no baseline, so none is cited.
+
+**Calibration.** Every listed misreading has a target:
+
+| Misreading | Target |
+|---|---|
+| 1. "for some" sizes instead of "for all" | `everyPair` |
+| 2. stronger or extra properties | `weakVersions`, `anyFunction`, and `everyPair` for hypotheses added in `stmt` |
+| 3. wrong norm | `euclideanOnly` |
+| 4. wrong range of sizes | `range` |
+| 5. proportionality too weak | `exactProportions` |
+| 6. strategy-proofness misstated | `everyReport` |
+| 7. unanimity weakened or dropped | `everyDivision` |
+| 8. proportionality at every profile | `notTheMean` |
+
+The other three are `witness` and two known cases from the literature, `twoProjects` and `strongerVersions`. Many of the proofs can be adapted from the calibration of `proportional_unanimous_l2`.
+
+**For the reviewer**
+- **Replaced examples:** for misreadings 2, 5, 7 and 8 I did not use the listed mechanisms. `IsCounterexample` rejects them with or without the misreading, so they would test nothing.
+- **Error in the list:** item 6(a) says that under the mean no voter gains by reporting a unit vector. Its own example shows a gain. I split that case over two mechanisms and checked both exactly on a grid of eighths, which is not a proof.
+- **No certificate module:** a counterexample is a function on all profiles, so it is not finite data.
+
+**For a human to decide:** whether to add the settled case `n = 2`, `m = 3` as a `known` target. I left it out because its only source is this repository's own result.
+
+My decisions and hints for the Prover are in `notes/budget_aggregation_proportional_unanimous_l2_every_size_modeler_decisions.md`.
