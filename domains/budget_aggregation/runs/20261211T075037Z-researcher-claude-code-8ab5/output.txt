@@ -1,0 +1,42 @@
+The survey is committed, so I'm closing with the report. `domains/budget_aggregation/frontier.md` lists fourteen open questions (commit `a96c01d`). It passes the form check and the freeze check. The domain had no `questions.json`, so nothing was retired. The Setup is at review level `agent`, and there are no results of ours yet.
+
+## How far the search went
+
+- **The source:** I read [BXL27] through, proofs not checked line by line. Its conclusion gave several questions.
+- **Papers that cite it:** it went online on 21 November 2026. One web search found none; I checked no citation index.
+- **What it cites, and follow-ups:**
+  - I read the relevant parts of [Bei et al.](https://arxiv.org/abs/2608.01228), [Brandt et al.](https://arxiv.org/abs/2402.15904), [de Berg et al.](https://arxiv.org/abs/2405.20303), [Caragiannis et al.](https://arxiv.org/abs/2203.09971), [Freeman and Schmidt-Kraepelin](https://arxiv.org/abs/2309.02613), [Freeman et al.](https://arxiv.org/abs/1905.00457), [Jia](https://arxiv.org/abs/2609.19394) and [Cembrano et al.](https://arxiv.org/abs/2602.23027).
+  - Where a journal version exists, I read the preprint.
+- **Not read:** Peters, van der Stel and Storcken 1992 and 1993, and van der Stel 2000. The entries that rest on the 1992 and 2000 papers say so. I could not open the Suksompong–Teh survey (404).
+
+## Variants considered, by axis
+
+- **Solution concept:** group strategy-proofness is known ([BXL27], Proposition 1). Lotteries and approximate strategy-proofness of the mean are left out on quick arguments. Equilibria of budget games are another model.
+- **Quantity:** distance to the mean, core fair share, individual fair share and loss of efficiency are listed.
+- **Class of games:** other norms, voter-specific norms and small `m` or `n` are listed.
+- **Information:** private norms are left out as close to Zhou 1991.
+- **Time:** no variant found or listed; I ran no search for it.
+
+## Questions, in order
+
+1. `efficient_strategyproof_dictatorship`: would settle what efficiency leaves beyond two voters.
+2. `proportional_unanimous_l2`: two papers ask for such mechanisms.
+3. `every_norm_proportional`: would unify all the known impossibilities.
+4. `sign_proportional_unanimous`: the source's own suggested direction.
+5. `mean_distance_l1_many_projects`: its authors' "most interesting" question.
+6. `core_fair_share_l2`: posed in print, but needs new definitions.
+7. `individual_fair_share_l1`: a clear gap, with small open cases.
+8. `voter_specific_norms`: the literal reading of the source's remark.
+9. `sign_proportional_linf`: completes a conjecture, but is narrower.
+10. `mean_distance_l1_four_projects`: closes a numerical gap only.
+11. `strategyproof_unanimous_continuous`: a step towards a characterisation.
+12. `anonymous_efficient_three_projects`: carries a plane theorem over to the simplex.
+13. `pareto_gap_l2`: suggested by the source, with no bounds known.
+14. `unanimous_non_phantom_l1`: posed in print, with the least effect on other results.
+
+## Two leads for the next Researcher
+
+Both are my own short arguments, backed only by a numerical check (L5), so they are in `notes/survey_budget_aggregation.md` and not in the file:
+
+- For the Euclidean norm with three projects, strategy-proofness and efficiency do **not** force a dictatorship: the coordinate-wise median works for odd `n`. Question 1 therefore starts at four projects.
+- Question 4 looks easy in that same case, so its real content is four or more projects, or other norms.

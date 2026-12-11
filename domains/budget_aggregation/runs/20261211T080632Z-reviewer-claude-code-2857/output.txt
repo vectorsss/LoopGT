@@ -1,0 +1,14 @@
+The review is in `domains/budget_aggregation/frontier_review_agent.md`. I kept 12 of the 14 questions and dropped 2. All 14 counted as new, because the domain has no `questions.json`.
+
+**Dropped:**
+- **`core_fair_share_l2`:** answered in the negative. With the Euclidean norm, core fair share implies Pareto efficiency and single-minded positive share. arXiv:2608.01228, Theorem 5.3(a), shows that no strategy-proof mechanism has both. The domain's sealed calibration proves the same impossibility as `lpPositiveShareImpossibility`.
+- **`pareto_gap_l2`:** answered in the affirmative by a simple mechanism. Pick the division closest to one fixed voter's ideal among those that give every project at least a small share. It is strategy-proof and sign proportional, and the gap can be made as small as you like for every number of voters.
+
+**Ranking:** the top three are:
+1. `mean_distance_l1_many_projects`
+2. `efficient_strategyproof_dictatorship`
+3. `proportional_unanimous_l2`
+
+**For the next survey:** part of `sign_proportional_unanimous` already has a simple answer, for the Euclidean norm with three or four projects. The mechanism also passed a random numerical search, which is evidence and not a proof. I kept the question because the rest of it is open.
+
+**Not read:** I could not get the source paper (Bai, Xu and Li) or two older location papers (Peters, van der Stel and Storcken 1992; van der Stel 2000). What the survey quotes from the source paper's Section 5 is therefore unchecked, and the review says so.
