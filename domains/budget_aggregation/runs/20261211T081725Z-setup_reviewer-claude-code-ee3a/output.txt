@@ -1,0 +1,16 @@
+I wrote eight misreadings of `efficient_strategyproof_dictatorship`, most likely first, to `runs/20261211T081725Z-setup_reviewer-claude-code-ee3a/misreadings.md`:
+
+1. **Range:** `m ≥ 3` taken from the paper's theorems, `n` and `m` exchanged, or a strict inequality. The coordinate-wise median already refutes the statement at `m = 3`.
+2. **Norm too general:** any strictly convex norm or any `ℓ_p` in place of `ℓ_2`.
+3. **Norm in Lean:** `‖·‖` on `Fin m → ℝ` is the maximum norm, not the Euclidean one.
+4. **Instances:** one pair `(n, m)`, or "for some" in place of "for all".
+5. **Strategy-proofness:** weak group strategy-proofness instead, which makes the statement a known theorem.
+6. **Efficiency:** unanimity in place of Pareto efficiency.
+7. **Conclusion too weak:** the dictator may change with the profile, or only a coalition decides.
+8. **Impossibility form:** "not a dictatorship" is dropped, or replaced by anonymous or sign proportional.
+
+Each item has a small instance with exact numbers that tells it apart from the question. I checked the median's properties with exact arithmetic on sampled profiles, and argued its efficiency in the file; nothing is proved in Lean.
+
+I read [BBGPSS26] (arXiv:2608.01228v1), mainly its introduction and its `ℓ_2` results. I did not read [BXL27] itself: its definitions and theorems are as the domain's Lean files quote them.
+
+I wrote no review and changed no other file in the repository. No decision needed recording in `notes/`.
