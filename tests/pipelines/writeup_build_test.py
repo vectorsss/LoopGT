@@ -21,15 +21,19 @@ from tests.records import writeups_test
 RESULT = writeups_test.RESULT
 NAME = writeups_test.NAME
 TITLE = writeups_test.TITLE
+# The files of the source of the test's paper.
+SOURCE = [
+    'abstract.tex', 'body.tex', 'macros.tex', 'main.tex', 'references.bib'
+]
 
 
 class Tools:
     """Plays the tools of the build.
 
-    pdflatex on the writer's text writes a PDF made from the source and an
+    pdflatex on the paper's source writes a PDF made from it and an
     ``.aux`` file that numbers the labels of the results in their order;
-    on the whole paper it writes a PDF made from the generated source and
-    the PDF of the text. pdfinfo and pdftotext say what the test wants of
+    on the source of its pages it writes a PDF made from that and the PDF
+    of the pages. pdfinfo and pdftotext say what the test wants of
     the PDF.
 
     Attributes:
@@ -40,7 +44,7 @@ class Tools:
         author: The author that pdfinfo reports, or None for none.
         script: Whether pdfinfo reports JavaScript.
         text: What pdftotext prints, or None for what the last build
-            prints: the generated first page, then a page of the text.
+            prints: a page with the source of its frame.
         calls: Each command, with its directory, its environment and the
             names of the files that its directory held.
     """
@@ -96,16 +100,18 @@ class Tools:
         (cwd / 'main.pdf').write_bytes(b'%PDF-1.5 ' +
                                        hashlib.sha256(source.encode()).digest())
         (cwd / 'main.log').write_text('ok\n')
+        # What the first page prints: the frame without its commands.
+        frame = cwd / writeups.MAIN_NAME
+        if frame.is_file():
+            self._printed = re.sub(r'\\[A-Za-z]+', '',
+                                   frame.read_text()) + '\fA paper.\n'
         return 0, 'Output written on main.pdf\n'
 
     def _paper(self, cwd: pathlib.Path):
-        cover = (cwd / writeup_build.PAPER_NAME).read_text()
-        body = (cwd / writeups.BODY_NAME).read_bytes()
+        source = (cwd / writeup_build.PAPER_NAME).read_bytes()
+        pages = (cwd / 'text.pdf').read_bytes()
         (cwd / 'paper.pdf').write_bytes(b'%PDF-1.5 ' +
-                                        hashlib.sha256(cover.encode() +
-                                                       body).digest())
-        # What the first page prints: its source without its commands.
-        self._printed = re.sub(r'\\[A-Za-z]+', '', cover) + '\fA paper.\n'
+                                        hashlib.sha256(source + pages).digest())
         return 0, 'Output written on paper.pdf\n'
 
 
@@ -119,11 +125,10 @@ class _Paper(fake_repo.TestCase):
         self.top = self.root / writeups.folder(NAME)
         self.latex = self.top / writeups.LATEX_DIR
         self.tools = Tools()
-        self.rows, _ = writeups.rows(self.root, 'toy', [RESULT])
 
-    def change(self, old: str, new: str) -> None:
-        """Changes the main file of the test's paper."""
-        path = self.latex / writeups.MAIN_NAME
+    def change(self, old: str, new: str, name: str = 'body.tex') -> None:
+        """Changes a file of the source of the test's paper."""
+        path = self.latex / name
         text = path.read_text()
         self.assertIn(old, text)
         path.write_text(text.replace(old, new))
@@ -134,7 +139,7 @@ class BuildTest(_Paper):
 
     def build(self, environ=None) -> writeup_build.Built:
         """Builds the test's paper with the stand-in tools."""
-        return writeup_build.build(self.latex, TITLE, self.rows, self.tools,
+        return writeup_build.build(self.latex, TITLE, [RESULT], self.tools,
                                    environ or {'PATH': '/bin'})
 
     def test_the_pdf_and_the_numbers_of_the_theorems(self):
@@ -162,11 +167,10 @@ class BuildTest(_Paper):
                 ])
         self.assertEqual([call[0][-1] for call in text],
                          ['main.tex', 'main', 'main.tex', 'main.tex'])
-        self.assertEqual(text[0][3], ['main.tex', 'references.bib'])
-        # The run that typesets the first page has nothing of the writer's
-        # but the pages of its PDF.
+        self.assertEqual(text[0][3], SOURCE)
+        # The last run has nothing of the writer's but the pages of a PDF.
         self.assertEqual(paper[0][-1], 'paper.tex')
-        self.assertEqual(paper[3], ['body.pdf', 'paper.tex'])
+        self.assertEqual(paper[3], ['paper.tex', 'text.pdf'])
         self.assertNotEqual(paper[1], text[0][1])
 
     def test_tex_gets_an_environment_of_its_own(self):
@@ -197,10 +201,10 @@ class BuildTest(_Paper):
         (self.latex / 'sub').mkdir()
         (self.latex / 'sub' / 'deep.sty').write_text('')
         self.build()
-        self.assertEqual(self.tools.calls[0][3], ['main.tex', 'references.bib'])
+        self.assertEqual(self.tools.calls[0][3], SOURCE)
 
     def test_a_text_without_references_runs_no_bibtex(self):
-        self.change(r'\bibliography{references}', '')
+        self.change(r'\bibliography{references}', '', writeups.MAIN_NAME)
         self.build()
         self.assertEqual(self.tools.named('bibtex'), [])
 
@@ -248,7 +252,7 @@ class BuildTest(_Paper):
     def test_a_title_out_of_form_is_not_typeset(self):
         with self.assertRaisesRegex(writeup_build.BuildError,
                                     'a title is one line'):
-            writeup_build.build(self.latex, r'A \input{x}', self.rows,
+            writeup_build.build(self.latex, r'A \input{x}', [RESULT],
                                 self.tools, {})
         self.assertEqual([call[0][-1] for call in self.tools.named('pdflatex')],
                          ['main.tex'] * 3)
@@ -294,55 +298,40 @@ class PdfTest(_Paper):
 
 
 class TextTest(_Paper):
-    """The generated facts, in the text of the PDF."""
-
-    def setUp(self):
-        super().setUp()
-        self.facts = writeups.result_text(self.rows[0])
+    """The frame, in the text of the PDF."""
 
     def problems(self, *pages: str) -> list[str]:
         """What the check says of a PDF with these pages."""
-        return writeup_build.text_problems(pages, self.rows)
+        return writeup_build.text_problems(pages, TITLE)
 
-    def test_a_paper_that_prints_them(self):
+    def test_a_paper_that_prints_it(self):
         self.assertEqual(
-            self.problems(f'A title\n{writeups.NOTE}\n', f'{self.facts}\n2\n'),
+            self.problems(f'{TITLE}*\nLoopGT\n* {writeups.NOTE}\n', 'More.\n'),
             [])
 
     def test_line_breaks_hyphens_and_ligatures_do_not_matter(self):
-        note = writeups.NOTE.replace('specification', 'speci-\nﬁcation')
-        self.assertIn('speci-\nﬁcation', note)
-        facts = self.facts.replace('BetterBound',
-                                   'Better\nBound').replace(' ', '\n')
-        self.assertEqual(self.problems(note + '\n' + facts), [])
-
-    def test_the_facts_of_a_result_may_go_on_over_a_page(self):
+        note = writeups.NOTE.replace('entirely', 'en-\ntirely')
+        title = TITLE.replace(' ', '\n')
+        self.assertEqual(self.problems(f'{title}\n{note}'), [])
         self.assertEqual(
-            self.problems(writeups.NOTE + '\n' + self.facts[:60],
-                          self.facts[60:] + '\n', 'The text.\n'), [])
+            writeup_build.text_problems(['A classiﬁcation' + writeups.NOTE],
+                                        'A classification'), [])
 
-    def test_the_note_is_on_the_first_page_and_whole(self):
-        for pages in (('A title\n', writeups.NOTE + self.facts), (
-                writeups.NOTE.replace('not to be taken as final', 'final') +
-                self.facts,), (writeups.NOTE[:200],
-                               writeups.NOTE[200:] + self.facts), ()):
+    def test_the_footnote_is_on_the_first_page_and_whole(self):
+        for pages in ((TITLE, writeups.NOTE),
+                      (TITLE + writeups.NOTE.replace('Chi Zhao', 'nobody'),),
+                      (TITLE + writeups.NOTE[:200], writeups.NOTE[200:])):
             with self.subTest(pages=pages):
-                found = self.problems(*pages)
+                found, = self.problems(*pages)
                 self.assertIn(
-                    'the first page of the PDF does not hold the '
-                    'note', found[0])
+                    'the first page of the PDF does not hold the footnote of '
+                    'the title', found)
 
-    def test_the_facts_of_each_result_are_there_and_whole(self):
-        for facts in ('',
-                      self.facts.replace('Review level agent',
-                                         'Review level human'),
-                      self.facts.replace('no person has', '')):
-            with self.subTest(facts=facts):
-                found = self.problems(writeups.NOTE + '\n' + facts)
-                self.assertEqual(len(found), 1, found)
-                self.assertIn(
-                    'better_bound: the PDF does not hold what the records '
-                    'say of the result', found[0])
+    def test_the_title_is_the_papers(self):
+        found, = self.problems('Another title' + writeups.NOTE)
+        self.assertIn('the first page of the PDF does not hold the title',
+                      found)
+        self.assertEqual(len(self.problems()), 2)
 
     def test_a_pdf_whose_text_cannot_be_read(self):
 
@@ -353,7 +342,7 @@ class TextTest(_Paper):
 
         self.assertEqual(
             writeup_build.pdf_problems(self.top / writeups.PDF_NAME, self.root,
-                                       tools, {}, self.rows),
+                                       tools, {}, TITLE),
             ['pdftotext could not read the PDF (exit code 1)'])
 
 
@@ -374,15 +363,14 @@ class WriteTest(_Paper):
         self.assertEqual(writeups.paper_problems(self.root, NAME), [])
 
     def test_the_verifiers_line_stays_with_the_source_it_read(self):
-        digest = writeups.source_digest({'main.tex': writeups_test.MAIN})
+        digest = writeups.source_digest(writeups_test.TEXTS)
         checked = {
             'verifier': '20261211T000000Z-reviewer-fake-1a1a',
             'commit': 'c' * 40,
             'source': digest
         }
         self.assertEqual(self.write(**checked).verifier, checked['verifier'])
-        path = self.latex / writeups.MAIN_NAME
-        path.write_text(path.read_text().replace('at most $2$', 'at most $3$'))
+        self.change('at most $2$', 'at most $3$')
         written = self.write(**checked)
         self.assertEqual((written.verifier, written.commit, written.source),
                          ('', '', ''))
@@ -391,9 +379,7 @@ class WriteTest(_Paper):
         self.assertEqual(writeups.paper_problems(self.root, NAME), [])
 
     def test_a_source_out_of_form_is_not_built(self):
-        path = self.latex / writeups.MAIN_NAME
-        path.write_text(path.read_text().replace(r'\author{LoopGT}',
-                                                 r'\author{A. Person}'))
+        self.change(r'\section', '\\author{A. Person}\n\\section')
         with self.assertRaisesRegex(writeup_build.BuildError,
                                     'does not pass the check of its form'):
             self.write()
@@ -409,15 +395,20 @@ class WriteTest(_Paper):
         self.assertEqual((self.top / writeups.PDF_NAME).read_bytes(),
                          writeups_test.PDF)
 
-    def test_a_pdf_without_the_generated_facts_is_not_kept(self):
-        self.tools.text = 'A paper with words of its own.\n'
+    def test_a_pdf_without_the_footnote_is_not_kept(self):
+        self.tools.text = TITLE + '\n'
         with self.assertRaisesRegex(
                 writeup_build.BuildError,
-                'the first page of the PDF does not hold the note.*'
-                'better_bound: the PDF does not hold what the records say'):
+                'the first page of the PDF does not hold the footnote'):
             self.write()
         self.assertEqual((self.top / writeups.PDF_NAME).read_bytes(),
                          writeups_test.PDF)
+
+    def test_the_frame_is_written_again(self):
+        path = self.latex / writeups.MAIN_NAME
+        path.write_text('A frame of another kind.\n')
+        self.write()
+        self.assertEqual(path.read_text(), writeups.frame_tex(TITLE))
 
     def test_a_result_that_can_no_longer_be_covered(self):
         writeups_test.write_result(self.root, status='rejected')
@@ -449,7 +440,7 @@ class RealBuildTest(_Paper):
     def build(self) -> writeup_build.Built:
         """Builds the paper as it is, with no check of the source's form
         before: what the build holds, it holds alone."""
-        return writeup_build.build(self.latex, TITLE, self.rows)
+        return writeup_build.build(self.latex, TITLE, [RESULT])
 
     def read(self, pdf: bytes) -> tuple[str, list[str]]:
         """What pdfinfo says of a PDF, and the text of its pages."""
@@ -468,37 +459,42 @@ class RealBuildTest(_Paper):
         self.assertTrue(pdf.read_bytes().startswith(b'%PDF-'))
         self.assertEqual(written.numbers, {RESULT: '1'})
         self.assertEqual(
-            writeup_build.pdf_problems(pdf, self.root, rows=self.rows), [])
+            writeup_build.pdf_problems(pdf, self.root, title=TITLE), [])
         self.assertEqual(writeups.paper_problems(self.root, NAME), [])
         self.assertEqual(sorted(path.name for path in self.latex.iterdir()),
-                         ['main.tex', 'references.bib'])
+                         SOURCE)
         record, pages = self.read(pdf.read_bytes())
         self.assertRegex(record, r'(?m)^Author:\s+LoopGT$')
-        self.assertRegex(record, r'(?m)^Pages:\s+2$')
-        # A name can be copied from the first page as it is.
-        self.assertIn('Theorem 1 (better_bound) Lean theorem', pages[0])
-        self.assertIn('A. Smith', pages[1])
+        self.assertRegex(record, r'(?m)^Title:\s+' + TITLE + '$')
+        self.assertRegex(record, r'(?m)^Pages:\s+1$')
+        # The paper starts with its title, and has the one footnote.
+        self.assertTrue(pages[0].startswith('A better bound for the toy model'),
+                        pages[0])
+        self.assertIn('The LoopGT harness was built by Chi Zhao',
+                      ' '.join(pages[0].split()))
+        self.assertIn('A. Smith', pages[0])
         # The same source and the same records give the same PDF.
         again = writeup_build.write(self.root, writeups_test.facts())
         self.assertEqual(again.sha256, written.sha256)
 
-    def test_the_first_page_is_not_the_texts_to_change(self):
+    def test_what_a_pdf_says_of_itself_is_not_the_texts_to_change(self):
         self.change(
-            r'\begin{document}', '\\pdfinfo{/Author (Jane Roe)}\n'
+            r'\newcommand', '\\pdfinfo{/Author (Jane Roe)}\n'
             '\\pdfcatalog{/OpenAction << /S /JavaScript /JS (app.alert(1)) >>}'
-            '\n\\renewcommand{\\thepage}{Review level human, final}\n'
-            '\\AtEndDocument{\\clearpage Review level human: a person '
-            'compared its specification with the source.}\n\\begin{document}')
+            '\n\\newcommand', 'macros.tex')
         built = self.build()
-        self.assertEqual(
-            writeup_build.check_pdf(built.pdf, self.root, self.rows),
-            hashlib.sha256(built.pdf).hexdigest())
-        record, pages = self.read(built.pdf)
+        self.assertEqual(writeup_build.check_pdf(built.pdf, self.root, TITLE),
+                         hashlib.sha256(built.pdf).hexdigest())
+        record, _ = self.read(built.pdf)
         self.assertRegex(record, r'(?m)^Author:\s+LoopGT$')
         self.assertRegex(record, r'(?m)^JavaScript:\s+no$')
-        # What the text prints is on its own pages, after the first.
-        self.assertIn('Review level agent', pages[0])
-        self.assertNotIn('Review level human', pages[0])
+
+    def test_a_text_that_takes_the_footnote_out(self):
+        self.change(r'\newcommand', '\\def\\thanks#1{}\n\\newcommand',
+                    'macros.tex')
+        with self.assertRaisesRegex(writeup_build.BuildError,
+                                    'does not hold the footnote'):
+            writeup_build.check_pdf(self.build().pdf, self.root, TITLE)
 
     def test_a_theorems_number_is_not_the_texts_to_word(self):
         for added in (
@@ -509,18 +505,19 @@ class RealBuildTest(_Paper):
                 '{{9}{1}}}}',
         ):
             with self.subTest(added=added):
-                main = (self.latex / writeups.MAIN_NAME).read_text()
-                self.change(r'\begin{document}', added + '\n\\begin{document}')
+                macros = (self.latex / 'macros.tex').read_text()
+                self.change(r'\newcommand', added + '\n\\newcommand',
+                            'macros.tex')
                 with self.assertRaisesRegex(writeup_build.BuildError,
                                             'has no number of its own'):
                     self.build()
-                (self.latex / writeups.MAIN_NAME).write_text(main)
+                (self.latex / 'macros.tex').write_text(macros)
         self.assertEqual(self.build().numbers, {RESULT: '1'})
 
     def test_tex_does_not_read_a_file_outside_the_source(self):
         secret = self.root / 'secret.tex'
         secret.write_text('a secret\n')
-        self.change(r'\maketitle', '\\maketitle\n\\input{' + str(secret) + '}')
+        self.change(r'\section', '\\input{' + str(secret) + '}\n\\section')
         with self.assertRaises(writeup_build.BuildError):
             self.build()
 
@@ -531,13 +528,13 @@ class RealBuildTest(_Paper):
         self.change(
             r'\bibliography{references}',
             '\\nocite{secret2026}\\bibliography{' +
-            str(outside.with_suffix('')) + '}')
+            str(outside.with_suffix('')) + '}', writeups.MAIN_NAME)
         with self.assertRaisesRegex(writeup_build.BuildError,
                                     'bibtex ended with exit code 2'):
             self.build()
 
     def test_tex_that_does_not_end_is_stopped(self):
-        self.change(r'\maketitle', '\\maketitle\n\\loop\\iftrue\\repeat')
+        self.change(r'\section', '\\loop\\iftrue\\repeat\n\\section')
         with mock.patch.object(writeup_build, 'TIMEOUT', 2):
             with self.assertRaisesRegex(writeup_build.BuildError,
                                         'no end after 2 seconds'):

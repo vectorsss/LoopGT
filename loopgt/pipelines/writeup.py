@@ -11,18 +11,18 @@ runs make it, and code holds each to what the records say:
     (``agents/prompts/writeup_compare.md``). Code refuses a result outside
     that list. The operator may name the results and the title instead.
 *   The **Formal writer**, a Writer's run, writes the source in LaTeX
-    (``agents/prompts/writer.md``). What a reader relies on is not its to
-    write: the first page of the paper, with the Lean theorem and the
-    levels of each result and the note on how the paper was made, and the
-    bibliography are generated from the records, and the first page is
-    typeset in a run of TeX of its own (``writeup_build``). The check of
-    the source's form (``writeups.tex_problems``) and a build stand
-    between a draft and the verifier.
+    (``agents/prompts/writer.md``): the abstract and the text of an article
+    for peer review. The frame of the paper, with its title, its author
+    and the footnote that says how it was made, the bibliography, and the
+    README, with the Lean theorem and the levels of each result, are
+    generated (``writeups``). The check of the source's form
+    (``writeups.tex_problems``) and a build stand between a draft and the
+    verifier.
 *   The **Paper verifier**, a Reviewer's run, reads each theorem of the
     source against its Lean statement, its own reading of the Lean first,
-    and each citation against its record
-    (``agents/prompts/writeup_verify.md``). It accepts the draft or asks
-    for a revision, with notes that the next draft gets.
+    each citation against its record, and the whole as a referee of a
+    journal would (``agents/prompts/writeup_verify.md``). It accepts the
+    draft or asks for a revision, with notes that the next draft gets.
 
 The menu
 ========
@@ -107,8 +107,8 @@ WRITE = actions.Action(
 VERIFY = actions.Action(
     'verify', actions.RUN,
     'One run reads each theorem of the last draft against its Lean '
-    'statement and each citation against its record, and accepts the draft '
-    'or asks for a revision.')
+    'statement, each citation against its record and the whole as a '
+    'referee would, and accepts the draft or asks for a revision.')
 DELIVER = actions.Action(
     'deliver', actions.NONE,
     'Builds the PDF of the draft that the verifier accepted, writes the '
@@ -422,16 +422,13 @@ class Task:
 
     def _prepare(self, tree: pathlib.Path) -> list[str]:
         """Writes into a tree what code writes of a paper that is not
-        built, its bibliography and its README; returns the keys of the
-        bibliography."""
+        built, its frame, its bibliography and its README; returns the keys
+        of the bibliography."""
         state = self.state
         found, _ = writeups.rows(tree, state['domain'], state['results'])
-        bib, keys = writeups.bibliography(
-            writeups.records(tree, state['domain'], state['results']))
         top = tree / writeups.folder(state['name'])
-        (top / writeups.LATEX_DIR).mkdir(parents=True, exist_ok=True)
-        (top / writeups.LATEX_DIR / writeups.BIB_NAME).write_text(
-            bib, encoding='utf-8')
+        bib, keys = writeup_build.prepare(top, tree, state['title'],
+                                          state['domain'], state['results'])
         facts = self._facts(
             bibliography=hashlib.sha256(bib.encode('utf-8')).hexdigest())
         (top / writeups.README_NAME).write_text(writeups.readme(found, facts),
@@ -460,10 +457,9 @@ class Task:
         state = self.state
         latex = tree / writeups.folder(state['name']) / writeups.LATEX_DIR
         try:
-            found, _ = writeups.rows(tree, state['domain'], state['results'])
-            built = writeup_build.build(latex, state['title'], found,
+            built = writeup_build.build(latex, state['title'], state['results'],
                                         self.build_runner, self.context.environ)
-            writeup_build.check_pdf(built.pdf, self.root, found,
+            writeup_build.check_pdf(built.pdf, self.root, state['title'],
                                     self.build_runner, self.context.environ)
         except writeup_build.BuildError as error:
             return [str(error)]
@@ -690,15 +686,15 @@ def _pull_request_body(root: pathlib.Path, state: Mapping[str, Any]) -> str:
         f'{row.trust} | {row.review} |' for row in rows
     ]
     lines += [
-        '', f'*   `paper.pdf`: sha256 `{built["sha256"]}`. Its first page is '
-        'generated from the records; the pages after it are built from '
-        '`latex/` of this branch.',
+        '', f'*   `paper.pdf`: sha256 `{built["sha256"]}`, built from `latex/` '
+        'of this branch. What each theorem rests on is in the `README.md` '
+        'beside it.',
         f'*   Read by the paper verifier of run `{built["verifier"]}`, an '
         f'agent, against the Lean statements of commit `{built["read"]}`. '
         'No person has read it.',
         '*   Everything a paper says is public text: it merges when a '
         'person has read it. Below the review level `human` no result in '
-        'it is final, and its first page says so.'
+        'it is final, and its `README.md` says so.'
     ]
     return '\n'.join(lines) + '\n'
 

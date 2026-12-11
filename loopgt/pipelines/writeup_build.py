@@ -11,17 +11,16 @@ The build
 
 Two runs of TeX that share nothing but a PDF:
 
-1.  ``build_body`` copies the plain ``.tex`` and ``.bib`` files of
-    ``latex/`` into a temporary directory and typesets the writer's text
-    there: ``pdflatex``, ``bibtex`` if the text has a list of references,
-    then ``pdflatex`` twice. It returns the PDF of the text and the number
-    of each result's theorem, which the labels of the source give
+1.  ``build_text`` copies the plain ``.tex`` and ``.bib`` files of
+    ``latex/`` into a temporary directory and typesets the paper there:
+    ``pdflatex``, ``bibtex`` if it has a list of references, then
+    ``pdflatex`` twice. It returns the PDF and the number of each result's
+    theorem, which the labels of the source give
     (``writeups.LABEL_PREFIX``): a number, or the build fails.
 2.  ``assemble`` typesets, in another temporary directory, a source that
-    code alone wrote (``writeups.cover_tex``): a first page from the
-    records, then the pages of that PDF, taken in as pages. The writer's
-    TeX does not run here, so it cannot change the first page, the PDF's
-    author, or what the PDF does when it is opened.
+    code alone wrote: the pages of that PDF, taken in as pages. The
+    writer's TeX does not run here, so it cannot change the PDF's author
+    or what the PDF does when it is opened.
 
 The source was written by an agent. So TeX runs without the shell
 (``-no-shell-escape``), may read and write no file outside its directory
@@ -44,19 +43,17 @@ record nor the text of the paper, which ``pdftotext`` gives, holds a path
 of the machine: its home directory, the repository's path or its
 directory of temporary files. A user name alone is not looked for in the
 text, where it may be a word of the paper. ``text_problems`` reads the
-first page back: it holds the note on how the paper was made, and the
-PDF holds what the records say of each result, which with many results
-goes on over a page. That holds by the way the PDF is made, and the check
-is there for the day that way breaks. The comparison is of letters and
-digits alone, so line breaks, hyphens and ligatures do not matter.
+first page back: it holds the title and the footnote of the frame. The
+comparison is of letters and digits alone, so line breaks, hyphens and
+ligatures do not matter.
 
 A paper's folder
 ================
 
-``write`` brings a paper's folder up to date from the records:
-``latex/references.bib``, the PDF, and the README with the two hashes and
-the numbers of the theorems. ``rebuild`` does that for a paper in the work
-tree, as ``python -m loopgt build-writeup`` does: after a level of a
+``write`` brings a paper's folder up to date from the records: the
+generated files of ``latex/``, the PDF, and the README with the two hashes
+and the numbers of the theorems. ``rebuild`` does that for a paper in the
+work tree, as ``python -m loopgt build-writeup`` does: after a level of a
 result changed, or after a correction of the source by hand. A source that
 is no longer what the verifier read loses the verifier's line.
 """
@@ -82,6 +79,19 @@ PDFINFO = 'pdfinfo'
 PDFTOTEXT = 'pdftotext'
 # The source of the whole paper in its build, and its PDF.
 PAPER_NAME = 'paper.tex'
+# The file of the paper's pages in that build.
+_TEXT_NAME = 'text.pdf'
+# The source of the whole paper: its pages, and in the PDF's own record the
+# author and the title, and nothing of the machine or of the time of the
+# build, so that the same source gives the same PDF.
+_PAGES = r"""\documentclass{article}
+\usepackage{pdfpages}
+\pdfinfo{/Author (LoopGT) /Title (TITLE)}
+\pdfinfoomitdate=1 \pdfsuppressptexinfo=-1 \pdftrailerid{}
+\begin{document}
+\includepdf[pages=-,fitpaper]{text.pdf}
+\end{document}
+"""
 # How TeX runs: it asks nothing, stops at the first error, starts no
 # program.
 _TEX = ('-interaction=nonstopmode', '-halt-on-error', '-no-shell-escape')
@@ -237,20 +247,20 @@ def _numbers(work: pathlib.Path, results: Sequence[str]) -> dict[str, str]:
     return numbers
 
 
-def build_body(latex: pathlib.Path,
+def build_text(latex: pathlib.Path,
                results: Sequence[str],
                runner: Runner = run_subprocess,
                environ: Mapping[str, str] | None = None) -> Built:
-    """Typesets the writer's text (module docstring, "The build", 1).
+    """Typesets the paper's source (module docstring, "The build", 1).
 
     Args:
-        latex: The paper's ``latex/``, with its generated bibliography.
+        latex: The paper's ``latex/``, with its generated files.
         results: The results that the paper covers.
         runner: Runs ``pdflatex`` and ``bibtex``; tests replace it.
         environ: The launcher's environment. Defaults to ``os.environ``.
 
     Returns:
-        The PDF of the text and the numbers of the theorems.
+        Its PDF and the numbers of the theorems.
 
     Raises:
         BuildError: If a run fails, with the lines of its output that say
@@ -276,26 +286,30 @@ def build_body(latex: pathlib.Path,
         return Built(pdf.read_bytes(), _numbers(scratch.work, results))
 
 
-def assemble(body: bytes,
-             cover: str,
+def assemble(text: bytes,
+             title: str,
              runner: Runner = run_subprocess,
              environ: Mapping[str, str] | None = None) -> bytes:
-    """Typesets the whole paper: the generated first page, then the pages
-    of the writer's text (module docstring, "The build", 2).
+    """Typesets the pages of a paper in a source of code's own (module
+    docstring, "The build", 2).
 
     Args:
-        body: The PDF of the writer's text.
-        cover: The source that code wrote (``writeups.cover_tex``).
+        text: The PDF of the paper's source.
+        title: The paper's title, in its form (``writeups.title_problem``).
         runner: Runs ``pdflatex``; tests replace it.
         environ: The launcher's environment. Defaults to ``os.environ``.
 
     Raises:
-        BuildError: If the run fails.
+        BuildError: If the title is not in its form, or the run fails.
     """
+    why = writeups.title_problem(title)
+    if why:
+        raise BuildError(why)
     with tempfile.TemporaryDirectory(prefix='loopgt-writeup-') as top:
         scratch = _Scratch.make(top, runner, environ)
-        (scratch.work / writeups.BODY_NAME).write_bytes(body)
-        (scratch.work / PAPER_NAME).write_text(cover, encoding='utf-8')
+        (scratch.work / _TEXT_NAME).write_bytes(text)
+        (scratch.work / PAPER_NAME).write_text(_PAGES.replace('TITLE', title),
+                                               encoding='utf-8')
         scratch.run(PDFLATEX, *_TEX, PAPER_NAME)
         pdf = scratch.work / (pathlib.Path(PAPER_NAME).stem + '.pdf')
         if not pdf.is_file():
@@ -305,16 +319,16 @@ def assemble(body: bytes,
 
 def build(latex: pathlib.Path,
           title: str,
-          rows: Sequence[writeups.Row],
+          results: Sequence[str],
           runner: Runner = run_subprocess,
           environ: Mapping[str, str] | None = None) -> Built:
-    """Builds the PDF of a paper from its source and the records (module
-    docstring, "The build").
+    """Builds the PDF of a paper from its source (module docstring, "The
+    build").
 
     Args:
-        latex: The paper's ``latex/``, with its generated bibliography.
+        latex: The paper's ``latex/``, with its generated files.
         title: The paper's title.
-        rows: What the records say of the results that the paper covers.
+        results: The results that the paper covers.
         runner: Runs the tools of the build; tests replace it.
         environ: The launcher's environment. Defaults to ``os.environ``.
 
@@ -324,12 +338,8 @@ def build(latex: pathlib.Path,
     Raises:
         BuildError: If a run fails, or a result's theorem has no number.
     """
-    body = build_body(latex, [row.result for row in rows], runner, environ)
-    try:
-        cover = writeups.cover_tex(title, rows, body.numbers)
-    except writeups.WriteupError as error:
-        raise BuildError(str(error)) from error
-    return Built(assemble(body.pdf, cover, runner, environ), body.numbers)
+    text = build_text(latex, results, runner, environ)
+    return Built(assemble(text.pdf, title, runner, environ), text.numbers)
 
 
 def _private(root: pathlib.Path, environ: Mapping[str, str]) -> list[str]:
@@ -350,48 +360,39 @@ def _letters(text: str) -> str:
         char for char in plain if char.isascii() and char.isalnum()).lower()
 
 
-def text_problems(pages: Sequence[str],
-                  rows: Sequence[writeups.Row]) -> list[str]:
-    """Checks that the text of a PDF holds the generated facts (module
+def text_problems(pages: Sequence[str], title: str) -> list[str]:
+    """Checks that the first page of a PDF is the frame's (module
     docstring, "The check").
 
     Args:
         pages: The text of each page.
-        rows: What the records say of the paper's results.
-
-    Returns:
-        One message for a note that the first page does not hold, and one
-        for each result whose facts the PDF does not hold.
+        title: The paper's title.
     """
-    found = [_letters(page) for page in pages]
-    # The list of the results may go on over a page.
-    whole = ''.join(found)
-    wrong = []
-    if not found or _letters(writeups.NOTE) not in found[0]:
-        wrong.append('the first page of the PDF does not hold the note on '
-                     'how the paper was made, whole and as generated')
-    for row in rows:
-        if _letters(writeups.result_text(row)) not in whole:
-            wrong.append(f'{row.result}: the PDF does not hold what the '
-                         'records say of the result, whole and as generated')
-    return wrong
+    first = _letters(pages[0]) if pages else ''
+    return [
+        f'the first page of the PDF does not hold the {what}, whole and as '
+        'generated'
+        for what, text in (('title', title), ('footnote of the title',
+                                              writeups.NOTE))
+        if _letters(text) not in first
+    ]
 
 
 def pdf_problems(pdf: pathlib.Path,
                  root: pathlib.Path,
                  runner: Runner = run_subprocess,
                  environ: Mapping[str, str] | None = None,
-                 rows: Sequence[writeups.Row] | None = None) -> list[str]:
-    """Checks what a PDF says of itself and, for a paper, that it holds
-    the generated facts (module docstring, "The check").
+                 title: str | None = None) -> list[str]:
+    """Checks what a PDF says of itself and, for a paper, its first page
+    (module docstring, "The check").
 
     Args:
         pdf: The PDF.
         root: Repository root, whose path the PDF may not hold.
         runner: Runs ``pdfinfo`` and ``pdftotext``; tests replace it.
         environ: The launcher's environment. Defaults to ``os.environ``.
-        rows: What the records say of the paper's results. None checks
-            what the PDF says of itself alone.
+        title: The paper's title. None checks what the PDF says of itself
+            alone.
 
     Returns:
         One message per violation.
@@ -426,17 +427,44 @@ def pdf_problems(pdf: pathlib.Path,
         if path in said or path in text:
             wrong.append('the PDF holds a path of the machine')
             break
-    if rows is not None:
+    if title is not None:
         # pdftotext ends every page with a form feed.
-        wrong += text_problems(text.split('\f'), rows)
+        wrong += text_problems(text.split('\f'), title)
     return wrong
+
+
+def prepare(top: pathlib.Path, root: pathlib.Path, title: str, domain: str,
+            results: Sequence[str]) -> tuple[str, list[str]]:
+    """Writes the generated files of a paper's ``latex/``: the frame and the
+    bibliography.
+
+    Args:
+        top: The paper's folder, made if it is not there.
+        root: Repository root, whose records they come from.
+        title: The paper's title.
+        domain: The paper's domain.
+        results: The results that the paper covers.
+
+    Returns:
+        The bibliography and its keys.
+
+    Raises:
+        writeups.WriteupError: If the title is not in its form.
+    """
+    bib, keys = writeups.bibliography(writeups.records(root, domain, results))
+    frame = writeups.frame_tex(title, bool(keys))
+    latex = top / writeups.LATEX_DIR
+    latex.mkdir(parents=True, exist_ok=True)
+    (latex / writeups.BIB_NAME).write_text(bib, encoding='utf-8')
+    (latex / writeups.MAIN_NAME).write_text(frame, encoding='utf-8')
+    return bib, keys
 
 
 def _source(
         root: pathlib.Path, facts: writeups.Facts
 ) -> tuple[list[writeups.Row], dict[str, str], str]:
-    """Writes the generated bibliography of a paper's ``latex/`` and
-    checks its source.
+    """Writes the generated files of a paper's ``latex/`` and checks its
+    source.
 
     Returns:
         What the records say of the paper's results, the writer's files,
@@ -446,18 +474,16 @@ def _source(
         BuildError: If the paper covers a result that it cannot cover, or
             its source does not pass the check of its form.
     """
-    latex = root / writeups.folder(facts.name) / writeups.LATEX_DIR
+    top = root / writeups.folder(facts.name)
     found, wrong = writeups.rows(root, facts.domain, facts.results)
     if wrong or not found:
         raise BuildError('the paper cannot cover its results: ' +
                          '; '.join(wrong or ['it names none']))
-    bib, keys = writeups.bibliography(
-        writeups.records(root, facts.domain, facts.results))
     try:
-        texts = writeups.writer_files(latex)
+        texts = writeups.writer_files(top / writeups.LATEX_DIR)
+        bib, keys = prepare(top, root, facts.title, facts.domain, facts.results)
     except writeups.WriteupError as error:
         raise BuildError(str(error)) from error
-    (latex / writeups.BIB_NAME).write_text(bib, encoding='utf-8')
     wrong = writeups.tex_problems(texts, facts.results, keys)
     if wrong:
         raise BuildError('the source does not pass the check of its form: ' +
@@ -467,7 +493,7 @@ def _source(
 
 def check_pdf(pdf: bytes,
               root: pathlib.Path,
-              rows: Sequence[writeups.Row],
+              title: str,
               runner: Runner = run_subprocess,
               environ: Mapping[str, str] | None = None) -> str:
     """Checks the PDF of a paper that was built (``pdf_problems``) and
@@ -479,7 +505,7 @@ def check_pdf(pdf: bytes,
     with tempfile.TemporaryDirectory(prefix='loopgt-writeup-') as scratch:
         path = pathlib.Path(scratch) / writeups.PDF_NAME
         path.write_bytes(pdf)
-        wrong = pdf_problems(path, root, runner, environ, rows)
+        wrong = pdf_problems(path, root, runner, environ, title)
         if wrong:
             raise BuildError('the PDF does not pass its check: ' +
                              '; '.join(wrong))
@@ -508,13 +534,14 @@ def write(root: pathlib.Path,
         BuildError: If the paper covers a result that it cannot cover, its
             source does not pass the check of its form, the build fails, or
             the PDF does not pass its check. The folder then holds the
-            bibliography of this call, and its PDF and README are as they
-            were.
+            generated files of this call in ``latex/``, and its PDF and
+            README are as they were.
     """
     top = root / writeups.folder(facts.name)
     found, texts, bib = _source(root, facts)
-    built = build(top / writeups.LATEX_DIR, facts.title, found, runner, environ)
-    digest = check_pdf(built.pdf, root, found, runner, environ)
+    built = build(top / writeups.LATEX_DIR, facts.title, facts.results, runner,
+                  environ)
+    digest = check_pdf(built.pdf, root, facts.title, runner, environ)
     checked = bool(facts.verifier) and (writeups.source_digest(texts)
                                         == facts.source)
     facts = dataclasses.replace(facts,
