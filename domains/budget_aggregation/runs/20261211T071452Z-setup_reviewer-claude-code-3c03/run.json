@@ -1,0 +1,37 @@
+{
+  "run_id": "20261211T071452Z-setup_reviewer-claude-code-3c03",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.345",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "feb8ebcee804324282556a71a312e56cc9ea8479",
+  "started": "2026-12-11T07:14:52+00:00",
+  "finished": "2026-12-11T07:19:03+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "budget_aggregation",
+  "review_kind": "content",
+  "reviewed_files": {
+    "domains/budget_aggregation/domain.json": "5d989606f8cce736d38c542de11c13630a70733ed8d81f4033802f0a940c9990",
+    "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91",
+    "lean/LoopGT/Domains/BudgetAggregation/Statements.lean": "7adc9b30d9732ef974d186169bae0ceb33b94e61917cd07983df4841ae8898de"
+  },
+  "reviewed_imports": {},
+  "review_sha256": "ea8a08b50d7e2501c7d9447de2ebf05391572ce9d3d9aa84cb0ea697971af4d5",
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 22,
+    "output_tokens": 16228,
+    "cache_read_input_tokens": 756634,
+    "cache_creation_input_tokens": 111077
+  }
+}

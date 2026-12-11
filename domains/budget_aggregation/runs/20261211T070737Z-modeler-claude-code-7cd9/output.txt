@@ -1,0 +1,20 @@
+The `budget_aggregation` pack is drafted from Bai, Xu and Li (GEB 162, 2027) and ready for the Setup Reviewer. `LoopGT.Domains.BudgetAggregation` builds, the Lean lint finds nothing, and `selftest`, `freeze check` and `status` pass. All 16 targets are still `sorry` for a Prover, and nothing is committed.
+
+## Files
+- **Lean:** `Setup.lean`, `Statements.lean` and stub proofs in `lean/LoopGT/Domains/BudgetAggregation/`. The scaffold also added one import line to `lean/LoopGT.lean`.
+- **Pack:** `domain.json`, `setup_review.md` and `sources.json` in `domains/budget_aggregation/`. I opened the DOI and its Crossref record.
+- **Decisions:** `notes/budget_aggregation_modeler_decisions.md`, which also has hints for the Provers.
+
+## Targets
+- **Non-emptiness:** one target.
+- **Calibration:** 15 targets covering Theorem 1, Proposition 1, Corollaries 1–5, Lemmas 2 and 3, and six checks on the definitions.
+
+## Open choices
+- **Instance:** it is the environment (voters, projects, norm). "No mechanism" is stated for each environment, because the paper lets the mechanism depend on the norm.
+- **Standing assumptions:** at least one voter, at least one project, and a genuine norm. Strict convexity is a separate condition, since the paper's Section 2 allows any norm.
+- **Domain of the norm:** it is defined only on the span of differences of divisions, as the paper says.
+- **Single-minded positive share:** it says some division is strictly worse for the voter, instead of using the paper's maximum. The two are equivalent because the maximum is attained.
+
+## For a human
+- **Ambiguous remark:** after Theorem 1 the paper says "each voter has some strictly convex norm-induced preferences", which could mean a different norm per voter. I kept one common norm, as in the paper's model and proofs.
+- **Additions to the source:** one target also says that dictatorships are strategy-proof and Pareto efficient, so Theorem 1 can't hold trivially. Another adds the condition of at least three projects to the claim that the ℓ₁ norm is not strictly convex.
