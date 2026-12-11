@@ -5,7 +5,7 @@
   "result_class": "property",
   "claim": "Solves the challenge budget_aggregation@efficient_strategyproof_dictatorship of Q19: a proof of the conjecture.",
   "trust_level": "L1",
-  "status": "candidate",
+  "status": "verified",
   "lean_theorem": "LoopGT.BudgetAggregation.EfficientStrategyproofDictatorshipProof.solution",
   "certificates": [],
   "review_verdict": null,
