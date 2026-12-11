@@ -74,8 +74,8 @@ theorem dictatorshipProperties : Stmt_dictatorshipProperties :=
       fun _ hA => ⟨hA.unanimous, hA.weaklyGroupStrategyProof,
         hA.weaklyGroupStrategyProof.strategyProof, hA.paretoEfficient hE⟩⟩⟩
 
-theorem reportOutcome : Stmt_reportOutcome := by
-  sorry
+theorem reportOutcome : Stmt_reportOutcome :=
+  ⟨familyNonempty, fun _ hE _ _ hA P i => hA.update_outcome hE P i⟩
 
 theorem twoVoterSegment : Stmt_twoVoterSegment := by
   sorry

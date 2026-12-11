@@ -131,3 +131,16 @@ efficient, and dictatorships exist. The `Witness` conjunct is
 *   **Hypotheses found unused.** `numProjects_pos`. `norm_definite` serves
     only for Pareto efficiency, and `numVoters_pos` only for the existence of
     a dictatorship.
+
+## `reportOutcome` (calibration)
+
+`Stmt_reportOutcome` is [BXL27], Lemma 2, for any norm: if a strategy-proof
+mechanism selects `q` and one voter changes her report to `q`, it still selects
+`q`. The `Witness` conjunct is `familyNonempty`.
+
+*   **Proof idea.** Let the voter's ideal division be `q`. Her old report
+    would give her `q`, with disutility `0`, so by strategy-proofness the
+    report `q` does too.
+*   **Helper lemmas.** In `Lemmas/Mechanisms.lean`:
+    `StrategyProof.update_outcome`.
+*   **Hypotheses found unused.** `numVoters_pos` and `numProjects_pos`.
