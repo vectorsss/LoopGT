@@ -1,0 +1,16 @@
+The refutation is proved: with the `ℓ_2` norm, two voters and three projects, no mechanism is strategy-proof, unanimous and proportional. The audit reports `LoopGT.BudgetAggregation.ProportionalUnanimousL2Refutation.solution` as `proved`, using only the three standard axioms. It is committed as `8fa78d4` on this branch and not pushed.
+
+**How the proof works.** Write `F(p, q)` for the outcome, and `a`, `b`, `c` for the unit divisions.
+- **Star shape:** by strategy-proofness and unanimity, the outcomes voter 1 can reach at a fixed report `q` form a set that is star-shaped around `q`.
+- **Lines:** proportionality then puts every `F((a+b)/2, q)` on the line through `(a+b)/2` and `c`, and every `F(p, (a+c)/2)` on the line through `(a+c)/2` and `b`. So `F((a+b)/2, (a+c)/2)` is the centroid.
+- **Contradiction:** at `p = (2a+b)/3` and `q = (2a+c)/3`, the outcome would have to satisfy five distance bounds that no division satisfies.
+
+**Checks.**
+- The Lean lint and the commit-message check pass.
+- `freeze check` passes.
+- `freeze check --ref origin/main` reports that `frozen.lock` differs from `origin/main`. My commit does not touch that file.
+
+ATTEMPT: proved refutation
+METHOD: For two voters and three projects, strategy-proofness and unanimity make each voter's option set star-shaped around the other's report; with proportionality this fixes enough outcomes that the profile ((2a+b)/3, (2a+c)/3) has no possible outcome.
+OBSTACLE: none
+SEARCHED: two voters, three projects, reports and outcomes on lattices, plus a limit model of two small blocs among fixed voters; SAT and numerical minimisation of the incentive violation; unsatisfiable with outcomes confined to the 1/12 or 1/24 lattice, but satisfiable or undecided once outcomes may be rounded by the full lattice error, so no finite contradiction was found this way
