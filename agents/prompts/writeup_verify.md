@@ -108,7 +108,7 @@ else:
     "note": "The text drops the hypothesis that ..."}],
  "citations": [
    {"key": "<key>", "supports": true, "note": ""}],
- "notes": ["Section 3, proof of Lemma 4: the second inequality needs ..."]}
+ "notes": ["<where>: <what is wrong there, and what a revision has to do>"]}
 ```
 
 *   `verdict`: `accept` or `revise`. Accept only if every theorem is
