@@ -5,7 +5,7 @@
   "result_class": "property",
   "claim": "Solves the challenge budget_aggregation@proportional_unanimous_four_projects of Q32: a proof of the conjecture.",
   "trust_level": "L1",
-  "status": "candidate",
+  "status": "verified",
   "lean_theorem": "LoopGT.BudgetAggregation.ProportionalUnanimousFourProjectsProof.solution",
   "certificates": [],
   "review_verdict": null,

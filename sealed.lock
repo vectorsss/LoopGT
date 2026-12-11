@@ -2242,6 +2242,34 @@
       ],
       "sealed_at": "2026-12-11T12:24:21+00:00"
     },
+    "budget_aggregation:proportional_unanimous_four_projects_proof": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "budget_aggregation@proportional_unanimous_four_projects",
+        "side": "proof",
+        "theorem": "LoopGT.BudgetAggregation.ProportionalUnanimousFourProjectsProof.solution",
+        "value": null
+      },
+      "domain": "budget_aggregation",
+      "files": {
+        "domains/budget_aggregation/claims/proportional_unanimous_four_projects_proof.json": "c93e859a42b723402cb46d4c4ecc4780dbfaa66a1208eb90f4e3c1a00b95bfc5",
+        "lean/LoopGT/Domains/BudgetAggregation/Claims/ProportionalUnanimousFourProjectsProof.lean": "3441992e5f222d58e3eb0b1283002bca4603fe7cfe266b37dc4b3ee6e5dad6fb"
+      },
+      "imports": {
+        "domains/budget_aggregation/challenges/proportional_unanimous_four_projects.json": "bb61a016354a8447c7abd519e45f49ef4d1169b99c6f862ed170115851960dc6",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/ProportionalUnanimousFourProjects.lean": "91714adb2bb89d27f731529db2093828807c2a2eb515e5934d205b8b0cab485a",
+        "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "budget_aggregation@proportional_unanimous_four_projects/calibration/20261211T202751Z"
+      ],
+      "sealed_at": "2026-12-11T21:17:10+00:00"
+    },
     "budget_aggregation:proportional_unanimous_l2_every_size_refutation": {
       "derived": {
         "axioms": [
