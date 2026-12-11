@@ -1,0 +1,19 @@
+I found no proof. The conjecture is probably false, and it already fails for two voters and three projects if every option set is convex. I committed nothing and left the work tree clean. I checked the argument below by hand only, not in Lean.
+
+**Setting.** Let `n = 2` and `m = 3`, and suppose a desired mechanism `A` exists. Write `O(p)` for the divisions one voter can reach when the other reports `p`. Strategy-proofness says that `A(p,p')` is a point of `O(p)` nearest to `p'`, and the same with the voters exchanged. Unanimity puts `p` in `O(p)`. Assume that all these sets are convex. Let `m_jk` be the midpoint of `e_j` and `e_k`.
+
+1.  **A lower bound near each edge.**
+    *   `A(e_0,e_1) = m_01`, so `A(e_0,m_01) = A(e_1,m_01) = m_01`. Let `O'(m_01)` be voter 1's options when voter 2 reports `m_01`. By convexity it is a segment of the altitude from `m_01` to `e_2`.
+    *   That segment is not a single point. Otherwise `m_01` and `m_02` would both lie in `O(e_2)`, and their midpoint is closer to `e_0` than `m_02 = A(e_2,e_0)`.
+    *   So there is `γ_2 > 0` such that, whenever `p_2 ≤ γ_2`, the point of `O(p)` nearest to `m_01` has share `p_2` of project 2, at the foot of `p` on the altitude. By convexity, every point of `O(p)` then has share at least `p_2` of project 2.
+    *   The same holds for every project and for both voters.
+2.  **Contradiction.** For small `t`, take `p = (1 - 3.5t, 2t, 1.5t)` and `p' = (1 - 3t, t, 2t)`. Step 1 gives `A(p,p')` shares of at least `2t` of both projects 1 and 2. So its squared distance from `p'` is at least `2t²`. But `|p - p'|² = 1.5t²`, so voter 2 gains by reporting `p`.
+
+**What stays open.** I could not remove the convexity assumption, so mechanisms with nonconvex option sets, such as discontinuous ones, are not excluded. A refutation of `stmt` needs only this step: prove that the option sets are convex, or run the argument without it.
+
+**Search.** I also ran a SAT search on grids, with reports and outcomes both restricted to grid points. Every grid I tried was satisfiable. That settles nothing, because a solution on a grid need not extend to a mechanism.
+
+ATTEMPT: failed
+METHOD: Tested whether the conjecture can hold by analysing the option sets of a two-voter, three-project mechanism by hand, with a SAT search on coarse grids as a check.
+OBSTACLE: The conjecture is probably false: for n = 2, m = 3 no mechanism with convex option sets works, because O(m_01) is then a nontrivial altitude segment, which forces A(p,p')_j >= max(p_j,p'_j) for j = 1, 2 near e_0, contradicted by p = (1-3.5t,2t,1.5t), p' = (1-3t,t,2t); a proof would need discontinuous or otherwise nonconvex mechanisms, so try the refutation and remove the convexity assumption.
+SEARCHED: two voters, three projects, reports on grids of step 1/2, 1/4 and 1/6, outcomes on grids of step 1/4 to 1/12; SAT solver (z3) without rounding tolerance; all satisfiable, which neither gives a mechanism nor refutes one
