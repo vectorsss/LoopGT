@@ -2049,6 +2049,34 @@
       ],
       "sealed_at": "2026-12-11T12:24:21+00:00"
     },
+    "budget_aggregation:proportional_unanimous_l2_refutation": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "budget_aggregation@proportional_unanimous_l2",
+        "side": "refutation",
+        "theorem": "LoopGT.BudgetAggregation.ProportionalUnanimousL2Refutation.solution",
+        "value": null
+      },
+      "domain": "budget_aggregation",
+      "files": {
+        "domains/budget_aggregation/claims/proportional_unanimous_l2_refutation.json": "1f4db80a46e90882fb00cd06b042d8cdeb731e41eca8163cd1fe9f98f5013c36",
+        "lean/LoopGT/Domains/BudgetAggregation/Claims/ProportionalUnanimousL2Refutation.lean": "4bff335af2fd50638f353fc25d789e8944be8c87f5bbbcb88b673dc2db781843"
+      },
+      "imports": {
+        "domains/budget_aggregation/challenges/proportional_unanimous_l2.json": "1fc522a0dd6fc04fb884811abb1a608e89d90f053e5c625e194ded5730406d2d",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/ProportionalUnanimousL2.lean": "950a226f29602b5244a0a527f94829f7b662822c6bad5b1c478f2cf1f81c4346",
+        "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "budget_aggregation@proportional_unanimous_l2/calibration/20261211T092528Z"
+      ],
+      "sealed_at": "2026-12-11T14:02:46+00:00"
+    },
     "budget_aggregation@efficient_strategyproof_dictatorship": {
       "domain": "budget_aggregation",
       "files": {
