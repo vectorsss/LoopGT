@@ -96,3 +96,19 @@ the environment with three projects and the `ℓ_1` norm.
 *   **Helper lemmas.** In `Lemmas/Lp.lean`: `IsLp.norm_half_diff` and
     `IsLp.norm_midpoint` (these norms) and `IsLp.not_strictlyConvex_one`.
 *   **Hypotheses found unused.** All of `Environment.Valid`.
+
+## `implications` (calibration)
+
+`Stmt_implications` collects the implications of [BXL27], Section 2.1, for any
+norm: weak group strategy-proofness implies strategy-proofness, Pareto
+efficiency implies unanimity, and proportionality implies sign
+proportionality. The `Witness` conjunct is `familyNonempty`.
+
+*   **Proof idea.** A single voter is a coalition. If all voters want `p`,
+    every other division is dominated by `p`. The share `1/n` of a positive
+    number of supporters is positive.
+*   **Helper lemmas.** In `Lemmas/Mechanisms.lean`:
+    `WeaklyGroupStrategyProof.strategyProof`, `ParetoEfficient.unanimous` and
+    `Proportional.signProportional`.
+*   **Hypotheses found unused.** `numProjects_pos`. The first implication uses
+    no field of `Environment.Valid`.

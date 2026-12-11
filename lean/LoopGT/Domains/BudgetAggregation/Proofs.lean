@@ -3,6 +3,7 @@ module
 public import LoopGT.Domains.BudgetAggregation.Statements
 public import LoopGT.Domains.BudgetAggregation.Lemmas.Geometry
 public import LoopGT.Domains.BudgetAggregation.Lemmas.Lp
+public import LoopGT.Domains.BudgetAggregation.Lemmas.Mechanisms
 
 /-!
 # Domain `budget_aggregation`: proofs
@@ -63,8 +64,9 @@ theorem l1NotStrictlyConvex : Stmt_l1NotStrictlyConvex :=
   ⟨⟨lpEnvironment 1 3 1 le_rfl, lpEnvironment_valid one_pos three_pos le_rfl,
     lpEnvironment_isLp 1 3 le_rfl, le_refl 3⟩, fun _ _ h => h.1.not_strictlyConvex_one h.2⟩
 
-theorem implications : Stmt_implications := by
-  sorry
+theorem implications : Stmt_implications :=
+  ⟨familyNonempty, fun _ hE _ _ => ⟨WeaklyGroupStrategyProof.strategyProof,
+    ParetoEfficient.unanimous hE, Proportional.signProportional hE⟩⟩
 
 theorem dictatorshipProperties : Stmt_dictatorshipProperties := by
   sorry
