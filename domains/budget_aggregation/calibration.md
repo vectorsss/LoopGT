@@ -22,3 +22,18 @@ so results about the family are not vacuously true.
     valid for `n, m ≥ 1`.
 *   **Hypotheses found unused.** None (the condition of the `Witness` is
     `True`).
+
+## `memDiffSpaceIff` (calibration)
+
+`Stmt_memDiffSpaceIff` describes the domain of the norm ([BXL27], Section 2):
+the differences of divisions span the vectors whose coordinates sum to `0`.
+The `Witness` conjunct is `familyNonempty`.
+
+*   **Proof idea.** The shares of both divisions sum to `1`, so those of a
+    difference sum to `0`, and so do those of a combination of differences.
+    Conversely, a vector `v` with coordinate sum `0` is
+    `∑_k v_k (e_k - e_0)`, where `e_k` assigns the whole budget to `k`.
+*   **Helper lemmas.** In `Lemmas/Geometry.lean`:
+    `sum_eq_zero_of_mem_diffSpace` and `mem_diffSpace_of_sum_eq_zero`, the two
+    directions.
+*   **Hypotheses found unused.** `numVoters_pos` and `norm_definite`.

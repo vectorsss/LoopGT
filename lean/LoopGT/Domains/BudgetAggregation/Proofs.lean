@@ -1,6 +1,7 @@
 module
 
 public import LoopGT.Domains.BudgetAggregation.Statements
+public import LoopGT.Domains.BudgetAggregation.Lemmas.Geometry
 
 /-!
 # Domain `budget_aggregation`: proofs
@@ -26,8 +27,9 @@ theorem supEnvironment_valid {n m : ℕ} (hn : 0 < n) (hm : 0 < m) : (supEnviron
 theorem familyNonempty : Stmt_nonempty :=
   ⟨supEnvironment 1 1, supEnvironment_valid one_pos one_pos, trivial⟩
 
-theorem memDiffSpaceIff : Stmt_memDiffSpaceIff := by
-  sorry
+theorem memDiffSpaceIff : Stmt_memDiffSpaceIff :=
+  ⟨familyNonempty, fun _ hE _ _ =>
+    ⟨sum_eq_zero_of_mem_diffSpace, mem_diffSpace_of_sum_eq_zero hE.numProjects_pos⟩⟩
 
 theorem triangleEquality : Stmt_triangleEquality := by
   sorry
