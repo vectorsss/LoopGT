@@ -159,8 +159,8 @@ theorem Environment.IsLp.norm_midpoint {E : Environment} (hE : E.IsLp 1) {a b c 
   norm_num
 
 /-- With at least three projects the `ℓ_1` norm is not strictly convex. -/
-theorem Environment.IsLp.not_strictlyConvex_one {E : Environment} (hE : E.IsLp 1) (hm : 3 ≤ E.numProjects) :
-    ¬ E.StrictlyConvex := by
+theorem Environment.IsLp.not_strictlyConvex_one {E : Environment} (hE : E.IsLp 1)
+    (hm : 3 ≤ E.numProjects) : ¬ E.StrictlyConvex := by
   intro hc
   let a : Fin E.numProjects := ⟨0, by omega⟩
   let b : Fin E.numProjects := ⟨1, by omega⟩
