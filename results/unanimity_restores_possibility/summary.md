@@ -1,0 +1,36 @@
+# Fair, unanimous and strategy-proof budget mechanisms for three and four projects
+
+**Statement.** In the budget aggregation model of Bai, Xu and Li (Games and
+Economic Behavior 2027), where voters dislike a division by its distance from
+their ideal one in a common norm:
+
+*   for three projects, every norm and any number of voters, some mechanism is
+    strategy-proof, unanimous, anonymous and sign proportional, and satisfies
+    single-minded positive share;
+*   the same holds for four projects and every norm that treats the projects
+    alike, such as every `l_p` norm with `p >= 1`;
+*   with the `l_2` norm and any number of projects, some mechanism is
+    strategy-proof, unanimous and anonymous. It is not claimed to be fair.
+
+**Trust level.** L1: `unanimityRestoresPossibility` is proved in Lean against
+the sealed Setup, with the standard axioms only.
+
+**Audit.** `python -m loopgt audit budget_aggregation --only
+LoopGT.BudgetAggregation.UnanimityRestoresPossibility.unanimityRestoresPossibility`:
+`proved`; axioms `propext`, `Classical.choice`, `Quot.sound`.
+
+**Review level.** `draft`: the claim unit is not yet sealed or frozen. The
+Setup is at level `agent`.
+
+**Why it matters.** Bai, Xu and Li prove that with a strictly convex norm and
+at least three projects no strategy-proof mechanism is Pareto efficient and
+sign proportional, and ask for mechanisms under a weaker efficiency
+condition. The claim shows that weakening it to unanimity reverses their
+result for three projects, whatever the norm, and for four projects and the
+usual norms. The mechanism is simple: start from a
+default division and move along fixed axes only as far as all voters agree.
+For the `l_2` norm, two voters and three projects, sign proportionality cannot
+be raised to proportionality: a sealed result of this domain excludes that. That coordinate-wise medians
+along suitable axes are strategy-proof on the whole plane is known; that they
+stay in the simplex and can be made fair there is the new part. Five or more
+projects remain open.

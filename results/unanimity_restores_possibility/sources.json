@@ -1,0 +1,65 @@
+{
+  "sources": [
+    {
+      "authors": ["X. Bai", "G. Xu", "W. Li"],
+      "title": "Strategy-proofness, Pareto efficiency, and sign proportionality in budget aggregation with strictly convex norm-induced preferences: An impossibility result",
+      "venue": "Games and Economic Behavior 162, article 104086",
+      "year": 2027,
+      "doi": "10.1016/j.geb.2026.104086",
+      "arxiv": null,
+      "links": ["https://doi.org/10.1016/j.geb.2026.104086"],
+      "read": "full",
+      "note": "Published version, from the copy in notes/sources/bai2026.pdf: Section 2 in part, Corollaries 2 and 3 and Section 5 read, the rest searched for unanimity and for mechanisms; Theorem 1 and Corollary 4 as the sealed Statements.lean of the domain states them.",
+      "full_names": ["Xindi Bai", "Genjiu Xu", "Wenzhong Li"],
+      "uses": [
+        {"role": "model", "place": "Section 2", "value": null},
+        {"role": "poses_question", "place": "Section 5 (strategy-proof mechanisms for strictly convex norms, starting by weakening Pareto efficiency)", "value": null, "answered": "part"}
+      ]
+    },
+    {
+      "authors": ["R. Freeman", "D. M. Pennock", "D. Peters", "J. Wortman Vaughan"],
+      "title": "Truthful aggregation of budget proposals",
+      "venue": "Journal of Economic Theory 193, article 105234",
+      "year": 2021,
+      "doi": "10.1016/j.jet.2021.105234",
+      "arxiv": "1905.00457v2",
+      "links": ["https://arxiv.org/abs/1905.00457v2"],
+      "read": "full",
+      "note": "Read as arXiv:1905.00457v2, whose numbering is used: Sections 6 and 7 at the cited places, the rest searched for unanimity, range respect and the l_2 norm.",
+      "full_names": ["Rupert Freeman", "David M. Pennock", "Dominik Peters", "Jennifer Wortman Vaughan"],
+      "uses": [
+        {"role": "contains_result", "place": "Section 6 (range respecting and proportional moving-phantom mechanisms)", "value": "fair mechanisms for the l_1 norm: three projects, and four with p = 1"},
+        {"role": "poses_question", "place": "Section 7 (incentive-compatible mechanisms for the l_2 or the l_infinity distance)", "value": null, "answered": "part"}
+      ]
+    },
+    {
+      "authors": ["A. Gershkov", "B. Moldovanu", "X. Shi"],
+      "title": "Monotonic norms and orthogonal issues in multidimensional voting",
+      "venue": "Journal of Economic Theory 189, article 105103",
+      "year": 2020,
+      "doi": "10.1016/j.jet.2020.105103",
+      "arxiv": null,
+      "links": ["https://pluto.huji.ac.il/~alexg/pdf/monotonic10.pdf"],
+      "read": "full",
+      "note": "Read as the authors' version of 27 July 2020: Sections 1 to 3 and 6.1 at the cited places, the rest searched for bounded outcome spaces; the outcome space is R^d throughout.",
+      "full_names": ["Alex Gershkov", "Benny Moldovanu", "Xianwen Shi"],
+      "uses": [
+        {"role": "construction", "place": "Theorem 1 and Theorem 5 (coordinate-wise medians in a basis with an orthant-monotonic norm; Auerbach bases)", "value": null}
+      ]
+    },
+    {
+      "authors": ["H. Peters", "H. van der Stel", "T. Storcken"],
+      "title": "Generalized median solutions, strategy-proofness and strictly convex norms",
+      "venue": "ZOR - Methods and Models of Operations Research 38, pages 19-53",
+      "year": 1993,
+      "doi": "10.1007/BF01416005",
+      "arxiv": null,
+      "links": ["https://doi.org/10.1007/BF01416005"],
+      "read": "quoted",
+      "note": "The publisher's page asks for a login. Known from what Gershkov, Moldovanu and Shi, Section 1, report of it: on the plane, coordinate-wise medians are strategy-proof exactly along two mutually Birkhoff-James orthogonal directions, which exist for every strictly convex norm.",
+      "uses": [
+        {"role": "construction", "place": "the case of the plane", "value": null}
+      ]
+    }
+  ]
+}
