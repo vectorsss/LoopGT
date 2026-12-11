@@ -7,3 +7,12 @@ sign proportionality in budget aggregation with strictly convex norm-induced
 preferences: An impossibility result*, Games and Economic Behavior 162 (2027)
 104086. Entries come from `setup_review.md`, `setup_review_agent.md` and
 `calibration.md`.
+
+## The flat faces of the `ℓ_1` unit sphere
+
+*   **Where**: Section 1, "flat faces of the `ℓ_1` and `ℓ_∞` unit spheres".
+*   **Found**: an unstated assumption. On the space of the differences of
+    divisions the `ℓ_1` norm fails to be strictly convex from three projects
+    on, the case of the paper's theorems. With two projects that space is a
+    line, and every norm on it is strictly convex.
+*   **Lean target**: `l1NotStrictlyConvex`.

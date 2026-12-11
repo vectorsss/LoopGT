@@ -5,7 +5,8 @@ public import LoopGT.Domains.BudgetAggregation.Lemmas.Geometry
 /-!
 # Domain `budget_aggregation`: the `ℓ_p` norms
 
-The environment with the `ℓ_p` norm, and the strict convexity of that norm for `p > 1`.
+The environment with the `ℓ_p` norm, the strict convexity of that norm for `p > 1`, and
+its failure for `p = 1` with at least three projects.
 -/
 
 @[expose] public section
@@ -74,7 +75,7 @@ theorem abs_midpoint_rpow {p : ℝ} (hp : 1 < p) (a b : ℝ) :
       (by norm_num) (by norm_num) (by norm_num))
 
 /-- The `ℓ_p` norm is strictly convex for `p > 1`. -/
-theorem IsLp.strictlyConvex {E : Environment} {p : ℝ} (hp : 1 < p) (hE : E.IsLp p) :
+theorem Environment.IsLp.strictlyConvex {E : Environment} {p : ℝ} (hp : 1 < p) (hE : E.IsLp p) :
     E.StrictlyConvex := by
   have hp0 : 0 < p := by linarith
   have hsum : ∀ v, E.norm v = 1 → ∑ j, |v.1 j| ^ p = 1 := by
@@ -99,5 +100,77 @@ theorem IsLp.strictlyConvex {E : Environment} {p : ℝ} (hp : 1 < p) (hE : E.IsL
     _ = 1 := by
         rw [Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum, hsum x hx, hsum y hy]
         norm_num
+
+/-! ## The `ℓ_1` norm -/
+
+theorem Environment.IsLp.norm_one {E : Environment} (hE : E.IsLp 1) (v : diffSpace E.numProjects) :
+    E.norm v = ∑ j, |v.1 j| := by
+  rw [hE v]
+  simp
+
+/-- The vector `(e_a - e_b) / 2` has `ℓ_1` norm `1`. -/
+theorem Environment.IsLp.norm_half_diff {E : Environment} (hE : E.IsLp 1) {a b : Fin E.numProjects}
+    (hab : a ≠ b) : E.norm ((1 / 2 : ℝ) • (unitDivision a).diff (unitDivision b)) = 1 := by
+  have h : ∀ j, |((1 / 2 : ℝ) • (unitDivision a).diff (unitDivision b)).1 j| =
+      (if j = a then 1 / 2 else 0) + (if j = b then 1 / 2 else 0) := by
+    intro j
+    simp only [Division.diff, unitDivision, Submodule.coe_smul, Pi.smul_apply, Pi.sub_apply,
+      smul_eq_mul]
+    by_cases ha : j = a
+    · subst ha
+      simp only [ite_true, ite_eq_right hab]
+      norm_num
+    · by_cases hb : j = b
+      · simp only [ite_eq_right ha, ite_eq_left hb]
+        norm_num
+      · simp [ha, hb]
+  rw [hE.norm_one, Finset.sum_congr rfl fun j _ => h j, Finset.sum_add_distrib]
+  simp
+  norm_num
+
+/-- The vector `(2 e_a - e_b - e_c) / 4`, the midpoint of `(e_a - e_b) / 2` and `(e_a - e_c) / 2`,
+has `ℓ_1` norm `1`. -/
+theorem Environment.IsLp.norm_midpoint {E : Environment} (hE : E.IsLp 1) {a b c : Fin E.numProjects}
+    (hab : a ≠ b) (hac : a ≠ c) (hbc : b ≠ c) :
+    E.norm ((1 / 2 : ℝ) • ((1 / 2 : ℝ) • (unitDivision a).diff (unitDivision b) +
+      (1 / 2 : ℝ) • (unitDivision a).diff (unitDivision c))) = 1 := by
+  have h : ∀ j, |((1 / 2 : ℝ) • ((1 / 2 : ℝ) • (unitDivision a).diff (unitDivision b) +
+      (1 / 2 : ℝ) • (unitDivision a).diff (unitDivision c))).1 j| =
+      (if j = a then 1 / 2 else 0) + (if j = b then 1 / 4 else 0) +
+        (if j = c then 1 / 4 else 0) := by
+    intro j
+    simp only [Division.diff, unitDivision, Submodule.coe_smul, Submodule.coe_add, Pi.add_apply,
+      Pi.smul_apply, Pi.sub_apply, smul_eq_mul]
+    by_cases ha : j = a
+    · subst ha
+      simp only [ite_true, ite_eq_right hab, ite_eq_right hac]
+      norm_num
+    · by_cases hb : j = b
+      · subst hb
+        simp only [ite_eq_right ha, ite_true, ite_eq_right hbc]
+        norm_num
+      · by_cases hc : j = c
+        · simp only [ite_eq_right ha, ite_eq_right hb, ite_eq_left hc]
+          norm_num
+        · simp [ha, hb, hc]
+  rw [hE.norm_one, Finset.sum_congr rfl fun j _ => h j, Finset.sum_add_distrib,
+    Finset.sum_add_distrib]
+  simp
+  norm_num
+
+/-- With at least three projects the `ℓ_1` norm is not strictly convex. -/
+theorem Environment.IsLp.not_strictlyConvex_one {E : Environment} (hE : E.IsLp 1) (hm : 3 ≤ E.numProjects) :
+    ¬ E.StrictlyConvex := by
+  intro hc
+  let a : Fin E.numProjects := ⟨0, by omega⟩
+  let b : Fin E.numProjects := ⟨1, by omega⟩
+  let c : Fin E.numProjects := ⟨2, by omega⟩
+  have hab : a ≠ b := by simp [a, b]
+  have hac : a ≠ c := by simp [a, c]
+  have hbc : b ≠ c := by simp [b, c]
+  refine (hc _ _ (hE.norm_half_diff hab) (hE.norm_half_diff hac) fun h => ?_).ne
+    (hE.norm_midpoint hab hac hbc)
+  have hb := congrFun (congrArg Subtype.val h) b
+  simp [Division.diff, unitDivision, hab.symm, hbc] at hb
 
 end LoopGT.BudgetAggregation

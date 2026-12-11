@@ -82,3 +82,17 @@ Corollary 1).
     `ℓ_p` norm), `abs_midpoint_rpow` (the inequality for two numbers) and
     `IsLp.strictlyConvex`. From Mathlib, `strictConvexOn_rpow`.
 *   **Hypotheses found unused.** All of `Environment.Valid`.
+
+## `l1NotStrictlyConvex` (calibration)
+
+`Stmt_l1NotStrictlyConvex`: with at least three projects the `ℓ_1` norm is not
+strictly convex ([BXL27], Section 1, on the flat faces of its unit sphere).
+[BXL27] does not name the condition `m ≥ 3`; with two projects the domain of
+the norm is a line, and every norm on it is strictly convex. The witness is
+the environment with three projects and the `ℓ_1` norm.
+
+*   **Proof idea.** `(e_0 - e_1) / 2` and `(e_0 - e_2) / 2` are distinct and
+    have norm `1`, and so has their midpoint `(2 e_0 - e_1 - e_2) / 4`.
+*   **Helper lemmas.** In `Lemmas/Lp.lean`: `IsLp.norm_half_diff` and
+    `IsLp.norm_midpoint` (these norms) and `IsLp.not_strictlyConvex_one`.
+*   **Hypotheses found unused.** All of `Environment.Valid`.

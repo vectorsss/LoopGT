@@ -59,8 +59,9 @@ theorem lpStrictlyConvex : Stmt_lpStrictlyConvex := fun p hp =>
   ⟨⟨lpEnvironment 1 1 p hp.le, lpEnvironment_valid one_pos one_pos hp.le,
     lpEnvironment_isLp 1 1 hp.le⟩, fun _ _ hE => IsLp.strictlyConvex hp hE⟩
 
-theorem l1NotStrictlyConvex : Stmt_l1NotStrictlyConvex := by
-  sorry
+theorem l1NotStrictlyConvex : Stmt_l1NotStrictlyConvex :=
+  ⟨⟨lpEnvironment 1 3 1 le_rfl, lpEnvironment_valid one_pos three_pos le_rfl,
+    lpEnvironment_isLp 1 3 le_rfl, le_refl 3⟩, fun _ _ h => h.1.not_strictlyConvex_one h.2⟩
 
 theorem implications : Stmt_implications := by
   sorry
