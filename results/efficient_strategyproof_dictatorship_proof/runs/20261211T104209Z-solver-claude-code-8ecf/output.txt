@@ -1,0 +1,17 @@
+The conjecture holds, and Lean has proved it. The solution `efficient_strategyproof_dictatorship_proof` is committed on this branch. The audit reports `proved`, using only `propext`, `Classical.choice` and `Quot.sound`. The Lean lint, commit-message and result-review gates and the local `freeze check` pass.
+
+`freeze check --ref origin/main` reports one difference, in `frozen.lock`. My commit doesn't touch that file: `origin/main` has a later commit to it that this branch doesn't contain.
+
+**How the proof works**
+1. **Down to three blocks.** Take a smallest block of voters that wins against everyone else; this uses the two-block dictatorship lemma already in the repository. If that block is one voter, they are a dictator. Otherwise, split it in two; with the remaining voters this gives three blocks in which any two that agree decide.
+2. **From the simplex to the plane.** Zooming in at the centre of the simplex and taking a limit along an ultrafilter turns this into a three-voter majority rule. It is strategy-proof, its outcomes stay in the convex hull of the reports, and it lives on a Euclidean space of dimension `m − 1 ≥ 3`.
+3. **No such rule exists.**
+   - Call `(p, q)` a corner if reports `p`, `q` and `0` give outcome `0`.
+   - A corner with the smallest possible angle, over all such rules, forces some rule to have a right-angled corner.
+   - In dimension at least 3, that corner can be turned into every orthogonal pair.
+   - On the equilateral triangle `0, e₁+e₂, e₁+e₃`, the outcome would then be the midpoint of two different sides, which is a contradiction.
+
+ATTEMPT: proved
+METHOD: A smallest winning coalition reduces a non-dictatorship to a three-block majority rule, an ultrafilter blow-up at the simplex's centre moves it to Euclidean space of dimension m-1 >= 3, and an extremal-corner argument shows no such rule exists there.
+OBSTACLE: none
+SEARCHED: none
