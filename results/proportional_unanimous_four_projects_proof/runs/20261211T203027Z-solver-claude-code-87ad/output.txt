@@ -1,0 +1,28 @@
+I proved both parts of `budget_aggregation@proportional_unanimous_four_projects`, so the conjecture holds. The solution is committed on the current branch as `c0c417d`; I did not push or open a pull request.
+
+**Checks I ran:**
+- `python -m loopgt audit budget_aggregation --only …ProportionalUnanimousFourProjectsProof.solution` reports `proved`, from `propext`, `Classical.choice` and `Quot.sound` alone. I re-ran it on the committed tree.
+- The Lean lint under the strict rules found nothing forbidden.
+- `freeze check` reports frozen files OK.
+- The review gate reports "result reviews OK".
+- `status` lists the solution as `candidate`.
+
+**Part 1** (`ℓ₂` norm, three projects, every even n = 2k: no mechanism is strategy-proof, unanimous and proportional), in `PartOne.lean`:
+- From a mechanism for 2k voters, I build one for two voters: the first k voters all report p and the last k all report q.
+- That rule is strategy-proof, because a block can change its report one voter at a time and no single step helps. It is unanimous, and it gives the mean of two unit divisions.
+- The sealed solution `proportional_unanimous_l2_refutation` shows that no such two-voter rule exists, so neither does the 2k-voter mechanism.
+
+**Part 2** (four projects, every symmetric norm, every n ≥ 1: such a mechanism exists, and it is also anonymous), in `Cube.lean`, `Median.lean` and `PartTwo.lean`:
+- Use the coordinates in which the four-project simplex sits inside the cube [−1, 1]³: a = q₀+q₁−q₂−q₃, b = q₀−q₁+q₂−q₃, c = q₀−q₁−q₂+q₃.
+- In these coordinates a symmetric norm is unchanged by any permutation or change of sign of (a, b, c). So it can only grow when |a|, |b| or |c| grows.
+- The mechanism takes, in each coordinate, the median of the n reports and n+1 fixed values at −1 + 2k/n.
+- No voter can move any of the three medians closer to her own value, so the mechanism is strategy-proof for every such norm.
+- It is unanimous and anonymous. It is proportional because, when every voter backs one project, each coordinate is ±1 and each median equals the mean.
+- A counting argument shows the result is always a valid division. A random search over n ≤ 7 had found no counterexample before I proved it.
+
+**One decision for you:** part 1 imports the proof module of the sealed solution `proportional_unanimous_l2_refutation`, rather than copying its roughly 450 lines. No other solution imports another's proof, but I found no rule against it, and the lint and gates accept it. My solution's seal will depend on that file staying unchanged.
+
+ATTEMPT: proved stmt
+METHOD: Part 1 reduces every even n to the sealed n = 2 refutation by giving each report to a block of n/2 voters; part 2 is the median with uniform phantoms in each cube coordinate of the tetrahedron, strategy-proof because a symmetric norm on four projects is monotone in the absolute values of those coordinates.
+OBSTACLE: none
+SEARCHED: none

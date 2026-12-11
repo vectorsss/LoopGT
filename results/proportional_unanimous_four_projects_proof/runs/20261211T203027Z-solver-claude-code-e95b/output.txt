@@ -1,0 +1,31 @@
+I made no commit: the refutation can't be proved, because the conjecture `stmt` is true. `¬ stmt` would need part 1 or part 2 of the challenge to fail, and both hold. The role says to stop and report in that case, so I wrote no solution and proved nothing in its place. The working tree is clean.
+
+**Part 1 holds for every even n.** Take n = 2k and suppose some mechanism A_n is strategy-proof, unanimous and proportional for the ℓ_2 norm and three projects. Define a two-voter mechanism by A₂(p, p′) = A_n(p, …, p, p′, …, p′), with k copies of each report. It is unanimous and proportional. It is also strategy-proof: a two-voter misreport is k single-voter misreports in a row, and each one leaves the voter no better off. But the solution `proportional_unanimous_l2_refutation`, already on `main`, rules out any such mechanism for two voters and three projects. So no n = 2k has one. The challenge's calibration (`Stmt_everyEvenNumber`) mentions this reduction but does not prove it.
+
+**Part 2 holds for every symmetric norm and every n ≥ 1.** Write a division q of four projects in "cube coordinates":
+- x = q₀+q₁−q₂−q₃
+- y = q₀−q₁+q₂−q₃
+- z = q₀−q₁−q₂+q₃
+
+In these coordinates the four unit divisions are alternate corners of the cube [−1, 1]³.
+
+1. **The norm only sees the sizes of x, y and z.** Permuting the projects permutes x, y and z with sign changes; for example, swapping projects 0 and 1 maps (x, y, z) to (x, −z, −y). Every norm also has ‖−v‖ = ‖v‖. Together, a symmetric norm doesn't change under any permutation or sign change of x, y and z. A norm with those symmetries can only grow when |x|, |y| and |z| each grow.
+2. **The mechanism.** On each of x, y and z separately, take the median of the n reports and the n−1 fixed values −1+2k/n, k = 1, …, n−1 (a "uniform phantom median").
+3. **It has every property part 2 asks for.**
+   - Strategy-proof: no misreport moves any coordinate closer to the voter's own value, so by step 1 no misreport lowers her disutility.
+   - Unanimous and anonymous: medians are.
+   - Proportional: in a profile where every voter puts the whole budget on one project, each voter's x is ±1. If K voters have x = +1, the median is −1+2K/n, which is the proportional x. The same holds for y and z.
+4. **The outcome is always a division.**
+   - Put U = (1+x)/2 = q₀+q₁, V = (1+y)/2 = q₀+q₂ and W = (1+z)/2 = q₀+q₃. The constraint q₀ ≥ 0 is U+V+W ≥ 1. The other three constraints follow from this one by the sign symmetry, because the fixed values are symmetric about 0.
+   - At most nU voters report a value above the median U, and likewise for V and W.
+   - If U+V+W < 1, fewer than n voters are above the median in any coordinate. So some voter is at or below all three medians, which gives her u+v+w < 1. But every division has u+v+w = 1+2q₀ ≥ 1, so U+V+W ≥ 1.
+   - A random search of 200,000 profiles for each n from 2 to 8 found no outcome outside the simplex either.
+
+The repository's claim `unanimity_restores_possibility` uses a related axis argument for four projects. With the cube axes and these fixed values it gives proportionality, not just sign proportionality.
+
+Since `stmt` is true, the next attempt in this direction will fail too. The **proof** direction looks achievable: part 1 needs the existing two-voter result plus the duplication step, and part 2 needs the cube-coordinate median in Lean.
+
+ATTEMPT: failed
+METHOD: Looked for an environment that refutes one of the two parts and found by hand a construction and an argument that show both parts hold, so `¬ stmt` is false.
+OBSTACLE: The conjecture is true. Part 1 reduces to the two-voter ℓ_2 impossibility already sealed on `main`, by giving each report to k voters. Part 2 holds because every symmetric norm on four projects only sees the absolute values of the coordinates x = q₀+q₁−q₂−q₃, y = q₀−q₁+q₂−q₃, z = q₀−q₁−q₂+q₃, so the coordinate-wise median with fixed values −1+2k/n is strategy-proof, unanimous, anonymous and proportional, and a counting argument keeps it in the simplex. The next attempt should prove `stmt` instead.
+SEARCHED: four projects, cube-coordinate median with fixed values −1+2k/n, n = 2..8; random search, 200000 profiles per n; no outcome outside the simplex
