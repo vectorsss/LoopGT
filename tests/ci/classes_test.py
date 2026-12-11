@@ -223,8 +223,8 @@ class PartTest(unittest.TestCase):
         self.assertTrue(set(classes.REVIEWED) <= set(classes.PARTS))
 
 
-class DecideTest(git_fixture.GitTestCase):
-    """Who merges a pull request that is one segment."""
+class _DecideTestCase(git_fixture.GitTestCase):
+    """A domain and a tool on main, and the decision on a branch."""
 
     def setUp(self):
         super().setUp()
@@ -248,6 +248,10 @@ class DecideTest(git_fixture.GitTestCase):
         return classes.decide(self.root, self.base, 'HEAD', rules, _OWNERS,
                               policy or _POLICY)
 
+
+class DecideTest(_DecideTestCase):
+    """Who merges a pull request that is one segment."""
+
     def test_code_of_a_maintainer_needs_no_person(self):
         self.commit({'loopgt/tool.py': 'x = 2\n', 'docs/tool.md': 'Use it.\n'})
         found = self.decide()
@@ -266,77 +270,6 @@ class DecideTest(git_fixture.GitTestCase):
                                  (f'its author "{author}" is no maintainer',))
         # A login is the same in any case.
         self.assertEqual(self.decide(author='Owner').who, classes.AUTO)
-
-    def test_a_bot_of_the_policy_adds_what_machines_and_reviews_decide(self):
-        self.commit({
-            'results/better/claim.md': 'A claim.\n',
-            'results/better/result.json': _RECORD,
-            'results/better/runs.json': '[]\n'
-        })
-        found = self.decide(branch='agent/better', author=_BOT)
-        self.assertEqual((found.who, found.reasons), (classes.AUTO, ()))
-        # Under whatever name its branch has, and in any case of its login.
-        found = self.decide(branch='fix', author='Helper[bot]')
-        self.assertEqual(found.who, classes.AUTO)
-        # Another bot's is the owner's.
-        found = self.decide(author='other[bot]')
-        self.assertEqual(found.reasons,
-                         ('its author "other[bot]" is no maintainer',))
-
-    def test_a_bot_sends_no_code_and_no_model_without_the_owner(self):
-        self.commit({
-            'loopgt/new.py': 'x = 2\n',
-            'domains/toy/notes.md': 'One.\n',
-            'results/better/result.json': _RECORD
-        })
-        found = self.decide(branch='agent/better', author=_BOT)
-        self.assertEqual(
-            found.reasons,
-            ('its part "model" is the owner\'s in the pull request of the bot '
-             '"helper[bot]": domains/toy/notes.md',
-             'its part "code" is the owner\'s in the pull request of the bot '
-             '"helper[bot]": loopgt/new.py'))
-        # What the policy gives to the owner for everybody is said once.
-        self.commit({'loopgt/website/new.py': 'x = 1\n'})
-        found = self.decide(branch='agent/better', author=_BOT)
-        self.assertEqual(
-            len([
-                reason for reason in found.reasons
-                if 'loopgt/website/new.py' in reason
-            ]), 1)
-
-    def test_a_bot_changes_and_deletes_nothing_without_the_owner(self):
-        self.base = self.commit({
-            'results/old/claim.md': 'A claim.\n',
-            'results/old/result.json': _RECORD
-        })
-        said = ('what it changes or deletes of "main" is the owner\'s in the '
-                'pull request of the bot "helper[bot]": results/old/claim.md',)
-        self.commit({'results/old/claim.md': 'Another.\n'})
-        found = self.decide(branch='agent/old', author=_BOT)
-        self.assertEqual(found.reasons, said)
-        self.assertEqual(self.decide(branch='agent/old').reasons, ())
-        self.git('rm', '-q', 'results/old/claim.md')
-        self.git('commit', '-q', '-m', 'Delete.')
-        found = self.decide(branch='agent/old', author=_BOT)
-        self.assertEqual(found.reasons, said)
-
-    def test_a_bot_adds_nothing_that_counts_once_merged(self):
-        for record, said in (
-            ({
-                'status': 'candidate',
-                'informal_of': {}
-            }, 'its informal result "better" is the owner\'s in'),
-            ({
-                'status': 'verified'
-            }, 'its result "better" is the owner\'s in'),
-        ):
-            with self.subTest(said=said):
-                self.commit({'results/better/result.json': json.dumps(record)})
-                reason, = self.decide(branch='agent/better',
-                                      author=_BOT).reasons
-                self.assertTrue(reason.startswith(said), reason)
-                self.assertEqual(self.decide(branch='agent/better').reasons, ())
 
     def test_a_result_that_its_review_left_out_is_the_owners(self):
         file = 'results/better/result.json'
@@ -508,6 +441,106 @@ class DecideTest(git_fixture.GitTestCase):
         self.commit({f'core/file{number}.py': 'x\n' for number in range(8)})
         reason, = self.decide().reasons
         self.assertTrue(reason.endswith('core/file4.py and 3 more'), reason)
+
+
+class BotTest(_DecideTestCase):
+    """Who merges the pull request of a bot that the policy names."""
+
+    def test_a_bot_of_the_policy_adds_what_machines_and_reviews_decide(self):
+        self.commit({
+            'results/better/claim.md': 'A claim.\n',
+            'results/better/result.json': _RECORD,
+            'results/better/runs.json': '[]\n'
+        })
+        found = self.decide(branch='agent/better', author=_BOT)
+        self.assertEqual((found.who, found.reasons), (classes.AUTO, ()))
+        # Under whatever name its branch has, and in any case of its login.
+        found = self.decide(branch='fix', author='Helper[bot]')
+        self.assertEqual(found.who, classes.AUTO)
+        # Another bot's is the owner's.
+        found = self.decide(author='other[bot]')
+        self.assertEqual(found.reasons,
+                         ('its author "other[bot]" is no maintainer',))
+
+    def test_a_bot_sends_no_code_and_no_model_without_the_owner(self):
+        self.commit({
+            'loopgt/new.py': 'x = 2\n',
+            'domains/toy/notes.md': 'One.\n',
+            'results/better/result.json': _RECORD
+        })
+        found = self.decide(branch='agent/better', author=_BOT)
+        self.assertEqual(
+            found.reasons,
+            ('its part "model" is the owner\'s in the pull request of the bot '
+             '"helper[bot]": domains/toy/notes.md',
+             'its part "code" is the owner\'s in the pull request of the bot '
+             '"helper[bot]": loopgt/new.py'))
+        # What the policy gives to the owner for everybody is said once.
+        self.commit({'loopgt/website/new.py': 'x = 1\n'})
+        found = self.decide(branch='agent/better', author=_BOT)
+        self.assertEqual(
+            len([
+                reason for reason in found.reasons
+                if 'loopgt/website/new.py' in reason
+            ]), 1)
+
+    def test_a_bot_changes_and_deletes_nothing_without_the_owner(self):
+        self.base = self.commit({
+            'results/old/claim.md': 'A claim.\n',
+            'results/old/result.json': _RECORD
+        })
+        said = ('what it changes or deletes of "main" is the owner\'s in the '
+                'pull request of the bot "helper[bot]": results/old/claim.md',)
+        self.commit({'results/old/claim.md': 'Another.\n'})
+        found = self.decide(branch='agent/old', author=_BOT)
+        self.assertEqual(found.reasons, said)
+        self.assertEqual(self.decide(branch='agent/old').reasons, ())
+        self.git('rm', '-q', 'results/old/claim.md')
+        self.git('commit', '-q', '-m', 'Delete.')
+        found = self.decide(branch='agent/old', author=_BOT)
+        self.assertEqual(found.reasons, said)
+
+    def test_a_bot_adds_what_a_result_has_and_no_other_file(self):
+        self.commit({
+            'domains/toy/claims/better.json': '{}\n',
+            'lean/LoopGT/Domains/Toy/Claims/Better.lean': 'module\n',
+            'lean/LoopGT/Domains/Toy/Claims/Better/Proof.lean': 'module\n',
+            'results/better/result.json': _RECORD
+        })
+        found = self.decide(branch='agent/better', author=_BOT)
+        self.assertEqual(found.reasons, ())
+        odd = ('results/better/Makefile', 'results/better/notes/more.md',
+               'results/better/tool.py', 'results/better/x.lean')
+        self.commit({path: 'x\n' for path in odd})
+        reason, = self.decide(branch='agent/better', author=_BOT).reasons
+        self.assertTrue(reason.startswith('what is no file of a result is'))
+        for path in odd:
+            self.assertIn(path, reason)
+
+    def test_a_solution_without_a_record_is_the_owners(self):
+        self.commit(
+            {'domains/toy/claims/better.json': '{"challenge": "bound"}\n'})
+        found = self.decide(branch='agent/better', author=_BOT)
+        self.assertEqual(
+            found.reasons,
+            ('the record of its result "better" is gone or does not read',))
+
+    def test_a_bot_adds_nothing_that_counts_once_merged(self):
+        for record, said in (
+            ({
+                'status': 'candidate',
+                'informal_of': {}
+            }, 'its informal result "better" is the owner\'s in'),
+            ({
+                'status': 'verified'
+            }, 'its result "better" is the owner\'s in'),
+        ):
+            with self.subTest(said=said):
+                self.commit({'results/better/result.json': json.dumps(record)})
+                reason, = self.decide(branch='agent/better',
+                                      author=_BOT).reasons
+                self.assertTrue(reason.startswith(said), reason)
+                self.assertEqual(self.decide(branch='agent/better').reasons, ())
 
 
 class StagedTest(stage_fixture.BranchTestCase):

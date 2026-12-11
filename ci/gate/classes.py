@@ -50,7 +50,8 @@ pull request if one of these holds:
     *   it changes nothing but parts that the policy gives to the bots:
         records, a solution, which machines decide, or a result;
     *   it adds files and neither changes nor deletes one that ``main``
-        has, since nothing but a seal holds an old result; and
+        has, since nothing but a seal holds an old result, and they are the
+        files that a result has (``_BOT_FILE``); and
     *   a claim that it holds is a candidate, which counts only once the
         owner has sealed it, and no informal result, which counts as soon
         as it is merged.
@@ -138,6 +139,11 @@ _AUTO_KEY = 'auto'
 _BOT_LOGIN = re.compile(r'[A-Za-z0-9](?:-?[A-Za-z0-9])*\[bot\]')
 # The status of a claim that nothing has sealed yet.
 _CANDIDATE = 'candidate'
+# What a result of a bot consists of, beside records of runs: the documents
+# and the data of the result, its claim, and Lean files.
+_BOT_FILE = re.compile(r'results/[a-z0-9_]+/[a-z0-9_]+\.(?:json|md)|'
+                       r'domains/[a-z0-9_]+/claims/[a-z0-9_]+\.json|'
+                       r'lean/(?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+\.lean')
 # How many paths of a part a report names.
 _SHOWN = 5
 
@@ -368,9 +374,11 @@ def _place(root: pathlib.Path, base: str, head: str,
             review_gate.result_of(path, claim_lean) for path in changed)
         if result_id is not None
     }
+    # One without a record is no less in need of a person than a claim is.
     solved = {
         result_id for result_id in touched
-        if solution_rules.solution_at(root, head, result_id)
+        if solution_rules.solution_at(root, head, result_id) and
+        _record_at(root, head, result_id) is not None
     }
 
     def part(path: str) -> str:
@@ -477,6 +485,13 @@ def _authored(root: pathlib.Path, base: str, head: str,
     if there:
         reasons.append('what it changes or deletes of "main" is the owner\'s '
                        f'{of_bot}: ' + _some(there))
+    odd = [
+        path for part in (SOLUTION, RESULT) for path in found.get(part, ())
+        if not _BOT_FILE.fullmatch(path)
+    ]
+    if odd:
+        reasons.append('what is no file of a result is the owner\'s '
+                       f'{of_bot}: ' + _some(sorted(odd)))
     for result_id in reviewed:
         record = _record_at(root, head, result_id) or {}
         if informal.KEY in record:

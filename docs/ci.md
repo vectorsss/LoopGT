@@ -488,6 +488,13 @@ The checks list a submodule among the changed paths whatever a
 `.gitmodules` file says: such a file can tell git to leave a submodule out
 of a comparison, and a pull request can add one.
 
+Nor does every file system tell two names apart that git does: on a Mac,
+`results/Core/` is `results/core/`, so a new file there would overwrite an
+old one in the owner's checkout. *Protected files* therefore fails a pull
+request or a stage under the strict rules that adds a path which is not
+named in printable ASCII, or which differs from another in the case of its
+letters alone (`ci/gate/names.py`).
+
 ## Commit messages
 
 `AGENTS.md` asks for commit messages of one form: a subject of at most 72
@@ -1097,8 +1104,9 @@ The owner merges a pull request if one of these holds:
     The pull request of such a bot gets the strict rules, since a bot is
     never a maintainer, and it is the owner's too if it changes a part
     that the policy does not give to the bots, if it changes or deletes a
-    file that `main` has, or if it holds an informal result or a claim
-    whose status is not `candidate`.
+    file that `main` has, if it adds a file of another kind than a result
+    has, or if it holds an informal result or a claim whose status is not
+    `candidate`.
 4.  It is the pull request of a whole paper, and the policy gives papers
     to the owner.
 5.  It changes a claim or an informal result whose status is `rejected`,
@@ -1252,11 +1260,13 @@ run, whatever pull request its run was for. So the jobs of `ci.yml` and
 whoever may write to the repository could point a pull request at a
 branch whose `ci/` they wrote, get passing runs on its head commit and
 point it back, or open a second pull request from the same commit against
-such a branch. For the same reason `.github/actions/trusted-tools` fails
-where the base revision has no `ci/`, instead of judging a pull request by
-its own code. The names are safe from a bot because a bot cannot push a
-workflow file: its App has no `workflows` permission (below, "Identity
-tiers").
+such a branch. GitHub compares the two names without regard to case, so
+each job first compares them letter by letter: a run for a branch `Main`
+would have the names of one for `main`, and fails. For the same reason
+`.github/actions/trusted-tools` fails where the base revision has no
+`ci/`, instead of judging a pull request by its own code. The names are
+safe from a bot because a bot cannot push a workflow file: its App has no
+`workflows` permission (below, "Identity tiers").
 
 To create them (admin rights):
 

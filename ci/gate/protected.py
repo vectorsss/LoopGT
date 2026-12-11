@@ -26,7 +26,8 @@ Two mechanisms use this module (``docs/ci.md``):
     changes any protected path, whatever approvals it has. So does a stage
     under the strict rules in the pull request of a paper, whose stages this
     check lists and whose form it checks (``stages``). Neither may sign a
-    result off for a person (``signoffs``). Neither may add or
+    result off for a person (``signoffs``), or add a file under a name that
+    may be taken for another (``names``). Neither may add or
     change a symbolic link or a submodule, nor may a stage that a pipeline
     committed: the checks read a file from git, which stores a link's
     target, and the tools read the file that the link leads to. For the
@@ -64,6 +65,7 @@ import sys
 from loopgt.core import freeze
 from ci.gate import lock_rules
 from ci.gate import maintainers
+from ci.gate import names
 from ci.gate import signoffs
 from ci.gate import stages
 from ci import git
@@ -84,11 +86,12 @@ FIXED = (
 )
 # The files and the folders that coding agents read as instructions or as
 # settings wherever they find them, in lower case: a file system may not tell
-# the letters apart. One document has such a name.
+# the letters apart, and what a pull request adds is named in ASCII
+# (``names``). One document has such a name.
 INSTRUCTIONS = frozenset({
     'agents.md', 'agents.override.md', 'claude.md', 'claude.local.md',
-    'gemini.md', '.mcp.json', '.cursorrules', '.agents', '.claude', '.codex',
-    '.cursor', '.gemini'
+    'gemini.md', 'copilot-instructions.md', '.mcp.json', '.cursorrules',
+    '.agent', '.agents', '.claude', '.codex', '.cursor', '.gemini'
 })
 _NO_INSTRUCTIONS = ('docs/agents.md',)
 # Fixed paths that the committed ``CODEOWNERS`` may still lack. Its check
@@ -310,6 +313,10 @@ def _segment_problems(root: pathlib.Path, segment: stages.Segment,
             f'{segment.label} may not set "human_signoff" in {path}: that is '
             'a person\'s, in a pull request under the owner\'s rules'
             for path in signoffs.problems(root, segment.base, segment.head))
+        problems.extend(
+            f'{segment.label} may not add a file under a name that may be '
+            f'taken for another: {problem}'
+            for problem in names.problems(root, segment.base, segment.head))
     if strict or segment.kind in stages.PIPELINE_KINDS:
         found = links(root, segment.base, segment.head)
         if found:

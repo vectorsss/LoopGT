@@ -66,6 +66,17 @@ class LedgerTest(_LedgerTestCase):
     def test_validate_candidate_is_clean(self):
         self.assertEqual(ledger.validate(self.root, self._result()), [])
 
+    def test_validate_wants_the_domain_of_its_claim(self):
+        claims = self.root / 'domains' / 'other' / 'claims'
+        claims.mkdir(parents=True)
+        (claims.parent / 'domain.json').write_text('{}')
+        (claims / 'r2.json').write_text('{}')
+        self.assertEqual(ledger.validate(self.root, self._result()), [])
+        (claims / 'r1.json').write_text('{}')
+        self.assertEqual(
+            ledger.validate(self.root, self._result()),
+            ['r1: the domain is "toy", and "other" has the claim of that name'])
+
     def test_validate_rejects_verified_floating_point(self):
         problems = ledger.validate(
             self.root,

@@ -512,6 +512,19 @@ def theorem_problem(root: pathlib.Path, domain: object, result_id: str,
     return ''
 
 
+def _claim_problems(root: pathlib.Path, result: Result) -> list[str]:
+    """The claim of a result is in the domain that its record names: what
+    checks the one goes by the other."""
+    elsewhere = [
+        name for name in domains.list_names(root) if name != result.domain and
+        result.result_id in domains.claim_ids(root / paths.DOMAINS_DIR / name)
+    ]
+    return [
+        f'the domain is "{result.domain}", and "{name}" has the claim of that '
+        'name' for name in elsewhere
+    ]
+
+
 def validate(root: pathlib.Path, result: Result) -> list[str]:
     """Checks one record for internal consistency.
 
@@ -539,6 +552,7 @@ def validate(root: pathlib.Path, result: Result) -> list[str]:
         problems.append(f'unknown result class "{result.result_class}"')
     if result.domain not in domains.list_names(root):
         problems.append(f'unknown domain "{result.domain}"')
+    problems += _claim_problems(root, result)
     checked = result.status in CHECKED_STATUSES
     if checked and result.trust_level == 'L5':
         problems.append('L5 (floating point) is evidence, not a verified '

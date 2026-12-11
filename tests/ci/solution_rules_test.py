@@ -15,6 +15,7 @@ from loopgt.records import lean_certificates
 from loopgt.records import scaffold
 from loopgt.records import solution_records
 from ci.gate import review_gate
+from ci.gate import solution_rules
 from ci.lean import audit_gate
 from tests import fake_repo
 from tests.ci import lock_fixture
@@ -103,6 +104,19 @@ class SubmitTest(_SolutionTestCase):
                 file.write_text(change(file.read_text()))
                 self._assert_problem(self._check(), f'{path} is not what')
                 fake_repo.git(self.root, 'reset', '-q', '--hard', self.base)
+
+    def test_a_record_that_names_another_domain_fails(self):
+        scaffold.new_solution(self.root, 'worst_ratio', 'lower', '17/12')
+        file = self.root / _RECORD
+        record = json.loads(file.read_text())
+        for domain in ('other', 'demo_nfg', None):
+            with self.subTest(domain=domain):
+                file.write_text(json.dumps({**record, 'domain': domain}))
+                self._assert_problem(self._check(), f'{_RECORD} is not what')
+                # Its theorem is still required of the audit.
+                self.assertEqual(
+                    solution_rules.solution_at(self.root, 'HEAD', _CLAIM)[0],
+                    'toy')
 
     def test_changed_records_fail(self):
         for path, change in (

@@ -34,7 +34,8 @@ class PureFunctionsTest(unittest.TestCase):
         for path in ('CLAUDE.md', 'results/x/CLAUDE.md', 'results/x/claude.MD',
                      'lean/LoopGT/Domains/Toy/Claims/X/AGENTS.md',
                      'results/x/.claude/settings.json', 'results/x/.mcp.json',
-                     'docs/x/agents.md'):
+                     'docs/x/agents.md', 'results/x/.agent/rules.md',
+                     'results/x/copilot-instructions.md'):
             self.assertTrue(protected.is_protected(path, [], set()), path)
 
     def test_ordinary_paths_are_not_protected(self):
@@ -311,6 +312,14 @@ class ChangedProtectedTest(git_fixture.GitTestCase):
         self.assertEqual(signed('A Person, 2026-12-11', 'evidence'), (0, 0, 0))
         self.assertEqual(signed(None), (0, 0, 0))
         self.assertEqual(signed('Another'), (0, 1, 1))
+
+    def test_no_agent_adds_a_name_that_may_be_taken_for_another(self):
+        blob = self.git('rev-parse', 'HEAD:tool.py').strip()
+        self.git('update-index', '--add', '--cacheinfo',
+                 f'100644,{blob},docs/Caf\u00e9.md')
+        self.git('commit', '-q', '-m', 'Add.')
+        self.assertEqual(self._cli('fix/x', 'owner'), 0)
+        self.assertEqual(self._cli('agent/x', 'owner'), 1)
 
     def test_a_pull_request_cannot_name_its_own_author_a_maintainer(self):
         self.commit({

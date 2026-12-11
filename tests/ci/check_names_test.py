@@ -29,6 +29,26 @@ class NamesTest(unittest.TestCase):
                     found += 1
         self.assertEqual(found, 6)
 
+    def test_every_job_first_compares_its_base_letter_by_letter(self):
+        # GitHub's own comparison, in the name, does not tell "Main" from
+        # "main".
+        guard = (
+            "        if: ${{ github.base_ref != '' && github.base_ref == "
+            'github.event.repository.default_branch }}\n'
+            '        env:\n'
+            '          BASE_REF: ${{ github.base_ref }}\n'
+            '          DEFAULT_BRANCH: '
+            '${{ github.event.repository.default_branch }}\n'
+            '        run: \'[[ "${BASE_REF}" == "${DEFAULT_BRANCH}" ]]\'\n')
+        for name in ('ci.yml', 'gate.yml'):
+            text = (_ROOT / '.github/workflows' / name).read_text()
+            jobs = text.split('\n    steps:\n')[1:]
+            self.assertEqual(len(jobs), {'ci.yml': 4, 'gate.yml': 2}[name])
+            for job in jobs:
+                first = job.split('\n      - ')[1]
+                self.assertIn('The base branch is the one that', first)
+                self.assertIn(guard, first + '\n')
+
     def test_the_checking_code_is_never_the_pull_requests_own(self):
         text = (_ROOT / '.github/actions/trusted-tools/action.yml').read_text()
         self.assertIn('if ! git cat-file -e "${base}:ci/__init__.py"', text)
