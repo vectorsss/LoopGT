@@ -31,35 +31,6 @@ numbering is used). [BFSU24] is M. de Berg, R. Freeman, U. Schmidt-Kraepelin
 and M. Utke, *Truthful budget aggregation: beyond moving-phantom mechanisms*,
 WINE 2024 (read as arXiv:2405.20303v2).
 
-## Efficient strategy-proof mechanisms with four or more projects
-
-*   **Id.** `efficient_strategyproof_dictatorship`
-*   **Question.** With the $\ell_2$ norm, $m \ge 4$ and $n \ge 3$, is every
-    strategy-proof and Pareto efficient mechanism a dictatorship? A proof for
-    all such $n$ and $m$ answers it, and so does a mechanism that is
-    strategy-proof and Pareto efficient and not a dictatorship.
-*   **Lower bound.** None: the answer is not a value. Proved for $n = 2$ and
-    $m \ge 3$: [BBGPSS26], Theorem 5.3(b), and for every strictly convex norm
-    by the proof of [BXL27], Theorem 1, with its Lemma 5. For $n \ge 3$ the
-    voters of some nonempty proper subset determine the outcome whenever they
-    all agree ([BBGPSS26], Lemma 5.2), and at profiles of two blocks the same
-    block always wins ([BXL27], proof of Theorem 1). Proved for every $n$ if
-    Pareto efficiency and strategy-proofness are replaced by unanimity and
-    weak group strategy-proofness ([BXL27], Proposition 1).
-*   **Upper bound.** None: the answer is not a value. On the whole Euclidean
-    plane, which has the dimension of three projects, it fails for every odd
-    $n \ge 3$: the coordinate-wise median is strategy-proof, Pareto optimal
-    and anonymous, by H. Peters, H. van der Stel and T. Storcken, *Pareto
-    optimality, anonymity, and strategy-proofness in location problems*,
-    International Journal of Game Theory 21 (1992), 221-235,
-    https://doi.org/10.1007/bf01258276 (not read), as quoted by J. Jia,
-    *Strategyproof aggregation in Euclidean spaces: rigidity and median
-    optimality*, arXiv:2609.19394v2, 2026, Section 1. According to [BBGPSS26],
-    Section 1, results on the whole space cannot be directly transferred to
-    the simplex.
-*   **Our claims.** none
-*   **Beyond the Setup.** nothing
-
 ## Strategy-proof, unanimous and proportional mechanisms for the Euclidean norm
 
 *   **Id.** `proportional_unanimous_l2`

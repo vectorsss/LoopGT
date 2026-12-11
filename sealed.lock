@@ -1993,6 +1993,34 @@
       },
       "sealed_at": "2026-12-11T07:19:03+00:00"
     },
+    "budget_aggregation:efficient_strategyproof_dictatorship_proof": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "budget_aggregation@efficient_strategyproof_dictatorship",
+        "side": "proof",
+        "theorem": "LoopGT.BudgetAggregation.EfficientStrategyproofDictatorshipProof.solution",
+        "value": null
+      },
+      "domain": "budget_aggregation",
+      "files": {
+        "domains/budget_aggregation/claims/efficient_strategyproof_dictatorship_proof.json": "37f43f31c604bdc214e856e177f9895d2006a2e86763f59c31991164664d12c0",
+        "lean/LoopGT/Domains/BudgetAggregation/Claims/EfficientStrategyproofDictatorshipProof.lean": "ab3f466425a4a3f2f9efd8a4083a600bbac7c1049b26522dbeab6ddc347462fe"
+      },
+      "imports": {
+        "domains/budget_aggregation/challenges/efficient_strategyproof_dictatorship.json": "c79629e55b0e46c2b2bd1c1fd096b98cba7ed2a09cb98302b08442d3c105eb05",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/EfficientStrategyproofDictatorship.lean": "61c525ccacd85a8136d3c6544100bc7c6aa33cc0518471669d653f0d76c0df22",
+        "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "budget_aggregation@efficient_strategyproof_dictatorship/calibration/20261211T090026Z"
+      ],
+      "sealed_at": "2026-12-11T11:07:52+00:00"
+    },
     "budget_aggregation@efficient_strategyproof_dictatorship": {
       "domain": "budget_aggregation",
       "files": {
