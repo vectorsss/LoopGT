@@ -1,0 +1,326 @@
+{
+  "schema": 1,
+  "domain": "budget_aggregation",
+  "branch": "paper/budget-aggregation-1211-1917",
+  "source": {
+    "name": "proportional_unanimous_four_projects_statement.md",
+    "sha256": "b5ccdefc108dcdcd322946eb8475673c3921e9f196f36465c47fbb7e371aa0d4",
+    "description": null
+  },
+  "options": {
+    "until": "research",
+    "candidates": 1,
+    "challenges": 4,
+    "allow_open_calibration": false,
+    "checkers": false,
+    "max_rounds": 2,
+    "bot": false,
+    "auto_solve": true,
+    "solvers": 2,
+    "solve_rounds": 3,
+    "survey": false,
+    "planning": true,
+    "advisor": false,
+    "orchestrator": false
+  },
+  "recorded": "2026-12-11T21:18:12+00:00",
+  "stages": [
+    {
+      "line": "survey budget_aggregation",
+      "merged": true,
+      "runs": [
+        "20261211T191720Z-reviewer-claude-code-961f"
+      ]
+    },
+    {
+      "line": "challenge budget_aggregation@proportional_unanimous_four_projects",
+      "merged": true,
+      "runs": [
+        "20261211T193753Z-setup_reviewer-claude-code-be8d",
+        "20261211T193946Z-modeler-claude-code-0034",
+        "20261211T195050Z-prover-claude-code-54d5",
+        "20261211T202215Z-setup_reviewer-claude-code-acb0"
+      ]
+    },
+    {
+      "line": "solve budget_aggregation:proportional_unanimous_four_projects_proof",
+      "merged": true,
+      "runs": [
+        "20261211T203027Z-solver-claude-code-87ad"
+      ]
+    },
+    {
+      "line": "seal budget_aggregation:proportional_unanimous_four_projects_proof",
+      "merged": true,
+      "runs": []
+    },
+    {
+      "line": "solve budget_aggregation@proportional_unanimous_four_projects",
+      "merged": false,
+      "runs": [
+        "20261211T203027Z-solver-claude-code-e95b"
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "stage": "survey budget_aggregation",
+      "entry": {
+        "run_id": "20261211T191720Z-reviewer-claude-code-961f",
+        "role": "reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "3d07a620f3f860fd3dfb2903b9b65103311975f2",
+        "started": "2026-12-11T19:17:20+00:00",
+        "finished": "2026-12-11T19:26:21+00:00",
+        "tokens": {
+          "input_tokens": 157200,
+          "output_tokens": 45431,
+          "cache_read_input_tokens": 2955064,
+          "cache_creation_input_tokens": 113720
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@proportional_unanimous_four_projects",
+      "entry": {
+        "run_id": "20261211T193753Z-setup_reviewer-claude-code-be8d",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "93051fc45b9f59602bfa22902a9358db32ebc022",
+        "started": "2026-12-11T19:37:53+00:00",
+        "finished": "2026-12-11T19:39:46+00:00",
+        "tokens": {
+          "input_tokens": 14,
+          "output_tokens": 11696,
+          "cache_read_input_tokens": 245119,
+          "cache_creation_input_tokens": 45741
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@proportional_unanimous_four_projects",
+      "entry": {
+        "run_id": "20261211T193946Z-modeler-claude-code-0034",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "93051fc45b9f59602bfa22902a9358db32ebc022",
+        "started": "2026-12-11T19:39:46+00:00",
+        "finished": "2026-12-11T19:50:31+00:00",
+        "tokens": {
+          "input_tokens": 124,
+          "output_tokens": 64229,
+          "cache_read_input_tokens": 6694452,
+          "cache_creation_input_tokens": 183135
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@proportional_unanimous_four_projects",
+      "entry": {
+        "run_id": "20261211T195050Z-prover-claude-code-54d5",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "93051fc45b9f59602bfa22902a9358db32ebc022",
+        "started": "2026-12-11T19:50:50+00:00",
+        "finished": "2026-12-11T20:21:25+00:00",
+        "tokens": {
+          "input_tokens": 94,
+          "output_tokens": 60930,
+          "cache_read_input_tokens": 6297700,
+          "cache_creation_input_tokens": 183980
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@proportional_unanimous_four_projects",
+      "entry": {
+        "run_id": "20261211T202215Z-setup_reviewer-claude-code-acb0",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.346",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "93051fc45b9f59602bfa22902a9358db32ebc022",
+        "started": "2026-12-11T20:22:15+00:00",
+        "finished": "2026-12-11T20:27:51+00:00",
+        "tokens": {
+          "input_tokens": 48,
+          "output_tokens": 29382,
+          "cache_read_input_tokens": 1943353,
+          "cache_creation_input_tokens": 110451
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve budget_aggregation:proportional_unanimous_four_projects_proof",
+      "entry": {
+        "run_id": "20261211T203027Z-solver-claude-code-87ad",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.346",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "fd54dc20f58cd1d278671929b997904a669a7914",
+        "started": "2026-12-11T20:30:27+00:00",
+        "finished": "2026-12-11T21:01:26+00:00",
+        "tokens": {
+          "input_tokens": 120,
+          "output_tokens": 74439,
+          "cache_read_input_tokens": 7576764,
+          "cache_creation_input_tokens": 169759
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve budget_aggregation@proportional_unanimous_four_projects",
+      "entry": {
+        "run_id": "20261211T203027Z-solver-claude-code-e95b",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.346",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "fd54dc20f58cd1d278671929b997904a669a7914",
+        "started": "2026-12-11T20:30:27+00:00",
+        "finished": "2026-12-11T20:34:19+00:00",
+        "tokens": {
+          "input_tokens": 28,
+          "output_tokens": 16952,
+          "cache_read_input_tokens": 688971,
+          "cache_creation_input_tokens": 71293
+        },
+        "outcome": "completed"
+      }
+    }
+  ],
+  "calibration": {
+    "proved": [
+      "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.distanceFormula",
+      "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.efficiencyNotUnanimity",
+      "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.euclideanOnly",
+      "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.everyPair",
+      "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.oneDictator",
+      "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.onlyDictatorship",
+      "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.range",
+      "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.singleVoterDeviations",
+      "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.twoVoters",
+      "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.witness",
+      "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.anyFunction",
+      "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.everyEnvironment",
+      "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.everyNorm",
+      "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.exactProportions",
+      "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.normNotSeminorm",
+      "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.oneEnvironment",
+      "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.paretoEfficiency",
+      "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.range",
+      "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.singleDeviations",
+      "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.strictlyConvexNorms",
+      "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.taxicabThree",
+      "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.witness",
+      "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.fullDistance",
+      "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.lOneOnly",
+      "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.meanOfReports",
+      "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.noDegenerate",
+      "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.oneConstant",
+      "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.oneMechanism",
+      "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.onlyStrategyProof",
+      "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.someMechanism",
+      "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.twoProjects",
+      "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.witness",
+      "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.anyFunction",
+      "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.distanceFormula",
+      "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.euclideanOnly",
+      "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.everyPair",
+      "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.exactProportions",
+      "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.range",
+      "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.strongerVersions",
+      "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.threeProperties",
+      "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.twoProjects",
+      "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.weakVersions",
+      "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.witness",
+      "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.anyFunction",
+      "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.euclideanOnly",
+      "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.everyDivision",
+      "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.everyPair",
+      "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.everyReport",
+      "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.exactProportions",
+      "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.notTheMean",
+      "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.range",
+      "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.strongerVersions",
+      "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.twoProjects",
+      "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.weakVersions",
+      "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.witness",
+      "LoopGT.BudgetAggregation.EfficientStrategyproofDictatorshipProof.solution",
+      "LoopGT.BudgetAggregation.EveryNormProportionalProof.solution",
+      "LoopGT.BudgetAggregation.ProportionalUnanimousL2EverySizeRefutation.solution",
+      "LoopGT.BudgetAggregation.ProportionalUnanimousL2Refutation.solution",
+      "LoopGT.BudgetAggregation.UnanimityRestoresPossibility.unanimityRestoresPossibility",
+      "LoopGT.BudgetAggregation.anonymousImpossibility",
+      "LoopGT.BudgetAggregation.dictatorshipIff",
+      "LoopGT.BudgetAggregation.dictatorshipProperties",
+      "LoopGT.BudgetAggregation.familyNonempty",
+      "LoopGT.BudgetAggregation.groupImpossibility",
+      "LoopGT.BudgetAggregation.implications",
+      "LoopGT.BudgetAggregation.impossibility",
+      "LoopGT.BudgetAggregation.l1NotStrictlyConvex",
+      "LoopGT.BudgetAggregation.lpImpossibility",
+      "LoopGT.BudgetAggregation.lpPositiveShareImpossibility",
+      "LoopGT.BudgetAggregation.lpStrictlyConvex",
+      "LoopGT.BudgetAggregation.memDiffSpaceIff",
+      "LoopGT.BudgetAggregation.positiveShareImpossibility",
+      "LoopGT.BudgetAggregation.reportOutcome",
+      "LoopGT.BudgetAggregation.triangleEquality",
+      "LoopGT.BudgetAggregation.twoVoterSegment"
+    ]
+  },
+  "candidates": [],
+  "aside": [],
+  "questions_not_sealed": [],
+  "searched": [
+    {
+      "challenge": "budget_aggregation@proportional_unanimous_four_projects",
+      "side": "refutation",
+      "run_id": "20261211T203027Z-solver-claude-code-e95b",
+      "text": "four projects, cube-coordinate median with fixed values −1+2k/n, n = 2..8; random search, 200000 profiles per n; no outcome outside the simplex"
+    }
+  ]
+}
