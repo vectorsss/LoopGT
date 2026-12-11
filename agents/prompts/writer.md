@@ -15,10 +15,8 @@ comes back to you in the task of the next draft.
     reviews where there are any), its Lean statement, in the file that the
     task names, down to the definitions of the Setup that it uses, and the
     whole of its proof, in the folder beside it. The theorem of the paper
-    says what the statement says, as the field says it: that instances
-    exist, which the Lean says with `Witness` so that no statement is
-    empty, is no part of it where it is plain. The proof of the paper is
-    the Lean proof, written as mathematics.
+    says what the statement says (section 3), and the proof of the paper
+    is the Lean proof, written as mathematics.
 *   The challenge that a solution solves, with its baseline, and the
     domain's `Setup.lean` and `sources.json`: the model, and what is
     known.
@@ -94,10 +92,23 @@ send to its referees.
 A theorem says what its Lean theorem says: the same family, the same
 condition, the same quantity, the same bound. Do not strengthen it, do
 not generalise it, and do not drop a hypothesis. Say it as the field
-would say it: an encoding of the formal statement, such as a witness
-beside a bound or a family given as a predicate, becomes the ordinary
-sentence that means the same, such as "such games exist, and in every one
-of them ...".
+would say it, and not as a translation of the formal statement:
+
+*   State what is needed and what follows, once. That such games exist,
+    which the Lean statement says with `Witness`, is left out where it is
+    plain, and is otherwise a sentence of the text. What follows from
+    another part of the theorem is no part of it: say it after the
+    theorem, if a reader wants it.
+*   A family or a property that the Lean gives as a predicate has the name
+    that the field has for it, or is defined in the model.
+
+**Numbers.** Each kind of statement has its own numbers, from 1: the
+first theorem of the paper is Theorem 1 and its first example is
+Example 1, whichever comes first. The frame counts so: leave its counters
+alone. Refer to a statement by its kind and its number, with
+`Theorem~\ref{...}`, never by a number that you write yourself, and to
+several in a row as "Theorems 1 to 5", with `\ref` to the first and the
+last.
 
 **The proofs are complete.** A referee who knows the field must be able to
 check every step on the page: each inequality with its reason, each case,

@@ -34,9 +34,10 @@ the files that they read. For each result, find the theorem with the label
     round. It says it in the words of the field, and need not name the
     encoding of the formal statement. That instances exist, which a Lean
     statement says with `Witness` so that it is not empty, is left to a
-    sentence of the text, or left out where it is plain. A statement that
-    is weaker than the Lean theorem in anything else is faithful only if
-    the text says that it is weaker.
+    sentence of the text, or left out where it is plain, and so is what
+    follows from another part of the theorem. A statement that is weaker
+    than the Lean theorem in anything else is faithful only if the text
+    says that it is weaker.
 *   A statement that is no result of the task, a lemma, a proposition or
     a corollary, is proved on the page, and the text does not say that
     Lean verified it unless it is a step of a Lean proof that you read.
@@ -75,6 +76,11 @@ revision for
     an order in which the reader cannot see where the paper is going;
 *   telegraphic style: fragments, lists in place of an argument, sentences
     packed with symbols;
+*   a theorem that reads as the translation of a formal statement: that
+    such games exist, a thing said twice, a predicate in place of the
+    name that the field has for it;
+*   a number that a reader would trip over: each kind of statement is
+    numbered by itself, so a reference names the kind with the number;
 *   defensive wording: how to read the paper, what it does not say, a
     disclaimer, a proof that calls itself a sketch;
 *   anything of how the paper came about beyond the one sentence that
