@@ -236,3 +236,18 @@ proportional. The witness is `exists_strictlyConvex`.
 *   **Hypotheses found unused.** None of the statement's; of
     `Environment.Valid`, all fields are used, though `n ≥ 2` and `m ≥ 3` imply
     `numVoters_pos` and `numProjects_pos`.
+
+## `lpImpossibility` (calibration)
+
+`Stmt_lpImpossibility` is [BXL27], Corollary 1: with the `ℓ_p` norm for any
+`p > 1`, `m ≥ 3` and `n ≥ 2`, no mechanism is strategy-proof, Pareto efficient
+and sign proportional, or strategy-proof, Pareto efficient and proportional.
+The witness is `exists_isLp`: two voters, three projects and the `ℓ_p` norm.
+
+*   **Proof idea.** The `ℓ_p` norm is strictly convex (`lpStrictlyConvex`), so
+    Theorem 1 applies (`impossibility`), and proportionality implies sign
+    proportionality (`implications`).
+*   **Helper lemmas.** `IsLp.strictlyConvex` (`Lemmas/Lp.lean`),
+    `StrategyProof.not_signProportional` (`Lemmas/Fairness.lean`) and
+    `Proportional.signProportional` (`Lemmas/Mechanisms.lean`).
+*   **Hypotheses found unused.** None, as for `impossibility`.

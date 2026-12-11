@@ -107,8 +107,11 @@ theorem impossibility : Stmt_impossibility :=
   ⟨exists_strictlyConvex, fun _ hV ⟨hE, hm, hn⟩ ⟨_, hA, hP, hS⟩ =>
     hA.not_signProportional hV hE hP hm hn hS⟩
 
-theorem lpImpossibility : Stmt_lpImpossibility := by
-  sorry
+theorem lpImpossibility : Stmt_lpImpossibility :=
+  fun _ hp => ⟨exists_isLp hp, fun _ hV ⟨hE, hm, hn⟩ =>
+    ⟨fun ⟨_, hA, hP, hS⟩ => hA.not_signProportional hV (hE.strictlyConvex hp) hP hm hn hS,
+      fun ⟨_, hA, hP, hS⟩ => hA.not_signProportional hV (hE.strictlyConvex hp) hP hm hn
+        (hS.signProportional hV)⟩⟩
 
 theorem anonymousImpossibility : Stmt_anonymousImpossibility := by
   sorry
