@@ -68,8 +68,11 @@ theorem implications : Stmt_implications :=
   ⟨familyNonempty, fun _ hE _ _ => ⟨WeaklyGroupStrategyProof.strategyProof,
     ParetoEfficient.unanimous hE, Proportional.signProportional hE⟩⟩
 
-theorem dictatorshipProperties : Stmt_dictatorshipProperties := by
-  sorry
+theorem dictatorshipProperties : Stmt_dictatorshipProperties :=
+  ⟨familyNonempty, fun _ hE _ =>
+    ⟨⟨fun P => P ⟨0, hE.numVoters_pos⟩, ⟨0, hE.numVoters_pos⟩, fun _ => rfl⟩,
+      fun _ hA => ⟨hA.unanimous, hA.weaklyGroupStrategyProof,
+        hA.weaklyGroupStrategyProof.strategyProof, hA.paretoEfficient hE⟩⟩⟩
 
 theorem reportOutcome : Stmt_reportOutcome := by
   sorry

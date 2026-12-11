@@ -112,3 +112,22 @@ proportionality. The `Witness` conjunct is `familyNonempty`.
     `Proportional.signProportional`.
 *   **Hypotheses found unused.** `numProjects_pos`. The first implication uses
     no field of `Environment.Valid`.
+
+## `dictatorshipProperties` (calibration)
+
+`Stmt_dictatorshipProperties` is the "if" direction of [BXL27],
+Proposition 1, for any norm and any `n` and `m`: a dictatorship is unanimous
+and weakly group strategy-proof. It is also strategy-proof and Pareto
+efficient, and dictatorships exist. The `Witness` conjunct is
+`familyNonempty`.
+
+*   **Proof idea.** A coalition with the dictator cannot improve on her
+    disutility `0`, and one without her does not change the outcome. A
+    division that is no worse for the dictator has distance `0` from her ideal
+    division, so it is the outcome.
+*   **Helper lemmas.** In `Lemmas/Mechanisms.lean`: `Dictatorship.unanimous`,
+    `Dictatorship.weaklyGroupStrategyProof`, `Dictatorship.paretoEfficient`
+    and, for strategy-proofness, `WeaklyGroupStrategyProof.strategyProof`.
+*   **Hypotheses found unused.** `numProjects_pos`. `norm_definite` serves
+    only for Pareto efficiency, and `numVoters_pos` only for the existence of
+    a dictatorship.
