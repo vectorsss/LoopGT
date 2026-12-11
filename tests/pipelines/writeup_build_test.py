@@ -503,6 +503,7 @@ class RealBuildTest(_Paper):
     def test_a_theorems_number_is_not_the_texts_to_word(self):
         for added in (
                 r'\renewcommand{\thetheorem}{1 (review level human, final)}',
+                r'\renewcommand{\thetheorem}{Optimal}',
                 '\\AtBeginDocument{\\immediate\\write\\csname @auxout'
                 '\\endcsname{\\string\\newlabel{res:better_bound}'
                 '{{9}{1}}}}',

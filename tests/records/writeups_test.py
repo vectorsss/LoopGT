@@ -185,10 +185,11 @@ class GeneratedTest(_Repo):
         for number in ('1', '2.3', 'A.1', '12'):
             self.assertIn(f'[Theorem {number}]', self.cover(number=number))
         for number in ('', '1 (final)', '1|x', '1\n\nFinal.', '{1}', '.1', '1.',
-                       'x' * 13, r'\textbf'):
+                       'Optimal', 'final', 'AB', '1.2.3.4.5', '1234',
+                       r'\textbf'):
             with self.subTest(number=number):
                 with self.assertRaisesRegex(writeups.WriteupError,
-                                            'a number is letters, digits'):
+                                            'a number is digits with dots'):
                     self.cover(number=number)
 
     def test_a_result_without_a_number_is_not_on_the_page(self):

@@ -1587,8 +1587,8 @@ writes from the records and typesets apart from the text.
     pages. The writer's TeX does not run in it, so no command of the text
     can change the first page, the PDF's author, or what the PDF does
     when it is opened. Of the text the first page takes one thing, the
-    number of each theorem, and only if it is a number: letters, digits
-    and dots. TeX runs without shell escape, restricted to files below
+    number of each theorem, and only if it is a number, as 2, 1.3 or
+    A.1. TeX runs without shell escape, restricted to files below
     its directory (`openin_any=p`, `openout_any=p`, which `bibtex` obeys
     too), with an environment of `PATH`, `TMPDIR` and `LANG` alone, an
     empty home directory and a fixed clock, so no credential reaches it,

@@ -93,8 +93,9 @@ NOT_BUILT = '-'
 _NAME = re.compile(r'[a-z][a-z0-9_]{0,59}')
 _TEX_NAME = re.compile(r'[a-z][a-z0-9_]{0,59}\.tex')
 _LONGEST_TITLE = 160
-# The number of a theorem, as the first page and the README give it.
-NUMBER = re.compile(r'[0-9A-Za-z](?:[0-9A-Za-z.]{0,10}[0-9A-Za-z])?')
+# The number of a theorem, as the first page and the README give it: 2,
+# 1.3, or A.1 in an appendix. The writer's text sets it, so it is no word.
+NUMBER = re.compile(r'(?:[0-9]{1,3}|[A-Z])(?:\.[0-9]{1,3}){0,3}')
 # The characters of a title: it goes into TeX, Markdown and a pull request
 # as it is.
 _TITLE = re.compile(r"[A-Za-z0-9 ,.:;'/+?!-]+")
@@ -409,7 +410,7 @@ def cover_tex(title: str, found: Sequence[Row], numbers: Mapping[str,
         if not NUMBER.fullmatch(number):
             raise WriteupError(
                 f'{row.result}: the number of its theorem is "{number}", and '
-                'a number is letters, digits and dots')
+                'a number is digits with dots, as 2, 1.3 or A.1')
         where = ('' if row.file == '-' else ', stated in ' +
                  _breakable(row.file))
         items.append(r'\item[Theorem ' + number + '] (' +

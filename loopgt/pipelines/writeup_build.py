@@ -231,8 +231,8 @@ def _numbers(work: pathlib.Path, results: Sequence[str]) -> dict[str, str]:
         if len(given) != 1 or not writeups.NUMBER.fullmatch(given[0]):
             raise BuildError(
                 f'the theorem of {result} has no number of its own in the '
-                f'PDF: its label gives {len(given)}, and a number is letters, '
-                'digits and dots')
+                f'PDF: its label gives {len(given)}, and a number is digits '
+                'with dots, as 2, 1.3 or A.1')
         numbers[result] = given[0]
     return numbers
 
