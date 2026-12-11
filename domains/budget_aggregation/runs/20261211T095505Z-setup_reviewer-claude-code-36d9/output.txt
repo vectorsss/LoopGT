@@ -1,0 +1,10 @@
+**Verdict: APPROVE**, with no required changes to `budget_aggregation@mean_distance_l1_many_projects`. The review is in `domains/budget_aggregation/challenges/mean_distance_l1_many_projects_review_agent.md`.
+
+- **Statement:** `stmt` asks the question exactly. I proved in Lean, in the run directory, what `stmt` and `¬ stmt` each say when written out. One `ε` serves all `n` and `m`, the mechanism may depend on them, and the distance is the full ℓ₁ distance to the mean. The challenge is a conjecture, so it has no baselines.
+- **Calibration:** each of the eight misreadings is ruled out by a target, and no target assumes the answer. The known two-project value of 1/2 matches Theorems 2 and 6 of [CCP24]. I recomputed the two-voter, two-project examples in exact arithmetic.
+- **Sources:** the records and quotations agree with the texts I read. These were the cited arXiv versions and the owner's copy of [BXL27].
+- **Checks:** both modules and the calibration proofs build, and `selftest` and `freeze check` pass.
+
+The two suggestions in the review concern wording only.
+
+**For the owner, outside this unit:** `efficient_strategyproof_dictatorship/unverified.json` lists "VERDICT: APPROVE" as a source. That review says "none" in its last section before the verdict line. I left the file unchanged and recorded this in `notes/budget_aggregation_mean_distance_l1_many_projects_challenge_review_decisions.md`.

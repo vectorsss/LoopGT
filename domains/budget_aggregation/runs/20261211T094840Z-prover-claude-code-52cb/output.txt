@@ -1,0 +1,23 @@
+All ten calibration targets of `budget_aggregation@mean_distance_l1_many_projects` are now `proved`. The audit of the whole domain passes, with all 47 targets proved.
+
+**Cause:** nine proofs already held. The Modeler had added `Witness family lOneEnvironments` to the front of `Stmt_noDegenerate`. The old proof of `noDegenerate` no longer fit, so the module did not build and all ten targets showed `build_failed`.
+
+**Fix:** `noDegenerate` in `Calibration/Proof.lean` now proves that conjunct from `witness`. This is the only Lean change; `Basic.lean` and all statements are as they were.
+
+**Checks:**
+- The audit of `noDegenerate` on its own lists only `propext`, `Classical.choice` and `Quot.sound`:
+
+  ```json
+  {
+    "theorem": "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.noDegenerate",
+    "status": "proved",
+    "axioms": ["propext", "Classical.choice", "Quot.sound"],
+    "literature_axioms": [],
+    "log": ""
+  }
+  ```
+
+- `python -m loopgt freeze check` reports `frozen files OK`.
+- The Lean lint's checks find nothing in `Calibration.lean`, `Basic.lean` or `Proof.lean`.
+
+No target is false, so I wrote no `calibration_report.md`. I updated the record in `notes/calibration_mean_distance_l1_many_projects.md`, and nothing is committed.

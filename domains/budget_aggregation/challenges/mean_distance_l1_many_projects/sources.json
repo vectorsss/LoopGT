@@ -1,0 +1,70 @@
+{
+  "sources": [
+    {
+      "authors": [
+        "I. Caragiannis",
+        "G. Christodoulou",
+        "N. Protopapas"
+      ],
+      "title": "Truthful aggregation of budget proposals with proportionality guarantees",
+      "venue": "Artificial Intelligence 335, article 104178",
+      "year": 2024,
+      "doi": "10.1016/j.artint.2024.104178",
+      "arxiv": "2203.09971v1",
+      "links": [
+        "https://arxiv.org/abs/2203.09971v1",
+        "https://doi.org/10.1016/j.artint.2024.104178"
+      ],
+      "read": "full",
+      "note": "Read as arXiv version 1 of 18 March 2022, not in the journal: Section 2, Section 3.1 with the proof of Theorem 2, Section 4.1 with the proof of Theorem 6, the statements of Theorems 7 and 9 and of Section 4.4, and Section 5; the other proofs were not read. The DOI redirects to the publisher, whose page was not read. Cited for the question (Section 5), the model and the loss (Section 2, equation (3)), Definition 1 and Theorems 2 and 6.",
+      "full_names": [
+        "Ioannis Caragiannis",
+        "George Christodoulou",
+        "Nicos Protopapas"
+      ]
+    },
+    {
+      "authors": [
+        "R. Freeman",
+        "U. Schmidt-Kraepelin"
+      ],
+      "title": "Project-Fair and Truthful Mechanisms for Budget Aggregation",
+      "venue": "Proceedings of the AAAI Conference on Artificial Intelligence 38(9), 9704-9712",
+      "year": 2024,
+      "doi": "10.1609/aaai.v38i9.28828",
+      "arxiv": "2309.02613v2",
+      "links": [
+        "https://arxiv.org/abs/2309.02613v2",
+        "https://doi.org/10.1609/aaai.v38i9.28828"
+      ],
+      "read": "full",
+      "note": "Read as arXiv version 2, not in the proceedings: the end of Section 6, with Corollary 10, its proof for m = 3 to 6 and Table 1, and no more; Theorems 7 and 8 and Lemma 9, on which the corollary rests, were not read. The DOI leads to the paper's page at AAAI, which was not read. Cited for Corollary 10, as context only: no target of the calibration rests on it.",
+      "full_names": [
+        "Rupert Freeman",
+        "Ulrike Schmidt-Kraepelin"
+      ]
+    },
+    {
+      "authors": [
+        "X. Bai",
+        "G. Xu",
+        "W. Li"
+      ],
+      "title": "Strategy-proofness, Pareto efficiency, and sign proportionality in budget aggregation with strictly convex norm-induced preferences: An impossibility result",
+      "venue": "Games and Economic Behavior 162, article 104086",
+      "year": 2027,
+      "doi": "10.1016/j.geb.2026.104086",
+      "arxiv": null,
+      "links": [
+        "https://doi.org/10.1016/j.geb.2026.104086"
+      ],
+      "read": "full",
+      "note": "Read for this challenge in the published version, from a copy the owner supplied: Section 2 up to Definition 4 only. The DOI redirects to the publisher, whose page was not read. Cited for the model (Section 2) and strategy-proofness (Definition 2). It does not pose the question.",
+      "full_names": [
+        "Xindi Bai",
+        "Genjiu Xu",
+        "Wenzhong Li"
+      ]
+    }
+  ]
+}

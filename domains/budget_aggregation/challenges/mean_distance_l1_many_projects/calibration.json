@@ -1,0 +1,64 @@
+{
+  "challenge": "budget_aggregation@mean_distance_l1_many_projects",
+  "targets": [
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.witness",
+      "statement": "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.Stmt_witness",
+      "kind": "witness"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.oneConstant",
+      "statement": "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.Stmt_oneConstant",
+      "kind": "distinguish",
+      "note": "misreading 1: the constant chosen after the instance ('for every n and m there is an epsilon', 'the distance is below 2'), or n or m fixed once and for all"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.fullDistance",
+      "statement": "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.Stmt_fullDistance",
+      "kind": "distinguish",
+      "note": "misreading 2: a distance to the mean that is not the full l_1 distance: the maximum norm of Fin m -> R, the l_2 distance or half the l_1 distance"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.lOneOnly",
+      "statement": "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.Stmt_lOneOnly",
+      "kind": "distinguish",
+      "note": "misreading 3: the norm of the environment not fixed to l_1: every norm, or a norm that the solver chooses"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.oneMechanism",
+      "statement": "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.Stmt_oneMechanism",
+      "kind": "distinguish",
+      "note": "misreading 4: the bound not asked of one strategy-proof mechanism at all profiles: the mechanism chosen after the profile, the bound at single-minded profiles only, or strategy-proofness forgotten"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.someMechanism",
+      "statement": "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.Stmt_someMechanism",
+      "kind": "distinguish",
+      "note": "misreading 5: every strategy-proof mechanism instead of some"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.onlyStrategyProof",
+      "statement": "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.Stmt_onlyStrategyProof",
+      "kind": "distinguish",
+      "note": "misreading 6: the mechanism asked for more than strategy-proofness: proportional, a moving phantom mechanism, anonymous, neutral, continuous, unanimous or Pareto efficient"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.meanOfReports",
+      "statement": "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.Stmt_meanOfReports",
+      "kind": "distinguish",
+      "note": "misreading 7: the distance to the sum of the reports or to the zero vector, or the mean of the distances to the reports, in place of the distance to the mean"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.noDegenerate",
+      "statement": "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.Stmt_noDegenerate",
+      "kind": "distinguish",
+      "note": "misreading 8: degenerate instances let in, with no voters or no projects"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.twoProjects",
+      "statement": "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.Stmt_twoProjects",
+      "kind": "known",
+      "source": "I. Caragiannis, G. Christodoulou and N. Protopapas, Truthful aggregation of budget proposals with proportionality guarantees, Artificial Intelligence 335, 2024, Theorems 2 and 6 (for two projects the uniform phantom mechanism is 1/2-approximate, and no truthful mechanism has a smaller loss), https://arxiv.org/abs/2203.09971v1"
+    }
+  ]
+}
