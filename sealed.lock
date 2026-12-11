@@ -854,6 +854,101 @@
       },
       "unit": "budget_aggregation@efficient_strategyproof_dictatorship"
     },
+    "budget_aggregation@every_norm_proportional/calibration/20261211T104100Z": {
+      "audit": {
+        "proofs": {
+          "lean/LoopGT/Domains/BudgetAggregation/Challenges/EveryNormProportional/Calibration/Basic.lean": "14b0dea29e127325aeff6be9f7598222ac78d27aca14bc2b01ade40844a27575",
+          "lean/LoopGT/Domains/BudgetAggregation/Challenges/EveryNormProportional/Calibration/Mechanisms.lean": "9564061046b29f1ecfdc529c6641c00c1c8200532e1e05fce85ff5fb965839af",
+          "lean/LoopGT/Domains/BudgetAggregation/Challenges/EveryNormProportional/Calibration/Proof.lean": "6112dd1ff53bb99450fe7f0fe1a43d00d719a7c5d485d8ff8a07ec80fce34053",
+          "lean/LoopGT/Domains/BudgetAggregation/Challenges/EveryNormProportional/Calibration/Taxicab.lean": "24166479a08cbd9e23f5a684fff71b927e7567dc8647af1a3b972b88cd850ae4"
+        },
+        "proved": {
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.anyFunction": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.everyEnvironment": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.everyNorm": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.exactProportions": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.normNotSeminorm": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.oneEnvironment": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.paretoEfficiency": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.range": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.singleDeviations": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.strictlyConvexNorms": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.taxicabThree": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.witness": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ]
+        }
+      },
+      "content": {
+        "domains/budget_aggregation/challenges/every_norm_proportional.json": "3a68da4516da15a7df2189256d0f759638956d03ee6241414a9351b4a34e267d",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/EveryNormProportional.lean": "6317e1b2316f4089246f99be076caaf645cda297396f1deb859a0ab7dda8023f"
+      },
+      "files": {
+        "domains/budget_aggregation/challenges/every_norm_proportional/calibration.json": "985a50049c74083e107365154e36377f24473952df27563a52e36818c00e3583",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/EveryNormProportional/Calibration.lean": "b7b3f08191fb1a6ccab4996c59691f9748131054c81cc20a4a76045294cb88e4"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+      },
+      "kind": "calibration",
+      "origin": "seal",
+      "recorded_at": "2026-12-11T10:41:00+00:00",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/budget_aggregation/challenges/every_norm_proportional_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261211T103618Z-setup_reviewer-claude-code-1444",
+        "sha256": "119f3c8b1920adba6969ffe864f8a0ebf504ff6955414d3eaae1161c3a63d798"
+      },
+      "unit": "budget_aggregation@every_norm_proportional"
+    },
     "budget_aggregation@mean_distance_l1_many_projects/calibration/20261211T095822Z": {
       "audit": {
         "proofs": {
@@ -1917,6 +2012,26 @@
         "sha256": "8637903dbd535b57e859fa9fe4feeb610adb024512d0b46133a621d28e9ab766"
       },
       "sealed_at": "2026-12-11T09:00:26+00:00"
+    },
+    "budget_aggregation@every_norm_proportional": {
+      "domain": "budget_aggregation",
+      "files": {
+        "domains/budget_aggregation/challenges/every_norm_proportional.json": "3a68da4516da15a7df2189256d0f759638956d03ee6241414a9351b4a34e267d",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/EveryNormProportional.lean": "6317e1b2316f4089246f99be076caaf645cda297396f1deb859a0ab7dda8023f"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+      },
+      "kind": "challenge",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/budget_aggregation/challenges/every_norm_proportional_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261211T103618Z-setup_reviewer-claude-code-1444",
+        "sha256": "119f3c8b1920adba6969ffe864f8a0ebf504ff6955414d3eaae1161c3a63d798"
+      },
+      "sealed_at": "2026-12-11T10:41:00+00:00"
     },
     "budget_aggregation@mean_distance_l1_many_projects": {
       "domain": "budget_aggregation",
