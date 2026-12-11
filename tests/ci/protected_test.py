@@ -30,10 +30,20 @@ class PureFunctionsTest(unittest.TestCase):
                      'lake-manifest.json'):
             self.assertTrue(protected.is_protected(path, [], set()), path)
 
+    def test_what_an_agent_reads_as_instructions_is_protected(self):
+        for path in ('CLAUDE.md', 'results/x/CLAUDE.md', 'results/x/claude.MD',
+                     'lean/LoopGT/Domains/Toy/Claims/X/AGENTS.md',
+                     'results/x/.claude/settings.json', 'results/x/.mcp.json',
+                     'docs/x/agents.md', 'results/x/.agent/rules.md',
+                     'results/x/copilot-instructions.md'):
+            self.assertTrue(protected.is_protected(path, [], set()), path)
+
     def test_ordinary_paths_are_not_protected(self):
         for path in ('README.md', 'agents/prompts/calibration.md',
                      'lean/LoopGT/Domains/DemoNfg/Proofs.lean',
-                     'results/x/result.json', 'ci', 'AGENTS.md.bak'):
+                     'results/x/result.json', 'ci', 'AGENTS.md.bak',
+                     'docs/agents.md', 'agents/claude-code/install.sh',
+                     'results/x/claude.md.txt'):
             self.assertFalse(protected.is_protected(path, [], set()), path)
 
     def test_frozen_entries_cover_files_directories_and_globs(self):
@@ -279,6 +289,37 @@ class ChangedProtectedTest(git_fixture.GitTestCase):
         self.commit({'other.py': 'Y = 2\n'})
         for author in ('owner', 'outsider', 'bot[bot]'):
             self.assertEqual(self._cli('agent/x', author), 0, author)
+
+    def test_no_agent_signs_a_result_off_for_a_person(self):
+
+        def signed(name: str | None, status: str = 'candidate') -> tuple:
+            """Commits a record; returns whether the check fails for the
+            owner, for the owner's agent and for a bot."""
+            self.commit({
+                'results/better/result.json':
+                    json.dumps({
+                        'human_signoff': name,
+                        'status': status
+                    })
+            })
+            return (self._cli('fix/x', 'owner'), self._cli('agent/x', 'owner'),
+                    self._cli('fix/x', 'bot[bot]'))
+
+        self.assertEqual(signed(None), (0, 0, 0))
+        self.assertEqual(signed('A Person, 2026-12-11'), (0, 1, 1))
+        # One that the base has may stay or go, and not become another's.
+        self.base = self.git('rev-parse', 'HEAD').strip()
+        self.assertEqual(signed('A Person, 2026-12-11', 'evidence'), (0, 0, 0))
+        self.assertEqual(signed(None), (0, 0, 0))
+        self.assertEqual(signed('Another'), (0, 1, 1))
+
+    def test_no_agent_adds_a_name_that_may_be_taken_for_another(self):
+        blob = self.git('rev-parse', 'HEAD:tool.py').strip()
+        self.git('update-index', '--add', '--cacheinfo',
+                 f'100644,{blob},docs/Caf\u00e9.md')
+        self.git('commit', '-q', '-m', 'Add.')
+        self.assertEqual(self._cli('fix/x', 'owner'), 0)
+        self.assertEqual(self._cli('agent/x', 'owner'), 1)
 
     def test_a_pull_request_cannot_name_its_own_author_a_maintainer(self):
         self.commit({

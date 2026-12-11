@@ -118,23 +118,28 @@ def solution_at(root: pathlib.Path, revision: str,
                 result_id: str) -> tuple[str, dict] | None:
     """Returns the domain and the claim's JSON of a solution at a revision.
 
+    The claim says what a result is, wherever its record says that it
+    belongs: a record that names another domain is one of the problems of
+    the solution (rule 2 of the module docstring), and takes none of its
+    checks away.
+
     Args:
         root: Any directory inside the repository.
         revision: The revision.
         result_id: A result's id, which is also its claim's name.
 
     Returns:
-        None unless the result's record names a domain whose claim of that
-        name names a challenge.
+        None unless a domain has a claim of that name that names a
+        challenge.
     """
-    record = _json_at(root, revision,
-                      f'{paths.RESULTS_DIR}/{result_id}/{ledger.RECORD_NAME}')
-    domain = record.get('domain') if isinstance(record, dict) else None
-    if not isinstance(domain, str) or not domains.is_valid_name(domain):
-        return None
-    claim = _json_at(root, revision, solutions.json_file(domain, result_id))
-    if isinstance(claim, dict) and 'challenge' in claim:
-        return domain, claim
+    for path in git.files_at(root, revision, f'{paths.DOMAINS_DIR}/'):
+        domain = path.split('/')[1]
+        if (not domains.is_valid_name(domain) or
+                path != solutions.json_file(domain, result_id)):
+            continue
+        claim = _json_at(root, revision, path)
+        if isinstance(claim, dict) and 'challenge' in claim:
+            return domain, claim
     return None
 
 

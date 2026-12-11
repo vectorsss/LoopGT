@@ -217,9 +217,11 @@ it is acceptable (`docs/ci.md`).
 *   Agents work on a branch named `agent/<task>`. A pull request from an
     agent fails if it changes a protected path: anything under `.github/`
     or `ci/`, `AGENTS.md`, `agents/roles/`, `FROZEN`, the lock files, the
-    Lean configuration, `loopgt/__init__.py`, any frozen file, or any file
-    that `sealed.lock` protects. If such a change seems necessary, write it
-    to `notes/frozen_issues.md` and stop.
+    Lean configuration, `loopgt/__init__.py`, any frozen file, any file
+    that `sealed.lock` protects, or a file that agents read as their
+    instructions, such as `CLAUDE.md`, in any folder. If such a change seems
+    necessary, write it to `notes/frozen_issues.md` and stop. It also fails
+    if it sets `human_signoff` in a result's record.
 *   An agent pull request also fails if a Lean file it adds or changes
     holds a command that defines syntax or notation or runs code, an
     `axiom`, `native_decide`, a `#` command, or an import, option or

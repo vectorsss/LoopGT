@@ -216,10 +216,11 @@ def changed_modes(root: pathlib.Path, base: str, head: str) -> dict[str, str]:
 
 
 def files_at(root: pathlib.Path, revision: str, prefix: str) -> list[str]:
-    """Lists the files under ``prefix`` at a revision."""
+    """Lists the files under ``prefix`` at a revision; all of them if it is
+    empty."""
     return _split(
         run(root, '--literal-pathspecs', 'ls-tree', '--full-tree', '-r',
-            '--name-only', '-z', revision, '--', prefix))
+            '--name-only', '-z', revision, '--', *([prefix] if prefix else [])))
 
 
 @contextlib.contextmanager

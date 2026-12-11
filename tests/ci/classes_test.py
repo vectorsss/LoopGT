@@ -1,6 +1,7 @@
 """Tests for ci.gate.classes."""
 
 import contextlib
+import dataclasses
 import io
 import json
 import pathlib
@@ -15,7 +16,8 @@ from tests import stage_fixture
 
 _ROOT = pathlib.Path(__file__).resolve().parents[2]
 _OWNERS = frozenset({'owner'})
-_POLICY = {
+_BOT = 'helper[bot]'
+_MERGE = {
     classes.SEALS: classes.AUTO,
     classes.PROTECTED: classes.OWNER,
     classes.PUBLIC_TEXT: classes.OWNER,
@@ -26,11 +28,29 @@ _POLICY = {
     classes.MODEL: classes.AUTO,
     classes.CODE: classes.AUTO,
 }
+_POLICY = classes.Policy(
+    _MERGE, classes.OWNER, frozenset({_BOT}),
+    frozenset({classes.RECORDS, classes.SOLUTION, classes.RESULT}))
+_RECORD = json.dumps({'status': 'candidate'})
 _RUN = '20261205T100000Z-solver-claude-code-1a1a'
 
 
-def _policy_text(**changes: object) -> str:
-    return json.dumps({'merge': {**_POLICY, **changes}})
+def _policy_text(paper: object = 'owner',
+                 bots: object = None,
+                 **changes: object) -> str:
+    if bots is None:
+        bots = {
+            'logins': ['Helper[bot]'],
+            'auto': ['records', 'solution', 'result']
+        }
+    return json.dumps({
+        'merge': {
+            **_MERGE,
+            **changes
+        },
+        'paper': paper,
+        'bots': bots
+    })
 
 
 class PolicyTest(unittest.TestCase):
@@ -38,38 +58,104 @@ class PolicyTest(unittest.TestCase):
 
     def test_a_policy_names_every_part(self):
         self.assertEqual(classes.parse_policy(_policy_text()), _POLICY)
-        self.assertEqual(classes.parse_policy(_policy_text(code='owner')), {
-            **_POLICY, classes.CODE: classes.OWNER
-        })
+        found = classes.parse_policy(_policy_text(paper='auto', code='owner'))
+        self.assertEqual(found.merge, {**_MERGE, classes.CODE: classes.OWNER})
+        self.assertEqual(found.paper, classes.AUTO)
 
     def test_what_is_no_policy(self):
-        merge = dict(_POLICY)
+        merge = dict(_MERGE)
         del merge[classes.CODE]
+        keys = 'is not an object with the key "merge" and perhaps'
+        whole = json.loads(_policy_text())
         for text, words in (
             ('', 'is not JSON'),
-            ('[]', 'is not an object with the one key "merge"'),
+            ('[]', keys),
+            ('{}', keys),
             (json.dumps({
-                'merge': _POLICY,
-                'budget': {}
-            }), 'is not an object with the one key "merge"'),
-            (json.dumps({'merge': merge}), 'does not name exactly these parts'),
+                **whole, 'budget': {}
+            }), keys),
+            (json.dumps({
+                'merge': _MERGE,
+                'bots': None
+            }), 'is not an object with the keys "logins" and "auto"'),
+            (json.dumps({
+                **whole, 'merge': merge
+            }), 'does not name exactly these parts'),
             (_policy_text(other='auto'), 'does not name exactly these parts'),
             (_policy_text(code='maybe'), 'gives "code" neither'),
             (_policy_text(code=True), 'gives "code" neither'),
+            (_policy_text(paper='maybe'), 'gives "paper" neither'),
         ):
             with self.subTest(text=text[:40]):
                 with self.assertRaisesRegex(classes.PolicyError, words):
                     classes.parse_policy(text)
+
+    def test_what_a_policy_does_not_say_is_the_owners(self):
+        found = classes.parse_policy(json.dumps({'merge': _MERGE}))
+        self.assertEqual(found, classes.Policy(_MERGE))
+        self.assertEqual((found.paper, found.bots),
+                         (classes.OWNER, frozenset()))
 
     def test_the_protected_paths_are_never_given_away(self):
         with self.assertRaisesRegex(classes.PolicyError,
                                     'gives "protected" away'):
             classes.parse_policy(_policy_text(protected='auto'))
 
+    def test_what_a_policy_gives_to_bots(self):
+        found = classes.parse_policy(
+            _policy_text(bots={
+                'logins': [],
+                'auto': []
+            }))
+        self.assertEqual((found.bots, found.bot_parts),
+                         (frozenset(), frozenset()))
+        for bots, words in (
+            ([], 'is not an object with the keys'),
+            ({
+                'logins': []
+            }, 'is not an object with the keys'),
+            ({
+                'logins': 'helper[bot]',
+                'auto': []
+            }, 'is no list of different names'),
+            ({
+                'logins': ['a[bot]', 'a[bot]'],
+                'auto': []
+            }, 'is no list of different names'),
+                # A person's login is none of a bot, and neither is a pattern.
+            ({
+                'logins': ['helper'],
+                'auto': []
+            }, 'not the login of one'),
+            ({
+                'logins': ['*[bot]'],
+                'auto': []
+            }, 'not the login of one'),
+            ({
+                'logins': ['app/helper'],
+                'auto': []
+            }, 'not the login of one'),
+        ):
+            with self.subTest(bots=bots):
+                with self.assertRaisesRegex(classes.PolicyError, words):
+                    classes.parse_policy(_policy_text(bots=bots))
+
+    def test_what_is_never_a_bots(self):
+        for part in ('code', 'model', 'index', 'seals', 'protected',
+                     'public_text', 'other'):
+            with self.subTest(part=part):
+                with self.assertRaisesRegex(classes.PolicyError,
+                                            f'gives "{part}" to the bots'):
+                    classes.parse_policy(
+                        _policy_text(bots={
+                            'logins': [_BOT],
+                            'auto': [part]
+                        }))
+
     def test_the_policy_of_the_repository_reads(self):
         policy = classes.load_policy()
-        self.assertEqual(sorted(policy), sorted(classes.PARTS))
-        self.assertEqual(policy[classes.PROTECTED], classes.OWNER)
+        self.assertEqual(sorted(policy.merge), sorted(classes.PARTS))
+        self.assertEqual(policy.merge[classes.PROTECTED], classes.OWNER)
         self.assertEqual(
             policy,
             classes.parse_policy((_ROOT / classes.POLICY_PATH).read_text()))
@@ -133,12 +219,12 @@ class PartTest(unittest.TestCase):
             classes.SEALS)
 
     def test_every_part_is_in_the_policy(self):
-        self.assertEqual(sorted(classes.PARTS), sorted(_POLICY))
+        self.assertEqual(sorted(classes.PARTS), sorted(_MERGE))
         self.assertTrue(set(classes.REVIEWED) <= set(classes.PARTS))
 
 
-class DecideTest(git_fixture.GitTestCase):
-    """Who merges a pull request that is one segment."""
+class _DecideTestCase(git_fixture.GitTestCase):
+    """A domain and a tool on main, and the decision on a branch."""
 
     def setUp(self):
         super().setUp()
@@ -162,6 +248,10 @@ class DecideTest(git_fixture.GitTestCase):
         return classes.decide(self.root, self.base, 'HEAD', rules, _OWNERS,
                               policy or _POLICY)
 
+
+class DecideTest(_DecideTestCase):
+    """Who merges a pull request that is one segment."""
+
     def test_code_of_a_maintainer_needs_no_person(self):
         self.commit({'loopgt/tool.py': 'x = 2\n', 'docs/tool.md': 'Use it.\n'})
         found = self.decide()
@@ -180,6 +270,44 @@ class DecideTest(git_fixture.GitTestCase):
                                  (f'its author "{author}" is no maintainer',))
         # A login is the same in any case.
         self.assertEqual(self.decide(author='Owner').who, classes.AUTO)
+
+    def test_a_result_that_its_review_left_out_is_the_owners(self):
+        file = 'results/better/result.json'
+        review = 'results/better/review.md'
+        known = 'Text.\n\nSIGNIFICANCE: KNOWN\nVERDICT: APPROVE\n'
+        gone = 'the record of its result "better" is gone or does not read'
+        for files, said in (
+            ({
+                file: '{"status": "rejected"}'
+            }, 'its result "better" is rejected'),
+            ({
+                file: '{"review_significance": "KNOWN"}'
+            }, 'its result "better" is graded KNOWN'),
+                # The record does not say what the review does.
+            ({
+                file: _RECORD,
+                review: known
+            }, 'its result "better" is graded KNOWN'),
+            ({
+                file: 'no JSON'
+            }, gone),
+            ({
+                file: '[]'
+            }, gone),
+        ):
+            self.commit({review: 'None.\n', **files})
+            with self.subTest(said=said):
+                for author in ('owner', _BOT):
+                    found = self.decide(branch='agent/better', author=author)
+                    self.assertIn(said, found.reasons)
+        self.commit({
+            file: _RECORD,
+            review: known.replace('KNOWN', 'INCREMENTAL')
+        })
+        self.assertEqual(self.decide(branch='agent/better').reasons, ())
+        self.git('rm', '-q', file)
+        self.git('commit', '-q', '-m', 'Delete.')
+        self.assertEqual(self.decide(branch='agent/better').reasons, (gone,))
 
     def test_a_protected_path_is_the_owners(self):
         self.commit({
@@ -223,7 +351,10 @@ class DecideTest(git_fixture.GitTestCase):
 
     def test_a_policy_may_give_the_code_to_the_owner(self):
         self.commit({'loopgt/tool.py': 'x = 2\n'})
-        found = self.decide(policy={**_POLICY, classes.CODE: classes.OWNER})
+        found = self.decide(policy=dataclasses.replace(
+            _POLICY, merge={
+                **_MERGE, classes.CODE: classes.OWNER
+            }))
         self.assertEqual(
             found.reasons,
             ('its part "code" is the owner\'s by the policy: loopgt/tool.py',))
@@ -232,6 +363,7 @@ class DecideTest(git_fixture.GitTestCase):
         self.commit({
             'domains/toy/frontier.md': '# Open\n\nOne.\n',
             'results/better/claim.md': 'A claim.\n',
+            'results/better/result.json': _RECORD,
             'loopgt/tool.py': 'x = 2\n'
         })
         # Under the owner's rules nothing does.
@@ -241,13 +373,14 @@ class DecideTest(git_fixture.GitTestCase):
             found.reasons,
             ('the pull request changes content under the owner\'s rules, '
              'where no check holds it to a review: domains/toy/frontier.md, '
-             'results/better/claim.md',))
+             'results/better/claim.md, results/better/result.json',))
         # Under the strict rules the review gate does.
         found = self.decide(branch='agent/toy-research')
         self.assertEqual(found.who, classes.AUTO)
         self.assertEqual(
             found.parts, {
-                classes.RESULT: ('results/better/claim.md',),
+                classes.RESULT:
+                    ('results/better/claim.md', 'results/better/result.json'),
                 classes.MODEL: ('domains/toy/frontier.md',),
                 classes.CODE: ('loopgt/tool.py',)
             })
@@ -310,19 +443,129 @@ class DecideTest(git_fixture.GitTestCase):
         self.assertTrue(reason.endswith('core/file4.py and 3 more'), reason)
 
 
+class BotTest(_DecideTestCase):
+    """Who merges the pull request of a bot that the policy names."""
+
+    def test_a_bot_of_the_policy_adds_what_machines_and_reviews_decide(self):
+        self.commit({
+            'results/better/claim.md': 'A claim.\n',
+            'results/better/result.json': _RECORD,
+            'results/better/runs.json': '[]\n'
+        })
+        found = self.decide(branch='agent/better', author=_BOT)
+        self.assertEqual((found.who, found.reasons), (classes.AUTO, ()))
+        # Under whatever name its branch has, and in any case of its login.
+        found = self.decide(branch='fix', author='Helper[bot]')
+        self.assertEqual(found.who, classes.AUTO)
+        # Another bot's is the owner's.
+        found = self.decide(author='other[bot]')
+        self.assertEqual(found.reasons,
+                         ('its author "other[bot]" is no maintainer',))
+
+    def test_a_bot_sends_no_code_and_no_model_without_the_owner(self):
+        self.commit({
+            'loopgt/new.py': 'x = 2\n',
+            'domains/toy/notes.md': 'One.\n',
+            'results/better/result.json': _RECORD
+        })
+        found = self.decide(branch='agent/better', author=_BOT)
+        self.assertEqual(
+            found.reasons,
+            ('its part "model" is the owner\'s in the pull request of the bot '
+             '"helper[bot]": domains/toy/notes.md',
+             'its part "code" is the owner\'s in the pull request of the bot '
+             '"helper[bot]": loopgt/new.py'))
+        # What the policy gives to the owner for everybody is said once.
+        self.commit({'loopgt/website/new.py': 'x = 1\n'})
+        found = self.decide(branch='agent/better', author=_BOT)
+        self.assertEqual(
+            len([
+                reason for reason in found.reasons
+                if 'loopgt/website/new.py' in reason
+            ]), 1)
+
+    def test_a_bot_changes_and_deletes_nothing_without_the_owner(self):
+        self.base = self.commit({
+            'results/old/claim.md': 'A claim.\n',
+            'results/old/result.json': _RECORD
+        })
+        said = ('what it changes or deletes of "main" is the owner\'s in the '
+                'pull request of the bot "helper[bot]": results/old/claim.md',)
+        self.commit({'results/old/claim.md': 'Another.\n'})
+        found = self.decide(branch='agent/old', author=_BOT)
+        self.assertEqual(found.reasons, said)
+        self.assertEqual(self.decide(branch='agent/old').reasons, ())
+        self.git('rm', '-q', 'results/old/claim.md')
+        self.git('commit', '-q', '-m', 'Delete.')
+        found = self.decide(branch='agent/old', author=_BOT)
+        self.assertEqual(found.reasons, said)
+
+    def test_a_bot_adds_what_a_result_has_and_no_other_file(self):
+        self.commit({
+            'domains/toy/claims/better.json': '{}\n',
+            'lean/LoopGT/Domains/Toy/Claims/Better.lean': 'module\n',
+            'lean/LoopGT/Domains/Toy/Claims/Better/Proof.lean': 'module\n',
+            'results/better/result.json': _RECORD
+        })
+        found = self.decide(branch='agent/better', author=_BOT)
+        self.assertEqual(found.reasons, ())
+        odd = ('results/better/Makefile', 'results/better/notes/more.md',
+               'results/better/tool.py', 'results/better/x.lean')
+        self.commit({path: 'x\n' for path in odd})
+        reason, = self.decide(branch='agent/better', author=_BOT).reasons
+        self.assertTrue(reason.startswith('what is no file of a result is'))
+        for path in odd:
+            self.assertIn(path, reason)
+
+    def test_a_solution_without_a_record_is_the_owners(self):
+        self.commit(
+            {'domains/toy/claims/better.json': '{"challenge": "bound"}\n'})
+        found = self.decide(branch='agent/better', author=_BOT)
+        self.assertEqual(
+            found.reasons,
+            ('the record of its result "better" is gone or does not read',))
+
+    def test_a_bot_adds_nothing_that_counts_once_merged(self):
+        for record, said in (
+            ({
+                'status': 'candidate',
+                'informal_of': {}
+            }, 'its informal result "better" is the owner\'s in'),
+            ({
+                'status': 'verified'
+            }, 'its result "better" is the owner\'s in'),
+        ):
+            with self.subTest(said=said):
+                self.commit({'results/better/result.json': json.dumps(record)})
+                reason, = self.decide(branch='agent/better',
+                                      author=_BOT).reasons
+                self.assertTrue(reason.startswith(said), reason)
+                self.assertEqual(self.decide(branch='agent/better').reasons, ())
+
+
 class StagedTest(stage_fixture.BranchTestCase):
     """Who merges the pull request of a paper."""
 
-    def decide(self) -> classes.Decision:
+    def decide(self, paper: str = classes.AUTO) -> classes.Decision:
         """The decision on the paper's branch."""
         return classes.decide(self.root, self.base, 'HEAD',
                               stage_fixture.rules(), stage_fixture.OWNERS,
-                              _POLICY)
+                              dataclasses.replace(_POLICY, paper=paper))
+
+    def test_a_whole_paper_is_the_owners_if_the_policy_says_so(self):
+        self.stage('research toy:better',
+                   {'results/better/result.json': _RECORD})
+        self.assertEqual(self.decide().who, classes.AUTO)
+        self.assertEqual(
+            self.decide(classes.OWNER).reasons,
+            ('it is the pull request of a whole paper, which is the '
+             'owner\'s by the policy',))
 
     def test_stages_of_agents_and_of_pipelines_hold_their_content(self):
         self.stage('challenge toy@worst_ratio',
                    {'domains/toy/challenges/worst_ratio.json': '{}\n'})
-        self.stage('research toy:better', {'results/better/claim.md': 'x\n'})
+        self.stage('research toy:better',
+                   {'results/better/result.json': _RECORD})
         found = self.decide()
         self.assertEqual(sorted(found.parts), ['model', 'result'])
         self.assertEqual(found.who, classes.AUTO)
