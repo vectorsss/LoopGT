@@ -1,0 +1,1379 @@
+\section{Introduction}
+\label{sec:introduction}
+
+Many groups have to divide a budget among several projects. The citizens of a
+town, the partners of a firm or the members of a family each have an opinion on
+how the money should be split, and the group needs a mechanism that turns these
+opinions into one division. If the mechanism is known, its users may try to
+exploit it. Under a mechanism that takes the average of all proposals, a citizen
+who wants a little more money for the parks than the others do will ask for far
+more than that. A mechanism is \emph{strategy-proof} if nobody ever gains by
+misreporting. This paper asks how efficient and how fair a strategy-proof
+mechanism can be.
+
+We study this question in a model in which preferences are given by distances.
+There are $n$ voters and $m$ projects. A \emph{division} assigns to every project
+a share of the budget, and the shares are nonnegative and sum to one. Each voter
+has an ideal division, which only this voter knows, and likes another division
+the less, the farther it is from the ideal one. The distance is measured by a norm
+that is the same for all voters and known to the designer of the mechanism. The
+norm says how the voters weigh deviations from their ideals. The $\ell_1$ norm adds
+up the deviations over all projects, the $\ell_\infty$ norm looks at the largest one
+only, and the $\ell_2$ norm, which is the Euclidean norm, lies between the two.
+
+Three kinds of requirements compete with strategy-proofness. The first is
+efficiency. A mechanism is \emph{Pareto efficient} if no other division is at least
+as good for all voters and better for one, and it is \emph{unanimous} if it follows
+the voters whenever they all report the same division. Unanimity is much the weaker
+of the two. The second requirement is that the mechanism does not simply obey
+one voter, which would make it a \emph{dictatorship}. The third is fairness. The
+fairness conditions that we consider concern the profiles in which every voter wants
+to spend the whole budget on a single project. A mechanism is \emph{proportional} if
+at these profiles every project receives the fraction of the voters who support
+it. It is \emph{sign proportional} if at these profiles every project with a supporter
+receives a positive share.
+
+\paragraph{What was known.}
+With two projects, a division is a single number, and nothing stands in the way:
+for every number of voters, a median of the reports and of suitable fixed numbers is
+strategy-proof, Pareto efficient and proportional~\cite{freeman2021,bei2026}. All
+difficulties start with three projects.
+
+For the $\ell_1$ norm, Freeman, Pennock, Peters and Wortman
+Vaughan~\cite{freeman2021} constructed a large class of strategy-proof mechanisms, the
+moving-phantom mechanisms, and showed that one of them is proportional and keeps every
+share between the smallest and the largest reported share, so that it is also
+unanimous. They asked for strategy-proof mechanisms for the $\ell_2$ and the $\ell_\infty$ norm. Brandt, Greger, Segal-Halevi and
+Suksompong~\cite{brandt2025} proved that Pareto efficiency is too much to ask for:
+for the $\ell_1$ and for the $\ell_\infty$ norm, with at least three projects and at
+least three voters, no mechanism is strategy-proof, Pareto efficient and
+proportional. For the $\ell_1$ norm, neither bound can be lowered. They asked which
+properties of the preferences cause such an impossibility.
+
+For strictly convex norms, Bai, Xu and Li~\cite{bai2027} proved a stronger
+impossibility. With at least three projects and at least two voters, no mechanism is
+strategy-proof, Pareto efficient and sign proportional. They also proved that a
+mechanism is unanimous and immune to misreports of whole coalitions, in the sense
+that no coalition can make all its members better off, if and only if it is a
+dictatorship. They proposed to look for strategy-proof mechanisms under a
+weaker notion of efficiency, especially for the Euclidean norm. For this norm,
+Bei, Brandt, Greger, Peters, Segal-Halevi and Suksompong~\cite{bei2026} proved
+independently that, for at least three projects, every strategy-proof and Pareto
+efficient mechanism for two voters is a dictatorship. For more than two voters they
+showed that some group of voters, which does not contain all of them, determines the
+outcome whenever its members agree.
+
+In the Euclidean case the model is close to the older problem of locating a public
+facility, in which the outcome may be any point of a Euclidean space. On a space of
+dimension at least three, Peters, van der Stel and Storcken~\cite{peters1992} proved
+that no strategy-proof and Pareto efficient rule is anonymous. Van der
+Stel~\cite{stel2000} states more, namely that every such rule is a dictatorship. The
+paper says that this can be shown by the same way of reasoning, and gives no proof.
+These results do not apply to budgets directly, because the set of divisions is
+bounded, so that there are fewer reports and fewer outcomes. On the plane the
+situation is different. There, medians taken separately along two suitable axes are
+strategy-proof. This holds for strictly convex norms~\cite{peters1993a}, and in fact for every norm~\cite{gershkov2020}.
+
+\paragraph{Our results.}
+We prove two theorems about Pareto efficient mechanisms and two about unanimous
+ones. Table~\ref{tab:results} places them beside what was known.
+
+\begin{table}[t]
+\centering
+\caption{Strategy-proof mechanisms that have the properties in the first column, for
+$m$ projects and $n$ voters. A norm is symmetric if it treats all projects alike, as
+every $\ell_p$ norm does.}
+\label{tab:results}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Properties & Norm & $m$ & $n$ & Such mechanisms\\
+\midrule
+Pareto efficient & strictly convex & $\ge 3$ & $\ge 2$ &
+do not exist \cite{bai2027}\\
+\quad and proportional & $\ell_1$ and $\ell_\infty$ & $\ge 3$ & $\ge 3$ &
+do not exist \cite{brandt2025}\\
+ & every norm & $\ge 3$ & $\ge 3$ &
+do not exist (Theorem~\ref{res:every_norm_proportional_proof})\\
+\addlinespace
+Pareto efficient & Euclidean & $\ge 3$ & $2$ &
+are dictatorships \cite{bei2026}\\
+ & Euclidean & $\ge 4$ & $\ge 3$ &
+are dictatorships (Theorem~\ref{res:efficient_strategyproof_dictatorship_proof})\\
+\addlinespace
+Unanimous & $\ell_1$ & any & any & exist \cite{freeman2021}\\
+\quad and proportional & Euclidean & $3$ & $2$ &
+do not exist (Proposition~\ref{prop:twothree})\\
+\addlinespace
+Unanimous, anonymous & $\ell_1$ & any & any & exist \cite{freeman2021}\\
+\quad and sign proportional & every norm & $3$ & any &
+exist (Theorem~\ref{res:unanimity_restores_possibility})\\
+ & symmetric & $4$ & any &
+exist (Theorem~\ref{res:unanimity_restores_possibility})\\
+\addlinespace
+Unanimous and anonymous & Euclidean & any & any &
+exist (Theorem~\ref{res:unanimity_restores_possibility})\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Theorem~\ref{res:every_norm_proportional_proof} says that, for \emph{every} norm, at
+least three projects and at least three voters, no mechanism is strategy-proof, Pareto
+efficient and proportional. It covers the results for proportional mechanisms with at
+least three voters that were known for strictly convex norms, for the $\ell_1$ norm and
+for the $\ell_\infty$ norm, by one proof. It also covers all norms between these cases,
+such as those whose unit ball has some flat faces and some round parts. The geometry of
+the norm is thus not what causes the impossibility.
+
+Theorem~\ref{res:efficient_strategyproof_dictatorship_proof} says that, for the
+Euclidean norm, at least four projects and at least three voters, every mechanism that
+is strategy-proof and Pareto efficient is a dictatorship. No fairness condition is
+needed. For two voters this was known~\cite{bei2026}, and the theorem covers every larger number of voters. It is
+the counterpart, for the bounded set of divisions, of what van der Stel~\cite{stel2000} states for the whole space. The number four matters: with three projects and three voters there are other
+mechanisms (Example~\ref{ex:median}).
+
+The two other theorems weaken Pareto efficiency, as Bai, Xu and Li propose, and ask for
+unanimity only. Theorem~\ref{res:proportional_unanimous_l2_refutation} says that, for the
+Euclidean norm, this does not suffice for proportionality. There are numbers of voters
+and projects, in fact two voters and three projects, for which no mechanism is
+strategy-proof, unanimous and proportional. The Euclidean norm thus differs from the
+$\ell_1$ norm, for which such mechanisms exist.
+
+Theorem~\ref{res:unanimity_restores_possibility} is positive. For three projects and
+every norm, and for four projects and every norm that treats the projects alike, some
+mechanism is strategy-proof, unanimous, anonymous and sign proportional. If the norm is
+strictly convex and there are at least two voters, none of these mechanisms can be
+Pareto efficient, by the result of Bai, Xu and Li. In these cases their impossibility thus disappears when Pareto
+efficiency is weakened to unanimity. For the Euclidean norm and any
+number of projects, some mechanism is strategy-proof, unanimous and anonymous. The
+mechanisms are of a kind that Barber\`a, Mass\'o and Serizawa~\cite{barbera1998}
+describe: they start from a default division and move away from it, along each of
+several axes, only as far as all voters agree. For three projects, known results give
+such a mechanism at once, and the theorem adds that it can be made sign proportional.
+Section~\ref{sec:possibility} compares the theorem with the literature in detail.
+
+Theorems~\ref{res:every_norm_proportional_proof}
+to~\ref{res:unanimity_restores_possibility} were formally verified in the Lean proof
+assistant.
+
+\paragraph{Ideas of the proofs.}
+The proof of Theorem~\ref{res:every_norm_proportional_proof} has to work without any
+information on the norm, in which a segment is in general not the only shortest path
+between its ends. We let two voters move, while at least one other voter stays at a
+division $o$. The voter at $o$ is the key. Among the divisions that are equally good for the two moving voters,
+Pareto efficiency must choose one that is closest to $o$. From this we
+derive that, of two divisions that the moving voters can each achieve alone, the one
+farther from $o$ wins. Proportionality says how far from $o$ each of them can go. A moving
+voter whose ideal division is slightly too close to $o$ then gains by exaggerating.
+
+For Theorem~\ref{res:efficient_strategyproof_dictatorship_proof} we use that two groups of
+voters who each report one division behave like two voters, so that one group always wins.
+Suppose that there is no dictator, and take a smallest group that wins. Splitting it into two
+parts gives, together with the other voters, three blocks such that any two blocks that agree
+win against the third. We then look at this three-voter mechanism through a
+magnifying glass, near the centre of the set of divisions. In the limit the set of
+divisions becomes a whole Euclidean space, of dimension at least three, and we obtain
+what we call a \emph{majority rule} on this space. The main part of the proof shows that no
+majority rule exists in dimension at least three. In the plane the coordinate-wise
+median is one, and its two axes are perpendicular directions in which it behaves specially. In
+higher dimension there is room to turn such a pair of directions into every other one, and a
+rule that is special in all directions contradicts itself.
+
+The proof of Theorem~\ref{res:proportional_unanimous_l2_refutation} studies which divisions
+a voter can reach, given the report of the other. Strategy-proofness and unanimity imply
+that this set is star-shaped around the report of the other voter. Proportionality fixes
+a few outcomes, the star-shape fixes more, and in the end five inequalities on one outcome
+contradict one another.
+
+For Theorem~\ref{res:unanimity_restores_possibility} we have to choose the axes and
+the default division of the mechanism. The norm must not decrease when an outcome moves away
+from a voter along an axis, so that the mechanism is strategy-proof. The shares of the
+outcome must be nonnegative, which is automatic with three projects and is the difficulty with
+more. Finally, the default must be placed so that no supported project ends up with nothing.
+
+\paragraph{Organisation.}
+Section~\ref{sec:model} defines the model. Section~\ref{sec:everynorm} is about proportional
+mechanisms for arbitrary norms, and Section~\ref{sec:dictatorship} about Pareto efficient
+mechanisms for the Euclidean norm. Section~\ref{sec:unanimous} proves that proportionality can
+fail with unanimity, and Section~\ref{sec:possibility} constructs the mechanisms of
+Theorem~\ref{res:unanimity_restores_possibility}. Section~\ref{sec:conclusion} concludes with open
+questions.
+
+\section{Model}
+\label{sec:model}
+
+We use the model of Bai, Xu and Li~\cite{bai2027}, who study it for strictly convex norms.
+
+\subsection{Divisions and preferences}
+
+There are $n\ge 1$ voters, who form the set $N=\{1,\dots,n\}$, and $m\ge 1$ projects. A
+\emph{division} is a vector $p=(p_1,\dots,p_m)$ of nonnegative numbers with
+$p_1+\dots+p_m=1$, where $p_k$ is the share of the budget that project $k$ receives. The set of
+all divisions is the simplex $\simplex\subseteq\RR^m$. The division that gives the whole budget
+to project $k$ is the unit vector $e_k$. With three projects we picture $\simplex$ as a triangle
+with the corners $e_1$, $e_2$ and $e_3$.
+
+The difference of two divisions is a vector whose entries sum to zero. Let
+\[
+\diffs=\{v\in\RR^m : v_1+\dots+v_m=0\}
+\]
+be the space of these vectors, which has dimension $m-1$. Throughout, $\norm{\cdot}$ is a norm on
+$\diffs$. It is the same for all voters. A voter whose ideal division is $p$ has the disutility
+\[
+d(p,q)=\norm{p-q}
+\]
+from the division $q$, and prefers divisions with a smaller disutility. Every
+distance that comes from a norm satisfies, for all divisions $p,q,r$ and $0\le t\le 1$,
+\begin{equation}
+\label{eq:segment}
+d\bigl(p,(1-t)p+tq\bigr)=t\,d(p,q)
+\qquad\text{and}\qquad
+d\bigl(r,(1-t)p+tq\bigr)\le(1-t)\,d(r,p)+t\,d(r,q).
+\end{equation}
+The first statement says that distances along the segment $[p,q]$ between $p$ and $q$ are as one
+expects, and the second says that the distance from a fixed division is a convex function.
+
+Some norms have names. For real $p\ge1$, the $\ell_p$ norm of a vector $v$ is
+$(\sum_k\abs{v_k}^p)^{1/p}$, and the $\ell_\infty$ norm is $\max_k\abs{v_k}$. The $\ell_2$ norm is
+the \emph{Euclidean} norm. For it we write $\abs{v}$, and $\inner vw=\sum_k v_kw_k$ for the
+inner product. A norm is \emph{strictly convex} if $\norm{(x+y)/2}<1$ for any two different vectors
+$x$ and $y$ with $\norm x=\norm y=1$. The $\ell_p$ norms with $1<p<\infty$ are
+strictly convex; with at least three projects the $\ell_1$ norm and the $\ell_\infty$ norm are not. A
+norm is \emph{symmetric} if $\norm{v}$ does not change when the entries of $v$ are permuted, so that
+it treats all projects alike. All $\ell_p$ norms are symmetric.
+
+\subsection{Mechanisms}
+
+A \emph{profile} $P=(p_1,\dots,p_n)$ consists of one division for every voter. A \emph{mechanism} is a
+function $A$ that assigns a division $A(P)$ to every profile $P$ of reported divisions. It may depend
+on $n$, on $m$ and on the norm, and it need not be continuous. We write $(r,P_{-i})$ for the
+profile that arises from $P$ if voter $i$ reports $r$ instead of $p_i$.
+
+A mechanism is \emph{strategy-proof} if no voter can gain by a misreport, whatever the others report:
+\[
+d\bigl(p_i,A(P)\bigr)\le d\bigl(p_i,A(r,P_{-i})\bigr)
+\qquad\text{for every profile $P$, every voter $i$ and every division $r$.}
+\]
+A division $x$ is \emph{Pareto efficient} at a profile $P$ if there is no division $y$ with
+$d(p_i,y)\le d(p_i,x)$ for all voters $i$ and $d(p_i,y)<d(p_i,x)$ for at least one. A mechanism is
+\emph{Pareto efficient} if $A(P)$ is Pareto efficient at $P$ for every profile $P$. It is
+\emph{unanimous} if $A(p,\dots,p)=p$ for every division $p$. Every Pareto efficient mechanism is
+unanimous, because $p$ is the only division that is Pareto efficient at $(p,\dots,p)$. A mechanism is
+\emph{anonymous} if $A(P)$ does not change when the reports in $P$ are permuted among the voters, and
+it is a \emph{dictatorship} if there is a voter $i$ with $A(P)=p_i$ for every profile $P$.
+
+The fairness conditions concern \emph{single-minded} profiles, in which every report is a unit vector. If
+voter $i$ reports $e_k$, we say that this voter \emph{supports} project $k$. A mechanism is
+\emph{proportional} if at every single-minded profile each project $k$ receives the share
+\[
+A(P)_k=\frac1n\cdot(\text{number of voters who support project $k$}).
+\]
+It is \emph{sign proportional} if at every single-minded profile each project with at least one supporter
+receives a positive share. It satisfies \emph{single-minded positive share} if at every single-minded
+profile no voter receives a worst possible division, that is, if $d(p_i,A(P))<\max_{q\in\simplex}d(p_i,q)$
+for every voter $i$. Proportional mechanisms are sign proportional. With at least two
+projects, sign proportional mechanisms satisfy single-minded positive share
+(Lemma~\ref{lem:positiveshare} below).
+
+\begin{example}
+\label{ex:mean}
+Let there be three projects and two voters with the ideal divisions $p_1=(1,0,0)$ and
+$p_2=(\frac12,\frac12,0)$, and let the norm be Euclidean. The mechanism that selects the mean of the
+reports yields $(\frac34,\frac14,0)$. It is unanimous and proportional, and it is even Pareto efficient
+(Lemma~\ref{lem:hull} below). But it is not strategy-proof. Voter~2 is at the
+distance $\abs{(-\frac14,\frac14,0)}=\frac{\sqrt2}4$ from the outcome. If voter~2 reports $(0,1,0)$
+instead, the mean is $(\frac12,\frac12,0)$, which is exactly what this voter wants. Two
+other simple mechanisms are strategy-proof but fail elsewhere. A dictatorship is Pareto efficient but not
+sign proportional, and the mechanism that always selects $(\frac13,\frac13,\frac13)$ is sign
+proportional but not unanimous.
+\end{example}
+
+\subsection{Two consequences of strategy-proofness}
+
+Two simple facts are used throughout. The first says that a voter who reports the outcome instead of
+the own ideal does not change it.
+
+\begin{lemma}
+\label{lem:report}
+Let $A$ be strategy-proof, and let $x=A(P)$. Then $A(x,P_{-i})=x$ for every voter $i$.
+\end{lemma}
+
+\begin{proof}
+Consider voter $i$ with the ideal division $x$. With the report $p_i$ this voter would obtain $x$ itself,
+at distance $0$. By strategy-proofness the truthful report $x$ is at least as good, so its outcome
+$A(x,P_{-i})$ is also at distance $0$ from $x$.
+\end{proof}
+
+The second fact says that voters who agree cannot gain by a joint misreport.
+
+\begin{lemma}
+\label{lem:agree}
+Let $A$ be strategy-proof, let $P$ and $P'$ be profiles, and suppose that all voters whose reports differ
+in $P$ and $P'$ report the same division $p$ in $P$. Then $d(p,A(P))\le d(p,A(P'))$.
+\end{lemma}
+
+\begin{proof}
+Change the reports from $P$ to $P'$ one voter at a time. Before each step, the voter whose report is about
+to change reports $p$. If $p$ is this voter's ideal, strategy-proofness says that the change does not
+bring the outcome closer to $p$. So no step reduces the distance from $p$ to the outcome.
+\end{proof}
+
+\section{Proportional mechanisms for arbitrary norms}
+\label{sec:everynorm}
+
+In this section the norm is arbitrary.
+
+\begin{theorem}
+\label{res:every_norm_proportional_proof}
+For every norm, at least three projects and at least three voters, no mechanism is strategy-proof, Pareto
+efficient and proportional.
+\end{theorem}
+
+Bai, Xu and Li~\cite{bai2027} proved this for strictly convex norms, and Brandt et
+al.~\cite{brandt2025} for the $\ell_1$ and the $\ell_\infty$ norm. The condition on the number of voters
+cannot be dropped, since for the $\ell_1$ norm there are such mechanisms for two voters~\cite{brandt2025}.
+
+For the proof, suppose that $A$ is strategy-proof, Pareto efficient and proportional, and that $n\ge3$ and
+$m\ge3$. Consider three of the unit divisions. They form a triangle, and we call its corners $o$, $a$ and
+$b$ in such a way that
+\begin{equation}
+\label{eq:triangle}
+d(o,b)\le d(o,a)\le d(a,b).
+\end{equation}
+So $a$ and $b$ are the ends of a longest side. Only voters $1$ and $2$ will move. All other
+voters, of whom there is at least one, always report $o$. We write
+\[
+F(p,q)=A(p,q,o,\dots,o)
+\]
+for the outcome if voter $1$ reports $p$ and voter $2$ reports $q$. Strategy-proofness says that
+\begin{equation}
+\label{eq:sp}
+d\bigl(p,F(p,q)\bigr)\le d\bigl(p,F(p',q)\bigr)
+\quad\text{and}\quad
+d\bigl(q,F(p,q)\bigr)\le d\bigl(q,F(p,q')\bigr)
+\end{equation}
+for all divisions $p,p',q,q'$. Pareto efficiency and the presence of a voter at $o$ give the following
+property of every outcome $x=F(p,q)$:
+\begin{equation}
+\label{eq:pe}
+\text{there is no division $y$ with }
+d(p,y)\le d(p,x),\quad d(q,y)\le d(q,x)\quad\text{and}\quad d(o,y)<d(o,x).
+\end{equation}
+Finally, let $w=\frac1n$. If voter $1$ reports $a$ and all others report $o$, proportionality gives the
+share $w$ to the project of $a$ and the share $1-w$ to that of $o$. With the same argument for voter~2
+and $b$, we obtain
+\begin{equation}
+\label{eq:means}
+F(a,o)=a^*:=o+w(a-o)\qquad\text{and}\qquad F(o,b)=b^*:=o+w(b-o).
+\end{equation}
+
+Three lemmas describe $F$. The first says that a voter who moves alone obtains an outcome that is, in
+terms of distances, between $o$ and the report. For the Euclidean norm this means that the outcome is on
+the segment $[o,p]$, but for other norms there may be many other divisions with this property.
+
+\begin{lemma}
+\label{lem:between}
+Let $x=F(p,o)$. Then $d(o,x)+d(x,p)=d(o,p)$. The same holds for $x=F(o,p)$.
+\end{lemma}
+
+\begin{proof}
+By the triangle inequality the left side is at least $d(o,p)$. Suppose that it is larger. Then $x\ne o$.
+If $d(p,x)\ge d(p,o)$, the division $y=o$ is at least as good as $x$ for voter $1$ and strictly
+better for all other voters, who report $o$. This contradicts~\eqref{eq:pe}. If $d(p,x)<d(p,o)$, let $y$ be
+the point of the segment $[p,o]$ whose distance from $p$ is $d(p,x)$. Then
+$d(o,y)=d(o,p)-d(p,x)<d(o,x)$, so $y$ is as good as $x$ for voter $1$ and strictly better for all
+others. Again this contradicts~\eqref{eq:pe}. The statement for voter $2$ follows in the same way.
+\end{proof}
+
+The second lemma is the heart of the proof. Suppose that voter $2$ alone can achieve the outcome $q$. Then
+the outcome remains $q$ if voter $1$ reports a division that is closer to $o$.
+
+\begin{lemma}
+\label{lem:farther}
+Suppose that $q=F(o,r)$ for some division $r$, and that $d(o,p)<d(o,q)$. Then $F(p,q)=q$. Similarly, if
+$p=F(r,o)$ for some division $r$, and $d(o,q)<d(o,p)$, then $F(p,q)=p$.
+\end{lemma}
+
+\begin{proof}
+We prove the first statement; the second one is the same with the roles of the two voters exchanged. By
+Lemma~\ref{lem:report}, $F(o,q)=q$. Let $x=F(p,q)$. A voter $1$ with the ideal division $o$ could report
+$p$ and obtain $x$ instead of $q$, so~\eqref{eq:sp} gives
+\begin{equation}
+\label{eq:far}
+d(o,q)\le d(o,x).
+\end{equation}
+Suppose that $x\ne q$. The assumption $d(o,p)<d(o,q)$ implies $p\ne q$. Let $y$ be the point of the segment
+$[p,q]$ whose distance from $q$ is the smaller of $d(q,x)$ and $d(p,q)$. Then $y\neq q$, and
+$d(q,y)\le d(q,x)$. Moreover, $d(p,y)=d(p,q)-d(q,y)$ is either $0$ or equal to
+$d(p,q)-d(q,x)\le d(p,x)$. So $y$ is at least as good as $x$ for both moving voters. It is also
+strictly better for the others. Indeed, $y=(1-t)p+tq$ for some $t<1$, and by the convexity
+in~\eqref{eq:segment}, by $d(o,p)<d(o,q)$ and by~\eqref{eq:far},
+\[
+d(o,y)\le(1-t)\,d(o,p)+t\,d(o,q)<d(o,q)\le d(o,x).
+\]
+This contradicts~\eqref{eq:pe}.
+\end{proof}
+
+By~\eqref{eq:means}, voter $1$ alone can achieve $a^*$. The third lemma says that voter $1$ can also achieve
+outcomes at every smaller distance from $o$, on the way to $a^*$.
+
+\begin{lemma}
+\label{lem:reach}
+Let $0\le t\le w\,d(o,a)$. There is a division $p$ such that $x=F(p,o)$ satisfies
+\[
+d(o,x)=t\qquad\text{and}\qquad d(x,a^*)\le w\,d(o,a)-t.
+\]
+The same holds for voter $2$, with $F(o,p)$, $b$ and $b^*$ in place of $F(p,o)$, $a$ and $a^*$.
+\end{lemma}
+
+\begin{proof}
+For $0\le s\le w$, let $c_s=o+s(a-o)$ and $x_s=F(c_s,o)$. Let $f(s)=d(c_s,x_s)$ and $g(s)=d(o,x_s)$. By
+Lemma~\ref{lem:between},
+\begin{equation}
+\label{eq:fg}
+f(s)+g(s)=d(o,c_s)=s\,d(o,a).
+\end{equation}
+By strategy-proofness and the triangle inequality,
+\[
+f(s)=d(c_s,x_s)\le d(c_s,x_{s'})\le d(c_s,c_{s'})+f(s')=\abs{s-s'}\,d(o,a)+f(s')
+\]
+for all $s$ and $s'$. So $f$ is continuous, and by~\eqref{eq:fg} so is $g$. From~\eqref{eq:fg} we
+get $g(0)=0$. Since $c_w=a^*=F(a,o)$, Lemma~\ref{lem:report} gives $x_w=F(a^*,o)=a^*=c_w$. So $f(w)=0$ and
+$g(w)=w\,d(o,a)$. By the intermediate value theorem there is an $s$ with $g(s)=t$. The division $p=c_s$ has the
+desired properties, because~\eqref{eq:fg} gives
+\[
+d(x_s,a^*)\le d(x_s,c_s)+d(c_s,c_w)=\bigl(s\,d(o,a)-t\bigr)+(w-s)\,d(o,a)=w\,d(o,a)-t.\qedhere
+\]
+\end{proof}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.92]
+\coordinate (o) at (0,0);
+\coordinate (as) at (6,0);
+\coordinate (bs) at (3,5.196);
+\coordinate (p) at (4,0);
+\coordinate (q) at (2.25,3.897);
+\draw[gray] (o) -- (as);
+\draw[gray] (o) -- (bs);
+\draw[gray,->] (as) -- (7.3,0) node[right] {to $a$};
+\draw[gray,->] (bs) -- (3.6,6.235) node[right] {to $b$};
+\draw[dashed] (p) circle (2);
+\draw[thick] (p) -- (q);
+\foreach \x in {o,as,bs,p,q} \fill (\x) circle (2pt);
+\node[below left] at (o) {$o$};
+\node[below right] at (as) {$a^*=p'$};
+\node[left] at (bs) {$b^*$};
+\node[below] at (p) {$p$};
+\node[left] at (q) {$q$};
+\end{tikzpicture}
+\caption{The last step of the proof of Theorem~\ref{res:every_norm_proportional_proof}, for the Euclidean norm.
+Voter $1$ with the ideal division $p$ obtains $q$, but could obtain $p'$. Strategy-proofness requires that
+$q$ is in the dashed circle of radius $\tau/3$ around $p$.}
+\label{fig:everynorm}
+\end{figure}
+
+\begin{proof}[Proof of Theorem~\ref{res:every_norm_proportional_proof}]
+Let $\tau=w\,d(o,b)=d(o,b^*)>0$. By~\eqref{eq:triangle}, $\tau\le w\,d(o,a)$. So we may apply
+Lemma~\ref{lem:reach} to voter $2$ with the distance $\frac34\tau$ and to voter $1$ with the distance $\tau$.
+We obtain an outcome $q$ that voter $2$ alone can achieve and an outcome $p'$ that voter $1$ alone can achieve,
+with
+\[
+d(o,q)=\tfrac34\tau,\quad d(q,b^*)\le\tfrac14\tau,\qquad\qquad
+d(o,p')=\tau,\quad d(p',a^*)\le w\,d(o,a)-\tau.
+\]
+Figure~\ref{fig:everynorm} shows the situation. Let $p=o+\frac23(p'-o)$, so that $d(o,p)=\frac23\tau$ and
+$d(p,p')=\frac13\tau$. Lemma~\ref{lem:farther} compares the distances from $o$. Since
+$\frac23\tau<\frac34\tau$, it gives $F(p,q)=q$, and since $\frac34\tau<\tau$, it gives $F(p',q)=p'$. So a voter $1$
+with the ideal division $p$ obtains $q$ with the truthful report and $p'$ with the exaggerated report $p'$.
+Strategy-proofness implies
+\[
+d(p,q)\le d(p,p')=\tfrac13\tau,\qquad\text{and hence}\qquad d(p',q)\le d(p',p)+d(p,q)\le\tfrac23\tau .
+\]
+Now we walk from $a^*$ to $p'$, from there to $q$, and from there to $b^*$:
+\[
+w\,d(a,b)=d(a^*,b^*)\le\bigl(w\,d(o,a)-\tau\bigr)+\tfrac23\tau+\tfrac14\tau=w\,d(o,a)-\tfrac1{12}\tau<w\,d(o,a).
+\]
+This contradicts $d(o,a)\le d(a,b)$ in~\eqref{eq:triangle}.
+\end{proof}
+
+\section{Pareto efficient mechanisms for the Euclidean norm}
+\label{sec:dictatorship}
+
+In this section and the next one the norm is Euclidean. The distance between $p$ and $q$ is then $\abs{p-q}$, and we
+use the geometry of Euclidean space. Pareto efficiency has a simple description. We write $\hull\{\dots\}$ for the
+convex hull.
+
+\begin{lemma}
+\label{lem:hull}
+Let $K$ be the convex hull of finitely many points of a Euclidean space.
+\begin{enumerate}[label=(\roman*)]
+\item If $x\notin K$, the point $z$ of $K$ that is nearest to $x$ satisfies $\abs{w-z}<\abs{w-x}$ for all $w\in K$.
+\item If $x\in K$ and $y\ne x$, some of the finitely many points is closer to $x$ than to $y$.
+\end{enumerate}
+So with the Euclidean norm a division is Pareto efficient at a profile if and only if it is in the convex hull of the
+reports.
+\end{lemma}
+
+\begin{proof}
+For~(i), the angle at $z$ between $x$ and $w$ is at least a right angle, so
+$\abs{w-x}^2\ge\abs{w-z}^2+\abs{x-z}^2$. For~(ii), suppose that all the points are at least as close to $y$ as to $x$.
+The points of the space that are at least as close to $y$ as to $x$ form a half-space. It contains $K$, because it is convex, and hence it
+contains $x$. But $x$ is closer to itself than to $y$, a contradiction.
+\end{proof}
+
+With three projects and three voters, strategy-proofness and Pareto efficiency do not imply a dictatorship.
+
+\begin{example}
+\label{ex:median}
+Let there be three projects and three voters. The divisions form a triangle in a plane. Choose two
+perpendicular axes in this plane, and let the mechanism select the point whose coordinate on each axis is the median of the
+three reported coordinates. Such rules are known from~\cite{peters1993a,gershkov2020}. The outcome $x$ is in the convex
+hull of the reports, and in particular it is a division. Otherwise some linear function $\lambda s+\mu t$ of the
+coordinates $s$ and $t$ would be larger at every report than at $x$. But by the choice of $x$ as a
+median, two of the three reports have a value of $\lambda s$ that is at most the value at $x$, and two have a value of
+$\mu t$ that is at most the value at $x$. So some report satisfies both, a contradiction. By Lemma~\ref{lem:hull} the
+mechanism is Pareto efficient. It is also strategy-proof, because a voter cannot move the
+median of three numbers closer to the own number, and the Euclidean distance increases with the
+distance in each coordinate. It is not a dictatorship. With the axes $(1,-1,0)$ and $(1,1,-2)$, for instance, the outcome at the profile
+$(e_1,e_2,e_3)$ is $(\frac12,\frac12,0)$.
+\end{example}
+
+The following theorem says that there are no such mechanisms for more than three projects.
+
+\begin{theorem}
+\label{res:efficient_strategyproof_dictatorship_proof}
+Let the norm be Euclidean, and let there be at least four projects and at least three voters. Then every
+strategy-proof and Pareto efficient mechanism is a dictatorship.
+\end{theorem}
+
+For two voters and at least three projects, this is a theorem of Bei et al.~\cite{bei2026}. On the whole Euclidean
+space of dimension at least three, the corresponding statement is announced by van der Stel~\cite{stel2000}, without a
+proof, and Peters, van der Stel and Storcken~\cite{peters1992} proved it for anonymous rules, in the sense that
+there are none.
+
+The proof has three parts. Section~\ref{sec:blocks} reduces the theorem to three blocks of voters, and
+Section~\ref{sec:magnify} to rules on the whole Euclidean space. Section~\ref{sec:corners} proves that such
+rules do not exist.
+
+\subsection{From voters to three blocks}
+\label{sec:blocks}
+
+Let $A$ be strategy-proof and Pareto efficient. For a set $S\subseteq N$ of voters and divisions $p$ and $q$, consider
+the profile in which the voters in $S$ report $p$ and all others report $q$. We call $S$ \emph{winning} if the outcome at this
+profile is $p$, for all $p$ and $q$. The next lemma says that either $S$ or its complement is
+winning. This is the two-voter case of the theorem, which is known~\cite{bei2026}; we include a proof for completeness.
+
+\begin{lemma}
+\label{lem:twoblocks}
+Let the norm be Euclidean and $m\ge3$, and let $A$ be strategy-proof and Pareto efficient. Then for every
+set $S$ of voters, either $S$ or $N\setminus S$ is winning.
+\end{lemma}
+
+\begin{proof}
+Let $f(p,q)$ be the outcome if the voters in $S$ report $p$ and the others report $q$. By Lemma~\ref{lem:agree}, the
+function $f$ is strategy-proof in both arguments, as if the two blocks were two voters. By
+Lemma~\ref{lem:hull}, $f(p,q)$ lies on the segment $[p,q]$. The proof has four steps. All statements also hold with the roles
+of the two blocks exchanged.
+
+\emph{Step 1. If $f(u,v)=u$ and $\abs{v-w}<\abs{v-u}$, then $f(u,w)=u$.} We can write $f(u,w)=(1-t)u+tw$ with $0\le t\le1$. If the
+second block has the ideal $v$, the truthful report yields $u$ and the report $w$ yields $f(u,w)$. So
+$\abs{v-u}\le\abs{v-f(u,w)}\le(1-t)\abs{v-u}+t\abs{v-w}$, which is only possible for $t=0$.
+
+\emph{Step 2. If $f(u,v)=u$ for some $v\ne u$, then $f(u,w)=u$ for all $w$.} Suppose first that $u$ is not on the
+segment $[v,w]$, and let $\delta>0$ be its distance from this segment. Go from $v$ to $w$ along the segment in
+steps that are shorter than $\delta$. By Step~1, $f(u,\cdot)=u$ remains true in every step. Now suppose that $u$ is on
+$[v,w]$. If $w=u$ there is nothing to show. Otherwise choose a division $z$ that is not on the line through $u$ and $v$, which is possible because
+$m\ge3$. This line also contains $w$. Then $u$ is neither on $[v,z]$ nor on $[z,w]$, and we can go from $v$ to $z$ and from $z$ to $w$.
+
+\emph{Step 3. $f(p,q)\in\{p,q\}$ for all $p$ and $q$.} Suppose that $x=f(p,q)$ is neither $p$ nor $q$. By Lemma~\ref{lem:report},
+$f(x,q)=x$ and $f(p,x)=x$. By Step~2, for either block, $f(x,w)=x$ and $f(w,x)=x$ for all $w$. Choose a division $z$ that
+is not on the line through $p$ and $x$, and let $y=f(p,z)$. If $y=p$, Step~2 gives $f(p,x)=p$, but this outcome is
+$x$. If $y=z$, Step~2 for the second block gives $f(x,z)=z$, but this outcome is $x$. So $y$ is neither $p$ nor $z$. Then
+$f(w,y)=y$ for all $w$, by the same argument as for $x$, and in particular $f(x,y)=y$. But $f(x,y)=x$, so $x=y$. Then $x$ is on the segment $[p,z]$, which meets
+the line through $p$ and $x$ only in $p$. This contradicts $x\ne p$.
+
+\emph{Step 4. Conclusion.} Let $a\ne b$ be divisions. By Step~3, and after exchanging the blocks if
+necessary, we may assume that $f(a,b)=a$. By Step~2, $f(a,w)=a$ for all $w$. We show that $f(p,q)=p$ for all $p$ and
+$q$, so that $S$ is winning. Let $p\ne q$. If $q\ne a$ and $f(p,q)\neq p$, then $f(p,q)=q$ by Step~3, and
+Step~2 for the second block gives $f(a,q)=q\ne a$, a contradiction. If $q=a$, choose a division $z$ other than $p$ and $a$. We have just seen
+that $f(p,z)=p$, and Step~2 gives $f(p,a)=p$.
+\end{proof}
+
+\begin{lemma}
+\label{lem:threeblocks}
+Let the norm be Euclidean and $m\ge3$, and let $A$ be strategy-proof and Pareto efficient, but not a dictatorship. Then there is
+a function $F\colon\simplex^3\to\simplex$ with the following properties for all divisions $p,q,r$.
+\begin{enumerate}[label=(\roman*)]
+\item $F$ is strategy-proof in each of its three arguments.
+\item No division is strictly closer to each of $p$, $q$ and $r$ than $F(p,q,r)$ is.
+\item If two of $p$, $q$ and $r$ are equal, $F(p,q,r)$ is this common value.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+The set $N$ of all voters is winning, because $A$ is unanimous, and the empty set is not. Let $S$ be a winning set with as few
+voters as possible.
+
+We first show that $S$ has at least two voters. Suppose that $S=\{i\}$. Let $P$ be a profile, let $x=A(P)$, and let
+$Q$ be the profile in which voter $i$ reports $p_i$ and all others report $x$. Lemma~\ref{lem:agree}, applied to $Q$ and $P$, gives
+$d(x,A(Q))\le d(x,A(P))=0$, so $A(Q)=x$. But $\{i\}$ is winning, so $A(Q)=p_i$. We conclude that $A(P)=p_i$ for every profile $P$, so that $A$ is a
+dictatorship, a contradiction.
+
+Now choose a voter $i\in S$. Let $F(p,q,r)$ be the outcome of $A$ if voter $i$ reports $p$, the other voters of $S$
+report $q$, and the voters outside $S$, if there are any, report $r$. Then~(i) follows from Lemma~\ref{lem:agree}, and~(ii) from
+Pareto efficiency. For~(iii) we use that $S$ is winning, while $\{i\}$ and $S\setminus\{i\}$, which are smaller, are not. By
+Lemma~\ref{lem:twoblocks} their complements are winning. If the first two reports are equal, the set
+$S$ wins; if the first and the third are equal, the complement of $S\setminus\{i\}$ wins; and if the last two are equal, the complement
+of $\{i\}$ wins.
+\end{proof}
+
+\subsection{From the simplex to the whole space}
+\label{sec:magnify}
+
+We now leave the simplex. Let $V$ be a Euclidean space of finite dimension.
+
+\begin{definition}
+A \emph{majority rule} on $V$ is a function $g\colon V^3\to V$ with the following properties for all $p,q,r\in V$.
+\begin{enumerate}[label=(\roman*)]
+\item $g$ is strategy-proof in each of its three arguments: $\abs{p-g(p,q,r)}\le\abs{p-g(p',q,r)}$ for all $p'\in V$, and
+likewise for the other two arguments.
+\item $g(p,q,r)\in\hull\{p,q,r\}$.
+\item If two of $p$, $q$ and $r$ are equal, $g(p,q,r)$ is this common value.
+\end{enumerate}
+\end{definition}
+
+We think of $p$, $q$ and $r$ as the reports of three voters. In the plane, the coordinate-wise median of
+Example~\ref{ex:median} is a majority rule.
+
+\begin{lemma}
+\label{lem:magnify}
+If there is a function $F$ as in Lemma~\ref{lem:threeblocks}, there is a majority rule on the space $\diffs$, whose dimension is
+$m-1$.
+\end{lemma}
+
+\begin{proof}
+Let $c=(\frac1m,\dots,\frac1m)$ be the centre of the simplex. For $k=1,2,\dots$ we look at $F$ near $c$, magnified by the factor $k$:
+\[
+G_k(p,q,r)=k\bigl(F(c+\tfrac1kp,\,c+\tfrac1kq,\,c+\tfrac1kr)-c\bigr)\qquad\text{for }p,q,r\in\diffs.
+\]
+Since all entries of $c$ are positive, the three arguments of $F$ are divisions if $k$ is large enough, where the bound on
+$k$ depends on $p$, $q$ and $r$. For smaller $k$ we set $G_k(p,q,r)=p$.
+
+Fix $p$, $q$ and $r$, and let $k$ be large enough. Magnifying multiplies all distances by $k$ and thus changes no comparison of distances, so
+$G_k$ inherits strategy-proofness and property~(iii) from $F$. Moreover, $x=G_k(p,q,r)$ lies in
+$K=\hull\{p,q,r\}$. Otherwise, by Lemma~\ref{lem:hull}, the point $z$ of $K$ nearest to $x$ is strictly closer to $p$,
+$q$ and $r$ than $x$ is. Since $c+\frac1kz$ is in the convex hull of three divisions, it is a division, and this contradicts property~(ii)
+of $F$.
+
+It remains to find a limit. Each $G_k$ is a point of the product of the compact sets $\hull\{p,q,r\}$ over all triples
+$(p,q,r)$, except that at any given triple we may have to disregard finitely many $k$. By Tychonoff's theorem this product is compact, so the sequence $G_1,G_2,\dots$ has a cluster point
+$g$. That is, for any finitely many triples and every $\varepsilon>0$, there are infinitely many $k$ for which $G_k$ is within $\varepsilon$ of
+$g$ at all these triples. Each condition in the definition of a majority rule concerns at most two triples, is preserved by limits, and
+holds for $G_k$ if $k$ is large enough. So it holds for $g$.
+\end{proof}
+
+Theorem~\ref{res:efficient_strategyproof_dictatorship_proof} now follows from the next proposition. Indeed, if $m\ge4$ and $A$ is
+strategy-proof and Pareto efficient but not a dictatorship, Lemmas~\ref{lem:threeblocks} and~\ref{lem:magnify} provide a majority rule
+on a space of dimension $m-1\ge3$.
+
+\begin{proposition}
+\label{prop:nomajority}
+There is no majority rule on a Euclidean space of dimension at least three.
+\end{proposition}
+
+\subsection{There is no majority rule in dimension three}
+\label{sec:corners}
+
+The rest of the section proves Proposition~\ref{prop:nomajority}. Let $g$ be a majority rule on $V$. If we permute the three voters, we
+obtain another majority rule, and for every $x\in V$ so is the translated rule
+\[
+g_x(p,q,r)=g(p+x,q+x,r+x)-x.
+\]
+We start with three simple properties. The third is the important one: from the outcome, any two reports are seen at an
+angle of at least $90^\circ$.
+
+\begin{lemma}
+\label{lem:majoritybasics}
+Let $g$ be a majority rule on $V$, and let $x=g(p,q,r)$.
+\begin{enumerate}[label=(\roman*)]
+\item $g(p,q,x)=x$.
+\item If $z$ is on the segment $[q,r]$, then $g(z,q,r)=z$.
+\item $\inner{p-x}{q-x}\le0$, $\inner{p-x}{r-x}\le0$ and $\inner{q-x}{r-x}\le0$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~(i), the argument is that of Lemma~\ref{lem:report}. For~(ii), let $y=g(z,q,r)$. The second voter could report $z$ and
+would obtain $g(z,z,r)=z$, so $\abs{q-y}\le\abs{q-z}$. The third voter could report $z$ and would obtain $g(z,q,z)=z$, so
+$\abs{r-y}\le\abs{r-z}$. Since $z$ is on $[q,r]$, the balls around $q$ and $r$ given by these two inequalities meet only in $z$.
+
+For~(iii), by symmetry it suffices to prove the first inequality. By~(i), $g(p,q,x)=x$. Let $z=x+t(q-x)$ with $0<t\le1$. By~(ii),
+the first voter obtains $g(z,q,x)=z$ with the report $z$. If this voter's ideal is $p$, this is not an advantage, so
+$\abs{p-x}\le\abs{p-x-t(q-x)}$. Squaring gives $2t\inner{p-x}{q-x}\le t^2\abs{q-x}^2$. Divide by $t$ and let
+$t$ tend to $0$.
+\end{proof}
+
+A pair $(p,q)$ of vectors is called a \emph{corner} of $g$ if $g(p,q,0)=0$. Then the outcome $0$ sees the reports $p$ and $q$ in the
+directions of the two vectors, and Lemma~\ref{lem:majoritybasics}(iii) says that $\inner pq\le0$. Every outcome
+gives a corner: if $x=g(p,q,r)$, then Lemma~\ref{lem:majoritybasics}(i) says that $(p-x,q-x)$ is a corner of the translated rule
+$g_x$. For the coordinate-wise median in the plane, two vectors that point along different axes are a corner with a right angle. We
+now study corners in general, and begin by showing that only their directions matter and that they depend continuously on the rule.
+
+\begin{lemma}
+\label{lem:cornerscale}
+Let $g$ be a majority rule on $V$.
+\begin{enumerate}[label=(\roman*)]
+\item If $(p,q)$ is a corner of $g$, then so is $(sp,tq)$ for all $s,t\ge0$.
+\item For all $p,p',q\in V$, $\abs{g(p,q,0)}^2\le2\,\abs{p'}\,\abs{g(p',q,0)}+2\,\abs{p}\,\abs{p-p'}$. The same holds if the first two
+voters are exchanged.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~(i), it suffices to show that $(sp,q)$ is a corner. Let $y=g(sp,q,0)$. Lemma~\ref{lem:majoritybasics}(iii), for the first and the third
+report, gives $\inner{sp-y}{-y}\le0$, that is, $\abs y^2\le s\inner py$. A first voter with the ideal $p$ obtains $0$ and
+could obtain $y$, so $\abs p\le\abs{p-y}$, that is, $2\inner py\le\abs y^2$. Together, $2\inner py\le\abs y^2\le s\inner py$. If $s<2$,
+this implies $\inner py\le0$ and then $y=0$. So we may multiply the first vector of a corner by every factor below $2$, and by repeating this, by every factor
+$s\ge0$.
+
+For~(ii), let $z=g(p,q,0)$ and $y=g(p',q,0)$. As before, Lemma~\ref{lem:majoritybasics}(iii) gives $\abs z^2\le\inner pz$, and in particular
+$\abs z\le\abs p$. A first voter with the ideal $p'$ obtains $y$ and could obtain $z$. Squaring $\abs{p'-y}\le\abs{p'-z}$ gives
+\[
+2\inner{p'}z\le\abs z^2+2\inner{p'}y-\abs y^2\le\abs z^2+2\abs{p'}\abs y.
+\]
+Therefore $2\abs z^2\le2\inner pz=2\inner{p'}z+2\inner{p-p'}z\le\abs z^2+2\abs{p'}\abs y+2\abs{p-p'}\abs p$.
+\end{proof}
+
+The next lemma looks at a \emph{sharpest} corner: among all corners of all majority rules on $V$, one whose angle is
+as small as possible. We describe the angle by its cosine $c$.
+
+\begin{lemma}
+\label{lem:sharpest}
+Suppose that $V$ has dimension at least two and that there is a majority rule on $V$. Then there are a majority rule $g$ on $V$ with a corner $(p,q)$
+that consists of unit vectors, and a number $c$ with $-1<c\le0$, such that $\inner pq=c$ and such that every outcome $x=h(p',q',r')$ of
+every majority rule $h$ on $V$ satisfies
+\begin{equation}
+\label{eq:sharpest}
+\inner{p'-x}{q'-x}\le c\,\abs{p'-x}\,\abs{q'-x},
+\end{equation}
+and likewise for the other two pairs of reports.
+\end{lemma}
+
+\begin{proof}
+Let $c$ be the supremum of $\inner pq$ over all corners $(p,q)$ of unit vectors, of all majority rules on $V$. There are such corners:
+for a unit vector $e$, Lemma~\ref{lem:majoritybasics}(ii) gives $g(0,e,-e)=0$, so $(e,-e)$ is a corner after a permutation of the voters. By
+Lemma~\ref{lem:majoritybasics}(iii), $c\le0$.
+
+\emph{The inequality~\eqref{eq:sharpest}.} If $p'=x$ or $q'=x$, both sides are $0$. Otherwise $(p'-x,q'-x)$ is a corner of the translated rule
+$h_x$. By Lemma~\ref{lem:cornerscale}(i) we may divide both vectors by their lengths, and~\eqref{eq:sharpest} follows from
+the definition of $c$. For the other pairs of reports, permute the voters.
+
+\emph{The supremum is attained.} Let $(p_k,q_k)$ be corners of unit vectors of majority rules $g_k$ with $\inner{p_k}{q_k}\to c$. After passing to a subsequence, $p_k\to p$ and
+$q_k\to q$ for unit vectors $p$ and $q$ with $\inner pq=c$. As in the proof of Lemma~\ref{lem:magnify}, the rules $g_k$ have a cluster point $g$, which
+is a majority rule. By Lemma~\ref{lem:cornerscale}(ii), applied twice,
+\[
+\abs{g_k(p_k,q,0)}^2\le2\,\abs{g_k(p_k,q_k,0)}+2\abs{q-q_k}=2\abs{q-q_k}\]
+and
+\[
+\abs{g_k(p,q,0)}^2\le2\,\abs{g_k(p_k,q,0)}+2\abs{p-p_k}.
+\]
+So $g_k(p,q,0)$ tends to $0$, and $g(p,q,0)=0$.
+
+\emph{The angle is less than $180^\circ$.} Suppose that $c=-1$. Then~\eqref{eq:sharpest} says that an outcome sees any two reports that differ
+from it in opposite directions. Let $v$ and $w$ be orthogonal unit vectors, and consider the outcome $x$ at the reports $v$, $-v$ and $w$. Three
+directions cannot be pairwise opposite, so $x$ is one of the three reports, and lies on the segment between the other two. But
+none of $v$, $-v$ and $w$ lies between the other two.
+\end{proof}
+
+From the sharpest corner we obtain one with a right angle. The idea is to let a voter at the second vector of the corner move very far away. The outcome
+cannot follow, and the sharpest angle tells us in which directions it can move at all.
+
+\begin{lemma}
+\label{lem:rightcorner}
+Suppose that $V$ has dimension at least two and that there is a majority rule on $V$. Then some majority rule on $V$ has a corner $(p,u)$ with
+$p\ne0$, $u\ne0$ and $\inner pu=0$.
+\end{lemma}
+
+\begin{proof}
+Let $g$, $(p,q)$ and $c$ be as in Lemma~\ref{lem:sharpest}, and let $u=cp-q$. Then $\inner pu=c-c=0$ and $\abs u^2=1-c^2$, so $0<\abs u\le1$. We show
+that $g(p,0,u)=0$. Then $(p,u)$ is a corner of the rule that arises from $g$ by exchanging the last two voters.
+
+Let $t\ge2$ and $y=g(p,tq,u)$. A second voter with the ideal $0$ could report $tq$, so $\abs{g(p,0,u)}\le\abs y$. It is therefore enough to
+show that $y$ tends to $0$ as $t$ grows. By Lemma~\ref{lem:cornerscale}(i), $g(p,tq,0)=0$. A third voter with the ideal $u$ obtains $y$ and could obtain $0$, so
+$\abs{u-y}\le\abs u$, that is,
+\begin{equation}
+\label{eq:ysmall}
+\abs y^2\le2\inner uy.
+\end{equation}
+In particular $\abs y\le2\abs u\le2$. Let $a=\inner py$ and $b=\inner uy$. From $q=cp-u$ we get
+$\inner qy=ca-b$, and so
+\[
+\inner{p-y}{tq-y}=tc-a-t(ca-b)+\abs y^2=tc(1-a)+tb-a+\abs y^2.
+\]
+On the other hand, \eqref{eq:sharpest} bounds this number by $c\,\abs{p-y}\abs{tq-y}$. Here $\abs{p-y}\ge\inner p{p-y}=1-a$,
+$\abs{p-y}\le3$, and $\abs{tq-y}\ge t-2\ge0$. So
+$\abs{p-y}\abs{tq-y}\ge t\abs{p-y}-2\abs{p-y}\ge t(1-a)-6$, and since $-1<c\le0$,
+\[
+tc(1-a)+tb-a+\abs y^2\le c\bigl(t(1-a)-6\bigr)\le tc(1-a)+6.
+\]
+Hence $tb\le6+a\le8$, because $a\le\abs y\le2$. With~\eqref{eq:ysmall} we conclude that $\abs y^2\le2b\le16/t$, which tends to $0$.
+\end{proof}
+
+In dimension at least three, a right corner can be turned.
+
+\begin{lemma}
+\label{lem:turn}
+Let $V$ have dimension at least three, and let $g$ be a majority rule on $V$ that has a corner $(v,w)$ with $v\ne0$, $w\ne0$ and $\inner vw=0$.
+Then every pair of orthogonal vectors is a corner of $g$.
+\end{lemma}
+
+\begin{proof}
+We first note that, if $(v,w)$ is any corner of $g$, then
+\begin{equation}
+\label{eq:cornerhalf}
+\inner w{g(v,q,0)}\le0\qquad\text{for all }q\in V.
+\end{equation}
+Indeed, let $y=g(v,q,0)$ and $t>0$. By Lemma~\ref{lem:cornerscale}(i), $(v,tw)$ is a corner. A second voter with the ideal $tw$ obtains $0$ and could obtain
+$y$, so $\abs{tw}\le\abs{tw-y}$, that is, $2t\inner wy\le\abs y^2$. This holds for all $t>0$.
+
+\emph{Turning by less than $90^\circ$.} Let $(v,w)$ be a corner with $\inner vw=0$, and let $w'$ be orthogonal to $v$ with $\inner w{w'}>0$. We claim that
+$(v,w')$ is a corner. Let $y=g(v,w',0)$. Since $y$ is in the convex hull of $v$, $w'$ and $0$, we have $y=\alpha v+\beta w'$ with
+$\alpha,\beta\ge0$. By~\eqref{eq:cornerhalf}, $\beta\inner w{w'}=\inner wy\le0$, and so $\beta=0$. Thus $y=\alpha v$ is orthogonal to
+$w'$. A second voter with the ideal $w'$ could report $0$ and obtain $g(v,0,0)=0$, so $\abs{w'-y}\le\abs{w'}$. Then
+$\abs y^2\le2\inner{w'}y=0$, so $y=0$.
+
+\emph{Turning by $90^\circ$.} Let $(v,w)$ be a corner with $\inner vw=0$ and $w\ne0$, and let $u\neq0$ be orthogonal to both $v$ and $w$. Turning first from $w$ to
+$w+u$ and then from $w+u$ to $u$, each time by less than $90^\circ$, we see that $(v,u)$ is a corner.
+
+\emph{All vectors orthogonal to $v$.} Let $(v,w)$ be a corner with $\inner vw=0$ and $w\ne0$, and let $w'\neq0$ be orthogonal to $v$. Since the dimension is at least three,
+there is a vector $u\ne0$ orthogonal to $v$ and $w$. By the previous step, $(v,u)$ and $(v,-u)$ are corners. If $\inner u{w'}=0$, turn
+$u$ by $90^\circ$ into $w'$. Otherwise turn either $u$ or $-u$ by less than $90^\circ$ into $w'$. So $(v,w')$ is a corner. The same is true with
+the two vectors exchanged: if $(v,w)$ is a corner with $\inner vw=0$ and $v\ne0$, then $(v',w)$ is a corner for every $v'\ne0$ orthogonal to
+$w$.
+
+\emph{All orthogonal pairs.} Let $p$ and $q$ be orthogonal. If $p=0$ or $q=0$, then $(p,q)$ is a corner because two of the reports $p$, $q$ and $0$
+are $0$. Otherwise choose $u\ne0$ orthogonal to $v$ and $p$. By the previous step we may replace, one after the other, $(v,w)$ by $(v,u)$, then by $(p,u)$, and then by
+$(p,q)$.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:nomajority}]
+Suppose that there is a majority rule on a space $V$ of dimension at least three. By Lemmas~\ref{lem:rightcorner} and~\ref{lem:turn} there is
+a majority rule $g$ on $V$ for which every pair of orthogonal vectors is a corner. Let $p$ and $q$ be vectors of the same length such
+that $0$, $p$ and $q$ are the corners of an equilateral triangle. We show that $g(p,q,0)=\frac12p$. Exchanging the roles of the first two
+voters, we find in the same way that $g(p,q,0)=\frac12q$, and this is a contradiction.
+
+Let $w=q-\frac12p$, the vector along the height of the triangle from the midpoint of the side $[0,p]$ to $q$. It is orthogonal to
+$p$, so $(p,w)$ is a corner, and~\eqref{eq:cornerhalf} says that $y=g(p,q,0)$ satisfies $\inner wy\le0$. Now $y=\alpha p+\beta q$ with $\alpha,\beta\ge0$, and therefore
+$\inner wy=\beta\abs w^2$. So $\beta=0$, and $y$ is on the line through $0$ and $p$. By Lemma~\ref{lem:majoritybasics}(ii), a second voter with the ideal $q$ could obtain
+$g(p,\frac12p,0)=\frac12p$ by reporting $\frac12p$. This is the only point of the line through $0$ and $p$ that is nearest to $q$, so
+strategy-proofness gives $y=\frac12p$.
+\end{proof}
+
+This completes the proof of Theorem~\ref{res:efficient_strategyproof_dictatorship_proof}.
+
+\section{Unanimity is not enough for proportionality}
+\label{sec:unanimous}
+
+The norm is still Euclidean. We now ask for unanimity instead of Pareto efficiency. Bai, Xu and Li~\cite{bai2027} showed that
+for at least three projects and at least two voters, no mechanism is strategy-proof, Pareto efficient and proportional. With
+unanimity the question is more delicate, since many more mechanisms are unanimous, as Section~\ref{sec:possibility} will show. Still the answer is no in general.
+
+\begin{theorem}
+\label{res:proportional_unanimous_l2_refutation}
+For the Euclidean norm, there are numbers $n\ge2$ of voters and $m\ge3$ of projects for which no mechanism is strategy-proof,
+unanimous and proportional.
+\end{theorem}
+
+The numbers can be taken as small as the theorem permits, and the theorem follows from the next proposition.
+
+\begin{proposition}
+\label{prop:twothree}
+For the Euclidean norm, two voters and three projects, no mechanism is strategy-proof, unanimous and proportional.
+\end{proposition}
+
+In contrast, for the $\ell_1$ norm such mechanisms exist for all numbers of voters and projects~\cite{freeman2021}. For the rest of the section, let there be two voters and three projects, and let
+$F(p,q)$ be the outcome of a strategy-proof and unanimous mechanism at the reports $p$ and $q$ of voters $1$ and $2$. We call the divisions $F(p,q)$, for
+all $p$, the \emph{options} of voter $1$ at $q$. These are the outcomes that voter $1$ can reach if voter $2$ reports $q$, and strategy-proofness
+means that voter $1$ always receives the option that is nearest to the own ideal. By Lemma~\ref{lem:report}, a division $z$ is an option of voter $1$ at
+$q$ if and only if $F(z,q)=z$. The options of voter $2$ are defined in the same way. Three lemmas describe the set of options.
+
+\begin{lemma}
+\label{lem:angle}
+If $x=F(p,q)$, then $\inner{p-x}{q-x}\le0$.
+\end{lemma}
+
+\begin{proof}
+Let $r=x+t(q-x)$ with $0<t<1$. We first show that $F(p,r)=x$: the outcome does not change if voter $2$ moves the report towards it. Let $y=F(p,r)$. A voter $2$ with the ideal
+$r$ could report $q$ and obtain $x$, so $\abs{r-y}\le\abs{r-x}$. A voter $2$ with the ideal $q$ could report $r$ and obtain $y$, so $\abs{q-x}\le\abs{q-y}$. The
+ball around $r$ with the radius $\abs{r-x}$ is contained in the ball around $q$ with the radius $\abs{q-x}$, and the spheres touch only in $x$. So $y=x$.
+
+Now suppose that voter $2$ reports $r$. A voter $1$ with the ideal $p$ obtains $x$ and could report $r$, which yields $F(r,r)=r$ by unanimity. So
+$\abs{p-x}\le\abs{p-r}=\abs{p-x-t(q-x)}$, and squaring gives $2\inner{p-x}{q-x}\le t\abs{q-x}^2$. Let $t$ tend to $0$.
+\end{proof}
+
+\begin{lemma}
+\label{lem:star}
+If $z$ is an option of voter $1$ at $q$, then so is every division on the segment $[z,q]$. The same holds for voter $2$.
+\end{lemma}
+
+\begin{proof}
+For $0\le s\le1$ let $r_s=z+s(q-z)$, and let $x_s=F(r_s,q)$ be the option nearest to $r_s$. We have to show that
+$\varphi(s)=\abs{r_s-x_s}^2$ is $0$ for all $s$. We know that $\varphi(0)=0$. Lemma~\ref{lem:angle} gives $\inner{r_s-x_s}{q-x_s}\le0$. Substituting
+$q-x_s=(1-s)(q-z)+(r_s-x_s)$, we obtain $(1-s)\inner{r_s-x_s}{q-z}+\varphi(s)\le0$, and for $s<1$ therefore
+\[
+\inner{r_s-x_s}{q-z}\le0.
+\]
+Let $h>0$ with $s+h\le1$. Since $x_s$ is an option and $x_{s+h}$ is the option nearest to $r_{s+h}=r_s+h(q-z)$,
+\[
+\varphi(s+h)\le\abs{r_{s+h}-x_s}^2=\varphi(s)+2h\inner{r_s-x_s}{q-z}+h^2\abs{q-z}^2\le\varphi(s)+h^2\abs{q-z}^2.
+\]
+If we go from $0$ to $s$ in $k$ steps of length $s/k$, we find $\varphi(s)\le k\,(s/k)^2\abs{q-z}^2=s^2\abs{q-z}^2/k$. This holds for every $k$, so
+$\varphi(s)=0$.
+\end{proof}
+
+\begin{lemma}
+\label{lem:halfspace}
+If $F(p,s)=p$, then $\inner{s-p}{F(p,q)-p}\le0$ for every division $q$.
+\end{lemma}
+
+\begin{proof}
+Let $y=F(p,q)$, which is an option of voter $2$ at $p$. By Lemma~\ref{lem:star}, so is $p+t(y-p)$ for every $0<t\le1$. A voter $2$ with the ideal $s$ obtains
+$p$ and could obtain $p+t(y-p)$. So $\abs{s-p}\le\abs{s-p-t(y-p)}$, which gives $2\inner{s-p}{y-p}\le t\abs{y-p}^2$. Let $t$ tend to $0$.
+\end{proof}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.98]
+\coordinate (e1) at (3,5.196);
+\coordinate (e2) at (0,0);
+\coordinate (e3) at (6,0);
+\coordinate (m1) at (1.5,2.598);
+\coordinate (m2) at (4.5,2.598);
+\coordinate (g) at (3,1.732);
+\coordinate (p) at (2,3.464);
+\coordinate (q) at (4,3.464);
+\begin{scope}
+\clip (p) circle (1.732);
+\fill[gray!25] (q) circle (1.732);
+\end{scope}
+\draw (e1) -- (e2) -- (e3) -- cycle;
+\draw[gray] (m1) -- (e3);
+\draw[gray] (m2) -- (e2);
+\draw[dashed] (m1) circle (1.732);
+\draw[dashed] (m2) circle (1.732);
+\draw[dotted,thick] (e1) circle (2);
+\foreach \x in {e1,e2,e3,m1,m2,g,p,q} \fill (\x) circle (2pt);
+\node[above] at (e1) {$e_1$};
+\node[below left] at (e2) {$e_2$};
+\node[below right] at (e3) {$e_3$};
+\node[left=1pt] at (m1) {$m_1$};
+\node[right=1pt] at (m2) {$m_2$};
+\node[below] at (g) {$c$};
+\node[above left] at (p) {$p$};
+\node[above right] at (q) {$q$};
+\end{tikzpicture}
+\caption{The triangle of divisions in the proof of Proposition~\ref{prop:twothree}. The inequalities of Step~3 say that the outcome $F(p,q)$ is
+in the grey region, which consists of the points close to both $p$ and $q$, but not inside one of the dashed circles or inside the dotted circle.}
+\label{fig:twothree}
+\end{figure}
+
+\begin{proof}[Proof of Proposition~\ref{prop:twothree}]
+Suppose that $F$ is also proportional. Besides the unit divisions we use the five divisions
+\begin{gather*}
+m_1=\bigl(\tfrac12,\tfrac12,0\bigr),\qquad m_2=\bigl(\tfrac12,0,\tfrac12\bigr),\qquad c=\bigl(\tfrac13,\tfrac13,\tfrac13\bigr),\qquad
+p=\bigl(\tfrac23,\tfrac13,0\bigr),\qquad q=\bigl(\tfrac23,0,\tfrac13\bigr),
+\end{gather*}
+and $x=F(p,q)$. Figure~\ref{fig:twothree} shows them, except for $x$.
+
+\emph{Step 1: $F(m_1,m_2)=c$.} Proportionality gives $F(e_1,e_2)=F(e_2,e_1)=m_1$. So $m_1$ is an option of voter $1$ at $e_2$ and at $e_1$, that is,
+$F(m_1,e_2)=F(m_1,e_1)=m_1$. By Lemma~\ref{lem:halfspace}, every outcome $y=F(m_1,\cdot)$ satisfies $\inner{e_1-m_1}{y-m_1}\le0$ and
+$\inner{e_2-m_1}{y-m_1}\le0$. Since $e_2-m_1=-(e_1-m_1)$, both are equalities. So $y$ is on the line through $m_1$ that is orthogonal to the side $[e_1,e_2]$. This is the
+line through $m_1$ and $e_3$, and it consists of the points with $y_1=y_2$. In the same way, with the voters exchanged and $e_3$ in place of $e_2$, every outcome
+$F(\cdot,m_2)$ is on the line through $m_2$ and $e_2$, where $y_1=y_3$. The outcome $F(m_1,m_2)$ is on both lines, and hence equal to $c$.
+
+\emph{Step 2: $F(m_1,q)=c$ and $F(p,m_2)=c$.} Given the report $m_1$, all options of voter $2$ are on the line $y_1=y_2$, and by Step~1, $c$ is one of them. The vector
+$q-c=(\frac13,-\frac13,0)$ is orthogonal to the direction $(1,1,-2)$ of this line, so $c$ is the point of the line that is nearest to $q$. Therefore
+$F(m_1,q)=c$. The other equation follows in the same way.
+
+\emph{Step 3: five inequalities for $x$.} By Step~2, $c$ is an option of voter $1$ at $q$. By Lemma~\ref{lem:star} so is
+$\frac12(c+q)=(\frac12,\frac16,\frac13)$, and a voter $1$ with the ideal $p$ obtains $x$ instead of this option. The same argument applies to voter $2$. So
+\begin{equation}
+\label{eq:inside}
+\abs{p-x}^2\le\bigl|\bigl(\tfrac16,\tfrac16,-\tfrac13\bigr)\bigr|^2=\tfrac16\qquad\text{and}\qquad\abs{q-x}^2\le\tfrac16.
+\end{equation}
+A voter $1$ with the ideal $m_1$ obtains $c$ if voter $2$ reports $q$, and could obtain $x$ by reporting $p$. Hence
+\begin{equation}
+\label{eq:outside}
+\abs{m_1-x}^2\ge\abs{m_1-c}^2=\tfrac16,\qquad\text{and likewise}\qquad\abs{m_2-x}^2\ge\tfrac16.
+\end{equation}
+Finally, $m_1$ is an option of voter $1$ at $e_1$, and $p$ is on the segment $[m_1,e_1]$. So $F(p,e_1)=p$ by Lemma~\ref{lem:star}. A voter $2$ with the ideal
+$e_1$ obtains $p$ if voter $1$ reports $p$, and could obtain $x$ by reporting $q$. Hence
+\begin{equation}
+\label{eq:apex}
+\abs{e_1-x}^2\ge\abs{e_1-p}^2=\tfrac29.
+\end{equation}
+
+\emph{Step 4: the inequalities contradict one another.} Let $v=x-e_1$, $M=\abs v^2$, $X=\inner v{e_2-e_1}$ and $Y=\inner v{e_3-e_1}$. We have $p=e_1+\frac13(e_2-e_1)$,
+$m_1=e_1+\frac12(e_2-e_1)$ and $\abs{e_2-e_1}^2=2$. Therefore
+\[
+\abs{p-x}^2=M-\tfrac23X+\tfrac29\qquad\text{and}\qquad\abs{m_1-x}^2=M-X+\tfrac12,
+\]
+and~\eqref{eq:inside} and~\eqref{eq:outside} say that $L\le X\le U$, where $L=\frac32M+\frac1{12}$ and $U=M+\frac13$. In the same way, $L\le Y\le U$. Since
+$L\le U$, we have $M\le\frac12$, and~\eqref{eq:apex} says that $M\ge\frac29$.
+
+The entries of $v$ sum to zero, so $X=v_2-v_1=2v_2+v_3$ and $Y=v_2+2v_3$. From this one computes
+\[
+M=v_1^2+v_2^2+v_3^2=2\,(v_2^2+v_2v_3+v_3^2)=\tfrac23\,(X^2-XY+Y^2).
+\]
+The function $X^2-XY+Y^2$ is convex in $X$ and convex in $Y$. So on the square $L\le X,Y\le U$ it is largest in one of the corners, where its value is $L^2$, $U^2$ or
+$L^2-LU+U^2$. Since $0\le L\le U$, none of these is larger than $U^2$. We obtain
+\[
+0\le\tfrac23U^2-M=\tfrac23\bigl(M+\tfrac13\bigr)^2-M=\tfrac23\bigl(M-\tfrac16\bigr)\bigl(M-\tfrac23\bigr).
+\]
+But $\frac29\le M\le\frac12$ implies $\frac16<M<\frac23$, so the right side is negative, a contradiction.
+\end{proof}
+
+\section{Fair mechanisms under unanimity}
+\label{sec:possibility}
+
+We return to arbitrary norms and construct mechanisms.
+
+\begin{theorem}
+\label{res:unanimity_restores_possibility}
+\begin{enumerate}[label=(\alph*)]
+\item\label{it:three} For three projects, every norm and every number of voters, there is a mechanism that is strategy-proof, unanimous, anonymous and sign
+proportional and that satisfies single-minded positive share.
+\item\label{it:four} For four projects, every symmetric norm and every number of voters, there is such a mechanism as well.
+\item\label{it:euclid} For the Euclidean norm, every number of projects and every number of voters, there is a mechanism that is strategy-proof, unanimous and
+anonymous.
+\end{enumerate}
+\end{theorem}
+
+Since the $\ell_p$ norms are symmetric, part~\ref{it:four} applies to all of them. For strictly convex norms, such as the $\ell_p$ norms with $1<p<\infty$, parts~\ref{it:three} and~\ref{it:four} contrast
+with the theorem of Bai, Xu and Li~\cite{bai2027} that, with at least three projects and at least two voters, no mechanism is strategy-proof, Pareto efficient and sign
+proportional. By Proposition~\ref{prop:twothree}, sign proportionality cannot be
+replaced by proportionality in part~\ref{it:three}.
+
+\paragraph{The mechanisms and their origin.}
+All our mechanisms are of one kind. There are a default division $z$ and axes. Along each axis, the outcome leaves the default only as far as all voters agree. This
+kind of rule is known. Barber\`a, Mass\'o and Serizawa~\cite{barbera1998} study
+preferences that are single-peaked along given axes, with a compact set of possible outcomes. They characterise the strategy-proof
+and unanimous rules, as generalised medians along these axes with a property that keeps the outcome in the set. Among their examples is the coordinate-wise
+minimum, on sets that include the divisions if the last project is left to take what remains of the budget. They also describe
+the following rule for an arbitrary convex set: take a box in the set, with a generalised median in it, and leave the box along each axis only as far as all voters
+agree. They say that the outcome always remains in the set, and leave the proof to the reader. If the box is a single point, this
+is the rule that we use. For four projects it can leave the set of divisions, as Example~\ref{ex:leave} shows, so that the axes and the
+default have to be chosen with care.
+
+Which axes make such rules strategy-proof is also known. Gershkov, Moldovanu and Shi~\cite{gershkov2020} showed that coordinate-wise medians
+on the whole space are strategy-proof exactly if the norm is monotone along the axes, in a sense that we define below, and that in the plane
+there are always such axes. For strictly convex norms on the plane, such axes were found by Peters, van der Stel and
+Storcken~\cite{peters1993a}. Gershkov, Moldovanu and Shi also note that, in the plane, the coordinate-wise median of an odd number of points is in the convex hull of
+the points. Our rule is the coordinate-wise median of the $n$ reports and $n-1$ copies of the default. For three projects these results
+therefore yield at once a mechanism that is strategy-proof, unanimous and anonymous, for every norm. What part~\ref{it:three} adds is a choice of the default
+for which the mechanism is sign proportional. For the $\ell_1$ norm, parts~\ref{it:three} and~\ref{it:four} follow from the moving-phantom mechanisms
+of Freeman et al.~\cite{freeman2021}, and so does the case of the $\ell_\infty$ norm with three projects, where this norm
+is half the $\ell_1$ norm on~$\diffs$.
+
+\subsection{The consent rule}
+\label{sec:consent}
+
+Let $a_1,\dots,a_{m-1}$ be a basis of the space $\diffs$, whose vectors we call \emph{axes}, and let $z$ be a division, the \emph{default}. Every division $p$ can be written in
+exactly one way as
+\begin{equation}
+\label{eq:coordinates}
+p=z+\sum_jx_j(p)\,a_j,
+\end{equation}
+and we call $x_j(p)$ the $j$th \emph{coordinate} of $p$. The default has the coordinates $x_j(z)=0$. At a profile $P=(p_1,\dots,p_n)$, the $j$th coordinates of the
+reports span the interval from $\min_ix_j(p_i)$ to $\max_ix_j(p_i)$. Let $c_j$ be the point of this interval that is nearest to
+$0$. In other words, $c_j=0$ if the reports do not all lie on the same side of the default, and otherwise $c_j$ is the coordinate of the report that is nearest to
+the default. The \emph{consent rule} selects
+\[
+A(P)=z+\sum_jc_j\,a_j.
+\]
+The shares of $A(P)$ sum to one, because the axes are in $\diffs$. But a share might be negative, so that $A$ need not be a mechanism. If it is one, it is obviously unanimous and anonymous.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.95]
+\coordinate (e2) at (0,0);
+\coordinate (e1) at (6,0);
+\coordinate (e3) at (3,5.196);
+\coordinate (z) at (3,1.732);
+\draw (e1) -- (e2) -- (e3) -- cycle;
+\draw[gray,->] (z) -- (4.4,1.732) node[below,black] {$a_1$};
+\draw[gray,->] (z) -- (3,0.45) node[left,black] {$a_2$};
+\coordinate (p) at (4.2,2.3);
+\coordinate (q) at (3.5,3.2);
+\draw[dashed] (3.5,2.3) rectangle (4.2,3.2);
+\coordinate (x) at (3.5,2.3);
+\foreach \y in {e1,e2,e3,z,p,q,x} \fill (\y) circle (2pt);
+\node[below left] at (e2) {$e_2$};
+\node[below right] at (e1) {$e_1$};
+\node[above] at (e3) {$e_3$};
+\node[left] at (z) {$z$};
+\node[above] at (q) {$p_1$};
+\node[below] at (p) {$p_2$};
+\node[left] at (x) {$A(P)$};
+\end{tikzpicture}
+\caption{The consent rule of Example~\ref{ex:consent} for two voters. The outcome is the point nearest to the default $z$ in the box that the
+reports span.}
+\label{fig:consent}
+\end{figure}
+
+\begin{example}
+\label{ex:consent}
+Let there be three projects and let the norm be Euclidean. Take the axes $a_1=(1,-1,0)$ and $a_2=(1,1,-2)$, which are perpendicular, and the default
+$z=(\frac13,\frac13,\frac13)$. Figure~\ref{fig:consent} shows how the rule works. The unit divisions $e_1$, $e_2$ and $e_3$ have the
+coordinates $(\frac12,\frac16)$, $(-\frac12,\frac16)$ and $(0,-\frac13)$. If there are supporters of projects $1$ and $2$ only, and of both, the first
+coordinate of the outcome is $0$ and the second one is $\frac16$, so that the outcome is $(\frac12,\frac12,0)$. If project $3$ and at least one other project have
+supporters, then both coordinates are $0$, and the outcome is the default. So every supported project gets a positive share.
+\end{example}
+
+We now say when the consent rule is strategy-proof. The norm is \emph{monotone along the axes} if
+\[
+\Bigl\lVert\sum_js_ja_j\Bigr\rVert\le\Bigl\lVert\sum_jt_ja_j\Bigr\rVert
+\qquad\text{whenever each $s_j$ lies between $0$ and $t_j$, inclusively.}
+\]
+So the disutility of a voter does not decrease when the outcome moves away from the ideal division in some coordinates. For a Euclidean norm, perpendicular axes have
+this property.
+
+\begin{lemma}
+\label{lem:consentsp}
+If the norm is monotone along the axes and the consent rule always selects a division, then it is a strategy-proof, unanimous and anonymous
+mechanism.
+\end{lemma}
+
+\begin{proof}
+We have to show strategy-proofness. Consider a voter $i$ and one coordinate $j$. Let $c_j$ be the coordinate of the outcome if voter $i$ reports
+$p_i$ truthfully, let $c'_j$ be the one after a misreport, and write $x=x_j(p_i)$. We claim that $c_j$ lies between $x$ and $c'_j$. If $x=c_j$, this is
+clear. Let $x<c_j$. Then $c_j$ is not the smallest report, so $c_j\le0$, and it is at most the largest report, which belongs to another voter. After
+the misreport the largest report is therefore still at least $c_j$. So the new interval extends at least up to $c_j$, and $c'_j$, its point nearest to
+$0\ge c_j$, is at least $c_j$. The case $x>c_j$ is symmetric.
+
+So each coordinate $x_j(p_i)-c_j$ of the vector $p_i-A(P)$ lies between $0$ and the corresponding coordinate $x_j(p_i)-c'_j$ after the misreport. Since the norm is monotone along the
+axes, the misreport does not reduce the disutility.
+\end{proof}
+
+Next we ask when the consent rule selects a division. We write $a_{jk}$ for the $k$th entry of the axis $a_j$. By~\eqref{eq:coordinates}, project $k$ receives
+\begin{equation}
+\label{eq:share}
+p_k=z_k+\sum_jx_j(p)\,a_{jk}
+\end{equation}
+in the division $p$. A simple condition suffices: the share of each project depends on at most two coordinates.
+
+\begin{lemma}
+\label{lem:twocoords}
+Suppose that for every project $k$ there are at most two axes $a_j$ with $a_{jk}\ne0$. Then the consent rule always selects a division. Moreover, for every
+profile and every project $k$, one of the divisions $z,p_1,\dots,p_n$, say $y$, satisfies
+\begin{equation}
+\label{eq:witness}
+x_j(y)\,a_{jk}\le c_j\,a_{jk}\qquad\text{for every axis }a_j.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Fix a profile and a project $k$. Inequality~\eqref{eq:witness} is trivial if $a_{jk}=0$. Let $a_j$ be an axis with $a_{jk}>0$. Then~\eqref{eq:witness} says
+that $x_j(y)\le c_j$. At least one voter's report satisfies this. Moreover, if $c_j\ge0$, then the default does, and if $c_j<0$, then $c_j$ is the largest
+report, so that all reports do. If $a_{jk}<0$, the same is true by symmetry. So for each of the at most two axes, at least one report satisfies~\eqref{eq:witness}, and either the default
+or every report does.
+
+If the default satisfies~\eqref{eq:witness} for all axes, we choose $y=z$. Otherwise there is an axis for which every report satisfies it. We choose for $y$ a report that satisfies it for the
+other axis. In both cases~\eqref{eq:witness} holds, and adding it up over all axes gives $A(P)_k\ge y_k\ge0$, by~\eqref{eq:share}.
+\end{proof}
+
+Finally we need conditions for sign proportionality. We first show that it implies single-minded positive share.
+
+\begin{lemma}
+\label{lem:positiveshare}
+With at least two projects, every sign proportional mechanism satisfies single-minded positive share.
+\end{lemma}
+
+\begin{proof}
+Let a voter support project $k$, and let $q$ be the outcome. Then $q_k>0$. If $q_k=1$, the voter obtains the ideal $e_k$, which is
+better than any other division. If $q_k<1$, we can write $q=q_ke_k+(1-q_k)r$ with a division $r$. Then
+$d(e_k,q)=(1-q_k)\,d(e_k,r)<d(e_k,r)$, so $r$ is worse than $q$.
+\end{proof}
+
+A supported project $k$ could only be left without money if the outcome were tied to the report $e_l$ of a voter who supports another project. The next lemma excludes this. It requires that,
+on some axis, the default and $e_k$ lie on the same side of $e_l$.
+
+\begin{lemma}
+\label{lem:signprop}
+Suppose that the condition of Lemma~\ref{lem:twocoords} holds and that all shares of the default $z$ are positive. Suppose further that for any two
+different projects $k$ and $l$ there is an axis $a_j$ with
+\begin{equation}
+\label{eq:sameside}
+a_{jk}\ne0\qquad\text{and}\qquad x_j(e_l)\cdot\bigl(x_j(e_l)-x_j(e_k)\bigr)>0 .
+\end{equation}
+Then at every single-minded profile the consent rule gives a positive share to each project with a supporter.
+\end{lemma}
+
+\begin{proof}
+Consider a single-minded profile $P$ and a project $k$ with a supporter. Let $y$ be as in Lemma~\ref{lem:twocoords}, so that $A(P)_k\ge y_k$. If $y=z$ or $y=e_k$, then $y_k>0$ and we
+are done. Otherwise $y=e_l$ for some $l\ne k$ that has a supporter, and $y_k=0$. Choose the axis $a_j$ from~\eqref{eq:sameside}. We claim that
+$c_j\neq x_j(e_l)$. Then~\eqref{eq:witness} is strict for this axis, and adding it up over all axes gives $A(P)_k>y_k=0$.
+
+To prove the claim, let $x_j(e_l)>0$; the other case is symmetric. By~\eqref{eq:sameside}, $x_j(e_k)<x_j(e_l)$. Since $e_k$ is one of
+the reports, $x_j(e_l)$ is not the smallest report. A positive $c_j$ is the smallest report, so $c_j\ne x_j(e_l)$.
+\end{proof}
+
+\subsection{Three projects}
+
+We prove part~\ref{it:three} of Theorem~\ref{res:unanimity_restores_possibility}. The space $\diffs$ is a plane. We need two axes along which the norm is monotone, and a
+suitable default.
+
+\paragraph{The axes.}
+For two vectors $u,v\in\diffs$, let $\det(u,v)=u_1v_2-u_2v_1$. It is not $0$ if and only if $u$ and $v$ are a basis of $\diffs$. Choose $u$ and $v$ with $\norm u=\norm v=1$ such
+that $\det(u,v)$ is as large as possible. This is possible by compactness, and the maximum is positive. Then
+\begin{equation}
+\label{eq:auerbach}
+\norm u\le\norm{u+sv}\qquad\text{and}\qquad\norm v\le\norm{v+su}\qquad\text{for all }s\in\RR.
+\end{equation}
+For if $\norm{u+sv}<1$, the unit vector in the direction of $u+sv$ would have a larger determinant with $v$, because $\det(u+sv,v)=\det(u,v)$. The second inequality follows
+in the same way. We take $a_1=u$ and $a_2=v$.
+
+The norm is monotone along these axes. For a fixed $t$, the function $s\mapsto\norm{su+tv}$ is convex, and by~\eqref{eq:auerbach} it is smallest at $s=0$. So it
+does not increase if $s$ is moved towards $0$. The same holds for $t$, and we can move first $s$ and then $t$.
+
+\paragraph{The default.}
+With two axes, the condition of Lemma~\ref{lem:twocoords} is satisfied. Let
+\[
+z_k=\frac{\omega_k}{\omega_1+\omega_2+\omega_3},\qquad\text{where}\quad\omega_k=\abs{u_k}+\abs{v_k}.
+\]
+All $\omega_k$ are positive. For if $\omega_k=0$, then $u$ and $v$ both belong to the line of all vectors in $\diffs$ whose $k$th entry is $0$, and they are not a
+basis.
+
+It remains to verify~\eqref{eq:sameside}. Let $k$ and $l$ be different projects, and let $h$ be the third project. Let
+$D=u_kv_h-u_hv_k$, which is not $0$ because $u$ and $v$ are a basis of $\diffs$. The entries $k$ and $h$ of the vector $e_l-z=x_1(e_l)u+x_2(e_l)v$ are $-z_k$ and $-z_h$, and those of $e_l-e_k$ are $-1$ and $0$. Solving the
+linear equations for the coordinates, we find
+\[
+x_1(e_l)=\frac{z_hv_k-z_kv_h}D,\quad x_1(e_l)-x_1(e_k)=-\frac{v_h}D,\quad x_2(e_l)=\frac{z_ku_h-z_hu_k}D,\quad x_2(e_l)-x_2(e_k)=\frac{u_h}D.
+\]
+Since $z$ is proportional to $\omega$, condition~\eqref{eq:sameside} for the first axis and for the second axis says that
+\begin{equation}
+\label{eq:alternatives}
+u_k\ne0\ \text{ and }\ v_h\,(\omega_kv_h-\omega_hv_k)>0,\qquad\text{or}\qquad
+v_k\neq0\ \text{ and }\ u_h\,(\omega_ku_h-\omega_hu_k)>0,
+\end{equation}
+respectively. We have to show that at least one of these holds.
+
+If $u_k=0$, then $v_k\ne0$ and $u_h\ne0$ because $D\ne0$, and $u_h(\omega_ku_h-\omega_hu_k)=\omega_ku_h^2>0$, so the second alternative holds. If $v_k=0$, the
+first one holds for the same reason. So let $u_k$ and $v_k$ be different from $0$, and suppose that both alternatives fail. Then
+\begin{equation}
+\label{eq:fail}
+\omega_kv_h^2\le\omega_hv_hv_k\qquad\text{and}\qquad\omega_ku_h^2\le\omega_hu_hu_k.
+\end{equation}
+This implies $\omega_k\abs{v_h}\le\omega_h\abs{v_k}$ and $\omega_k\abs{u_h}\le\omega_h\abs{u_k}$. The sum of the two inequalities is $\omega_k\omega_h\le\omega_h\omega_k$, so both
+are equalities. Thus $\abs{v_h}=\frac{\omega_h}{\omega_k}\abs{v_k}>0$ and $\abs{u_h}=\frac{\omega_h}{\omega_k}\abs{u_k}>0$. By~\eqref{eq:fail}, $v_h$ has the same sign as $v_k$, and
+$u_h$ the same sign as $u_k$. So $(u_h,v_h)=\frac{\omega_h}{\omega_k}(u_k,v_k)$, and $D=0$, a contradiction.
+
+By Lemmas~\ref{lem:consentsp} to~\ref{lem:signprop}, the consent rule has all the properties claimed in part~\ref{it:three}.\qed
+
+\subsection{Four projects}
+
+We prove part~\ref{it:four}. Let the norm be symmetric. We take the default $z=(\frac14,\frac14,\frac14,\frac14)$ and the axes
+\[
+a_1=(1,-1,0,0),\qquad a_2=(0,0,1,-1),\qquad a_3=(1,1,-1,-1).
+\]
+The first coordinate says how the first pair of projects shares its money, the second says the same for the second pair, and the third says how the two pairs share the
+budget. Each project occurs in two of the axes, so the condition of Lemma~\ref{lem:twocoords} holds. The vector $v=s_1a_1+s_2a_2+s_3a_3$ is
+\[
+v=(s_3+s_1,\;s_3-s_1,\;-s_3+s_2,\;-s_3-s_2).
+\]
+
+\paragraph{Monotonicity.}
+Exchanging the first two entries of $v$ changes the sign of $s_1$, and exchanging the last two changes the sign of $s_2$. Since the norm is symmetric, $\norm v$ does not
+change. If we do both and then replace $v$ by $-v$, only the sign of $s_3$ changes, and again $\norm v$ does not change. So $\norm v$ is an even function of each of $s_1$,
+$s_2$ and $s_3$. It is also convex in each of them, and so it does not increase if one of them is moved towards $0$. Hence the norm is monotone along the axes.
+
+\paragraph{Sign proportionality.}
+The unit divisions have the coordinates
+\[
+e_1\colon(\tfrac12,0,\tfrac14),\qquad e_2\colon(-\tfrac12,0,\tfrac14),\qquad e_3\colon(0,\tfrac12,-\tfrac14),\qquad e_4\colon(0,-\tfrac12,-\tfrac14).
+\]
+Let $k$ and $l$ be different projects. If they belong to the same pair, let $a_j$ be the axis $a_1$ or $a_2$ of this pair, and otherwise let $a_j=a_3$. In each
+case $a_{jk}\ne0$ and $x_j(e_k)=-x_j(e_l)\ne0$. So $x_j(e_l)\cdot(x_j(e_l)-x_j(e_k))=2x_j(e_l)^2>0$, which is~\eqref{eq:sameside}.
+
+By Lemmas~\ref{lem:consentsp} to~\ref{lem:signprop}, the consent rule has all the properties claimed in part~\ref{it:four}.\qed
+
+\medskip
+At a single-minded profile, this rule is cautious. If the supported projects are exactly the first two or exactly the last two, they share the budget
+equally, however many supporters each has. If only one project is supported, it receives everything. In all other cases the outcome is the default.
+
+\subsection{Any number of projects}
+
+We prove part~\ref{it:euclid}. Let the norm be Euclidean. For one project there is nothing to show. For $m\ge2$ we take the default $z=e_1$ and, for $k=2,\dots,m$, the axis
+\[
+a_k=e_k-\frac{e_1+\dots+e_{k-1}}{k-1}.
+\]
+Along this axis, money moves to project $k$ from all projects before it, in equal parts. For $k<l$, all entries of $a_l$ in which $a_k$ is not $0$ are equal, and the entries
+of $a_k$ sum to $0$, so $a_k$ and $a_l$ are perpendicular. Therefore the norm is monotone along the axes, and by Lemma~\ref{lem:consentsp} it only remains to show
+that the consent rule always selects a division.
+
+\paragraph{The coordinates.}
+For a division $p$, write $T_k(p)=p_1+\dots+p_k$ for the total share of the first $k$ projects. The inner product of $p-z=\sum_jx_j(p)a_j$ with $a_k$ is $x_k(p)\abs{a_k}^2$, where $\abs{a_k}^2=\frac k{k-1}$. So
+\begin{equation}
+\label{eq:helmert}
+k\,x_k(p)=(k-1)\inner{p-z}{a_k}=(k-1)p_k-T_{k-1}(p)+1=(k-1)\,T_k(p)-k\,T_{k-1}(p)+1 .
+\end{equation}
+The number $(k-1)p_k-T_{k-1}(p)+1$ is at least $0$ for every division, since $T_{k-1}(p)\le1$. So in every coordinate, no report is below the default, and the consent rule selects the
+smallest report: $c_k=\min_ix_k(p_i)$. The rule is thus a coordinate-wise minimum, as in one of the examples of Barber\`a, Mass\'o and Serizawa~\cite{barbera1998}, but with respect to perpendicular axes.
+
+\paragraph{The outcome is a division.}
+Let $q=A(P)$, whose shares sum to one. Equation~\eqref{eq:helmert} also holds for $q$, with $x_k(q)=c_k$. We first show that
+\begin{equation}
+\label{eq:partial}
+T_k(q)\ge T_k(p_i)\qquad\text{for every voter $i$ and all $k=1,\dots,m$.}
+\end{equation}
+For $k=m$ both sides are $1$. If~\eqref{eq:partial} holds for some $k\ge2$, we solve~\eqref{eq:helmert} for $T_{k-1}$ and use
+$c_k\le x_k(p_i)$:
+\[
+T_{k-1}(q)=\frac{(k-1)\,T_k(q)+1}k-c_k\ge\frac{(k-1)\,T_k(p_i)+1}k-x_k(p_i)=T_{k-1}(p_i).
+\]
+So~\eqref{eq:partial} holds for $k-1$ as well. Now we bound the shares of $q$. For the first project, $q_1=T_1(q)\ge T_1(p_i)\ge0$. For $k\ge2$, choose a
+voter $i$ with $x_k(p_i)=c_k$. By~\eqref{eq:helmert}, with $T_{k-1}=T_k-p_k$, the share of project $k$ in any division $p$ is $\frac1kT_k(p)+x_k(p)-\frac1k$, and the same formula holds for $q$. So~\eqref{eq:partial} gives
+\[
+q_k=\frac{T_k(q)-1}k+c_k\ge\frac{T_k(p_i)-1}k+x_k(p_i)=p_{i,k}\ge0,
+\]
+where $p_{i,k}$ is the share of project $k$ in voter $i$'s report. So $q$ is a division, which completes the proof of
+Theorem~\ref{res:unanimity_restores_possibility}.\qed
+
+\medskip
+This rule is not sign proportional if there are at least two projects and two voters, because the outcome is the default $e_1$ as soon as one voter reports $e_1$. The
+choice of the default matters, as the following example shows.
+
+\begin{example}
+\label{ex:leave}
+Let there be four projects and two voters, let the norm be Euclidean, and take the same axes $a_2$, $a_3$, $a_4$, but the default $z=(\frac14,\frac14,\frac14,\frac14)$. The
+calculation in~\eqref{eq:helmert}, with the new default, gives $k\,x_k(p)=(k-1)p_k-T_{k-1}(p)$. Let the reports be
+\[
+p_1=\bigl(0,\tfrac23,\tfrac16,\tfrac16\bigr)\qquad\text{and}\qquad p_2=\bigl(0,\tfrac23,0,\tfrac13\bigr).
+\]
+The numbers $2x_2$, $3x_3$ and $4x_4$ are $\frac23$, $-\frac13$ and $-\frac13$ for $p_1$, and $\frac23$, $-\frac23$ and $\frac13$ for $p_2$. The consent rule takes
+$2c_2=\frac23$, $3c_3=-\frac13$ and $c_4=0$. The outcome would be $(-\frac1{36},\frac{23}{36},\frac5{36},\frac14)$, with a negative share for project $1$.
+If the default is replaced by a small box around it, the outcome changes only a little, so that the share remains negative.
+\end{example}
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+For voters whose preferences are given by a common norm, our results show what strategy-proofness permits. If the mechanism has to be Pareto efficient, it cannot be
+proportional, whatever the norm is, as soon as there are three projects and three voters. For the Euclidean norm and at least four projects, it can only be a dictatorship. If
+unanimity is enough, then for the Euclidean norm proportionality can still be out of reach, but sign proportionality is attainable for three projects and every norm, and for four
+projects and every symmetric norm.
+
+Several questions remain open. The first is how far the positive results extend. Is there a strategy-proof, unanimous and sign proportional mechanism for five or more projects, for example for the
+Euclidean norm? The consent rule with suitable axes is a natural candidate, but the condition that each share depends on at most two coordinates, on which our proof relies, restricts the
+choice of the axes. For four projects, the question is open for norms that are not symmetric.
+
+The second question is for which numbers of voters and projects the impossibility of Theorem~\ref{res:proportional_unanimous_l2_refutation} holds. Our proof treats two voters and three projects, and it
+relies on two-voter arguments such as Lemma~\ref{lem:angle}.
+
+The third question concerns the assumptions of the impossibility results. Can proportionality be weakened to sign proportionality in
+Theorem~\ref{res:every_norm_proportional_proof}, as it can for strictly convex norms? Does Theorem~\ref{res:efficient_strategyproof_dictatorship_proof} extend to other strictly
+convex norms? Its proof uses right angles and inner products throughout.
+
+Finally, with three projects and the Euclidean norm, Theorem~\ref{res:efficient_strategyproof_dictatorship_proof} does not apply, and the coordinate-wise median of Example~\ref{ex:median}
+is strategy-proof and Pareto efficient for three voters. It would be interesting to know all mechanisms with these two properties in this case.
