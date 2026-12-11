@@ -57,9 +57,9 @@ result of this domain shows. Fairness for five or more projects remains open.
 
 Written by `auto-research` from the review and the record of its run. The reasons are in [review.md](review.md).
 
-*   Round 2: `SIGNIFICANCE: INCREMENTAL`, `VERDICT: REVISE`.
-*   Review run: `20261211T145400Z-reviewer-claude-code-c4c2` (backend `claude-code`, model `claude-opus-5-5`).
-*   Refutation run: `20261211T144818Z-explorer-claude-code-e104` (backend `claude-code`, model `claude-opus-5-5`): `HYPOTHESES: satisfied`, `REFUTATION: none`, in [review_refutation.md](review_refutation.md).
+*   Round 3: `SIGNIFICANCE: INCREMENTAL`, `VERDICT: APPROVE`.
+*   Review run: `20261211T151153Z-reviewer-claude-code-b21c` (backend `claude-code`, model `claude-opus-5-5`).
+*   Refutation run: `20261211T150751Z-explorer-claude-code-f015` (backend `claude-code`, model `claude-opus-5-5`): `HYPOTHESES: satisfied`, `REFUTATION: none`, in [review_refutation.md](review_refutation.md).
 *   Unverified sources:
     *   H. Peters, H. van der Stel and T. Storcken, Generalized median solutions, strategy-proofness and strictly convex norms, ZOR - Methods and Models of Operations Research 38 (1993), 19-53, https://doi.org/10.1007/BF01416005
     *   H. Peters, H. van der Stel and T. Storcken, Range convexity, continuity, and strategy-proofness of voting schemes, ZOR - Methods and Models of Operations Research 38 (1993), 213-229, https://doi.org/10.1007/BF01414216
