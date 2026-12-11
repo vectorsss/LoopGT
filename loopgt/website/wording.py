@@ -796,6 +796,8 @@ RUN_ROLES = {
     'setup_reviewer': 'Setup Reviewer',
     'solver': 'Solver',
     'informal_prover': 'Informal Prover',
+    'orchestrator': 'Orchestrator',
+    'writer': 'Writer',
 }
 STATED = 'stated'
 STATED_NOTE = ('Not recorded when the run took place; the owner stated it '

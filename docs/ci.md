@@ -1058,14 +1058,21 @@ this table that takes it:
 | `model` | any other file under `domains/`, `lean/` or `registry/` |
 | `code` | the rest: code, tests, documents, prompts |
 
-`ci/policy.json` names `auto` or `owner` for each part. The gate reads it
-from `main`, next to the code that reads it, as it reads the list of
-maintainers, and `ci/` is a protected path, so only a pull request that a
-code owner approves changes it. A policy that names another part, misses
-one, or gives `protected` to `auto` does not read: the paths that decide
-what the checks mean, the policy among them, are always the owner's. If
-`main`'s policy does not read, the step fails for everybody, so it refuses
-a pull request that would leave such a policy.
+`ci/policy.json` names `auto` or `owner` for each part, under `merge`. It
+may say two things more. `paper` is `auto` or `owner` for the pull request
+of a whole paper (above, "Stages of a paper"), whatever its parts say;
+without it, `owner`. `bots` gives the `logins` of the owner's own bots, and
+under `auto` the parts that need no person in a pull request of one of
+them; without it, none. The gate reads the policy from `main`, next to
+the code that reads it, as it reads the list of maintainers, and `ci/` is
+a protected path, so only a pull request that a code owner approves
+changes it. A policy that names another part, misses one, or gives
+`protected` to `auto` does not read: the paths that decide what the checks
+mean, the policy among them, are always the owner's. Nor does one that
+gives a bot anything but `index`, `records`, `solution`, `result` or
+`model`: agents act as the bot, so its code and its seals are a person's
+to merge. If `main`'s policy does not read, the step fails for everybody,
+so it refuses a pull request that would leave such a policy.
 
 The owner merges a pull request if one of these holds:
 
@@ -1077,8 +1084,18 @@ The owner merges a pull request if one of these holds:
     paper"). Under the owner's rules, and in a `manual` stage, nothing
     does: there the owner's merge is the review. A solution needs none,
     since its rules are the same for everybody.
-3.  Its author is no maintainer. A bot is never one.
-4.  Something that the step reads does not read, such as `sealed.lock`, or
+3.  Its author is neither a maintainer nor a bot that the policy names. A
+    bot is never a maintainer, so its pull request gets the strict rules,
+    and every part that the policy does not give to the bots is the
+    owner's there.
+4.  It is the pull request of a whole paper, and the policy gives papers
+    to the owner.
+5.  It holds a claim or an informal result whose status is `rejected` or
+    whose review graded it `KNOWN`. The check of reviews passes both,
+    since their review has ended; whether they enter `main` is the owner's
+    to say, and by default they do not (`docs/review_modes.md`, "Claims
+    graded `KNOWN`").
+6.  Something that the step reads does not read, such as `sealed.lock`, or
     the pull request changes no file.
 
 Otherwise the step says that the pull request needs no person. The report
@@ -1104,21 +1121,34 @@ and what a session of the owner reads before it merges for the owner.
 5.  Only maintainers pushed to its head branch, from the last creation
     of the branch to its head. The class goes by who opened the pull
     request, and whoever may write to the repository, the bot among them,
-    may push to a branch that a maintainer opened one from. GitHub lists
-    who created a branch and who pushed to it; a list without a creation
-    of the branch, or one that does not end at the head, shows nothing,
-    and the pull request is left. A name that an earlier branch had starts
-    anew with its next creation.
+    may push to a branch that a maintainer opened one from. In the pull
+    request of a bot that the policy names, the pushes may be that bot's
+    too. GitHub lists who created a branch and who pushed to it; a list
+    without a creation of the branch, or one that does not end at the
+    head, shows nothing, and the pull request is left. A name that an
+    earlier branch had starts anew with its next creation.
 6.  The class above gives it to no person.
 
 So it takes what the policy gives to `auto` from a maintainer: code,
 tests, documents and prompts outside the protected paths, records, the
-index, a solution, and content that a check holds to a review. It leaves
-every pull request that changes a protected path or public text, and every
-pull request that anybody else opened or pushed to, a bot included: those
-wait for the owner, or for a session of the owner. A pull request behind
+index, a solution, and content that a check holds to a review. From a bot
+that the policy names it takes the parts that the policy gives to bots. It
+leaves every pull request that changes a protected path or public text,
+every one of a whole paper, every one with a result that its review left
+out, and every one that anybody else opened or pushed to: those wait for
+the owner, or for a session of the owner. A pull request behind
 `main` waits too: whoever delivered it rebases it (`redeliver`), and the
 checks run again.
+
+**What a bot's pull request may be.** Agents act as the bot, so an agent
+could have made one by itself, the file of its review included: the check
+of reviews reads the files of a pull request and cannot see who wrote
+them. What such a merge gives is bounded. A solution is held by the Lean
+audit, which nobody can write around. A claim enters `main` unsealed, with
+the status `candidate`, and everything that makes it count after that, its
+seal and the status that the seal sets, is in a pull request of the
+owner's. What the policy does not give to a bot waits for a person: its
+code and its seals always.
 
 **Keeping one for a person.** Open it as a draft, or give it the label
 `hold`. Neither can make the workflow merge anything: they only hold back

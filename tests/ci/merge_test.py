@@ -20,12 +20,16 @@ _HEAD = 'a' * 40
 _APP = 15368
 _REQUIRED = (merge.Check('Lint', _APP), merge.Check('Unit tests', _APP))
 _OWNERS = frozenset({'owner'})
-_POLICY = {
-    part:
-        classes.OWNER if part in (classes.PROTECTED,
-                                  classes.PUBLIC_TEXT) else classes.AUTO
-    for part in classes.PARTS
-}
+_BOT = 'helper[bot]'
+_POLICY = classes.Policy(
+    {
+        part:
+            classes.OWNER if part in (classes.PROTECTED,
+                                      classes.PUBLIC_TEXT) else classes.AUTO
+        for part in classes.PARTS
+    },
+    bots=frozenset({_BOT}),
+    bot_parts=frozenset({classes.RESULT, classes.RECORDS}))
 
 
 def _pull(**changes: object) -> dict:
@@ -368,13 +372,12 @@ class PushedTest(unittest.TestCase):
             self.pushed(_push(), _push('agent[bot]', 'b' * 40, minute=25),
                         _push('agent[bot]', 'd' * 40, minute=20),
                         _created(after='c' * 40)),
-            ['"agent[bot]" pushed to its head branch, who is no maintainer'])
-        self.assertEqual(
-            self.pushed(_push(), _created('else', 'c' * 40)),
-            ['"else" pushed to its head branch, who is no maintainer'])
+            ['"agent[bot]" pushed to its head branch, who may not'])
+        self.assertEqual(self.pushed(_push(), _created('else', 'c' * 40)),
+                         ['"else" pushed to its head branch, who may not'])
         self.assertEqual(self.pushed(_push(None), _created(after='c' * 40)), [
-            '"somebody without a login" pushed to its head branch, who is no '
-            'maintainer'
+            '"somebody without a login" pushed to its head branch, who may '
+            'not'
         ])
 
     def test_a_list_without_the_creation_of_the_branch_shows_nothing(self):
@@ -406,7 +409,7 @@ class PushedTest(unittest.TestCase):
             self.pushed(_created('agent[bot]', minute=20),
                         _push('owner', '0' * 40, 'branch_deletion', 5),
                         _created(minute=1)),
-            ['"agent[bot]" pushed to its head branch, who is no maintainer'])
+            ['"agent[bot]" pushed to its head branch, who may not'])
 
     def test_the_entries_go_by_their_time_and_then_by_their_place(self):
         # Not in GitHub's order: the time decides.
@@ -576,6 +579,30 @@ class MainTest(git_fixture.GitTestCase):
                 self.assertTrue(output.startswith('merge=false\n'))
                 self.assertIn(f'its author "{author}" is no maintainer', text)
 
+    def test_the_bot_of_the_policy_merges_what_it_pushed_itself(self):
+        head = self.commit({'results/better/claim.md': 'A claim.\n'})
+        pull = {'user': {'login': _BOT}}
+        _, text, output = self.run_main(pull, pushes=[_created(_BOT, head)])
+        self.assertEqual(output, f'merge=true\nnumber=7\nhead={head}\n', text)
+        # A maintainer may push to its branch too, and nobody else.
+        for login, answer in ((self.author, 'true'), ('other[bot]', 'false'),
+                              ('outsider', 'false')):
+            with self.subTest(login=login):
+                _, text, output = self.run_main(
+                    pull, pushes=[_push(login, head),
+                                  _created(_BOT, 'c' * 40)])
+                self.assertTrue(output.startswith(f'merge={answer}\n'), text)
+        # Its code waits, and so does what it pushed to somebody's branch.
+        head = self.commit({'loopgt/tool.py': 'x = 2\n'})
+        _, text, output = self.run_main(pull, pushes=[_created(_BOT, head)])
+        self.assertTrue(output.startswith('merge=false\n'))
+        self.assertIn('its part "code" is the owner\'s in the pull request of',
+                      text)
+        _, text, output = self.run_main(pushes=[_created(_BOT, head)])
+        self.assertTrue(output.startswith('merge=false\n'))
+        self.assertIn('"helper[bot]" pushed to its head branch, who may not',
+                      text)
+
     def test_a_push_of_anybody_else_to_a_maintainers_branch_is_left(self):
         first = self.commit({'loopgt/tool.py': 'x = 2\n'})
         head = self.commit({'loopgt/tool.py': 'x = 3\n'})
@@ -585,8 +612,8 @@ class MainTest(git_fixture.GitTestCase):
         ])
         self.assertTrue(output.startswith('merge=false\n'))
         self.assertIn(
-            '\n    "loopgt-agent[bot]" pushed to its head branch, who is no '
-            'maintainer\n', text)
+            '\n    "loopgt-agent[bot]" pushed to its head branch, who may '
+            'not\n', text)
         self.assertIn('it needs no person to merge it', text)
         _, text, output = self.run_main(pushes=[])
         self.assertTrue(output.startswith('merge=false\n'))

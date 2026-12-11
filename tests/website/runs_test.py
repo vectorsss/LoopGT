@@ -1,7 +1,9 @@
 """Tests for the runs on the pages of a result and of a model."""
 
 import hashlib
+import pathlib
 import re
+import unittest
 
 from loopgt.records import paper_runs
 from loopgt.records import statement
@@ -24,6 +26,15 @@ def _runs(html: str) -> str:
     """Returns the text of the section of the runs."""
     found = re.search(r'<section id="runs".*?</section>', html, re.S)
     return _text(found.group(0)) if found else ''
+
+
+class RolesTest(unittest.TestCase):
+    """The names of the roles."""
+
+    def test_every_role_of_the_repository_has_a_name(self):
+        roles = pathlib.Path(__file__).resolve().parents[2] / 'agents' / 'roles'
+        self.assertEqual(sorted(path.stem for path in roles.glob('*.md')),
+                         sorted(wording.RUN_ROLES))
 
 
 class RunsTest(fixture.SiteTestCase):

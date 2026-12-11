@@ -22,11 +22,12 @@ The workflow merges a pull request only if all of these hold:
 4.  Its head contains the head of its base branch.
 5.  Only maintainers pushed to its head branch, from the last creation
     of the branch to its head, as far as GitHub lists the branch's
-    activity. ``classes.decide`` goes by who opened the pull request, and
-    whoever may write to the repository may push to a branch that a
-    maintainer opened one from. A name that a branch had before, and that
-    was deleted since, starts anew: what GitHub lists of the earlier
-    branch, its deletion included, says nothing of this one.
+    activity; for the pull request of a bot that the policy names, that
+    bot or maintainers. ``classes.decide`` goes by who opened the pull
+    request, and whoever may write to the repository may push to a branch
+    that a maintainer opened one from. A name that a branch had before,
+    and that was deleted since, starts anew: what GitHub lists of the
+    earlier branch, its deletion included, says nothing of this one.
 6.  ``classes.decide`` gives it to no person.
 
 GitHub enforces 3 and 4 again when the merge is asked for, since the
@@ -333,19 +334,21 @@ def held(pull: Pull) -> list[str]:
 
 def pushed_by_others(pull: Pull, pushes: Sequence[Push],
                      logins: frozenset[str] | set[str]) -> list[str]:
-    """Says why the head of a pull request is not known to come from
-    maintainers alone (module docstring, 5).
+    """Says why the head of a pull request is not known to come from those
+    who may push to it alone (module docstring, 5).
 
     Args:
         pull: The pull request.
         pushes: The activity that GitHub lists for its head branch, the
             newest entry first, as GitHub gives it.
-        logins: The maintainers, in lower case (``maintainers.load``).
+        logins: Who may push to it, in lower case: the maintainers
+            (``maintainers.load``), and its author if that is a bot that
+            the policy names.
 
     Returns:
         One clause per reason; empty if the list holds a creation of the
-        branch, ends at the head, and names maintainers alone from the
-        last creation on.
+        branch, ends at the head, and names nobody else from the last
+        creation on.
     """
     # The oldest first. Of two entries of one moment the one that GitHub
     # lists later is the older.
@@ -371,8 +374,8 @@ def pushed_by_others(pull: Pull, pushes: Sequence[Push],
         for push in life
         if push.actor.lower() not in logins
     })
-    reasons.extend(f'"{other}" pushed to its head branch, who is no maintainer'
-                   for other in others)
+    reasons.extend(
+        f'"{other}" pushed to its head branch, who may not' for other in others)
     return reasons
 
 
@@ -416,8 +419,8 @@ def render(pull: Pull, class_report: str, reasons: Sequence[str]) -> str:
     else:
         lines.append('The workflow merges it: it is open and no draft, '
                      'nothing holds it, its required checks passed on its '
-                     f'head, its head contains "{pull.base}", and only '
-                     'maintainers pushed to its branch.')
+                     f'head, its head contains "{pull.base}", and nobody '
+                     'pushed to its branch who may not.')
     return class_report + '\n'.join(lines) + '\n'
 
 
@@ -453,10 +456,13 @@ def decide(root: pathlib.Path, target: str, pull: Pull, runs: Sequence[Run],
         reasons.append(f'its head does not contain "{pull.base}": the '
                        'branch moved on, and a merge needs it rebased')
     logins = maintainers.load()
-    reasons.extend(pushed_by_others(pull, pushes, logins))
+    policy = classes.load_policy()
+    # A bot that the policy names may push to its own pull request, and to
+    # no other: what a maintainer opened goes by the maintainer's name.
+    own = {pull.author.lower()} & policy.bots
+    reasons.extend(pushed_by_others(pull, pushes, logins | own))
     rules = maintainers.rules(pull.branch, pull.author, logins)
-    decision = classes.decide(root, base, pull.head, rules, logins,
-                              classes.load_policy())
+    decision = classes.decide(root, base, pull.head, rules, logins, policy)
     if decision.reasons:
         reasons.append(f'by {classes.POLICY_PATH} the owner merges it')
     return classes.render(decision, rules), reasons
