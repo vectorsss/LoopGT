@@ -80,27 +80,6 @@ WINE 2024 (read as arXiv:2405.20303v2).
 *   **Beyond the Setup.** The mean of a profile and the worst-case
     $\ell_1$ distance of a mechanism to it.
 
-## Impossibility for every norm
-
-*   **Id.** `every_norm_proportional`
-*   **Question.** For every norm, with $m \ge 3$ and $n \ge 3$, is there no
-    mechanism that is strategy-proof, Pareto efficient and proportional? A
-    proof for all norms answers it, and so does one norm with such a
-    mechanism. [BGSS25], Section 8, ask which conditions on the domain cause
-    the impossibility.
-*   **Lower bound.** None: the answer is not a value. Proved for the $\ell_1$
-    norm ([BGSS25], Theorem 1), for the $\ell_\infty$ norm ([BGSS25],
-    Theorem 2) and for every strictly convex norm ([BXL27], Theorem 1), each
-    time for all $m \ge 3$ and $n \ge 3$. No source found treats a norm that
-    is none of these, such as another polyhedral norm.
-*   **Upper bound.** None: the answer is not a value. With $n = 2$ it fails
-    for the $\ell_1$ norm ([BGSS25], Remark 1). For star-shaped preferences
-    that no norm induces it fails too: with Leontief utilities the mechanism
-    that maximises the Nash product is strategy-proof, efficient and
-    proportional ([BGSS25], Theorem 3 and Propositions 2 and 4).
-*   **Our claims.** none
-*   **Beyond the Setup.** nothing
-
 ## Weakening Pareto efficiency to unanimity, for strictly convex norms
 
 *   **Id.** `sign_proportional_unanimous`
