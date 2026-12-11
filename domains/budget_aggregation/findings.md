@@ -16,3 +16,10 @@ preferences: An impossibility result*, Games and Economic Behavior 162 (2027)
     on, the case of the paper's theorems. With two projects that space is a
     line, and every norm on it is strictly convex.
 *   **Lean target**: `l1NotStrictlyConvex`.
+
+## Lemma 3 does not need two projects
+
+*   **Where**: Lemma 3, "Let `m ≥ 2`".
+*   **Found**: a statement that holds more generally. The proof does not use
+    `m ≥ 2`; with one project there is only one division.
+*   **Lean target**: `twoVoterSegment`.

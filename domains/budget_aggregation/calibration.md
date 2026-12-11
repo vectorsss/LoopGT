@@ -144,3 +144,24 @@ mechanism selects `q` and one voter changes her report to `q`, it still selects
 *   **Helper lemmas.** In `Lemmas/Mechanisms.lean`:
     `StrategyProof.update_outcome`.
 *   **Hypotheses found unused.** `numVoters_pos` and `numProjects_pos`.
+
+## `twoVoterSegment` (calibration)
+
+`Stmt_twoVoterSegment` is [BXL27], Lemma 3: with two voters, at least two
+projects and a strictly convex norm, a unanimous and weakly group
+strategy-proof mechanism selects a division on the segment between the two
+reports. The witness has two voters, two projects and the `ℓ_2` norm.
+
+*   **Proof idea.** The one of [BXL27]. Suppose that the outcome `x` is off
+    the segment `[p, q]`. Then `A + B > ‖p - q‖` for `A = ‖p - x‖` and
+    `B = ‖q - x‖`, so `z = (B p + A q) / (A + B)` is closer than `x` to both
+    `p` and `q`. If both voters report `z`, unanimity gives `z`, and both
+    gain.
+*   **Helper lemmas.** In `Lemmas/TwoVoters.lean`:
+    `StrictlyConvex.exists_better` (the division `z`, on
+    `StrictlyConvex.mem_segment` of `Lemmas/Geometry.lean`),
+    `WeaklyGroupStrategyProof.mem_segment` (the argument for a coalition whose
+    members make two reports between them) and
+    `WeaklyGroupStrategyProof.mem_segment_of_two`.
+*   **Hypotheses found unused.** `2 ≤ E.numProjects`, `numVoters_pos` and
+    `numProjects_pos`.

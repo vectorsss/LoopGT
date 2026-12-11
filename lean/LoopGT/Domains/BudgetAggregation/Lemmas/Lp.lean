@@ -75,8 +75,8 @@ theorem abs_midpoint_rpow {p : ℝ} (hp : 1 < p) (a b : ℝ) :
       (by norm_num) (by norm_num) (by norm_num))
 
 /-- The `ℓ_p` norm is strictly convex for `p > 1`. -/
-theorem Environment.IsLp.strictlyConvex {E : Environment} {p : ℝ} (hp : 1 < p) (hE : E.IsLp p) :
-    E.StrictlyConvex := by
+theorem Environment.IsLp.strictlyConvex {E : Environment} {p : ℝ} (hE : E.IsLp p)
+    (hp : 1 < p) : E.StrictlyConvex := by
   have hp0 : 0 < p := by linarith
   have hsum : ∀ v, E.norm v = 1 → ∑ j, |v.1 j| ^ p = 1 := by
     intro v hv

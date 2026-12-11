@@ -4,6 +4,7 @@ public import LoopGT.Domains.BudgetAggregation.Statements
 public import LoopGT.Domains.BudgetAggregation.Lemmas.Geometry
 public import LoopGT.Domains.BudgetAggregation.Lemmas.Lp
 public import LoopGT.Domains.BudgetAggregation.Lemmas.Mechanisms
+public import LoopGT.Domains.BudgetAggregation.Lemmas.TwoVoters
 
 /-!
 # Domain `budget_aggregation`: proofs
@@ -58,7 +59,7 @@ theorem triangleEquality : Stmt_triangleEquality :=
 
 theorem lpStrictlyConvex : Stmt_lpStrictlyConvex := fun p hp =>
   ⟨⟨lpEnvironment 1 1 p hp.le, lpEnvironment_valid one_pos one_pos hp.le,
-    lpEnvironment_isLp 1 1 hp.le⟩, fun _ _ hE => IsLp.strictlyConvex hp hE⟩
+    lpEnvironment_isLp 1 1 hp.le⟩, fun _ _ hE => hE.strictlyConvex hp⟩
 
 theorem l1NotStrictlyConvex : Stmt_l1NotStrictlyConvex :=
   ⟨⟨lpEnvironment 1 3 1 le_rfl, lpEnvironment_valid one_pos three_pos le_rfl,
@@ -78,7 +79,10 @@ theorem reportOutcome : Stmt_reportOutcome :=
   ⟨familyNonempty, fun _ hE _ _ hA P i => hA.update_outcome hE P i⟩
 
 theorem twoVoterSegment : Stmt_twoVoterSegment := by
-  sorry
+  refine ⟨⟨lpEnvironment 2 2 2 one_le_two, lpEnvironment_valid two_pos two_pos one_le_two,
+    (lpEnvironment_isLp 2 2 one_le_two).strictlyConvex one_lt_two, le_refl 2, rfl⟩, ?_⟩
+  rintro _ hV ⟨hE, _, hn⟩ _ hU hA _ i j hij
+  exact hA.mem_segment_of_two hV hE hU hn hij
 
 theorem dictatorshipIff : Stmt_dictatorshipIff := by
   sorry
