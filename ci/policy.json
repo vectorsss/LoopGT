@@ -9,5 +9,16 @@
     "result": "auto",
     "model": "auto",
     "code": "auto"
+  },
+  "paper": "owner",
+  "bots": {
+    "logins": [
+      "discoveryloop4gametheory[bot]"
+    ],
+    "auto": [
+      "records",
+      "solution",
+      "result"
+    ]
   }
 }
