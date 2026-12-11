@@ -1552,8 +1552,9 @@ that LoopGT obtained it. What a reader of the repository relies on, the
 Lean theorem and the levels of each result, is in the `README.md` beside
 it, which code alone writes from the records.
 
-*   **What a paper may cover.** A result of one domain with a trust level
-    from L1 to L4, the status `verified`, `approved` or `accepted`, a Lean
+*   **What a paper may cover.** A result of one domain with the trust
+    level L1, since the footnote of a paper says that Lean proved its
+    results, the status `verified`, `approved` or `accepted`, a Lean
     theorem, and a specification at the review level `agent` or `human`.
     Never an observation (L5), an informal result (`I`), a draft or a
     stale unit. `--estimate` lists them.
@@ -1572,8 +1573,10 @@ it, which code alone writes from the records.
     that accepts with an entry that is not faithful is not used.
 *   **What code writes.** `latex/main.tex`, the frame: the class and the
     packages, the title with the footnote on how the paper was made, the
-    author "LoopGT", and the theorem environments; it reads the writer's
-    `macros.tex`, `abstract.tex` and `body.tex`. `latex/references.bib`,
+    author "LoopGT", and the theorem environments. It reads the writer's
+    `macros.tex`, `abstract.tex` and `body.tex` only after the title is
+    typeset, so no command of theirs decides what the title, the author
+    and the footnote are. `latex/references.bib`,
     one entry for each source record of the domain and of the covered
     results, keyed by first author and year, as the records were at the
     build: a paper cites these keys and no other. And `README.md`: how the
@@ -1615,7 +1618,8 @@ it, which code alone writes from the records.
     (default 3), and no verifier reads a draft that failed.
 *   **What no code checks.** The form check is hygiene, not a boundary:
     TeX has more ways to say a thing than a pattern can list, and the
-    boundary is the build above. And no code keeps the writer's prose
+    boundary is the build above. A text could still draw over its own
+    first page. And no code keeps the writer's prose
     from saying something false of a result: the README says what is
     true, the verifier reads the text against the Lean statements, and
     then a person reads it. That is why a paper's pull request waits for

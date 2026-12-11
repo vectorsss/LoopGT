@@ -1,7 +1,8 @@
 # Trust levels
 
 Every reported result carries exactly one level: that of the weakest
-component it depends on.
+component it depends on. A paper about results carries theirs in its
+`README.md` (`docs/agents.md`, "A paper about results").
 
 | Level | Checked by | Trusts | Here |
 |---|---|---|---|

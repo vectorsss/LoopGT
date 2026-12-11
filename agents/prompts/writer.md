@@ -34,24 +34,28 @@ section adds. The records are your evidence, not your outline.
 You write three files in `latex/`, and others beside them if the paper is
 long, which they read with `\input{<file>}`:
 
-*   `macros.tex`: your own `\newcommand`s, further packages of a standard
-    TeX installation and TikZ libraries; it may be empty.
+*   `macros.tex`: your own `\newcommand`s and TikZ libraries; it may be
+    empty. It is read after the title, so it loads no package and declares
+    nothing that LaTeX wants before `\begin{document}`: an operator is a
+    `\newcommand` with `\operatorname`.
 *   `abstract.tex`: the text of the abstract, at most 200 words, without
     citations.
 *   `body.tex`: the text, from `\section{Introduction}` to the end.
 
 The frame sets the title with its footnote, the author and the list of
 references, and reads your files. It has the packages `amsmath`,
-`amssymb`, `amsthm`, `mathtools`, `booktabs`, `enumitem`, `tikz` and
-`url`, and the environments `theorem`, `lemma`, `proposition`,
-`corollary`, `definition`, `example` and `remark`, numbered together, and
-`proof`. Your files hold no `\documentclass`, `\title`, `\author`,
-`\date`, `\thanks`, `\maketitle`, `\bibliography`, `document` or
-`abstract`.
+`amssymb`, `amsthm`, `mathtools`, `bm`, `array`, `booktabs`, `multirow`,
+`caption`, `enumitem`, `tikz`, `pgfplots`, `needspace` and `url`, and the
+environments `theorem`, `lemma`, `proposition`, `corollary`, `definition`,
+`example` and `remark`, numbered together, and `proof`. Your files hold no
+`\documentclass`, `\title`, `\author`, `\date`, `\thanks`, `\maketitle`,
+`\bibliography`, `document` or `abstract`.
 
 *   One theorem for each result of the task, in the environment
     `theorem`, with the label `res:<result id>`: once for each result, and
-    for no other. Every other label is yours to name.
+    for no other. A lemma, a proposition or a corollary of your own
+    exposition is proved on the page, in an environment of that name.
+    Every other label is yours to name.
 *   Cite with `\cite{<key>}`, from the keys of the task alone.
 *   Your files read each other only, and run nothing: no `\write18`, no
     `\includegraphics`, no file from outside `latex/`, no `\makeatletter`,
@@ -71,9 +75,10 @@ send to its referees.
     paper proves, each result in words and in a formula, beside the bound
     that it improves or completes. Then the ideas: for each result a
     short paragraph on why it is true and what the difficulty was. One
-    sentence says that all theorems were formally verified in the Lean
-    proof assistant; the address is in the footnote of the title, and
-    nothing more is said of it. End with how the paper is organised.
+    sentence says which theorems were formally verified in the Lean proof
+    assistant: those of the task, by their numbers, such as "Theorems 1
+    to 3". The address is in the footnote of the title, and nothing more
+    is said of it. End with how the paper is organised.
 *   **Model.** Every notion that the theorems use, defined in the notation
     of the field, with the source that it comes from, and a small example
     worked out once. Nothing is used before it is defined.

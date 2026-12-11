@@ -35,6 +35,10 @@ the files that they read. For each result, find the theorem with the label
     the field, and need not name the encoding of the formal statement. A
     statement that is weaker than the Lean theorem is faithful only if the
     text says that it is weaker.
+*   A statement that is no result of the task, a lemma, a proposition or
+    a corollary, is proved on the page, and the text does not say that
+    Lean verified it unless it is a step of a Lean proof that you read.
+    The sentence on Lean names the theorems of the task and no more.
 *   Read what the text says around the theorem too: the abstract, the
     introduction and the conclusion may not claim more than the theorems
     do. A sentence that calls a result new, optimal or tight needs a

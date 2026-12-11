@@ -116,7 +116,8 @@ class RowsTest(_Repo):
         self.assertEqual(writeups.candidates(self.root, 'toy'), [])
 
     def test_not_an_observation_and_not_an_informal_result(self):
-        for level, said in (('L5', 'which no machine stands for'),
+        for level, said in (('L5', 'says of its results that Lean proved'),
+                            ('L4', 'its trust level is L4'),
                             ('I', 'an informal result')):
             with self.subTest(level=level):
                 row = dataclasses.replace(writeups.rows(self.root, 'toy',
@@ -154,14 +155,15 @@ class GeneratedTest(_Repo):
                            'github.com/vectorsss/LoopGT}.}}'), title)
         start = lines.index(r'\begin{document}')
         self.assertEqual(lines[start:], [
-            r'\begin{document}', r'\maketitle', r'\begin{abstract}',
-            r'\input{abstract}', r'\end{abstract}', r'\input{body}',
-            r'\bibliographystyle{plain}', r'\bibliography{references}',
-            r'\end{document}'
+            r'\begin{document}', r'\maketitle', r'\input{macros}',
+            r'\begin{abstract}', r'\input{abstract}', r'\end{abstract}',
+            r'\input{body}', r'\bibliographystyle{plain}',
+            r'\bibliography{references}', r'\end{document}'
         ])
         self.assertIn(r'\author{LoopGT}', lines)
         self.assertIn(r'\date{}', lines)
-        self.assertIn(r'\input{macros}', lines[:start])
+        # Nothing of the writer's is read before the title is typeset.
+        self.assertNotIn('input', ' '.join(lines[:start]))
 
     def test_a_frame_without_references(self):
         self.assertNotIn('bibliography', writeups.frame_tex(TITLE, cites=False))

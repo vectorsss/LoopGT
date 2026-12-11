@@ -453,6 +453,19 @@ class RealBuildTest(_Paper):
         path.unlink()
         return record, text.split('\f')
 
+    def read_first(self, pdf: bytes) -> tuple[list[str], str]:
+        """The words of the first page, each with its place and its size,
+        and the text of that page."""
+        path = self.root / 'read.pdf'
+        path.write_bytes(pdf)
+        _, words = writeup_build.run_subprocess(
+            ['pdftotext', '-bbox', '-l', '1',
+             str(path), '-'], self.root, os.environ)
+        _, text = writeup_build.run_subprocess(
+            ['pdftotext', '-l', '1', str(path), '-'], self.root, os.environ)
+        path.unlink()
+        return re.findall(r'<word .*</word>', words), text
+
     def test_the_paper_is_built_and_says_who_wrote_it(self):
         written = writeup_build.write(self.root, writeups_test.facts())
         pdf = self.top / writeups.PDF_NAME
@@ -489,20 +502,31 @@ class RealBuildTest(_Paper):
         self.assertRegex(record, r'(?m)^Author:\s+LoopGT$')
         self.assertRegex(record, r'(?m)^JavaScript:\s+no$')
 
-    def test_a_text_that_takes_the_footnote_out(self):
-        self.change(r'\newcommand', '\\def\\thanks#1{}\n\\newcommand',
+    def test_the_title_and_its_footnote_are_not_the_texts_to_change(self):
+        as_it_is, _ = self.read_first(self.build().pdf)
+        for added in (r'\def\thanks#1{}',
+                      r'\makeatletter\def\@author{Jane Roe}\makeatother',
+                      r'\expandafter\def\csname @author\endcsname{Jane Roe}',
+                      r'\renewcommand{\footnotesize}{\tiny\color{white}}',
+                      r'\renewcommand{\url}[1]{another address}'):
+            with self.subTest(added=added):
+                (self.latex / 'macros.tex').write_text(added + '%\n')
+                words, _ = self.read_first(self.build().pdf)
+                self.assertEqual(words, as_it_is)
+
+    def test_a_text_cannot_load_a_package(self):
+        self.change(r'\newcommand', '\\usepackage{etoolbox}\n\\newcommand',
                     'macros.tex')
         with self.assertRaisesRegex(writeup_build.BuildError,
-                                    'does not hold the footnote'):
-            writeup_build.check_pdf(self.build().pdf, self.root, TITLE)
+                                    'Can be used only in preamble'):
+            self.build()
 
     def test_a_theorems_number_is_not_the_texts_to_word(self):
         for added in (
                 r'\renewcommand{\thetheorem}{1 (review level human, final)}',
                 r'\renewcommand{\thetheorem}{Optimal}',
-                '\\AtBeginDocument{\\immediate\\write\\csname @auxout'
-                '\\endcsname{\\string\\newlabel{res:better_bound}'
-                '{{9}{1}}}}',
+                '\\immediate\\write\\csname @auxout\\endcsname'
+                '{\\string\\newlabel{res:better_bound}{{9}{1}}}',
         ):
             with self.subTest(added=added):
                 macros = (self.latex / 'macros.tex').read_text()
