@@ -1,0 +1,8 @@
+I wrote the plan to `plan.json` in the run directory, and it passes the scheduler's own format check. The scheduler suggested two Solvers on `upper`, but with two Solvers and two directions each direction gets one.
+
+Both routes use the same new pruning rule. Suppose an agent takes a bundle of their own maximin partition that the other two refuse. Then neither of those two can split the remaining items into two parts that are both acceptable to that agent. The rule concerns one agent's values only, so it should cut the search more sharply than the three-agent rule in the 1/22 proof. I argued it by hand, and a brute-force check on the published nine-item instance agreed. It is not proved in Lean.
+
+Two web searches found no three-agent bound for goods better than 11/12 or 39/40. I did not open the papers.
+
+- **`lower`, "global search over 27 cells, pruned agent by agent":** the earlier run searched one item structure at a time, found nothing up to 13 items and mostly hit its limits at 14 to 16. This route leaves the number of items free. Its first test is to find again an instance as bad as the published nine-item one. It also warns that `check_sound` is still a `sorry`, so the certificate route will not pass the audit.
+- **`upper`, "case tree on 27 cells with one-agent halving clauses":** the earlier run reported that two agents' partitions are not enough at 2/45 and 1/23. This route uses all three partitions, the new rule and a sharper averaging over pairs. It aims at 1/24, then 1/23, and starts with a short Lean lemma.
