@@ -5,7 +5,7 @@
   "result_class": "property",
   "claim": "Strategy-proof, unanimous, anonymous and sign proportional budget mechanisms with single-minded positive share exist for three projects and every norm, and for four projects and every norm that treats the projects alike, such as every l_p norm with p >= 1; with the l_2 norm, strategy-proof, unanimous and anonymous ones exist for every number of projects.",
   "trust_level": "L1",
-  "status": "candidate",
+  "status": "verified",
   "lean_theorem": "LoopGT.BudgetAggregation.UnanimityRestoresPossibility.unanimityRestoresPossibility",
   "certificates": [],
   "review_verdict": "APPROVE",
