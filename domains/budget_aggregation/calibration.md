@@ -290,3 +290,23 @@ positive share. The witness is `exists_strictlyConvex`.
     `Proportional.signProportional` (`Lemmas/Mechanisms.lean`).
 *   **Hypotheses found unused.** None. Strict convexity and `m ≥ 3` serve only
     to make the mechanism a dictatorship.
+
+## `positiveShareImpossibility` (calibration)
+
+`Stmt_positiveShareImpossibility` is [BXL27], Corollary 4: with a strictly
+convex norm, `m ≥ 3` and `n ≥ 2`, no mechanism is strategy-proof and Pareto
+efficient and satisfies single-minded positive share. The witness is
+`exists_strictlyConvex`.
+
+*   **Proof idea.** As for `impossibility`, if one voter reports `p` and all
+    others `q`, one of the two reports always wins. Let the block that loses
+    report `e_0` and the other one a unit vector farthest from `e_0`. The
+    outcome is then a worst division for the block that loses, as in
+    `groupImpossibility`. [BXL27] takes two unit vectors at the largest
+    distance of any two instead.
+*   **Helper lemmas.** In `Lemmas/Fairness.lean`:
+    `StrategyProof.not_singleMindedPositiveShare`, on
+    `SingleMindedPositiveShare.not_block_dictatorship` and `exists_worst`. In
+    `Lemmas/Dictatorship.lean`:
+    `StrategyProof.block_dictatorship_of_paretoEfficient`.
+*   **Hypotheses found unused.** None, as for `impossibility`.

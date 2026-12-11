@@ -126,8 +126,9 @@ theorem groupImpossibility : Stmt_groupImpossibility :=
     fun ⟨_, hA, hU, hS⟩ =>
       (hA.dictatorship hV hE hU hm).not_singleMindedPositiveShare hV hn hS⟩⟩
 
-theorem positiveShareImpossibility : Stmt_positiveShareImpossibility := by
-  sorry
+theorem positiveShareImpossibility : Stmt_positiveShareImpossibility :=
+  ⟨exists_strictlyConvex, fun _ hV ⟨hE, hm, hn⟩ ⟨_, hA, hP, hS⟩ =>
+    hA.not_singleMindedPositiveShare hV hE hP hm hn hS⟩
 
 theorem lpPositiveShareImpossibility : Stmt_lpPositiveShareImpossibility := by
   sorry
