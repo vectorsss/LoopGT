@@ -5,7 +5,7 @@
   "result_class": "property",
   "claim": "Solves the challenge budget_aggregation@every_norm_proportional of Q22: a proof of the conjecture.",
   "trust_level": "L1",
-  "status": "candidate",
+  "status": "verified",
   "lean_theorem": "LoopGT.BudgetAggregation.EveryNormProportionalProof.solution",
   "certificates": [],
   "review_verdict": null,

@@ -2021,6 +2021,34 @@
       ],
       "sealed_at": "2026-12-11T11:07:52+00:00"
     },
+    "budget_aggregation:every_norm_proportional_proof": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "budget_aggregation@every_norm_proportional",
+        "side": "proof",
+        "theorem": "LoopGT.BudgetAggregation.EveryNormProportionalProof.solution",
+        "value": null
+      },
+      "domain": "budget_aggregation",
+      "files": {
+        "domains/budget_aggregation/claims/every_norm_proportional_proof.json": "1f06766d62b78615d7edd3e250d1f0c6b8c518a0815aeb72cced7067a33dd4e7",
+        "lean/LoopGT/Domains/BudgetAggregation/Claims/EveryNormProportionalProof.lean": "1d52ea3264fd846f5a233a4b57ac27a2e55dc49642cd4ac0ab4124a7612e9e78"
+      },
+      "imports": {
+        "domains/budget_aggregation/challenges/every_norm_proportional.json": "3a68da4516da15a7df2189256d0f759638956d03ee6241414a9351b4a34e267d",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/EveryNormProportional.lean": "6317e1b2316f4089246f99be076caaf645cda297396f1deb859a0ab7dda8023f",
+        "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "budget_aggregation@every_norm_proportional/calibration/20261211T104100Z"
+      ],
+      "sealed_at": "2026-12-11T12:24:21+00:00"
+    },
     "budget_aggregation@efficient_strategyproof_dictatorship": {
       "domain": "budget_aggregation",
       "files": {
