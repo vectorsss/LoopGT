@@ -80,5 +80,11 @@
     "listed": "2026-12-11",
     "status": "answered",
     "answered_by": "proportional_unanimous_l2_every_size_refutation"
+  },
+  "proportional_unanimous_four_projects": {
+    "number": 32,
+    "title": "Strategy-proof, unanimous and proportional mechanisms: three and four projects",
+    "listed": "2026-12-11",
+    "status": "open"
   }
 }
