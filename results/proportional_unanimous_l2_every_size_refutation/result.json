@@ -5,7 +5,7 @@
   "result_class": "property",
   "claim": "Solves the challenge budget_aggregation@proportional_unanimous_l2_every_size of Q31: a refutation of the conjecture.",
   "trust_level": "L1",
-  "status": "candidate",
+  "status": "verified",
   "lean_theorem": "LoopGT.BudgetAggregation.ProportionalUnanimousL2EverySizeRefutation.solution",
   "certificates": [],
   "review_verdict": null,
