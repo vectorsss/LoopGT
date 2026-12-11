@@ -251,3 +251,19 @@ The witness is `exists_isLp`: two voters, three projects and the `ℓ_p` norm.
     `StrategyProof.not_signProportional` (`Lemmas/Fairness.lean`) and
     `Proportional.signProportional` (`Lemmas/Mechanisms.lean`).
 *   **Hypotheses found unused.** None, as for `impossibility`.
+
+## `anonymousImpossibility` (calibration)
+
+`Stmt_anonymousImpossibility` is [BXL27], Corollary 2: with a strictly convex
+norm, `m ≥ 3` and `n ≥ 2`, no mechanism is weakly group strategy-proof,
+unanimous and anonymous. The witness is `exists_strictlyConvex`.
+
+*   **Proof idea.** The mechanism is a dictatorship (`dictatorshipIff`). Let
+    the dictator report `e_0` and all others `e_1`. If the dictator and
+    another voter swap their reports, the outcome changes from `e_0` to
+    `e_1`.
+*   **Helper lemmas.** `WeaklyGroupStrategyProof.dictatorship`
+    (`Lemmas/Dictatorship.lean`) and `Dictatorship.not_anonymous`
+    (`Lemmas/Fairness.lean`).
+*   **Hypotheses found unused.** None. Strict convexity and `m ≥ 3` serve only
+    to make the mechanism a dictatorship, and then `m ≥ 2` is enough.

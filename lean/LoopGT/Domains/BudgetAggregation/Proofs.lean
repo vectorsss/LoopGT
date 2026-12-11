@@ -113,8 +113,9 @@ theorem lpImpossibility : Stmt_lpImpossibility :=
       fun ⟨_, hA, hP, hS⟩ => hA.not_signProportional hV (hE.strictlyConvex hp) hP hm hn
         (hS.signProportional hV)⟩⟩
 
-theorem anonymousImpossibility : Stmt_anonymousImpossibility := by
-  sorry
+theorem anonymousImpossibility : Stmt_anonymousImpossibility :=
+  ⟨exists_strictlyConvex, fun _ hV ⟨hE, hm, hn⟩ ⟨_, hA, hU, hS⟩ =>
+    (hA.dictatorship hV hE hU hm).not_anonymous (by omega) hn hS⟩
 
 theorem groupImpossibility : Stmt_groupImpossibility := by
   sorry
