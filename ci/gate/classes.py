@@ -44,15 +44,22 @@ pull request if one of these holds:
     ``manual`` stage, nothing does: there the owner's merge is the review.
     A solution needs none: its rules are the same for everybody.
 3.  Its author is neither a maintainer (``maintainers``) nor a bot that the
-    policy names. A bot is never a maintainer, so its pull requests get the
-    strict rules, and of the parts only those that the policy gives to the
-    bots need no person: what machines decide or what a check holds to a
-    review, and never code, since agents act as the bot.
+    policy names. Agents act as a bot, so it is never a maintainer, its
+    pull requests get the strict rules, and one needs no person only if
+
+    *   it changes nothing but parts that the policy gives to the bots:
+        records, a solution, which machines decide, or a result;
+    *   it adds files and neither changes nor deletes one that ``main``
+        has, since nothing but a seal holds an old result; and
+    *   a claim that it holds is a candidate, which counts only once the
+        owner has sealed it, and no informal result, which counts as soon
+        as it is merged.
 4.  It is the pull request of a whole paper (``stages.is_staged``) and the
     policy gives papers to the owner.
-5.  It holds a claim or an informal result that was rejected or that its
-    review graded ``KNOWN``: whether such a result enters ``main`` is the
-    owner's to say (``docs/review_modes.md``, "Claims graded KNOWN").
+5.  It changes a claim or an informal result that was rejected, or that its
+    review or its record grades ``KNOWN``, or whose record is gone or does
+    not read: whether such a result enters ``main`` is the owner's to say
+    (``docs/review_modes.md``, "Claims graded KNOWN").
 6.  Something that this module reads does not read, such as ``sealed.lock``.
 
 Otherwise it needs no person. This module only says so: what merges such a
@@ -78,6 +85,7 @@ import sys
 
 from loopgt.core import freeze
 from loopgt.core import paths
+from loopgt.records import informal
 from loopgt.records import ledger
 from loopgt.records import paper_runs
 from ci.gate import lock_rules
@@ -112,9 +120,8 @@ OWNER = 'owner'
 # What the project says of itself to a reader. A directory ends with "/".
 PUBLIC_TEXT_PATHS = ('README.md', 'CITATION.cff', 'LICENSE', 'NOTICE',
                      'loopgt/website/', 'loopgt_research_papers/')
-# The parts that a policy may give to a bot: what machines decide, and what
-# the strict rules hold to a review.
-BOT_PARTS = (INDEX, RECORDS, SOLUTION, RESULT, MODEL)
+# The parts that a policy may give to a bot.
+BOT_PARTS = (RECORDS, SOLUTION, RESULT)
 
 # Where the files of the domain packs and the Lean sources are.
 _MODEL_DIRS = (f'{paths.DOMAINS_DIR}/', f'{paths.LEAN_DIR}/', 'registry/')
@@ -129,6 +136,8 @@ _AUTO_KEY = 'auto'
 # The login of a GitHub App's bot, as GitHub gives the author of a pull
 # request. No person can have one: a login holds no bracket.
 _BOT_LOGIN = re.compile(r'[A-Za-z0-9](?:-?[A-Za-z0-9])*\[bot\]')
+# The status of a claim that nothing has sealed yet.
+_CANDIDATE = 'candidate'
 # How many paths of a part a report names.
 _SHOWN = 5
 
@@ -333,7 +342,8 @@ class _Placed:
 
     Attributes:
         part: Gives a changed path its part.
-        reviewed: The results that it changes and that are no solutions.
+        reviewed: The results of which it changes more than records, and
+            that are no solutions.
         reasons: Why the owner merges if what was protected does not read.
     """
     part: Callable[[str], str]
@@ -362,28 +372,50 @@ def _place(root: pathlib.Path, base: str, head: str,
         result_id for result_id in touched
         if solution_rules.solution_at(root, head, result_id)
     }
-    return _Placed(lambda path: part_of(path, guarded, claim_lean, solved),
-                   tuple(sorted(touched - solved)), tuple(reasons))
+
+    def part(path: str) -> str:
+        return part_of(path, guarded, claim_lean, solved)
+
+    reviewed = {
+        review_gate.result_of(path, claim_lean)
+        for path in changed
+        if part(path) not in (RECORDS, INDEX)
+    }
+    return _Placed(part, tuple(sorted(reviewed - solved - {None})),
+                   tuple(reasons))
+
+
+def _record_at(root: pathlib.Path, head: str, result_id: str) -> dict | None:
+    """Returns the record of a result, or None if it is gone or does not
+    read."""
+    content = git.show(
+        root, head, f'{paths.RESULTS_DIR}/{result_id}/'
+        f'{review_gate.RECORD_FILE}')
+    try:
+        record = json.loads(content or b'')
+    except ValueError:
+        return None
+    return record if isinstance(record, dict) else None
 
 
 def _left_out(root: pathlib.Path, head: str,
               results: Sequence[str]) -> list[str]:
-    """Returns, for each result that its review left out of ``main``, why
-    the owner merges (module docstring, "Who merges", 5). A record that is
-    missing or does not read is the review gate's to refuse."""
+    """Returns why the owner decides whether some results enter ``main``
+    (module docstring, "Who merges", 5)."""
     reasons = []
     for result_id in results:
-        content = git.show(root, head,
-                           f'{paths.RESULTS_DIR}/{result_id}/result.json')
-        try:
-            record = json.loads(content or b'')
-        except ValueError:
-            continue
-        if not isinstance(record, dict):
-            continue
-        if record.get('status') == review_gate.REJECTED:
+        record = _record_at(root, head, result_id)
+        review = git.show(
+            root, head,
+            f'{paths.RESULTS_DIR}/{result_id}/{review_gate.REVIEW_FILE}')
+        if record is None:
+            reasons.append(f'the record of its result "{result_id}" is gone '
+                           'or does not read')
+        elif record.get('status') == review_gate.REJECTED:
             reasons.append(f'its result "{result_id}" is rejected')
-        elif record.get('review_significance') == ledger.KNOWN:
+        elif ledger.KNOWN in (record.get('review_significance'),
+                              ledger.significance_in(
+                                  (review or b'').decode('utf-8', 'replace'))):
             reasons.append(f'its result "{result_id}" is graded '
                            f'{ledger.KNOWN}')
     return reasons
@@ -408,22 +440,52 @@ def _unheld(root: pathlib.Path, base: str, head: str, rules: maintainers.Rules,
     return reasons
 
 
-def _authored(rules: maintainers.Rules, logins: frozenset[str] | set[str],
-              policy: Policy, found: Mapping[str, Sequence[str]]) -> list[str]:
+def _authored(root: pathlib.Path, base: str, head: str,
+              rules: maintainers.Rules, logins: frozenset[str] | set[str],
+              policy: Policy, found: Mapping[str, Sequence[str]],
+              reviewed: Sequence[str]) -> list[str]:
     """Returns why the owner merges what its author sends (module
-    docstring, "Who merges", 3)."""
+    docstring, "Who merges", 3).
+
+    Args:
+        root: Any directory inside the repository.
+        base: The commit the pull request started from.
+        head: The pull request's head commit.
+        rules: The rules that the pull request gets as a whole.
+        logins: The maintainers, in lower case.
+        policy: The policy.
+        found: The changed paths of each part.
+        reviewed: The results that it changes and that are no solutions.
+    """
     author = rules.author.lower()
     if author in logins:
         return []
     if author not in policy.bots:
         return [f'its author "{rules.author}" is no maintainer']
-    return [
-        f'its part "{name}" is the owner\'s in the pull request of the bot '
-        f'"{rules.author}": ' + _some(found[name])
+    of_bot = f'in the pull request of the bot "{rules.author}"'
+    reasons = [
+        f'its part "{name}" is the owner\'s {of_bot}: ' + _some(found[name])
         for name in PARTS
         if name in found and name not in policy.bot_parts and
         policy.merge[name] != OWNER
     ]
+    there = [
+        path for path in sorted(
+            path for paths_ in found.values() for path in paths_)
+        if git.mode(root, base, path) is not None
+    ]
+    if there:
+        reasons.append('what it changes or deletes of "main" is the owner\'s '
+                       f'{of_bot}: ' + _some(there))
+    for result_id in reviewed:
+        record = _record_at(root, head, result_id) or {}
+        if informal.KEY in record:
+            reasons.append(f'its informal result "{result_id}" is the '
+                           f'owner\'s {of_bot}, since it counts once merged')
+        elif record and record.get('status') != _CANDIDATE:
+            reasons.append(f'its result "{result_id}" is the owner\'s '
+                           f'{of_bot}, since its status is no "{_CANDIDATE}"')
+    return reasons
 
 
 def decide(root: pathlib.Path, base: str, head: str, rules: maintainers.Rules,
@@ -457,7 +519,9 @@ def decide(root: pathlib.Path, base: str, head: str, rules: maintainers.Rules,
                    for name in PARTS
                    if name in found and policy.merge[name] == OWNER)
     reasons.extend(_unheld(root, base, head, rules, placed.part))
-    reasons.extend(_authored(rules, logins, policy, found))
+    reasons.extend(
+        _authored(root, base, head, rules, logins, policy, found,
+                  placed.reviewed))
     if stages.is_staged(rules) and policy.paper == OWNER:
         reasons.append('it is the pull request of a whole paper, which is the '
                        'owner\'s by the policy')

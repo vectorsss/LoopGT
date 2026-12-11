@@ -580,7 +580,12 @@ class MainTest(git_fixture.GitTestCase):
                 self.assertIn(f'its author "{author}" is no maintainer', text)
 
     def test_the_bot_of_the_policy_merges_what_it_pushed_itself(self):
-        head = self.commit({'results/better/claim.md': 'A claim.\n'})
+        # The gate's own checks, which run last, have their own tests.
+        passed = mock.patch.object(merge, 'refused', return_value=[])
+        passed.start()
+        self.addCleanup(passed.stop)
+        head = self.commit(
+            {'results/better/result.json': json.dumps({'status': 'candidate'})})
         pull = {'user': {'login': _BOT}}
         _, text, output = self.run_main(pull, pushes=[_created(_BOT, head)])
         self.assertEqual(output, f'merge=true\nnumber=7\nhead={head}\n', text)
@@ -602,6 +607,39 @@ class MainTest(git_fixture.GitTestCase):
         self.assertTrue(output.startswith('merge=false\n'))
         self.assertIn('"helper[bot]" pushed to its head branch, who may not',
                       text)
+
+    def test_a_check_that_passed_for_somebody_elses_pull_request(self):
+        # One commit, two pull requests: what a check run says of the one
+        # under the owner's rules says nothing of the other.
+        head = self.commit({'loopgt/tool.py': 'x = 2\n'}, 'A subject. ' * 9)
+        _, text, output = self.run_main()
+        self.assertTrue(output.startswith('merge=true\n'), text)
+        pull = {
+            'head': {
+                'ref': 'agent/tool',
+                'sha': head,
+                'repo': {
+                    'full_name': 'owner/project'
+                }
+            }
+        }
+        _, text, output = self.run_main(pull)
+        self.assertTrue(output.startswith('merge=false\n'))
+        self.assertIn(
+            '\n    the gate\'s check "Commit messages" fails for it, by its '
+            'author and its branch\n', text)
+
+    def test_the_gate_s_own_checks_are_those_of_the_workflow(self):
+        text = (_ROOT / '.github/workflows/gate.yml').read_text()
+        # A step that names an author goes by it; the class is asked apart.
+        steps = [
+            step for step in text.split('\n      - name: ')[1:]
+            if '--author' in step and not step.startswith('Class\n')
+        ]
+        self.assertEqual(
+            [(step.splitlines()[0], step.split('python -m ')[1].split()[0])
+             for step in steps],
+            [(name, check.__module__) for name, check, _ in merge.GATE])
 
     def test_a_push_of_anybody_else_to_a_maintainers_branch_is_left(self):
         first = self.commit({'loopgt/tool.py': 'x = 2\n'})

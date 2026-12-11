@@ -29,6 +29,11 @@ The workflow merges a pull request only if all of these hold:
     and that was deleted since, starts anew: what GitHub lists of the
     earlier branch, its deletion included, says nothing of this one.
 6.  ``classes.decide`` gives it to no person.
+7.  The checks of the gate that go by who opened a pull request and by the
+    name of its branch pass on this one. They passed on its head commit, by
+    3, but GitHub counts a check run by the commit: one that ran for a pull
+    request of somebody else from the same commit, under the owner's rules,
+    satisfies 3 for this one. So they run again here.
 
 GitHub enforces 3 and 4 again when the merge is asked for, since the
 ruleset of the required checks has no bypass. They are read here so that
@@ -44,16 +49,25 @@ Usage::
 """
 
 import argparse
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+import contextlib
 import dataclasses
 import datetime
+import io
 import json
 import pathlib
 import re
 import sys
 
 from ci.gate import classes
+from ci.gate import commit_messages
+from ci.gate import lean_lint
 from ci.gate import maintainers
+from ci.gate import protected
+from ci.gate import results_index
+from ci.gate import review_gate
+from ci.gate import run_records
+from ci.gate import source_records
 from ci import git
 
 RULESET_PATH = '.github/rulesets/main-checks.json'
@@ -69,6 +83,21 @@ _OPEN = 'open'
 _CREATION = 'branch_creation'
 _COMPLETED = 'completed'
 _SUCCESS = 'success'
+
+# The checks of the gate that go by the author and the branch (module
+# docstring, 7): what each is called in ``gate.yml``, its command and the
+# arguments that come before the others. A test holds them to that file.
+GATE: tuple[tuple[str, Callable[[Sequence[str]], int], tuple[str, ...]],
+            ...] = (
+                ('Protected paths', protected.main, ('changed',)),
+                ('Commit messages', commit_messages.main, ()),
+                ('Lean lint', lean_lint.main, ()),
+                ('Reviews of the results this pull request touches',
+                 review_gate.main, ()),
+                ('Source records', source_records.main, ()),
+                ('Records of runs', run_records.main, ()),
+                ('Results index', results_index.main, ()),
+            )
 
 
 class MergeError(ValueError):
@@ -410,6 +439,32 @@ def unmet(required: Sequence[Check], runs: Sequence[Run]) -> list[str]:
     return reasons
 
 
+def refused(root: pathlib.Path, base: str, pull: Pull) -> list[str]:
+    """Runs the gate's own checks on a pull request again.
+
+    Args:
+        root: The pull request's tree.
+        base: The commit the pull request started from.
+        pull: The pull request.
+
+    Returns:
+        One clause per check that fails (module docstring, 7).
+    """
+    reasons = []
+    for name, check, words in GATE:
+        # What a check prints is in the log of the gate.
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = check([
+                f'--root={root}', *words, f'--base={base}',
+                f'--head={pull.head}', f'--branch={pull.branch}',
+                f'--author={pull.author}'
+            ])
+        if code:
+            reasons.append(f'the gate\'s check "{name}" fails for it, by its '
+                           'author and its branch')
+    return reasons
+
+
 def render(pull: Pull, class_report: str, reasons: Sequence[str]) -> str:
     """Returns the report on a pull request."""
     lines = [f'Pull request {pull.number} at {pull.head}.']
@@ -465,6 +520,9 @@ def decide(root: pathlib.Path, target: str, pull: Pull, runs: Sequence[Run],
     decision = classes.decide(root, base, pull.head, rules, logins, policy)
     if decision.reasons:
         reasons.append(f'by {classes.POLICY_PATH} the owner merges it')
+    # Last, since what is left anyway needs no check.
+    if not reasons:
+        reasons.extend(refused(root, base, pull))
     return classes.render(decision, rules), reasons
 
 

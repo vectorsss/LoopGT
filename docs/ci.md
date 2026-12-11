@@ -413,6 +413,10 @@ A path is protected if it is
     `lakefile.toml`, `lean-toolchain`, `lake-manifest.json`, and
     `loopgt/__init__.py`, the one module outside `ci/` and the frozen core
     that runs when this check is imported;
+*   one that a coding agent reads as its instructions or its settings
+    wherever it finds it, such as `CLAUDE.md` or `.claude/`, in whatever
+    folder (`protected.INSTRUCTIONS`): in the folder of a result it would
+    speak to every agent that opens that result;
 *   covered by an entry of `FROZEN`; or
 *   protected by `sealed.lock`: a file of a seal, the review file that a
     seal names, or the material or the review file of a record of evidence
@@ -451,6 +455,11 @@ Two layers protect them.
 Under the owner's rules a pull request may change protected paths. The gate
 then lists the paths, and the second ruleset holds the merge until a code
 owner approves.
+
+The gate also fails a pull request or a stage under the strict rules that
+sets `human_signoff` in a result's record: the site names that person as
+the one who signed the result off, and no agent signs for a person
+(`ci/gate/signoffs.py`).
 
 A record of evidence stays in force while every file it rests on is as it
 recorded it: its material and its review, which are protected, but also
@@ -1069,10 +1078,10 @@ a protected path, so only a pull request that a code owner approves
 changes it. A policy that names another part, misses one, or gives
 `protected` to `auto` does not read: the paths that decide what the checks
 mean, the policy among them, are always the owner's. Nor does one that
-gives a bot anything but `index`, `records`, `solution`, `result` or
-`model`: agents act as the bot, so its code and its seals are a person's
-to merge. If `main`'s policy does not read, the step fails for everybody,
-so it refuses a pull request that would leave such a policy.
+gives a bot anything but `records`, `solution` or `result`: agents act as
+the bot, so the rest is a person's to merge. If `main`'s policy does not
+read, the step fails for everybody, so it refuses a pull request that
+would leave such a policy.
 
 The owner merges a pull request if one of these holds:
 
@@ -1084,17 +1093,20 @@ The owner merges a pull request if one of these holds:
     paper"). Under the owner's rules, and in a `manual` stage, nothing
     does: there the owner's merge is the review. A solution needs none,
     since its rules are the same for everybody.
-3.  Its author is neither a maintainer nor a bot that the policy names. A
-    bot is never a maintainer, so its pull request gets the strict rules,
-    and every part that the policy does not give to the bots is the
-    owner's there.
+3.  Its author is neither a maintainer nor a bot that the policy names.
+    The pull request of such a bot gets the strict rules, since a bot is
+    never a maintainer, and it is the owner's too if it changes a part
+    that the policy does not give to the bots, if it changes or deletes a
+    file that `main` has, or if it holds an informal result or a claim
+    whose status is not `candidate`.
 4.  It is the pull request of a whole paper, and the policy gives papers
     to the owner.
-5.  It holds a claim or an informal result whose status is `rejected` or
-    whose review graded it `KNOWN`. The check of reviews passes both,
-    since their review has ended; whether they enter `main` is the owner's
-    to say, and by default they do not (`docs/review_modes.md`, "Claims
-    graded `KNOWN`").
+5.  It changes a claim or an informal result whose status is `rejected`,
+    whose review or record says `KNOWN`, or whose record is gone or does
+    not read. The check of reviews passes the first two, since their
+    review has ended; whether they enter `main` is the owner's to say, and
+    by default they do not (`docs/review_modes.md`, "Claims graded
+    `KNOWN`").
 6.  Something that the step reads does not read, such as `sealed.lock`, or
     the pull request changes no file.
 
@@ -1128,6 +1140,13 @@ and what a session of the owner reads before it merges for the owner.
     head, shows nothing, and the pull request is left. A name that an
     earlier branch had starts anew with its next creation.
 6.  The class above gives it to no person.
+7.  The checks of `gate.yml` that go by who opened a pull request and by
+    the name of its branch pass on this one. GitHub counts a check run by
+    the commit (below, "Branch rulesets"), so a run for somebody else's
+    pull request from the same commit, under other rules, satisfies 3. A
+    bot could push its commit to the branch of a maintainer's pull request
+    and have the owner's rules pass it. So `merge.py` runs these checks
+    again, last.
 
 So it takes what the policy gives to `auto` from a maintainer: code,
 tests, documents and prompts outside the protected paths, records, the
@@ -1143,12 +1162,12 @@ checks run again.
 **What a bot's pull request may be.** Agents act as the bot, so an agent
 could have made one by itself, the file of its review included: the check
 of reviews reads the files of a pull request and cannot see who wrote
-them. What such a merge gives is bounded. A solution is held by the Lean
-audit, which nobody can write around. A claim enters `main` unsealed, with
-the status `candidate`, and everything that makes it count after that, its
-seal and the status that the seal sets, is in a pull request of the
-owner's. What the policy does not give to a bot waits for a person: its
-code and its seals always.
+them. So a bot's pull request only adds, and what it can add counts for
+little. A solution is held by the Lean audit. A claim enters `main` as a
+candidate, unsealed, with a review that may be anybody's, and it counts
+only once the owner has sealed it. An informal result would count as soon
+as it is merged, so it waits for a person, as does everything else: code,
+the model of a domain, seals, and any change to what `main` has.
 
 **Keeping one for a person.** Open it as a draft, or give it the label
 `hold`. Neither can make the workflow merge anything: they only hold back

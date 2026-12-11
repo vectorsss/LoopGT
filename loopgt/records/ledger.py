@@ -268,11 +268,13 @@ def significance(path: pathlib.Path) -> str | None:
     """
     if seal.verdict(path) is None:
         return None
-    lines = [
-        line.strip()
-        for line in path.read_text(encoding='utf-8').splitlines()
-        if line.strip()
-    ]
+    return significance_in(path.read_text(encoding='utf-8'))
+
+
+def significance_in(text: str) -> str | None:
+    """Reads the grade on the line before the last of a review's text, if
+    it is there (``significance``)."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
     if len(lines) < 2 or not lines[-2].startswith(_SIGNIFICANCE_PREFIX):
         return None
     return lines[-2][len(_SIGNIFICANCE_PREFIX):].strip()

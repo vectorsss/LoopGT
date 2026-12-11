@@ -5,6 +5,9 @@ A path is protected if it is
 * one of ``FIXED``: the CI itself, the agent rules, the lock files, the
   Lean configuration and the one module outside the frozen core that this
   check runs, ``loopgt/__init__.py``;
+* one that a coding agent reads as its instructions or its settings where
+  it finds it (``INSTRUCTIONS``), in whatever folder: a ``CLAUDE.md`` in the
+  folder of a result would speak to every agent that opens that result;
 * covered by an entry of ``FROZEN`` (a file, a directory or a glob); or
 * protected by ``sealed.lock``: a file of a seal's content, the review file
   that a seal names, or the material or the review file of a record of
@@ -22,21 +25,23 @@ Two mechanisms use this module (``docs/ci.md``):
     that does not come from a maintainer (``maintainers``), fails if it
     changes any protected path, whatever approvals it has. So does a stage
     under the strict rules in the pull request of a paper, whose stages this
-    check lists and whose form it checks (``stages``). Neither may add or
+    check lists and whose form it checks (``stages``). Neither may sign a
+    result off for a person (``signoffs``). Neither may add or
     change a symbolic link or a submodule, nor may a stage that a pipeline
     committed: the checks read a file from git, which stores a link's
     target, and the tools read the file that the link leads to. For the
     same reason ``FROZEN``, ``frozen.lock`` and ``sealed.lock`` are regular
     files in every pull request.
 2.  ``.github/CODEOWNERS``. It assigns every fixed path and every ``FROZEN``
-    entry to the human owners, so that the branch ruleset requires their
-    approval for any other pull request that changes one. The file is
-    generated here and CI fails when it is out of date. The files that
-    ``sealed.lock`` protects need no line of their own: none can change
-    unless ``sealed.lock`` changes too, or ``freeze check`` fails, which
-    compares the files of every seal, of its review and of every record
-    that a seal rests on (``freeze.current_records``), and ``sealed.lock``
-    is fixed. The gate lists a change to any of them all the same.
+    entry, and not the instructions, to the human owners, so that the branch
+    ruleset requires their approval for any other pull request that changes
+    one. The file is generated here and CI fails when it is out of date. The
+    files that ``sealed.lock`` protects need no line of their own: none can
+    change unless ``sealed.lock`` changes too, or ``freeze check`` fails,
+    which compares the files of every seal, of its review and of every
+    record that a seal rests on (``freeze.current_records``), and
+    ``sealed.lock`` is fixed. The gate lists a change to any of them all the
+    same.
 
 The same check holds each part of a pull request to the rules of
 ``sealed.lock``: what it may append there, and what a pipeline's stage may
@@ -59,6 +64,7 @@ import sys
 from loopgt.core import freeze
 from ci.gate import lock_rules
 from ci.gate import maintainers
+from ci.gate import signoffs
 from ci.gate import stages
 from ci import git
 
@@ -76,6 +82,15 @@ FIXED = (
     # What runs when this check imports the frozen core.
     'loopgt/__init__.py',
 )
+# The files and the folders that coding agents read as instructions or as
+# settings wherever they find them, in lower case: a file system may not tell
+# the letters apart. One document has such a name.
+INSTRUCTIONS = frozenset({
+    'agents.md', 'agents.override.md', 'claude.md', 'claude.local.md',
+    'gemini.md', '.mcp.json', '.cursorrules', '.agents', '.claude', '.codex',
+    '.cursor', '.gemini'
+})
+_NO_INSTRUCTIONS = ('docs/agents.md',)
 # Fixed paths that the committed ``CODEOWNERS`` may still lack. Its check
 # runs from the base branch, so a new fixed path takes two pull requests:
 # the one that adds it to ``FIXED``, whose check accepts the file with and
@@ -151,6 +166,9 @@ def is_protected(path: str, frozen_entries: Iterable[str],
         sealed: Sealed paths.
     """
     if path in sealed:
+        return True
+    if path not in _NO_INSTRUCTIONS and not INSTRUCTIONS.isdisjoint(
+            path.lower().split('/')):
         return True
     for entry in (*FIXED, *frozen_entries):
         if entry.endswith('/'):
@@ -287,6 +305,11 @@ def _segment_problems(root: pathlib.Path, segment: stages.Segment,
             problems.append(
                 f'under the strict rules {segment.label} may not change '
                 f'protected paths: {", ".join(inner)}')
+    if strict:
+        problems.extend(
+            f'{segment.label} may not set "human_signoff" in {path}: that is '
+            'a person\'s, in a pull request under the owner\'s rules'
+            for path in signoffs.problems(root, segment.base, segment.head))
     if strict or segment.kind in stages.PIPELINE_KINDS:
         found = links(root, segment.base, segment.head)
         if found:
