@@ -1,0 +1,12 @@
+The conjecture holds: for every norm, with at least three projects and three voters, no mechanism is strategy-proof, Pareto efficient and proportional. The proof is complete in Lean and committed as `6040d25`. The audit reports `proved`, resting only on the three standard axioms. The freeze check, the Lean lint and the local protected-path, commit-message and review gates all pass.
+
+**The proof**
+1. Take three unit divisions `o`, `a`, `b`, with `a` and `b` at the ends of a longest side of the triangle. Only voters `i` and `j` ever leave `o`; at least one other voter stays there. Let `w = 1/n`.
+2. If `i` alone leaves `o`, she can reach an outcome at every distance `t ≤ w·d(o,a)` from `o`. That outcome lies within `w·d(o,a) − t` of the proportional outcome `(1−w)o + wa`. The same holds for `j` and `b`.
+3. If `j` alone can reach `q`, the outcome is `q` whenever she reports `q` and `i` reports a division closer to `o`. Otherwise the voter at `o`, or Pareto efficiency, is violated. The same holds with `i` and `j` exchanged.
+4. Steps 2 and 3 and strategy-proofness for `i` force the proportional outcomes for `a` and `b` closer together than `w·d(a,b)`, which is their actual distance. This is a contradiction.
+
+ATTEMPT: proved
+METHOD: With all but two voters at one vertex of a triangle of unit divisions, the voter whose attainable outcome is farther from that vertex wins, by strategy-proofness and Pareto efficiency, which forces the proportional outcomes on the two sides too close together when the third side is a longest one.
+OBSTACLE: none
+SEARCHED: three voters, three projects, the l_1 norm and a few other polygonal norms, reports and outcomes on finite grids; SAT solver, for a mechanism with the three properties; coarse grids were satisfiable and most finer ones unsatisfiable, with no counterexample found, and grid results prove nothing about the continuous problem

@@ -1,0 +1,16 @@
+{
+  "searched": [
+    {
+      "challenge": "budget_aggregation@every_norm_proportional",
+      "side": "proof",
+      "run_id": "20261211T110836Z-solver-claude-code-7b83",
+      "text": "three voters, three projects, the l_1 norm and a few other polygonal norms, reports and outcomes on finite grids; SAT solver, for a mechanism with the three properties; coarse grids were satisfiable and most finer ones unsatisfiable, with no counterexample found, and grid results prove nothing about the continuous problem"
+    },
+    {
+      "challenge": "budget_aggregation@every_norm_proportional",
+      "side": "refutation",
+      "run_id": "20261211T110836Z-solver-claude-code-6248",
+      "text": "polyhedral norms, n=3 with m=3,4,5 and n=4,5,7 with m=3, tens of thousands sampled; SAT on grids (denominators 3 to 40, mostly anonymous mechanisms, also non-anonymous for n=3 and 4, m=3); no counterexample confirmed, most norms excluded at coarse grids, nearly all survivors retested finer UNSAT (exceptions had only an approximate efficiency check), some not retested, and UNSAT excludes only outco"
+    }
+  ]
+}

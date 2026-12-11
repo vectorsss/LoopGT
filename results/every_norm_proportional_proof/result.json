@@ -1,0 +1,26 @@
+{
+  "id": "every_norm_proportional_proof",
+  "title": "Q22: a proof of the conjecture",
+  "domain": "budget_aggregation",
+  "result_class": "property",
+  "claim": "Solves the challenge budget_aggregation@every_norm_proportional of Q22: a proof of the conjecture.",
+  "trust_level": "L1",
+  "status": "candidate",
+  "lean_theorem": "LoopGT.BudgetAggregation.EveryNormProportionalProof.solution",
+  "certificates": [],
+  "review_verdict": null,
+  "review_significance": null,
+  "human_signoff": null,
+  "research_run": null,
+  "review_run": null,
+  "unverified_sources": [],
+  "solves": {
+    "challenge": "budget_aggregation@every_norm_proportional",
+    "side": "proof",
+    "value": null
+  },
+  "declared": {
+    "agent": "Claude Code",
+    "model": "claude-opus-5-5"
+  }
+}
