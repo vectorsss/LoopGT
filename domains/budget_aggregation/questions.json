@@ -1,0 +1,77 @@
+{
+  "efficient_strategyproof_dictatorship": {
+    "number": 19,
+    "title": "Efficient strategy-proof mechanisms with four or more projects",
+    "listed": "2026-12-11",
+    "status": "answered",
+    "answered_by": "efficient_strategyproof_dictatorship_proof"
+  },
+  "proportional_unanimous_l2": {
+    "number": 20,
+    "title": "Strategy-proof, unanimous and proportional mechanisms for the Euclidean norm",
+    "listed": "2026-12-11",
+    "status": "answered",
+    "answered_by": "proportional_unanimous_l2_refutation"
+  },
+  "mean_distance_l1_many_projects": {
+    "number": 21,
+    "title": "Distance to the mean that does not tend to the worst possible one",
+    "listed": "2026-12-11",
+    "status": "open"
+  },
+  "every_norm_proportional": {
+    "number": 22,
+    "title": "Impossibility for every norm",
+    "listed": "2026-12-11",
+    "status": "answered",
+    "answered_by": "every_norm_proportional_proof"
+  },
+  "sign_proportional_unanimous": {
+    "number": 23,
+    "title": "Weakening Pareto efficiency to unanimity, for strictly convex norms",
+    "listed": "2026-12-11",
+    "status": "open"
+  },
+  "individual_fair_share_l1": {
+    "number": 24,
+    "title": "Individual fair share and strategy-proofness for the sum norm",
+    "listed": "2026-12-11",
+    "status": "open"
+  },
+  "strategyproof_unanimous_continuous": {
+    "number": 25,
+    "title": "Continuity of strategy-proof and unanimous mechanisms",
+    "listed": "2026-12-11",
+    "status": "open"
+  },
+  "unanimous_non_phantom_l1": {
+    "number": 26,
+    "title": "Unanimous mechanisms that are not moving phantoms",
+    "listed": "2026-12-11",
+    "status": "open"
+  },
+  "mean_distance_l1_four_projects": {
+    "number": 27,
+    "title": "Distance to the mean with four projects",
+    "listed": "2026-12-11",
+    "status": "open"
+  },
+  "voter_specific_norms": {
+    "number": 28,
+    "title": "Voters with different strictly convex norms",
+    "listed": "2026-12-11",
+    "status": "open"
+  },
+  "sign_proportional_linf": {
+    "number": 29,
+    "title": "Sign proportionality for the maximum norm",
+    "listed": "2026-12-11",
+    "status": "open"
+  },
+  "anonymous_efficient_three_projects": {
+    "number": 30,
+    "title": "Anonymous efficient mechanisms with three projects",
+    "listed": "2026-12-11",
+    "status": "open"
+  }
+}

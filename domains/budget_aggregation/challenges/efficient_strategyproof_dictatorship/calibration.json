@@ -1,0 +1,64 @@
+{
+  "challenge": "budget_aggregation@efficient_strategyproof_dictatorship",
+  "targets": [
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.witness",
+      "statement": "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.Stmt_witness",
+      "kind": "witness"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.range",
+      "statement": "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.Stmt_range",
+      "kind": "distinguish",
+      "note": "misreading 1: a wrong range of n and m, such as m >= 3 as in the theorems of the Setup's paper, n and m exchanged, n >= 2, or a strict inequality that loses the smallest case"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.euclideanOnly",
+      "statement": "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.Stmt_euclideanOnly",
+      "kind": "distinguish",
+      "note": "misreading 2: a class with other norms than the l_2 norm, such as every strictly convex norm, every l_p norm or every norm"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.distanceFormula",
+      "statement": "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.Stmt_distanceFormula",
+      "kind": "distinguish",
+      "note": "misreading 3: the l_2 norm written wrongly, as Mathlib's norm of Fin m -> R, which is the maximum norm, or with the exponent 1 / 2 of natural numbers, which is 0"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.everyPair",
+      "statement": "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.Stmt_everyPair",
+      "kind": "distinguish",
+      "note": "misreading 4: a wrong quantifier over the instances: one pair (n, m) only, 'for some n and m', or a refutation that must give a counterexample for every pair"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.twoVoters",
+      "statement": "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.Stmt_twoVoters",
+      "kind": "known",
+      "source": "X. Bei, F. Brandt, M. Greger, J. Peters, E. Segal-Halevi and W. Suksompong, Individual fairness in budget aggregation, arXiv preprint, 2026, Theorem 5.3(b) (for l_2 utilities, n = 2 and m >= 3, a rule satisfies strategyproofness and Pareto efficiency if and only if it is a dictatorship), https://arxiv.org/abs/2608.01228v1"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.singleVoterDeviations",
+      "statement": "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.Stmt_singleVoterDeviations",
+      "kind": "distinguish",
+      "note": "misreading 5: strategy-proofness replaced by weak group strategy-proofness, which makes the statement a theorem already proved"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.efficiencyNotUnanimity",
+      "statement": "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.Stmt_efficiencyNotUnanimity",
+      "kind": "distinguish",
+      "note": "misreading 6: Pareto efficiency replaced by unanimity, so that the statement is about more mechanisms"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.oneDictator",
+      "statement": "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.Stmt_oneDictator",
+      "kind": "distinguish",
+      "note": "misreading 7: a conclusion weaker than a dictatorship: at every profile the outcome is the report of some voter, or some coalition determines the outcome whenever its members agree"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.onlyDictatorship",
+      "statement": "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.Stmt_onlyDictatorship",
+      "kind": "distinguish",
+      "note": "misreading 8: an impossibility in the pattern of [BXL27], Theorem 1: no mechanism is strategy-proof and Pareto efficient, or none is so and also anonymous or sign proportional"
+    }
+  ]
+}

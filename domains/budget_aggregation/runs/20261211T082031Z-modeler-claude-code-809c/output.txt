@@ -1,0 +1,28 @@
+The draft of `budget_aggregation@efficient_strategyproof_dictatorship` is written. Both Lean files build and nothing is committed. Every calibration target is still unproved, so the audit reports `build_failed` for them until the Prover adds `Calibration/Proof.lean`.
+
+## The challenge
+- **Kind:** it is a `conjecture`, because the question has no value to improve. So there is no baseline.
+- **Statement:** `stmt` says that some environment of the question exists, and that none of them has a counterexample. It uses two named parts, so the calibration can test each:
+  - `environmentClass`: the ℓ₂ norm, `m ≥ 4` and `n ≥ 3`.
+  - `IsCounterexample`: strategy-proof, Pareto efficient and not a dictatorship.
+- **Sources:** Bai, Xu and Li (2027) and Bei et al. (arXiv:2608.01228v1). In what I read, neither poses the question or answers it for any `n ≥ 3`.
+
+## The calibration
+There are ten targets: one `witness`, one `known` (the case `n = 2`, Bei et al., Theorem 5.3(b)) and one `distinguish` target for each of the eight misreadings.
+
+I replaced the suggested examples for two misreadings, because neither is strategy-proof and so neither would expose the misreading:
+- **Misreading 6 (unanimity):** now a strategy-proof, unanimous but inefficient mechanism with `n = 2`, `m = 3`.
+- **Misreading 7 (weaker conclusion):** now `lowerReport`, with `n = 3`, `m = 2`. It also serves misreading 8.
+
+`Stmt_everyPair` states the whole conjecture again in plain squared distances and proves the two equivalent. It is the strongest check for a reviewer to read.
+
+## For a human or reviewer
+- **No certificate module:** a counterexample is a function on all real profiles, so no finite data can be checked for it in general.
+- **Reading limits:** I did not read Sections 3 and 4 of Bei et al., on fair shares and the ℓ₁ norm. `sources.json` says how far I read each source.
+- **Hardest proofs:** misreadings 5 and 6 need the median in rotated coordinates on three projects. I checked that mechanism, its two-voter variant and `lowerReport` numerically on a grid, which is not a proof.
+
+## Checks
+- The Lean lint, `status`, `freeze check` and 102 related unit tests pass.
+- The full unit test suite hit the 10-minute limit and was stopped, so I have no result from it. I changed no Python.
+
+My decisions and hints for the Prover are in `notes/budget_aggregation_efficient_strategyproof_dictatorship_modeler_decisions.md`.

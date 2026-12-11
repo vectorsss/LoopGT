@@ -1,0 +1,11 @@
+The review is finished: **VERDICT: APPROVE**, with no required changes, no doubts for a human and no unverified sources.
+
+- **Statement:** `stmt` asks Q19 as the register states it. I proved two things in a scratch Lean file. `stmt` is equivalent to the question written out, and `¬ stmt` is equivalent to a single counterexample existing. The `Witness` part therefore adds no second way to refute it.
+- **Baselines:** there are none, which is right for a conjecture. The theorems cited from the two papers match their texts.
+- **Calibration:** all eight misreadings are ruled out by targets about the challenge's own definitions. No target assumes an answer to the question.
+- **Misreading 4 (one pair only, or some pair):** this was a judgement call. The target `everyPair` proves `stmt` equivalent to the full question. Under that misreading the target would be unprovable rather than false, and I counted that as ruled out.
+- **Builds:** the challenge and its calibration build, including the proofs. `freeze check` and the domain selftest pass.
+
+My one suggestion is optional: the docstring of `Stmt_twoVoters` could say that it states only one direction of the cited theorem.
+
+I changed none of the files under review. The review is in `domains/budget_aggregation/challenges/efficient_strategyproof_dictatorship_review_agent.md`, and my decisions are in `notes/budget_aggregation_efficient_strategyproof_dictatorship_challenge_review_decisions.md`.

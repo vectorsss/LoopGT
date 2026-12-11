@@ -1,0 +1,17 @@
+I reviewed `unanimity_restores_possibility`: **SIGNIFICANCE: INCREMENTAL, VERDICT: REVISE**. The theorem is sound, and both required changes are to wording.
+
+**Soundness**
+- The audit proves all 63 theorems in the domain. The claim's theorem uses only the standard axioms.
+- My own reading of the Lean statement matches `claim.md`, and both changes required in round 1 are done.
+- The Explorer found no counterexample. I rechecked its instances exactly and added about 52,000 exact tests of parts 2 and 4; none failed.
+
+**Required changes**
+1. **Cite Barberà, Massó and Serizawa (1998).** No file of the result names it.
+   - It contains the construction of parts 1 and 2.
+   - It asserts, without proof, that the construction works on any convex set. So it is not simply new that the outcome is a division for four or more projects.
+   - The assertion is false as printed. `review.md` gives an exact counterexample on the simplex with four projects, so the claim keeps a narrower novelty.
+2. **Correct the source record of Bei et al.** Its note says the paper has no mechanism for the `l_2` norm and three or more projects. Their Corollary 3.12 gives one, the constant uniform division.
+
+**Why INCREMENTAL:** for three projects, only sign proportionality goes beyond known results. The mechanisms barely respond to voters, and fairness for five or more projects stays open.
+
+The two 1993 papers by Peters, van der Stel and Storcken remain unread because the publisher asks for a login. I changed only `review.md` and `review_literature.md`; `review_refutation.md` was already modified when I started. Nothing is committed.

@@ -1,0 +1,70 @@
+{
+  "challenge": "budget_aggregation@proportional_unanimous_l2",
+  "targets": [
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.witness",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.Stmt_witness",
+      "kind": "witness"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.everyPair",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.Stmt_everyPair",
+      "kind": "distinguish",
+      "note": "misreading 1: the wrong quantifier over (n, m): 'some pair has a mechanism', or a refutation that needs every pair to have none; also a separate mechanism for each property (misreading 5)"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.euclideanOnly",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.Stmt_euclideanOnly",
+      "kind": "distinguish",
+      "note": "misreading 2: another class of norms than the l_2 norm, such as every strictly convex norm, the l_p norms or no condition on the norm"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.exactProportions",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.Stmt_exactProportions",
+      "kind": "distinguish",
+      "note": "misreading 3: proportionality weakened to sign proportionality or to single-minded positive share"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.range",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.Stmt_range",
+      "kind": "distinguish",
+      "note": "misreading 4: the wrong range of n and m, such as m >= 4 and n >= 3, n >= 3, only n = 2 and m = 3, or no bounds"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.threeProperties",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.Stmt_threeProperties",
+      "kind": "distinguish",
+      "note": "misreading 5: one of the three properties dropped, such as unanimity because proportionality seems to contain it"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.distanceFormula",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.Stmt_distanceFormula",
+      "kind": "distinguish",
+      "note": "misreading 6: the l_2 norm written wrongly, as the maximum norm of Fin m -> R, or with the exponent 1 / 2 of natural numbers, which is 0"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.weakVersions",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.Stmt_weakVersions",
+      "kind": "distinguish",
+      "note": "misreading 7: Pareto efficiency in place of unanimity, or weak group strategy-proofness in place of strategy-proofness"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.anyFunction",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.Stmt_anyFunction",
+      "kind": "distinguish",
+      "note": "misreading 8: anonymity, neutrality or continuity added"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.twoProjects",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.Stmt_twoProjects",
+      "kind": "known",
+      "source": "X. Bei, F. Brandt, M. Greger, J. Peters, E. Segal-Halevi and W. Suksompong, Individual fairness in budget aggregation, arXiv preprint, 2026, Theorem 4.6 (for l_t utilities and m = 2, the uniform phantom rule is strategy-proof and Pareto efficient), https://arxiv.org/abs/2608.01228v1; R. Freeman, D. M. Pennock, D. Peters and J. Wortman Vaughan, Truthful aggregation of budget proposals, Journal of Economic Theory 193, 2021, Proposition 3.2 (it is proportional), https://arxiv.org/abs/1905.00457v2"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.strongerVersions",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.Stmt_strongerVersions",
+      "kind": "known",
+      "source": "X. Bai, G. Xu and W. Li, Strategy-proofness, Pareto efficiency, and sign proportionality in budget aggregation with strictly convex norm-induced preferences: An impossibility result, Games and Economic Behavior 162, 2027, Corollaries 1 and 3, https://doi.org/10.1016/j.geb.2026.104086"
+    }
+  ]
+}

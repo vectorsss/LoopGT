@@ -1,0 +1,24 @@
+The calibration is not complete: nine of the ten targets are proved, but the audit reports `noDegenerate` as `vacuous` and exits 1. No target is false.
+
+**The open target:** `noDegenerate` has a complete proof that compiles, from the three standard axioms. The audit rejects its statement, because `Stmt_noDegenerate` uses `NeverExceeds` with no `Witness family lOneEnvironments` beside it (`AGENTS.md`, rule 2). No proof can change that, and I may not edit the statement.
+
+**The fix, for the Modeler:** add `LoopGT.Witness family lOneEnvironments ∧` at the front of `Stmt_noDegenerate` in `Calibration.lean`. The proof then becomes `⟨⟨_, witness⟩, <the present proof>⟩`. I tested this in a scratch module, since removed, and the audit's check accepted it.
+
+Final output of `python -m loopgt audit budget_aggregation` for this challenge:
+
+| Target | Status |
+|---|---|
+| `witness` | proved |
+| `oneConstant` | proved |
+| `fullDistance` | proved |
+| `lOneOnly` | proved |
+| `oneMechanism` | proved |
+| `someMechanism` | proved |
+| `onlyStrategyProof` | proved |
+| `meanOfReports` | proved |
+| `noDegenerate` | **vacuous** |
+| `twoProjects` | proved |
+
+Every proved target rests only on `propext`, `Classical.choice` and `Quot.sound`. All other targets of the domain are proved, the Lean lint finds nothing in the two new files, and `freeze check` passes.
+
+I changed no statement and committed nothing. The proofs are in `Calibration/Proof.lean`, with helper lemmas in `Calibration/Basic.lean`. The report is `calibration_report.md` in the run directory, and my decisions are in `notes/calibration_mean_distance_l1_many_projects.md`.

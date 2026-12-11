@@ -1,0 +1,24 @@
+The objection is resolved: `noDegenerate` now has the conjunct it lacked, and the audit no longer calls it `vacuous`. **`Calibration/Proof.lean` does not build until the Prover updates its proof of `noDegenerate`**, so no target passes the audit until then.
+
+**Cause.** The target was true, but it used `NeverExceeds family lOneEnvironments …` without a `Witness` beside it. The audit reads that as a statement that could hold vacuously. The challenge's definitions and the other nine targets were right.
+
+**Fix.** In `Challenges/MeanDistanceL1ManyProjects/Calibration.lean`, `Stmt_noDegenerate` now starts with the conjunct the Prover proposed, and one sentence of its docstring says why:
+
+```lean
+def Stmt_noDegenerate : Prop :=
+  LoopGT.Witness family lOneEnvironments ∧
+    (lOneEnvironments (taxicab 0 0) ∧ ¬ family.valid (taxicab 0 0) ∧
+      ∀ r, exceedsDistance (taxicab 0 0) r) ∧
+    LoopGT.NeverExceeds family lOneEnvironments exceedsDistance 2
+```
+
+It still tells misreading 8 apart from the question, as before.
+
+**Checks**
+- `lake build` of the challenge and of `Calibration` succeeds.
+- `AuditCheck.lean --claim` on the new statement reports `checked`. I ran it with a throwaway `sorry` theorem, since deleted, so this tests the statement and not a proof.
+- `freeze check` and `selftest budget_aggregation` pass.
+
+**Left for the Prover.** The old proof of `noDegenerate` needs `⟨_, witness⟩` put in front of it; the Prover reported testing this form. I left `Proof.lean` alone because the Modeler writes no proofs.
+
+Nothing is committed. The decision is recorded in `notes/budget_aggregation_mean_distance_l1_many_projects_modeler_decisions.md`. Nothing new needs a human decision.

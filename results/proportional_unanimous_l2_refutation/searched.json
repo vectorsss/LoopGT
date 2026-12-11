@@ -1,0 +1,16 @@
+{
+  "searched": [
+    {
+      "challenge": "budget_aggregation@proportional_unanimous_l2",
+      "side": "proof",
+      "run_id": "20261211T130909Z-solver-claude-code-d26d",
+      "text": "two voters, three projects, reports on grids of step 1/2, 1/4 and 1/6, outcomes on grids of step 1/4 to 1/12; SAT solver (z3) without rounding tolerance; all satisfiable, which neither gives a mechanism nor refutes one"
+    },
+    {
+      "challenge": "budget_aggregation@proportional_unanimous_l2",
+      "side": "refutation",
+      "run_id": "20261211T130909Z-solver-claude-code-d150",
+      "text": "two voters, three projects, reports and outcomes on lattices, plus a limit model of two small blocs among fixed voters; SAT and numerical minimisation of the incentive violation; unsatisfiable with outcomes confined to the 1/12 or 1/24 lattice, but satisfiable or undecided once outcomes may be rounded by the full lattice error, so no finite contradiction was found this way"
+    }
+  ]
+}

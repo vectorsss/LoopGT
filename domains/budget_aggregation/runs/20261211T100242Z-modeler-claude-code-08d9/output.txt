@@ -1,0 +1,24 @@
+I've drafted the challenge `budget_aggregation@every_norm_proportional` as a conjecture, with its calibration and source records. Both Lean modules build. The Lean lint, the checks on the calibration's kinds and source records, `status` and `freeze check` all pass. Nothing is committed, and no target is proved yet.
+
+**The statement.** `stmt` says that for every valid environment with `m ≥ 3` and `n ≥ 3`, under any norm, no mechanism is strategy-proof, Pareto efficient and proportional. It is yes or no, so there is no baseline. It has two named parts that the calibration tests separately: `environmentClass` and `IsCounterexample`.
+
+**No certificate module.** A refutation is a mechanism on all real-valued profiles, so no finite data can represent one in general.
+
+**Calibration (12 targets).**
+
+| Kind | Targets |
+|---|---|
+| `witness` | `witness`: the ℓ₁ environment with `n = m = 3` |
+| `distinguish` | one or more per misreading, 1 to 8 |
+| `known` | `strictlyConvexNorms` ([BXL27], Theorem 1) and `taxicabThree` ([BGSS25], Theorem 1, `n = m = 3`) |
+
+`taxicabThree` is probably the longest to prove; the paper's argument uses six profiles.
+
+**For the reviewer:**
+- **Replaced examples:** for misreadings 5, 6 and 7, `IsCounterexample` rejects the listed examples with or without the misreading, so they tested nothing. I used others, two of them with the zero seminorm, which is not a valid environment.
+- **Misreading 6, range-respect:** I found no short example in a valid environment. The target uses the zero seminorm, and `everyEnvironment` writes Pareto efficiency out in full.
+- **Misreading 8, group strategy-proofness:** I found no example. With two voters there is none, and one in the question's class would answer the question. `singleDeviations` instead states that one voter's deviations suffice.
+- **Misreading 4, seminorms:** its target alone does not refute the misread statement; it does so together with `everyEnvironment`.
+- **[BGSS25]:** I read the arXiv version. The publisher's page refused automated access, but its Crossref record agrees.
+
+My decisions and hints for the Prover are in `notes/budget_aggregation_every_norm_proportional_modeler_decisions.md`.

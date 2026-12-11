@@ -1,0 +1,16 @@
+I listed eight misreadings, the most likely first, in `runs/20261211T090149Z-setup_reviewer-claude-code-bc34/misreadings.md`:
+
+1.  **Quantifier:** `stmt` speaks of some `(n, m)`, or says none exists, instead of every `(n, m)` having a mechanism.
+2.  **Norm:** another class of norms, such as strictly convex or `ℓ_1`, stands in for `ℓ_2`.
+3.  **Fairness:** sign proportionality stands in for proportionality.
+4.  **Range:** `n` and `m` get the wrong bounds, for example `m ≥ 4` and `n ≥ 3` copied from the neighbouring question.
+5.  **One mechanism:** the three properties are not required of a single mechanism, or one is dropped.
+6.  **Lean pitfalls:** `ℓ_2` is rewritten as Mathlib's maximum norm, or with natural exponents, which makes the statement vacuous.
+7.  **Too strong:** Pareto efficiency or weak group strategy-proofness is used, and [BXL27] already answers both with "none".
+8.  **Added conditions:** anonymity, neutrality or continuity is required.
+
+Each item has a small exact instance or property that tells it apart. I checked the main numerical examples in exact arithmetic, but proved nothing in Lean.
+
+- **Sources:** I read the relevant passages of [FPPV21], [BBGPSS26] and [BGSS25] on arXiv. I did not look for the text of [BXL27] or open [BFSU24]. What the list says of them comes from the Setup, the domain's statements and the register.
+- **My own step:** item 2 says independent markets is unanimous for `ℓ_1`. That is a short argument of mine, not a citation.
+- **Notes:** I wrote nothing to `notes/`, because `agents/prompts/misreadings.md` allows no other file. I also read none of the files it rules out: the challenges, earlier reviews, `notes/` and other runs.

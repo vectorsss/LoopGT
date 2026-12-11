@@ -1,0 +1,9 @@
+The review of `unanimity_restores_possibility` is written, and this is round 3's result: **APPROVE**, graded **INCREMENTAL**, with no required changes.
+
+- **Verification:** the Lean audit reports the claim's theorem as `proved`, using only the standard axioms, and `freeze check` passes.
+- **Round 2 changes:** both are made. Barberà, Massó and Serizawa (1998) is now credited for the construction, and the Bei et al. record is corrected.
+- **Refutation:** I recomputed the Explorer's instances exactly and all are right; there is no counterexample. I also tested the three-project default that the proof uses, which the Explorer had not, and found no failure.
+- **Grade:** the mechanisms are of a known kind, and what is new beyond Barberà, Massó and Serizawa is a short argument. A fair mechanism for every number of projects, or an impossibility for five or more, would raise it.
+- **Unread sources:** I could read only the abstracts of the two 1993 papers by Peters, van der Stel and Storcken. Both stay listed as unverified.
+
+I wrote only `review.md` and `review_literature.md` in the result's directory. `review_refutation.md` was already modified when the run started and I left it alone. Nothing is committed.

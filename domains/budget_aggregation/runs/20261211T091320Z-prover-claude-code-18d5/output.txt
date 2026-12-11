@@ -1,0 +1,27 @@
+All eleven calibration targets of `budget_aggregation@proportional_unanimous_l2` are proved, and none turned out false. `python -m loopgt audit budget_aggregation` exits 0 and reports:
+
+| Target | Kind | Status | Axioms |
+|---|---|---|---|
+| `witness` | witness | proved | standard three |
+| `everyPair` | distinguish | proved | standard three |
+| `euclideanOnly` | distinguish | proved | standard three |
+| `exactProportions` | distinguish | proved | standard three |
+| `range` | distinguish | proved | standard three |
+| `threeProperties` | distinguish | proved | standard three |
+| `distanceFormula` | distinguish | proved | standard three |
+| `weakVersions` | distinguish | proved | standard three |
+| `anyFunction` | distinguish | proved | standard three |
+| `twoProjects` | known | proved | standard three |
+| `strongerVersions` | known | proved | standard three |
+
+The standard three are `propext`, `Classical.choice` and `Quot.sound`. The audit reports no literature axioms. The build passes, the Lean lint has no findings on either file, and `freeze check` is OK.
+
+**Files.** Both are in `lean/LoopGT/Domains/BudgetAggregation/Challenges/ProportionalUnanimousL2/Calibration/`:
+- `Proof.lean` holds the eleven theorems.
+- `Basic.lean` holds the helper lemmas on the `ℓ_2` distance, medians, the rotated median and the box median.
+
+**Decisions**, recorded in `notes/calibration_proportional_unanimous_l2.md`:
+- I copied the lemmas shared with the calibration of `efficient_strategyproof_dictatorship` instead of importing them, so the two calibrations stay independent.
+- I left `domains/budget_aggregation/calibration.md` unchanged, because the task allows no change outside the calibration's folder.
+
+Nothing is committed.

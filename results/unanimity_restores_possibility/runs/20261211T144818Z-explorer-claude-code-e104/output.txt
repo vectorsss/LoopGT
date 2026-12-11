@@ -1,0 +1,12 @@
+I found no counterexample to the claim. The report is in `results/unanimity_restores_possibility/review_refutation.md` and ends with `HYPOTHESES: satisfied` and `REFUTATION: none`. I followed `refutation.md`, so there is no `conjectures.md`.
+
+1.  **The hypotheses can be met.** The report gives exact instances for every part. For example, with `l_2`, `n = 2` and `m = 3`, the axis-wise median with a uniform default is fair.
+2.  **No test broke the claim.** I rebuilt the mechanisms from `claim.md` alone and tested them in exact arithmetic:
+    *   **Part 1:** sign proportionality and single-minded positive share held for 3000 random norms, and strategy-proofness for 300 more.
+    *   **Parts 2 and 3:** eleven symmetric norms were tested.
+    *   **Part 4:** tested up to nine projects.
+
+    The controls that should fail did. This is L5 evidence, not proof.
+3.  **The norm conditions matter for these mechanisms.** The part 2 rule is manipulable for a weighted `l_2` norm, and the part 4 rule for `l_1` and `l_4`. In part 1 the default must be chosen: the uniform one failed for 63 of 300 random norms.
+
+I did not test the literature attributions, or the statement that proportionality is impossible for `l_2`, `n = 2`, `m = 3`.

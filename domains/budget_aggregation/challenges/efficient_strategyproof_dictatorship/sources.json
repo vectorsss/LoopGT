@@ -1,0 +1,54 @@
+{
+  "sources": [
+    {
+      "authors": [
+        "X. Bai",
+        "G. Xu",
+        "W. Li"
+      ],
+      "title": "Strategy-proofness, Pareto efficiency, and sign proportionality in budget aggregation with strictly convex norm-induced preferences: An impossibility result",
+      "venue": "Games and Economic Behavior 162, article 104086",
+      "year": 2027,
+      "doi": "10.1016/j.geb.2026.104086",
+      "arxiv": null,
+      "links": [
+        "https://doi.org/10.1016/j.geb.2026.104086"
+      ],
+      "read": "full",
+      "note": "Read for this challenge in the published version, from a copy the owner supplied: Sections 2 to 5, with the proofs of Lemmas 2 to 5 and Proposition 1 and the start of the proof of Theorem 1, and the part of Section 1 on the related literature. The DOI redirects to the publisher, whose page was not opened. Cited for the model (Section 2), Definitions 1 to 5 and 8, footnote 2, Theorem 1 and Proposition 1. It does not pose the question; Section 5 names the space of strategy-proof mechanisms as open.",
+      "full_names": [
+        "Xindi Bai",
+        "Genjiu Xu",
+        "Wenzhong Li"
+      ]
+    },
+    {
+      "authors": [
+        "X. Bei",
+        "F. Brandt",
+        "M. Greger",
+        "J. Peters",
+        "E. Segal-Halevi",
+        "W. Suksompong"
+      ],
+      "title": "Individual Fairness in Budget Aggregation",
+      "venue": "arXiv preprint",
+      "year": 2026,
+      "doi": null,
+      "arxiv": "2608.01228v1",
+      "links": [
+        "https://arxiv.org/abs/2608.01228v1"
+      ],
+      "read": "full",
+      "note": "Version 1 of 2 August 2026. Read: the abstract, Sections 1.1 (the parts on the l_2 norm), 2, 5 and 6, and the proofs of Proposition 5.1, Lemma 5.2 and Theorem 5.3 in the appendix; Sections 3 and 4, on fair shares and the l_1 norm, were not read, and a search of the whole text for dictatorships found nothing else. Cited for Lemma 5.2 and Theorem 5.3(b). It does not pose the question; Section 6, on future directions, does not mention it.",
+      "full_names": [
+        "Xiaohui Bei",
+        "Felix Brandt",
+        "Matthias Greger",
+        "Jannik Peters",
+        "Erel Segal-Halevi",
+        "Warut Suksompong"
+      ]
+    }
+  ]
+}

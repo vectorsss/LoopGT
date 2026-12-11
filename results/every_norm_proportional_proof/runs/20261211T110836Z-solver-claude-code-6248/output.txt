@@ -1,0 +1,24 @@
+I did not refute `budget_aggregation@every_norm_proportional`: I found no norm with a counterexample. I scaffolded and committed nothing, the work tree is clean, and `freeze check` passes. The search scripts are in the run directory.
+
+A refutation needs one norm, with `n, m ≥ 3`, that admits a strategy-proof, Pareto efficient and proportional mechanism. I searched polyhedral norms with a SAT solver, taking reports and outcomes from finite grids of divisions.
+
+**Limits of the evidence**
+- An UNSAT answer only excludes mechanisms whose outcomes lie on the grid, so it proves nothing.
+- The random norms were sampled, so the search is not exhaustive.
+- Some coarse-grid survivors were not retested: all of those with seven voters, and some with three to five voters.
+
+**What the search showed**
+- **Most norms fail at once.** Proportionality already breaks Pareto efficiency or strategy-proofness at profiles of unit vectors.
+- **The survivors are nearly degenerate.** One linear functional, equal on two groups of projects, dominates the rest of the norm. They pass only while the grid is too coarse to see the smaller part. Nearly all those I retested finer were UNSAT. The exceptions are some nearly degenerate four-project norms retested only with an approximate efficiency check.
+- **Extra projects did not help.** With four or five projects, outcomes may leave the face of three reported projects, but those norms failed the same way.
+
+**What I worked out by hand (not checked in Lean)**
+- **Cloning voters.** A counterexample with `3k` voters gives one with three, so multiples of 3 add nothing beyond `n = 3`.
+- **Necessary condition for `n = 3`.** For any three projects A, B, C the norm must satisfy `2‖B−A‖ ≤ ‖3(B−A)−(C−A)‖`. This rules out a vertex on the metric segment between two others.
+
+The evidence points to the conjecture being true, so the `proof` direction looks more promising.
+
+ATTEMPT: failed
+METHOD: SAT search for a strategy-proof, Pareto efficient and proportional mechanism on grids of divisions, over random and structured polyhedral norms, with a finer grid for selected survivors.
+OBSTACLE: No norm survived refinement except in runs with an approximate efficiency check; coarse survivors are nearly degenerate (one functional, constant on two groups of projects, dominates), so a next attempt needs a norm outside that family, and the evidence favours the conjecture being true.
+SEARCHED: polyhedral norms, n=3 with m=3,4,5 and n=4,5,7 with m=3, tens of thousands sampled; SAT on grids (denominators 3 to 40, mostly anonymous mechanisms, also non-anonymous for n=3 and 4, m=3); no counterexample confirmed, most norms excluded at coarse grids, nearly all survivors retested finer UNSAT (exceptions had only an approximate efficiency check), some not retested, and UNSAT excludes only outcomes on the grid

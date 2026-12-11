@@ -1,0 +1,88 @@
+{
+  "name": "budget_aggregation",
+  "title": "Strategy-proof budget aggregation under norm-induced preferences (Bai, Xu and Li, GEB 2027)",
+  "lean_module": "LoopGT.Domains.BudgetAggregation",
+  "result_classes": ["property", "construction"],
+  "targets": [
+    {
+      "theorem": "LoopGT.BudgetAggregation.familyNonempty",
+      "statement": "LoopGT.BudgetAggregation.Stmt_nonempty",
+      "kind": "nonempty"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.memDiffSpaceIff",
+      "statement": "LoopGT.BudgetAggregation.Stmt_memDiffSpaceIff",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.triangleEquality",
+      "statement": "LoopGT.BudgetAggregation.Stmt_triangleEquality",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.lpStrictlyConvex",
+      "statement": "LoopGT.BudgetAggregation.Stmt_lpStrictlyConvex",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.l1NotStrictlyConvex",
+      "statement": "LoopGT.BudgetAggregation.Stmt_l1NotStrictlyConvex",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.implications",
+      "statement": "LoopGT.BudgetAggregation.Stmt_implications",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.dictatorshipProperties",
+      "statement": "LoopGT.BudgetAggregation.Stmt_dictatorshipProperties",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.reportOutcome",
+      "statement": "LoopGT.BudgetAggregation.Stmt_reportOutcome",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.twoVoterSegment",
+      "statement": "LoopGT.BudgetAggregation.Stmt_twoVoterSegment",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.dictatorshipIff",
+      "statement": "LoopGT.BudgetAggregation.Stmt_dictatorshipIff",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.impossibility",
+      "statement": "LoopGT.BudgetAggregation.Stmt_impossibility",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.lpImpossibility",
+      "statement": "LoopGT.BudgetAggregation.Stmt_lpImpossibility",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.anonymousImpossibility",
+      "statement": "LoopGT.BudgetAggregation.Stmt_anonymousImpossibility",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.groupImpossibility",
+      "statement": "LoopGT.BudgetAggregation.Stmt_groupImpossibility",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.positiveShareImpossibility",
+      "statement": "LoopGT.BudgetAggregation.Stmt_positiveShareImpossibility",
+      "kind": "calibration"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.lpPositiveShareImpossibility",
+      "statement": "LoopGT.BudgetAggregation.Stmt_lpPositiveShareImpossibility",
+      "kind": "calibration"
+    }
+  ]
+}

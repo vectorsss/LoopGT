@@ -1,0 +1,15 @@
+All ten calibration targets of `budget_aggregation@efficient_strategyproof_dictatorship` are proved. None of them turned out to be false, so there is no `calibration_report.md`.
+
+`python -m loopgt audit budget_aggregation` exits 0 and reports `proved` for all 26 targets of the domain, these ten included. For the targets whose entries I read, the only axioms are `propext`, `Classical.choice` and `Quot.sound`. The Lean lint finds nothing in the new files, and `freeze check` passes.
+
+| Target | How it is proved |
+|---|---|
+| `witness`, `range` | The Euclidean environment has the `ℓ_2` norm and is valid. |
+| `euclideanOnly` | Two unit divisions are at `ℓ_p` distance `2^(1/p)`, which separates `p = 3` and `p = 1` from `p = 2`. |
+| `distanceFormula` | The `ℓ_2` disutility is the square root of `sqDist`. With the maximum norm, two unit divisions are at distance at most 1, not `√2`. |
+| `everyPair` | Strategy-proofness and Pareto efficiency are rewritten through `sqDist`, in both directions. |
+| `twoVoters` | With two voters every profile is a two-block profile, so the domain's block dictatorship lemma applies. |
+| `singleVoterDeviations`, `efficiencyNotUnanimity` | The rotated median is strategy-proof and Pareto efficient, and the misreport `(3/4, 0, 1/4)` gives the failures. |
+| `oneDictator`, `onlyDictatorship` | `lowerReport` is the minimum of two reports, and its outcome is always some voter's report. |
+
+The theorems are in `Calibration/Proof.lean` and the helper lemmas in `Calibration/Basic.lean`; both files are new. I left `domains/budget_aggregation/calibration.md` alone, because the task allows no change outside the calibration folder. My decisions are in `notes/calibration_efficient_strategyproof_dictatorship.md`, and the audit output is in `audit.txt` in the run directory. Nothing is committed.

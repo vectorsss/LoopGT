@@ -1,0 +1,15 @@
+I wrote eight likely misreadings of Q22, most likely first, to `runs/20261211T095933Z-setup_reviewer-claude-code-5067/misreadings.md`. Each one comes with an exact instance or property that tells it apart from the question. I wrote no review file and committed nothing.
+
+1. **Sizes:** `n ≥ 2` copied from the Setup's statements, or no bound at all. With two voters and the ℓ_1 norm the impossibility is false, and the file gives an explicit mechanism.
+2. **Norms:** strictly convex, ℓ_p or symmetric norms only, instead of every norm.
+3. **Quantifiers:** one counterexample has to work for every norm or every `n`, when a single environment is enough.
+4. **`Environment.Valid` dropped:** the zero seminorm then refutes the statement trivially.
+5. **Fairness:** sign proportionality, single-minded positive share, or the mean at every profile, instead of proportionality.
+6. **Efficiency:** unanimity, shares within the range of the reports, or weak efficiency, instead of Pareto efficiency.
+7. **Extra conditions:** anonymity, neutrality or continuity required of the mechanism.
+8. **Incentives:** group strategy-proofness instead of strategy-proofness.
+
+I checked the two- and three-voter median mechanisms and the numbers in items 6 and 8 by exact arithmetic on grids. The other facts I worked out by hand, and none is proved in Lean.
+
+- **Sources:** I read the relevant sections of [BGSS25] on arXiv. For [BXL27] I relied on the Setup's citations, because `misreadings.md` rules out reading `notes/`, where the PDF is.
+- **No record in `notes/`:** the same instructions say to write nothing else into the repository, so the decisions are recorded only here.

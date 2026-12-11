@@ -1,0 +1,1296 @@
+{
+  "schema": 1,
+  "domain": "budget_aggregation",
+  "branch": "paper/budget-aggregation-1211-0707",
+  "source": {
+    "name": "bai2026.pdf",
+    "sha256": "d19239d98c667448e8357abd006ae6c404544e3e9817ecfd6e14bb23b1f62a9e",
+    "description": null
+  },
+  "options": {
+    "until": "research",
+    "candidates": 1,
+    "challenges": 4,
+    "allow_open_calibration": false,
+    "checkers": false,
+    "max_rounds": 2,
+    "bot": false,
+    "auto_solve": true,
+    "solvers": 2,
+    "solve_rounds": 1,
+    "survey": false,
+    "planning": true,
+    "advisor": false,
+    "orchestrator": false
+  },
+  "recorded": "2026-12-11T15:22:06+00:00",
+  "stages": [
+    {
+      "line": "setup budget_aggregation",
+      "merged": true,
+      "runs": [
+        "20261211T070737Z-modeler-claude-code-7cd9",
+        "20261211T071452Z-setup_reviewer-claude-code-3c03"
+      ]
+    },
+    {
+      "line": "calibrate budget_aggregation",
+      "merged": true,
+      "runs": [
+        "20261211T071942Z-prover-claude-code-08d9"
+      ]
+    },
+    {
+      "line": "survey budget_aggregation",
+      "merged": true,
+      "runs": [
+        "20261211T075037Z-researcher-claude-code-8ab5",
+        "20261211T080632Z-reviewer-claude-code-2857"
+      ]
+    },
+    {
+      "line": "challenge budget_aggregation@efficient_strategyproof_dictatorship",
+      "merged": true,
+      "runs": [
+        "20261211T081725Z-setup_reviewer-claude-code-ee3a",
+        "20261211T082031Z-modeler-claude-code-809c",
+        "20261211T084927Z-prover-claude-code-c931",
+        "20261211T085705Z-setup_reviewer-claude-code-cf24"
+      ]
+    },
+    {
+      "line": "challenge budget_aggregation@proportional_unanimous_l2",
+      "merged": true,
+      "runs": [
+        "20261211T090149Z-setup_reviewer-claude-code-bc34",
+        "20261211T090530Z-modeler-claude-code-cf81",
+        "20261211T091320Z-prover-claude-code-18d5",
+        "20261211T092125Z-setup_reviewer-claude-code-0353"
+      ]
+    },
+    {
+      "line": "challenge budget_aggregation@mean_distance_l1_many_projects",
+      "merged": true,
+      "runs": [
+        "20261211T092649Z-setup_reviewer-claude-code-1174",
+        "20261211T092935Z-modeler-claude-code-b742",
+        "20261211T093538Z-prover-claude-code-c003",
+        "20261211T094622Z-modeler-claude-code-70a7",
+        "20261211T094840Z-prover-claude-code-52cb",
+        "20261211T095505Z-setup_reviewer-claude-code-36d9"
+      ]
+    },
+    {
+      "line": "challenge budget_aggregation@every_norm_proportional",
+      "merged": true,
+      "runs": [
+        "20261211T095933Z-setup_reviewer-claude-code-5067",
+        "20261211T100242Z-modeler-claude-code-08d9",
+        "20261211T101159Z-prover-claude-code-8e22",
+        "20261211T102643Z-setup_reviewer-claude-code-52db",
+        "20261211T103143Z-modeler-claude-code-80e4",
+        "20261211T103354Z-prover-claude-code-9a38",
+        "20261211T103618Z-setup_reviewer-claude-code-1444"
+      ]
+    },
+    {
+      "line": "solve budget_aggregation:efficient_strategyproof_dictatorship_proof",
+      "merged": true,
+      "runs": [
+        "20261211T104209Z-solver-claude-code-8ecf"
+      ]
+    },
+    {
+      "line": "seal budget_aggregation:efficient_strategyproof_dictatorship_proof",
+      "merged": true,
+      "runs": []
+    },
+    {
+      "line": "solve budget_aggregation:every_norm_proportional_proof",
+      "merged": true,
+      "runs": [
+        "20261211T110836Z-solver-claude-code-7b83"
+      ]
+    },
+    {
+      "line": "seal budget_aggregation:every_norm_proportional_proof",
+      "merged": true,
+      "runs": []
+    },
+    {
+      "line": "solve budget_aggregation:proportional_unanimous_l2_refutation",
+      "merged": true,
+      "runs": [
+        "20261211T130909Z-solver-claude-code-d150"
+      ]
+    },
+    {
+      "line": "seal budget_aggregation:proportional_unanimous_l2_refutation",
+      "merged": true,
+      "runs": []
+    },
+    {
+      "line": "research budget_aggregation:unanimity_restores_possibility",
+      "merged": true,
+      "runs": [
+        "20261211T140345Z-researcher-claude-code-062d",
+        "20261211T142449Z-explorer-claude-code-ae41",
+        "20261211T143111Z-reviewer-claude-code-b229",
+        "20261211T144449Z-researcher-claude-code-d859",
+        "20261211T144818Z-explorer-claude-code-e104",
+        "20261211T145400Z-reviewer-claude-code-c4c2",
+        "20261211T150405Z-researcher-claude-code-fa67",
+        "20261211T150751Z-explorer-claude-code-f015",
+        "20261211T151153Z-reviewer-claude-code-b21c"
+      ]
+    },
+    {
+      "line": "seal budget_aggregation:unanimity_restores_possibility",
+      "merged": true,
+      "runs": []
+    },
+    {
+      "line": "solve budget_aggregation@efficient_strategyproof_dictatorship",
+      "merged": false,
+      "runs": [
+        "20261211T104209Z-solver-claude-code-459a"
+      ]
+    },
+    {
+      "line": "solve budget_aggregation@every_norm_proportional",
+      "merged": false,
+      "runs": [
+        "20261211T110836Z-solver-claude-code-6248"
+      ]
+    },
+    {
+      "line": "solve budget_aggregation@mean_distance_l1_many_projects",
+      "merged": false,
+      "runs": [
+        "20261211T122513Z-solver-claude-code-79d6",
+        "20261211T122513Z-solver-claude-code-2913"
+      ]
+    },
+    {
+      "line": "solve budget_aggregation@proportional_unanimous_l2",
+      "merged": false,
+      "runs": [
+        "20261211T130909Z-solver-claude-code-d26d"
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "stage": "setup budget_aggregation",
+      "entry": {
+        "run_id": "20261211T070737Z-modeler-claude-code-7cd9",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "feb8ebcee804324282556a71a312e56cc9ea8479",
+        "started": "2026-12-11T07:07:37+00:00",
+        "finished": "2026-12-11T07:14:52+00:00",
+        "tokens": {
+          "input_tokens": 30,
+          "output_tokens": 38903,
+          "cache_read_input_tokens": 1708911,
+          "cache_creation_input_tokens": 170895
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "setup budget_aggregation",
+      "entry": {
+        "run_id": "20261211T071452Z-setup_reviewer-claude-code-3c03",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "feb8ebcee804324282556a71a312e56cc9ea8479",
+        "started": "2026-12-11T07:14:52+00:00",
+        "finished": "2026-12-11T07:19:03+00:00",
+        "tokens": {
+          "input_tokens": 22,
+          "output_tokens": 16228,
+          "cache_read_input_tokens": 756634,
+          "cache_creation_input_tokens": 111077
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "calibrate budget_aggregation",
+      "entry": {
+        "run_id": "20261211T071942Z-prover-claude-code-08d9",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "173a805bad322739f2fdce3cc734863522e82b6f",
+        "started": "2026-12-11T07:19:42+00:00",
+        "finished": "2026-12-11T07:49:10+00:00",
+        "tokens": {
+          "input_tokens": 72,
+          "output_tokens": 83350,
+          "cache_read_input_tokens": 4663240,
+          "cache_creation_input_tokens": 183873
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "survey budget_aggregation",
+      "entry": {
+        "run_id": "20261211T075037Z-researcher-claude-code-8ab5",
+        "role": "researcher",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "9d794bafba8000ab49a54aac62e45b018504a6e1",
+        "started": "2026-12-11T07:50:37+00:00",
+        "finished": "2026-12-11T08:06:32+00:00",
+        "tokens": {
+          "input_tokens": 340467,
+          "output_tokens": 79194,
+          "cache_read_input_tokens": 4225142,
+          "cache_creation_input_tokens": 265672
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "survey budget_aggregation",
+      "entry": {
+        "run_id": "20261211T080632Z-reviewer-claude-code-2857",
+        "role": "reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "9d794bafba8000ab49a54aac62e45b018504a6e1",
+        "started": "2026-12-11T08:06:32+00:00",
+        "finished": "2026-12-11T08:17:09+00:00",
+        "tokens": {
+          "input_tokens": 267699,
+          "output_tokens": 70881,
+          "cache_read_input_tokens": 1318193,
+          "cache_creation_input_tokens": 197509
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@efficient_strategyproof_dictatorship",
+      "entry": {
+        "run_id": "20261211T081725Z-setup_reviewer-claude-code-ee3a",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "10b514a2153fb76f21872acb8ad0329065cdce44",
+        "started": "2026-12-11T08:17:25+00:00",
+        "finished": "2026-12-11T08:20:31+00:00",
+        "tokens": {
+          "input_tokens": 16,
+          "output_tokens": 19094,
+          "cache_read_input_tokens": 403144,
+          "cache_creation_input_tokens": 82831
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@efficient_strategyproof_dictatorship",
+      "entry": {
+        "run_id": "20261211T082031Z-modeler-claude-code-809c",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "10b514a2153fb76f21872acb8ad0329065cdce44",
+        "started": "2026-12-11T08:20:31+00:00",
+        "finished": "2026-12-11T08:49:21+00:00",
+        "tokens": {
+          "input_tokens": 42804,
+          "output_tokens": 43628,
+          "cache_read_input_tokens": 3489065,
+          "cache_creation_input_tokens": 220946
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@efficient_strategyproof_dictatorship",
+      "entry": {
+        "run_id": "20261211T084927Z-prover-claude-code-c931",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "10b514a2153fb76f21872acb8ad0329065cdce44",
+        "started": "2026-12-11T08:49:27+00:00",
+        "finished": "2026-12-11T08:56:20+00:00",
+        "tokens": {
+          "input_tokens": 28,
+          "output_tokens": 25014,
+          "cache_read_input_tokens": 1221152,
+          "cache_creation_input_tokens": 113289
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@efficient_strategyproof_dictatorship",
+      "entry": {
+        "run_id": "20261211T085705Z-setup_reviewer-claude-code-cf24",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "10b514a2153fb76f21872acb8ad0329065cdce44",
+        "started": "2026-12-11T08:57:05+00:00",
+        "finished": "2026-12-11T09:00:26+00:00",
+        "tokens": {
+          "input_tokens": 24,
+          "output_tokens": 16074,
+          "cache_read_input_tokens": 841429,
+          "cache_creation_input_tokens": 114163
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@proportional_unanimous_l2",
+      "entry": {
+        "run_id": "20261211T090149Z-setup_reviewer-claude-code-bc34",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "1fe02b42d6e46df8cc32fbcbdd41de356114e132",
+        "started": "2026-12-11T09:01:49+00:00",
+        "finished": "2026-12-11T09:05:30+00:00",
+        "tokens": {
+          "input_tokens": 18,
+          "output_tokens": 23907,
+          "cache_read_input_tokens": 516283,
+          "cache_creation_input_tokens": 98279
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@proportional_unanimous_l2",
+      "entry": {
+        "run_id": "20261211T090530Z-modeler-claude-code-cf81",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "1fe02b42d6e46df8cc32fbcbdd41de356114e132",
+        "started": "2026-12-11T09:05:30+00:00",
+        "finished": "2026-12-11T09:13:12+00:00",
+        "tokens": {
+          "input_tokens": 31276,
+          "output_tokens": 44891,
+          "cache_read_input_tokens": 1773154,
+          "cache_creation_input_tokens": 190380
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@proportional_unanimous_l2",
+      "entry": {
+        "run_id": "20261211T091320Z-prover-claude-code-18d5",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "1fe02b42d6e46df8cc32fbcbdd41de356114e132",
+        "started": "2026-12-11T09:13:20+00:00",
+        "finished": "2026-12-11T09:20:41+00:00",
+        "tokens": {
+          "input_tokens": 26,
+          "output_tokens": 28377,
+          "cache_read_input_tokens": 1105525,
+          "cache_creation_input_tokens": 116452
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@proportional_unanimous_l2",
+      "entry": {
+        "run_id": "20261211T092125Z-setup_reviewer-claude-code-0353",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "1fe02b42d6e46df8cc32fbcbdd41de356114e132",
+        "started": "2026-12-11T09:21:25+00:00",
+        "finished": "2026-12-11T09:25:28+00:00",
+        "tokens": {
+          "input_tokens": 15433,
+          "output_tokens": 20991,
+          "cache_read_input_tokens": 932111,
+          "cache_creation_input_tokens": 132196
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@mean_distance_l1_many_projects",
+      "entry": {
+        "run_id": "20261211T092649Z-setup_reviewer-claude-code-1174",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "9f57bd1865333ec680399debca49174f256970f0",
+        "started": "2026-12-11T09:26:49+00:00",
+        "finished": "2026-12-11T09:29:35+00:00",
+        "tokens": {
+          "input_tokens": 14,
+          "output_tokens": 17495,
+          "cache_read_input_tokens": 317796,
+          "cache_creation_input_tokens": 73130
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@mean_distance_l1_many_projects",
+      "entry": {
+        "run_id": "20261211T092935Z-modeler-claude-code-b742",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "9f57bd1865333ec680399debca49174f256970f0",
+        "started": "2026-12-11T09:29:35+00:00",
+        "finished": "2026-12-11T09:35:31+00:00",
+        "tokens": {
+          "input_tokens": 27505,
+          "output_tokens": 36815,
+          "cache_read_input_tokens": 1448502,
+          "cache_creation_input_tokens": 176443
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@mean_distance_l1_many_projects",
+      "entry": {
+        "run_id": "20261211T093538Z-prover-claude-code-c003",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "9f57bd1865333ec680399debca49174f256970f0",
+        "started": "2026-12-11T09:35:38+00:00",
+        "finished": "2026-12-11T09:46:04+00:00",
+        "tokens": {
+          "input_tokens": 30,
+          "output_tokens": 25583,
+          "cache_read_input_tokens": 1266637,
+          "cache_creation_input_tokens": 118003
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@mean_distance_l1_many_projects",
+      "entry": {
+        "run_id": "20261211T094622Z-modeler-claude-code-70a7",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "9f57bd1865333ec680399debca49174f256970f0",
+        "started": "2026-12-11T09:46:22+00:00",
+        "finished": "2026-12-11T09:48:26+00:00",
+        "tokens": {
+          "input_tokens": 16,
+          "output_tokens": 4880,
+          "cache_read_input_tokens": 397552,
+          "cache_creation_input_tokens": 59057
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@mean_distance_l1_many_projects",
+      "entry": {
+        "run_id": "20261211T094840Z-prover-claude-code-52cb",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "9f57bd1865333ec680399debca49174f256970f0",
+        "started": "2026-12-11T09:48:40+00:00",
+        "finished": "2026-12-11T09:54:23+00:00",
+        "tokens": {
+          "input_tokens": 20,
+          "output_tokens": 4542,
+          "cache_read_input_tokens": 468907,
+          "cache_creation_input_tokens": 56084
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@mean_distance_l1_many_projects",
+      "entry": {
+        "run_id": "20261211T095505Z-setup_reviewer-claude-code-36d9",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "9f57bd1865333ec680399debca49174f256970f0",
+        "started": "2026-12-11T09:55:05+00:00",
+        "finished": "2026-12-11T09:58:22+00:00",
+        "tokens": {
+          "input_tokens": 20,
+          "output_tokens": 17468,
+          "cache_read_input_tokens": 739991,
+          "cache_creation_input_tokens": 125967
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@every_norm_proportional",
+      "entry": {
+        "run_id": "20261211T095933Z-setup_reviewer-claude-code-5067",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "29169917ae9f1690db89d7e154c0ceabe638333c",
+        "started": "2026-12-11T09:59:33+00:00",
+        "finished": "2026-12-11T10:02:42+00:00",
+        "tokens": {
+          "input_tokens": 18,
+          "output_tokens": 20193,
+          "cache_read_input_tokens": 450020,
+          "cache_creation_input_tokens": 99744
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@every_norm_proportional",
+      "entry": {
+        "run_id": "20261211T100242Z-modeler-claude-code-08d9",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "29169917ae9f1690db89d7e154c0ceabe638333c",
+        "started": "2026-12-11T10:02:42+00:00",
+        "finished": "2026-12-11T10:11:54+00:00",
+        "tokens": {
+          "input_tokens": 30,
+          "output_tokens": 52343,
+          "cache_read_input_tokens": 1886334,
+          "cache_creation_input_tokens": 211709
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@every_norm_proportional",
+      "entry": {
+        "run_id": "20261211T101159Z-prover-claude-code-8e22",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "29169917ae9f1690db89d7e154c0ceabe638333c",
+        "started": "2026-12-11T10:11:59+00:00",
+        "finished": "2026-12-11T10:26:24+00:00",
+        "tokens": {
+          "input_tokens": 112083,
+          "output_tokens": 82180,
+          "cache_read_input_tokens": 1834768,
+          "cache_creation_input_tokens": 200068
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@every_norm_proportional",
+      "entry": {
+        "run_id": "20261211T102643Z-setup_reviewer-claude-code-52db",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "29169917ae9f1690db89d7e154c0ceabe638333c",
+        "started": "2026-12-11T10:26:43+00:00",
+        "finished": "2026-12-11T10:31:43+00:00",
+        "tokens": {
+          "input_tokens": 22,
+          "output_tokens": 26848,
+          "cache_read_input_tokens": 892157,
+          "cache_creation_input_tokens": 133691
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@every_norm_proportional",
+      "entry": {
+        "run_id": "20261211T103143Z-modeler-claude-code-80e4",
+        "role": "modeler",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "29169917ae9f1690db89d7e154c0ceabe638333c",
+        "started": "2026-12-11T10:31:43+00:00",
+        "finished": "2026-12-11T10:33:33+00:00",
+        "tokens": {
+          "input_tokens": 16,
+          "output_tokens": 7371,
+          "cache_read_input_tokens": 522350,
+          "cache_creation_input_tokens": 90872
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@every_norm_proportional",
+      "entry": {
+        "run_id": "20261211T103354Z-prover-claude-code-9a38",
+        "role": "prover",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "29169917ae9f1690db89d7e154c0ceabe638333c",
+        "started": "2026-12-11T10:33:54+00:00",
+        "finished": "2026-12-11T10:36:00+00:00",
+        "tokens": {
+          "input_tokens": 16,
+          "output_tokens": 3700,
+          "cache_read_input_tokens": 409223,
+          "cache_creation_input_tokens": 64980
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "challenge budget_aggregation@every_norm_proportional",
+      "entry": {
+        "run_id": "20261211T103618Z-setup_reviewer-claude-code-1444",
+        "role": "setup_reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "29169917ae9f1690db89d7e154c0ceabe638333c",
+        "started": "2026-12-11T10:36:18+00:00",
+        "finished": "2026-12-11T10:41:00+00:00",
+        "tokens": {
+          "input_tokens": 26,
+          "output_tokens": 25418,
+          "cache_read_input_tokens": 1062419,
+          "cache_creation_input_tokens": 135974
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve budget_aggregation:efficient_strategyproof_dictatorship_proof",
+      "entry": {
+        "run_id": "20261211T104209Z-solver-claude-code-8ecf",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "b5b1fda676d34f098fa77767bd1116294445354f",
+        "started": "2026-12-11T10:42:09+00:00",
+        "finished": "2026-12-11T11:03:40+00:00",
+        "tokens": {
+          "input_tokens": 42,
+          "output_tokens": 111216,
+          "cache_read_input_tokens": 3473705,
+          "cache_creation_input_tokens": 218591
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve budget_aggregation@efficient_strategyproof_dictatorship",
+      "entry": {
+        "run_id": "20261211T104209Z-solver-claude-code-459a",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "b5b1fda676d34f098fa77767bd1116294445354f",
+        "started": "2026-12-11T10:42:09+00:00",
+        "finished": "2026-12-11T10:44:57+00:00",
+        "tokens": {
+          "input_tokens": 12,
+          "output_tokens": 16401,
+          "cache_read_input_tokens": 214359,
+          "cache_creation_input_tokens": 57127
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve budget_aggregation:every_norm_proportional_proof",
+      "entry": {
+        "run_id": "20261211T110836Z-solver-claude-code-7b83",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "fc8dc50f1d6fdc387c94949068c15ba18320c509",
+        "started": "2026-12-11T11:08:36+00:00",
+        "finished": "2026-12-11T11:25:48+00:00",
+        "tokens": {
+          "input_tokens": 42,
+          "output_tokens": 84716,
+          "cache_read_input_tokens": 2417881,
+          "cache_creation_input_tokens": 166670
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve budget_aggregation@every_norm_proportional",
+      "entry": {
+        "run_id": "20261211T110836Z-solver-claude-code-6248",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "fc8dc50f1d6fdc387c94949068c15ba18320c509",
+        "started": "2026-12-11T11:08:36+00:00",
+        "finished": "2026-12-11T12:20:35+00:00",
+        "tokens": {
+          "input_tokens": 54,
+          "output_tokens": 68566,
+          "cache_read_input_tokens": 2659631,
+          "cache_creation_input_tokens": 156204
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve budget_aggregation@mean_distance_l1_many_projects",
+      "entry": {
+        "run_id": "20261211T122513Z-solver-claude-code-79d6",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "bffcaa28802c14ec3fa1e66faebe08af9c173057",
+        "started": "2026-12-11T12:25:13+00:00",
+        "finished": "2026-12-11T12:42:51+00:00",
+        "tokens": {
+          "input_tokens": 30218,
+          "output_tokens": 103038,
+          "cache_read_input_tokens": 340303,
+          "cache_creation_input_tokens": 152970
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve budget_aggregation@mean_distance_l1_many_projects",
+      "entry": {
+        "run_id": "20261211T122513Z-solver-claude-code-2913",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "bffcaa28802c14ec3fa1e66faebe08af9c173057",
+        "started": "2026-12-11T12:25:13+00:00",
+        "finished": "2026-12-11T13:09:07+00:00",
+        "tokens": {
+          "input_tokens": 29187,
+          "output_tokens": 139793,
+          "cache_read_input_tokens": 1964672,
+          "cache_creation_input_tokens": 202760
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve budget_aggregation@proportional_unanimous_l2",
+      "entry": {
+        "run_id": "20261211T130909Z-solver-claude-code-d26d",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "bffcaa28802c14ec3fa1e66faebe08af9c173057",
+        "started": "2026-12-11T13:09:09+00:00",
+        "finished": "2026-12-11T13:18:48+00:00",
+        "tokens": {
+          "input_tokens": 22,
+          "output_tokens": 36984,
+          "cache_read_input_tokens": 609932,
+          "cache_creation_input_tokens": 90509
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "solve budget_aggregation:proportional_unanimous_l2_refutation",
+      "entry": {
+        "run_id": "20261211T130909Z-solver-claude-code-d150",
+        "role": "solver",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "bffcaa28802c14ec3fa1e66faebe08af9c173057",
+        "started": "2026-12-11T13:09:09+00:00",
+        "finished": "2026-12-11T13:59:15+00:00",
+        "tokens": {
+          "input_tokens": 50,
+          "output_tokens": 187959,
+          "cache_read_input_tokens": 4290845,
+          "cache_creation_input_tokens": 268225
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "research budget_aggregation:unanimity_restores_possibility",
+      "entry": {
+        "run_id": "20261211T140345Z-researcher-claude-code-062d",
+        "role": "researcher",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "077efe2ec4bf9869b202b2030210c126ecb137bc",
+        "started": "2026-12-11T14:03:45+00:00",
+        "finished": "2026-12-11T14:24:48+00:00",
+        "tokens": {
+          "input_tokens": 349166,
+          "output_tokens": 151191,
+          "cache_read_input_tokens": 4708587,
+          "cache_creation_input_tokens": 438885
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "research budget_aggregation:unanimity_restores_possibility",
+      "entry": {
+        "run_id": "20261211T142449Z-explorer-claude-code-ae41",
+        "role": "explorer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "20b77698b448f843d7de67d0001a6e09fb11dd99",
+        "started": "2026-12-11T14:24:49+00:00",
+        "finished": "2026-12-11T14:31:10+00:00",
+        "tokens": {
+          "input_tokens": 22,
+          "output_tokens": 23906,
+          "cache_read_input_tokens": 567618,
+          "cache_creation_input_tokens": 65509
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "research budget_aggregation:unanimity_restores_possibility",
+      "entry": {
+        "run_id": "20261211T143111Z-reviewer-claude-code-b229",
+        "role": "reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "20b77698b448f843d7de67d0001a6e09fb11dd99",
+        "started": "2026-12-11T14:31:11+00:00",
+        "finished": "2026-12-11T14:44:47+00:00",
+        "tokens": {
+          "input_tokens": 240869,
+          "output_tokens": 64556,
+          "cache_read_input_tokens": 2492274,
+          "cache_creation_input_tokens": 255834
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "research budget_aggregation:unanimity_restores_possibility",
+      "entry": {
+        "run_id": "20261211T144449Z-researcher-claude-code-d859",
+        "role": "researcher",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "3406c7f67ce56715b60fc56a98987d0fc0739406",
+        "started": "2026-12-11T14:44:49+00:00",
+        "finished": "2026-12-11T14:48:18+00:00",
+        "tokens": {
+          "input_tokens": 26,
+          "output_tokens": 14766,
+          "cache_read_input_tokens": 1050576,
+          "cache_creation_input_tokens": 118740
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "research budget_aggregation:unanimity_restores_possibility",
+      "entry": {
+        "run_id": "20261211T144818Z-explorer-claude-code-e104",
+        "role": "explorer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "ea163b88b78f70740d97323fffb2587394ac60fb",
+        "started": "2026-12-11T14:48:18+00:00",
+        "finished": "2026-12-11T14:54:00+00:00",
+        "tokens": {
+          "input_tokens": 22,
+          "output_tokens": 20347,
+          "cache_read_input_tokens": 607519,
+          "cache_creation_input_tokens": 67785
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "research budget_aggregation:unanimity_restores_possibility",
+      "entry": {
+        "run_id": "20261211T145400Z-reviewer-claude-code-c4c2",
+        "role": "reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "ea163b88b78f70740d97323fffb2587394ac60fb",
+        "started": "2026-12-11T14:54:01+00:00",
+        "finished": "2026-12-11T15:04:03+00:00",
+        "tokens": {
+          "input_tokens": 315018,
+          "output_tokens": 64090,
+          "cache_read_input_tokens": 2910999,
+          "cache_creation_input_tokens": 217276
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "research budget_aggregation:unanimity_restores_possibility",
+      "entry": {
+        "run_id": "20261211T150405Z-researcher-claude-code-fa67",
+        "role": "researcher",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "3482bb43ef77a10426801211e0d3f70108c347d2",
+        "started": "2026-12-11T15:04:05+00:00",
+        "finished": "2026-12-11T15:07:50+00:00",
+        "tokens": {
+          "input_tokens": 32,
+          "output_tokens": 17989,
+          "cache_read_input_tokens": 1246861,
+          "cache_creation_input_tokens": 111800
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "research budget_aggregation:unanimity_restores_possibility",
+      "entry": {
+        "run_id": "20261211T150751Z-explorer-claude-code-f015",
+        "role": "explorer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "898b2b37e0bb26e37fd1494ded67cf06c2a68a2d",
+        "started": "2026-12-11T15:07:51+00:00",
+        "finished": "2026-12-11T15:11:53+00:00",
+        "tokens": {
+          "input_tokens": 18,
+          "output_tokens": 20401,
+          "cache_read_input_tokens": 422912,
+          "cache_creation_input_tokens": 59778
+        },
+        "outcome": "completed"
+      }
+    },
+    {
+      "stage": "research budget_aggregation:unanimity_restores_possibility",
+      "entry": {
+        "run_id": "20261211T151153Z-reviewer-claude-code-b21c",
+        "role": "reviewer",
+        "round": null,
+        "backend": "claude-code",
+        "backend_version": "2.1.345",
+        "model": "claude-opus-5-5",
+        "model_source": "recorded",
+        "effort": "high",
+        "user_config_not_kept_out": [],
+        "base_commit": "898b2b37e0bb26e37fd1494ded67cf06c2a68a2d",
+        "started": "2026-12-11T15:11:53+00:00",
+        "finished": "2026-12-11T15:19:04+00:00",
+        "tokens": {
+          "input_tokens": 213942,
+          "output_tokens": 41743,
+          "cache_read_input_tokens": 1277101,
+          "cache_creation_input_tokens": 165840
+        },
+        "outcome": "completed"
+      }
+    }
+  ],
+  "calibration": {
+    "proved": [
+      "LoopGT.BudgetAggregation.anonymousImpossibility",
+      "LoopGT.BudgetAggregation.dictatorshipIff",
+      "LoopGT.BudgetAggregation.dictatorshipProperties",
+      "LoopGT.BudgetAggregation.familyNonempty",
+      "LoopGT.BudgetAggregation.groupImpossibility",
+      "LoopGT.BudgetAggregation.implications",
+      "LoopGT.BudgetAggregation.impossibility",
+      "LoopGT.BudgetAggregation.l1NotStrictlyConvex",
+      "LoopGT.BudgetAggregation.lpImpossibility",
+      "LoopGT.BudgetAggregation.lpPositiveShareImpossibility",
+      "LoopGT.BudgetAggregation.lpStrictlyConvex",
+      "LoopGT.BudgetAggregation.memDiffSpaceIff",
+      "LoopGT.BudgetAggregation.positiveShareImpossibility",
+      "LoopGT.BudgetAggregation.reportOutcome",
+      "LoopGT.BudgetAggregation.triangleEquality",
+      "LoopGT.BudgetAggregation.twoVoterSegment"
+    ]
+  },
+  "candidates": [
+    {
+      "run_id": "20261211T150405Z-researcher-claude-code-fa67",
+      "branch": "agent/budget-aggregation-research-1211-1403",
+      "merged": true,
+      "no_claim": null,
+      "why": null,
+      "claims": [
+        {
+          "claim": "unanimity_restores_possibility",
+          "verdict": "APPROVE",
+          "grade": "INCREMENTAL",
+          "status": "verified",
+          "claim_text": null,
+          "review": null,
+          "negative_example": null
+        }
+      ]
+    }
+  ],
+  "aside": [],
+  "questions_not_sealed": [],
+  "searched": [
+    {
+      "challenge": "budget_aggregation@every_norm_proportional",
+      "side": "proof",
+      "run_id": "20261211T110836Z-solver-claude-code-7b83",
+      "text": "three voters, three projects, the l_1 norm and a few other polygonal norms, reports and outcomes on finite grids; SAT solver, for a mechanism with the three properties; coarse grids were satisfiable and most finer ones unsatisfiable, with no counterexample found, and grid results prove nothing about the continuous problem"
+    },
+    {
+      "challenge": "budget_aggregation@every_norm_proportional",
+      "side": "refutation",
+      "run_id": "20261211T110836Z-solver-claude-code-6248",
+      "text": "polyhedral norms, n=3 with m=3,4,5 and n=4,5,7 with m=3, tens of thousands sampled; SAT on grids (denominators 3 to 40, mostly anonymous mechanisms, also non-anonymous for n=3 and 4, m=3); no counterexample confirmed, most norms excluded at coarse grids, nearly all survivors retested finer UNSAT (exceptions had only an approximate efficiency check), some not retested, and UNSAT excludes only outco"
+    },
+    {
+      "challenge": "budget_aggregation@mean_distance_l1_many_projects",
+      "side": "proof",
+      "run_id": "20261211T122513Z-solver-claude-code-79d6",
+      "text": "moving phantoms and one-parameter families of project- and voter-specific generalised medians, all n and m; by hand; none stays within 2 - epsilon"
+    },
+    {
+      "challenge": "budget_aggregation@mean_distance_l1_many_projects",
+      "side": "refutation",
+      "run_id": "20261211T122513Z-solver-claude-code-2913",
+      "text": "two-voter strategy-proof mechanisms with outcomes on the grid of N units over m projects, both voters keeping overlap at least f/N with their reports; z3 SAT; all reports: no mechanism for (m,f/N) = (4,2/4), (4,2/5), (5,2/4), mechanisms for (3,1/2), (4,2/8), (5,2/8), (6,2/4), (8,2/4), each with f=1 and N=m/… not systematic, and for (3,2/6), (3,3/6), (3,3/7), (3,3/8), (3,4/8), (3,4/10), (4,1/4), (4"
+    },
+    {
+      "challenge": "budget_aggregation@proportional_unanimous_l2",
+      "side": "proof",
+      "run_id": "20261211T130909Z-solver-claude-code-d26d",
+      "text": "two voters, three projects, reports on grids of step 1/2, 1/4 and 1/6, outcomes on grids of step 1/4 to 1/12; SAT solver (z3) without rounding tolerance; all satisfiable, which neither gives a mechanism nor refutes one"
+    },
+    {
+      "challenge": "budget_aggregation@proportional_unanimous_l2",
+      "side": "refutation",
+      "run_id": "20261211T130909Z-solver-claude-code-d150",
+      "text": "two voters, three projects, reports and outcomes on lattices, plus a limit model of two small blocs among fixed voters; SAT and numerical minimisation of the incentive violation; unsatisfiable with outcomes confined to the 1/12 or 1/24 lattice, but satisfiable or undecided once outcomes may be rounded by the full lattice error, so no finite contradiction was found this way"
+    }
+  ]
+}

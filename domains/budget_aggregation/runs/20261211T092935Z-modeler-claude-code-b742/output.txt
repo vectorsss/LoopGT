@@ -1,0 +1,32 @@
+I drafted `budget_aggregation@mean_distance_l1_many_projects` as a conjecture with 10 calibration targets, none proved yet. Both Lean modules build. The strict Lean lint, the calibration check, `freeze check` and `status` all pass. Nothing is committed.
+
+## The challenge
+`stmt` says that with the ℓ₁ norm there is one `ε > 0` such that, for all `n, m ≥ 1`, some strategy-proof mechanism stays within `2 - ε` of the mean at every profile. `¬ stmt` is the answer no.
+
+- **Kind:** I chose `conjecture` over the suggested `bound`. A `bound` would also accept a lower bound between 1/2 and 2 as a solution, which doesn't answer the question.
+- **No baseline:** the answer is yes or no, not a value.
+- **No certificate module:** neither answer is a finite instance.
+
+## Calibration
+There is one `witness` target, eight `distinguish` targets and one `known` target. The `known` target, `twoProjects`, says the value for two voters and two projects is exactly 1/2 ([CCP24], Theorems 2 and 6).
+
+| Misreading | Target |
+|---|---|
+| 1, constant chosen after `n` and `m` | `oneConstant` |
+| 2, not the full ℓ₁ distance | `fullDistance` |
+| 3, norm not fixed | `lOneOnly` |
+| 4, not one mechanism at all profiles | `oneMechanism` |
+| 5, every mechanism instead of some | `someMechanism` |
+| 6, more than strategy-proofness | `onlyStrategyProof` |
+| 7, not the mean of the profile | `meanOfReports` |
+| 8, degenerate instances | `noDegenerate` |
+
+## For the reviewer
+- **Misreading 1 is tested indirectly:** the misread statement is true, so no instance refutes it. `oneConstant` instead says `stmt` is equivalent to the question written out.
+- **Misreading 6 uses a different example:** the task's two mechanisms have some of the extra properties. I used one mechanism that has none of them and stays within 3/2.
+- **New definitions:** neutrality and continuity aren't in the Setup, so `Calibration.lean` defines them. The challenge doesn't use them.
+- **Range of `n` and `m`:** [CCP24] assumes `n, m ≥ 2` and the Setup allows 1. The answer is the same.
+- **How far I read:** I read [CCP24] only in its arXiv version, and only the sections the challenge uses. I read only Corollary 10, its proof and the discussion of the second paper, which is cited as context.
+- **Still open, as far as I found:** two web searches turned up no answer to the question.
+
+No human decision is needed before review. My decisions and hints for the Prover are in `notes/budget_aggregation_mean_distance_l1_many_projects_modeler_decisions.md`.

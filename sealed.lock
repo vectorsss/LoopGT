@@ -771,6 +771,355 @@
       },
       "unit": "affine_congestion@sequential_poa_n_players"
     },
+    "budget_aggregation@efficient_strategyproof_dictatorship/calibration/20261211T090026Z": {
+      "audit": {
+        "proofs": {
+          "lean/LoopGT/Domains/BudgetAggregation/Challenges/EfficientStrategyproofDictatorship/Calibration/Basic.lean": "4f6e7723ac7ad99ad030ce56cc30e0c6c26b9e2662b5f5e6bd3f10a3d9e74d8f",
+          "lean/LoopGT/Domains/BudgetAggregation/Challenges/EfficientStrategyproofDictatorship/Calibration/Proof.lean": "7f5b675b5cd563865dfdf253758280441a1caf00b3a77a225eee875fcfe7ea37"
+        },
+        "proved": {
+          "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.distanceFormula": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.efficiencyNotUnanimity": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.euclideanOnly": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.everyPair": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.oneDictator": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.onlyDictatorship": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.range": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.singleVoterDeviations": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.twoVoters": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EfficientStrategyproofDictatorship.Calibration.witness": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ]
+        }
+      },
+      "content": {
+        "domains/budget_aggregation/challenges/efficient_strategyproof_dictatorship.json": "c79629e55b0e46c2b2bd1c1fd096b98cba7ed2a09cb98302b08442d3c105eb05",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/EfficientStrategyproofDictatorship.lean": "61c525ccacd85a8136d3c6544100bc7c6aa33cc0518471669d653f0d76c0df22"
+      },
+      "files": {
+        "domains/budget_aggregation/challenges/efficient_strategyproof_dictatorship/calibration.json": "50f6bae03ebc6027d9fca7e3608b745157b92c6ff00973038e63cd0562cc5740",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/EfficientStrategyproofDictatorship/Calibration.lean": "4fa69ac947b43cae3995ea25374470fa4abec68bc604fc558c76edd8a54e035e"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+      },
+      "kind": "calibration",
+      "origin": "seal",
+      "recorded_at": "2026-12-11T09:00:26+00:00",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/budget_aggregation/challenges/efficient_strategyproof_dictatorship_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261211T085705Z-setup_reviewer-claude-code-cf24",
+        "sha256": "8637903dbd535b57e859fa9fe4feeb610adb024512d0b46133a621d28e9ab766"
+      },
+      "unit": "budget_aggregation@efficient_strategyproof_dictatorship"
+    },
+    "budget_aggregation@every_norm_proportional/calibration/20261211T104100Z": {
+      "audit": {
+        "proofs": {
+          "lean/LoopGT/Domains/BudgetAggregation/Challenges/EveryNormProportional/Calibration/Basic.lean": "14b0dea29e127325aeff6be9f7598222ac78d27aca14bc2b01ade40844a27575",
+          "lean/LoopGT/Domains/BudgetAggregation/Challenges/EveryNormProportional/Calibration/Mechanisms.lean": "9564061046b29f1ecfdc529c6641c00c1c8200532e1e05fce85ff5fb965839af",
+          "lean/LoopGT/Domains/BudgetAggregation/Challenges/EveryNormProportional/Calibration/Proof.lean": "6112dd1ff53bb99450fe7f0fe1a43d00d719a7c5d485d8ff8a07ec80fce34053",
+          "lean/LoopGT/Domains/BudgetAggregation/Challenges/EveryNormProportional/Calibration/Taxicab.lean": "24166479a08cbd9e23f5a684fff71b927e7567dc8647af1a3b972b88cd850ae4"
+        },
+        "proved": {
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.anyFunction": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.everyEnvironment": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.everyNorm": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.exactProportions": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.normNotSeminorm": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.oneEnvironment": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.paretoEfficiency": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.range": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.singleDeviations": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.strictlyConvexNorms": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.taxicabThree": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.witness": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ]
+        }
+      },
+      "content": {
+        "domains/budget_aggregation/challenges/every_norm_proportional.json": "3a68da4516da15a7df2189256d0f759638956d03ee6241414a9351b4a34e267d",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/EveryNormProportional.lean": "6317e1b2316f4089246f99be076caaf645cda297396f1deb859a0ab7dda8023f"
+      },
+      "files": {
+        "domains/budget_aggregation/challenges/every_norm_proportional/calibration.json": "985a50049c74083e107365154e36377f24473952df27563a52e36818c00e3583",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/EveryNormProportional/Calibration.lean": "b7b3f08191fb1a6ccab4996c59691f9748131054c81cc20a4a76045294cb88e4"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+      },
+      "kind": "calibration",
+      "origin": "seal",
+      "recorded_at": "2026-12-11T10:41:00+00:00",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/budget_aggregation/challenges/every_norm_proportional_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261211T103618Z-setup_reviewer-claude-code-1444",
+        "sha256": "119f3c8b1920adba6969ffe864f8a0ebf504ff6955414d3eaae1161c3a63d798"
+      },
+      "unit": "budget_aggregation@every_norm_proportional"
+    },
+    "budget_aggregation@mean_distance_l1_many_projects/calibration/20261211T095822Z": {
+      "audit": {
+        "proofs": {
+          "lean/LoopGT/Domains/BudgetAggregation/Challenges/MeanDistanceL1ManyProjects/Calibration/Basic.lean": "50ea1e25c22963da4ca02c713a8c401583b26e35504461039121844b263f0bd6",
+          "lean/LoopGT/Domains/BudgetAggregation/Challenges/MeanDistanceL1ManyProjects/Calibration/Proof.lean": "7109ce26893c338074bd5198f32c61d7484dc3bd35164ab0c52b6efa2f12e269"
+        },
+        "proved": {
+          "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.fullDistance": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.lOneOnly": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.meanOfReports": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.noDegenerate": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.oneConstant": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.oneMechanism": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.onlyStrategyProof": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.someMechanism": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.twoProjects": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.witness": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ]
+        }
+      },
+      "content": {
+        "domains/budget_aggregation/challenges/mean_distance_l1_many_projects.json": "e96797fd8c8a2433d4a60145aa074e7f47415626222f318b6656699764b43d12",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/MeanDistanceL1ManyProjects.lean": "9fbe95c60a7f225d352bf920871eb12f5bdbd00e4392b848aea113a98419756c"
+      },
+      "files": {
+        "domains/budget_aggregation/challenges/mean_distance_l1_many_projects/calibration.json": "8ac202e1f33b1584b1f7616bce0285cc0e971ce5ba1be355dfab1d952fe11811",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/MeanDistanceL1ManyProjects/Calibration.lean": "ca97511a61dd76e32502bf1a04ae874fe58abcacf994cf9c6964fd78692179c2"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+      },
+      "kind": "calibration",
+      "origin": "seal",
+      "recorded_at": "2026-12-11T09:58:22+00:00",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/budget_aggregation/challenges/mean_distance_l1_many_projects_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261211T095505Z-setup_reviewer-claude-code-36d9",
+        "sha256": "bded19e2e84640b5d292969b1a6e4944cf47e0f77976b5f8cb891bd33d474594"
+      },
+      "unit": "budget_aggregation@mean_distance_l1_many_projects"
+    },
+    "budget_aggregation@proportional_unanimous_l2/calibration/20261211T092528Z": {
+      "audit": {
+        "proofs": {
+          "lean/LoopGT/Domains/BudgetAggregation/Challenges/ProportionalUnanimousL2/Calibration/Basic.lean": "e0e5128856804b9b1817192c4fb712579e4ff0c9ff482f436da8c70cb323a48f",
+          "lean/LoopGT/Domains/BudgetAggregation/Challenges/ProportionalUnanimousL2/Calibration/Proof.lean": "3733332efd27498a89969f64cb7a7201a4f297352dd7ca8b72263ec692e53e7d"
+        },
+        "proved": {
+          "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.anyFunction": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.distanceFormula": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.euclideanOnly": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.everyPair": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.exactProportions": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.range": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.strongerVersions": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.threeProperties": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.twoProjects": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.weakVersions": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2.Calibration.witness": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ]
+        }
+      },
+      "content": {
+        "domains/budget_aggregation/challenges/proportional_unanimous_l2.json": "1fc522a0dd6fc04fb884811abb1a608e89d90f053e5c625e194ded5730406d2d",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/ProportionalUnanimousL2.lean": "950a226f29602b5244a0a527f94829f7b662822c6bad5b1c478f2cf1f81c4346"
+      },
+      "files": {
+        "domains/budget_aggregation/challenges/proportional_unanimous_l2/calibration.json": "52702362f9239832b2a0e920e196f1bdfc15fc525712a27bc333e0b1d8d8cd8b",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/ProportionalUnanimousL2/Calibration.lean": "7e110bbe187a2635db23384e8e1fb24ef6ed0e2c3137db3b75bbb6379e641114"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+      },
+      "kind": "calibration",
+      "origin": "seal",
+      "recorded_at": "2026-12-11T09:25:28+00:00",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/budget_aggregation/challenges/proportional_unanimous_l2_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261211T092125Z-setup_reviewer-claude-code-0353",
+        "sha256": "08be09875e949790f2314496e1a2caf6eceebdcdd7767f154f3f6d58a1f25f5b"
+      },
+      "unit": "budget_aggregation@proportional_unanimous_l2"
+    },
     "maximin_share@mms_three_agents_goods/calibration/20261210T010302Z": {
       "audit": {
         "proofs": {
@@ -1624,6 +1973,209 @@
         "sha256": "f5b3c553f782c566228e7f71c459ecc5f1d848602b2a0129632ec831cd298f08"
       },
       "sealed_at": "2026-12-06T17:00:02+00:00"
+    },
+    "budget_aggregation": {
+      "domain": "budget_aggregation",
+      "files": {
+        "domains/budget_aggregation/domain.json": "5d989606f8cce736d38c542de11c13630a70733ed8d81f4033802f0a940c9990",
+        "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91",
+        "lean/LoopGT/Domains/BudgetAggregation/Statements.lean": "7adc9b30d9732ef974d186169bae0ceb33b94e61917cd07983df4841ae8898de"
+      },
+      "imports": {},
+      "kind": "setup",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/budget_aggregation/setup_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261211T071452Z-setup_reviewer-claude-code-3c03",
+        "sha256": "ea8a08b50d7e2501c7d9447de2ebf05391572ce9d3d9aa84cb0ea697971af4d5"
+      },
+      "sealed_at": "2026-12-11T07:19:03+00:00"
+    },
+    "budget_aggregation:efficient_strategyproof_dictatorship_proof": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "budget_aggregation@efficient_strategyproof_dictatorship",
+        "side": "proof",
+        "theorem": "LoopGT.BudgetAggregation.EfficientStrategyproofDictatorshipProof.solution",
+        "value": null
+      },
+      "domain": "budget_aggregation",
+      "files": {
+        "domains/budget_aggregation/claims/efficient_strategyproof_dictatorship_proof.json": "37f43f31c604bdc214e856e177f9895d2006a2e86763f59c31991164664d12c0",
+        "lean/LoopGT/Domains/BudgetAggregation/Claims/EfficientStrategyproofDictatorshipProof.lean": "ab3f466425a4a3f2f9efd8a4083a600bbac7c1049b26522dbeab6ddc347462fe"
+      },
+      "imports": {
+        "domains/budget_aggregation/challenges/efficient_strategyproof_dictatorship.json": "c79629e55b0e46c2b2bd1c1fd096b98cba7ed2a09cb98302b08442d3c105eb05",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/EfficientStrategyproofDictatorship.lean": "61c525ccacd85a8136d3c6544100bc7c6aa33cc0518471669d653f0d76c0df22",
+        "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "budget_aggregation@efficient_strategyproof_dictatorship/calibration/20261211T090026Z"
+      ],
+      "sealed_at": "2026-12-11T11:07:52+00:00"
+    },
+    "budget_aggregation:every_norm_proportional_proof": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "budget_aggregation@every_norm_proportional",
+        "side": "proof",
+        "theorem": "LoopGT.BudgetAggregation.EveryNormProportionalProof.solution",
+        "value": null
+      },
+      "domain": "budget_aggregation",
+      "files": {
+        "domains/budget_aggregation/claims/every_norm_proportional_proof.json": "1f06766d62b78615d7edd3e250d1f0c6b8c518a0815aeb72cced7067a33dd4e7",
+        "lean/LoopGT/Domains/BudgetAggregation/Claims/EveryNormProportionalProof.lean": "1d52ea3264fd846f5a233a4b57ac27a2e55dc49642cd4ac0ab4124a7612e9e78"
+      },
+      "imports": {
+        "domains/budget_aggregation/challenges/every_norm_proportional.json": "3a68da4516da15a7df2189256d0f759638956d03ee6241414a9351b4a34e267d",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/EveryNormProportional.lean": "6317e1b2316f4089246f99be076caaf645cda297396f1deb859a0ab7dda8023f",
+        "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "budget_aggregation@every_norm_proportional/calibration/20261211T104100Z"
+      ],
+      "sealed_at": "2026-12-11T12:24:21+00:00"
+    },
+    "budget_aggregation:proportional_unanimous_l2_refutation": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "budget_aggregation@proportional_unanimous_l2",
+        "side": "refutation",
+        "theorem": "LoopGT.BudgetAggregation.ProportionalUnanimousL2Refutation.solution",
+        "value": null
+      },
+      "domain": "budget_aggregation",
+      "files": {
+        "domains/budget_aggregation/claims/proportional_unanimous_l2_refutation.json": "1f4db80a46e90882fb00cd06b042d8cdeb731e41eca8163cd1fe9f98f5013c36",
+        "lean/LoopGT/Domains/BudgetAggregation/Claims/ProportionalUnanimousL2Refutation.lean": "4bff335af2fd50638f353fc25d789e8944be8c87f5bbbcb88b673dc2db781843"
+      },
+      "imports": {
+        "domains/budget_aggregation/challenges/proportional_unanimous_l2.json": "1fc522a0dd6fc04fb884811abb1a608e89d90f053e5c625e194ded5730406d2d",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/ProportionalUnanimousL2.lean": "950a226f29602b5244a0a527f94829f7b662822c6bad5b1c478f2cf1f81c4346",
+        "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "budget_aggregation@proportional_unanimous_l2/calibration/20261211T092528Z"
+      ],
+      "sealed_at": "2026-12-11T14:02:46+00:00"
+    },
+    "budget_aggregation:unanimity_restores_possibility": {
+      "domain": "budget_aggregation",
+      "files": {
+        "domains/budget_aggregation/claims/unanimity_restores_possibility.json": "1cc517059287ac21273efe9040b680ebc4650e42075658d9c8e580b84e9854cd",
+        "lean/LoopGT/Domains/BudgetAggregation/Claims/UnanimityRestoresPossibility.lean": "3345b445b188c6ffc59a6cd9eb04cc5d8dbc46140d78ddb312de2ad4c1a2cae5"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+      },
+      "kind": "claim",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "results/unanimity_restores_possibility/review.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261211T151153Z-reviewer-claude-code-b21c",
+        "sha256": "b35cf6964f8268c273842f8b474f082d77636b6f1196105f8b21d49f0ced5d97"
+      },
+      "sealed_at": "2026-12-11T15:20:11+00:00"
+    },
+    "budget_aggregation@efficient_strategyproof_dictatorship": {
+      "domain": "budget_aggregation",
+      "files": {
+        "domains/budget_aggregation/challenges/efficient_strategyproof_dictatorship.json": "c79629e55b0e46c2b2bd1c1fd096b98cba7ed2a09cb98302b08442d3c105eb05",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/EfficientStrategyproofDictatorship.lean": "61c525ccacd85a8136d3c6544100bc7c6aa33cc0518471669d653f0d76c0df22"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+      },
+      "kind": "challenge",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/budget_aggregation/challenges/efficient_strategyproof_dictatorship_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261211T085705Z-setup_reviewer-claude-code-cf24",
+        "sha256": "8637903dbd535b57e859fa9fe4feeb610adb024512d0b46133a621d28e9ab766"
+      },
+      "sealed_at": "2026-12-11T09:00:26+00:00"
+    },
+    "budget_aggregation@every_norm_proportional": {
+      "domain": "budget_aggregation",
+      "files": {
+        "domains/budget_aggregation/challenges/every_norm_proportional.json": "3a68da4516da15a7df2189256d0f759638956d03ee6241414a9351b4a34e267d",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/EveryNormProportional.lean": "6317e1b2316f4089246f99be076caaf645cda297396f1deb859a0ab7dda8023f"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+      },
+      "kind": "challenge",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/budget_aggregation/challenges/every_norm_proportional_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261211T103618Z-setup_reviewer-claude-code-1444",
+        "sha256": "119f3c8b1920adba6969ffe864f8a0ebf504ff6955414d3eaae1161c3a63d798"
+      },
+      "sealed_at": "2026-12-11T10:41:00+00:00"
+    },
+    "budget_aggregation@mean_distance_l1_many_projects": {
+      "domain": "budget_aggregation",
+      "files": {
+        "domains/budget_aggregation/challenges/mean_distance_l1_many_projects.json": "e96797fd8c8a2433d4a60145aa074e7f47415626222f318b6656699764b43d12",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/MeanDistanceL1ManyProjects.lean": "9fbe95c60a7f225d352bf920871eb12f5bdbd00e4392b848aea113a98419756c"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+      },
+      "kind": "challenge",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/budget_aggregation/challenges/mean_distance_l1_many_projects_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261211T095505Z-setup_reviewer-claude-code-36d9",
+        "sha256": "bded19e2e84640b5d292969b1a6e4944cf47e0f77976b5f8cb891bd33d474594"
+      },
+      "sealed_at": "2026-12-11T09:58:22+00:00"
+    },
+    "budget_aggregation@proportional_unanimous_l2": {
+      "domain": "budget_aggregation",
+      "files": {
+        "domains/budget_aggregation/challenges/proportional_unanimous_l2.json": "1fc522a0dd6fc04fb884811abb1a608e89d90f053e5c625e194ded5730406d2d",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/ProportionalUnanimousL2.lean": "950a226f29602b5244a0a527f94829f7b662822c6bad5b1c478f2cf1f81c4346"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+      },
+      "kind": "challenge",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/budget_aggregation/challenges/proportional_unanimous_l2_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261211T092125Z-setup_reviewer-claude-code-0353",
+        "sha256": "08be09875e949790f2314496e1a2caf6eceebdcdd7767f154f3f6d58a1f25f5b"
+      },
+      "sealed_at": "2026-12-11T09:25:28+00:00"
     },
     "maximin_share": {
       "domain": "maximin_share",

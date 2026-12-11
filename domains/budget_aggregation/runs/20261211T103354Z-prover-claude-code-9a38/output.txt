@@ -1,0 +1,14 @@
+All twelve calibration targets of `budget_aggregation@every_norm_proportional` are proved, and none is false.
+
+Ten of the twelve proofs from the previous run still held. The review had led to changes in two statements, so I rewrote those two proofs in `Calibration/Proof.lean`:
+
+- **`oneEnvironment`:** its statement is now exactly the `Holds` part of `stmt`, so the proof takes that part directly.
+- **`normNotSeminorm`:** the new part says that if `stmt` is false, some valid environment of the class has a counterexample. I proved it by contradiction: with no such counterexample, `witness` gives `stmt`.
+
+I ran these checks:
+
+- **Audit:** `python -m loopgt audit budget_aggregation` exits 0 and reports all 59 theorems of the domain as `proved`. Each, including the twelve, uses only the three standard axioms: `propext`, `Classical.choice` and `Quot.sound`.
+- **Lean lint:** it finds nothing in the four calibration files.
+- **Frozen files:** `freeze check` is OK.
+
+I added the decisions to `notes/calibration_every_norm_proportional.md`. I wrote no `calibration_report.md`, since no target is false or left unproved. Nothing is committed.

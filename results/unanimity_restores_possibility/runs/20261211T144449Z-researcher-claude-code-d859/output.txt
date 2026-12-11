@@ -1,0 +1,12 @@
+Round 2 of `unanimity_restores_possibility` is done and committed as `ea163b8`, with nothing left uncommitted. The last review said REVISE and asked for two wording changes. Both are made, and the theorem and its Lean proof are unchanged.
+
+1.  **Known part credited.** `claim.md` and `summary.md` no longer call it new that the outcome is a division for three projects. Part 1 without its fairness conditions follows from Gershkov, Moldovanu and Shi (2020). I read the cited passages, and the source record now says the paper contains that part.
+2.  **Two or more voters.** `summary.md` now states the theorem of Bai, Xu and Li with that condition.
+
+I also took up three of the reviewer's smaller suggestions, and `claim.md` now says how little the mechanisms for parts 2 and 4 respond to single-minded voters. I left out the two suggestions that would change the theorem. `response.md` has the point-by-point answers.
+
+*   **Trust level:** L1. The audit reports `proved` with the standard axioms only.
+*   **Review level:** the claim is `draft`, and the Setup is `agent`.
+*   **Checks:** `freeze check` passes. Two checks report a difference:
+    *   `freeze check --ref origin/main` finds `frozen.lock` different, because `main` changed it after this branch split off. The branch needs a rebase before its pull request.
+    *   `status` finds no entry in `runs.json` for this run. The pipeline writes that entry.
