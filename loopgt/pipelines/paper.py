@@ -294,6 +294,21 @@ class _Paper:
             self.state.runs.setdefault(line, []).extend(run_ids)
             self.save()
 
+    def _used(self) -> float:
+        """The weighted tokens that the runs of this command have used."""
+        before = self.session.paper_runs or frozenset()
+        return budget.spent(self.root, [
+            run for runs in self.state.runs.values()
+            for run in runs if run not in before
+        ])
+
+    def budget_left(self) -> float | None:
+        """Returns what is left of the paper's budget for the runs of this
+        command, None without a budget. It is above 0: a budget that is
+        spent stops the paper before anything asks (``check_budget``)."""
+        limit = self.options.budget
+        return None if limit is None else max(limit - self._used(), 1.0)
+
     def check_budget(self) -> None:
         """Stops the paper once the runs of this command have spent its
         budget (``budget``); says how much they have spent otherwise.
@@ -304,11 +319,7 @@ class _Paper:
         limit = self.options.budget
         if limit is None:
             return
-        before = self.session.paper_runs or frozenset()
-        used = budget.spent(self.root, [
-            run for runs in self.state.runs.values()
-            for run in runs if run not in before
-        ])
+        used = self._used()
         if used >= limit:
             raise _Stop(f'the budget of {budget.show(limit)} tokens is spent: '
                         f'the runs of this command used {budget.show(used)}, '

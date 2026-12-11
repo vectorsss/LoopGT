@@ -102,9 +102,13 @@ else:
 *   `arguments`: the arguments that the menu lists for that action, and no
     other; `{}` if you give none.
 *   `why`: two to five sentences, at most 1200 characters. What in the
-    digest made you choose, and what you expect of the step. It is
-    published with the runs of the unit.
+    digest made you choose, and what you expect of the step. It is kept
+    with the step in the record of the task.
 *   No other field.
+
+End your run with the action and its reason once more, in two or three
+lines: of a run, its record, its task and its closing lines are published
+with the runs of the unit, and `decision.json` is not.
 
 Code checks the file against the menu before anything starts. A decision
 that does not pass is asked for once more, and then the default policy

@@ -104,13 +104,19 @@ def wanted(attempts: Sequence[Mapping], searches: Sequence[Mapping]) -> bool:
     """
     if not attempts:
         return False
-    last = max(int(attempt.get('round') or 0) for attempt in attempts)
+    # The rounds are counted from 1 on each base, so the last round is
+    # that of the base of the last attempt.
+    base = attempts[-1].get('base')
+    own = [(place, attempt)
+           for place, attempt in enumerate(attempts, 1)
+           if attempt.get('base') == base]
+    last = max(int(attempt.get('round') or 0) for _, attempt in own)
     stalled = not any(
         attempt.get('outcome') == _VERIFIED
-        for attempt in attempts
+        for _, attempt in own
         if int(attempt.get('round') or 0) == last)
-    held = max((place for place, attempt in enumerate(attempts, 1)
-                if attempt.get('outcome') == _VERIFIED),
+    held = max((
+        place for place, attempt in own if attempt.get('outcome') == _VERIFIED),
                default=0)
     return stalled and not any(
         int(search.get('attempts') or 0) >= held for search in searches)
@@ -137,10 +143,13 @@ def task(challenge: challenges.Challenge, digest: str) -> str:
 
 
 def _text(value: object, longest: int) -> str | None:
-    """A non-empty text of at most ``longest`` characters, or None."""
+    """A non-empty text of at most ``longest`` characters, on one line,
+    or None. What a search wrote goes into briefs and digests, where a
+    line break of its own could pass for a heading of theirs."""
     if not isinstance(value, str) or not value.strip():
         return None
-    return value.strip() if len(value.strip()) <= longest else None
+    line = ' '.join(value.split())
+    return line if len(line) <= longest else None
 
 
 def parse(found: object) -> tuple[Found | None, list[str]]:

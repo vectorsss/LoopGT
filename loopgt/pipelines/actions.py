@@ -41,8 +41,10 @@ A decision
      "arguments": {"sides": ["upper", "upper"]},
      "why": "Two attempts on the lower side failed at the same ..."}
 
-``why`` is a few sentences for a reader: it is recorded with the step and
-published with the runs of the unit, and no code acts on it.
+``why`` is a few sentences for a reader: it is recorded with the step, and
+no code acts on it. What is published with the runs of the unit is the
+Orchestrator's run, as any run: its record, its task and its closing lines,
+where its prompt has it say the decision once more.
 """
 
 from collections.abc import Mapping, Sequence

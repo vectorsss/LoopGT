@@ -207,6 +207,7 @@ class SolveOutcome:
         ended: Why this invocation ended, as its last step says.
         paused: Whether the pause switch ended it (``executor``): its
             rounds are then not over.
+        capped: Whether the cap ended it, with something left to start.
     """
     challenge: str
     best: dict[str, dict]
@@ -219,6 +220,7 @@ class SolveOutcome:
     searches: tuple[dict, ...] = ()
     ended: str = ''
     paused: bool = False
+    capped: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
@@ -811,6 +813,25 @@ def roles(options: SolveOptions) -> tuple[str, ...]:
     return tuple(found)
 
 
+def _calibrated(root: pathlib.Path, domain: str,
+                question: str) -> challenges.Challenge:
+    """Loads a challenge that Solvers may start on.
+
+    Raises:
+        PipelineError: If it cannot be read or is not calibrated.
+    """
+    try:
+        challenge = challenges.load(root, domain, question)
+    except challenges.ChallengeError as error:
+        raise pipeline.PipelineError(str(error)) from error
+    if seal.uncalibrated(root, challenge.unit) is not None:
+        raise pipeline.PipelineError(
+            f'{challenge.unit}: Solvers start only on a sealed or frozen, '
+            f'calibrated challenge, since no solution of another is sealed: '
+            f'{seal.uncalibrated(root, challenge.unit)}')
+    return challenge
+
+
 def _require_packages(root: pathlib.Path, git_runner: delivery.Runner) -> None:
     """Refuses to start where the Lean packages are not as the manifest
     says: no attempt could be checked against them."""
@@ -821,17 +842,20 @@ def _require_packages(root: pathlib.Path, git_runner: delivery.Runner) -> None:
             'attempt could be checked against them: ' + '; '.join(found))
 
 
-def start(root: pathlib.Path,
-          domain: str,
-          question: str,
-          options: SolveOptions,
-          environ: Mapping[str, str] | None = None,
-          executor: runner.Executor = runner.run_subprocess,
-          runner_factory: seal_solutions.RunnerFactory = seal_solutions.
-          subprocess_runner,
-          git_runner: delivery.Runner = delivery.run_subprocess,
-          log: pipeline.Log = pipeline.log_to_stderr,
-          attempts: bool = True) -> tuple[solve_steps.Task, pipeline.Context]:
+def start(
+    root: pathlib.Path,
+    domain: str,
+    question: str,
+    options: SolveOptions,
+    environ: Mapping[str, str] | None = None,
+    executor: runner.Executor = runner.run_subprocess,
+    runner_factory: seal_solutions.RunnerFactory = seal_solutions.
+    subprocess_runner,
+    git_runner: delivery.Runner = delivery.run_subprocess,
+    log: pipeline.Log = pipeline.log_to_stderr,
+    attempts: bool = True,
+    started: list[str] | None = None
+) -> tuple[solve_steps.Task, pipeline.Context]:
     """Checks that the steps on a challenge can start, and returns their
     task with the context of its runs; the arguments and what is raised are
     those of ``solve``. Nothing has started when it returns. Without
@@ -842,15 +866,7 @@ def start(root: pathlib.Path,
             'solvers is a number from 1, and rounds a number from 0')
     if options.budget is not None and options.budget <= 0:
         raise pipeline.PipelineError('a budget is above 0')
-    try:
-        challenge = challenges.load(root, domain, question)
-    except challenges.ChallengeError as error:
-        raise pipeline.PipelineError(str(error)) from error
-    if seal.uncalibrated(root, challenge.unit) is not None:
-        raise pipeline.PipelineError(
-            f'{challenge.unit}: Solvers start only on a sealed or frozen, '
-            f'calibrated challenge, since no solution of another is sealed: '
-            f'{seal.uncalibrated(root, challenge.unit)}')
+    challenge = _calibrated(root, domain, question)
     repository = delivery.Repository(root, git_runner)
     if not repository.is_clean():
         raise delivery.DeliveryError(
@@ -868,9 +884,18 @@ def start(root: pathlib.Path,
         _require_packages(root, git_runner)
     base = repository.git('rev-parse', 'HEAD')
     return solve_steps.Task(
-        _Scheduler(root, challenge, base, options, environ, executor,
-                   runner_factory, repository, git_runner, log,
-                   solve_state.load(root, challenge.unit, base))), context
+        _Scheduler(root,
+                   challenge,
+                   base,
+                   options,
+                   environ,
+                   executor,
+                   runner_factory,
+                   repository,
+                   git_runner,
+                   log,
+                   solve_state.load(root, challenge.unit, base),
+                   run_ids=[] if started is None else started)), context
 
 
 def solve(root: pathlib.Path,
@@ -882,7 +907,8 @@ def solve(root: pathlib.Path,
           runner_factory: seal_solutions.RunnerFactory = seal_solutions.
           subprocess_runner,
           git_runner: delivery.Runner = delivery.run_subprocess,
-          log: pipeline.Log = pipeline.log_to_stderr) -> SolveOutcome:
+          log: pipeline.Log = pipeline.log_to_stderr,
+          started: list[str] | None = None) -> SolveOutcome:
     """Runs the steps of the Solvers on a sealed challenge, from HEAD.
 
     Args:
@@ -898,6 +924,9 @@ def solve(root: pathlib.Path,
             the audit; tests replace it.
         git_runner: Replaces git in tests.
         log: Receives progress lines.
+        started: A list that takes each run of this invocation when it
+            has ended, for a caller that must know of them even if this
+            raises.
 
     Returns:
         The outcome (module docstring).
@@ -909,8 +938,16 @@ def solve(root: pathlib.Path,
         run_record.RunRefusedError: If a role would run at a permission
             level that a headless run cannot work at.
     """
-    task, context = start(root, domain, question, options, environ, executor,
-                          runner_factory, git_runner, log)
+    task, context = start(root,
+                          domain,
+                          question,
+                          options,
+                          environ,
+                          executor,
+                          runner_factory,
+                          git_runner,
+                          log,
+                          started=started)
     scheduler = task.scheduler
     ended = executor_lib.run(
         task,
@@ -922,4 +959,5 @@ def solve(root: pathlib.Path,
         log=log)
     return dataclasses.replace(scheduler.outcome(),
                                ended=ended.why,
-                               paused=ended.paused)
+                               paused=ended.paused,
+                               capped=ended.by == executor_lib.CAP)

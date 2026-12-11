@@ -48,6 +48,7 @@ from loopgt.launcher import run_record
 from loopgt.launcher import runner
 from loopgt.pipelines import actions
 from loopgt.pipelines import delivery
+from loopgt.pipelines import executor as executor_lib
 from loopgt.pipelines import orchestrator
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import seal_solutions
@@ -119,6 +120,7 @@ class AutoSolveOutcome:
             before a round or a step, without the runs they started.
         ended: Why the rounds of this invocation ended.
         paused: Whether the pause switch ended them: they are not over.
+        capped: Whether the cap ended them, with something left to start.
     """
     challenge: str
     attempts: int
@@ -129,6 +131,7 @@ class AutoSolveOutcome:
     run_ids: tuple[str, ...] = ()
     ended: str = ''
     paused: bool = False
+    capped: bool = False
 
 
 def _subject(question: str, best: Mapping[str, str | None]) -> str:
@@ -303,6 +306,10 @@ def decide(root: pathlib.Path,
             the question, or the steps could not start (``solve.solve``).
     """
     environ = os.environ if environ is None else environ
+    if executor_lib.pause_file(root).exists():
+        raise pipeline.PipelineError(
+            f'{executor_lib.pause_file(root).relative_to(root)} exists, so '
+            'no run starts; remove it to ask the Orchestrator')
     task, context = solve.start(root,
                                 _domain(root, question, environ),
                                 question,
@@ -346,7 +353,8 @@ def auto_solve(root: pathlib.Path,
                runner_factory: seal_solutions.RunnerFactory = seal_solutions.
                subprocess_runner,
                git_runner: delivery.Runner = delivery.run_subprocess,
-               log: pipeline.Log = pipeline.log_to_stderr) -> AutoSolveOutcome:
+               log: pipeline.Log = pipeline.log_to_stderr,
+               started: list[str] | None = None) -> AutoSolveOutcome:
     """Runs Solvers on a challenge and delivers its solutions.
 
     Args:
@@ -360,6 +368,8 @@ def auto_solve(root: pathlib.Path,
             the audit; tests replace it.
         git_runner: Replaces git and gh in tests.
         log: Receives progress lines.
+        started: A list that takes each run of this invocation when it
+            has ended (``solve.solve``).
 
     Returns:
         The outcome (module docstring).
@@ -388,7 +398,8 @@ def auto_solve(root: pathlib.Path,
                           executor=executor,
                           runner_factory=runner_factory,
                           git_runner=git_runner,
-                          log=log)
+                          log=log,
+                          started=started)
     found, delivered = _Delivery(
         root, repository, outcome.challenge, question, options.deliver, log,
         options.merge == delivery.MERGE_WAIT).every(outcome)
@@ -406,4 +417,5 @@ def auto_solve(root: pathlib.Path,
                                                        left)),
         run_ids=outcome.run_ids,
         ended=outcome.ended,
-        paused=outcome.paused)
+        paused=outcome.paused,
+        capped=outcome.capped)

@@ -1356,8 +1356,8 @@ can make a result count: Lean, the checkers and the gate decide that, as
 before, and a wrong decision costs tokens, which a cap in code bounds.
 
 *   **Actions** (`loopgt/pipelines/actions.py`). An action is a named unit
-    of work with a cost (none, one run, a round of runs) and a small set of
-    typed arguments. Before each step a task says which actions are
+    of work with a cost (none, one run, a round of runs, a whole task) and
+    a small set of typed arguments. Before each step a task says which actions are
     allowed now and with which arguments: its menu.
 *   **The executor** (`loopgt/pipelines/executor.py`). Code, written once
     for every task. Before each step it reads the pause switch, asks the
@@ -1377,8 +1377,8 @@ Without an Orchestrator the task's **default policy** decides: the order
 that the pipeline had before, as rules in code. The Orchestrator is off by
 default, so a command without `--orchestrator` does what it did.
 
-**The first task is the rounds on one challenge** (`loopgt/pipelines/
-solve_steps.py`). Its actions:
+**The first task is the rounds on one challenge**
+(`loopgt/pipelines/solve_steps.py`). Its actions:
 
 | Action | Cost | What it does | On the menu |
 |---|---|---|---|
@@ -1401,10 +1401,13 @@ python -m loopgt auto-paper <d> --source <paper> --auto-solve --orchestrator
     `--informal`, whose provers run in a fixed order.
 *   **The cap.** `--budget` is the cap of the task, in weighted tokens
     (below, "Profiles"). The runs of the command count toward it with the
-    runs they started, the Orchestrator's among them. Once it is spent no
-    action with a cost is on the menu, so the task stops; an action that
-    has started runs to its end. `--estimate --orchestrator` says that the
-    table is the default policy's and no prediction: give a cap.
+    runs they started, the Orchestrator's among them. It is read before
+    every step. Once it is spent no action with a cost is on the menu, so
+    the task stops, and no run of the Orchestrator starts above it; an
+    action that has started runs to its end. `--estimate --orchestrator`
+    says that the table is the default policy's and no prediction: give a
+    cap. In a paper, the steps on a challenge that an Orchestrator
+    decides are bounded by what is left of the paper's `--budget`.
 *   **A decision that does not pass.** A decision that is not on the menu,
     or a run that wrote none, is asked for once more, with what was wrong.
     After two tries the default policy decides that step, and after two
@@ -1414,7 +1417,7 @@ python -m loopgt auto-paper <d> --source <paper> --auto-solve --orchestrator
     on the challenge as it stands, prints its decision beside the default
     policy's, and carries nothing out: one short run, no Solver, and the
     record of the attempts is not written. It exits with 0 if the decision
-    passes the menu.
+    passes the menu. It starts no run while the pause switch is set.
 *   **The record.** Every step is kept in
     `runs/solve/<d>@<question>.json` under `steps`: the action and its
     arguments, who decided it (`orchestrator`, `default policy` or `cap`)
@@ -1422,11 +1425,18 @@ python -m loopgt auto-paper <d> --source <paper> --auto-solve --orchestrator
     the task goes on after the last step. The Orchestrator's runs are runs
     as any other, with `prompt.md` and `output.txt`, and they are
     delivered with the runs of the solution that their round led to, as a
-    planner's are: a reader sees why the system did what it did.
+    planner's are: a reader sees why the system did what it did. Its
+    `decision.json` is not published, so its prompt has it say the
+    decision and the reason once more in its closing lines, which are.
+    What ended the task after the last round, the Orchestrator's last
+    decisions and a search whose conclusion stopped it, goes with the
+    first solution delivered.
 *   **Pausing.** While the file `runs/PAUSED` exists, no executor starts
     an action: a task that finds it ends as it is, with its record kept,
     and goes on when the command runs again without the file. A person
-    makes the file and removes it, by hand. The switch holds for every
+    makes the file and removes it, by hand. It is read before each step,
+    and once more after a decision that a run made, which is then not
+    carried out. The switch holds for every
     task of the executor: the rounds on a challenge, a batch of questions
     (below), and the stages of a paper, which `auto-paper` runs as the
     actions of a task too (`loopgt/pipelines/paper_stages.py`). A paper
@@ -1482,27 +1492,44 @@ runs it, never an agent from inside its run.
     also decides the steps on each question; `--budget` is then required.
 *   **One cap.** `--budget` bounds every run of the batch over every
     start of the command: a question gets what is left when it starts,
-    and once the cap is spent none starts. `--estimate` prints what the
-    Solvers of each question would take, and starts nothing.
+    and once the cap is spent none starts. A run counts when it has ended,
+    whatever became of its question: also if the delivery then failed.
+    `--estimate` prints what the Solvers of each question would take, and
+    starts nothing.
 *   **The pull requests.** With `--deliver pr`, `--merge auto` leaves
     each to the policy on `main` (`ci/policy.json`): the workflow that
     merges takes one that needs no person once its checks passed
     (`docs/ci.md`, "Merging without a person"). `--merge wait` opens each
-    with the label `hold`, which keeps it for a person. A start can only
+    with the label `hold`, which keeps it for a person, and which the
+    repository must have: this one does, a fork may not. A start can only
     hold back: nothing that it says makes a pull request merge.
     `auto-solve` takes `--merge` too.
 *   **What does not stop it.** A question whose work cannot start or
-    fails is set aside with the reason, and the batch goes on. What waits
-    for a person is an entry in `notes/inbox.md`: a pull request that is
-    kept for a person, sides that cross, a merged solution that does not
-    pass the audit, solutions that were not merged when the batch sealed.
+    fails is set aside with the reason, and the batch goes on; so is a
+    seal that cannot be made, for example because `main` cannot be
+    brought up to date. What waits for a person is an entry in
+    `notes/inbox.md`: a pull request that is kept for a person, sides
+    that cross, a merged solution that does not pass the audit, solutions
+    that were not merged when the batch sealed. Two things end it: a work
+    tree that is not clean when it starts, and a seal that failed half-way
+    and left changes that are not committed, which a person looks at.
 *   **Started again**, with the same questions or the same `--name`, the
     batch goes on from its record, `runs/batch/<name>.json`: it works on
-    what is left and seals what was merged since. It does not wait for a
-    merge and it does not rebase a pull request that fell behind `main`:
-    that one needs `python -m loopgt redeliver <branch>`.
-*   **Exit.** 0 once every question was worked on; 1 while one is left,
-    or the pause switch ended it.
+    what is not done and seals what was merged since. Not done is a
+    question that was not started, one that the pause switch stopped, one
+    whose rounds the cap ended with more to start, and one that was set
+    aside: its rounds go on where they were, and what holds is delivered.
+    The batch does not wait for a merge and it does not rebase a pull
+    request that fell behind `main`: that one needs `python -m loopgt
+    redeliver <branch>`. A seal that it left on a branch is not made a
+    second time; if that pull request is closed, `seal-solutions` makes
+    the seal.
+*   **Its Orchestrator's runs.** A run that chose the next question
+    belongs to the batch, not to a question, so no solution carries it:
+    its record stays in `runs/` on the operator's machine, and the step
+    with its reason in the record of the batch.
+*   **Exit.** 0 once the work on every question is done; 1 while one is
+    not, set aside ones among them, or the pause switch ended it.
 
 ### Informal provers on one challenge
 
@@ -1791,11 +1818,14 @@ a meter of it: a counter it does not know, or a run that reports none, counts
 nothing. A profile may set a budget too (`"budget": 10000000`).
 
 `auto-solve <question> --budget 10M` caps one command of `auto-solve` in
-the same way. Before each round the scheduler adds up the tokens of the
-Solvers', the planners' and the Advisors' runs of this command, with the
-runs they started; once they reach
-the budget no further round starts, what the rounds verified is delivered,
-and the next run of the command goes on with the rounds that are left.
+the same way. Before each step, a round of Solvers as well as the run of a
+planner, an Advisor or a search before one, the executor adds up the
+tokens of the runs of this command, with the runs they started; once they
+reach the budget nothing further starts, what the rounds verified is
+delivered, and the next run of the command goes on where this one stopped.
+What an Advisor or a planner wrote for a round that the budget kept from
+starting is kept with the record of the challenge, and that round uses it
+when the command is run again on the same commit.
 
 Fewer challenges are fewer, not worse: the questions that the survey ranks
 first become challenges, the others stay open in the register for a later

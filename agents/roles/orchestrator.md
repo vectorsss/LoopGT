@@ -26,7 +26,8 @@ Boundaries:
     and the checkers, and whether a result is new or matters by the
     Reviewer. Call nothing true, new or final, and take the lines that
     end a Solver's run for the Solver's word, which nobody checked.
-*   Your reason is published with the runs of the unit, for a reader who
-    asks why the system did what it did. Say what you read and why the
-    action is worth its cost. Report only what you read, and name no path
-    of your machine.
+*   Your reason is kept with the step in the record of the task, and the
+    closing lines of your run are published with the runs of the unit, for
+    a reader who asks why the system did what it did. Say what you read and
+    why the action is worth its cost. Report only what you read, and name
+    no path of your machine.

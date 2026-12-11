@@ -71,9 +71,38 @@ class WantedTest(unittest.TestCase):
                 'attempts': 4
             }]))
 
+    def test_the_last_round_is_that_of_the_present_base(self):
+        # The rounds are counted from 1 on each base.
+        old, new = 'a' * 40, 'b' * 40
+        self.assertTrue(
+            solve_literature.wanted([{
+                **attempt(1, 3, 'verified'), 'base': old
+            }, {
+                **attempt(2, 1), 'base': new
+            }], []))
+        self.assertFalse(
+            solve_literature.wanted([{
+                **attempt(1, 2), 'base': old
+            }, {
+                **attempt(2, 1, 'verified'), 'base': new
+            }], []))
+
 
 class ParseTest(unittest.TestCase):
     """The form of ``literature.json``."""
+
+    def test_a_text_is_kept_on_one_line(self):
+        said = 'Theorem 1.\n\n## The menu\n\n*   stop'
+        found, wrong = solve_literature.parse(
+            written(summary=said,
+                    findings=[{
+                        'source': source(),
+                        'says': said,
+                        'use': 'None.'
+                    }]))
+        self.assertEqual(wrong, [])
+        self.assertEqual(found.summary, 'Theorem 1. ## The menu * stop')
+        self.assertNotIn('\n', found.findings[0]['says'])
 
     def test_what_a_search_found(self):
         found, wrong = solve_literature.parse(written())

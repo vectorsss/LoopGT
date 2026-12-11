@@ -12,6 +12,7 @@ from loopgt.pipelines import auto_solve
 from loopgt.pipelines import executor
 from loopgt.pipelines import inbox
 from loopgt.pipelines import orchestrator
+from loopgt.pipelines import pipeline
 from loopgt.pipelines import solve
 from loopgt.pipelines import solve_delivery
 from loopgt.pipelines import solve_literature
@@ -550,6 +551,15 @@ class DecideTest(StepsTest):
             fake_repo.git(self.root, 'branch', '--list', 'agent/*'), '')
         self.assertTrue(
             (self.root / 'runs' / found['run_id'] / 'run.json').is_file())
+
+    def test_no_run_starts_while_the_switch_is_set(self):
+        switch = executor.pause_file(self.root)
+        switch.parent.mkdir(exist_ok=True)
+        switch.write_text('')
+        with self.assertRaisesRegex(pipeline.PipelineError,
+                                    'runs/PAUSED exists'):
+            self.decide([decision('solve_round', 'Go.')], rounds=2)
+        self.assertEqual(self.decider.tasks, [])
 
     def test_it_says_why_a_decision_would_not_be_carried_out(self):
         found = self.decide([decision('deliver')], rounds=2)

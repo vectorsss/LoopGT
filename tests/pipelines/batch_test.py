@@ -286,6 +286,90 @@ class BatchTest(_Case):
 
 
 @unittest.skipUnless(shutil.which('git'), 'git is not installed')
+class UnfinishedTest(_Case):
+    """Questions whose work a start did not finish."""
+
+    def test_the_runs_of_a_question_that_fails_count_for_the_cap(self):
+
+        def work(_root, question, *_, started=None, **__):
+            if question == 'first':
+                # Its Solvers ran, and then the delivery failed.
+                started += ['run-a', 'run-b']
+                raise delivery.DeliveryError('gh pr create failed')
+            return solved(question)
+
+        self.solving.side_effect = work
+        self.tokens = {'run-a': 30, 'run-b': 30}
+        outcome = self.run_batch(questions=('first', 'second'), cap=100.0)
+        self.assertEqual(outcome.used, 60.0)
+        self.assertEqual(self.solving.call_args.args[2].scheduler.budget, 40.0)
+        record = json.loads(
+            batch.state_path(self.root, outcome.name).read_text())
+        self.assertEqual(record['run_ids'], ['run-a', 'run-b', 'run-second'])
+
+    def test_a_new_start_takes_up_what_was_set_aside(self):
+        failing = ['second']
+
+        def work(_root, question, *_, **__):
+            if question in failing:
+                raise pipeline.PipelineError('no network')
+            return solved(question)
+
+        self.solving.side_effect = work
+        outcome = self.run_batch()
+        # Set aside, it is not tried twice in one start, and it is not done.
+        self.assertEqual(self.worked_on(), list(QUESTIONS))
+        self.assertEqual(outcome.left, ('second',))
+        failing.clear()
+        again = self.run_batch()
+        self.assertEqual(self.worked_on(), [*QUESTIONS, 'second'])
+        self.assertEqual(again.left, ())
+        self.assertNotIn('failed', again.tasks['second'])
+
+    def test_a_question_that_fails_keeps_what_it_had_delivered(self):
+        switch = executor.pause_file(self.root)
+
+        def stopped(_root, question, *_, **__):
+            # The switch appears during its rounds; one solution holds.
+            switch.parent.mkdir(exist_ok=True)
+            switch.write_text('')
+            return dataclasses.replace(solved(question), paused=True)
+
+        self.solving.side_effect = stopped
+        self.run_batch(questions=('first',))
+        switch.unlink()
+        self.solving.side_effect = pipeline.PipelineError('no network')
+        outcome = self.run_batch(questions=('first',))
+        self.assertEqual(outcome.tasks['first']['failed'], 'no network')
+        self.assertEqual(
+            [found['unit'] for found in outcome.tasks['first']['solutions']],
+            ['toy:first_upper_2'])
+        self.assertEqual(outcome.waiting, ('toy:first_upper_2',))
+
+    def test_a_question_that_the_cap_cut_short_is_not_done(self):
+        self.solving.side_effect = lambda root, question, *_, **__: (
+            dataclasses.replace(solved(question, value=None), capped=True))
+        self.tokens = {'run-first': 50}
+        outcome = self.run_batch(questions=('first', 'second'), cap=40.0)
+        self.assertEqual(self.worked_on(), ['first'])
+        self.assertEqual(outcome.left, ('first', 'second'))
+        self.assertIn('the cap ended its rounds', outcome.steps[0]['result'])
+        # With a cap for what follows, a new start goes on with it.
+        self.solving.side_effect = (
+            lambda root, question, *_, **__: solved(question))
+        again = self.run_batch(questions=('first', 'second'), cap=4000.0)
+        self.assertEqual(self.worked_on(), ['first', 'first', 'second'])
+        self.assertEqual(again.left, ())
+
+    def test_it_starts_on_a_clean_work_tree(self):
+        (self.root / 'left.txt').write_text('an edit\n')
+        with self.assertRaisesRegex(delivery.DeliveryError,
+                                    'uncommitted changes'):
+            self.run_batch()
+        self.solving.assert_not_called()
+
+
+@unittest.skipUnless(shutil.which('git'), 'git is not installed')
 class SealTest(_Case):
     """The seal of what a batch delivered."""
 
@@ -331,6 +415,43 @@ class SealTest(_Case):
         third = self.run_batch(seal=True)
         self.assertEqual(self.sealing.call_count, 2)
         self.assertEqual(third.steps[-1]['action'], 'stop')
+
+    def test_a_solution_that_someone_else_sealed_does_not_wait(self):
+        with mock.patch.object(
+                batch.seal, 'level', lambda root, unit: batch.seal.AGENT
+                if unit == 'toy:first_upper_2' else batch.seal.DRAFT):
+            outcome = self.run_batch(seal=True)
+        self.assertEqual(self.sealing.call_args.kwargs['claims'],
+                         ['toy:second_upper_2', 'toy:third_upper_2'])
+        self.assertNotIn('toy:first_upper_2', outcome.waiting)
+
+    def test_a_seal_that_cannot_be_made_is_set_aside(self):
+        # With a delivery that pushes, main is brought up to date first;
+        # this repository has no remote, so that fails.
+        solving = auto_solve.AutoSolveOptions(deliver=delivery.PUSH)
+        outcome = self.run_batch(questions=('first',),
+                                 seal=True,
+                                 solving=solving)
+        self.sealing.assert_not_called()
+        self.assertEqual([step['action'] for step in outcome.steps],
+                         ['solve', 'seal', 'stop'])
+        self.assertTrue(outcome.steps[1]['result'].startswith('not sealed: '))
+        self.assertEqual(outcome.waiting, ('toy:first_upper_2',))
+        self.assertTrue(
+            any('could not seal 1 solution(s)' in entry
+                for entry in self.inbox()))
+
+    def test_a_seal_that_leaves_changes_ends_the_batch(self):
+
+        def half(root, **_):
+            (root / 'sealed.lock').write_text('half a seal\n')
+            raise pipeline.PipelineError('the audit could not start')
+
+        self.sealing.side_effect = half
+        with self.assertRaisesRegex(
+                pipeline.PipelineError,
+                'left changes that are not committed.*could not start'):
+            self.run_batch(questions=('first',), seal=True)
 
     def test_a_merged_solution_that_does_not_pass_reaches_the_inbox(self):
         self.sealing.return_value = seal_solutions.SealSolutionsOutcome(

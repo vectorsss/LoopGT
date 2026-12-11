@@ -27,6 +27,8 @@ FIRST = '20261205T100000Z-solver-claude-code-1a1a'
 SECOND = '20261205T100000Z-solver-claude-code-2b2b'
 THIRD = '20261205T110000Z-solver-claude-code-3c3c'
 HELPER = '20261205T101500Z-explorer-claude-code-4d4d'
+SEARCH = '20261205T113000Z-reviewer-claude-code-7a7a'
+LATE_SEARCH = '20261205T114000Z-reviewer-claude-code-8b8b'
 
 
 def _attempt(run_id: str, side: str, said: str = 'none', number: int = 1):
@@ -62,7 +64,7 @@ class _TestCase(unittest.TestCase):
         (folder / 'prompt.md').write_text('Solve the challenge.\n')
         (folder / 'output.txt').write_text('Done.\n')
 
-    def outcome(self, best, attempts, plans=(), advice=()):
+    def outcome(self, best, attempts, plans=(), advice=(), searches=()):
         """What the scheduler found, as far as a delivery reads it."""
         return solve.SolveOutcome(challenge=UNIT,
                                   best=best,
@@ -70,7 +72,8 @@ class _TestCase(unittest.TestCase):
                                   crossing='',
                                   run_ids=(),
                                   plans=tuple(plans),
-                                  advice=tuple(advice))
+                                  advice=tuple(advice),
+                                  searches=tuple(searches))
 
 
 class CarriedTest(_TestCase):
@@ -158,6 +161,37 @@ class CarriedTest(_TestCase):
         self.assertEqual(found['upper'].taken, (FIRST, THIRD, ADVISOR, PLANNER))
         # The run of a round that delivers nothing is not published.
         self.assertNotIn(LATE_ADVISOR, found['upper'].runs)
+
+    def test_a_search_that_ended_the_task_goes_with_the_first_solution(self):
+        base = 'b' * 40
+        for run_id in (FIRST, SEARCH, LATE_SEARCH):
+            self.run_of(run_id)
+        attempts = [_attempt(FIRST, 'upper')]
+        best = {'upper': _best(FIRST, 'upper', UPPER)}
+
+        def search(run_id, conclusion):
+            return {
+                'base': base,
+                'round': 2,
+                'run_id': run_id,
+                'conclusion': conclusion
+            }
+
+        # After the one round, a search found the question answered in
+        # print, and the task stopped there.
+        found = solve_delivery.carried(
+            self.root,
+            self.outcome(best, attempts, searches=[search(SEARCH, 'answered')]),
+            [])
+        self.assertEqual(found['upper'].runs, (SEARCH, FIRST))
+        # A search that stopped nothing waits for its round, as the run of
+        # an Advisor does.
+        found = solve_delivery.carried(
+            self.root,
+            self.outcome(best,
+                         attempts,
+                         searches=[search(LATE_SEARCH, 'technique')]), [])
+        self.assertEqual(found['upper'].runs, (FIRST,))
 
     def test_a_run_that_a_record_cannot_keep_is_left_out(self):
         self.run_of(FIRST)

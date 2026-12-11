@@ -10,6 +10,7 @@ from unittest import mock
 
 from loopgt.core import seal
 from loopgt.core import solutions
+from loopgt.pipelines import executor
 from loopgt.pipelines import paper
 from loopgt.pipelines import paper_record
 from loopgt.pipelines import solve
@@ -343,6 +344,52 @@ class AutoSolveTest(paper_test.PaperTestCase):
             entry['run_id'] for entry in self.solution_runs(outcome.branch))
         self.assertEqual(solve_delivery.delivered(self.root, f'toy@{QUESTION}'),
                          [run_id])
+
+    def test_rounds_that_the_switch_stopped_go_on_in_the_next_run(self):
+        switch = executor.pause_file(self.root)
+
+        class Lines(list):
+            """The log, which makes the switch when the first round
+            starts: the round runs to its end, and nothing follows it."""
+
+            def append(self, line):
+                super().append(line)
+                if ': round 1, ' in line:
+                    switch.parent.mkdir(exist_ok=True)
+                    switch.write_text('')
+
+        self.lines = Lines()
+        first = solutions.claim_name(QUESTION, 'lower',
+                                     fractions.Fraction(4, 3))
+        outcome = self.solve_paper({'lower': [{
+            'value': '4/3'
+        }]},
+                                   solve_rounds=2)
+        self.assertFalse(outcome.complete)
+        self.assertIn('runs/PAUSED exists', outcome.stopped)
+        # Nothing of the challenge is delivered while its rounds are open.
+        self.assertFalse(
+            any(
+                line.startswith('solve ')
+                for line in self.stages(outcome.branch)))
+        switch.unlink()
+        self.lines = []
+        outcome = self.solve_paper({'lower': [{
+            'value': '17/12'
+        }]},
+                                   source=None,
+                                   solve_rounds=2)
+        self.assertTrue(outcome.complete, outcome.stopped)
+        stages = self.stages(outcome.branch)
+        self.assertIn(f'solve toy:{SOLUTION}', stages)
+        self.assertNotIn(f'solve toy:{first}', stages)
+        # The run of the first round is the challenge's: what it verified
+        # was beaten, and no stage has its claim.
+        runs = sorted(run['stage']
+                      for run in self.paper_record(outcome.branch)['runs']
+                      if run['stage'].startswith('solve '))
+        self.assertEqual(runs,
+                         [f'solve toy:{SOLUTION}', f'solve toy@{QUESTION}'])
 
     def test_a_solve_stage_that_fails_the_gate_stays_aside(self):
 

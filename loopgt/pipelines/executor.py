@@ -24,8 +24,11 @@ The cap
 A task may have a cap, in weighted tokens (``budget``), which the owner
 gave with the go at its start. The runs of the task count toward it with
 the runs they started, the Orchestrator's among them. Once they have spent
-it, no action with a cost is on the menu, so the task stops. An action that
-has started runs to its end: the cap bounds what starts.
+it, no action with a cost is on the menu, so the task stops, and what is
+left on the menu is the default policy's to decide: no run of the
+Orchestrator starts above the cap. It is read before every step, not only
+before a round of several. An action that has started runs to its end: the
+cap bounds what starts.
 
 Who decides
 ===========
@@ -50,7 +53,9 @@ Pausing
 executor starts an action. A task that finds it ends as it is, with its
 record kept, and goes on when it is started again without the file. A
 person makes the file and removes it, by hand; an action that is running
-when it appears runs to its end.
+when it appears runs to its end. The switch is read before each step, and
+once more after a decision that a run made, since that run takes minutes:
+such a decision is then not carried out and not kept, and its run counts.
 """
 
 from collections.abc import Callable, Sequence
@@ -144,7 +149,8 @@ def _afford(task: Task, menu: Sequence[actions.Offer], cap: int | None,
     "The cap").
 
     Returns:
-        The menu that is left, and why it is shorter, or ''.
+        The menu that is left, and why it is shorter, or '' if the cap took
+        nothing from it.
     """
     if cap is None:
         return list(menu), ''
@@ -157,7 +163,8 @@ def _afford(task: Task, menu: Sequence[actions.Offer], cap: int | None,
            f'this command used {budget.show(used)}, weighted, so nothing '
            'further starts. Run it again to go on, with a budget for what '
            'follows')
-    return [offer for offer in menu if offer.action.cost == actions.NONE], why
+    left = [offer for offer in menu if offer.action.cost == actions.NONE]
+    return left, why if len(left) < len(menu) else ''
 
 
 def _ask(task: Task, menu: Sequence[actions.Offer], orchestrator: Orchestrator,
@@ -233,6 +240,16 @@ def _decide(task: Task, menu: Sequence[actions.Offer], spent: str,
     }
 
 
+def _paused(task: Task, root: pathlib.Path, steps: int,
+            log: pipeline.Log) -> Ended:
+    """Ends an invocation that found the switch (module docstring,
+    "Pausing")."""
+    why = (f'{pause_file(root).relative_to(root)} exists, so nothing starts; '
+           'remove it and run the command again to go on')
+    log(f'{task.unit}: paused: {why}')
+    return Ended(why, '', steps, paused=True)
+
+
 def run(task: Task,
         root: pathlib.Path,
         cap: int | None = None,
@@ -260,12 +277,9 @@ def run(task: Task,
     missed = 0
     for number in range(1, MOST_STEPS + 1):
         if pause_file(root).exists():
-            why = (f'{pause_file(root).relative_to(root)} exists, so nothing '
-                   'starts; remove it and run the command again to go on')
-            log(f'{task.unit}: paused: {why}')
-            return Ended(why, '', number - 1, paused=True)
+            return _paused(task, root, number - 1, log)
         menu, spent = _afford(task, task.menu(), cap, log)
-        asked = (orchestrator is not None and missed < GIVE_UP and
+        asked = (orchestrator is not None and missed < GIVE_UP and not spent and
                  actions.names(menu) != [actions.STOP.name])
         step = _decide(task, menu, spent, orchestrator if asked else None, log)
         if asked:
@@ -280,6 +294,10 @@ def run(task: Task,
         if step['action'] == actions.STOP.name:
             task.keep({**step, 'result': 'stopped'})
             return Ended(step['why'], step['by'], number)
+        if step['runs'] and pause_file(root).exists():
+            # A decision is a run, which takes minutes: the switch may have
+            # appeared since.
+            return _paused(task, root, number - 1, log)
         result = task.perform(
             actions.Decision(step['action'], step['arguments'], step['why']))
         task.keep({**step, 'result': result})

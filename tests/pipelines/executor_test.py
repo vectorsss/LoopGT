@@ -154,17 +154,42 @@ class ExecutorTest(unittest.TestCase):
         self.assertEqual(task.steps[-1]['by'], executor.CAP)
         self.assertIn('toy@task: 10 of a budget of 15 tokens spent', self.lines)
 
-    def test_what_costs_nothing_is_still_offered_under_a_spent_cap(self):
+    def test_under_a_spent_cap_the_default_policy_decides_what_is_left(self):
         task = Task(rounds=2, extra=(NOTE,))
-        orchestrator = Scripted([('work', {}, 'go'), ('note', {}, 'free'),
-                                 ('stop', {}, 'enough')])
+        orchestrator = Scripted([('work', {}, 'go'), ('note', {}, 'free')])
         # A decision counts one token, a round ten: the cap is spent after
-        # the first round, and "note" is what is left beside "stop".
+        # the first round. "note" is still on the menu beside "stop", and
+        # no run of the Orchestrator starts above the cap to choose it.
         ended = self.run_task(task, cap=11, orchestrator=orchestrator)
-        self.assertEqual(task.done, ['work', 'note'])
-        self.assertEqual(orchestrator.asked[1][1], ['note', 'stop'])
+        self.assertEqual(task.done, ['work'])
+        self.assertEqual(len(orchestrator.asked), 1)
         self.assertEqual((ended.why, ended.by),
-                         ('enough', executor.ORCHESTRATOR))
+                         ('the rounds are run', executor.DEFAULT))
+
+    def test_a_task_that_ended_anyway_does_not_end_by_the_cap(self):
+        task = Task(rounds=1)
+        ended = self.run_task(task, cap=10)
+        # The one round spends the cap, and nothing was left to start.
+        self.assertEqual(task.done, ['work'])
+        self.assertEqual((ended.why, ended.by),
+                         ('the rounds are run', executor.DEFAULT))
+
+    def test_the_switch_is_read_again_after_a_decision(self):
+        task = Task()
+        switch = executor.pause_file(self.root)
+
+        def orchestrator(digest, menu, wrong):
+            del digest, menu, wrong  # Unused.
+            # The switch appears while the run decides.
+            switch.parent.mkdir(exist_ok=True)
+            switch.write_text('')
+            return 'run-1', actions.Decision('work', {}, 'go')
+
+        ended = self.run_task(task, orchestrator=orchestrator)
+        self.assertTrue(ended.paused)
+        # The decision is not carried out and not kept; its run counts.
+        self.assertEqual((task.done, task.steps, ended.steps), ([], [], 0))
+        self.assertEqual(task.counted, ['run-1'])
 
     def test_the_orchestrator_decides_each_step(self):
         task = Task(rounds=3, extra=(LOOK,))

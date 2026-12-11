@@ -38,13 +38,21 @@ What does not stop the batch
 ============================
 
 A question whose work cannot start or fails is set aside with the reason,
-and the batch goes on with the next. What waits for a person gets an entry
-in the inbox (``inbox``): a pull request that the batch keeps for a
-person, a solution that could not be sealed yet because its pull request
-is not merged, sides that cross. The record of the batch is
-``runs/batch/<name>.json``, which is not committed: started again with the
-same questions, the batch goes on after what is done, and seals what was
-merged since.
+and the batch goes on with the next; so is a seal that cannot be made.
+What waits for a person gets an entry in the inbox (``inbox``): a pull
+request that the batch keeps for a person, a solution that could not be
+sealed yet because its pull request is not merged, sides that cross. The
+runs of a question count toward the cap whatever became of it: each is
+kept with the record when it has ended, also if the work then fails.
+
+The record of the batch is ``runs/batch/<name>.json``, which is not
+committed: started again with the same questions, the batch goes on after
+what is done, and seals what was merged since. Not done, and so taken up
+again by a new start, is a question that the pause switch stopped, one
+whose rounds the cap ended with something left to start, and one that was
+set aside: its rounds go on where they were, and what holds is delivered.
+A seal that the batch left on a branch is not made a second time; if its
+pull request is closed, ``seal-solutions`` makes it by hand.
 """
 
 from collections.abc import Mapping, Sequence
@@ -57,6 +65,7 @@ from typing import Any
 
 from loopgt.core import challenges
 from loopgt.core import paths
+from loopgt.core import seal
 from loopgt.launcher import run_record
 from loopgt.launcher import runner
 from loopgt.pipelines import actions
@@ -90,6 +99,9 @@ QUESTION = 'question'
 # that the permission level refuses would be refused for every question, so
 # it ends the batch.
 _SET_ASIDE = (pipeline.PipelineError, delivery.DeliveryError, OSError)
+# What marks the entry of a question whose work is not done: the pause
+# switch stopped it, the cap ended its rounds, or it was set aside.
+_UNFINISHED = ('paused', 'capped', 'failed')
 
 
 @dataclasses.dataclass(frozen=True)
@@ -122,7 +134,8 @@ class BatchOutcome:
         name: The name of the batch's record.
         tasks: What came of each question that was worked on, by question
             (``_Batch.solve``).
-        left: The questions that were not worked on.
+        left: The questions whose work is not done: not started, stopped
+            by the pause switch, cut short by the cap, or set aside.
         sealed: The solutions sealed, as claim units.
         waiting: The solutions delivered and not sealed, as claim units.
         steps: Every step of the batch.
@@ -139,6 +152,12 @@ class BatchOutcome:
     used: float
     ended: str
     paused: bool = False
+
+
+def _cut(text: str, longest: int = 300) -> str:
+    """A text on one line, cut to a length that a digest can carry."""
+    line = ' '.join(text.split())
+    return line if len(line) <= longest else line[:longest - 3] + '...'
 
 
 def batch_name(questions: Sequence[str]) -> str:
@@ -183,6 +202,9 @@ class _Batch:
         log: Receives progress lines.
         started: How many steps the record had when this invocation
             started.
+        tried: The questions that this invocation worked on and left
+            unfinished, set aside or cut short by the cap: a new start
+            takes them up again, this one does not.
     """
     root: pathlib.Path
     options: BatchOptions
@@ -191,6 +213,7 @@ class _Batch:
     doubles: dict[str, Any]
     log: pipeline.Log
     started: int = 0
+    tried: set[str] = dataclasses.field(default_factory=set)
 
     def __post_init__(self):
         self.started = len(self.state['steps'])
@@ -208,22 +231,37 @@ class _Batch:
 
     def left(self) -> list[str]:
         """The questions whose work has not ended, in the batch's order:
-        those not started, and those that the pause switch stopped."""
+        those not started, those that the pause switch stopped, and those
+        that an earlier start set aside or the cap cut short (module
+        docstring)."""
+        tasks = self.state['tasks']
+        return [
+            question for question in self.unfinished()
+            if question not in self.tried or question not in tasks or
+            tasks[question].get('paused')
+        ]
+
+    def unfinished(self) -> list[str]:
+        """The questions whose work is not done, in the batch's order:
+        those of ``left``, and those that this invocation set aside or
+        that the cap cut short in it."""
         tasks = self.state['tasks']
         return [
             question for question in self.options.questions
-            if question not in tasks or tasks[question].get('paused')
+            if question not in tasks or any(
+                tasks[question].get(key) for key in _UNFINISHED)
         ]
 
     def waiting(self) -> list[str]:
-        """The solutions that the batch delivered and has not sealed, as
-        claim units."""
+        """The solutions that the batch delivered and that are not
+        sealed, by the batch or by anyone else, as claim units."""
         sealed = set(self.state['sealed'])
+        found = dict.fromkeys(solution['unit']
+                              for task in self.state['tasks'].values()
+                              for solution in task.get('solutions') or []
+                              if solution['unit'] not in sealed)
         return [
-            solution['unit']
-            for task in self.state['tasks'].values()
-            for solution in task.get('solutions') or []
-            if solution['unit'] not in sealed
+            unit for unit in found if seal.level(self.root, unit) == seal.DRAFT
         ]
 
     def used(self) -> float:
@@ -235,7 +273,15 @@ class _Batch:
 
     def count(self, run_id: str) -> None:
         """Takes a run that was made to decide a step."""
-        self.state['run_ids'].append(run_id)
+        self._count([run_id])
+
+    def _count(self, runs: Sequence[str]) -> None:
+        """Keeps runs of the batch with its record: they count toward the
+        cap."""
+        self.state['run_ids'] += [
+            run for run in dict.fromkeys(runs)
+            if run not in self.state['run_ids']
+        ]
         self._save()
 
     def _sealed_since_solve(self) -> bool:
@@ -329,23 +375,34 @@ class _Batch:
         Returns:
             What came of it, in a line.
         """
+        # What an earlier start that did not finish the question left.
+        before = dict(self.state['tasks'].get(question) or {})
+        for key in _UNFINISHED:
+            before.pop(key, None)
+        runs: list[str] = []
         try:
             outcome = auto_solve.auto_solve(self.root,
                                             question,
                                             self._solving(),
                                             environ=self.environ,
                                             log=self.log,
+                                            started=runs,
                                             **self.doubles)
         except _SET_ASIDE as error:
-            self.state['tasks'][question] = {'failed': str(error)}
+            self.tried.add(question)
+            self.state['tasks'][question] = {**before, 'failed': str(error)}
             self._save()
             self.log(f'{self.unit}: {question} is set aside: {error}')
             inbox.add(
                 self.root, self.unit,
                 f'The work on the question {question} did not start or '
                 f'failed: {error}', 'Whether to start it again, alone or in '
-                'another batch.', 'The batch went on without it.')
-            return f'{question}: set aside: {error}'
+                'another batch.', 'The batch went on without it. Started '
+                'again, it takes the question up once more.')
+            return f'{question}: set aside: {_cut(str(error))}'
+        finally:
+            # Whatever became of the question, its runs were paid for.
+            self._count(runs)
         domain = outcome.challenge.split('@', 1)[0]
         solutions = [{
             'unit': f'{domain}:{found.claim}',
@@ -354,25 +411,29 @@ class _Batch:
             'branch': found.branch,
             'pull_request': found.delivered.pull_request,
         } for found in outcome.solutions]
-        # What a start that the pause switch stopped had delivered.
-        before = (self.state['tasks'].get(question) or {}).get('solutions')
+        if outcome.capped:
+            self.tried.add(question)
         self.state['tasks'][question] = {
             'challenge': outcome.challenge,
             'attempts': outcome.attempts,
             'ended': outcome.ended,
             'crossing': outcome.crossing,
-            'solutions': [*(before or ()), *solutions],
+            # With what an earlier start of the question had delivered.
+            'solutions': [*(before.get('solutions') or ()), *solutions],
             **({
                 'paused': True
             } if outcome.paused else {}),
+            **({
+                'capped': True
+            } if outcome.capped else {}),
         }
-        self.state['run_ids'] += [
-            run for run in outcome.run_ids if run not in self.state['run_ids']
-        ]
-        self._save()
+        self._count(outcome.run_ids)
         self._say(question, outcome.challenge, outcome.crossing, solutions)
         if outcome.paused:
             return f'{question}: paused, its rounds are not over'
+        if outcome.capped and not solutions:
+            return (f'{question}: the cap ended its rounds after '
+                    f'{outcome.attempts} attempt(s), with more to start')
         if outcome.crossing:
             return f'{question}: not delivered: {outcome.crossing}'
         if not solutions:
@@ -420,11 +481,12 @@ class _Batch:
         git_runner = doubles.get('git_runner', delivery.run_subprocess)
         repository = delivery.Repository(self.root, git_runner)
         level = self.options.solving.deliver
-        if delivery.at_least(level, delivery.PUSH):
-            # What was merged is on the repository's main, not here yet.
-            repository.git('pull', '-q', '--ff-only', 'origin',
-                           delivery.DEFAULT_BRANCH)
         try:
+            if delivery.at_least(level, delivery.PUSH):
+                # What was merged is on the repository's main, not here yet.
+                repository.git('pull', '-q', '--ff-only', 'origin',
+                               delivery.DEFAULT_BRANCH)
+                waiting = self.waiting()
             outcome = seal_solutions.seal_solutions(
                 self.root,
                 deliver=level,
@@ -436,11 +498,18 @@ class _Batch:
                     for name, double in doubles.items()
                     if name in ('runner_factory', 'git_runner')
                 })
-        finally:
-            # A seal is committed on a branch of its own: the next question
-            # starts on main again.
-            if repository.branch() != delivery.DEFAULT_BRANCH:
-                repository.git('checkout', '-q', delivery.DEFAULT_BRANCH)
+        except _SET_ASIDE as error:
+            self._back_to_main(repository, str(error))
+            self.log(f'{self.unit}: the seal was not made: {error}')
+            inbox.add(
+                self.root, self.unit,
+                f'The batch could not seal {len(waiting)} solution(s): '
+                f'{error}', 'What keeps main from being brought up to date '
+                'or the seal from being made; `python -m loopgt '
+                'seal-solutions` seals them by hand.',
+                'They are delivered and not sealed.')
+            return f'not sealed: {_cut(str(error))}'
+        self._back_to_main(repository)
         self.state['sealed'] += list(outcome.sealed)
         self._save()
         merged = set(outcome.sealed) | set(outcome.failed) | set(
@@ -482,6 +551,31 @@ class _Batch:
             words.append(f'the seal is on {outcome.delivered.branch}')
         return ', '.join(words)
 
+    def _back_to_main(self,
+                      repository: delivery.Repository,
+                      failed: str = '') -> None:
+        """Returns to main after a seal, which is committed on a branch of
+        its own: the next question starts on main again.
+
+        Args:
+            repository: The repository.
+            failed: Why the seal failed, if it did.
+
+        Raises:
+            PipelineError: If the seal left changes that are not committed.
+                They touch what seals protect, so a person looks at them,
+                and the batch ends here.
+        """
+        if not repository.is_clean():
+            raise pipeline.PipelineError(
+                f'{self.unit}: the seal left changes that are not committed, '
+                f'on {repository.branch()}' +
+                (f', when it failed: {failed}' if failed else '') +
+                '. Look at them and bring the work tree back to a clean '
+                f'{delivery.DEFAULT_BRANCH}, then start the batch again')
+        if repository.branch() != delivery.DEFAULT_BRANCH:
+            repository.git('checkout', '-q', delivery.DEFAULT_BRANCH)
+
     def digest(self) -> str:
         """The state of the batch, for whoever decides."""
         cap = self.options.cap
@@ -518,16 +612,17 @@ class _Batch:
             lines.append(f'*   Step {step["number"]}: `{step["action"]}`' +
                          (f' {json.dumps(step["arguments"])}' if step.
                           get('arguments') else '') +
-                         f', by the {step["by"]}. Why: {step["why"]} Result: '
-                         f'{step["result"]}')
+                         f', by the {step["by"]}. Why: '
+                         f'{_cut(str(step["why"]))} Result: '
+                         f'{_cut(str(step["result"]))}')
         return '\n'.join(lines) + '\n'
 
     def _question_lines(self, question: str) -> list[str]:
         """What the digest says of one question."""
         task = self.state['tasks'].get(question)
-        if task is not None and not task.get('paused'):
+        if task is not None and question not in self.left():
             if 'failed' in task:
-                return [f'*   `{question}`: set aside: {task["failed"]}']
+                return [f'*   `{question}`: set aside: {_cut(task["failed"])}']
             found = '; '.join(
                 f'{solution["side"]}' +
                 (f' {solution["value"]}' if solution['value'] else '')
@@ -622,6 +717,9 @@ def auto_batch(root: pathlib.Path,
         raise pipeline.PipelineError(
             f'start auto-batch on {delivery.DEFAULT_BRANCH}, up to date with '
             'the repository\'s: its solutions are pull requests against it')
+    if not repository.is_clean():
+        raise delivery.DeliveryError(
+            'the work tree has uncommitted changes; commit or stash them first')
     name = options.name or batch_name(questions)
     batch = _Batch(
         root, options, _load(root, name), environ, {
@@ -651,7 +749,7 @@ def auto_batch(root: pathlib.Path,
                              log=log)
     return BatchOutcome(name=name,
                         tasks=dict(batch.state['tasks']),
-                        left=tuple(batch.left()),
+                        left=tuple(batch.unfinished()),
                         sealed=tuple(batch.state['sealed']),
                         waiting=tuple(batch.waiting()),
                         steps=tuple(batch.state['steps']),

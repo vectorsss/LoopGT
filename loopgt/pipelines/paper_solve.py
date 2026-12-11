@@ -111,27 +111,33 @@ def solve_stage(paper: Any) -> None:
         paper.check_budget()
         paper.home()
         options = paper.options
-        outcome = solve.solve(paper.root,
-                              name,
-                              question,
-                              solve.SolveOptions(
-                                  solvers=options.solvers,
-                                  rounds=options.solve_rounds,
-                                  permission=options.permission,
-                                  allow_unlocked=options.allow_unlocked,
-                                  bot=options.bot,
-                                  planning=options.planning,
-                                  advisor=options.advisor,
-                                  orchestrator=options.orchestrator),
-                              environ=paper.environ,
-                              executor=paper.executor,
-                              runner_factory=paper.runner_factory,
-                              git_runner=paper.git_runner,
-                              log=paper.log)
-        _record_attempts(paper, question, outcome)
-        if outcome.paused:
-            # The rounds of this challenge are not over: the next run of
-            # the paper goes on with them.
+        outcome = solve.solve(
+            paper.root,
+            name,
+            question,
+            solve.SolveOptions(
+                solvers=options.solvers,
+                rounds=options.solve_rounds,
+                permission=options.permission,
+                allow_unlocked=options.allow_unlocked,
+                bot=options.bot,
+                planning=options.planning,
+                advisor=options.advisor,
+                orchestrator=options.orchestrator,
+                budget=paper.budget_left() if options.orchestrator else None),
+            environ=paper.environ,
+            executor=paper.executor,
+            runner_factory=paper.runner_factory,
+            git_runner=paper.git_runner,
+            log=paper.log)
+        # While the rounds of this challenge are not over, which attempt
+        # is delivered is open: the next run of the paper goes on with
+        # them. So it is when the pause switch ended them, or what was left
+        # of the paper's budget, which bounds the steps that an
+        # Orchestrator decides.
+        unfinished = outcome.paused or outcome.capped
+        _record_attempts(paper, question, outcome, final=not unfinished)
+        if unfinished:
             paper.save()
             raise paper_record.Stop(outcome.ended)
         said = searched.from_attempts(outcome.challenge, outcome.attempts)
@@ -185,20 +191,39 @@ def _last_obstacle(attempts: Sequence[dict], side: str) -> str:
     return said[-1] if said else ''
 
 
-def _record_attempts(paper: Any, question: str,
-                     outcome: solve.SolveOutcome) -> None:
+def _record_attempts(paper: Any,
+                     question: str,
+                     outcome: solve.SolveOutcome,
+                     final: bool = True) -> None:
     """Notes the Solvers' runs: a delivered solution's under the line of its
     stage, the others under the challenge's, with the planners' and the
-    Advisors' runs."""
+    Advisors' runs.
+
+    Args:
+        paper: The paper.
+        question: The question of the challenge.
+        outcome: What the scheduler found.
+        final: Whether the rounds on the challenge are over. While they are
+            not, every run is noted under the challenge's line, since a
+            later round may beat what holds now; the run of what is
+            delivered moves to the line of its stage once they are.
+    """
     name = paper.domain
-    kept = {entry['run_id']: entry['claim'] for entry in outcome.best.values()}
+    kept = {
+        entry['run_id']: entry['claim'] for entry in outcome.best.values()
+    } if final else {}
     seen = {run for runs in paper.state.runs.values() for run in runs}
+    own = f'{SOLVE} {name}@{question}'
     for attempt in outcome.attempts:
         run_id = attempt.get('run_id')
-        if not run_id or run_id in seen:
+        if not run_id:
             continue
-        line = (f'{SOLVE} {name}:{kept[run_id]}'
-                if run_id in kept else f'{SOLVE} {name}@{question}')
+        line = f'{SOLVE} {name}:{kept[run_id]}' if run_id in kept else own
+        if run_id in seen:
+            # Noted under the challenge's line when the rounds stopped.
+            if line == own or run_id not in paper.state.runs.get(own, ()):
+                continue
+            paper.state.runs[own].remove(run_id)
         paper.record_runs(line, [run_id])
     # The planners', the Advisors' and the searches' runs, and the
     # Orchestrator's that decided the steps, are the challenge's, whatever
