@@ -1,0 +1,33 @@
+I drafted the challenge `budget_aggregation@proportional_unanimous_four_projects` as a yes-or-no conjecture with 13 calibration targets. Both Lean modules build, pass the strict Lean lint and contain no `sorry`. Nothing is committed, and no frozen or sealed file was touched.
+
+**What was checked:**
+- `lake build` of the challenge, of its calibration and of `LoopGT.Domains.BudgetAggregation`: all succeed.
+- `selftest budget_aggregation`, `freeze check` and `status` all pass.
+- The calibration file, and the source records (format and author names), pass their checkers.
+- The target proofs are not written; that is the Prover's next step.
+
+**How it is stated.** `stmt` is part 1 and part 2. Each part says its group of environments is not empty and that the claim holds for every environment in it. Part 1 covers the Euclidean norm, exactly 3 projects, and an even number of voters, at least 2; there, no mechanism is strategy-proof, unanimous and proportional. Part 2 covers 4 projects and a symmetric norm; there, some mechanism is strategy-proof, unanimous, anonymous and proportional. The symmetry definition is copied word for word from the claim `unanimity_restores_possibility`, because a challenge may not import a claim. There are no baselines to cite, since the question asks for no value. There is no certificate module, because neither kind of refutation is finite data.
+
+**Calibration:**
+- **Non-empty classes:** one target shows each part's class has a valid member.
+- **Misreadings:** each of the 8 listed ones has its own target. I added two of my own: part 2 with the wrong number of projects, and a part-2 property that no mechanism could meet (one voter shows it can be met).
+- **Known results:**
+  - Bai, Xu and Li, Corollaries 1 and 3: under the Euclidean norm, no such mechanism is Pareto efficient or weakly group strategy-proof.
+  - Freeman et al.: part 2 holds for the ℓ1 norm, stated here for two voters.
+- **Reuse:** the targets reuse the environments and three mechanisms already proved in the sealed calibration of `proportional_unanimous_l2_every_size`, so the Prover can copy those proofs.
+
+**Decisions a person should check:**
+1. **Misreading 1 cannot be made into a false target.** A remark in the literature notes, not published, says the case of 2k voters reduces to 2 voters. Once part 1 is known for n = 2, "some even n" and "every even n" are equally true. The targets for this misreading therefore only make it costly: they cannot be proved without the n = 2 case and the reduction. Please decide whether that is enough before the seal.
+2. **The ℓ1 target with two voters and four projects is the hardest one for the Prover.** No smaller instance of that known case exists. If it cannot be proved, the fallback is to drop it; other targets already show part 2's property can be met.
+3. **"Unanimous" for Freeman et al.'s mechanism is my inference.** The paper says only that the mechanism is range respecting, which implies unanimity; the source record says so.
+
+**Sources:** Bai, Xu and Li and Freeman et al. were read from the copies in `notes/sources/`; Bei et al. only for Theorem 4.6. Every link and DOI I recorded was opened in this run. The two Elsevier DOIs lead to publisher pages that did not load, so their Crossref records confirmed title, authors and volume.
+
+My decisions are recorded in `notes/budget_aggregation_proportional_unanimous_four_projects_modeler_decisions.md`.
+
+Files are in `domains/budget_aggregation/challenges/` and `lean/LoopGT/Domains/BudgetAggregation/Challenges/`:
+- proportional_unanimous_four_projects.json
+- proportional_unanimous_four_projects/calibration.json
+- proportional_unanimous_four_projects/sources.json
+- ProportionalUnanimousFourProjects.lean
+- ProportionalUnanimousFourProjects/Calibration.lean

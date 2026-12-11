@@ -1,0 +1,82 @@
+{
+  "challenge": "budget_aggregation@proportional_unanimous_four_projects",
+  "targets": [
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.witness",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.Stmt_witness",
+      "kind": "witness"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.everyEvenNumber",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.Stmt_everyEvenNumber",
+      "kind": "distinguish",
+      "note": "misreading 1: part 1 for some even number of voters, not for every one (Witness in place of Holds), which holds by n = 2 alone"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.everySymmetricNorm",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.Stmt_everySymmetricNorm",
+      "kind": "distinguish",
+      "note": "misreading 2: part 2 for some number of voters or some symmetric norm, not for every one (Witness in place of Holds), which holds by l_2 with two voters and four projects"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.partOneRange",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.Stmt_partOneRange",
+      "kind": "distinguish",
+      "note": "misreading 3: part 1's condition admits the wrong environments: every n >= 2 with odd numbers, n even without 2 <= n, or at least three projects in place of exactly three"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.symmetricNorm",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.Stmt_symmetricNorm",
+      "kind": "distinguish",
+      "note": "misreading 4: symmetric norm read too broadly (||-v|| = ||v||, or no condition) or too narrowly (an l_p norm with p >= 1, strict convexity, invariance under one fixed transposition or under the permutations that fix one project)"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.partTwoRange",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.Stmt_partTwoRange",
+      "kind": "distinguish",
+      "note": "part 2's condition with the wrong number of projects: at least four, at least three, or no bound (a misreading added by the Modeler)"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.exactProportions",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.Stmt_exactProportions",
+      "kind": "distinguish",
+      "note": "misreading 5: proportionality weakened or miscomputed: sign proportionality, the count divided in N, or the mean demanded at every profile"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.anonymityPlace",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.Stmt_anonymityPlace",
+      "kind": "distinguish",
+      "note": "misreading 6: anonymity left out of part 2, or added to part 1"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.bothParts",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.Stmt_bothParts",
+      "kind": "distinguish",
+      "note": "misreading 7: the two parts joined by a disjunction or one of them dropped, or part 2 with one mechanism for every symmetric norm (for all n, exists A, for all norms)"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.nonVacuous",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.Stmt_nonVacuous",
+      "kind": "distinguish",
+      "note": "misreading 8: a class that no valid environment meets, which makes a part vacuous: a Euclidean norm with an exponent 1/2 in N, or a symmetry that no norm on four projects has"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.oneVoter",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.Stmt_oneVoter",
+      "kind": "distinguish",
+      "note": "part 2's property one that no mechanism has, such as strategy-proofness with a strict inequality, so that part 2 is false for no reason of interest (a misreading added by the Modeler)"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.strongerVersions",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.Stmt_strongerVersions",
+      "kind": "known",
+      "source": "X. Bai, G. Xu and W. Li, Strategy-proofness, Pareto efficiency, and sign proportionality in budget aggregation with strictly convex norm-induced preferences: An impossibility result, Games and Economic Behavior 162, 2027, Corollaries 1 and 3, https://doi.org/10.1016/j.geb.2026.104086"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.taxicabFourProjects",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousFourProjects.Calibration.Stmt_taxicabFourProjects",
+      "kind": "known",
+      "source": "R. Freeman, D. M. Pennock, D. Peters and J. Wortman Vaughan, Truthful aggregation of budget proposals, Journal of Economic Theory 193, 2021, Theorem 4.4 (moving phantom mechanisms are incentive compatible for l_1), Section 5.3 (independent markets is proportional) and Section 6 (a proportional, range respecting variant), https://arxiv.org/abs/1905.00457v2"
+    }
+  ]
+}

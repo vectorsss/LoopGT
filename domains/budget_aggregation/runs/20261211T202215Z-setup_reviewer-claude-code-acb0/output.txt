@@ -1,0 +1,17 @@
+I approved the challenge `budget_aggregation@proportional_unanimous_four_projects` with no required changes. The review is in `domains/budget_aggregation/challenges/proportional_unanimous_four_projects_review_agent.md` and ends with `VERDICT: APPROVE`. I changed none of the four files under review; my reasoning notes are in the run directory (`notes_question.md`).
+
+**What I checked**
+- **The statement matches the question.** `stmt` is "part 1 and part 2". Each part is stated for every environment of its class (`Holds`) and also requires that such an environment exists (`Witness`). Part 1 is exactly the Euclidean norm, three projects and even `n ≥ 2`, and rules out every mechanism, anonymous or not. Part 2 is four projects with the symmetric-norm definition copied unchanged from `unanimity_restores_possibility`, and its `n ≥ 1` comes from the Setup's standing assumptions. The mechanism is chosen separately for each environment, and anonymity appears only in part 2.
+- **Baselines:** none, since the challenge is a yes-or-no conjecture.
+- **Sources:** I read Bai, Xu and Li's Definitions 2, 4 and 7, footnote 2 and Corollaries 1 and 3; Freeman et al.'s Proposition 3.2, Theorem 4.4 and Sections 5.3, 6 and 7; and Bei et al.'s Theorem 4.6. All match what the challenge and calibration cite. All three source records are right, and the links resolve.
+- **Calibration:** all 13 targets say what their kind requires, and each listed misreading that could change the answer is ruled out by at least one of them.
+- **Checks run:** both `lake build` commands, `selftest budget_aggregation`, `status` and `freeze check` all pass.
+
+**Two things worth knowing**
+- **Some misreadings of part 1 can't be caught by any target.** The repository's claim settles two voters and three projects. Every even `n` follows from it by giving each report to half the voters. So three misread forms of part 1 are provably equivalent to the real statement and to each other: "some even `n`" instead of every one, anonymity added to part 1, and part 1 dropped. A Lean target can't tell provably equivalent statements apart, and none of these readings would change the answer. I checked by reading the Lean file that `stmt` uses the correct form, so I didn't treat this as a required change.
+- **One target rests on an argument of mine.** The first conjunct of `exactProportions` assumes a qualifying mechanism exists for the ℓ∞ norm with two voters and four projects, a case Freeman et al. leave open. I showed such a mechanism exists: the repository's ℓ₂ mechanism for this size also works for every symmetric norm when there are two voters. That argument is mine and not checked in Lean. The misreading this conjunct targets is also ruled out by the other two conjuncts.
+
+**Suggestions in the review (none required)**
+- Move that conjunct to the ℓ₁ environment, where the calibration already proves a mechanism exists.
+- Correct a docstring in `anonymityPlace` that overstates what its third conjunct shows.
+- Optionally, add a target proving the step from two voters to every even `n`, which a solver will need.
