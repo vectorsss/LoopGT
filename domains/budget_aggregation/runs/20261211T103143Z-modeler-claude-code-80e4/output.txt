@@ -1,0 +1,24 @@
+Both required changes are made, in `Calibration.lean` alone. The statement and the JSON files are as the reviewer approved them.
+
+**The Prover has work to do before the audit can pass:** `Calibration/Proof.lean` no longer builds. Its proofs of `oneEnvironment` and `normNotSeminorm` are for the old statements, and I wrote no proof. The build reports errors only in those two.
+
+## How each required change was resolved
+
+1.  **`Stmt_oneEnvironment` (misreading 3).** It now says `stmt → ∀ E : Environment, E.Valid → environmentClass E → ∀ A : E.Mechanism, ¬ IsCounterexample E A`.
+    - `skew 4` is gone from the statement and the docstring.
+    - The docstring now says why the misread forms have no proof at hand. "No mechanism is so for every norm" and "for some norm there is none" are already theorems, by the strictly convex norms, so proving the implication would answer the question. For one mechanism family over all `n`, a counterexample at a single `n` is not such a family.
+2.  **`Stmt_normNotSeminorm` (misreading 4).** It has the new conjunct `¬ stmt → ∃ E : Environment, E.Valid ∧ environmentClass E ∧ ∃ A : E.Mechanism, IsCounterexample E A`.
+    - The docstring explains it: without `Environment.Valid`, the zero seminorm refutes `stmt`, so a proof of the conjunct would answer the question.
+    - The module docstring now lists this target under the whole statement.
+
+I left both suggestions aside, since they are optional.
+
+## Checks
+
+- The challenge and `Calibration` build without warnings.
+- `selftest`, `freeze check` and `status` pass.
+- The Lean lint finds nothing in either file.
+
+## Open choices and human decisions
+
+There are no new open choices, and nothing needs a human decision. There is still no certificate module: a refutation is a function on all real profiles, which no finite data describes in general. The decisions are in `notes/budget_aggregation_every_norm_proportional_modeler_decisions.md`. Nothing is committed.

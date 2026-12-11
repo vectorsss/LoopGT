@@ -1,0 +1,15 @@
+All twelve calibration targets of `budget_aggregation@every_norm_proportional` are proved, and none is false. The final `python -m loopgt audit budget_aggregation` exits 0 and reports all 59 theorems it checks in the domain as `proved`. The twelve use the three standard axioms alone (`propext`, `Classical.choice`, `Quot.sound`). The Lean lint finds nothing in the files and `freeze check` is OK. Nothing is committed.
+
+The proofs are in `lean/LoopGT/Domains/BudgetAggregation/Challenges/EveryNormProportional/Calibration/`:
+
+| File | Contents |
+|---|---|
+| `Basic.lean` | distances of the `taxicab` and `skew` environments; the median with a constant and the uniform median |
+| `Mechanisms.lean` | the phantom, uniform, box and uniform box medians; the mechanisms for the zero seminorm |
+| `Taxicab.lean` | [BGSS25], Theorem 1, for three voters and three projects |
+| `Proof.lean` | the twelve theorems |
+
+- **`taxicabThree`:** it follows the source's proof, which a subagent read on arXiv. The inequality for the true report `e_a` at the source's second profile turned out not to be needed, because Pareto efficiency gives the bound directly. The source calls its sixth profile "analogous"; here it is the same lemma with projects 0 and 2 exchanged.
+- **`strictlyConvexNorms`:** it uses the impossibility lemma already proved in the domain.
+
+The decisions are recorded in `notes/calibration_every_norm_proportional.md`. I wrote no `calibration_report.md`, since no target is false or left unproved.

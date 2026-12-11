@@ -1,0 +1,51 @@
+{
+  "sources": [
+    {
+      "authors": [
+        "X. Bai",
+        "G. Xu",
+        "W. Li"
+      ],
+      "title": "Strategy-proofness, Pareto efficiency, and sign proportionality in budget aggregation with strictly convex norm-induced preferences: An impossibility result",
+      "venue": "Games and Economic Behavior 162, article 104086",
+      "year": 2027,
+      "doi": "10.1016/j.geb.2026.104086",
+      "arxiv": null,
+      "links": [
+        "https://doi.org/10.1016/j.geb.2026.104086"
+      ],
+      "read": "full",
+      "note": "Read for this challenge in the published version, from a copy the owner supplied: Sections 1 to 3 and the conclusion in Section 5; of the proofs in Section 4 only Lemma 1. The DOI redirects to the publisher, whose page was not read. Cited for the model (Section 2), Definitions 1, 2 and 7 and Theorem 1. It does not pose the question.",
+      "full_names": [
+        "Xindi Bai",
+        "Genjiu Xu",
+        "Wenzhong Li"
+      ]
+    },
+    {
+      "authors": [
+        "F. Brandt",
+        "M. Greger",
+        "E. Segal-Halevi",
+        "W. Suksompong"
+      ],
+      "title": "Optimal Budget Aggregation with Star-Shaped Preference Domains",
+      "venue": "Mathematics of Operations Research, published online",
+      "year": 2025,
+      "doi": "10.1287/moor.2024.0723",
+      "arxiv": "2402.15904v3",
+      "links": [
+        "https://arxiv.org/abs/2402.15904v3",
+        "https://doi.org/10.1287/moor.2024.0723"
+      ],
+      "read": "full",
+      "note": "Version 3 of 23 December 2025 on arXiv was read, and its numbering is used: Sections 1 to 5 and 8, Proposition 4 and Remark 4 in Appendix A, and Appendices B and D with the proofs of Theorems 1 and 2; Sections 6 and 7 and the other appendices, on Leontief utilities and on two alternatives, were not read. The publisher's page of the DOI refused automated access; its Crossref record agrees. Cited for Theorems 1 and 2, Remark 1, Definitions 2, 6 and 7 and Section 8, which asks for domain conditions that cause the impossibility. It does not pose the question in the challenge's words.",
+      "full_names": [
+        "Felix Brandt",
+        "Matthias Greger",
+        "Erel Segal-Halevi",
+        "Warut Suksompong"
+      ]
+    }
+  ]
+}

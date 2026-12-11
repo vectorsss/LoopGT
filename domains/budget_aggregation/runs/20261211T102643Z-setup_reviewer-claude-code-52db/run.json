@@ -1,0 +1,40 @@
+{
+  "run_id": "20261211T102643Z-setup_reviewer-claude-code-52db",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.345",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "29169917ae9f1690db89d7e154c0ceabe638333c",
+  "started": "2026-12-11T10:26:43+00:00",
+  "finished": "2026-12-11T10:31:43+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "budget_aggregation@every_norm_proportional",
+  "review_kind": "content",
+  "reviewed_files": {
+    "domains/budget_aggregation/challenges/every_norm_proportional.json": "3a68da4516da15a7df2189256d0f759638956d03ee6241414a9351b4a34e267d",
+    "lean/LoopGT/Domains/BudgetAggregation/Challenges/EveryNormProportional.lean": "6317e1b2316f4089246f99be076caaf645cda297396f1deb859a0ab7dda8023f",
+    "domains/budget_aggregation/challenges/every_norm_proportional/calibration.json": "985a50049c74083e107365154e36377f24473952df27563a52e36818c00e3583",
+    "lean/LoopGT/Domains/BudgetAggregation/Challenges/EveryNormProportional/Calibration.lean": "de5483131b2318460919c3edd2b039bf7aa2faa6e86d21c3233b9db0a536fa76"
+  },
+  "reviewed_imports": {
+    "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+  },
+  "review_sha256": "a4ea6ce41273a6eb687478c240d5d94e0cd525591f4c3db06f0cce691143df66",
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 22,
+    "output_tokens": 26848,
+    "cache_read_input_tokens": 892157,
+    "cache_creation_input_tokens": 133691
+  }
+}

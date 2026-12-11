@@ -1,0 +1,12 @@
+My verdict on `budget_aggregation@every_norm_proportional` is **REVISE**, for the calibration only. The statement asks Q22 faithfully, and I would approve the JSON file and the Lean file as they are. Both sources and their records check out, and there are no doubts for a human.
+
+Both required changes are of the kind `calibration`:
+
+1.  **`oneEnvironment` proves nothing about `stmt`.** It says `stmt` implies that the environment with four voters, three projects and the norm `|v_0| + |v_1|` has no counterexample. That environment has none anyway: at `(e_0, e_1, e_2, e_2)` the proportional outcome is Pareto-dominated by `e_2`. So the target holds for any proposition in place of `stmt`, misreading 3 included. Its conclusion should cover every valid environment of the class.
+2.  **`normNotSeminorm` also holds under misreading 4.** It never mentions `stmt`, so it cannot tell the two apart. The fix is to add that `¬ stmt` gives a valid environment of the class with a counterexample.
+
+Another target, `everyEnvironment`, already rules out misreadings 3 and 4, so no misreading is left open. The other targets do what their kinds require.
+
+The challenge, calibration and calibration proofs all build, and `selftest`, `freeze check` and `status` pass. I checked the argument behind the first change, and that the conjunct proposed in the second is provable, in Lean, in `CheckSkew.lean` in the run directory. I changed no file of the unit.
+
+The review is in `domains/budget_aggregation/challenges/every_norm_proportional_review_agent.md`, and my decisions are in `notes/budget_aggregation_every_norm_proportional_challenge_review_decisions.md`.
