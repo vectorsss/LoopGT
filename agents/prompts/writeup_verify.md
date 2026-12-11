@@ -59,6 +59,12 @@ one that states it. You need not fetch the source: the record's `uses`
 and `note`, and the challenge's baseline, are what you compare with. If
 the record does not say it, the citation is not supported.
 
+The other way round, look in the `sources.json` of each result that the
+paper covers, and of the challenge that a solution solves, for a source
+that already has the result, a part of it or something close to it (at
+`contains_result`, or in the `note`). If the paper does not say so, or
+claims that part as its own, ask for a revision in a note.
+
 ## 4. The paper as a referee reads it
 
 If your task has a section on what a person asks for, check that the paper

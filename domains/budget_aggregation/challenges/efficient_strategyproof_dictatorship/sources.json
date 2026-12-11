@@ -49,6 +49,46 @@
         "Erel Segal-Halevi",
         "Warut Suksompong"
       ]
+    },
+    {
+      "authors": [
+        "H. van der Stel"
+      ],
+      "title": "Strategy-proofness, Pareto optimality and strictly convex norms",
+      "venue": "Mathematical Social Sciences 39, pages 277-301",
+      "year": 2000,
+      "doi": "10.1016/S0165-4896(99)00031-1",
+      "arxiv": null,
+      "links": [
+        "https://doi.org/10.1016/S0165-4896(99)00031-1"
+      ],
+      "read": "full",
+      "note": "The published version, from a copy the owner supplied, read after the challenge was answered: Sections 1, 2, 5 and 6, and the statements on the plane without their proofs. Section 5 says that on the whole Euclidean space of dimension three or more no strategy-proof and Pareto optimal scheme is non-dictatorial: it 'can be shown' by 'the same way of reasoning' as in Peters, van der Stel and Storcken (1992), and no proof is given. The question asks this on the simplex, which has that dimension for four projects or more. The statement on the whole space does not answer it at once, since the simplex allows fewer reports and fewer outcomes.",
+      "full_names": [
+        "Hans van der Stel"
+      ]
+    },
+    {
+      "authors": [
+        "H. Peters",
+        "H. van der Stel",
+        "T. Storcken"
+      ],
+      "title": "Pareto optimality, anonymity, and strategy-proofness in location problems",
+      "venue": "International Journal of Game Theory 21, pages 221-235",
+      "year": 1992,
+      "doi": "10.1007/BF01258276",
+      "arxiv": null,
+      "links": [
+        "https://doi.org/10.1007/BF01258276"
+      ],
+      "read": "full",
+      "note": "The published version, from a copy the owner supplied, read after the challenge was answered: all but the proofs of Section 3, on the plane. Theorems 4.1 and 4.2 exclude anonymous, strategy-proof and Pareto optimal solutions on the whole Euclidean space of dimension three or more, for two agents or more. A dictatorship is not anonymous, so this is weaker than what the question asks, and it is on the whole space: the proof of Theorem 4.2 moves a report as far away as it needs, which the simplex does not allow.",
+      "full_names": [
+        "Hans Peters",
+        "Hans van der Stel",
+        "Ton Storcken"
+      ]
     }
   ]
 }

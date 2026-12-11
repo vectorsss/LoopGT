@@ -21,6 +21,12 @@ comes back to you in the task of the next draft.
 *   The challenge that a solution solves, with its baseline, and the
     domain's `Setup.lean` and `sources.json`: the model, and what is
     known.
+*   The records of sources in the `sources.json` of each result, and of
+    the challenge that a solution solves. Where one says that a source has
+    the result, a part of it or something close to it (at
+    `contains_result`, or in its `note`), the paper names that source
+    where it states or discusses the theorem, says what the source has and
+    what the theorem adds, and claims no more than that as its own.
 *   `latex/main.tex`, the frame of the paper, and `latex/references.bib`.
     Both are generated: do not change them.
 *   The last draft and what was said of it, by the verifier or by a person
