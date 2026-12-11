@@ -17,6 +17,7 @@ import sys
 from loopgt.cli import batch
 from loopgt.cli import common
 from loopgt.cli import informal
+from loopgt.cli import writeup
 from loopgt.core import challenges
 from loopgt.core import solutions
 from loopgt.pipelines import auto_solve
@@ -920,6 +921,7 @@ def add_commands(commands) -> None:
     _add_challenge_command(commands)
     _add_solve_command(commands)
     batch.add_commands(commands)
+    writeup.add_commands(commands)
     _add_research_command(commands)
     _add_blind_review_command(commands)
     informal.add_commands(commands)

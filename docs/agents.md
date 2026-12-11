@@ -821,6 +821,8 @@ entry per candidate, and with `--survey` one object.
 | `challenge-sources <d> [<question>...]` | for each sealed challenge without records of its sources, one Setup Reviewer that writes them from the challenge, its calibration and its reviews, with the list of those its reviews could not read in full, without a search (`docs/source_records.md`, "Where") | itself, with `--deliver commit` or more: one commit on a `records/` branch |
 | `calibrate [<d>...]` | one Prover per domain on the open `nonempty` and `calibration` targets, then a report in `runs/calibration_report.md` built from the audit and the run records | the Prover, on an `agent/` branch: one commit per proved target; then `calibrate` the record of runs |
 | `seal-solutions` | after solutions are merged: seals each that is still a draft without a review, after an audit in a fresh work tree of HEAD with no credentials, sets it `verified`, regenerates `results/README.md` and retires the open questions that sealed solutions settle; with nothing to seal, it still regenerates an index that is out of date; a reduction waits until its hypothesis is sealed; starts no agent (`docs/review_modes.md`, "Solutions") | itself, with `--deliver commit` or more: one commit on a `seal/` branch |
+| `auto-writeup <d> <name>` | a paper about results of a domain that machines checked: a Comparator picks them, unless `--results` names them, a Writer writes the LaTeX, a Reviewer reads each theorem against its Lean statement, and code generates every fact of a result, checks each draft and builds the PDF (below, "A paper about results") | itself, on the branch `writeup/<name>`: each draft, then the built paper; `--deliver push` or `pr` takes it further, and the pull request waits for a person |
+| `build-writeup <name>` | builds a paper of the work tree again from its source and the records; starts no agent | nothing: it changes the paper's folder in the work tree |
 | `seal-claim <id>` | after an approved claim is merged: for the grade `SUBSTANTIVE`, first a blind second review by another model, set by `LOOPGT_*_SECOND_REVIEWER`, and nothing sealed unless it agrees; then seals the claim from the review run named in `result.json`, audits it and, if it holds, sets `approved` for the grade `SUBSTANTIVE` and `verified` otherwise, and regenerates `results/README.md` (`docs/review_modes.md`, "Sealing an approved claim" and "Second review") | itself, with `--deliver commit` or more: one commit on a `seal/` branch |
 
 `--deliver` says how far the work goes: `none` (default), `commit`, `push`
@@ -970,7 +972,7 @@ role is the independent literature search, and it reads nothing under
     ```
 
 *   Nothing is committed or recorded in the repository: `notes/` is not
-    committed, and no PDF enters it. The run stays in `runs/<run id>/` with
+    committed, and no PDF of a source enters it. The run stays in `runs/<run id>/` with
     a copy of the report, as a blind review's does. The command prints the
     files it fetched, the seed paper's file and whether it is there, and
     the command to run next.
@@ -1530,6 +1532,111 @@ runs it, never an agent from inside its run.
     with its reason in the record of the batch.
 *   **Exit.** 0 once the work on every question is done; 1 while one is
     not, set aside ones among them, or the pause switch ended it.
+
+### A paper about results
+
+```bash
+python -m loopgt auto-writeup <d> <name> --estimate     # what a paper may cover; starts nothing
+python -m loopgt auto-writeup <d> <name> --budget 5M    # a Comparator picks the results
+python -m loopgt auto-writeup <d> <name> --results <id> <id> --title "..." \
+    --budget 5M --deliver pr
+python -m loopgt build-writeup <name>                   # build it again; no agent
+```
+
+The last step of the loop: results that the ledger holds are written up
+as a paper, in `loopgt_research_papers/<name>/`. `auto-writeup` is a task
+of the executor ("Actions, the executor and the Orchestrator") with a
+fixed order, so no Orchestrator is asked. The rule of the whole command
+is **facts by code, prose by the writer**: an agent writes the text, and
+everything that a reader relies on is generated from the records or
+checked against them.
+
+*   **What a paper may cover.** A result of one domain with a trust level
+    from L1 to L4, the status `verified`, `approved` or `accepted`, a Lean
+    theorem, and a specification at the review level `agent` or `human`.
+    Never an observation (L5), an informal result (`I`), a draft or a
+    stale unit. `--estimate` lists them.
+*   **Three runs.** The *Comparator*, a run of the Writer
+    (`agents/roles/writer.md`, `agents/prompts/writeup_compare.md`), picks
+    a set that makes one paper and gives it a title, in `selection.json`;
+    code refuses a result outside the list. `--results` with `--title`
+    takes its place. The *Formal writer*, a run of the Writer
+    (`agents/prompts/writer.md`), writes the `.tex` files of `latex/`.
+    The *Paper verifier*, a run of the Reviewer
+    (`agents/prompts/writeup_verify.md`), reads each theorem of the text
+    against its Lean statement, its own reading of the Lean first, and
+    each citation against its record, and accepts or asks for a revision
+    in `verdict.json`: one entry for each theorem and each key, and a
+    verdict that accepts with an entry that is not faithful is not used.
+*   **What code writes.** `latex/results.tex`, which the source reads:
+    `\loopgtnote`, the note on how the paper was made, which the first
+    page carries, and `\loopgtresult{<result id>}`, a paragraph with the
+    Lean theorem, its file, the trust level with what checked the proof
+    and the review level with who compared the specification.
+    `latex/references.bib`, one entry for each source record of the domain
+    and of the covered results, keyed by first author and year: a paper
+    cites these keys and no other. And `README.md`, with the table of
+    what each theorem rests on, the hash of the PDF, the verifier's run
+    and the commit that it read.
+*   **What code checks of a draft.** The class is `article` or `amsart`
+    and the author `\author{LoopGT}`; the source reads `results.tex` and
+    its own files only; each covered result has `\label{res:<result id>}`
+    and `\loopgtresult{<result id>}` once, and no other result is named;
+    every cited key is a generated one; no command that includes a
+    picture or a file, runs a program, builds a command's name or changes
+    the bibliography style, and of the generated commands the two above
+    alone. Then a build, and a reading of the built PDF: its first page
+    holds the generated note, whole, and a page holds what the records
+    say of each result, whole. The form check of a source cannot rule
+    out every way that TeX has to change a command or to print nothing,
+    so the facts are checked where a reader meets them: a source that
+    redefines one of the two commands does not build, and one that prints
+    them nowhere does not pass. The comparison is of letters and digits,
+    and it does not see how a text is drawn. A draft that fails is
+    written again, with what was wrong in the next task; `--drafts`
+    bounds the drafts (default 3), and no verifier reads a draft that
+    failed.
+*   **The build.** `latexmk` with pdfLaTeX in a copy of `latex/`, without
+    shell escape, with an environment of `PATH`, `HOME`, `TMPDIR` and
+    `LANG` alone and TeX's own restriction to files below the source
+    (`openin_any=p`, `openout_any=p`), so no credential reaches it and it
+    reads nothing else of the machine. The number of each theorem comes
+    from the build. The PDF's author is "LoopGT", it holds no path of the
+    machine, and the same source gives the same file, byte for byte. It
+    needs `latexmk`, a TeX distribution, and `pdfinfo` and `pdftotext`
+    from Poppler; nothing in CI builds a paper.
+*   **Where the work is.** Each run works in a fresh work tree; the
+    operator's is not touched. Of a writer's tree only the `.tex` files of
+    the paper's `latex/` are taken. The drafts are commits `Draft paper
+    <name>` on the branch `writeup/<name>`, and the paper that the
+    verifier accepted is built in the commit `Build paper <name>`, with
+    `paper.pdf`: the one PDF that enters the repository, committed by the
+    operator's pipeline and never by an agent (`docs/ci.md`, "Source
+    records"). The record of the task is `runs/writeup/<name>.json`, not
+    committed: started again, the command goes on after its last step.
+    The records of its runs stay in `runs/`, and the README names them.
+*   **What ends an invocation.** The delivery; `--drafts` drafts without
+    one that passed; the cap, `--budget`, which counts every run of the
+    task over all its starts; the pause switch; and a run that does not
+    start or fails, or whose file does not pass its check: run the
+    command again to go on.
+*   **Delivery.** `--deliver commit` (the default) leaves the branch on
+    this machine, `push` pushes it, `pr` opens its pull request, with the
+    operator's own identity. Everything a paper says is public text
+    (`docs/ci.md`, "The class of a pull request"), so the pull request
+    waits for a person, and the entry in `notes/inbox.md` says so. The
+    verifier is an agent: below the review level `human` no result of the
+    paper is final, and its first page says so.
+*   **Afterwards.** `python -m loopgt status` compares every paper with
+    the records: the README and the two generated files with what the
+    records give now, the PDF with the hash in the README, the writer's
+    files with what the verifier read, and the form of the source. A
+    result whose level or status changed leaves its paper out of date,
+    and `build-writeup <name>` brings it up to date: the generated files,
+    the PDF and the README, with no agent. A source corrected by hand is
+    built the same way, and the README then says that no verifier has
+    accepted it.
+*   **Exit.** 0 once the paper is delivered; 1 otherwise.
 
 ### Informal provers on one challenge
 

@@ -462,7 +462,7 @@ class AutoSolveTest(paper_test.PaperTestCase):
         outcome = self.solve_paper({'lower': [{'value': '17/12'}]})
         record = self.paper_record(outcome.branch)
         for key in ('auto_solve', 'solvers', 'solve_rounds', 'survey',
-                    'planning', 'advisor'):
+                    'planning', 'advisor', 'orchestrator'):
             del record['options'][key]
         self.assertNotIn('searched', record)
         name = paper_runs.path('toy', outcome.branch)

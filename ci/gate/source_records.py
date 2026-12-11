@@ -24,8 +24,11 @@ pull request. For every author:
 4.  The title of a result that was already protected at the base counts as a
     field that may be empty: a pull request under the owner's rules may fill
     it in, without a new review, and nobody changes or removes it afterwards.
-5.  No PDF enters the repository: no added or changed file is one by its name
-    or its first bytes.
+5.  No PDF of a source enters the repository: no added or changed file is a
+    PDF by its name or its first bytes. One file is the exception, under the
+    owner's rules: ``loopgt_research_papers/<paper>/paper.pdf``, the PDF of a
+    paper that the project wrote (``loopgt.records.writeups``), which the
+    ledger holds to the hash in the paper's README. An agent commits no PDF.
 
 Usage::
 
@@ -46,6 +49,7 @@ from loopgt.core import paths
 from loopgt.records import ledger
 from loopgt.records import sources
 from loopgt.records import unit_runs
+from loopgt.records import writeups
 from ci.gate import lock_rules
 from ci.gate import maintainers
 from ci.gate import protected
@@ -295,18 +299,40 @@ def _check_records(root: pathlib.Path, base: str, head: str, unit: Unit,
                 f'{", ".join(empty)}')
 
 
+def is_paper_pdf(path: str) -> bool:
+    """Whether a path is the PDF of a paper that the project wrote:
+    ``loopgt_research_papers/<paper>/paper.pdf`` and no other."""
+    parts = path.split('/')
+    return (len(parts) == 3 and parts[0] == writeups.DIR and
+            writeups.name_problem(parts[1]) is None and
+            parts[2] == writeups.PDF_NAME)
+
+
 def _check_pdfs(root: pathlib.Path, head: str, changed: Sequence[str],
-                report: Report) -> None:
-    """No PDF enters the repository."""
+                strict: bool, report: Report) -> None:
+    """No PDF enters the repository but that of a paper that the project
+    wrote, under the owner's rules."""
     for path in changed:
         content = git.show(root, head, path)
         if content is None:
             continue
-        if (path.lower().endswith(_PDF_SUFFIX) or
+        if not (path.lower().endswith(_PDF_SUFFIX) or
                 _PDF_MAGIC in content[:_PDF_HEAD]):
+            continue
+        if not is_paper_pdf(path):
             report.problems.append(
                 f'{path}: no PDF enters the repository. Link to the text in '
                 f'the source record instead ({sources.FILE_NAME})')
+        elif strict:
+            report.problems.append(
+                f'{path}: an agent commits no PDF. The PDF of a paper is '
+                'built and committed by the operator (`python -m loopgt '
+                'auto-writeup`, `build-writeup`)')
+        else:
+            report.notes.append(
+                f'{path} is the PDF of a paper that the project wrote. The '
+                'ledger holds it to the hash in the README beside it; '
+                'nothing here builds it from its source.')
 
 
 def check(root: pathlib.Path,
@@ -341,7 +367,7 @@ def check(root: pathlib.Path,
             report.problems.append(f'{unit.file} is removed, but {unit} stays')
         if unit.is_result and unit.record in changed:
             _check_title(root, base, head, unit, strict, report)
-    _check_pdfs(root, head, changed, report)
+    _check_pdfs(root, head, changed, strict, report)
     if not report.problems and not report.notes:
         report.notes.append('Every changed source record is complete.' if any(
             unit.file in changed for unit in after

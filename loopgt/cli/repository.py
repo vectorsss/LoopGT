@@ -45,6 +45,7 @@ from loopgt.records import scaffold
 from loopgt.records import sources
 from loopgt.records import paper_runs
 from loopgt.records import unit_runs
+from loopgt.records import writeups
 from loopgt.website import build as site_build
 from loopgt.website import corpus as site_corpus
 from loopgt.website import gitlog as site_gitlog
@@ -146,6 +147,7 @@ def _cmd_status(args: argparse.Namespace, root: pathlib.Path) -> int:
         ]))
     problems.extend(unit_runs.record_problems(root))
     problems.extend(paper_runs.tree_problems(root))
+    problems.extend(writeups.problems(root))
     print(ledger.render_table(root, results))
     stale = [
         (result, reason)

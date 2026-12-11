@@ -926,7 +926,13 @@ for every author that
     only in a pull request under the owner's rules;
 4.  the `title` in `result.json` of a result that was already sealed or
     frozen is at most filled in, likewise, and not changed or removed;
-5.  no added or changed file is a PDF, by its name or its first bytes.
+5.  no added or changed file is a PDF, by its name or its first bytes,
+    with one exception: `loopgt_research_papers/<paper>/paper.pdf`, the
+    PDF of a paper that the project wrote (`docs/agents.md`, "A paper
+    about results"), in a pull request under the owner's rules. The gate
+    builds nothing: `python -m loopgt status` holds that file to the hash
+    in the README beside it. Under the strict rules it fails as any
+    other: an agent commits no PDF.
 
 Two exceptions to rule 2 of *Result review* go with it. A commit that only
 appends sources that were not read in full is bookkeeping: that is how
