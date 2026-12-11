@@ -1,0 +1,15 @@
+I found no better lower bound, and there appears to be none to find: the worst case looks equal to `lowerBaseline` itself. I stopped there as the route says, with no solution scaffolded and no commit.
+
+**What the exact check showed** (in rational arithmetic)
+- **Same value:** at `α = 1 + 1/d`, `β = 1/(1 − d²)`, `1 − 1/lowerValue` equals `(3d² − 2d⁴)/(d² + 2d + 2)`. For fixed `β` that `α` is the best choice, by the inequality of arithmetic and geometric means. So `μ* = 1 − 1/lowerBaseline` is exactly the smallest `μ` for which the upper branch's tight quartic is nonnegative.
+- **Numbers:** `μ* ≈ 0.260291995235` and `lowerBaseline ≈ 1.351884789077`. The gap to `125413/92769` is about 2.3e-11.
+- **Other corners:** every other inequality of `Corner.lean` holds strictly at `μ*` with `K = 121/200`, for all three kinds of facility. The smallest slack is about 5.8e-4, in the second inequality of `corner_b` and `corner_c`.
+
+**Why this closes the direction:** apart from `Corner.lean`, I read the upper proof as using only `1/4 ≤ μ ≤ 1/2`, until the final step with the number itself. At `μ*` it would then give `Sum(A) ≤ lowerBaseline · Sum(P)` for every game, so `lower c` is false for every `c`.
+
+**Not checked in Lean:** I did not rebuild the upper proof at `μ*` or audit that branch. The next step is to formalise it there and prove `¬ lower c` for every `c`.
+
+ATTEMPT: failed
+METHOD: Exact rational check that the upper proof on agent/solve-k-uniform-symmetric-upper-1211-1638-6 still goes through at mu* = 1 - 1/lowerBaseline: its tight quartic's least mu is exactly mu*, and every other corner inequality keeps slack there.
+OBSTACLE: The direction appears empty: at mu* with K = 121/200 the only tight corner is the quartic and the others keep slack of at least 5.8e-4, so the supremum would equal lowerBaseline and `lower c` would be false for every c (not yet checked in Lean at mu*); do not search for games, formalise the upper proof at mu* instead.
+SEARCHED: none

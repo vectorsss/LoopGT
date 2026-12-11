@@ -1,0 +1,22 @@
+{
+  "searched": [
+    {
+      "challenge": "affine_congestion@k_uniform_symmetric",
+      "side": "upper",
+      "run_id": "20261211T155744Z-solver-claude-code-71c5",
+      "text": "two to twelve bands of cost levels with densities that do not depend on how ℓ/h varies with the level; floating-point LP over x up to 12 and grids of ℓ/h; no μ below about 0.26095 (bound about 1.3531), and more than two bands or densities chosen by ℓ/h at the level 2M/3 do not help"
+    },
+    {
+      "challenge": "affine_congestion@k_uniform_symmetric",
+      "side": "lower",
+      "run_id": "20261211T155744Z-solver-claude-code-5415",
+      "text": "thresholds 1/2 and 1 for all splits of N = 3 to 50 and N = 51, 55, 60, 71, 87, 100, two thresholds with the lower at least 0.52 for N = 14 to 40, three thresholds up to N = 32 and four up to N = 20 on grids, one to three players moved to a third threshold at N = 16, 39, 55, 71, 87, one threshold per player on grids for N = 3 to 6, three to six thresholds by hill-climbing from 2000 random starts fo"
+    },
+    {
+      "challenge": "affine_congestion@k_uniform_symmetric",
+      "side": "lower",
+      "run_id": "20261211T163825Z-solver-claude-code-d181",
+      "text": "facilities violating the certificate, over all threshold profiles on a 1/20 grid in [1/2,1] with up to four values for N = 2 to 7, 7148 random profiles for N up to 40, and up to six values for N up to 400; exact rationals for the first two (exhaustive for the grid only), floating-point randomized hill-climbing for the last; no violation"
+    }
+  ]
+}

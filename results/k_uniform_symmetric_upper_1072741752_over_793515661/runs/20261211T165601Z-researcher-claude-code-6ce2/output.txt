@@ -1,0 +1,9 @@
+The plan is in `plan.json` in the run directory, with one route per direction. I checked its form by reading the scheduler's rules, but did not run its parser.
+
+- **The upper bound is already at the answer.** The tight inequality of the verified 125413/92769 proof appears to give exactly `lowerBaseline` (about 1.351884789076645…). I checked this with a computer algebra system and a floating-point grid; nothing is proved in Lean yet.
+- **The rounds will not stop by themselves.** If the upper Solver proves this, no value can win on `lower`. `lowerBaseline` looks irrational, because the degree-4 polynomial behind it did not factor over the rationals. The two rational bounds would then never meet, and each further round would only shave digits off `upper`. I suggest you end the rounds once the exact bound is proved.
+- **Cleanup:** my first `uv` call created `.venv`, `uv.lock` and `loopgt.egg-info` in the work tree. I removed all three, and `git status` shows no changes.
+
+**Routes:**
+- `upper`, exact value (quartic at mu = 1 − 1/`lowerBaseline`): it reuses the verified branch and could settle the question, with 1072741752/793515661 as the target value.
+- `lower`, emptiness check of the remaining window: only about 2.3e-11 is left above `lowerBaseline`, so an exact check, then stopping, is worth more than another search for games.

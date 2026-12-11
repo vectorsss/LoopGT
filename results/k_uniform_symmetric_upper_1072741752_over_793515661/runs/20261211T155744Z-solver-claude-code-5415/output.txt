@@ -1,0 +1,21 @@
+I found no lower bound above the published 1.35188…, so I scaffolded and committed nothing. The route fell back to the two thresholds 1/2 and 1, which was the planner's condition for stopping.
+
+I used the planner's linear program, generating its columns by exact pricing, with floating-point solves. I rechecked the reduction behind it only informally. None of this is a proof that the bound can't be raised, and the searches over thresholds use grids or random starts.
+
+| Thresholds | Players N | Best ratio found |
+|---|---|---|
+| 1/2 and 1 | all splits for N = 3 to 50, plus 51, 55, 60, 71, 87, 100 | 8.3e-7 below the published value (N = 55 and 71) |
+| two, lower one 0.52 or more | 14 to 40, grid | 0.0138 below |
+| 1/2, a middle one in [0.55, 0.9], 1 | 13 to 32, nine values (three above N = 20) | 0.0098 below |
+| three, all above 1/2 | 13, 16, 20, 25, 30, grid | 0.0217 below |
+| four (1/2, two middle, 1) | 9 to 20, selected sizes and pairs | 0.0100 below |
+| one per player | 3 to 6, grid | never above the two-threshold value for that N |
+| three to six, random hill-climbing (2,000 starts) | 4 to 16 | 0.0045 below; the best ones merge towards 1/2 and 1 |
+
+- **Local test:** I gave one to three players a third threshold in near-optimal games with 16, 39, 55, 71 and 87 players. Every value tried lowered the ratio. The loss was about 0.045/N at 0.99 and 0.11/N at 0.95, and near 1/2 or 1 it shrank to zero without changing sign.
+- **Where a better game could still be (unchecked):** if no facility is used by every player of a threshold class, or such facilities meet looser cost conditions, the game scales up to any N with the same ratio. If the published asymptotic theorem holds, a better game therefore needs a very small class that all uses one facility with a tight slope. The small-N searches would have met such games, but not exhaustively.
+
+ATTEMPT: failed
+METHOD: Floating-point LP by column generation over all facility types (users per threshold class, optimal load, latency vertex) for fixed thresholds in [1/2, 1], with two to six thresholds and with one threshold per player.
+OBSTACLE: Every third threshold lowered the ratio and the optimum fell back to thresholds 1/2 and 1, which stays at least 8.3e-7 below lowerBaseline; by an unchecked scaling argument, a better game needs a very small threshold class that fully uses a facility with a tight slope, so next try exact enumeration for N up to 8 or work on the upper side.
+SEARCHED: thresholds 1/2 and 1 for all splits of N = 3 to 50 and N = 51, 55, 60, 71, 87, 100, two thresholds with the lower at least 0.52 for N = 14 to 40, three thresholds up to N = 32 and four up to N = 20 on grids, one to three players moved to a third threshold at N = 16, 39, 55, 71, 87, one threshold per player on grids for N = 3 to 6, three to six thresholds by hill-climbing from 2000 random starts for N = 4 to 16; floating-point LP with column generation (grids and random starts, not exhaustive); no ratio above 1.351884, at least 8.3e-7 below lowerBaseline

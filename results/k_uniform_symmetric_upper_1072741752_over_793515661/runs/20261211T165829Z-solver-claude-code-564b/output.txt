@@ -1,0 +1,12 @@
+The bound 1072741752/793515661 is proved and committed on this branch as `6111c02`. The audit reports `proved` from the three standard axioms. The freeze check, Lean lint, commit-message check and result-review check pass.
+
+- **Exact bound:** for every valid symmetric k-uniform game, the proof gives `Sum(A) ≤ lowerBaseline * Sum(P)` exactly (`sumCost_le`). It sets `mu = 1 - 1/lowerBaseline`, so the tight quartic inequality follows directly from the definition of `lowerBaseline`.
+- **Submitted value:** `lowerBaseline` is a supremum, so the solution is a rational number just above it, by less than 3e-19 (computed numerically).
+- **The question is closed on the lower side:** `not_lower`, a helper theorem in `Proof.lean`, proves that no value `c` satisfies `lower c`. Any further upper solution could only get closer to `lowerBaseline`.
+
+The planner's route worked as written.
+
+ATTEMPT: proved 1072741752/793515661
+METHOD: The integrated dual certificate of 125413/92769 with μ = 1 - 1/lowerBaseline exactly, so that its tight quartic is the definition of lowerBaseline; this proves Sum(A) ≤ lowerBaseline * Sum(P), and the value is a rational just above lowerBaseline.
+OBSTACLE: none
+SEARCHED: none

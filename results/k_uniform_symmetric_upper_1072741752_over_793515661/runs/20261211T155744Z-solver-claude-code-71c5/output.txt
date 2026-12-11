@@ -1,0 +1,21 @@
+I proved the upper bound **800/591 ≈ 1.35364**, which beats 2000/1469 ≈ 1.36147. It is committed on this branch as `k_uniform_symmetric_upper_800_over_591` (`afaee2c`) and not pushed. `python -m loopgt audit` reports `proved`, from `propext`, `Classical.choice` and `Quot.sound` only. The freeze check, also against `origin/main`, and the Lean lint pass.
+
+I followed the planner's two-band route, with μ = 209/800:
+
+- **Densities:** they are step functions on the cost-level bands [M/2, 2M/3) and [2M/3, M). An overloaded facility has explicit values for load x ≤ 2 and a quadratic in d/x for x ≥ 3. In the high band it gives back part of its gain above c⁺.
+- **Multipliers:** each band has 121 exact rational nodes in ℓ/h with linear interpolation between them. Lean checks the node conditions with `decide +kernel`, and Bernstein coefficients cover the gaps.
+
+**Room left in this scheme** (floating-point LP estimates, not proved):
+
+| Variant | Limit on μ | Bound |
+|---|---|---|
+| One quadratic for x ≥ 3 (this proof) | about 0.2612 | about 1.3536 |
+| Two quadratics, split at d/x = 3/5 | about 0.2610 | about 1.3533 |
+| Any density in d/x | about 0.26096 | about 1.3531 |
+
+Going lower needs densities that depend on how ℓ/h changes with the level. With ℓ/h held constant, the LP gives about 0.26029, which is the published lower bound 1.35188.
+
+ATTEMPT: proved 800/591
+METHOD: Layer-cake argument of 2000/1469 with two bands of cost levels, quadratic densities in d/x for x ≥ 3 and explicit ones for x ≤ 2, a negative density above c⁺ in the high band, and 121 rational multiplier nodes per band interpolated linearly in ℓ/h (from an LP, checked by the kernel).
+OBSTACLE: none
+SEARCHED: two to twelve bands of cost levels with densities that do not depend on how ℓ/h varies with the level; floating-point LP over x up to 12 and grids of ℓ/h; no μ below about 0.26095 (bound about 1.3531), and more than two bands or densities chosen by ℓ/h at the level 2M/3 do not help

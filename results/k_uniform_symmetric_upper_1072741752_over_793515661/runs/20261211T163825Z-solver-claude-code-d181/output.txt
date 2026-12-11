@@ -1,0 +1,25 @@
+**No solution in the direction `lower`: I found none, and I now think none exists.** I scaffolded and committed nothing. The evidence is computer checks plus a hand argument that nobody has reviewed and that is not in Lean.
+
+**What I ran:** I tried to break the planner's dual certificate, which would bound the price of anarchy at `lowerBaseline` (≈ 1.3518848).
+
+- **Exact rationals:** there were no violations, with μ = 0.2602921, so that 1/(1-μ) is about 1e-8 above `lowerBaseline`.
+    - Every threshold profile on a 1/20 grid for N = 2 to 7, with up to four threshold values.
+    - 7,148 random profiles for N up to 40.
+- **Floating point:** hill-climbing over up to six threshold values, for N up to 400, found only ties at rounding level (about 1e-16).
+- **Sanity check:** with μ lowered by 1e-5, the same test fails at N = 39 with load 20 against 8, which is the published construction. So it can detect real violations.
+
+**Why I think it holds for every N** (notation as in the route, with r(t) = l(t)/h(t), s = y/x, and κ for the route's 0.605):
+
+- **x = y and x < y:** these follow by hand from 0 ≤ c ≤ μ < 1/2 and the definition of Lam.
+- **x > y:** lowering r to 0 below the level w0 that attains Lam only helps the violation. Above w0 the worst r is constant, or infinite. For fixed s the expression is then linear in w0 and piecewise linear in z, so only these vertices matter:
+    - At z = 1, w0 = 1/2, r constant, the condition is (3/2 - μ/2 - μ/(2r))²/4 - μr/2 - μ ≤ 0. It is tight only near r = 0.775, the published construction.
+    - At z = 1, w0 = 1/2, r infinite, the condition is 9/16 - κ/2 - μ ≤ 0. Its value is -0.00029.
+    - At z = x/(x+1), w = 1, I checked every y for x up to 1,499 exactly. The margin stays negative and tends to 0 as x grows.
+    - The remaining vertices are negative by hand estimates.
+
+If this is right, the price of anarchy equals `lowerBaseline`. No `lower c` would then be true, and every rational c between `lowerBaseline` and 1.4131 would be a valid `upper c`. The `upper` direction can use one Lam with c(t) = min(μ, 0.605/r(t)), and should not need several bands.
+
+ATTEMPT: failed
+METHOD: Tried to falsify the dual certificate c(t) = min(mu, 0.605/r(t)) with one Lam at mu just above 1 - 1/lowerBaseline, with exact rationals, floating-point hill-climbing and a hand reduction to its extreme cases.
+OBSTACLE: The certificate never failed and an unreviewed hand argument (not in Lean) covers every N, so the supremum appears to equal lowerBaseline and no `lower c` to be true; do not search for games again, formalise this certificate on the upper side instead.
+SEARCHED: facilities violating the certificate, over all threshold profiles on a 1/20 grid in [1/2,1] with up to four values for N = 2 to 7, 7148 random profiles for N up to 40, and up to six values for N up to 400; exact rationals for the first two (exhaustive for the grid only), floating-point randomized hill-climbing for the last; no violation
