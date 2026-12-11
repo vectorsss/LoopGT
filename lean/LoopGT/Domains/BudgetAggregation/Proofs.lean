@@ -5,7 +5,8 @@ public import LoopGT.Domains.BudgetAggregation.Statements
 /-!
 # Domain `budget_aggregation`: proofs
 
-Agent-editable. Each theorem proves one `Stmt_*` from `Statements.lean`.
+Agent-editable. Each theorem proves one `Stmt_*` from `Statements.lean`, which also gives the
+source [BXL27] cited here.
 Helper lemmas go here or in `Lemmas/*.lean`.
 -/
 
@@ -13,8 +14,17 @@ Helper lemmas go here or in `Lemmas/*.lean`.
 
 namespace LoopGT.BudgetAggregation
 
-theorem familyNonempty : Stmt_nonempty := by
-  sorry
+/-- The environment with `n` voters, `m` projects and the norm `max_j |v_j|`. -/
+noncomputable def supEnvironment (n m : ℕ) : Environment where
+  numVoters := n
+  numProjects := m
+  norm := normSeminorm ℝ (diffSpace m)
+
+theorem supEnvironment_valid {n m : ℕ} (hn : 0 < n) (hm : 0 < m) : (supEnvironment n m).Valid :=
+  ⟨hn, hm, fun v h => norm_eq_zero.mp (show ‖v‖ = 0 from h)⟩
+
+theorem familyNonempty : Stmt_nonempty :=
+  ⟨supEnvironment 1 1, supEnvironment_valid one_pos one_pos, trivial⟩
 
 theorem memDiffSpaceIff : Stmt_memDiffSpaceIff := by
   sorry
