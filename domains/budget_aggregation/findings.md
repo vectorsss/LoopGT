@@ -30,3 +30,14 @@ preferences: An impossibility result*, Games and Economic Behavior 162 (2027)
 *   **Found**: a statement that holds more generally. The Lean proof does not
     use `n ≥ 2`; for one voter, unanimity alone says that she is the dictator.
 *   **Lean target**: `dictatorshipIff`.
+
+## One norm for all voters in the remark after Theorem 1
+
+*   **Where**: Section 3, the remark after Theorem 1: it "already applies to
+    the subdomain where each voter has some strictly convex norm-induced
+    preferences".
+*   **Found**: a proof that differs from its statement. Read literally, the
+    remark lets every voter have a norm of her own. The model of Section 2,
+    the remark's first sentence and the proofs have one norm, common to all
+    voters, and so has the Lean statement.
+*   **Lean target**: `impossibility`.
