@@ -160,9 +160,9 @@ class BuildWriteupTest(_Commands):
         self.assertEqual(writeups.paper_problems(self.root, NAME), [])
 
     def test_a_machine_without_tex(self):
-        code, output, _ = self.build(missing=['latexmk'])
+        code, output, _ = self.build(missing=['pdflatex'])
         self.assertEqual(code, 2)
-        self.assertIn('error: the build of a paper needs latexmk', output)
+        self.assertIn('error: the build of a paper needs pdflatex', output)
         self.assertEqual(self.tools.calls, [])
 
     def test_a_paper_that_is_not_there(self):
@@ -177,14 +177,21 @@ class StatusTest(_Commands):
 
     def test_a_paper_out_of_date_fails_the_ledger(self):
         writeups_test.write_paper(self.root)
-        path = (self.root / writeups.folder(NAME) / writeups.LATEX_DIR /
-                writeups.RESULTS_NAME)
-        path.write_text(path.read_text().replace('Review level agent',
-                                                 'Review level human'))
+        path = self.root / writeups.folder(NAME) / writeups.README_NAME
+        path.write_text(path.read_text().replace('| L1 | agent |',
+                                                 '| L1 | human |'))
         _, output, _ = self.main('status')
         self.assertIn(
-            'loopgt_research_papers/toy_bound: latex/results.tex is not '
-            'what the records give', output)
+            'loopgt_research_papers/toy_bound: README.md is not what the '
+            'records give', output)
+
+    def test_a_paper_whose_result_fell_to_a_draft_is_reported(self):
+        writeups_test.write_paper(self.root)
+        (self.root / 'sealed.lock').unlink()
+        _, output, _ = self.main('status')
+        self.assertIn(
+            'loopgt_research_papers/toy_bound: better_bound: its review '
+            'level is draft', output)
 
 
 if __name__ == '__main__':

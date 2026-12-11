@@ -19,8 +19,8 @@ task of the next draft.
 *   The challenge that a solution solves, with its baseline, and the
     domain's `Setup.lean` and `sources.json`: the model, and what is
     known.
-*   The two generated files in your paper's `latex/`: `results.tex` and
-    `references.bib`. Do not change them.
+*   The generated list of references in your paper's `latex/`,
+    `references.bib`. Do not change it.
 *   The last draft and what was said of it, if the task has a section on
     it. Change what it asks, and leave alone what passed.
 
@@ -33,19 +33,16 @@ The frame is fixed, and code checks it:
 \documentclass{article}
 \usepackage{amsmath,amssymb,amsthm}
 \newtheorem{theorem}{Theorem}
-\input{results}
 \title{<the title of the task>}
 \author{LoopGT}
 \date{}
 \begin{document}
 \maketitle
 \begin{abstract} ... \end{abstract}
-\noindent\textit{\loopgtnote}
 ...
 \begin{theorem}\label{res:<result id>}
 ...
 \end{theorem}
-\loopgtresult{<result id>}
 ...
 \bibliographystyle{plain}
 \bibliography{references}
@@ -56,26 +53,26 @@ The frame is fixed, and code checks it:
     installation. No class, style or picture file: a figure only where
     the paper needs one, in TikZ, a plot with `pgfplots` from data written
     in the text.
-*   `\input{results}` in the preamble; `\loopgtnote` on the first page,
-    after the abstract: it says how the paper was made and what checked
-    its theorems.
-*   One theorem for each result of the task, with the label
-    `res:<result id>`, and `\loopgtresult{<result id>}` right after its
-    environment: it prints the Lean theorem, its file and the two levels,
-    as a paragraph. Each of the two once for each result, and for no
-    other.
+*   One theorem for each result of the task, in a `theorem`
+    environment that is numbered, with the label `res:<result id>`: once
+    for each result, and for no other.
+*   You do not write the first page of the paper. Code puts it before
+    your text, from the records: the title, the author, how the paper was
+    made, and for each result the number of its theorem, its Lean
+    theorem, its file and its two levels. So do not print a Lean name or
+    a level as a fact of your own: refer to "the first page" where a
+    reader needs them, and say nothing that it does not say.
+*   `\author{LoopGT}` and no other author; `\date{}` or a date in words,
+    and never `\today`: a build has no clock.
 *   A lemma or a definition of your own exposition carries no such label.
     Say of each whether Lean has it, and where.
 *   Cite with `\cite{<key>}`, from the keys of the task alone.
-*   The paper reads its own `.tex` files only, and runs nothing: no
-    `\write18`, no `\includegraphics`, no file from outside `latex/`.
-*   Use `\loopgtnote` and `\loopgtresult` as they are, as plain text of
-    the page: never define or change them, and put neither in a footnote,
-    a float, a box that hides or colours it, or a conditional. A source
-    that changes one does not build, and code reads the built PDF: its
-    first page must hold the note, whole, and a page what the records say
-    of each result, whole. No `\makeatletter`, no `\csname`, no
-    `filecontents`.
+*   The paper reads its own `.tex` files only, with `\input{<file>}`,
+    and runs nothing: no `\write18`, no `\includegraphics`, no file from
+    outside `latex/`, no `\makeatletter`, no `\csname`, no
+    `filecontents`, no `biblatex`. The list of references is
+    `\bibliography{references}` in the style `plain`, with `bibtex`.
+    These hold for a comment too: code reads your files as text.
 
 ## 3. What the paper says
 
@@ -101,10 +98,10 @@ Write for a reader of the field: plain sentences, no advertisement, no
 "novel", "significant" or "first" unless a record says so, and then as
 that record's word.
 
-You may build the paper to try it, outside the folder:
-`latexmk -pdf -interaction=nonstopmode -outdir=<a temporary directory>
-main.tex`, run in a copy of `latex/`. Leave no by-product in the work
-tree.
+You may build the paper to try it, in a copy of `latex/` outside the
+work tree: `pdflatex -interaction=nonstopmode -halt-on-error main.tex`,
+`bibtex main`, then `pdflatex` twice more, which is what code runs. Leave
+no by-product in the work tree.
 
 ## 4. End
 

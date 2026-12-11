@@ -1548,8 +1548,8 @@ as a paper, in `loopgt_research_papers/<name>/`. `auto-writeup` is a task
 of the executor ("Actions, the executor and the Orchestrator") with a
 fixed order, so no Orchestrator is asked. The rule of the whole command
 is **facts by code, prose by the writer**: an agent writes the text, and
-everything that a reader relies on is generated from the records or
-checked against them.
+what a reader relies on is on the paper's first page, which code alone
+writes from the records and typesets apart from the text.
 
 *   **What a paper may cover.** A result of one domain with a trust level
     from L1 to L4, the status `verified`, `approved` or `accepted`, a Lean
@@ -1568,53 +1568,73 @@ checked against them.
     each citation against its record, and accepts or asks for a revision
     in `verdict.json`: one entry for each theorem and each key, and a
     verdict that accepts with an entry that is not faithful is not used.
-*   **What code writes.** `latex/results.tex`, which the source reads:
-    `\loopgtnote`, the note on how the paper was made, which the first
-    page carries, and `\loopgtresult{<result id>}`, a paragraph with the
-    Lean theorem, its file, the trust level with what checked the proof
-    and the review level with who compared the specification.
-    `latex/references.bib`, one entry for each source record of the domain
-    and of the covered results, keyed by first author and year: a paper
-    cites these keys and no other. And `README.md`, with the table of
-    what each theorem rests on, the hash of the PDF, the verifier's run
-    and the commit that it read.
-*   **What code checks of a draft.** The class is `article` or `amsart`
-    and the author `\author{LoopGT}`; the source reads `results.tex` and
-    its own files only; each covered result has `\label{res:<result id>}`
-    and `\loopgtresult{<result id>}` once, and no other result is named;
-    every cited key is a generated one; no command that includes a
-    picture or a file, runs a program, builds a command's name or changes
-    the bibliography style, and of the generated commands the two above
-    alone. Then a build, and a reading of the built PDF: its first page
-    holds the generated note, whole, and a page holds what the records
-    say of each result, whole. The form check of a source cannot rule
-    out every way that TeX has to change a command or to print nothing,
-    so the facts are checked where a reader meets them: a source that
-    redefines one of the two commands does not build, and one that prints
-    them nowhere does not pass. The comparison is of letters and digits,
-    and it does not see how a text is drawn. A draft that fails is
-    written again, with what was wrong in the next task; `--drafts`
+*   **What code writes.** The first page of `paper.pdf`: the title, the
+    author "LoopGT", the note on how the paper was made, and for each
+    covered result the number of its theorem in the text, its Lean
+    theorem, its file, the trust level with what checked the proof and
+    the review level with who compared the specification. It says that
+    it holds where the text says otherwise. `latex/references.bib`, one
+    entry for each source record of the domain and of the covered
+    results, keyed by first author and year, as the records were at the
+    build: a paper cites these keys and no other. And `README.md`, with
+    the table of what each theorem rests on, the hashes of the PDF and
+    of the bibliography, the verifier's run and the commit that it read.
+*   **The build.** Two runs of TeX that share one PDF and nothing else.
+    The first typesets the writer's text in a temporary copy of the
+    plain `.tex` and `.bib` files of `latex/`: `pdflatex`, `bibtex`,
+    `pdflatex` twice. The second typesets, elsewhere, a source that code
+    wrote: the first page, then the pages of the text's PDF, taken in as
+    pages. The writer's TeX does not run in it, so no command of the text
+    can change the first page, the PDF's author, or what the PDF does
+    when it is opened. Of the text the first page takes one thing, the
+    number of each theorem, and only if it is a number: letters, digits
+    and dots. TeX runs without shell escape, restricted to files below
+    its directory (`openin_any=p`, `openout_any=p`, which `bibtex` obeys
+    too), with an environment of `PATH`, `TMPDIR` and `LANG` alone, an
+    empty home directory and a fixed clock, so no credential reaches it,
+    no file of the user's configures it, and the same source and records
+    give the same file, byte for byte. No `latexmk` and no `biber` run:
+    the first reads configuration files that are code, the second reads
+    and writes where it is told. A run that does not end is stopped with
+    everything it started. The build needs `pdflatex` and `bibtex` of a
+    TeX distribution with `pdfpages` and the Latin Modern fonts, and
+    `pdfinfo` and `pdftotext` from Poppler; nothing in CI builds a paper.
+*   **What code checks of a draft.** The form of the source: the class
+    is `article` or `amsart`; `\author{LoopGT}` once and no other author;
+    a `\date{...}` and no `\today`; the source reads its own `.tex` files
+    only; each covered result has `\label{res:<result id>}` once, and no
+    other result is named; every cited key is one of the bibliography,
+    in the style `plain`; no command that includes a picture or a file,
+    runs a program, builds a command's name or writes a file, and no
+    `biblatex`. What must be there is looked for outside comments, and
+    what may not be there in comments too. Then the build, and a check
+    of the PDF: its author is "LoopGT", it holds no JavaScript and no
+    path of the machine, its first page holds the generated note and a
+    page holds what the records say of each result. A draft that fails
+    is written again, with what was wrong in the next task; `--drafts`
     bounds the drafts (default 3), and no verifier reads a draft that
     failed.
-*   **The build.** `latexmk` with pdfLaTeX in a copy of `latex/`, without
-    shell escape, with an environment of `PATH`, `HOME`, `TMPDIR` and
-    `LANG` alone and TeX's own restriction to files below the source
-    (`openin_any=p`, `openout_any=p`), so no credential reaches it and it
-    reads nothing else of the machine. The number of each theorem comes
-    from the build. The PDF's author is "LoopGT", it holds no path of the
-    machine, and the same source gives the same file, byte for byte. It
-    needs `latexmk`, a TeX distribution, and `pdfinfo` and `pdftotext`
-    from Poppler; nothing in CI builds a paper.
+*   **What no code checks.** The form check is hygiene, not a boundary:
+    TeX has more ways to say a thing than a pattern can list, and the
+    boundary is the build above. And no code keeps the writer's prose
+    from saying something false of a result: the first page says what is
+    true, the verifier reads the text against the Lean statements, and
+    then a person reads it. That is why a paper's pull request waits for
+    a person.
 *   **Where the work is.** Each run works in a fresh work tree; the
-    operator's is not touched. Of a writer's tree only the `.tex` files of
-    the paper's `latex/` are taken. The drafts are commits `Draft paper
+    operator's is not touched. Of a writer's tree only the plain `.tex`
+    files of the paper's `latex/` are read, as text, never through a
+    link; the draft is committed in another fresh tree, with what code
+    writes beside them, so nothing else that the run left, ignored files
+    included, reaches a commit. The drafts are commits `Draft paper
     <name>` on the branch `writeup/<name>`, and the paper that the
-    verifier accepted is built in the commit `Build paper <name>`, with
-    `paper.pdf`: the one PDF that enters the repository, committed by the
-    operator's pipeline and never by an agent (`docs/ci.md`, "Source
-    records"). The record of the task is `runs/writeup/<name>.json`, not
-    committed: started again, the command goes on after its last step.
-    The records of its runs stay in `runs/`, and the README names them.
+    verifier accepted is built once, in the commit `Build paper <name>`,
+    with `paper.pdf`: the one PDF that enters the repository, committed
+    by the operator's pipeline and never by an agent (`docs/ci.md`,
+    "Source records"). The record of the task is
+    `runs/writeup/<name>.json`, not committed: started again, the command
+    goes on after its last step. The records of its runs stay in `runs/`,
+    and the README names them.
 *   **What ends an invocation.** The delivery; `--drafts` drafts without
     one that passed; the cap, `--budget`, which counts every run of the
     task over all its starts; the pause switch; and a run that does not
@@ -1622,20 +1642,25 @@ checked against them.
     command again to go on.
 *   **Delivery.** `--deliver commit` (the default) leaves the branch on
     this machine, `push` pushes it, `pr` opens its pull request, with the
-    operator's own identity. Everything a paper says is public text
+    operator's own identity. A delivery that failed, or a paper that is
+    to go further than it went, is taken up by running the command again
+    with the level wanted: the paper is not built again. A paper keeps
+    the results and the title of its first start; a start with others is
+    refused. Everything a paper says is public text
     (`docs/ci.md`, "The class of a pull request"), so the pull request
     waits for a person, and the entry in `notes/inbox.md` says so. The
     verifier is an agent: below the review level `human` no result of the
     paper is final, and its first page says so.
 *   **Afterwards.** `python -m loopgt status` compares every paper with
-    the records: the README and the two generated files with what the
-    records give now, the PDF with the hash in the README, the writer's
-    files with what the verifier read, and the form of the source. A
-    result whose level or status changed leaves its paper out of date,
-    and `build-writeup <name>` brings it up to date: the generated files,
-    the PDF and the README, with no agent. A source corrected by hand is
-    built the same way, and the README then says that no verifier has
-    accepted it.
+    the records: the README with what the records give now, the PDF and
+    the bibliography with their hashes in the README, the writer's files
+    with what the verifier read, and the form of the source. A result
+    whose level or status changed leaves its paper out of date, and
+    `build-writeup <name>` brings it up to date: the bibliography, the
+    PDF with its first page, and the README, with no agent. A new source
+    record alone does not: the bibliography is the one of the build. A
+    source corrected by hand is built the same way, and the README then
+    says that no verifier has accepted it.
 *   **Exit.** 0 once the paper is delivered; 1 otherwise.
 
 ### Informal provers on one challenge

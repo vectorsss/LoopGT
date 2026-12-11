@@ -84,8 +84,8 @@ def _cmd_build_writeup(args: argparse.Namespace, root: pathlib.Path) -> int:
         raise pipeline.PipelineError(str(error)) from error
     top = writeups.folder(args.name)
     print(f'built {top}/{writeups.PDF_NAME}, sha256 {facts.sha256}')
-    print(f'wrote {top}/{writeups.README_NAME} and the generated files of '
-          f'{top}/{writeups.LATEX_DIR}/')
+    print(f'wrote {top}/{writeups.README_NAME} and '
+          f'{top}/{writeups.LATEX_DIR}/{writeups.BIB_NAME}')
     if not facts.verifier:
         print('No verifier has accepted this source: the README says so.')
     return 0
@@ -148,7 +148,7 @@ def add_commands(commands) -> None:
     parser = commands.add_parser(
         'build-writeup',
         help='build a paper of the work tree again from its source and the '
-        'records: its generated files, its PDF and its README. No agent '
+        'records: its bibliography, its PDF and its README. No agent '
         'runs. For a level of a result that changed, or a correction of '
         'the source by hand, which takes the verifier\'s line out')
     parser.add_argument('name',

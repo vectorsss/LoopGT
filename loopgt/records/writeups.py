@@ -3,13 +3,12 @@
 A write-up is a paper about results that the ledger holds. It lives in
 ``loopgt_research_papers/<name>/`` (``DIR``), one folder for each paper:
 
-*   ``latex/``: its source, ``.tex`` and ``.bib`` files and nothing else.
-    ``main.tex`` and the files it reads are the writer's. Two files are
-    generated here from the records and never written by hand:
-    ``results.tex`` (``results_tex``) and ``references.bib``
-    (``bibliography``).
-*   ``paper.pdf``: the paper, built from that source
-    (``loopgt.pipelines.writeup_build``).
+*   ``latex/``: its source. ``main.tex`` and the other ``.tex`` files are
+    the writer's. ``references.bib`` is generated from the source records
+    (``bibliography``) and never written by hand.
+*   ``paper.pdf``: the paper as built (``loopgt.pipelines.writeup_build``):
+    a first page that code writes from the records (``cover_tex``), then
+    the pages of the writer's text.
 *   ``README.md``: what the paper covers and what checked it, generated
     (``readme``).
 
@@ -17,21 +16,30 @@ Facts by code, prose by the writer
 ==================================
 
 What a reader must be able to rely on does not come from the run that
-writes the text:
+writes the text, and does not pass through the text:
 
-*   For each result that the paper covers, ``results.tex`` defines what
-    ``\\loopgtresult{<result id>}`` prints, as a paragraph of its own: the
-    Lean theorem and its file, the trust level with what checked the proof,
-    and the review level with who compared the specification with its
-    source. The text prints it right after the theorem of that result,
-    which carries ``\\label{res:<result id>}``.
-    ``\\loopgtnote``, on the first page, says how the paper was made. So a
-    paper cannot call a result more than its levels say (``AGENTS.md``,
-    rule 3), and when a level changes the ledger reports the paper as out
-    of date until it is built again.
+*   The first page of the PDF is typeset from ``cover_tex`` alone, in a
+    run of TeX that reads nothing the writer wrote: the title, the author
+    "LoopGT", the note on how the paper was made (``NOTE``), and for each
+    result that the paper covers the number of its theorem in the text,
+    its Lean theorem and file, its trust level with what checked the
+    proof, and its review level with who compared the specification with
+    its source. So a paper cannot call a result more than its levels say
+    (``AGENTS.md``, rule 3) on the page that a reader is told to go by,
+    and when a level changes the ledger reports the paper as out of date
+    until it is built again.
+*   The writer's text gives each covered result a theorem with
+    ``\\label{res:<result id>}``: the number on the first page is that
+    label's, and it is a number or nothing.
 *   ``references.bib`` holds one entry for each source record of the
     paper's domain, results and challenges (``loopgt.records.sources``),
-    and the text cites no other key.
+    as they were when the paper was built, and the text cites no other
+    key.
+
+No code can keep the writer's text from saying something false in prose.
+The check of its form (``tex_problems``) is a check of what a paper has
+no use for and of what a build needs; what holds a text to its Lean
+statements is the verifier's reading and then a person's.
 
 A paper covers a result only if a machine checked it and its specification
 is sealed or frozen (``coverable``): the status ``verified``, ``approved``
@@ -44,12 +52,12 @@ The README
 The README is generated from the records and from a few facts that it
 holds itself (``Facts``): the title, the domain, the results in the order
 of the paper with the number of each one's theorem, the sha256 of
-``paper.pdf``, the run of the verifier with the commit that it read, and
-the runs that made the paper. ``problems`` reads those facts back
-(``parse_readme``), generates the README again from them and the records,
-and compares: a README says no more than the ledger does. It also compares
-the two generated files of ``latex/`` and the hash of the PDF, and checks
-the form of the source (``tex_problems``). Nothing here builds a PDF.
+``paper.pdf`` and of ``references.bib``, the run of the verifier with the
+commit that it read, and the runs that made the paper. ``problems`` reads
+those facts back (``parse_readme``), generates the README again from them
+and the records, and compares: a README says no more than the ledger
+does. It also compares the two hashes with the files and checks the form
+of the source (``tex_problems``). Nothing here builds a PDF.
 """
 
 from collections.abc import Mapping, Sequence
@@ -73,7 +81,6 @@ README_NAME = 'README.md'
 PDF_NAME = 'paper.pdf'
 LATEX_DIR = 'latex'
 MAIN_NAME = 'main.tex'
-RESULTS_NAME = 'results.tex'
 BIB_NAME = 'references.bib'
 AUTHOR = 'LoopGT'
 LICENCE = 'CC-BY-4.0'
@@ -86,7 +93,11 @@ NOT_BUILT = '-'
 _NAME = re.compile(r'[a-z][a-z0-9_]{0,59}')
 _TEX_NAME = re.compile(r'[a-z][a-z0-9_]{0,59}\.tex')
 _LONGEST_TITLE = 160
-_GENERATED = (RESULTS_NAME, BIB_NAME)
+# The number of a theorem, as the first page and the README give it.
+NUMBER = re.compile(r'[0-9A-Za-z](?:[0-9A-Za-z.]{0,10}[0-9A-Za-z])?')
+# The characters of a title: it goes into TeX, Markdown and a pull request
+# as it is.
+_TITLE = re.compile(r"[A-Za-z0-9 ,.:;'/+?!-]+")
 # The most bytes of one file of a paper's source.
 MOST_BYTES = 1 << 20
 # What checked a proof, by trust level (docs/trust_levels.md).
@@ -119,22 +130,13 @@ NOTE = (
     'is not to be taken as final.')
 # The author in the PDF's own record, and nothing of the machine or of the
 # time of the build in the file: the same source gives the same PDF.
-_METADATA = (
-    r'\makeatletter',
-    r'\AtBeginDocument{\@ifpackageloaded{hyperref}{\hypersetup{pdfauthor={' +
-    AUTHOR + r'}}}{\ifdefined\pdfinfo\pdfinfo{/Author (' + AUTHOR + r')}\fi}}',
-    # A source that changes one of the two commands does not build.
-    r'\let\loopgt@made@note\loopgtnote',
-    r'\let\loopgt@made@result\loopgtresult',
-    r'\AtEndDocument{\ifx\loopgtnote\loopgt@made@note\else\errmessage{The '
-    r'source changed \string\loopgtnote}\fi\ifx\loopgtresult'
-    r'\loopgt@made@result\else\errmessage{The source changed '
-    r'\string\loopgtresult}\fi}',
-    r'\makeatother',
-    r'\ifdefined\pdfinfoomitdate\pdfinfoomitdate=1\fi',
-    r'\ifdefined\pdfsuppressptexinfo\pdfsuppressptexinfo=-1\fi',
-    r'\ifdefined\pdftrailerid\pdftrailerid{}\fi',
-)
+# What the first page says of itself.
+COVER_NOTE = (
+    'This page was generated from the records of the results, in a step '
+    'that reads nothing of the text that follows. Where that text says '
+    'otherwise of a result, this page holds.')
+# The file of the writer's pages in the build of the whole paper.
+BODY_NAME = 'body.pdf'
 _TEX_SPECIAL = {
     '\\': r'\textbackslash{}',
     '&': r'\&',
@@ -147,24 +149,42 @@ _TEX_SPECIAL = {
     '~': r'\textasciitilde{}',
     '^': r'\textasciicircum{}',
 }
-_COMMENT = re.compile(r'(?<!\\)%.*')
-_CLASS = re.compile(r'\\documentclass(?:\[[^\]]*\])?\{([^}]*)\}')
-_CITE = re.compile(r'\\[A-Za-z]*cite[A-Za-z]*\*?(?:\[[^\]]*\])*\{([^}]*)\}')
-_RESULT_USE = re.compile(r'\\loopgtresult\{([^}]*)\}')
-_LABEL = re.compile(r'\\label\{' + re.escape(LABEL_PREFIX) + r'([^}]*)\}')
-_INPUT = re.compile(r'\\(?:input|include|subfile)\s*\{([^}]*)\}')
-# What a source may not hold: a picture from a file, since a figure is
-# TikZ, and what reads or runs something outside the source.
-_FORBIDDEN = (r'\includegraphics', r'\write18', r'\openin', r'\openout',
-              r'\immediate', r'\catcode', r'\csname', r'\usepackage{shellesc}',
-              r'\bibliographystyle{', r'\directlua', r'\verbatiminput',
-              r'\lstinputlisting', r'\scantokens', r'\makeatletter',
-              r'\ExplSyntaxOn', r'\begin{filecontents')
-# The two commands of the generated facts, the only ones of that name that
-# a source uses.
-_OWN_COMMAND = re.compile(r'\\loopgt[A-Za-z@]*')
-_OWN_COMMANDS = (r'\loopgtnote', r'\loopgtresult')
-_STYLE = r'\bibliographystyle{plain}'
+# A comment: a percent sign that an even number of backslashes precedes.
+_COMMENT = re.compile(r'(?<!\\)((?:\\\\)*)%.*')
+_CLASS = re.compile(r'\\documentclass\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}')
+_AUTHOR_USE = re.compile(r'\\author\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}')
+_DATE = re.compile(r'\\date\s*\{')
+_CITE = re.compile(
+    r'\\[A-Za-z]*cite[A-Za-z]*\*?\s*(?:\[[^\]]*\]\s*)*\{([^}]*)\}')
+_LABEL = re.compile(r'\\label\s*\{\s*' + re.escape(LABEL_PREFIX) + r'([^}]*)\}')
+_INPUT = re.compile(
+    r'\\(?:input|include|subfile|InputIfFileExists)\s*\{([^}]*)\}')
+_BARE_INPUT = re.compile(r'\\input\s+[^\s{\\]')
+_STYLE = re.compile(r'\\bibliographystyle\s*\{([^}]*)\}')
+_BIBLIOGRAPHY = re.compile(r'\\bibliography\s*\{([^}]*)\}')
+_BIB_KEY = re.compile(r'^@[A-Za-z]+\{([^,\s]+),', re.M)
+
+
+def _command(name: str) -> tuple[str, re.Pattern]:
+    return '\\' + name, re.compile(r'\\' + name + r'(?![A-Za-z])')
+
+
+# What a paper has no use for, comments included: a picture from a file,
+# since a figure is TikZ; what reads, writes or runs something; what builds
+# the name of a command; another bibliography than the generated one; and
+# the day of the build, which a build does not know. The build is what
+# keeps a source from the machine (``writeup_build``), not this list.
+_FORBIDDEN = (
+    *(_command(name)
+      for name in ('includegraphics', 'openin', 'openout', 'immediate',
+                   'catcode', 'csname', 'directlua', 'verbatiminput',
+                   'lstinputlisting', 'scantokens', 'makeatletter',
+                   'ExplSyntaxOn', 'addbibresource', 'pdfcatalog', 'today')),
+    ('\\write18', re.compile(r'\\write\s*18')),
+    ('the package shellesc', re.compile(r'shellesc')),
+    ('the environment filecontents', re.compile(r'filecontents')),
+    ('the package biblatex', re.compile(r'biblatex')),
+)
 
 
 class WriteupError(ValueError):
@@ -205,6 +225,8 @@ class Facts:
         numbers: The number of each result's theorem in the paper, by
             result; empty before the first build.
         sha256: The sha256 of ``paper.pdf``, or '' before the first build.
+        bibliography: The sha256 of ``references.bib`` as the build that
+            made the PDF generated it, or '' before the first build.
         verifier: The run of the verifier that accepted the paper, or ''.
         commit: The commit whose source that run read, or ''.
         source: The digest of the writer's files that it read
@@ -217,6 +239,7 @@ class Facts:
     results: tuple[str, ...]
     numbers: Mapping[str, str] = dataclasses.field(default_factory=dict)
     sha256: str = ''
+    bibliography: str = ''
     verifier: str = ''
     commit: str = ''
     source: str = ''
@@ -233,11 +256,11 @@ def name_problem(name: object) -> str | None:
 
 def title_problem(title: object) -> str | None:
     """Says what is wrong with a paper's title, if anything."""
-    if (not isinstance(title, str) or not title or
-            title != ' '.join(title.split()) or len(title) > _LONGEST_TITLE or
-            '`' in title):
-        return (f'a title is one line of at most {_LONGEST_TITLE} characters, '
-                'without a backquote')
+    if (not isinstance(title, str) or not _TITLE.fullmatch(title) or
+            title != ' '.join(title.split()) or len(title) > _LONGEST_TITLE):
+        return (f'a title is one line of at most {_LONGEST_TITLE} characters: '
+                'letters without accents, digits, spaces and , . : ; \' / + '
+                '? ! -')
     return None
 
 
@@ -336,36 +359,15 @@ def tex(text: str) -> str:
     return ''.join(_TEX_SPECIAL.get(char, char) for char in text)
 
 
-_BREAK = re.compile(r'(?<=[./])(?=.)|(?<=[a-z0-9])(?=[A-Z])')
+_BREAK = re.compile(r'(?<=[./_])(?=.)|(?<=[a-z0-9])(?=[A-Z])')
 
 
 def _breakable(text: str) -> str:
     """A long name, in typewriter type, that a line may break in: after a
-    dot or a slash, and before a capital letter inside a word."""
+    dot, a slash or an underscore, and before a capital letter inside a
+    word."""
     return r'\texttt{' + r'\allowbreak{}'.join(
         tex(part) for part in _BREAK.split(text)) + '}'
-
-
-def results_tex(found: Sequence[Row]) -> str:
-    """Returns the content of ``latex/results.tex`` (module docstring)."""
-    lines = [
-        '% Generated from the records of the results by `python -m loopgt',
-        '% build-writeup`. Do not edit: the ledger compares this file with',
-        '% the records.',
-        r'\newcommand{\loopgtnote}{' + tex(NOTE) + '}',
-        # In a box of its own, so that no page break parts it.
-        r'\newcommand{\loopgtresult}[1]{\par\smallskip\noindent'
-        r'\begin{minipage}{\linewidth}\small\emergencystretch=8em \csname '
-        r'loopgt@result@#1\endcsname\end{minipage}\par\smallskip}',
-        *_METADATA,
-    ]
-    for row in found:
-        where = ('' if row.file == '-' else ', stated in ' +
-                 _breakable(row.file))
-        lines.append(r'\expandafter\def\csname loopgt@result@' + row.result +
-                     r'\endcsname{Lean theorem ' + _breakable(row.theorem) +
-                     where + '. ' + tex(_levels(row)) + '}')
-    return '\n'.join(lines) + '\n'
 
 
 def _levels(row: Row) -> str:
@@ -374,11 +376,72 @@ def _levels(row: Row) -> str:
 
 
 def result_text(row: Row) -> str:
-    """Returns what a paper prints of a result with ``\\loopgtresult``, as
-    plain text: the PDF holds it, whole (``writeup_build.text_problems``).
-    """
+    """Returns what the first page says of a result, as plain text: the
+    PDF holds it, whole (``writeup_build.text_problems``)."""
     where = '' if row.file == '-' else f', stated in {row.file}'
     return f'Lean theorem {row.theorem}{where}. {_levels(row)}'
+
+
+def cover_tex(title: str, found: Sequence[Row], numbers: Mapping[str,
+                                                                 str]) -> str:
+    """Returns the source of a paper as built: a first page from the
+    records, then the pages of the writer's text (module docstring).
+
+    Nothing of the writer's is in it but the title of the record and the
+    number of each theorem, which ``NUMBER`` holds to a number. It reads
+    one file, the PDF of the writer's text (``BODY_NAME``), as pages.
+
+    Args:
+        title: The paper's title.
+        found: The rows of the results, in the paper's order.
+        numbers: The number of each result's theorem in the text.
+
+    Raises:
+        WriteupError: If the title or a number is not in its form, or a
+            result has no number.
+    """
+    why = title_problem(title)
+    if why:
+        raise WriteupError(why)
+    items = []
+    for row in found:
+        number = numbers.get(row.result, '')
+        if not NUMBER.fullmatch(number):
+            raise WriteupError(
+                f'{row.result}: the number of its theorem is "{number}", and '
+                'a number is letters, digits and dots')
+        where = ('' if row.file == '-' else ', stated in ' +
+                 _breakable(row.file))
+        items.append(r'\item[Theorem ' + number + '] (' +
+                     _breakable(row.result) + ') Lean theorem ' +
+                     _breakable(row.theorem) + where + '. ' + tex(_levels(row)))
+    return '\n'.join([
+        '% Generated from the records of the results by `python -m loopgt',
+        '% build-writeup`, for one build; it is not kept.',
+        r'\documentclass[11pt]{article}',
+        # With these fonts an underscore of a name is a character of the
+        # PDF's text, so a name can be copied from the page.
+        r'\usepackage[T1]{fontenc}',
+        r'\usepackage{lmodern}',
+        r'\usepackage{pdfpages}',
+        r'\pdfinfo{/Author (' + AUTHOR + ')}',
+        # The same records and the same text give the same file.
+        r'\pdfinfoomitdate=1 \pdfsuppressptexinfo=-1 \pdftrailerid{}',
+        r'\begin{document}',
+        # The pages of the text carry their own numbers.
+        r'\pagestyle{empty}\emergencystretch=8em',
+        r'\noindent{\Large\bfseries ' + tex(title) + r'\par}\medskip',
+        r'\noindent{\large ' + AUTHOR + r'\par}\bigskip',
+        r'\noindent\textbf{How this paper was made.} ' + tex(NOTE) +
+        r'\par\medskip',
+        r'\noindent\textbf{What each theorem rests on.} ' + tex(COVER_NOTE) +
+        r'\par',
+        r'\begin{description}',
+        *items,
+        r'\end{description}',
+        r'\includepdf[pages=-]{' + BODY_NAME + '}',
+        r'\end{document}',
+    ]) + '\n'
 
 
 def _ascii(text: str) -> str:
@@ -476,7 +539,7 @@ def bibliography(listed: Sequence[sources.Record]) -> tuple[str, list[str]]:
 
 
 def _uncommented(text: str) -> str:
-    return '\n'.join(_COMMENT.sub('', line) for line in text.splitlines())
+    return '\n'.join(_COMMENT.sub(r'\1', line) for line in text.splitlines())
 
 
 def _main_problems(main: str) -> list[str]:
@@ -486,58 +549,65 @@ def _main_problems(main: str) -> list[str]:
     if len(classes) != 1 or classes[0].strip() not in CLASSES:
         wrong.append(f'{MAIN_NAME} has one \\documentclass, one of ' +
                      ', '.join(CLASSES))
-    if r'\author{' + AUTHOR + '}' not in main:
-        wrong.append(f'the author is \\author{{{AUTHOR}}} and nobody else')
-    if main.count(r'\author{') > 1:
-        wrong.append('the paper has one \\author')
-    if r'\input{results}' not in main:
-        wrong.append(f'{MAIN_NAME} reads the generated facts with '
-                     r'\input{results}, before \begin{document}')
+    authors = [author.strip() for author in _AUTHOR_USE.findall(main)]
+    if authors != [AUTHOR]:
+        wrong.append(f'the paper has one \\author, \\author{{{AUTHOR}}}, and '
+                     'names nobody else as its author')
+    if not _DATE.search(main):
+        wrong.append(f'{MAIN_NAME} gives its date in words, or \\date{{}}: a '
+                     'build has no clock')
     return wrong
 
 
-def _result_problems(whole: str, results: Sequence[str]) -> list[str]:
-    """Each covered result has its facts and its label once, and no other
-    result has either."""
-    wrong = []
-    used, labelled = _RESULT_USE.findall(whole), _LABEL.findall(whole)
-    for result in results:
-        for what, found in ((r'\loopgtresult{%s}', used),
-                            (r'\label{' + LABEL_PREFIX + '%s}', labelled)):
-            if found.count(result) != 1:
-                wrong.append(f'the theorem of {result} carries '
-                             f'{what % result} once: found '
-                             f'{found.count(result)} time(s)')
-    for other in sorted(set(used + labelled) - set(results)):
+def _result_problems(live: str, raw: str, results: Sequence[str]) -> list[str]:
+    """Each covered result has its label once, and no other result has
+    one, in a comment either."""
+    labelled = [label.strip() for label in _LABEL.findall(live)]
+    wrong = [
+        f'the theorem of {result} carries \\label{{{LABEL_PREFIX}{result}}} '
+        f'once: found {labelled.count(result)} time(s)'
+        for result in results
+        if labelled.count(result) != 1
+    ]
+    named = {label.strip() for label in _LABEL.findall(raw)}
+    for other in sorted(named - set(results)):
         wrong.append(f'{other}: the paper does not cover this result')
     return wrong
 
 
-def cited(texts: Mapping[str, str]) -> list[str]:
-    """Returns the keys that a source cites, sorted."""
-    whole = '\n'.join(_uncommented(texts[name]) for name in sorted(texts))
+def _keys(text: str) -> list[str]:
     return sorted({
         key.strip()
-        for group in _CITE.findall(whole)
+        for group in _CITE.findall(text)
         for key in group.split(',')
         if key.strip()
     })
 
 
-def _citation_problems(whole: str, keys: Sequence[str],
-                       found: Sequence[str]) -> list[str]:
-    """Every key is one of the records', and a paper that cites has its
-    list of references."""
+def cited(texts: Mapping[str, str]) -> list[str]:
+    """Returns the keys that a source cites, sorted, with those of its
+    comments."""
+    return _keys('\n'.join(texts[name] for name in sorted(texts)))
+
+
+def _citation_problems(live: str, raw: str, keys: Sequence[str]) -> list[str]:
+    """Every key is one of the records', and a paper that cites has the
+    generated list of references in the one style."""
     wrong = [
         f'the key {key} is cited, and {BIB_NAME} has no such entry: every '
         'citation comes from a source record'
-        for key in found
+        for key in _keys(raw)
         if key not in keys
     ]
-    if found and (r'\bibliography{references}' not in whole or
-                  _STYLE not in whole):
-        wrong.append(r'a paper that cites ends with ' + _STYLE +
-                     r' and \bibliography{references}')
+    styles = {style.strip() for style in _STYLE.findall(raw)}
+    lists = {name.strip() for name in _BIBLIOGRAPHY.findall(raw)}
+    if styles - {'plain'} or lists - {'references'}:
+        wrong.append(r'the one list of references is \bibliography{references} '
+                     r'in \bibliographystyle{plain}')
+    if _keys(live) and (not _STYLE.search(live) or
+                        not _BIBLIOGRAPHY.search(live)):
+        wrong.append(r'a paper that cites ends with \bibliographystyle{plain} '
+                     r'and \bibliography{references}')
     return wrong
 
 
@@ -545,52 +615,47 @@ def tex_problems(texts: Mapping[str, str], results: Sequence[str],
                  keys: Sequence[str]) -> list[str]:
     """Checks the form of a paper's source, as its writer gave it.
 
+    What a source must hold is looked for outside its comments, and what
+    it may not hold in its comments too: a percent sign that TeX prints
+    hides the rest of its line from the first reading and not from the
+    second.
+
     Args:
         texts: The content of each ``.tex`` file of the writer, by its
-            name; the two generated files are not among them.
+            name; the generated file is not among them.
         results: The results that the paper covers.
         keys: The keys of ``references.bib``.
 
     Returns:
         One message per violation: a file name that is none, no
         ``main.tex``, a class outside ``CLASSES``, another author, no
-        ``\\input{results}`` or ``\\loopgtnote``, a result without its
-        ``\\loopgtresult`` and its label or with one of them twice, a
-        result that the paper does not cover, a key that the records do
-        not have, a file read that is not the paper's own, or a command
-        that the source may not hold.
+        date, a result without its label or with it twice, a result that
+        the paper does not cover, a key that the records do not have,
+        another list of references or style, a file read that is not the
+        paper's own, or a command that a paper has no use for.
     """
     wrong = [
         f'{name}: the writer\'s files are named like {MAIN_NAME}, in lower '
-        f'case, and none is {RESULTS_NAME}'
-        for name in sorted(texts)
-        if not _TEX_NAME.fullmatch(name) or name in _GENERATED
+        'case' for name in sorted(texts) if not _TEX_NAME.fullmatch(name)
     ]
     if MAIN_NAME not in texts:
         return [*wrong, f'there is no {MAIN_NAME}']
-    whole = '\n'.join(_uncommented(texts[name]) for name in sorted(texts))
+    raw = '\n'.join(texts[name] for name in sorted(texts))
+    live = _uncommented(raw)
     wrong += _main_problems(_uncommented(texts[MAIN_NAME]))
-    if r'\loopgtnote' not in whole:
-        wrong.append(r'the first page carries \loopgtnote, which says how '
-                     'the paper was made')
-    wrong += _result_problems(whole, results)
-    wrong += _citation_problems(whole, keys, cited(texts))
-    own = {name[:-len('.tex')] for name in texts} | {'results'}
+    wrong += _result_problems(live, raw, results)
+    wrong += _citation_problems(live, raw, keys)
+    own = {name[:-len('.tex')] for name in texts}
     wrong += [
-        f'{target}: the source reads its own files only'
-        for target in _INPUT.findall(whole)
+        f'{target.strip()}: the source reads its own files only'
+        for target in _INPUT.findall(raw)
         if target.strip().removesuffix('.tex') not in own
     ]
-    rest = whole.replace(_STYLE, '')
+    if _BARE_INPUT.search(raw):
+        wrong.append(r'a file is read with \input{<file>}, in braces')
     wrong += [
-        f'the source may not hold {command}' for command in _FORBIDDEN
-        if command in rest
-    ]
-    wrong += [
-        f'the source may not hold {command}: of the commands of the '
-        'generated facts it uses ' + ' and '.join(_OWN_COMMANDS)
-        for command in sorted(set(_OWN_COMMAND.findall(whole)))
-        if command not in _OWN_COMMANDS
+        f'the source may not hold {what}' for what, pattern in _FORBIDDEN
+        if pattern.search(raw)
     ]
     return wrong
 
@@ -621,8 +686,12 @@ def readme(found: Sequence[Row], facts: Facts) -> str:
         f'*   Domain: `{facts.domain}`',
         f'*   Licence of this folder: {LICENCE}. The code of the repository '
         'is Apache-2.0.',
-        f'*   `{PDF_NAME}`: sha256 `{facts.sha256 or NOT_BUILT}`',
-        f'*   Checked: {checked}.', '*   Made by the runs: ' +
+        f'*   `{PDF_NAME}`: sha256 `{facts.sha256 or NOT_BUILT}`. Its first '
+        'page is generated from the records; the pages after it are built '
+        f'from `{LATEX_DIR}/`.', f'*   `{LATEX_DIR}/{BIB_NAME}`: sha256 '
+        f'`{facts.bibliography or NOT_BUILT}`, generated from the source '
+        'records as they were at that build.', f'*   Checked: {checked}.',
+        '*   Made by the runs: ' +
         (', '.join(f'`{run}`' for run in facts.runs) or NOT_BUILT) +
         '. Their records are on the machine that ran them, not in the '
         'repository.', '', '## How it was made', '', NOTE, '',
@@ -642,22 +711,27 @@ def readme(found: Sequence[Row], facts: Facts) -> str:
         '## Checking a theorem again', '', '```bash',
         f'python -m loopgt audit {facts.domain}', 'python -m loopgt status',
         '```', '', 'The first builds the Lean proofs of the domain and audits '
-        'them; the second compares this file, `latex/results.tex` and '
-        '`latex/references.bib` with the records, and the hash above with '
-        f'`{PDF_NAME}`.'
+        'them; the second compares this file with the records, and the two '
+        'hashes above with the files. `python -m loopgt build-writeup '
+        f'{facts.name}` builds `{PDF_NAME}` again.'
     ]
     return '\n'.join(lines) + '\n'
 
 
 _FACT_LINES = {
-    'domain': re.compile(r'^\*   Domain: `([^`]*)`$', re.M),
-    'sha256': re.compile(r'^\*   `paper\.pdf`: sha256 `([^`]*)`$', re.M),
-    'runs': re.compile(r'^\*   Made by the runs: (.*)$', re.M),
+    'domain':
+        re.compile(r'^\*   Domain: `([^`]*)`$', re.M),
+    'sha256':
+        re.compile(r'^\*   `paper\.pdf`: sha256 `([^`]*)`\.', re.M),
+    'bibliography':
+        re.compile(r'^\*   `latex/references\.bib`: sha256 `([^`]*)`,', re.M),
+    'runs':
+        re.compile(r'^\*   Made by the runs: (.*)$', re.M),
 }
 _CHECKED = re.compile(
     r'^\*   Checked: run `([^`]*)` read the source at commit `([^`]*)` '
     r'\(sha256 of the writer\'s files `([^`]*)`\)', re.M)
-_ROW = re.compile(r'^\| ([^|]*) \| `([^`|]*)` \|', re.M)
+_ROW = re.compile(r'^\| (' + NUMBER.pattern + r'|-) \| `([^`|\n]*)` \|', re.M)
 
 
 def parse_readme(name: str, text: str) -> Facts:
@@ -690,6 +764,8 @@ def parse_readme(name: str, text: str) -> Facts:
             result: number for number, result in table if number != NOT_BUILT
         },
         sha256='' if found['sha256'] == NOT_BUILT else found['sha256'],
+        bibliography=('' if found['bibliography'] == NOT_BUILT else
+                      found['bibliography']),
         verifier=checked.group(1) if checked else '',
         commit=checked.group(2) if checked else '',
         source=checked.group(3) if checked else '',
@@ -717,17 +793,18 @@ def source_digest(texts: Mapping[str, str]) -> str:
 
 
 def writer_files(latex: pathlib.Path) -> dict[str, str]:
-    """Reads the writer's files of a paper: every ``.tex`` file of its
-    ``latex/`` but the generated one.
+    """Reads the writer's files of a paper: the ``.tex`` files of its
+    ``latex/``.
 
     Raises:
-        WriteupError: If one is no plain file, is longer than a source
-            file of a paper is, or cannot be read as text.
+        WriteupError: If ``latex/`` is no plain folder, or one of the files
+            is no plain file, is longer than a source file of a paper is,
+            or cannot be read as text.
     """
+    if latex.is_symlink() or not latex.is_dir():
+        raise WriteupError(f'{LATEX_DIR}/ is not a plain folder')
     texts = {}
     for path in sorted(latex.glob('*.tex')):
-        if path.name in _GENERATED:
-            continue
         if path.is_symlink() or not path.is_file():
             raise WriteupError(f'{LATEX_DIR}/{path.name} is not a plain file')
         if path.stat().st_size > MOST_BYTES:
@@ -741,68 +818,72 @@ def writer_files(latex: pathlib.Path) -> dict[str, str]:
     return texts
 
 
-def generated(root: pathlib.Path,
-              facts: Facts) -> tuple[dict[str, str], list[str]]:
-    """Returns the generated files of a paper, by their path from its
-    folder, and the keys of its bibliography; what the records say of
-    results that cannot be covered is not checked here (``rows``)."""
-    found, _ = rows(root, facts.domain, facts.results)
-    bib, keys = bibliography(records(root, facts.domain, facts.results))
-    return {
-        README_NAME: readme(found, facts),
-        f'{LATEX_DIR}/{RESULTS_NAME}': results_tex(found),
-        f'{LATEX_DIR}/{BIB_NAME}': bib,
-    }, keys
+def is_source_name(name: str) -> bool:
+    """Whether a file name is one that a writer's file may have."""
+    return bool(_TEX_NAME.fullmatch(name))
+
+
+def bib_keys(text: str) -> list[str]:
+    """Returns the keys of a generated ``references.bib``."""
+    return _BIB_KEY.findall(text)
 
 
 def _file_problems(top: pathlib.Path) -> list[str]:
-    """A paper's folder holds its README, its PDF and its source only."""
+    """A paper's folder holds its README, its PDF and its source only, as
+    plain files."""
     wrong = []
     for path in sorted(top.rglob('*')):
-        if path.is_dir():
-            continue
         inside = path.relative_to(top).as_posix()
-        if inside in (README_NAME, PDF_NAME):
+        if path.is_dir() and not path.is_symlink():
             continue
-        if (path.parent == top / LATEX_DIR and
-                path.suffix in ('.tex', '.bib') and not path.is_symlink()):
+        plain = path.is_file() and not path.is_symlink()
+        if plain and inside in (README_NAME, PDF_NAME,
+                                f'{LATEX_DIR}/{BIB_NAME}'):
+            continue
+        if (plain and path.parent == top / LATEX_DIR and path.suffix == '.tex'):
             continue
         wrong.append(f'{inside}: a paper\'s folder holds {README_NAME}, '
-                     f'{PDF_NAME} and the .tex and .bib files of '
-                     f'{LATEX_DIR}/, and nothing else')
+                     f'{PDF_NAME}, the .tex files of {LATEX_DIR}/ and '
+                     f'{LATEX_DIR}/{BIB_NAME}, as plain files, and nothing '
+                     'else')
     return wrong
 
 
-def _kept_problems(top: pathlib.Path, name: str, facts: Facts,
-                   files: Mapping[str, str], keys: Sequence[str]) -> list[str]:
-    """Compares what a paper's folder holds with what the records give."""
+def _hash_problems(top: pathlib.Path, facts: Facts) -> list[str]:
+    """The PDF and the bibliography are the files whose hashes the README
+    gives."""
     wrong = []
-    for inside, content in files.items():
-        try:
-            same = (top / inside).read_text(encoding='utf-8') == content
-        except (OSError, UnicodeDecodeError):
-            same = False
-        if not same:
-            wrong.append(
-                f'{inside} is not what the records give: build the paper '
-                f'again with `python -m loopgt build-writeup {name}`')
+    for inside, digest in ((PDF_NAME, facts.sha256), (f'{LATEX_DIR}/{BIB_NAME}',
+                                                      facts.bibliography)):
+        path = top / inside
+        plain = path.is_file() and not path.is_symlink()
+        if digest:
+            if not plain or sha256(path) != digest:
+                wrong.append(f'{inside} is not the file whose sha256 the '
+                             'README gives')
+        elif path.exists():
+            wrong.append(f'{inside} is there, and the README gives no sha256 '
+                         'of it')
+    return wrong
+
+
+def _source_problems(top: pathlib.Path, facts: Facts) -> list[str]:
+    """The writer's files are in their form and are what the verifier
+    read."""
     try:
         texts = writer_files(top / LATEX_DIR)
-    except WriteupError as error:
-        return [*wrong, str(error)]
-    wrong += tex_problems(texts, facts.results, keys)
+        keys = bib_keys(
+            (top / LATEX_DIR / BIB_NAME).read_text(encoding='utf-8'))
+    except (OSError, UnicodeDecodeError, WriteupError) as error:
+        return [
+            str(error) if isinstance(error, WriteupError) else
+            f'{LATEX_DIR}/{BIB_NAME} cannot be read'
+        ]
+    wrong = tex_problems(texts, facts.results, keys)
     if facts.verifier and source_digest(texts) != facts.source:
         wrong.append('the source is not what the verifier read: have it '
                      'verified again, or build the paper again, which takes '
                      'the verifier\'s line out')
-    pdf = top / PDF_NAME
-    if facts.sha256:
-        if not pdf.is_file() or sha256(pdf) != facts.sha256:
-            wrong.append(f'{PDF_NAME} is not the file whose sha256 the README '
-                         'gives')
-    elif pdf.exists():
-        wrong.append(f'{PDF_NAME} is there, and the README gives no sha256 '
-                     'of it')
     return wrong
 
 
@@ -828,8 +909,11 @@ def paper_problems(root: pathlib.Path, name: str) -> list[str]:
         wrong.append('the paper covers no result')
     if len(found) != len(facts.results):
         return wrong
-    files, keys = generated(root, facts)
-    return wrong + _kept_problems(top, name, facts, files, keys)
+    if text != readme(found, facts):
+        wrong.append(
+            f'{README_NAME} is not what the records give: build the paper '
+            f'again with `python -m loopgt build-writeup {name}`')
+    return wrong + _hash_problems(top, facts) + _source_problems(top, facts)
 
 
 def problems(root: pathlib.Path) -> list[str]:

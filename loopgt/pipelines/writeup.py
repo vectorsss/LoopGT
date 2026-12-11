@@ -12,10 +12,12 @@ runs make it, and code holds each to what the records say:
     that list. The operator may name the results and the title instead.
 *   The **Formal writer**, a Writer's run, writes the source in LaTeX
     (``agents/prompts/writer.md``). What a reader relies on is not its to
-    write: the Lean theorem and the levels of each result, the note on how
-    the paper was made, and the bibliography are generated from the
-    records, and the check of the source's form (``writeups.tex_problems``)
-    and a build (``writeup_build``) stand between a draft and a reader.
+    write: the first page of the paper, with the Lean theorem and the
+    levels of each result and the note on how the paper was made, and the
+    bibliography are generated from the records, and the first page is
+    typeset in a run of TeX of its own (``writeup_build``). The check of
+    the source's form (``writeups.tex_problems``) and a build stand
+    between a draft and the verifier.
 *   The **Paper verifier**, a Reviewer's run, reads each theorem of the
     source against its Lean statement, its own reading of the Lean first,
     and each citation against its record
@@ -33,7 +35,9 @@ The menu
     no verifier has read it.
 *   ``deliver``, when the verifier accepted the last draft: the PDF is
     built from that source, the README is written with its hash, and the
-    paper's folder is committed and delivered as far as ``deliver`` says.
+    paper's folder is committed, once, and delivered as far as ``deliver``
+    says. A paper that is delivered is on the menu again when the command
+    asks for more: a push, or a pull request.
 *   ``stop``.
 
 The default policy takes them in that order. The order is fixed by what
@@ -49,10 +53,11 @@ operator's work tree is not touched. The drafts are commits on the paper's
 branch, ``writeup/<name>``, which starts at the commit that the command
 was first run on: the verifier reads the source of a commit, as any run
 reads a work tree. Of what a writer's run left in its tree, only the
-``.tex`` files of the paper's ``latex/`` are taken; the generated files
-are written by code before and after it. An agent commits no PDF: the
-build and the commit that adds ``paper.pdf`` are this pipeline's, run by
-the operator.
+plain ``.tex`` files of the paper's ``latex/`` are read, as text; the
+draft is committed in another fresh tree, with what code writes beside
+them, so nothing else that the run left reaches a commit. An agent commits
+no PDF: the build and the commit that adds ``paper.pdf`` are this
+pipeline's, run by the operator.
 
 What a paper says is public text, so its pull request is a person's to
 read and to merge (``ci/gate/classes.py``): the verifier is an agent, and
@@ -63,6 +68,7 @@ step.
 
 from collections.abc import Mapping, Sequence
 import dataclasses
+import hashlib
 import json
 import os
 import pathlib
@@ -268,7 +274,19 @@ class Task:
         """The actions allowed now (module docstring, "The menu")."""
         stop = actions.Offer(actions.STOP)
         state = self.state
-        if self.halted or state.get('delivered'):
+        if self.halted:
+            return [stop]
+        delivered = state.get('delivered')
+        if delivered:
+            if delivery.LEVELS.index(
+                    self.options.deliver) > delivery.LEVELS.index(
+                        delivered.get('level', delivery.COMMIT)):
+                return [
+                    actions.Offer(DELIVER,
+                                  now='the paper is built, and the command '
+                                  'takes it further: '
+                                  f'{self.options.deliver}.'), stop
+                ]
             return [stop]
         if not state['results']:
             return [
@@ -283,7 +301,8 @@ class Task:
                               now='the last draft passes the form check and '
                               'builds, and no verifier has read it.'), stop
             ]
-        if review is not None and review['verdict'] == writeup_tasks.ACCEPT:
+        if state.get('built') or (review is not None and
+                                  review['verdict'] == writeup_tasks.ACCEPT):
             return [
                 actions.Offer(DELIVER,
                               now='the verifier accepted the last draft.'), stop
@@ -402,52 +421,99 @@ class Task:
                               **fields)
 
     def _prepare(self, tree: pathlib.Path) -> list[str]:
-        """Writes the generated files of the paper's folder into a tree,
-        with the README of a paper that is not built; returns the keys of
-        the bibliography."""
-        files, keys = writeups.generated(tree, self._facts())
-        top = tree / writeups.folder(self.state['name'])
+        """Writes into a tree what code writes of a paper that is not
+        built, its bibliography and its README; returns the keys of the
+        bibliography."""
+        state = self.state
+        found, _ = writeups.rows(tree, state['domain'], state['results'])
+        bib, keys = writeups.bibliography(
+            writeups.records(tree, state['domain'], state['results']))
+        top = tree / writeups.folder(state['name'])
         (top / writeups.LATEX_DIR).mkdir(parents=True, exist_ok=True)
-        for inside, content in files.items():
-            (top / inside).write_text(content, encoding='utf-8')
+        (top / writeups.LATEX_DIR / writeups.BIB_NAME).write_text(
+            bib, encoding='utf-8')
+        facts = self._facts(
+            bibliography=hashlib.sha256(bib.encode('utf-8')).hexdigest())
+        (top / writeups.README_NAME).write_text(writeups.readme(found, facts),
+                                                encoding='utf-8')
         return keys
 
-    def _take(self, tree: pathlib.Path,
-              head: str) -> tuple[dict[str, str], list[str]]:
-        """Takes the writer's files out of its tree and puts the tree back
-        to the paper's folder with them and nothing else of the run.
+    def _read(self, tree: pathlib.Path) -> dict[str, str]:
+        """Reads the writer's files out of the tree of its run: the plain
+        ``.tex`` files of the paper's ``latex/``, and nothing that a link
+        leads to.
+
+        Raises:
+            writeups.WriteupError: If the folder is not where it was, or a
+                file cannot be taken.
+        """
+        inside = f'{writeups.folder(self.state["name"])}/{writeups.LATEX_DIR}'
+        latex = tree / inside
+        if latex.resolve() != tree.resolve() / inside:
+            raise writeups.WriteupError(
+                f'{inside} is not a plain folder of the work tree')
+        return writeups.writer_files(latex)
+
+    def _trial(self, tree: pathlib.Path) -> list[str]:
+        """Builds the paper of a tree to try it; returns why it does not
+        build or does not pass the check of its PDF, if so."""
+        state = self.state
+        latex = tree / writeups.folder(state['name']) / writeups.LATEX_DIR
+        try:
+            found, _ = writeups.rows(tree, state['domain'], state['results'])
+            built = writeup_build.build(latex, state['title'], found,
+                                        self.build_runner, self.context.environ)
+            writeup_build.check_pdf(built.pdf, self.root, found,
+                                    self.build_runner, self.context.environ)
+        except writeup_build.BuildError as error:
+            return [str(error)]
+        return []
+
+    def _draft(self, head: str, texts: Mapping[str, str],
+               wrong: Sequence[str]) -> dict[str, Any]:
+        """Commits a draft on top of ``head``, in a tree of its own: what
+        code writes of the paper, and the writer's files as they were read.
+
+        Nothing else of the writer's run reaches the commit, since the
+        tree of that run is not the one committed. A run whose files could
+        not be read leaves no commit: the branch stays at ``head``.
+
+        Args:
+            head: The commit that the writer's run started on.
+            texts: The writer's files.
+            wrong: Why the files could not be read, if they could not.
 
         Returns:
-            The files, and what is wrong with them or with the build.
+            The draft: its ``commit``, the ``digest`` of the writer's
+            files and its ``problems``, of form and of the build.
         """
-        latex = tree / writeups.folder(self.state['name']) / writeups.LATEX_DIR
-        try:
-            texts = writeups.writer_files(latex)
-            wrong = []
-        except writeups.WriteupError as error:
-            texts, wrong = {}, [str(error)]
-        inside = self.repository.in_tree(tree)
-        inside.git('reset', '-q', '--hard', head)
-        inside.git('clean', '-fdq')
-        for path in latex.glob('*.tex') if latex.is_dir() else ():
-            path.unlink()
-        keys = self._prepare(tree)
-        for name, text in texts.items():
-            if '/' not in name and name.endswith('.tex'):
-                (latex / name).write_text(text, encoding='utf-8')
-        wrong += writeups.tex_problems(texts, self.state['results'], keys)
-        if not wrong:
-            try:
-                built = writeup_build.build(latex, self.state['results'],
-                                            self.build_runner,
-                                            self.context.environ)
-                rows, _ = writeups.rows(tree, self.state['domain'],
-                                        self.state['results'])
-                writeup_build.check_pdf(built.pdf, self.root, rows,
-                                        self.build_runner, self.context.environ)
-            except writeup_build.BuildError as error:
-                wrong.append(str(error))
-        return texts, wrong
+        name = self.state['name']
+        wrong = list(wrong)
+        if wrong:
+            return {
+                'commit': head,
+                'digest': writeups.source_digest({}),
+                'problems': wrong
+            }
+        with seal_solutions.fresh_tree(self.root, self.repository,
+                                       head) as tree:
+            latex = tree / writeups.folder(name) / writeups.LATEX_DIR
+            for path in latex.glob('*.tex') if latex.is_dir() else ():
+                path.unlink()
+            keys = self._prepare(tree)
+            for file_name, text in texts.items():
+                if writeups.is_source_name(file_name):
+                    (latex / file_name).write_text(text, encoding='utf-8')
+            wrong += writeups.tex_problems(texts, self.state['results'], keys)
+            if not wrong:
+                wrong += self._trial(tree)
+            commit = self.repository.in_tree(tree).commit(
+                f'Draft paper {name}', [writeups.folder(name)])
+        return {
+            'commit': commit or head,
+            'digest': writeups.source_digest(texts),
+            'problems': wrong
+        }
 
     def write(self) -> str:
         """Has a writer write the next draft, checks it and commits it."""
@@ -458,33 +524,35 @@ class Task:
                 f'the branch {self.branch} exists, and the record of the '
                 'paper knows no draft: delete the branch, or give the paper '
                 'another name')
-        taken: dict[str, Any] = {}
+        taken: dict[str, Any] = {'texts': {}, 'wrong': []}
 
         def task_of(tree: pathlib.Path) -> str:
             self._prepare(tree)
             return writeup_tasks.write_task(tree, self.state)
 
         def after(tree: pathlib.Path) -> None:
-            texts, wrong = self._take(tree, head)
-            name = self.state['name']
-            commit = self.repository.in_tree(tree).commit(
-                f'Draft paper {name}', [writeups.folder(name)])
-            taken.update(commit=commit or head,
-                         digest=writeups.source_digest(texts),
-                         problems=wrong)
+            try:
+                taken['texts'] = self._read(tree)
+            except writeups.WriteupError as error:
+                taken['wrong'] = [str(error)]
 
         run_id = self._run(WRITER, head, task_of, after)
         if run_id is None:
             return self.halted
-        self.repository.git('branch', '-f', self.branch, taken['commit'])
-        self.state['commit'] = taken['commit']
-        self.state['drafts'].append({'run_id': run_id, **taken})
+        try:
+            draft = self._draft(head, taken['texts'], taken['wrong'])
+        except delivery.DeliveryError as error:
+            return self._halt(f'the draft of run {run_id} was not committed: '
+                              f'{error}')
+        self.repository.git('branch', '-f', self.branch, draft['commit'])
+        self.state['commit'] = draft['commit']
+        self.state['drafts'].append({'run_id': run_id, **draft})
         self._save()
         number = len(self.state['drafts'])
-        if taken['problems']:
+        if draft['problems']:
             return (
-                f'draft {number} has {len(taken["problems"])} problem(s): ' +
-                '; '.join(taken['problems']))[:600]
+                f'draft {number} has {len(draft["problems"])} problem(s): ' +
+                '; '.join(draft['problems']))[:600]
         return f'draft {number} passes the form check and builds'
 
     def verify(self) -> str:
@@ -520,8 +588,9 @@ class Task:
         return (f'the verifier asks for a revision, with '
                 f'{len(verdict["notes"])} note(s)')
 
-    def deliver(self) -> str:
-        """Builds the paper that the verifier accepted and delivers it."""
+    def _build(self) -> str | None:
+        """Builds the paper that the verifier accepted, in a commit on top
+        of the draft, and records it; returns why not, if not."""
         state = self.state
         last = self._last() or {}
         review = writeup_tasks.review_of(state, last) or {}
@@ -542,30 +611,58 @@ class Task:
                 commit = self.repository.in_tree(tree).commit(
                     f'Build paper {name}', [writeups.folder(name)])
         except (writeup_build.BuildError, delivery.DeliveryError) as error:
-            return self._halt(f'the paper was not built: {error}')
+            return f'the paper was not built: {error}'
         self.repository.git('branch', '-f', self.branch, commit)
         state['commit'] = commit
-        delivered = delivery.publish(
-            self.repository, self.options.deliver, self.branch, [commit],
-            f'Add the paper {name}',
-            _pull_request_body(self.root, state, written))
-        where = delivered.pull_request or self.branch
-        state['delivered'] = {
-            'branch': self.branch,
+        state['built'] = {
             'commit': commit,
             'sha256': written.sha256,
-            'pull_request': delivered.pull_request
+            'numbers': dict(written.numbers),
+            'verifier': written.verifier,
+            'read': written.commit
         }
         self._save()
-        inbox.add(
-            self.root, self.unit,
-            f'The paper "{state["title"]}" is written, on {where}: '
-            f'{len(state["results"])} result(s), accepted by the verifier of '
-            f'run {review["run_id"]}, an agent.',
-            'Your reading. Everything a paper says is public text, and '
-            'below the review level human no result in it is final.',
-            'It stays on its branch.')
-        return f'the paper is on {where}, paper.pdf sha256 {written.sha256}'
+        return None
+
+    def deliver(self) -> str:
+        """Builds the paper that the verifier accepted, once, and delivers
+        it as far as the command says."""
+        state = self.state
+        if not state.get('built'):
+            why = self._build()
+            if why:
+                return self._halt(why)
+        built = state['built']
+        before = state.get('delivered') or {}
+        try:
+            delivered = delivery.publish(self.repository, self.options.deliver,
+                                         self.branch, [built['commit']],
+                                         f'Add the paper {state["name"]}',
+                                         _pull_request_body(self.root, state))
+        except delivery.DeliveryError as error:
+            return self._halt(
+                f'the paper is built, on {self.branch}, and was not '
+                f'delivered: {error}. Run the command again to deliver it')
+        pull_request = delivered.pull_request or before.get('pull_request')
+        where = pull_request or self.branch
+        state['delivered'] = {
+            'branch': self.branch,
+            'commit': built['commit'],
+            'sha256': built['sha256'],
+            'pull_request': pull_request,
+            'level': self.options.deliver
+        }
+        self._save()
+        if not before:
+            inbox.add(
+                self.root, self.unit,
+                f'The paper "{state["title"]}" is written, on {where}: '
+                f'{len(state["results"])} result(s), accepted by the '
+                f'verifier of run {built["verifier"]}, an agent.',
+                'Your reading. Everything a paper says is public text, and '
+                'below the review level human no result in it is final.',
+                'It stays on its branch.')
+        return f'the paper is on {where}, paper.pdf sha256 {built["sha256"]}'
 
     def digest(self) -> str:
         """The state of the task, in a few lines."""
@@ -578,9 +675,9 @@ class Task:
         ]) + '\n'
 
 
-def _pull_request_body(root: pathlib.Path, state: Mapping[str, Any],
-                       facts: writeups.Facts) -> str:
-    """The description of the pull request of a paper."""
+def _pull_request_body(root: pathlib.Path, state: Mapping[str, Any]) -> str:
+    """The description of the pull request of a paper that is built."""
+    built = state['built']
     rows, _ = writeups.rows(root, state['domain'], state['results'])
     lines = [
         f'The paper "{state["title"]}", written by the write-up pipeline '
@@ -589,15 +686,16 @@ def _pull_request_body(root: pathlib.Path, state: Mapping[str, Any],
         '| Theorem | Result | Trust level | Review level |', '|---|---|---|---|'
     ]
     lines += [
-        f'| {facts.numbers.get(row.result, "-")} | `{row.result}` | '
+        f'| {built["numbers"].get(row.result, "-")} | `{row.result}` | '
         f'{row.trust} | {row.review} |' for row in rows
     ]
     lines += [
-        '', f'*   `paper.pdf`: sha256 `{facts.sha256}`, built from `latex/` of '
-        'this branch.',
-        f'*   Read by the paper verifier of run `{facts.verifier}`, an '
-        'agent, against the Lean statements of commit '
-        f'`{facts.commit}`. No person has read it.',
+        '', f'*   `paper.pdf`: sha256 `{built["sha256"]}`. Its first page is '
+        'generated from the records; the pages after it are built from '
+        '`latex/` of this branch.',
+        f'*   Read by the paper verifier of run `{built["verifier"]}`, an '
+        f'agent, against the Lean statements of commit `{built["read"]}`. '
+        'No person has read it.',
         '*   Everything a paper says is public text: it merges when a '
         'person has read it. Below the review level `human` no result in '
         'it is final, and its first page says so.'
@@ -710,6 +808,15 @@ def auto_writeup(
         state.update(results=list(options.results),
                      title=options.title,
                      chosen_by=OPERATOR)
+    elif options.results and (list(options.results) != state['results'] or
+                              options.title != state['title']):
+        raise pipeline.PipelineError(
+            f'the record of the paper {options.name} has other results or '
+            f'another title: "{state["title"]}", ' +
+            ', '.join(state['results']) + '. Leave --results and --title out '
+            'to go on with it, or delete ' +
+            str(state_path(root, options.name).relative_to(root)) +
+            ' and the branch ' + branch_of(options.name) + ' to start again')
     task = Task(root, options, state, context, repository, build_runner)
     ended = executor_lib.run(task, root, cap=options.cap, log=log)
     return WriteupOutcome(name=options.name,

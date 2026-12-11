@@ -224,10 +224,11 @@ def write_task(root: pathlib.Path, state: Mapping[str, Any]) -> str:
         f'Write the paper `{state["name"]}`: "{state["title"]}".', '',
         f'Its source is `{top}/{writeups.LATEX_DIR}/{writeups.MAIN_NAME}`, '
         'with other `.tex` files beside it if you want them. Write nothing '
-        f'else: `{writeups.RESULTS_NAME}` and `{writeups.BIB_NAME}` there '
-        'are generated from the records and are written again after your '
-        'run, and code takes your `.tex` files and nothing else. Commit '
-        'nothing.', '', '## The results that the paper covers, in its '
+        f'else: `{writeups.BIB_NAME}` there is generated from the source '
+        'records and is written again after your run, the first page of '
+        'the paper is written by code from the records, and code takes '
+        'your `.tex` files and nothing else. Commit nothing.', '',
+        '## The results that the paper covers, in its '
         'order', '', *_result_lines(root, rows), '',
         '## The keys that the paper may cite', '', *_key_lines(root, state)
     ]

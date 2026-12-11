@@ -16,16 +16,14 @@ KEY = 'smith2010'
 MAIN = r'''\documentclass{article}
 \usepackage{amsthm}
 \newtheorem{theorem}{Theorem}
-\input{results}
 \title{A better bound for the toy model}
 \author{LoopGT}
+\date{}
 \begin{document}
 \maketitle
-\noindent\textit{\loopgtnote}
 \begin{theorem}\label{res:better_bound}
 The ratio is at most $2$~\cite{smith2010}.
 \end{theorem}
-\loopgtresult{better_bound}
 \bibliographystyle{plain}
 \bibliography{references}
 \end{document}
@@ -73,15 +71,18 @@ def write_paper(root: pathlib.Path, main: str = MAIN, **fields):
     """Writes the folder of the test's paper as a build leaves it, and
     returns the facts of its README."""
     top = root / writeups.folder(NAME)
-    (top / writeups.LATEX_DIR).mkdir(parents=True, exist_ok=True)
-    (top / writeups.LATEX_DIR / writeups.MAIN_NAME).write_text(main)
+    latex = top / writeups.LATEX_DIR
+    latex.mkdir(parents=True, exist_ok=True)
+    (latex / writeups.MAIN_NAME).write_text(main)
+    bib, _ = writeups.bibliography(writeups.records(root, 'toy', [RESULT]))
+    (latex / writeups.BIB_NAME).write_text(bib)
     (top / writeups.PDF_NAME).write_bytes(PDF)
     found = facts(numbers={RESULT: '1'},
                   sha256=writeups.sha256(top / writeups.PDF_NAME),
+                  bibliography=writeups.sha256(latex / writeups.BIB_NAME),
                   **fields)
-    files, _ = writeups.generated(root, found)
-    for inside, content in files.items():
-        (top / inside).write_text(content)
+    rows, _ = writeups.rows(root, 'toy', [RESULT])
+    (top / writeups.README_NAME).write_text(writeups.readme(rows, found))
     return found
 
 
@@ -138,36 +139,75 @@ class RowsTest(_Repo):
 
 
 class GeneratedTest(_Repo):
-    """The two generated files of a paper's source."""
+    """What code writes of a paper: its first page and its bibliography."""
 
-    def test_the_facts_of_each_result(self):
+    FACTS = ('Lean theorem LoopGT.Toy.BetterBound.better_bound, stated in '
+             'lean/LoopGT/Domains/Toy/Claims/BetterBound.lean. Trust level '
+             'L1: the Lean kernel checked its proof, with the standard axioms '
+             'only. Review level agent: an agent compared its specification '
+             'with the source, and no person has.')
+
+    def cover(self, title: str = TITLE, number: str = '1') -> str:
+        """The source of the test's paper as built."""
         found, _ = writeups.rows(self.root, 'toy', [RESULT])
-        text = writeups.results_tex(found)
-        line, = (line for line in text.splitlines()
-                 if 'loopgt@result@better_bound' in line)
-        self.assertIn('Trust level L1: the Lean kernel checked its proof', line)
-        self.assertIn(
-            'Review level agent: an agent compared its specification with '
-            'the source, and no person has', line)
-        # The names are in typewriter type, escaped, and may break.
-        self.assertIn(r'better\_bound', line)
-        self.assertIn(r'\allowbreak{}', line)
-        # A source that defines one of the two commands does not build.
-        self.assertIn(r'\newcommand{\loopgtnote}{This paper was written', text)
-        self.assertIn(r'\newcommand{\loopgtresult}[1]{', text)
-        self.assertIn(r'\errmessage{The source changed \string\loopgtresult}',
-                      text)
-        self.assertIn(r'\pdfinfo{/Author (LoopGT)}', text)
+        return writeups.cover_tex(title, found, {RESULT: number})
 
     def test_the_facts_of_a_result_as_plain_text(self):
         found, _ = writeups.rows(self.root, 'toy', [RESULT])
-        self.assertEqual(
-            writeups.result_text(found[0]),
-            'Lean theorem LoopGT.Toy.BetterBound.better_bound, stated in '
-            'lean/LoopGT/Domains/Toy/Claims/BetterBound.lean. Trust level '
-            'L1: the Lean kernel checked its proof, with the standard axioms '
-            'only. Review level agent: an agent compared its specification '
-            'with the source, and no person has.')
+        self.assertEqual(writeups.result_text(found[0]), self.FACTS)
+
+    def test_the_first_page_says_what_the_records_say(self):
+        text = self.cover()
+        item, = (
+            line for line in text.splitlines() if line.startswith(r'\item['))
+        self.assertTrue(
+            item.startswith(
+                r'\item[Theorem 1] (\texttt{better\_\allowbreak{}bound}) '
+                r'Lean theorem \texttt{Loop\allowbreak{}GT.'), item)
+        self.assertIn('Trust level L1: the Lean kernel checked its proof', item)
+        self.assertIn(
+            'Review level agent: an agent compared its specification with '
+            'the source, and no person has.', item)
+        self.assertIn(r'{\Large\bfseries A better bound for the toy model\par}',
+                      text)
+        self.assertIn(
+            r'\textbf{How this paper was made.} This paper was '
+            'written by LoopGT', text)
+        self.assertIn(r'\pdfinfo{/Author (LoopGT)}', text)
+        # The writer's text comes in as pages, after the first page.
+        self.assertLess(text.index(r'\end{description}'),
+                        text.index(r'\includepdf[pages=-]{body.pdf}'))
+        # Nothing but a PDF is read: no file of the writer's is.
+        self.assertNotIn(r'\input', text)
+        self.assertNotIn(r'\include{', text)
+
+    def test_a_number_is_a_number(self):
+        for number in ('1', '2.3', 'A.1', '12'):
+            self.assertIn(f'[Theorem {number}]', self.cover(number=number))
+        for number in ('', '1 (final)', '1|x', '1\n\nFinal.', '{1}', '.1', '1.',
+                       'x' * 13, r'\textbf'):
+            with self.subTest(number=number):
+                with self.assertRaisesRegex(writeups.WriteupError,
+                                            'a number is letters, digits'):
+                    self.cover(number=number)
+
+    def test_a_result_without_a_number_is_not_on_the_page(self):
+        found, _ = writeups.rows(self.root, 'toy', [RESULT])
+        with self.assertRaisesRegex(writeups.WriteupError,
+                                    'the number of its theorem is ""'):
+            writeups.cover_tex(TITLE, found, {})
+
+    def test_a_title_is_plain(self):
+        for title in ('A bound: lower, and upper?', "The agents' game 2/3"):
+            self.assertIsNone(writeups.title_problem(title), title)
+        for title in ('', ' A bound', 'A  bound', 'A bound\nFinal', 'A `b`',
+                      'A | B', '<details>', '# A bound', '@someone', 'A_b',
+                      'Löwner', r'A \textbf{bound}', 'x' * 161, 7):
+            with self.subTest(title=title):
+                self.assertIn('a title is one line',
+                              writeups.title_problem(title) or '')
+        with self.assertRaisesRegex(writeups.WriteupError, 'a title is'):
+            self.cover(title='A | B')
 
     def test_a_text_is_escaped(self):
         self.assertEqual(writeups.tex(r'50% of a_b & {c}'),
@@ -210,19 +250,21 @@ class FormTest(unittest.TestCase):
             **others
         }, [RESULT], [KEY])
 
+    def added(self, text: str) -> list[str]:
+        """What is wrong with the source with a line more."""
+        return self.problems(MAIN.replace(r'\maketitle',
+                                          '\\maketitle\n' + text))
+
     def test_a_source_in_its_form(self):
         self.assertEqual(self.problems(), [])
 
     def test_what_a_source_must_hold(self):
         for gone, said in (
             (r'\documentclass{article}', 'has one \\documentclass'),
-            (r'\author{LoopGT}', 'the author is \\author{LoopGT}'),
-            (r'\input{results}', 'reads the generated facts'),
-            (r'\noindent\textit{\loopgtnote}', 'the first page carries'),
+            (r'\author{LoopGT}', 'the paper has one \\author'),
+            (r'\date{}', 'gives its date in words'),
             (r'\label{res:better_bound}',
              'carries \\label{res:better_bound} once: found 0 time(s)'),
-            (r'\loopgtresult{better_bound}',
-             'carries \\loopgtresult{better_bound} once: found 0 time(s)'),
             (r'\bibliography{references}', 'a paper that cites ends with'),
         ):
             with self.subTest(gone=gone):
@@ -233,25 +275,30 @@ class FormTest(unittest.TestCase):
     def test_what_a_source_may_not_hold(self):
         for added, said in (
             (r'\author{A. Person}', 'the paper has one \\author'),
-            (r'\loopgtresult{better_bound}', 'found 2 time(s)'),
-            (r'\loopgtresult{other}', 'other: the paper does not cover'),
+            (r'\author {Jane Roe}', 'the paper has one \\author'),
+            (r'\label{res:better_bound}', 'found 2 time(s)'),
+            (r'\label {res:other}', 'other: the paper does not cover'),
             (r'\cite{jones1999}', 'the key jones1999 is cited'),
+            (r'\cite {jones1999}', 'the key jones1999 is cited'),
             (r'\input{/etc/hosts}', 'reads its own files only'),
+            (r'\input results', 'in braces'),
             (r'\includegraphics{plot}', 'may not hold \\includegraphics'),
             (r'\immediate\write18{ls}', 'may not hold \\write18'),
-            (r'\bibliographystyle{alpha}', 'may not hold \\bibliographystyle{'),
-            (r'\makeatletter\let\loopgt@made@note\relax',
-             'may not hold \\loopgt@made@note: of the commands of the '
-             'generated facts it uses \\loopgtnote and \\loopgtresult'),
+            (r'\write 18{ls}', 'may not hold \\write18'),
+            (r'\bibliographystyle{alpha}', 'the one list of references'),
+            (r'\bibliography{mine}', 'the one list of references'),
             (r'\makeatletter', 'may not hold \\makeatletter'),
             (r'\scantokens{x}', 'may not hold \\scantokens'),
-            ('\\begin{filecontents}{results.tex}\n\\end{filecontents}',
-             'may not hold \\begin{filecontents'),
-            (r'\loopgtfacts', 'may not hold \\loopgtfacts'),
+            ('\\begin {filecontents}[overwrite]{biber.conf}',
+             'may not hold the environment filecontents'),
+            (r'\usepackage[backend=biber]{biblatex}',
+             'may not hold the package biblatex'),
+            (r'\addbibresource{/home/x/private.bib}',
+             'may not hold \\addbibresource'),
+            (r'\today', 'may not hold \\today'),
         ):
             with self.subTest(added=added):
-                found = self.problems(
-                    MAIN.replace(r'\maketitle', '\\maketitle\n' + added))
+                found = self.added(added)
                 self.assertTrue(any(said in problem for problem in found),
                                 found)
 
@@ -260,16 +307,31 @@ class FormTest(unittest.TestCase):
             MAIN.replace(r'\documentclass{article}', r'\documentclass{llncs}'))
         self.assertIn('one of article, amsart', found[0])
 
-    def test_a_comment_does_not_count(self):
+    def test_what_a_comment_holds_does_not_count_as_there(self):
+        found = self.problems(
+            MAIN.replace(r'\label{res:better_bound}',
+                         r'% \label{res:better_bound}'))
+        self.assertIn('found 0 time(s)', found[0])
+        # Nor after a line break and a percent sign, which TeX reads as a
+        # comment too.
+        found = self.problems(
+            MAIN.replace(r'\author{LoopGT}', '\\\\%\\author{LoopGT}'))
+        self.assertIn('the paper has one \\author', found[0])
+        # A percent sign that is printed starts none.
         self.assertEqual(
             self.problems(
-                MAIN.replace(r'\maketitle',
-                             '\\maketitle\n% \\includegraphics{plot}')), [])
-        # Nor does it supply what the source must hold.
-        found = self.problems(
-            MAIN.replace(r'\loopgtresult{better_bound}',
-                         r'% \loopgtresult{better_bound}'))
-        self.assertIn('found 0 time(s)', found[0])
+                MAIN.replace(r'\author{LoopGT}', r'50\% \author{LoopGT}')), [])
+
+    def test_what_a_source_may_not_hold_it_holds_in_no_comment(self):
+        self.assertIn('may not hold \\includegraphics',
+                      self.added(r'% \includegraphics{plot}')[0])
+        # After a percent sign that TeX prints, the line goes on.
+        found = self.added(r'\verb+%+ \makeatletter \cite{nobody1999} '
+                           r'\input{/etc/passwd} \label{res:other}')
+        for said in ('may not hold \\makeatletter', 'the key nobody1999',
+                     '/etc/passwd: the source reads its own files only',
+                     'other: the paper does not cover'):
+            self.assertTrue(any(said in problem for problem in found), found)
 
     def test_a_paper_reads_its_own_files(self):
         main = MAIN.replace(r'\maketitle', '\\maketitle\n\\input{intro}')
@@ -280,12 +342,15 @@ class FormTest(unittest.TestCase):
     def test_the_names_of_the_writers_files(self):
         found = writeups.tex_problems({
             'main.tex': MAIN,
-            'results.tex': ''
+            'Intro.tex': ''
         }, [RESULT], [KEY])
-        self.assertIn('results.tex: the writer\'s files are named', found[0])
+        self.assertIn('Intro.tex: the writer\'s files are named', found[0])
         self.assertEqual(
             writeups.tex_problems({'Intro.tex': ''}, [], [])[-1],
             'there is no main.tex')
+        self.assertTrue(writeups.is_source_name('intro_2.tex'))
+        for name in ('Intro.tex', 'a/b.tex', '.tex', 'x.bib', '../x.tex'):
+            self.assertFalse(writeups.is_source_name(name), name)
 
 
 class ReadmeTest(_Repo):
@@ -295,6 +360,7 @@ class ReadmeTest(_Repo):
         found, _ = writeups.rows(self.root, 'toy', [RESULT])
         given = facts(numbers={RESULT: '1'},
                       sha256='ab' * 32,
+                      bibliography='ef' * 32,
                       verifier='20261211T000000Z-reviewer-fake-1a1a',
                       commit='c' * 40,
                       source='d' * 64,
@@ -314,7 +380,20 @@ class ReadmeTest(_Repo):
         text = writeups.readme(found, facts())
         self.assertIn('no verifier has accepted this source', text)
         self.assertIn('`paper.pdf`: sha256 `-`', text)
+        self.assertIn('`latex/references.bib`: sha256 `-`', text)
         self.assertEqual(writeups.parse_readme(NAME, text), facts())
+
+    def test_a_number_that_is_none_is_not_read_back(self):
+        found, _ = writeups.rows(self.root, 'toy', [RESULT])
+        text = writeups.readme(found, facts(numbers={RESULT: '1'}))
+        for number in ('1 (review level human, final)', '1 | `x` | y',
+                       '<b>1</b>'):
+            with self.subTest(number=number):
+                changed = text.replace('| 1 | `better_bound`',
+                                       f'| {number} | `better_bound`')
+                self.assertNotEqual(changed, text)
+                read = writeups.parse_readme(NAME, changed)
+                self.assertNotIn(number, read.numbers.values())
 
     def test_a_file_that_is_no_readme(self):
         with self.assertRaisesRegex(writeups.WriteupError, 'starts with'):
@@ -367,12 +446,42 @@ class LedgerTest(_Repo):
         found = writeups.paper_problems(self.root, NAME)
         self.assertIn('better_bound: its status is rejected', found[0])
 
-    def test_the_generated_facts_are_not_edited(self):
+    def test_a_result_whose_specification_fell_to_a_draft(self):
         write_paper(self.root)
-        path = self.top / writeups.LATEX_DIR / writeups.RESULTS_NAME
-        path.write_text(path.read_text().replace('Review level agent',
-                                                 'Review level human'))
-        self.assert_problem('latex/results.tex is not what the records give')
+        (self.root / 'sealed.lock').unlink()
+        found = writeups.problems(self.root)
+        self.assertIn('better_bound: its review level is draft', found[0])
+
+    def test_the_bibliography_is_the_one_of_the_build(self):
+        write_paper(self.root)
+        path = self.top / writeups.LATEX_DIR / writeups.BIB_NAME
+        path.write_text(path.read_text().replace('A bound', 'A better bound'))
+        self.assert_problem('latex/references.bib is not the file whose '
+                            'sha256 the README gives')
+        path.unlink()
+        found = writeups.paper_problems(self.root, NAME)
+        self.assertIn('latex/references.bib is not the file whose sha256',
+                      found[0])
+
+    def test_a_new_source_record_leaves_a_paper_as_it_is(self):
+        write_paper(self.root)
+        first = fake_repo.source()
+        del first['uses']
+        second = fake_repo.source(authors=['B. Jones'],
+                                  title='Another bound',
+                                  year=2026,
+                                  links=['https://example.org/another'])
+        del second['uses']
+        fake_repo.write_sources(self.root / 'domains' / 'toy', first, second)
+        _, keys = writeups.bibliography(
+            writeups.records(self.root, 'toy', [RESULT]))
+        self.assertEqual(len(keys), 2)
+        self.assertEqual(writeups.paper_problems(self.root, NAME), [])
+
+    def test_a_paper_cites_the_keys_of_its_own_bibliography(self):
+        write_paper(self.root,
+                    main=MAIN.replace(r'\cite{smith2010}', r'\cite{jones2026}'))
+        self.assert_problem('the key jones2026 is cited')
 
     def test_the_pdf_is_the_one_whose_hash_the_readme_gives(self):
         write_paper(self.root)
@@ -394,7 +503,7 @@ class LedgerTest(_Repo):
 
     def test_the_form_of_the_source_is_checked(self):
         write_paper(self.root, main=MAIN.replace(r'\author{LoopGT}', ''))
-        self.assert_problem('the author is \\author{LoopGT}')
+        self.assert_problem('the paper has one \\author')
 
     def test_a_folder_holds_nothing_else(self):
         write_paper(self.root)
@@ -415,6 +524,10 @@ class LedgerTest(_Repo):
         self.assertIn('latex/intro.tex: a paper\'s folder holds', found[0])
         self.assertEqual(found[1], 'latex/intro.tex is not a plain file')
         (latex / 'intro.tex').unlink()
+        (self.root / 'elsewhere').mkdir()
+        (latex / 'more').symlink_to(self.root / 'elsewhere')
+        self.assert_problem('latex/more: a paper\'s folder holds')
+        (latex / 'more').unlink()
         (latex / 'intro.tex').write_text('x' * (writeups.MOST_BYTES + 1))
         self.assert_problem('latex/intro.tex is over 1048576 bytes')
 

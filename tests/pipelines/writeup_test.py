@@ -8,6 +8,7 @@ stand-ins (``writeup_build_test.Tools``); git is real.
 import json
 import pathlib
 import shutil
+import tempfile
 import unittest
 from unittest import mock
 
@@ -62,8 +63,9 @@ class Agents:
     The Comparator writes the next of ``selections`` to its run directory,
     the verifier the next of ``verdicts``; the writer writes the files of
     the next of ``drafts`` into the paper's ``latex/``, by their names. A
-    file whose name has a ``/`` is written from the root of the work tree.
-    None is a run that fails.
+    file whose name has a ``/`` is written from the root of the work tree,
+    and a draft that is a function is called with the work tree. None is a
+    run that fails.
 
     Attributes:
         tasks: The task of each run, with its role.
@@ -90,6 +92,9 @@ class Agents:
         draft = self.drafts.pop(0)
         if draft is None:
             return 1
+        if callable(draft):
+            draft(cwd)
+            return 0
         for name, text in draft.items():
             path = cwd / (name if '/' in name else f'{LATEX}/{name}')
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -121,6 +126,7 @@ class _Case(fake_repo.TestCase):
          'writer.md').write_text('# Role: writer\n')
         fake_repo.init_git(self.root)
         self.tools = writeup_build_test.Tools()
+        self.git_runner = fake_repo.git_runner
         self.lines = []
         self.agents = Agents()
 
@@ -132,9 +138,13 @@ class _Case(fake_repo.TestCase):
                                     writeup.WriteupOptions(**options),
                                     environ=fake_repo.ENVIRON,
                                     executor=self.agents,
-                                    git_runner=fake_repo.git_runner,
+                                    git_runner=self.git_runner,
                                     build_runner=self.tools,
                                     log=self.lines.append)
+
+    def head(self, branch: str = 'writeup/toy_bound') -> str:
+        """The commit of a branch."""
+        return fake_repo.git(self.root, 'rev-parse', branch)
 
     def actions(self, outcome: writeup.WriteupOutcome) -> list[str]:
         """The actions of the steps of an outcome."""
@@ -164,8 +174,7 @@ class WriteupTest(_Case):
             (TITLE, (RESULT,), 'writeup/toy_bound', 'the paper is delivered'))
         self.assertEqual(self.files(outcome.branch), [
             f'{writeups.folder(NAME)}/README.md', f'{LATEX}/main.tex',
-            f'{LATEX}/references.bib', f'{LATEX}/results.tex',
-            f'{writeups.folder(NAME)}/paper.pdf'
+            f'{LATEX}/references.bib', f'{writeups.folder(NAME)}/paper.pdf'
         ])
         self.assertEqual(
             fake_repo.git(self.root, 'log', '--format=%s',
@@ -180,6 +189,10 @@ class WriteupTest(_Case):
             (facts.verifier, facts.commit, facts.source, facts.sha256),
             (review['run_id'], draft['commit'], draft['digest'],
              outcome.delivered['sha256']))
+        fake_repo.git(self.root, 'checkout', '-q', outcome.branch)
+        self.assertEqual(facts.bibliography,
+                         writeups.sha256(self.root / LATEX / writeups.BIB_NAME))
+        fake_repo.git(self.root, 'checkout', '-q', 'main')
         self.assertEqual(len(facts.runs), 3)
         self.assertEqual(facts.numbers, {RESULT: '1'})
         # The operator's work tree is as it was.
@@ -243,7 +256,7 @@ class DraftsTest(_Case):
         self.options = {'results': (RESULT,), 'title': TITLE}
 
     def test_a_draft_out_of_form_is_written_again(self):
-        bad = MAIN.replace(r'\loopgtresult{better_bound}', '')
+        bad = MAIN.replace(r'\label{res:better_bound}', '')
         self.agents = Agents([], [{
             'main.tex': bad
         }, {
@@ -318,26 +331,91 @@ class DraftsTest(_Case):
         self.assertIsNone(outcome.delivered)
 
     def test_only_the_writers_tex_files_are_taken(self):
-        self.agents = Agents([], [{
-            'main.tex': MAIN,
-            'plot.png': 'a picture',
-            'results.tex': 'Review level human.',
-            'README.md': '# Mine\n',
-            f'{writeups.folder(NAME)}/paper.pdf': '%PDF-1.5 mine',
-            'results/better_bound/result.json': '{}'
-        }], [verdict()])
+        ignore = self.root / '.gitignore'
+        ignore.write_text(ignore.read_text() +
+                          '*.bin\n*.png\n*.sty\nlatexmkrc\nextra.bib\n')
+        fake_repo.git(self.root, 'add', '.gitignore')
+        fake_repo.git(self.root, 'commit', '-q', '-m', 'Ignore some files')
+
+        def plant(tree: pathlib.Path) -> None:
+            top = tree / writeups.folder(NAME)
+            latex = tree / LATEX
+            (latex / 'main.tex').write_text(MAIN)
+            for name in ('plot.png', 'latexmkrc', 'extra.bib', 'notes.txt'):
+                (latex / name).write_text('Mine.\n')
+            (latex / 'sub').mkdir()
+            (latex / 'sub' / 'deep.sty').write_text('Mine.\n')
+            (latex /
+             'references.bib').write_text('@misc{smith2010, title={Mine}}\n')
+            (top / 'README.md').write_text('# Mine\n')
+            (top / 'paper.pdf').write_text('%PDF-1.5 mine')
+            (tree / 'payload.bin').write_text('Mine.\n')
+            (tree / 'results' / RESULT / 'result.json').write_text('{}')
+
+        self.agents = Agents([], [plant], [verdict()])
         outcome = self.write_up(**self.options)
         self.assertIsNotNone(outcome.delivered)
         draft = outcome.drafts[0]['commit']
         self.assertEqual(
             fake_repo.git(self.root, 'diff', '--name-only', 'main',
-                          draft).split(),
+                          draft).split(), [
+                              f'{writeups.folder(NAME)}/README.md',
+                              f'{LATEX}/main.tex', f'{LATEX}/references.bib'
+                          ])
+        self.assertEqual(
+            fake_repo.git(self.root, 'diff', '--name-only', 'main',
+                          outcome.branch).split(),
             [
                 f'{writeups.folder(NAME)}/README.md', f'{LATEX}/main.tex',
-                f'{LATEX}/references.bib', f'{LATEX}/results.tex'
+                f'{LATEX}/references.bib', f'{writeups.folder(NAME)}/paper.pdf'
             ])
-        self.assertNotIn('Review level human',
-                         self.show(draft, 'latex/results.tex'))
+        self.assertNotIn('Mine', self.show(draft, 'latex/references.bib'))
+        self.assertNotIn('Mine', self.show(draft, 'README.md'))
+        # Nor did the build see anything else.
+        self.assertEqual(self.tools.calls[0][3], ['main.tex', 'references.bib'])
+
+    def test_a_folder_that_is_a_link_is_not_read(self):
+        with tempfile.TemporaryDirectory() as outside:
+            secret = pathlib.Path(outside) / 'main.tex'
+            secret.write_text(MAIN.replace('at most $2$', 'a secret'))
+
+            def link(tree: pathlib.Path) -> None:
+                shutil.rmtree(tree / LATEX)
+                (tree / LATEX).symlink_to(outside, target_is_directory=True)
+
+            self.agents = Agents([], [link], [])
+            outcome = self.write_up(drafts=1, **self.options)
+            self.assertEqual(
+                sorted(path.name for path in pathlib.Path(outside).iterdir()),
+                ['main.tex'])
+            self.assertIn('a secret', secret.read_text())
+        draft, = outcome.drafts
+        self.assertEqual(draft['problems'],
+                         [f'{LATEX} is not a plain folder of the work tree'])
+        # Nothing was committed, and no tool ran.
+        self.assertEqual(draft['commit'], self.head('main'))
+        self.assertEqual(self.tools.calls, [])
+
+    def test_a_file_that_is_a_link_is_not_read(self):
+        with tempfile.TemporaryDirectory() as outside:
+            secret = pathlib.Path(outside) / 'secret.txt'
+            secret.write_text('a secret\n')
+
+            def link(tree: pathlib.Path) -> None:
+                (tree / LATEX / 'main.tex').write_text(MAIN)
+                (tree / LATEX / 'intro.tex').symlink_to(secret)
+                (tree / LATEX / 'more.bib').symlink_to(secret)
+
+            self.agents = Agents([], [link, {'main.tex': MAIN}], [verdict()])
+            outcome = self.write_up(**self.options)
+        first, second = outcome.drafts
+        self.assertEqual(first['problems'],
+                         ['latex/intro.tex is not a plain file'])
+        self.assertEqual(first['commit'], self.head('main'))
+        self.assertIn('latex/intro.tex is not a plain file',
+                      self.agents.tasks_of(writeup.WRITER)[1])
+        self.assertEqual(second['problems'], [])
+        self.assertIsNotNone(outcome.delivered)
 
     def test_a_writer_that_fails_ends_the_invocation(self):
         self.agents = Agents([], [None, {'main.tex': MAIN}], [verdict()])
@@ -348,6 +426,88 @@ class DraftsTest(_Case):
         # Started again, it goes on.
         again = self.write_up(**self.options)
         self.assertIsNotNone(again.delivered)
+
+
+class DeliveryTest(_Case):
+    """A paper that is built, on its way out."""
+
+    def setUp(self):
+        super().setUp()
+        self.options = {'results': (RESULT,), 'title': TITLE}
+        self.agents = Agents([], [{'main.tex': MAIN}], [verdict()])
+
+    def subjects(self) -> list[str]:
+        """The subjects of the commits of the paper's branch."""
+        return fake_repo.git(self.root, 'log', '--format=%s',
+                             'main..writeup/toy_bound').splitlines()
+
+    def entries(self) -> list[str]:
+        """The entries of the inbox."""
+        return (self.root / inbox.PATH).read_text().split('\n## ')[1:]
+
+    def test_a_delivery_that_fails_is_taken_up_again(self):
+        down = [True]
+
+        def runner(argv, cwd, env=None):
+            if down[0] and list(argv[:3]) == ['gh', 'pr', 'create']:
+                return 1, 'gh: the network is down'
+            return fake_repo.git_runner(argv, cwd, env)
+
+        self.git_runner = runner
+        outcome = self.write_up(deliver=delivery.PR, **self.options)
+        self.assertIsNone(outcome.delivered)
+        self.assertIn(
+            'the paper is built, on writeup/toy_bound, and was not '
+            'delivered', outcome.ended)
+        self.assertIn('Run the command again to deliver it', outcome.ended)
+        built = self.head()
+        self.assertEqual(self.subjects(),
+                         ['Build paper toy_bound', 'Draft paper toy_bound'])
+        down[0] = False
+        again = self.write_up(deliver=delivery.PR)
+        self.assertEqual(again.delivered['pull_request'],
+                         'https://github.com/o/r/pull/9')
+        # The paper was built once: the branch is where it was.
+        self.assertEqual((self.head(), again.delivered['commit']),
+                         (built, built))
+        self.assertEqual(len(self.agents.tasks), 2)
+        self.assertEqual(len(self.entries()), 1)
+
+    def test_a_paper_on_its_branch_is_taken_further(self):
+        outcome = self.write_up(**self.options)
+        self.assertEqual(
+            (outcome.delivered['level'], outcome.delivered['pull_request']),
+            (delivery.COMMIT, None))
+        built = self.head()
+        again = self.write_up(deliver=delivery.PR)
+        self.assertEqual(
+            (again.delivered['level'], again.delivered['pull_request']),
+            (delivery.PR, 'https://github.com/o/r/pull/9'))
+        self.assertEqual((self.head(), again.delivered['commit']),
+                         (built, built))
+        # No run was started for it, and the inbox has its one entry.
+        self.assertEqual(len(self.agents.tasks), 2)
+        self.assertEqual(len(self.entries()), 1)
+        # A level that it has passed changes nothing.
+        third = self.write_up(deliver=delivery.PUSH)
+        self.assertEqual(third.delivered, again.delivered)
+
+    def test_the_description_of_the_pull_request(self):
+        bodies = []
+
+        def runner(argv, cwd, env=None):
+            if list(argv[:3]) == ['gh', 'pr', 'create']:
+                bodies.append(argv[argv.index('--body') + 1])
+            return fake_repo.git_runner(argv, cwd, env)
+
+        self.git_runner = runner
+        outcome = self.write_up(deliver=delivery.PR, **self.options)
+        self.assertEqual(len(bodies), 1)
+        body = bodies[0]
+        self.assertIn(f'The paper "{TITLE}"', body)
+        self.assertIn('| 1 | `better_bound` | L1 | agent |', body)
+        self.assertIn(f'sha256 `{outcome.delivered["sha256"]}`', body)
+        self.assertIn('No person has read it.', body)
 
 
 class ChecksTest(_Case):
@@ -371,6 +531,9 @@ class ChecksTest(_Case):
             }, 'is an object with the keys'),
             ({
                 **SELECTION, 'title': 'a\nb'
+            }, 'a title is one line'),
+            ({
+                **SELECTION, 'title': 'A | B <details>'
             }, 'a title is one line'),
             ({
                 **SELECTION, 'results': []
@@ -466,6 +629,18 @@ class StartTest(_Case):
                             results=('other',),
                             title=TITLE)
         self.assert_refused('the domain other has no result', domain='other')
+
+    def test_a_paper_keeps_its_results_and_its_title(self):
+        self.agents = Agents([], [None])
+        self.write_up(results=(RESULT,), title=TITLE)
+        self.agents = Agents()
+        self.assert_refused('has other results or another title: "' + TITLE,
+                            results=(RESULT,),
+                            title='Another title')
+        # With the same ones, or with none, it goes on.
+        self.agents = Agents([], [{'main.tex': MAIN}], [verdict()])
+        self.assertIsNotNone(
+            self.write_up(results=(RESULT,), title=TITLE).delivered)
 
     def test_a_paper_that_exists_is_not_written_again(self):
         (self.root / writeups.folder(NAME)).mkdir(parents=True)

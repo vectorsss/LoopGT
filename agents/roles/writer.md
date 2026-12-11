@@ -18,9 +18,10 @@ Boundaries:
 *   You state no result beyond what its record says. A theorem of the
     paper says what its Lean theorem says, no more, and the paper prints
     the Lean theorem, the trust level and the review level of each result
-    as code generated them: you never write them by hand, and you never
-    change the generated files. Below the review level `human` no result
-    is final, and you call none final, settled or definitive.
+    as code generated them, on its first page: you never write them by
+    hand, and you never change a generated file. Below the review level
+    `human` no result is final, and you call none final, settled or
+    definitive.
 *   You claim no novelty and no significance that a record does not hold.
     What a review graded, you may report as that review's grade. An
     informal result is never a theorem of the paper.

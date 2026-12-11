@@ -56,9 +56,11 @@ the record does not say it, the citation is not supported.
 
 ## 4. The levels
 
-`\loopgtresult{<result id>}` prints the Lean theorem and the two levels
-of a result, from a generated file that the writer does not write. Check
-that the text around it does not contradict it: a result at review level
+The first page of the paper is not in this source: code writes it from
+the records, with the Lean theorem and the two levels of each result,
+before the writer's text. Check that the text does not contradict it and
+does not add to it: it names no level and no Lean theorem as a fact of
+its own that the records do not give, and a result at review level
 `agent` is not presented as confirmed by anyone.
 
 ## 5. Write
