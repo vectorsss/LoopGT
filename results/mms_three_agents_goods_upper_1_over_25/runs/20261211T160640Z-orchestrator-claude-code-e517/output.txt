@@ -1,0 +1,4 @@
+Action: `solve_round` with one Solver, in the direction `upper`. By the recorded counters, the cap left pays for one round of two Solvers or about two rounds of one upper Solver. With no usable plan, running them one at a time lets the second start from what the first met.
+I left out `lower`: its last attempt reports a wide numerical search with nothing below 39/40 and a steeply growing cost, and nothing since answers that.
+
+DECISION: solve_round

@@ -1,0 +1,10 @@
+{
+  "searched": [
+    {
+      "challenge": "maximin_share@mms_three_agents_goods",
+      "side": "upper",
+      "run_id": "20261211T160708Z-solver-claude-code-867e",
+      "text": "c = 1/26, about 10,700 pattern combinations; floating-point LP branch and bound with backjumping, with restarts, several branching orders and branching guided by two-partition cells, at most about 4 minutes per run; all combinations closed except two (patterns with overlap bound -0.92 and -0.77 on one pair, small overlap on the other two), no counterexample found"
+    }
+  ]
+}

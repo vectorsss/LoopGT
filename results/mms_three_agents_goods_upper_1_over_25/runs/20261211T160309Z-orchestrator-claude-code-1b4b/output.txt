@@ -1,0 +1,5 @@
+I've read the digest and written the decision, and I'm now ending the run.
+
+I chose `plan` for two `upper` Solvers. By the recorded token counts, the last round used about 3.6M weighted of what is now a 5.0M cap, so probably only one full round is left. The upper Solver reports that its method meets an obstacle below 1/22, so the next two need different routes. The lower Solver reports a wide numerical search, unfinished above 13 items, with nothing below 39/40. Nobody checked either report.
+
+DECISION: plan

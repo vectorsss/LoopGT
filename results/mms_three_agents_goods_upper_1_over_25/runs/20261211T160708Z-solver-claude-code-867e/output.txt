@@ -1,0 +1,17 @@
+I proved the bound 1/25, which beats the previous best of 1/22: every instance with three agents and goods has a 24/25-MMS allocation. The proof is a single commit, `e6f80c3`, on the current branch; I did not push it.
+
+**Checks on that commit:**
+- `lake build` of the proof completed successfully.
+- The audit reports `proved`, using only the axioms `propext`, `Classical.choice` and `Quot.sound`.
+- `freeze check` passed, the Lean lint found nothing, and `status` reports the ledger OK.
+
+**The commit's contents:** I had already committed a proof of 1/24 earlier in this run. I took that commit back out, so the branch now holds only the 1/25 solution. The 1/25 commit adds the files `new-solution` wrote, unchanged, plus the proof files in the solution's own folder. That folder holds about 1 MB of generated case trees, around 8,000 leaves, which the Lean kernel checks in roughly two minutes.
+
+**How the proof works:** For each pair of agents, a kernel-checked case tree on the nine cells of their two maximin partitions shows one of two things. Either the two bundles the other agents accept overlap little, or the cells follow one of three fixed patterns. Every combination of these outcomes across the three pairs is then refuted by its own case tree on the 27 cells of all three partitions.
+
+**Why I stopped at 1/25:** Just below c = 0.04, at 2/51, 3/77 and 1/26, new patterns appear with a much weaker overlap bound: about −0.8 against −2.7 at 1/25. At 1/26 my search closed every combination but two: one of these weaker patterns on one pair and the small-overlap case on the other two pairs. Restarted, re-ordered and guided searches did not close those two.
+
+ATTEMPT: proved 1/25
+METHOD: For each pair of agents, a kernel-checked 9-cell case tree shows that the bundles the others accept overlap little or that the cells follow one of three patterns; each combination over the three pairs is refuted by its own kernel-checked 27-cell case tree with exact integer multipliers.
+OBSTACLE: Below c = 0.04 (seen at 2/51, 3/77 and 1/26), patterns appear whose overlap bound is only about -0.8, and at 1/26 the combinations of two such patterns with two pairs of small overlap stayed open; a next attempt should split those patterns into their individual sub-patterns inside the 27-cell tree, or strengthen the small-overlap side of the pair statement.
+SEARCHED: c = 1/26, about 10,700 pattern combinations; floating-point LP branch and bound with backjumping, with restarts, several branching orders and branching guided by two-partition cells, at most about 4 minutes per run; all combinations closed except two (patterns with overlap bound -0.92 and -0.77 on one pair, small overlap on the other two), no counterexample found
