@@ -1,0 +1,16 @@
+The round's claim, `unanimity_restores_possibility`, is developed and committed as `20b7769`. The work tree is clean, and I started no Reviewer.
+
+**What it proves** (in the model of Bai, Xu and Li, GEB 2027; "fair" means strategy-proof, unanimous, anonymous and sign proportional, with single-minded positive share):
+- **Three projects:** for every norm and any number of voters, a fair mechanism exists.
+- **Four projects:** the same holds for every norm that treats the projects alike, including every ℓ_p norm with p ≥ 1.
+- **Any number of projects, ℓ₂ norm:** a strategy-proof, unanimous and anonymous mechanism exists, with no fairness claimed.
+
+The source paper shows these fairness goals are impossible under Pareto efficiency and suggests weakening it. The claim partly answers the frontier question `sign_proportional_unanimous` (Q23). Five or more projects, and four projects with other norms, remain open.
+
+**State of the result**
+- **Proof:** the audit reports `proved`, at trust level L1, with the standard axioms only.
+- **Review level:** the claim is at `draft`, and the domain's Setup is at `agent`. If it is approved and merged, the operator's command is `python -m loopgt seal-claim unanimity_restores_possibility`.
+- **Prior work:** that such rules are strategy-proof on the whole plane was known, and so was the ℓ₁ case. The new part is that the rules stay within valid budget divisions and can be made fair there. `claim.md` says so.
+- **Unread source:** Peters, van der Stel and Storcken (1993) is behind a login, so it is listed in `unverified_sources`.
+
+**For the operator:** `freeze check` passes, but `freeze check --ref origin/main` reports that `frozen.lock` differs. I changed no protected file. This branch and `origin/main` had already diverged (20 commits against 52), so it may need a rebase before the pull request.

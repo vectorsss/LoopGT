@@ -1,0 +1,17 @@
+The review of `unanimity_restores_possibility` is in `results/unanimity_restores_possibility/review.md`, with my literature search in `review_literature.md`. The result itself is sound, but two sentences of its prose need correcting.
+
+**SIGNIFICANCE: INCREMENTAL**
+**VERDICT: REVISE**
+
+- **Soundness:** The Lean audit reports the theorem `proved`, using only the standard axioms. My own reading of the statement matches `claim.md`.
+- **Refutation:** The Explorer found no counterexample, and I confirmed the instances it gave. My exact checks, including tied and degenerate cases, also found no failure.
+- **Required changes (both wording):**
+    1. `claim.md` and `summary.md` present it as new that the outcome is always a division. For three projects this is already known: Gershkov, Moldovanu and Shi, which the result cites, say that planar medians lie in the convex hull of the peaks.
+    2. `summary.md` leaves out "two or more voters" when it states the impossibility theorem of Bai, Xu and Li. With one voter that sentence is false.
+- **Grade:** It is a first partial answer to a question that two papers pose, so it is not `KNOWN`.
+    - Part 1 without sign proportionality follows from known results in a few lines.
+    - Fairness is shown only for three projects, and for four under a symmetric norm.
+    - The mechanisms hardly respond to the voters.
+- **Unverified sources:** I could not read two 1993 papers by Peters, van der Stel and Storcken. I expect neither to change the grade.
+
+I changed nothing but the two review files and scratch files in the run directory, and committed nothing.

@@ -34,3 +34,14 @@ be raised to proportionality: a sealed result of this domain excludes that. That
 along suitable axes are strategy-proof on the whole plane is known; that they
 stay in the simplex and can be made fair there is the new part. Five or more
 projects remain open.
+
+## Review record
+
+Written by `auto-research` from the review and the record of its run. The reasons are in [review.md](review.md).
+
+*   Round 1: `SIGNIFICANCE: INCREMENTAL`, `VERDICT: REVISE`.
+*   Review run: `20261211T143111Z-reviewer-claude-code-b229` (backend `claude-code`, model `claude-opus-5-5`).
+*   Refutation run: `20261211T142449Z-explorer-claude-code-ae41` (backend `claude-code`, model `claude-opus-5-5`): `HYPOTHESES: satisfied`, `REFUTATION: none`, in [review_refutation.md](review_refutation.md).
+*   Unverified sources:
+    *   H. Peters, H. van der Stel and T. Storcken, Generalized median solutions, strategy-proofness and strictly convex norms, ZOR - Methods and Models of Operations Research 38 (1993), 19-53, https://doi.org/10.1007/BF01416005
+    *   H. Peters, H. van der Stel and T. Storcken, Range convexity, continuity, and strategy-proofness of voting schemes, ZOR - Methods and Models of Operations Research 38 (1993), 213-229, https://doi.org/10.1007/BF01414216
