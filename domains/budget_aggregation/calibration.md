@@ -267,3 +267,26 @@ unanimous and anonymous. The witness is `exists_strictlyConvex`.
     (`Lemmas/Fairness.lean`).
 *   **Hypotheses found unused.** None. Strict convexity and `m ≥ 3` serve only
     to make the mechanism a dictatorship, and then `m ≥ 2` is enough.
+
+## `groupImpossibility` (calibration)
+
+`Stmt_groupImpossibility` is [BXL27], Corollary 3: with a strictly convex
+norm, `m ≥ 3` and `n ≥ 2`, no weakly group strategy-proof and unanimous
+mechanism is sign proportional, or proportional, or satisfies single-minded
+positive share. The witness is `exists_strictlyConvex`.
+
+*   **Proof idea.** The mechanism is a dictatorship (`dictatorshipIff`). If
+    the dictator wants `e_0` and another voter `e_1`, the project `1` gets
+    nothing, so the mechanism is not sign proportional, nor proportional. For
+    single-minded positive share let the other voter want `e_0`, and let the
+    dictator want a unit vector `e_k` farthest from `e_0`. Every division `q`
+    has `e_0 - q = ∑_l q_l (e_0 - e_l)`, so `e_k` is a worst division for the
+    other voter.
+*   **Helper lemmas.** `WeaklyGroupStrategyProof.dictatorship`
+    (`Lemmas/Dictatorship.lean`); in `Lemmas/Fairness.lean`,
+    `Dictatorship.not_signProportional`,
+    `Dictatorship.not_singleMindedPositiveShare` and `exists_worst` (a
+    farthest unit vector is a worst division);
+    `Proportional.signProportional` (`Lemmas/Mechanisms.lean`).
+*   **Hypotheses found unused.** None. Strict convexity and `m ≥ 3` serve only
+    to make the mechanism a dictatorship.

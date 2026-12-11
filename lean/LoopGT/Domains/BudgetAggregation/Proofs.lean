@@ -117,8 +117,14 @@ theorem anonymousImpossibility : Stmt_anonymousImpossibility :=
   ⟨exists_strictlyConvex, fun _ hV ⟨hE, hm, hn⟩ ⟨_, hA, hU, hS⟩ =>
     (hA.dictatorship hV hE hU hm).not_anonymous (by omega) hn hS⟩
 
-theorem groupImpossibility : Stmt_groupImpossibility := by
-  sorry
+theorem groupImpossibility : Stmt_groupImpossibility :=
+  ⟨exists_strictlyConvex, fun _ hV ⟨hE, hm, hn⟩ =>
+    ⟨fun ⟨_, hA, hU, hS⟩ =>
+      (hA.dictatorship hV hE hU hm).not_signProportional (by omega) hn hS,
+    fun ⟨_, hA, hU, hS⟩ =>
+      (hA.dictatorship hV hE hU hm).not_signProportional (by omega) hn (hS.signProportional hV),
+    fun ⟨_, hA, hU, hS⟩ =>
+      (hA.dictatorship hV hE hU hm).not_singleMindedPositiveShare hV hn hS⟩⟩
 
 theorem positiveShareImpossibility : Stmt_positiveShareImpossibility := by
   sorry
