@@ -1,0 +1,76 @@
+{
+  "challenge": "budget_aggregation@every_norm_proportional",
+  "targets": [
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.witness",
+      "statement": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.Stmt_witness",
+      "kind": "witness"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.range",
+      "statement": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.Stmt_range",
+      "kind": "distinguish",
+      "note": "misreading 1: wrong sizes: n >= 2 in place of n >= 3, no bound on n or m, or only n = m = 3"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.everyNorm",
+      "statement": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.Stmt_everyNorm",
+      "kind": "distinguish",
+      "note": "misreading 2: too narrow a class of norms: only strictly convex norms, only l_p norms, or only norms that are symmetric in the projects"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.oneEnvironment",
+      "statement": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.Stmt_oneEnvironment",
+      "kind": "distinguish",
+      "note": "misreading 3: a counterexample that has to work in many environments: for every norm, for all n >= 3, or \"for some norm there is none\""
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.everyEnvironment",
+      "statement": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.Stmt_everyEnvironment",
+      "kind": "distinguish",
+      "note": "misreadings 3 and 4 and the statement as a whole: the question written out for all n, m and norms, without the predicates of the Setup; also range-respect in place of Pareto efficiency (misreading 6)"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.normNotSeminorm",
+      "statement": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.Stmt_normNotSeminorm",
+      "kind": "distinguish",
+      "note": "misreading 4: every Environment, without Environment.Valid, so that a seminorm that is not a norm refutes the statement"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.exactProportions",
+      "statement": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.Stmt_exactProportions",
+      "kind": "distinguish",
+      "note": "misreading 5: another fairness condition in place of proportionality: sign proportionality, single-minded positive share, or the mean at every profile"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.paretoEfficiency",
+      "statement": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.Stmt_paretoEfficiency",
+      "kind": "distinguish",
+      "note": "misreading 6: another efficiency condition in place of Pareto efficiency: unanimity, range-respect or weak efficiency"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.anyFunction",
+      "statement": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.Stmt_anyFunction",
+      "kind": "distinguish",
+      "note": "misreading 7: anonymity, neutrality or continuity required of the mechanism as well"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.singleDeviations",
+      "statement": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.Stmt_singleDeviations",
+      "kind": "distinguish",
+      "note": "misreading 8: weak group strategy-proofness in place of strategy-proofness"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.strictlyConvexNorms",
+      "statement": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.Stmt_strictlyConvexNorms",
+      "kind": "known",
+      "source": "X. Bai, G. Xu and W. Li, Strategy-proofness, Pareto efficiency, and sign proportionality in budget aggregation with strictly convex norm-induced preferences: An impossibility result, Games and Economic Behavior 162 (2027) 104086, Theorem 1 (no strategy-proof, Pareto efficient and sign proportional mechanism for a strictly convex norm, m >= 3 and n >= 2), https://doi.org/10.1016/j.geb.2026.104086"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.taxicabThree",
+      "statement": "LoopGT.BudgetAggregation.Challenges.EveryNormProportional.Calibration.Stmt_taxicabThree",
+      "kind": "known",
+      "source": "F. Brandt, M. Greger, E. Segal-Halevi and W. Suksompong, Optimal budget aggregation with star-shaped preference domains, Mathematics of Operations Research, 2025, Theorem 1 (no efficient, strategyproof and proportional mechanism with l_1 preferences when m >= 3 and n >= 3), read as https://arxiv.org/abs/2402.15904v3"
+    }
+  ]
+}

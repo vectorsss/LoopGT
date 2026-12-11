@@ -1,0 +1,8 @@
+I reviewed the challenge `budget_aggregation@every_norm_proportional` and approve it (`VERDICT: APPROVE`), with no required changes, suggestions or doubts for a human.
+
+- **Statement:** `stmt` asks Q22 as the register states it. I proved in Lean that it says "no valid environment with `n ≥ 3` and `m ≥ 3` has a strategy-proof, Pareto efficient and proportional mechanism". I also proved that its negation says one such environment has one. The question is yes or no, so there are no baselines to check.
+- **Calibration:** each of the eight misreadings is ruled out by a `distinguish` target. The weakest is `singleDeviations`, for misreading 8 (group strategy-proofness): it only spells out the definition. I accepted it because I found no example that separates the two notions without answering the question.
+- **Sources:** both `known` targets match their cited theorems, and both source records are right. The publisher's page for Brandt et al. blocks automated access, so I read arXiv v3, which the challenge cites.
+- **Checks:** both modules and the calibration proofs build, and `selftest` and `freeze check` pass. The four reviewed files still match the hashes recorded for this run.
+
+The review is in `domains/budget_aggregation/challenges/every_norm_proportional_review_agent.md`. The decisions are in `notes/budget_aggregation_every_norm_proportional_challenge_review_decisions.md`.
