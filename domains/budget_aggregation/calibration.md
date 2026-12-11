@@ -310,3 +310,16 @@ efficient and satisfies single-minded positive share. The witness is
     `Lemmas/Dictatorship.lean`:
     `StrategyProof.block_dictatorship_of_paretoEfficient`.
 *   **Hypotheses found unused.** None, as for `impossibility`.
+
+## `lpPositiveShareImpossibility` (calibration)
+
+`Stmt_lpPositiveShareImpossibility` is [BXL27], Corollary 5: with the `ℓ_p`
+norm for any `p > 1`, `m ≥ 3` and `n ≥ 2`, no mechanism is strategy-proof and
+Pareto efficient and satisfies single-minded positive share. The witness is
+`exists_isLp`.
+
+*   **Proof idea.** The `ℓ_p` norm is strictly convex (`lpStrictlyConvex`), so
+    Corollary 4 applies (`positiveShareImpossibility`).
+*   **Helper lemmas.** `IsLp.strictlyConvex` (`Lemmas/Lp.lean`) and
+    `StrategyProof.not_singleMindedPositiveShare` (`Lemmas/Fairness.lean`).
+*   **Hypotheses found unused.** None, as for `impossibility`.

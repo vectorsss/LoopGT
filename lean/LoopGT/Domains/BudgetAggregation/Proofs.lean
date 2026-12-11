@@ -130,7 +130,8 @@ theorem positiveShareImpossibility : Stmt_positiveShareImpossibility :=
   ⟨exists_strictlyConvex, fun _ hV ⟨hE, hm, hn⟩ ⟨_, hA, hP, hS⟩ =>
     hA.not_singleMindedPositiveShare hV hE hP hm hn hS⟩
 
-theorem lpPositiveShareImpossibility : Stmt_lpPositiveShareImpossibility := by
-  sorry
+theorem lpPositiveShareImpossibility : Stmt_lpPositiveShareImpossibility :=
+  fun _ hp => ⟨exists_isLp hp, fun _ hV ⟨hE, hm, hn⟩ ⟨_, hA, hP, hS⟩ =>
+    hA.not_singleMindedPositiveShare hV (hE.strictlyConvex hp) hP hm hn hS⟩
 
 end LoopGT.BudgetAggregation
