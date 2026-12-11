@@ -1,0 +1,38 @@
+{
+  "run_id": "20261211T143111Z-reviewer-claude-code-b229",
+  "status": "completed",
+  "role": "reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.345",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "20b77698b448f843d7de67d0001a6e09fb11dd99",
+  "started": "2026-12-11T14:31:11+00:00",
+  "finished": "2026-12-11T14:44:47+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "budget_aggregation:unanimity_restores_possibility",
+  "review_kind": "content",
+  "reviewed_files": {
+    "domains/budget_aggregation/claims/unanimity_restores_possibility.json": "1cc517059287ac21273efe9040b680ebc4650e42075658d9c8e580b84e9854cd",
+    "lean/LoopGT/Domains/BudgetAggregation/Claims/UnanimityRestoresPossibility.lean": "3345b445b188c6ffc59a6cd9eb04cc5d8dbc46140d78ddb312de2ad4c1a2cae5"
+  },
+  "reviewed_imports": {
+    "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+  },
+  "review_sha256": "4b6fc848ed2ffa7c98676ca30f8f938a5b4663efd10fc6d05683cea9f0311f81",
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 240869,
+    "output_tokens": 64556,
+    "cache_read_input_tokens": 2492274,
+    "cache_creation_input_tokens": 255834
+  }
+}

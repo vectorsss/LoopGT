@@ -1,0 +1,9 @@
+I found no counterexample to `unanimity_restores_possibility`. That does not prove the claim.
+
+1. **Parts 1–3 hold up.** I rebuilt fair mechanisms from `claim.md` alone, as coordinate-wise medians with a default division. About 2.6 million exact comparisons found no profitable misreport and no failure of the other fairness properties. They covered 458 norms for `m = 3`, most of them not symmetric in the projects, and 13 symmetric norms for `m = 4`. The step I most expected to fail was choosing the default division in part 1. A suitable one existed for all 2,000 random pairs of axes.
+2. **Part 4 holds up.** A coordinate-wise maximum along orthogonal axes was strategy-proof, unanimous and anonymous in every exact test, for `m = 1..7` and up to three voters.
+3. **The hypotheses are satisfiable.** The report gives exact instances for every part, including the environments of the impossibility results. The four deliberately wrong mechanisms I ran as controls all failed, as they should.
+
+Not tested numerically: part 1 norms that are neither `l_p`, polygonal nor Euclidean, and strategy-proofness for five or more voters. Non-integer `p` was tested only in floating point (L5).
+
+The report is `results/unanimity_restores_possibility/review_refutation.md`. I wrote it in place of `conjectures.md`, as the task asked.

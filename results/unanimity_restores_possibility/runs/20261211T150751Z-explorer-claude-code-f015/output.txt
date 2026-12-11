@@ -1,0 +1,7 @@
+I found no counterexample to any of the four parts of the claim. The report ends `HYPOTHESES: satisfied` and `REFUTATION: none`.
+
+- **Parts 1 to 4:** I rebuilt the mechanisms that `claim.md` describes and ran about 795,000 exact-arithmetic tests of strategy-proofness and of whether the outcome is a valid division. There were no violations. For each part I also have a hand argument that it is true, but no machine has checked these.
+- **False alarm in part 1:** for the skewed axes (2,3) and (3,4), no default division on a coarse grid gives a sign-proportional mechanism. An exact search found one that does: (29/105, 41/105, 1/3).
+- **Other statements in `claim.md`:** the `m = 4` example with a negative share and the single-minded outcomes under "Limits" for parts 2 and 4 are correct. I did not test what it says about other papers, or that the proof of `proportional_unanimous_l2_refutation` covers `n = 2`, `m = 3`.
+
+The report is `results/unanimity_restores_possibility/review_refutation.md`. The scripts are in `runs/20261211T150751Z-explorer-claude-code-f015/scripts/`.

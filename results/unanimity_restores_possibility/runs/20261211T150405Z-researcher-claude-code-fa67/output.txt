@@ -1,0 +1,18 @@
+Round 3 of `unanimity_restores_possibility` is committed (`898b2b3`), and the work tree is clean. The last review said `REVISE` and asked for two changes of wording. I made both. The Lean statement and proof are unchanged.
+
+**Required changes**
+1. **Closest known result:** `claim.md`, `summary.md` and `evidence.md` now credit Barberà, Massó and Serizawa (1998) for the rule that moves only as far as all voters agree.
+   - Its assertion, without proof, that this works on every convex set is recorded as such. I read the preprint and confirmed in exact arithmetic the review's counterexample for four projects.
+   - The result now claims as new only a choice of axes and default for which the outcome is a division, with a proof, plus the fairness parts. The paper has a record in `sources.json`.
+2. **Record of Bei et al.:** the note now names their constant uniform mechanism and says it is not unanimous.
+
+I also took up the review's suggestions 1 and 2. I left 3 and 4 because they would change the theorem.
+
+**State of the result**
+- **Trust level:** L1. I re-ran the audit for this theorem and it reports `proved`, with standard axioms only.
+- **Review level:** the claim unit is `draft` and the Setup is `agent`.
+- **Unverified sources:** the two 1993 papers by Peters, van der Stel and Storcken are still unread and listed.
+
+**Open checks**
+- `loopgt status` reports one problem: `runs.json` has no entry for this run. The pipeline writes that file.
+- `freeze check` passes, but `freeze check --ref origin/main` reports that `frozen.lock` differs. This branch did not change that file: `origin/main` is 20 commits ahead, so a rebase should clear it before the pull request.

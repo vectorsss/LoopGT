@@ -1,0 +1,216 @@
+{
+  "sources": [
+    {
+      "authors": [
+        "X. Bai",
+        "G. Xu",
+        "W. Li"
+      ],
+      "title": "Strategy-proofness, Pareto efficiency, and sign proportionality in budget aggregation with strictly convex norm-induced preferences: An impossibility result",
+      "venue": "Games and Economic Behavior 162, article 104086",
+      "year": 2027,
+      "doi": "10.1016/j.geb.2026.104086",
+      "arxiv": null,
+      "links": [
+        "https://doi.org/10.1016/j.geb.2026.104086"
+      ],
+      "read": "full",
+      "note": "Published version, from the copy in notes/sources/bai2026.pdf: Section 2 in part, Corollaries 2 and 3 and Section 5 read, the rest searched for unanimity and for mechanisms; Theorem 1 and Corollary 4 as the sealed Statements.lean of the domain states them.",
+      "full_names": [
+        "Xindi Bai",
+        "Genjiu Xu",
+        "Wenzhong Li"
+      ],
+      "uses": [
+        {
+          "role": "model",
+          "place": "Section 2",
+          "value": null
+        },
+        {
+          "role": "poses_question",
+          "place": "Section 5 (strategy-proof mechanisms for strictly convex norms, starting by weakening Pareto efficiency)",
+          "value": null,
+          "answered": "part"
+        }
+      ]
+    },
+    {
+      "authors": [
+        "R. Freeman",
+        "D. M. Pennock",
+        "D. Peters",
+        "J. Wortman Vaughan"
+      ],
+      "title": "Truthful aggregation of budget proposals",
+      "venue": "Journal of Economic Theory 193, article 105234",
+      "year": 2021,
+      "doi": "10.1016/j.jet.2021.105234",
+      "arxiv": "1905.00457v2",
+      "links": [
+        "https://arxiv.org/abs/1905.00457v2"
+      ],
+      "read": "full",
+      "note": "Read as arXiv:1905.00457v2, whose numbering is used: Sections 1, 6 and 7 at the cited places, the rest searched for unanimity, range respect and the l_2 norm.",
+      "full_names": [
+        "Rupert Freeman",
+        "David M. Pennock",
+        "Dominik Peters",
+        "Jennifer Wortman Vaughan"
+      ],
+      "uses": [
+        {
+          "role": "contains_result",
+          "place": "Section 6 (range respecting and proportional moving-phantom mechanisms)",
+          "value": "fair mechanisms for the l_1 norm: three projects, and four with p = 1"
+        },
+        {
+          "role": "poses_question",
+          "place": "Section 7 (incentive-compatible mechanisms for the l_2 or the l_infinity distance)",
+          "value": null,
+          "answered": "part"
+        }
+      ]
+    },
+    {
+      "authors": [
+        "A. Gershkov",
+        "B. Moldovanu",
+        "X. Shi"
+      ],
+      "title": "Monotonic norms and orthogonal issues in multidimensional voting",
+      "venue": "Journal of Economic Theory 189, article 105103",
+      "year": 2020,
+      "doi": "10.1016/j.jet.2020.105103",
+      "arxiv": null,
+      "links": [
+        "https://pluto.huji.ac.il/~alexg/pdf/monotonic10.pdf"
+      ],
+      "read": "full",
+      "note": "Read as the authors' version of 27 July 2020: Sections 1 to 3 and 6.1 at the cited places, the rest searched for bounded outcome spaces; the outcome space is R^d throughout, so part 1 follows from it only with the remark in claim.md.",
+      "full_names": [
+        "Alex Gershkov",
+        "Benny Moldovanu",
+        "Xianwen Shi"
+      ],
+      "uses": [
+        {
+          "role": "construction",
+          "place": "Theorem 1 and Theorem 5 (coordinate-wise medians in a basis with an orthant-monotonic norm; Auerbach bases)",
+          "value": null
+        },
+        {
+          "role": "contains_result",
+          "place": "Theorem 1, the remark on phantom peaks and footnote 20 in Section 2, and Theorem 5",
+          "value": "three projects without sign proportionality and single-minded positive share, as an immediate consequence"
+        }
+      ]
+    },
+    {
+      "authors": [
+        "H. Peters",
+        "H. van der Stel",
+        "T. Storcken"
+      ],
+      "title": "Generalized median solutions, strategy-proofness and strictly convex norms",
+      "venue": "ZOR - Methods and Models of Operations Research 38, pages 19-53",
+      "year": 1993,
+      "doi": "10.1007/BF01416005",
+      "arxiv": null,
+      "links": [
+        "https://doi.org/10.1007/BF01416005"
+      ],
+      "read": "quoted",
+      "note": "The publisher's page asks for a login. Known from what Gershkov, Moldovanu and Shi, Section 1, report of it: on the plane, coordinate-wise medians are strategy-proof exactly along two mutually Birkhoff-James orthogonal directions, which exist for every strictly convex norm.",
+      "uses": [
+        {
+          "role": "construction",
+          "place": "the case of the plane",
+          "value": null
+        }
+      ]
+    },
+    {
+      "authors": [
+        "H. Peters",
+        "H. van der Stel",
+        "T. Storcken"
+      ],
+      "title": "Range convexity, continuity, and strategy-proofness of voting schemes",
+      "venue": "ZOR - Methods and Models of Operations Research 38, pages 213-229",
+      "year": 1993,
+      "doi": "10.1007/BF01414216",
+      "arxiv": null,
+      "links": [
+        "https://doi.org/10.1007/BF01414216"
+      ],
+      "read": "none",
+      "note": "Not read by the Reviewer: the publisher's page asks for a login. It might characterise anonymous, unanimous and strategy-proof schemes on a convex subset of the Euclidean plane.",
+      "uses": []
+    },
+    {
+      "authors": [
+        "X. Bei",
+        "F. Brandt",
+        "M. Greger",
+        "J. Peters",
+        "E. Segal-Halevi",
+        "W. Suksompong"
+      ],
+      "title": "Individual fairness in budget aggregation",
+      "venue": "arXiv preprint",
+      "year": 2026,
+      "doi": null,
+      "arxiv": "2608.01228v1",
+      "links": [
+        "https://arxiv.org/abs/2608.01228v1"
+      ],
+      "read": "full",
+      "note": "Theorem 5.3, Corollary 3.12 and the text around them read, the rest searched for unanimity. Cited for the impossibility with Pareto efficiency under the l_2 norm, which it proves independently of the model's source. For l_t norms, l_2 included, and three or more projects it has a strategy-proof mechanism with single-minded positive share, the constant uniform division (Corollary 3.12, for at least as many voters as projects); that one is not unanimous.",
+      "full_names": [
+        "Xiaohui Bei",
+        "Felix Brandt",
+        "Matthias Greger",
+        "Jannik Peters",
+        "Erel Segal-Halevi",
+        "Warut Suksompong"
+      ],
+      "uses": []
+    },
+    {
+      "authors": [
+        "S. Barberà",
+        "J. Massó",
+        "S. Serizawa"
+      ],
+      "title": "Strategy-proof voting on compact ranges",
+      "venue": "Games and Economic Behavior 25, pages 272-291",
+      "year": 1998,
+      "doi": "10.1006/game.1997.0643",
+      "arxiv": null,
+      "links": [
+        "https://ddd.uab.cat/pub/artpub/1998/142827/gamecobeh_a1998v25n2p272iENG.pdf",
+        "https://doi.org/10.1006/game.1997.0643"
+      ],
+      "read": "full",
+      "note": "Read as the authors' final preprint of January 1998: Sections 1, 2 and 4 and the statements of Section 3; the proof of Theorem 3.1 in part.",
+      "full_names": [
+        "Salvador Barberà",
+        "Jordi Massó",
+        "Shigehiro Serizawa"
+      ],
+      "uses": [
+        {
+          "role": "construction",
+          "place": "Section 4, the remark after Example 3 (leave a box only as far as all voters agree)",
+          "value": null
+        },
+        {
+          "role": "contains_result",
+          "place": "Section 4, the remark after Example 3",
+          "value": "strategy-proof and unanimous rules on every convex set, so without fairness: asserted without proof, right for three projects, false in general for four"
+        }
+      ]
+    }
+  ]
+}

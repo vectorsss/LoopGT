@@ -1,0 +1,33 @@
+{
+  "run_id": "20261211T144818Z-explorer-claude-code-e104",
+  "status": "completed",
+  "role": "explorer",
+  "backend": "claude-code",
+  "backend_version": "2.1.345",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "ea163b88b78f70740d97323fffb2587394ac60fb",
+  "started": "2026-12-11T14:48:18+00:00",
+  "finished": "2026-12-11T14:54:00+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": null,
+  "review_kind": null,
+  "reviewed_files": null,
+  "reviewed_imports": null,
+  "review_sha256": null,
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 22,
+    "output_tokens": 20347,
+    "cache_read_input_tokens": 607519,
+    "cache_creation_input_tokens": 67785
+  }
+}
