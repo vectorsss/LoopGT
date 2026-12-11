@@ -15,6 +15,8 @@ Helper lemmas go here or in `Lemmas/*.lean`.
 
 namespace LoopGT.BudgetAggregation
 
+open Environment
+
 /-- The environment with `n` voters, `m` projects and the norm `max_j |v_j|`. -/
 noncomputable def supEnvironment (n m : ℕ) : Environment where
   numVoters := n
@@ -31,8 +33,26 @@ theorem memDiffSpaceIff : Stmt_memDiffSpaceIff :=
   ⟨familyNonempty, fun _ hE _ _ =>
     ⟨sum_eq_zero_of_mem_diffSpace, mem_diffSpace_of_sum_eq_zero hE.numProjects_pos⟩⟩
 
-theorem triangleEquality : Stmt_triangleEquality := by
-  sorry
+/-- With one project the differences of divisions are all `0`. -/
+theorem eq_zero_of_one_project (x : diffSpace 1) : x = 0 := by
+  ext j
+  have h := sum_eq_zero_of_mem_diffSpace x.2
+  rw [Fin.sum_univ_one] at h
+  rw [Subsingleton.elim j 0, h]
+  rfl
+
+/-- With one project every norm is strictly convex, as no vector of its domain is a unit
+vector. -/
+theorem supEnvironment_one_strictlyConvex (n : ℕ) : (supEnvironment n 1).StrictlyConvex := by
+  intro x _ hx
+  have h0 : x = 0 := eq_zero_of_one_project x
+  rw [h0, map_zero] at hx
+  exact absurd hx zero_ne_one
+
+theorem triangleEquality : Stmt_triangleEquality :=
+  ⟨⟨supEnvironment 1 1, supEnvironment_valid one_pos one_pos, supEnvironment_one_strictlyConvex 1⟩,
+    fun _ hE hc x y z => ⟨disutility_triangle x z y, hc.mem_segment hE,
+      disutility_add_of_mem_segment⟩⟩
 
 theorem lpStrictlyConvex : Stmt_lpStrictlyConvex := by
   sorry

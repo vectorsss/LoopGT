@@ -37,3 +37,30 @@ The `Witness` conjunct is `familyNonempty`.
     `sum_eq_zero_of_mem_diffSpace` and `mem_diffSpace_of_sum_eq_zero`, the two
     directions.
 *   **Hypotheses found unused.** `numVoters_pos` and `norm_definite`.
+
+## `triangleEquality` (calibration)
+
+`Stmt_triangleEquality` is the display of [BXL27], Section 2, before the
+definition of a mechanism: for a strictly convex norm,
+`‖x - z‖ + ‖z - y‖ ≥ ‖x - y‖` for all divisions, with equality if and only if
+`z ∈ [x, y]`. The `Witness` is the environment of `familyNonempty`: with one
+project no vector of the norm's domain is a unit vector, so the norm is
+strictly convex.
+
+*   **Proof idea.** The inequality is that of the norm, and on the segment
+    both distances are multiples of `‖x - y‖` that add up. For the other
+    direction let `u = x - z` and `v = z - y` be nonzero with
+    `a = ‖u‖ ≤ b = ‖v‖`. Then `u + v = a (u/a + v/b) + (b - a) v/b`. If the
+    unit vectors `u/a` and `v/b` differed, strict convexity would give
+    `‖u + v‖ < 2a + (b - a) = a + b`. So `b u = a v`, which says that
+    `z = (b x + a y) / (a + b)`.
+*   **Helper lemmas.** In `Lemmas/Geometry.lean`: `disutility_triangle`,
+    `StrictlyConvex.sameRay` (the step with unit vectors, on
+    `StrictlyConvex.sameRay_of_le`, the case `a ≤ b`),
+    `StrictlyConvex.mem_segment` (equality implies `z ∈ [x, y]`) and
+    `disutility_add_of_mem_segment` (the converse), with
+    `Division.mix p q t`, the division `(1 - t) p + t q`, and its distances to
+    `p` and `q`. `supEnvironment_one_strictlyConvex` for the witness.
+*   **Hypotheses found unused.** `numVoters_pos` and `numProjects_pos`. Strict
+    convexity and `norm_definite` serve only for "equality implies
+    `z ∈ [x, y]`"; the inequality and its converse hold for any norm.
