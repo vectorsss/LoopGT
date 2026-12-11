@@ -1,0 +1,33 @@
+The challenge `budget_aggregation@proportional_unanimous_l2` is drafted as a conjecture with 11 calibration targets, none proved yet. Both Lean modules build, the Lean lint and `freeze check` are clean, and the calibration has every kind it needs. Nothing is committed.
+
+## The challenge
+`stmt` says that with the ℓ₂ norm, for all `n ≥ 2` and `m ≥ 3`, some mechanism is strategy-proof, unanimous and proportional. `¬ stmt` says that some such pair has none. It rests on two named definitions, `environmentClass` and `IsDesired`.
+
+- **No baseline:** the answer is yes or no, not a value.
+- **No certificate module:** neither answer is an explicit finite instance.
+
+## Calibration
+There is one `witness` target, eight `distinguish` targets and two `known` targets.
+
+| Misreading | Target |
+|---|---|
+| 1, quantifier over `(n, m)` | `everyPair` |
+| 2, another norm | `euclideanOnly` |
+| 3, weaker fairness | `exactProportions` |
+| 4, range of `n` and `m` | `range` |
+| 5, a property dropped, or a separate mechanism for each | `threeProperties`, `everyPair` |
+| 6, ℓ₂ norm written wrongly | `distanceFormula` |
+| 7, stronger properties | `weakVersions` |
+| 8, added regularity | `anyFunction` |
+
+Every misreading could be stated. For 3, 5(c), 7 and 8 I replaced the task's example mechanisms. `IsDesired` rejects those with or without the misreading, so they would have tested nothing. I checked the replacements for 3, 7 and 8 exactly on a grid of twelfths and found no profitable misreport; that is evidence, not proof.
+
+## For the reviewer
+- **Different norm for 7 and 8:** these targets use a valid environment with the norm `max(|v_0|, |v_1|)`. A desired mechanism with the ℓ₂ norm in the question's range would already answer part of the question.
+- **New definitions:** neutrality and continuity are not in the Setup, so `Calibration.lean` defines them. The challenge itself does not use them.
+- **How far I read:** [FPPV21] only in its arXiv version. In [BXL27] I did not read the proofs in Section 4.
+
+## Possible pipeline bug
+The already sealed challenge `efficient_strategyproof_dictatorship` lists "VERDICT: APPROVE" as an unverified source in its `unverified.json`. Its review says there are none. I left the file alone.
+
+My decisions and hints for the Prover are in `notes/budget_aggregation_proportional_unanimous_l2_modeler_decisions.md`.

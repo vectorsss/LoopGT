@@ -1,0 +1,11 @@
+**Verdict: APPROVE**, with no required changes. The review is in `domains/budget_aggregation/challenges/proportional_unanimous_l2_review_agent.md`.
+
+- **Statement:** `stmt` asks Q20 as the register states it. I proved in Lean that it means "every valid ℓ₂ environment with `m ≥ 3` and `n ≥ 2` has one mechanism with all three properties". Its negation means that some such environment has none.
+- **Baselines:** there are none, which is right for a yes-or-no question.
+- **Calibration:** each of the eight misreadings is ruled out by a target about the challenge's own definitions. No target assumes the answer, and the examples I recomputed agree with the docstrings.
+- **Sources:** the cited passages and all three source records are right. For [FPPV21] I checked the arXiv version the challenge cites, not the journal version.
+- **Checks:** both modules and the calibration proofs build, and `selftest` and `freeze check` pass.
+
+My one suggestion is optional: `Stmt_twoProjects` covers two voters, though the cited theorems cover any number.
+
+**Pipeline bug to fix, outside this unit:** when "Unverified sources" is a review's last section, the pipeline reads the `VERDICT:` line as a source. The sealed challenge `efficient_strategyproof_dictatorship` therefore has `"VERDICT: APPROVE"` in its `unverified.json`. I placed that section earlier in this review, so it parses as empty. I left that file alone and recorded the bug in `notes/budget_aggregation_proportional_unanimous_l2_challenge_review_decisions.md`.
