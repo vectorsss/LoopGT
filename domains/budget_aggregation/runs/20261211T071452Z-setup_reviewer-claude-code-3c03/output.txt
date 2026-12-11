@@ -1,0 +1,8 @@
+I approved the `budget_aggregation` Setup, with no required changes: every definition and statement matches the paper (Bai, Xu and Li, GEB 2027). The review is in `domains/budget_aggregation/setup_review_agent.md` and ends with `VERDICT: APPROVE`.
+
+- **Degenerate instances:** `Valid` or the types exclude every instance the paper's model rules out, such as no voters, no projects, or a seminorm that is not a norm. `Valid` demands nothing that Section 2 of the paper does not.
+- **Statements:** Lemmas 2 and 3, Proposition 1, Theorem 1 and Corollaries 1 to 5 are stated as in the paper, with the same bounds on voters and projects.
+- **Source record:** it agrees with the PDF and Crossref, and the DOI link opens.
+- **Not proved yet:** the build and selftest pass, but all 16 targets in `Proofs.lean` are still `sorry`. That file is outside the unit, so the approval covers what the targets say, not that they are proved. I also read through the paper's proofs of these results and found no gap.
+
+I made one optional wording suggestion: "Sections 1 and 2" should read "Sections 1 to 3" in the `Statements.lean` docstring and the source record's note. There are no doubts for a human, and I changed none of the unit's files.
