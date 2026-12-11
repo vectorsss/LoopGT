@@ -80,8 +80,9 @@ Each stage is also a command of its own (`docs/agents.md`): `auto-paper`
 runs the first seven for one paper, as one pull request, and
 `auto-setup`, `calibrate`, `auto-challenge`, `auto-solve` and
 `auto-research` run one. `auto-writeup` writes the paper of stage 8.
-`recheck` and `correct` come later, when the texts are in. `auto-solve` is the one a contributor runs most: it takes one
-question, and its solutions are checked by Lean alone.
+`recheck` and `correct` come later, when the texts are in. `auto-solve` is
+the one a contributor runs most: it takes one question, and its solutions
+are checked by Lean alone.
 
 ## Who picks each step
 
