@@ -1,0 +1,14 @@
+I wrote the list of eight misreadings to `runs/20261211T180400Z-setup_reviewer-claude-code-1ee6/misreadings.md`. I changed nothing else in the repository and opened no file of the existing challenges.
+
+In order of likelihood, the misreadings are:
+
+1.  **Quantifier over sizes:** "some `n`, `m`" for "every `n`, `m`", which the earlier result already proves.
+2.  **Extra or stronger properties:** Pareto efficiency, weak group strategy-proofness or anonymity added. The first two give known corollaries.
+3.  **Wrong norm:** all strictly convex norms, the ℓ₁ norm, or the maximum norm that Lean gives `Fin m → ℝ`.
+4.  **Wrong range of sizes:** including `n = 1` or `m = 2`, where such mechanisms exist, or covering only some of the sizes.
+5.  **Proportionality too weak:** sign proportionality, or swapped quantifiers in "single-minded".
+6.  **Strategy-proofness misquantified:** restricted misreports, a strict inequality, or distances measured from the report.
+7.  **Unanimity too weak:** required only at unit vectors, or dropped.
+8.  **Proportionality at every profile:** this reduces the question to whether the mean is strategy-proof.
+
+Each item has a fact with exact numbers that tells it apart. I checked the numeric examples in exact arithmetic; the strategy-proofness of the median and coordinatewise-minimum mechanisms was checked only on a grid of points. Item 2(c), the mechanism that is strategy-proof but not weakly group strategy-proof, is the hardest to prove in Lean, so the list also gives a simpler implication to use instead.

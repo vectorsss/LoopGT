@@ -1,0 +1,76 @@
+{
+  "challenge": "budget_aggregation@proportional_unanimous_l2_every_size",
+  "targets": [
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.witness",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.Stmt_witness",
+      "kind": "witness"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.everyPair",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.Stmt_everyPair",
+      "kind": "distinguish",
+      "note": "misreading 1: 'for some n >= 2 and m >= 3 there is no such mechanism', or 'no single rule for all sizes at once', in place of 'for all n and m there is none'; also any further hypothesis on the mechanism (misreading 2)"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.weakVersions",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.Stmt_weakVersions",
+      "kind": "distinguish",
+      "note": "misreading 2: Pareto efficiency in place of unanimity, or weak group strategy-proofness in place of strategy-proofness"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.anyFunction",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.Stmt_anyFunction",
+      "kind": "distinguish",
+      "note": "misreading 2: anonymity, neutrality or continuity assumed besides"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.euclideanOnly",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.Stmt_euclideanOnly",
+      "kind": "distinguish",
+      "note": "misreading 3: another norm than the Euclidean one, or more norms: every strictly convex norm, the l_p norms, no condition on the norm, or the norm of Fin m -> R, which is the maximum norm"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.range",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.Stmt_range",
+      "kind": "distinguish",
+      "note": "misreading 4: the wrong range of sizes: n >= 1, m >= 2 or no bounds, n >= 3, m > 3, only n = 2 and m = 3, or a class that no environment meets"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.exactProportions",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.Stmt_exactProportions",
+      "kind": "distinguish",
+      "note": "misreading 5: proportionality that is too weak: sign proportionality, or only at the profiles in which all voters report the same unit vector"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.everyReport",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.Stmt_everyReport",
+      "kind": "distinguish",
+      "note": "misreading 6: strategy-proofness with a wrong quantifier, inequality or ideal division: only single-minded profiles, only unit vectors as misreports, some report, a strict inequality, or distances measured from the report"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.everyDivision",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.Stmt_everyDivision",
+      "kind": "distinguish",
+      "note": "misreading 7: unanimity left out, or required only at the profiles in which all voters report the same unit vector"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.notTheMean",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.Stmt_notTheMean",
+      "kind": "distinguish",
+      "note": "misreading 8: proportionality at every profile, so that the mechanism is the mean of the reports"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.twoProjects",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.Stmt_twoProjects",
+      "kind": "known",
+      "source": "X. Bei, F. Brandt, M. Greger, J. Peters, E. Segal-Halevi and W. Suksompong, Individual fairness in budget aggregation, arXiv preprint, 2026, Theorem 4.6 (for l_t utilities and m = 2, the uniform phantom rule is strategy-proof and Pareto efficient), https://arxiv.org/abs/2608.01228v1; R. Freeman, D. M. Pennock, D. Peters and J. Wortman Vaughan, Truthful aggregation of budget proposals, Journal of Economic Theory 193, 2021, Proposition 3.2 (it is proportional), https://arxiv.org/abs/1905.00457v2"
+    },
+    {
+      "theorem": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.strongerVersions",
+      "statement": "LoopGT.BudgetAggregation.Challenges.ProportionalUnanimousL2EverySize.Calibration.Stmt_strongerVersions",
+      "kind": "known",
+      "source": "X. Bai, G. Xu and W. Li, Strategy-proofness, Pareto efficiency, and sign proportionality in budget aggregation with strictly convex norm-induced preferences: An impossibility result, Games and Economic Behavior 162, 2027, Corollaries 1 and 3, https://doi.org/10.1016/j.geb.2026.104086"
+    }
+  ]
+}

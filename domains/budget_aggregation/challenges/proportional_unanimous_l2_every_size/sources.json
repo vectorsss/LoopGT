@@ -1,0 +1,79 @@
+{
+  "sources": [
+    {
+      "authors": [
+        "X. Bai",
+        "G. Xu",
+        "W. Li"
+      ],
+      "title": "Strategy-proofness, Pareto efficiency, and sign proportionality in budget aggregation with strictly convex norm-induced preferences: An impossibility result",
+      "venue": "Games and Economic Behavior 162, article 104086",
+      "year": 2027,
+      "doi": "10.1016/j.geb.2026.104086",
+      "arxiv": null,
+      "links": [
+        "https://doi.org/10.1016/j.geb.2026.104086"
+      ],
+      "read": "full",
+      "note": "Read for this challenge in the published version, from a copy the owner supplied: Sections 1, 2, 3 and 5 and the statements of Corollaries 2 to 5; the proofs in Section 4 were not read beyond Lemmas 1 to 3. The DOI redirects to the publisher, whose page was not read. Cited for the model (Section 2), Definitions 2, 4 and 7 and Corollaries 1 and 3. It does not pose the question.",
+      "full_names": [
+        "Xindi Bai",
+        "Genjiu Xu",
+        "Wenzhong Li"
+      ]
+    },
+    {
+      "authors": [
+        "R. Freeman",
+        "D. M. Pennock",
+        "D. Peters",
+        "J. Wortman Vaughan"
+      ],
+      "title": "Truthful Aggregation of Budget Proposals",
+      "venue": "Journal of Economic Theory 193, article 105234",
+      "year": 2021,
+      "doi": "10.1016/j.jet.2021.105234",
+      "arxiv": "1905.00457v2",
+      "links": [
+        "https://arxiv.org/abs/1905.00457v2",
+        "https://doi.org/10.1016/j.jet.2021.105234"
+      ],
+      "read": "full",
+      "note": "Read as arXiv version 2 of 21 January 2022, not in the journal: Section 2, Section 3 with the proof of Proposition 3.2, the start of Section 4, the start of Section 6 and the end of Section 7; the whole text was searched for the l_2 norm, unanimity and proportionality. The DOI redirects to the publisher, whose page was not read. Cited for proportionality (Definition 2.3), neutrality and continuity (Section 2), Proposition 3.2, the mechanisms for the l_1 norm (Theorem 4.4 and Section 6) and the open question on the l_2 distance in Section 7.",
+      "full_names": [
+        "Rupert Freeman",
+        "David M. Pennock",
+        "Dominik Peters",
+        "Jennifer Wortman Vaughan"
+      ]
+    },
+    {
+      "authors": [
+        "X. Bei",
+        "F. Brandt",
+        "M. Greger",
+        "J. Peters",
+        "E. Segal-Halevi",
+        "W. Suksompong"
+      ],
+      "title": "Individual Fairness in Budget Aggregation",
+      "venue": "arXiv preprint",
+      "year": 2026,
+      "doi": null,
+      "arxiv": "2608.01228v1",
+      "links": [
+        "https://arxiv.org/abs/2608.01228v1"
+      ],
+      "read": "full",
+      "note": "Version 1 of 2 August 2026. Read: Section 4.3 on two projects, the proof of Theorem 4.6 in the appendix up to strategy-proofness and efficiency, and the statement of Theorem 5.3; the whole text was searched for unanimity. Cited for Theorem 4.6. It does not pose the question.",
+      "full_names": [
+        "Xiaohui Bei",
+        "Felix Brandt",
+        "Matthias Greger",
+        "Jannik Peters",
+        "Erel Segal-Halevi",
+        "Warut Suksompong"
+      ]
+    }
+  ]
+}
