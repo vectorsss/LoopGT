@@ -40,6 +40,15 @@ Commands:
                             --informal, Informal Provers: each proof in
                             natural language that agents accept is the
                             pull request of an informal result.
+    auto-batch <question>...  A batch of questions, one after another,
+                            under one cap: auto-solve on each, and with
+                            --seal the merged solutions sealed.
+    auto-writeup <domain> <name>  A paper about results that machines
+                            checked: a writer writes the LaTeX, a verifier
+                            reads each theorem against its Lean statement,
+                            and the PDF is built on a branch of its own.
+    build-writeup <name>    Build a paper again from its source and the
+                            records. No agent runs.
     auto-research <domain>  Unattended rounds of the research loop, or with
                             --survey, a survey of the open questions.
     blind-review <claim>    A second review of a claim by a Reviewer who does

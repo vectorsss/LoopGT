@@ -15,8 +15,10 @@ One file per unit, beside the unit, never one shared file:
 | challenge | `domains/<d>/challenges/<question>/sources.json` | the Modeler | the Setup Reviewer |
 
 The file is not part of the claim unit, the Setup unit or the challenge, so a
-seal does not cover it. No PDF enters the repository: a record links to the
-text.
+seal does not cover it. No PDF of a source enters the repository: a record
+links to the text. The one PDF that the repository holds is that of a paper
+that the project wrote, `loopgt_research_papers/<paper>/paper.pdf`
+(`docs/agents.md`, "A paper about results").
 
 A challenge's sources are those that its baselines, its citations and its
 calibration cite, in the form of a model's records, without `uses`. What its
@@ -253,7 +255,7 @@ the literature itself, with records of its own.
 | Check | By |
 |---|---|
 | the fields are there and well formed; `improved_to` and `answered` stand only with their roles; each of `full_names` fits its author; every entry of `unverified_sources` matches a record; the form of `title` | `python -m loopgt status`, which CI and the gate run on every pull request |
-| a new result or model has its file, and a file stays as long as its unit; no PDF enters the repository | the gate, `ci/gate/source_records.py`, for every author |
+| a new result or model has its file, and a file stays as long as its unit; no PDF enters the repository but that of a paper that the project wrote, under the owner's rules | the gate, `ci/gate/source_records.py`, for every author |
 | the records are those of the texts they name; `improved_to`, `answered` and `title` say what the theorem proves | the Reviewer and the Setup Reviewer |
 
 The records of a new unit are complete: no field is empty that must not be.

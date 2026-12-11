@@ -122,9 +122,11 @@ from loopgt.pipelines import budget
 from loopgt.pipelines import calibration
 from loopgt.pipelines import challenge
 from loopgt.pipelines import delivery
+from loopgt.pipelines import executor as executor_lib
 from loopgt.pipelines import paper_record
 from loopgt.pipelines import paper_research
 from loopgt.pipelines import paper_solve
+from loopgt.pipelines import paper_stages
 from loopgt.pipelines import paper_statement
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import redelivery
@@ -185,6 +187,9 @@ class PaperOptions:
         advisor: An Advisor leaves notes on the process before a round of
             Solvers that follows an attempt that did not hold (``solve``,
             "Advice").
+        orchestrator: The Orchestrator decides the steps of the Solvers on
+            each challenge, in place of the fixed order (``solve``,
+            "Steps").
         budget: The weighted tokens that the agent runs of this command may
             use (``budget``); past it, the paper stops at the next stage or
             the next question, and the next run goes on. None for no limit.
@@ -210,6 +215,7 @@ class PaperOptions:
     solve_rounds: int = paper_solve.DEFAULT_ROUNDS
     planning: bool = True
     advisor: bool = False
+    orchestrator: bool = False
     budget: int | None = None
     skip_build: bool = False
     permission: str | None = None
@@ -288,6 +294,21 @@ class _Paper:
             self.state.runs.setdefault(line, []).extend(run_ids)
             self.save()
 
+    def _used(self) -> float:
+        """The weighted tokens that the runs of this command have used."""
+        before = self.session.paper_runs or frozenset()
+        return budget.spent(self.root, [
+            run for runs in self.state.runs.values()
+            for run in runs if run not in before
+        ])
+
+    def budget_left(self) -> float | None:
+        """Returns what is left of the paper's budget for the runs of this
+        command, None without a budget. It is above 0: a budget that is
+        spent stops the paper before anything asks (``check_budget``)."""
+        limit = self.options.budget
+        return None if limit is None else max(limit - self._used(), 1.0)
+
     def check_budget(self) -> None:
         """Stops the paper once the runs of this command have spent its
         budget (``budget``); says how much they have spent otherwise.
@@ -298,11 +319,7 @@ class _Paper:
         limit = self.options.budget
         if limit is None:
             return
-        before = self.session.paper_runs or frozenset()
-        used = budget.spent(self.root, [
-            run for runs in self.state.runs.values()
-            for run in runs if run not in before
-        ])
+        used = self._used()
         if used >= limit:
             raise _Stop(f'the budget of {budget.show(limit)} tokens is spent: '
                         f'the runs of this command used {budget.show(used)}, '
@@ -943,20 +960,26 @@ def check_options(domain: str, options: PaperOptions) -> None:
 def _run(paper: _Paper) -> str:
     """Runs the stages asked for, then the end. Returns why it stopped, or
     ''."""
-    stages = (_setup_stage, _calibrate_stage, _survey_stage, _challenge_stage,
-              paper_solve.solve_stage, paper_research.research_stage)
+    stages = list(
+        zip(UNTIL,
+            (_setup_stage, _calibrate_stage, _survey_stage, _challenge_stage,
+             paper_solve.solve_stage, paper_research.research_stage)))
     last = paper.options.until
     try:
+        stages = stages[:UNTIL.index(last) + 1]
         if paper.state.statement:
             # No Researcher chooses candidates for a question that its owner
             # asked.
-            last = SOLVE if last == RESEARCH else last
-            paper_statement.literature_stage(paper)
-        for stage, name in zip(stages, UNTIL):
-            paper.check_budget()
-            stage(paper)
-            if name == last:
-                break
+            stages = [(paper_stages.LITERATURE,
+                       paper_statement.literature_stage),
+                      *(stage for stage in stages if stage[0] != RESEARCH)]
+        # The stages are the actions of a task (``paper_stages``): the
+        # executor reads the pause switch before each.
+        ended = executor_lib.run(paper_stages.Stages(paper, stages),
+                                 paper.root,
+                                 log=paper.log)
+        if ended.paused:
+            raise _Stop(ended.why)
         problems = _finish(paper)
         if problems:
             raise _Stop('the checks of the end fail:\n  ' +

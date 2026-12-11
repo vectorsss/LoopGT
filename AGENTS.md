@@ -30,6 +30,8 @@ role never does.
 | Setup Reviewer | `agents/roles/setup_reviewer.md` | compares a Setup with its source, definition by definition | edit the Setup it reviews |
 | Solver | `agents/roles/solver.md` | proves a better bound on a sealed challenge, or settles its conjecture, as a solution | change a file of the solution but its proof |
 | Informal Prover | `agents/roles/informal_prover.md` | proves in natural language what a sealed challenge asks, as a blueprint of lemmas that agents check | call its proof verified, change a file of the result but its proof |
+| Orchestrator | `agents/roles/orchestrator.md` | decides what a task does next: one action out of the menu that code gives it, in one short run for each step (`docs/agents.md`, "Actions, the executor and the Orchestrator") | start a run, change a file, judge whether a result holds |
+| Writer | `agents/roles/writer.md` | writes the text of a paper about results that the ledger holds, or picks the results that make one paper (`docs/agents.md`, "A paper about results") | state a result beyond its record, write a level or a Lean name by hand, cite outside the source records |
 | Verifier | not an LLM | `python -m loopgt audit`, `verify`, `selftest`, `freeze check` | |
 
 Play one role per session. To start a role in a separate process, with any
@@ -172,6 +174,9 @@ python -m loopgt auto-paper <d> --source <paper>           # one paper, one pull
 python -m loopgt auto-setup <d> ...                        # unattended Setup review and seal
 python -m loopgt auto-challenge <d> <question>             # unattended challenge review and seal
 python -m loopgt auto-solve <question>                     # Solvers on a challenge; solutions as PRs
+python -m loopgt auto-batch <question>...                  # a batch of questions under one cap
+python -m loopgt auto-writeup <d> <name>                   # a paper about results, on a branch
+python -m loopgt build-writeup <name>                      # build a paper again; no agent
 python -m loopgt calibrate [<d>...]                        # unattended calibration
 python -m loopgt auto-research <d>                         # unattended research rounds
 python -m loopgt blind-review <id>                         # second review, not recorded
@@ -186,7 +191,8 @@ python -m loopgt redeliver <branch>                        # rebase onto main, a
 python -m loopgt record-runs <unit> <run>...               # record runs made by hand
 ```
 
-`auto-solve` seals nothing, so a contributor runs it too, on a fork.
+`auto-solve` seals nothing, so a contributor runs it too, on a fork, and
+so does `auto-batch` without `--seal`.
 The commands that change `sealed.lock` by hand are the owner's alone:
 `seal`, `unseal`, `attest <d>@<q> --review <run>`, which records the
 calibration of a sealed challenge, and `revoke <key> --reason <text>`,
@@ -304,7 +310,13 @@ it is acceptable (`docs/ci.md`).
     review").
 *   `results/<id>/sources.json` and `domains/<d>/sources.json`: what the
     result or the model cites, as records (`docs/source_records.md`). A new
-    result or model needs its file, and no PDF enters the repository.
+    result or model needs its file, and no PDF of a source enters the
+    repository.
+*   `loopgt_research_papers/<paper>/`: a paper that the project wrote
+    about results of the ledger: `README.md`, `paper.pdf` and its source
+    in `latex/`. The operator's pipeline builds and commits it
+    (`docs/agents.md`, "A paper about results"); an agent commits no
+    PDF, and outside its own write-up run leaves the folder alone.
 *   `results/README.md`: the index of the results, generated from the
     records by `python -m loopgt status --write`. Agents leave
     it alone (Git).

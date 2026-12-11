@@ -881,8 +881,10 @@ class ProcedureTest(unittest.TestCase):
             else:
                 # A prompt of the role's name would reach no run.
                 self.assertFalse((root / procedure).exists(), procedure)
-        self.assertEqual(
-            named, ['explorer', 'modeler', 'prover', 'researcher', 'solver'])
+        self.assertEqual(named, [
+            'explorer', 'modeler', 'orchestrator', 'prover', 'researcher',
+            'solver', 'writer'
+        ])
 
 
 if __name__ == '__main__':

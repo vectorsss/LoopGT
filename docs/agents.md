@@ -821,6 +821,8 @@ entry per candidate, and with `--survey` one object.
 | `challenge-sources <d> [<question>...]` | for each sealed challenge without records of its sources, one Setup Reviewer that writes them from the challenge, its calibration and its reviews, with the list of those its reviews could not read in full, without a search (`docs/source_records.md`, "Where") | itself, with `--deliver commit` or more: one commit on a `records/` branch |
 | `calibrate [<d>...]` | one Prover per domain on the open `nonempty` and `calibration` targets, then a report in `runs/calibration_report.md` built from the audit and the run records | the Prover, on an `agent/` branch: one commit per proved target; then `calibrate` the record of runs |
 | `seal-solutions` | after solutions are merged: seals each that is still a draft without a review, after an audit in a fresh work tree of HEAD with no credentials, sets it `verified`, regenerates `results/README.md` and retires the open questions that sealed solutions settle; with nothing to seal, it still regenerates an index that is out of date; a reduction waits until its hypothesis is sealed; starts no agent (`docs/review_modes.md`, "Solutions") | itself, with `--deliver commit` or more: one commit on a `seal/` branch |
+| `auto-writeup <d> <name>` | a paper about results of a domain that machines checked: a Comparator picks them, unless `--results` names them, a Writer writes the LaTeX, a Reviewer reads each theorem against its Lean statement, and code generates every fact of a result, checks each draft and builds the PDF (below, "A paper about results") | itself, on the branch `writeup/<name>`: each draft, then the built paper; `--deliver push` or `pr` takes it further, and the pull request waits for a person |
+| `build-writeup <name>` | builds a paper of the work tree again from its source and the records; starts no agent | nothing: it changes the paper's folder in the work tree |
 | `seal-claim <id>` | after an approved claim is merged: for the grade `SUBSTANTIVE`, first a blind second review by another model, set by `LOOPGT_*_SECOND_REVIEWER`, and nothing sealed unless it agrees; then seals the claim from the review run named in `result.json`, audits it and, if it holds, sets `approved` for the grade `SUBSTANTIVE` and `verified` otherwise, and regenerates `results/README.md` (`docs/review_modes.md`, "Sealing an approved claim" and "Second review") | itself, with `--deliver commit` or more: one commit on a `seal/` branch |
 
 `--deliver` says how far the work goes: `none` (default), `commit`, `push`
@@ -970,7 +972,7 @@ role is the independent literature search, and it reads nothing under
     ```
 
 *   Nothing is committed or recorded in the repository: `notes/` is not
-    committed, and no PDF enters it. The run stays in `runs/<run id>/` with
+    committed, and no PDF of a source enters it. The run stays in `runs/<run id>/` with
     a copy of the report, as a blind review's does. The command prints the
     files it fetched, the seed paper's file and whether it is there, and
     the command to run next.
@@ -1343,6 +1345,323 @@ where `LOOPGT_RUN_DIR` is set.
     `main`, whose description ends with the lines `Question:`, `Agent:`
     and `Model:` that `agents/prompts/join.md` asks for. HEAD goes back to
     `main`.
+*   **Merging.** `--merge wait` opens each pull request with the label
+    `hold`, which keeps it for a person; by default the policy on `main`
+    decides (below, "A batch of questions").
+
+### Actions, the executor and the Orchestrator
+
+What a pipeline does next was, until this section's code, a fixed order
+with a flag for each exception: a planner here, an Advisor there. On the
+side that controls the work, three layers now take its place. None of them
+can make a result count: Lean, the checkers and the gate decide that, as
+before, and a wrong decision costs tokens, which a cap in code bounds.
+
+*   **Actions** (`loopgt/pipelines/actions.py`). An action is a named unit
+    of work with a cost (none, one run, a round of runs, a whole task) and
+    a small set of typed arguments. Before each step a task says which actions are
+    allowed now and with which arguments: its menu.
+*   **The executor** (`loopgt/pipelines/executor.py`). Code, written once
+    for every task. Before each step it reads the pause switch, asks the
+    task for its menu, takes from it what the cap no longer pays for,
+    gets a decision, refuses one that is not on the menu, carries the
+    action out and has the task record the step.
+*   **The Orchestrator** (`agents/roles/orchestrator.md`,
+    `agents/prompts/orchestrator.md`, `loopgt/pipelines/orchestrator.py`).
+    A role: one short run for each decision. It reads the digest that the
+    task writes of itself and the menu, and writes `decision.json` in its
+    run's directory: the action, its arguments and why. It works in a
+    fresh work tree of the task's base, which goes when the run ends, and
+    it starts nothing: the executor carries the decision out, and only one
+    that passes the menu.
+
+Without an Orchestrator the task's **default policy** decides: the order
+that the pipeline had before, as rules in code. The Orchestrator is off by
+default, so a command without `--orchestrator` does what it did.
+
+**The first task is the rounds on one challenge**
+(`loopgt/pipelines/solve_steps.py`). Its actions:
+
+| Action | Cost | What it does | On the menu |
+|---|---|---|---|
+| `advise` | one run | an Advisor reads how the attempts went and leaves notes on the process (above, "Solvers in parallel") | when an attempt ran and did not hold that no Advisor has read; once before a round |
+| `plan` | one run | a planner gives each Solver of the next round a route | when the round has no plan; once before a round. Optional `sides`: the direction of each Solver that the plan is for |
+| `literature` | one run | a Reviewer searches for what the Solvers did not know (below) | when the last round verified nothing and no search has run since the last verified attempt; once before a round |
+| `solve_round` | a round of runs | a round of Solvers and the checks of their attempts | until the rounds are run or a conjecture is settled. A plan in force fixes its Solvers; else optional `sides`, from one Solver to the most that a round has |
+| `stop` | none | ends the task | always |
+
+```bash
+python -m loopgt auto-solve <question> --orchestrator --budget 20000000
+python -m loopgt auto-solve <question> --decide-only
+python -m loopgt auto-paper <d> --source <paper> --auto-solve --orchestrator
+```
+
+*   **`--orchestrator`** has the Orchestrator decide each step of the
+    rounds. `--planning` and `--advisor` then say only what the default
+    policy does where the Orchestrator gives no decision, and `--rounds`
+    and `--solvers` stay the bounds of the menu. It is not for
+    `--informal`, whose provers run in a fixed order.
+*   **The cap.** `--budget` is the cap of the task, in weighted tokens
+    (below, "Profiles"). The runs of the command count toward it with the
+    runs they started, the Orchestrator's among them. It is read before
+    every step. Once it is spent no action with a cost is on the menu, so
+    the task stops, and no run of the Orchestrator starts above it; an
+    action that has started runs to its end. `--estimate --orchestrator`
+    says that the table is the default policy's and no prediction: give a
+    cap. In a paper, the steps on a challenge that an Orchestrator
+    decides are bounded by what is left of the paper's `--budget`.
+*   **A decision that does not pass.** A decision that is not on the menu,
+    or a run that wrote none, is asked for once more, with what was wrong.
+    After two tries the default policy decides that step, and after two
+    steps in a row that the Orchestrator did not decide, the rest of the
+    task: a backend that is down costs nothing more.
+*   **`--decide-only`** asks the Orchestrator once what it would do next
+    on the challenge as it stands, prints its decision beside the default
+    policy's, and carries nothing out: one short run, no Solver, and the
+    record of the attempts is not written. It exits with 0 if the decision
+    passes the menu. It starts no run while the pause switch is set.
+*   **The record.** Every step is kept in
+    `runs/solve/<d>@<question>.json` under `steps`: the action and its
+    arguments, who decided it (`orchestrator`, `default policy` or `cap`)
+    and why, the runs of the decision, and what came of it. Started again,
+    the task goes on after the last step. The Orchestrator's runs are runs
+    as any other, with `prompt.md` and `output.txt`, and they are
+    delivered with the runs of the solution that their round led to, as a
+    planner's are: a reader sees why the system did what it did. Its
+    `decision.json` is not published, so its prompt has it say the
+    decision and the reason once more in its closing lines, which are.
+    What ended the task after the last round, the Orchestrator's last
+    decisions and a search whose conclusion stopped it, goes with the
+    first solution delivered.
+*   **Pausing.** While the file `runs/PAUSED` exists, no executor starts
+    an action: a task that finds it ends as it is, with its record kept,
+    and goes on when the command runs again without the file. A person
+    makes the file and removes it, by hand. It is read before each step,
+    and once more after a decision that a run made, which is then not
+    carried out. The switch holds for every
+    task of the executor: the rounds on a challenge, a batch of questions
+    (below), and the stages of a paper, which `auto-paper` runs as the
+    actions of a task too (`loopgt/pipelines/paper_stages.py`). A paper
+    stops between two stages, or inside its solve stage between two
+    steps, and the next run of the command goes on. The order of a
+    paper's stages is fixed by what each needs, so no Orchestrator is
+    asked there: with `--orchestrator` one decides the steps on each
+    challenge of the solve stage.
+
+**The literature search** (`loopgt/pipelines/solve_literature.py`,
+`agents/prompts/solve_literature.md`) is the first action that no fixed
+order starts: the default policy never chooses it. One Reviewer reads the
+digest of the task, forms its own queries and writes `literature.json`:
+findings, each with the record of its source (`docs/source_records.md`),
+and one conclusion of four.
+
+| Conclusion | What follows |
+|---|---|
+| `nothing_new` | the rounds go on |
+| `technique` | its findings go into every later brief of the challenge, as found by a search and checked by nobody |
+| `baseline_improved`, `answered` | the same, and the task stops: whether the challenge still asks an open question is a person's to read, so the inbox gets an entry |
+
+**The inbox** (`loopgt/pipelines/inbox.py`). An unattended task does not
+stop to ask. Where something is a person's to judge, it takes the careful
+default and appends an entry to `notes/inbox.md`, which is not committed:
+what happened, what waits to be decided, and what holds until then.
+Agents write none of it.
+
+### A batch of questions
+
+```bash
+python -m loopgt auto-batch <question> <question> ... \
+  --budget 40M --deliver pr --merge auto --seal
+```
+
+works on several questions, one after another, as one task of the
+executor one level above the rounds on a challenge
+(`loopgt/pipelines/batch.py`). **The command line is the go** for the
+whole batch: the questions, one cap for all of them, and what becomes of
+the pull requests. Nothing in the batch asks again, and nothing outside
+it starts. It starts agents and, with `--seal`, seals, so the operator
+runs it, never an agent from inside its run.
+
+| Action | Cost | What it does | On the menu |
+|---|---|---|---|
+| `solve` | a task | the whole of `auto-solve` on one question: its rounds, with the Orchestrator if the batch has one, and the delivery of what holds. Argument `question` | while a question of the batch has not been worked on |
+| `seal` | none | brings `main` up to date and seals the solutions of the batch that are merged and that the audit proves, as `seal-solutions` does | with `--seal`, while a solution of the batch is delivered and not sealed; once after each `solve` and once for each start of the command |
+| `stop` | none | ends the batch | always |
+
+*   **The default policy** takes the questions in the order given, seals
+    once at the end, and stops. With `--orchestrator`, one run before each
+    step chooses the next question or ends the batch, and the Orchestrator
+    also decides the steps on each question; `--budget` is then required.
+*   **One cap.** `--budget` bounds every run of the batch over every
+    start of the command: a question gets what is left when it starts,
+    and once the cap is spent none starts. A run counts when it has ended,
+    whatever became of its question: also if the delivery then failed.
+    `--estimate` prints what the Solvers of each question would take, and
+    starts nothing.
+*   **The pull requests.** With `--deliver pr`, `--merge auto` leaves
+    each to the policy on `main` (`ci/policy.json`): the workflow that
+    merges takes one that needs no person once its checks passed
+    (`docs/ci.md`, "Merging without a person"). `--merge wait` opens each
+    with the label `hold`, which keeps it for a person, and which the
+    repository must have: this one does, a fork may not. A start can only
+    hold back: nothing that it says makes a pull request merge.
+    `auto-solve` takes `--merge` too.
+*   **What does not stop it.** A question whose work cannot start or
+    fails is set aside with the reason, and the batch goes on; so is a
+    seal that cannot be made, for example because `main` cannot be
+    brought up to date. What waits for a person is an entry in
+    `notes/inbox.md`: a pull request that is kept for a person, sides
+    that cross, a merged solution that does not pass the audit, solutions
+    that were not merged when the batch sealed. Two things end it: a work
+    tree that is not clean when it starts, and a seal that failed half-way
+    and left changes that are not committed, which a person looks at.
+*   **Started again**, with the same questions or the same `--name`, the
+    batch goes on from its record, `runs/batch/<name>.json`: it works on
+    what is not done and seals what was merged since. Not done is a
+    question that was not started, one that the pause switch stopped, one
+    whose rounds the cap ended with more to start, and one that was set
+    aside: its rounds go on where they were, and what holds is delivered.
+    The batch does not wait for a merge and it does not rebase a pull
+    request that fell behind `main`: that one needs `python -m loopgt
+    redeliver <branch>`. A seal that it left on a branch is not made a
+    second time; if that pull request is closed, `seal-solutions` makes
+    the seal.
+*   **Its Orchestrator's runs.** A run that chose the next question
+    belongs to the batch, not to a question, so no solution carries it:
+    its record stays in `runs/` on the operator's machine, and the step
+    with its reason in the record of the batch.
+*   **Exit.** 0 once the work on every question is done; 1 while one is
+    not, set aside ones among them, or the pause switch ended it.
+
+### A paper about results
+
+```bash
+python -m loopgt auto-writeup <d> <name> --estimate     # what a paper may cover; starts nothing
+python -m loopgt auto-writeup <d> <name> --budget 5M    # a Comparator picks the results
+python -m loopgt auto-writeup <d> <name> --results <id> <id> --title "..." \
+    --budget 5M --deliver pr
+python -m loopgt build-writeup <name>                   # build it again; no agent
+```
+
+The last step of the loop: results that the ledger holds are written up
+as a paper, in `loopgt_research_papers/<name>/`. `auto-writeup` is a task
+of the executor ("Actions, the executor and the Orchestrator") with a
+fixed order, so no Orchestrator is asked. The rule of the whole command
+is **facts by code, prose by the writer**: an agent writes the text, and
+what a reader relies on is on the paper's first page, which code alone
+writes from the records and typesets apart from the text.
+
+*   **What a paper may cover.** A result of one domain with a trust level
+    from L1 to L4, the status `verified`, `approved` or `accepted`, a Lean
+    theorem, and a specification at the review level `agent` or `human`.
+    Never an observation (L5), an informal result (`I`), a draft or a
+    stale unit. `--estimate` lists them.
+*   **Three runs.** The *Comparator*, a run of the Writer
+    (`agents/roles/writer.md`, `agents/prompts/writeup_compare.md`), picks
+    a set that makes one paper and gives it a title, in `selection.json`;
+    code refuses a result outside the list. `--results` with `--title`
+    takes its place. The *Formal writer*, a run of the Writer
+    (`agents/prompts/writer.md`), writes the `.tex` files of `latex/`.
+    The *Paper verifier*, a run of the Reviewer
+    (`agents/prompts/writeup_verify.md`), reads each theorem of the text
+    against its Lean statement, its own reading of the Lean first, and
+    each citation against its record, and accepts or asks for a revision
+    in `verdict.json`: one entry for each theorem and each key, and a
+    verdict that accepts with an entry that is not faithful is not used.
+*   **What code writes.** The first page of `paper.pdf`: the title, the
+    author "LoopGT", the note on how the paper was made, and for each
+    covered result the number of its theorem in the text, its Lean
+    theorem, its file, the trust level with what checked the proof and
+    the review level with who compared the specification. It says that
+    it holds where the text says otherwise. `latex/references.bib`, one
+    entry for each source record of the domain and of the covered
+    results, keyed by first author and year, as the records were at the
+    build: a paper cites these keys and no other. And `README.md`, with
+    the table of what each theorem rests on, the hashes of the PDF and
+    of the bibliography, the verifier's run and the commit that it read.
+*   **The build.** Two runs of TeX that share one PDF and nothing else.
+    The first typesets the writer's text in a temporary copy of the
+    plain `.tex` and `.bib` files of `latex/`: `pdflatex`, `bibtex`,
+    `pdflatex` twice. The second typesets, elsewhere, a source that code
+    wrote: the first page, then the pages of the text's PDF, taken in as
+    pages. The writer's TeX does not run in it, so no command of the text
+    can change the first page, the PDF's author, or what the PDF does
+    when it is opened. Of the text the first page takes one thing, the
+    number of each theorem, and only if it is a number, as 2, 1.3 or
+    A.1. TeX runs without shell escape, restricted to files below
+    its directory (`openin_any=p`, `openout_any=p`, which `bibtex` obeys
+    too), with an environment of `PATH`, `TMPDIR` and `LANG` alone, an
+    empty home directory and a fixed clock, so no credential reaches it,
+    no file of the user's configures it, and the same source and records
+    give the same file, byte for byte. No `latexmk` and no `biber` run:
+    the first reads configuration files that are code, the second reads
+    and writes where it is told. A run that does not end is stopped with
+    everything it started. The build needs `pdflatex` and `bibtex` of a
+    TeX distribution with `pdfpages` and the Latin Modern fonts, and
+    `pdfinfo` and `pdftotext` from Poppler; nothing in CI builds a paper.
+*   **What code checks of a draft.** The form of the source: the class
+    is `article` or `amsart`; `\author{LoopGT}` once and no other author;
+    a `\date{...}` and no `\today`; the source reads its own `.tex` files
+    only; each covered result has `\label{res:<result id>}` once, and no
+    other result is named; every cited key is one of the bibliography,
+    in the style `plain`; no command that includes a picture or a file,
+    runs a program, builds a command's name or writes a file, and no
+    `biblatex`. What must be there is looked for outside comments, and
+    what may not be there in comments too. Then the build, and a check
+    of the PDF: its author is "LoopGT", it holds no JavaScript and no
+    path of the machine, its first page holds the generated note and a
+    page holds what the records say of each result. A draft that fails
+    is written again, with what was wrong in the next task; `--drafts`
+    bounds the drafts (default 3), and no verifier reads a draft that
+    failed.
+*   **What no code checks.** The form check is hygiene, not a boundary:
+    TeX has more ways to say a thing than a pattern can list, and the
+    boundary is the build above. And no code keeps the writer's prose
+    from saying something false of a result: the first page says what is
+    true, the verifier reads the text against the Lean statements, and
+    then a person reads it. That is why a paper's pull request waits for
+    a person.
+*   **Where the work is.** Each run works in a fresh work tree; the
+    operator's is not touched. Of a writer's tree only the plain `.tex`
+    files of the paper's `latex/` are read, as text, never through a
+    link; the draft is committed in another fresh tree, with what code
+    writes beside them, so nothing else that the run left, ignored files
+    included, reaches a commit. The drafts are commits `Draft paper
+    <name>` on the branch `writeup/<name>`, and the paper that the
+    verifier accepted is built once, in the commit `Build paper <name>`,
+    with `paper.pdf`: the one PDF that enters the repository, committed
+    by the operator's pipeline and never by an agent (`docs/ci.md`,
+    "Source records"). The record of the task is
+    `runs/writeup/<name>.json`, not committed: started again, the command
+    goes on after its last step. The records of its runs stay in `runs/`,
+    and the README names them.
+*   **What ends an invocation.** The delivery; `--drafts` drafts without
+    one that passed; the cap, `--budget`, which counts every run of the
+    task over all its starts; the pause switch; and a run that does not
+    start or fails, or whose file does not pass its check: run the
+    command again to go on.
+*   **Delivery.** `--deliver commit` (the default) leaves the branch on
+    this machine, `push` pushes it, `pr` opens its pull request, with the
+    operator's own identity. A delivery that failed, or a paper that is
+    to go further than it went, is taken up by running the command again
+    with the level wanted: the paper is not built again. A paper keeps
+    the results and the title of its first start; a start with others is
+    refused. Everything a paper says is public text
+    (`docs/ci.md`, "The class of a pull request"), so the pull request
+    waits for a person, and the entry in `notes/inbox.md` says so. The
+    verifier is an agent: below the review level `human` no result of the
+    paper is final, and its first page says so.
+*   **Afterwards.** `python -m loopgt status` compares every paper with
+    the records: the README with what the records give now, the PDF and
+    the bibliography with their hashes in the README, the writer's files
+    with what the verifier read, and the form of the source. A result
+    whose level or status changed leaves its paper out of date, and
+    `build-writeup <name>` brings it up to date: the bibliography, the
+    PDF with its first page, and the README, with no agent. A new source
+    record alone does not: the bibliography is the one of the build. A
+    source corrected by hand is built the same way, and the README then
+    says that no verifier has accepted it.
+*   **Exit.** 0 once the paper is delivered; 1 otherwise.
 
 ### Informal provers on one challenge
 
@@ -1631,11 +1950,14 @@ a meter of it: a counter it does not know, or a run that reports none, counts
 nothing. A profile may set a budget too (`"budget": 10000000`).
 
 `auto-solve <question> --budget 10M` caps one command of `auto-solve` in
-the same way. Before each round the scheduler adds up the tokens of the
-Solvers', the planners' and the Advisors' runs of this command, with the
-runs they started; once they reach
-the budget no further round starts, what the rounds verified is delivered,
-and the next run of the command goes on with the rounds that are left.
+the same way. Before each step, a round of Solvers as well as the run of a
+planner, an Advisor or a search before one, the executor adds up the
+tokens of the runs of this command, with the runs they started; once they
+reach the budget nothing further starts, what the rounds verified is
+delivered, and the next run of the command goes on where this one stopped.
+What an Advisor or a planner wrote for a round that the budget kept from
+starting is kept with the record of the challenge, and that round uses it
+when the command is run again on the same commit.
 
 Fewer challenges are fewer, not worse: the questions that the survey ranks
 first become challenges, the others stay open in the register for a later

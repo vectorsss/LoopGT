@@ -24,7 +24,7 @@ the second row against the first.
 | Exploration | per-domain numerical and symbolic tools | `domains/<d>/explore/`, `runs/` |
 | Agents | rules, role definitions, prompts, rubric, examples | `AGENTS.md`, `agents/roles/`, `agents/prompts/`, `agents/review_examples/` |
 | Launcher | starts a role with any agent CLI, guards frozen files, records the run | `loopgt/launcher/runner.py`, `agents/backends.json` |
-| Orchestration | the loop that connects the roles: pipelines, started by the operator, that run the roles of a unit in rounds or in parallel and commit what passes the checks; `auto-paper` runs them as the stages of a paper. No agent orchestrates: the planner of a round of Solvers advises and decides nothing | `loopgt/pipelines/`, `docs/agents.md` |
+| Orchestration | the loop that connects the roles: pipelines, started by the operator, that run the roles of a unit in rounds or in parallel and commit what passes the checks; `auto-paper` runs them as the stages of a paper. What a task does next is an action out of a menu that code writes, carried out by an executor under a cap; the task's default policy chooses it, or, where the operator asks for it, an Orchestrator, an agent whose decision the executor checks against the menu and which starts nothing itself (`docs/agents.md`, "Actions, the executor and the Orchestrator"). The loop ends in a write-up: `auto-writeup` has a Writer write a paper about results that the ledger holds, with every fact of a result generated from its record (`docs/agents.md`, "A paper about results") | `loopgt/pipelines/`, `docs/agents.md` |
 | Ledger | one record per result, with trust level and status | `results/`, `loopgt/records/ledger.py` |
 
 ## Result classes

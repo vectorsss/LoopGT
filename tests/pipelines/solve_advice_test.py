@@ -682,13 +682,13 @@ class AdvisedRoundTest(fake_repo.TestCase):
     def test_the_roles_that_are_checked_before_the_first_round(self):
         # An Advisor is a Researcher, with a planner or without one.
         # pylint: disable=protected-access
-        self.assertEqual(solve._roles(solve.SolveOptions(planning=False)),
+        self.assertEqual(solve.roles(solve.SolveOptions(planning=False)),
                          (solve.SOLVER_ROLE,))
         for options in (solve.SolveOptions(planning=False, advisor=True),
                         solve.SolveOptions(planning=True, advisor=True),
                         solve.SolveOptions(planning=True)):
             with self.subTest(options=options):
-                self.assertEqual(solve._roles(options),
+                self.assertEqual(solve.roles(options),
                                  (solve.SOLVER_ROLE, solve_advice.ADVISOR_ROLE))
 
     def test_a_command_run_again_starts_with_an_advisor(self):

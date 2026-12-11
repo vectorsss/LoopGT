@@ -220,6 +220,26 @@ class PdfTest(_TestCase):
                                          f'{path}: no PDF enters')
                     self.git('reset', '-q', '--hard', self.base)
 
+    def test_the_pdf_of_a_paper_enters_under_the_owners_rules(self):
+        path = 'loopgt_research_papers/two_bounds/paper.pdf'
+        self.commit({path: '%PDF-1.5 x'})
+        report = self._check()
+        self.assertEqual(report.problems, [])
+        self.assertTrue(any(path in note for note in report.notes))
+        self._assert_problem(self._check(True),
+                             f'{path}: an agent commits no PDF')
+
+    def test_no_other_pdf_of_the_papers_folder(self):
+        for path in ('loopgt_research_papers/two_bounds/draft.pdf',
+                     'loopgt_research_papers/two_bounds/latex/paper.pdf',
+                     'loopgt_research_papers/paper.pdf',
+                     'loopgt_research_papers/Two-Bounds/paper.pdf',
+                     'loopgt_research_papers/two_bounds/latex/figure'):
+            with self.subTest(path=path):
+                self.commit({path: '%PDF-1.5 x'})
+                self._assert_problem(self._check(), f'{path}: no PDF enters')
+                self.git('reset', '-q', '--hard', self.base)
+
     def test_a_text_about_pdfs_is_none(self):
         self.commit({'docs/y.md': 'x' * 2000 + '%PDF-1.7'})
         self.assertEqual(self._check().problems, [])

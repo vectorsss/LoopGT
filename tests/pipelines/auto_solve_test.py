@@ -52,6 +52,7 @@ class AutoSolveTest(fake_repo.TestCase):
               environ=None,
               planner=None,
               advisor=None,
+              merge=delivery.MERGE_AUTO,
               **options) -> auto_solve.AutoSolveOutcome:
         """Runs auto-solve with a scripted Solver that follows plans, and
         a scripted planner and a scripted Advisor if they are given."""
@@ -62,7 +63,8 @@ class AutoSolveTest(fake_repo.TestCase):
             self.root,
             QUESTION,
             auto_solve.AutoSolveOptions(scheduler=solve.SolveOptions(**options),
-                                        deliver=deliver),
+                                        deliver=deliver,
+                                        merge=merge),
             environ=fake_repo.ENVIRON if environ is None else environ,
             executor=fake_repo.reporting(
                 solve_test.agents(solve_test.ScriptedSolver(self.lean, plans),
@@ -246,6 +248,34 @@ class AutoSolveTest(fake_repo.TestCase):
         self.assertIn(
             'Question: Q1\nAgent: scripted 1.0\nModel: '
             'scripted-model\n', body)
+        # The runs of the invocation, for whoever counts tokens above it.
+        self.assertEqual(len(outcome.run_ids), 2)
+        self.assertIn('round', outcome.ended)
+
+    def _created(self, merge: str) -> list[str]:
+        """The command that opened the pull request of one solution."""
+        self.solve({'upper': [{
+            'value': '2'
+        }]},
+                   deliver=delivery.PR,
+                   merge=merge)
+        created = [
+            argv for argv, _ in self.git_runner.remote_calls()
+            if argv[1:3] == ['pr', 'create']
+        ]
+        self.assertEqual(len(created), 1)
+        return created[0]
+
+    def test_a_pull_request_carries_no_label_by_default(self):
+        self.assertNotIn('--label', self._created(delivery.MERGE_AUTO))
+
+    def test_a_pull_request_that_waits_carries_the_label(self):
+        self.assertEqual(
+            self._created(delivery.MERGE_WAIT)[-2:], ['--label', 'hold'])
+
+    def test_an_unknown_merge_mode_is_refused(self):
+        with self.assertRaisesRegex(pipeline.PipelineError, 'merge mode'):
+            self.solve({}, merge='now')
 
     def test_a_run_is_delivered_once(self):
         first = self.solve({
