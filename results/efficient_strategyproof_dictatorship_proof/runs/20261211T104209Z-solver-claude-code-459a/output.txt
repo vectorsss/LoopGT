@@ -1,0 +1,18 @@
+I found no refutation of `efficient_strategyproof_dictatorship`, and I committed nothing. I worked out by hand an argument that the conjecture is true, so I don't think a counterexample exists. The argument isn't formalised or reviewed. It doesn't contradict the sealed statement, which matches its question.
+
+The argument rests on the two-voter theorem, already proved in Lean as `Calibration.twoVoters`:
+
+1. **Reduction to three voters.** Merging voters who report alike keeps both properties. A non-dictatorial mechanism would then give one for three voters in which any two who agree decide the outcome. Four projects and reports near the centre of the simplex are enough, so the setting is ordinary three-dimensional space.
+2. **Rotational symmetry.** Fix two reports. Efficiency puts every outcome in the triangle of the three reports. This forces the outcomes the third voter can reach to be symmetric under rotation about the line through the two fixed reports.
+3. **Contradiction.**
+   - Suppose an outcome is not one of the reports. Sliding two reports then moves it along a circular arc that the third voter's direction must always meet at a right angle, which is impossible.
+   - So every outcome would be one of the reports. The third voter could then reach every nearby point, but the other two can keep the outcome close to themselves.
+
+With three projects there is no rotation, so steps 2 and 3 fail. That fits the known counterexample there.
+
+The full version is in `refutation_report.md` in the run directory, as a plan for the `proof` direction.
+
+ATTEMPT: failed
+METHOD: Tried to build a non-dictatorial mechanism by reducing to three voters with majority rule on split profiles in a small ball of R^3, and instead derived a contradiction by hand (not formalised), so the conjecture appears true.
+OBSTACLE: No counterexample seems to exist: efficiency makes each voter's option set rotation-invariant about the line through the other two reports, which rules out the majority case; the next attempt should go in the direction proof, from the two-voter theorem `Calibration.twoVoters`, by merging voters and then this rotation argument.
+SEARCHED: none
