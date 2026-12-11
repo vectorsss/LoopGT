@@ -1,0 +1,12 @@
+I listed eight likely misreadings of Q21 in `runs/20261211T092649Z-setup_reviewer-claude-code-1174/misreadings.md`, most likely first. Each has a small exact fact to turn into a `distinguish` target. I worked these out by hand; nothing has been checked in Lean.
+
+1. **Constant after the instance:** choosing `ε` after `n` and `m` makes the statement an easy theorem. A dictatorship gives `2 - 2/n` and the uniform constant mechanism gives `2 - 2/m`.
+2. **Wrong distance:** Mathlib's `‖·‖` on `Fin m → ℝ` is the maximum norm, which makes the statement trivially true.
+3. **Norm not fixed to `ℓ_1`:** `Environment.Valid` allows any norm, and scaling the norm settles the statement either way.
+4. **Mechanism chosen after the profile, or only single-minded profiles:** both reduce the distance to `0`, while CCP24 Theorem 6 gives at least `1/2` at `n = m = 2`.
+5. **Every strategy-proof mechanism instead of some:** a constant mechanism refutes it at once.
+6. **Extra requirements on the mechanism:** proportional, anonymous, moving phantom and the like. CCP24 has a neighbouring open question about proportional mechanisms that is easy to confuse with this one.
+7. **Wrong mean:** the sum, `1 / n` truncated in `ℕ`, or the average of the distances.
+8. **Degenerate instances:** at `n = m = 0` there is no mechanism, so the statement is false with no mathematics.
+
+I read arXiv:2203.09971v1 for CCP24's model, Theorem 6 and Section 5. I wrote no review file and changed nothing else in the repository. No decision needed recording in `notes/`.

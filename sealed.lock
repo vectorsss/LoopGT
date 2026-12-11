@@ -854,6 +854,89 @@
       },
       "unit": "budget_aggregation@efficient_strategyproof_dictatorship"
     },
+    "budget_aggregation@mean_distance_l1_many_projects/calibration/20261211T095822Z": {
+      "audit": {
+        "proofs": {
+          "lean/LoopGT/Domains/BudgetAggregation/Challenges/MeanDistanceL1ManyProjects/Calibration/Basic.lean": "50ea1e25c22963da4ca02c713a8c401583b26e35504461039121844b263f0bd6",
+          "lean/LoopGT/Domains/BudgetAggregation/Challenges/MeanDistanceL1ManyProjects/Calibration/Proof.lean": "7109ce26893c338074bd5198f32c61d7484dc3bd35164ab0c52b6efa2f12e269"
+        },
+        "proved": {
+          "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.fullDistance": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.lOneOnly": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.meanOfReports": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.noDegenerate": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.oneConstant": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.oneMechanism": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.onlyStrategyProof": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.someMechanism": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.twoProjects": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ],
+          "LoopGT.BudgetAggregation.Challenges.MeanDistanceL1ManyProjects.Calibration.witness": [
+            "propext",
+            "Classical.choice",
+            "Quot.sound"
+          ]
+        }
+      },
+      "content": {
+        "domains/budget_aggregation/challenges/mean_distance_l1_many_projects.json": "e96797fd8c8a2433d4a60145aa074e7f47415626222f318b6656699764b43d12",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/MeanDistanceL1ManyProjects.lean": "9fbe95c60a7f225d352bf920871eb12f5bdbd00e4392b848aea113a98419756c"
+      },
+      "files": {
+        "domains/budget_aggregation/challenges/mean_distance_l1_many_projects/calibration.json": "8ac202e1f33b1584b1f7616bce0285cc0e971ce5ba1be355dfab1d952fe11811",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/MeanDistanceL1ManyProjects/Calibration.lean": "ca97511a61dd76e32502bf1a04ae874fe58abcacf994cf9c6964fd78692179c2"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+      },
+      "kind": "calibration",
+      "origin": "seal",
+      "recorded_at": "2026-12-11T09:58:22+00:00",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/budget_aggregation/challenges/mean_distance_l1_many_projects_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261211T095505Z-setup_reviewer-claude-code-36d9",
+        "sha256": "bded19e2e84640b5d292969b1a6e4944cf47e0f77976b5f8cb891bd33d474594"
+      },
+      "unit": "budget_aggregation@mean_distance_l1_many_projects"
+    },
     "budget_aggregation@proportional_unanimous_l2/calibration/20261211T092528Z": {
       "audit": {
         "proofs": {
@@ -1834,6 +1917,26 @@
         "sha256": "8637903dbd535b57e859fa9fe4feeb610adb024512d0b46133a621d28e9ab766"
       },
       "sealed_at": "2026-12-11T09:00:26+00:00"
+    },
+    "budget_aggregation@mean_distance_l1_many_projects": {
+      "domain": "budget_aggregation",
+      "files": {
+        "domains/budget_aggregation/challenges/mean_distance_l1_many_projects.json": "e96797fd8c8a2433d4a60145aa074e7f47415626222f318b6656699764b43d12",
+        "lean/LoopGT/Domains/BudgetAggregation/Challenges/MeanDistanceL1ManyProjects.lean": "9fbe95c60a7f225d352bf920871eb12f5bdbd00e4392b848aea113a98419756c"
+      },
+      "imports": {
+        "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+      },
+      "kind": "challenge",
+      "review": {
+        "backend": "claude-code",
+        "endpoint": null,
+        "file": "domains/budget_aggregation/challenges/mean_distance_l1_many_projects_review_agent.md",
+        "model": "claude-opus-5-5",
+        "run_id": "20261211T095505Z-setup_reviewer-claude-code-36d9",
+        "sha256": "bded19e2e84640b5d292969b1a6e4944cf47e0f77976b5f8cb891bd33d474594"
+      },
+      "sealed_at": "2026-12-11T09:58:22+00:00"
     },
     "budget_aggregation@proportional_unanimous_l2": {
       "domain": "budget_aggregation",
