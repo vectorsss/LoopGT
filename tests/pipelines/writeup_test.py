@@ -424,6 +424,91 @@ class DraftsTest(_Case):
         self.assertIsNotNone(again.delivered)
 
 
+class NotesTest(_Case):
+    """What a person who read the paper asks for."""
+
+    def setUp(self):
+        super().setUp()
+        self.notes = ('State Theorem 1 without its first clause.',
+                      'Say what is known before the model.')
+        self.agents = Agents([SELECTION], [TEXTS], [verdict()])
+        self.first = self.write_up(drafts=1)
+        self.again = {'body.tex': TEXTS['body.tex'] + '\nMore.\n'}
+
+    def test_a_paper_that_was_accepted_is_written_again(self):
+        self.agents = Agents([], [{**TEXTS, **self.again}], [verdict()])
+        outcome = self.write_up(drafts=1, notes=self.notes)
+        self.assertEqual(
+            self.actions(outcome)[len(self.first.steps):],
+            ['write', 'verify', 'deliver', 'stop'])
+        self.assertEqual([review['run_id'] for review in outcome.reviews][1],
+                         writeup.OPERATOR)
+        self.assertNotEqual(outcome.delivered['sha256'],
+                            self.first.delivered['sha256'])
+        self.assertIn('More.', self.show(outcome.branch, 'latex/body.tex'))
+        self.assertEqual(
+            fake_repo.git(self.root, 'log', '--format=%s',
+                          f'main..{outcome.branch}').splitlines(),
+            ['Build paper toy_bound', 'Draft paper toy_bound'] * 2)
+        # A draft has no PDF, of the paper as it was either.
+        self.assertNotIn(f'{writeups.folder(NAME)}/paper.pdf',
+                         self.files(outcome.drafts[-1]['commit']))
+        # The run that writes and the one that reads are told.
+        told = [task for _, task in self.agents.tasks]
+        self.assertEqual(len(told), 2)
+        for task in told:
+            self.assertIn('## What a person who read the paper asks for', task)
+            for note in self.notes:
+                self.assertEqual(task.count(f'*   {note}'), 1)
+        self.assertNotIn('The verifier asks', told[0])
+
+    def test_the_same_notes_are_not_taken_twice(self):
+        self.agents = Agents([], [{**TEXTS, **self.again}], [verdict()])
+        self.write_up(notes=self.notes)
+        self.agents = Agents()
+        outcome = self.write_up(notes=self.notes)
+        self.assertEqual(outcome.ended, 'the paper is delivered')
+        self.assertEqual(self.agents.tasks, [])
+
+    def test_the_notes_stand_for_every_later_draft(self):
+        second = {'body.tex': TEXTS['body.tex'] + '\nOnce more.\n'}
+        self.agents = Agents([], [{
+            **TEXTS,
+            **self.again
+        }, {
+            **TEXTS,
+            **second
+        }], [verdict(False, notes=['Define the ratio.']),
+             verdict()])
+        outcome = self.write_up(drafts=2, notes=self.notes)
+        self.assertEqual(outcome.ended, 'the paper is delivered')
+        last = self.agents.tasks_of(writeup.WRITER)[-1]
+        self.assertIn(f'*   {self.notes[0]}', last)
+        self.assertIn('The verifier asks for a revision:', last)
+        self.assertIn('*   Define the ratio.', last)
+
+    def test_the_pull_request_is_that_of_the_new_paper(self):
+        self.agents = Agents([], [{**TEXTS, **self.again}], [verdict()])
+        edited = []
+
+        def runner(argv, cwd, env=None):
+            if list(argv[:3]) == ['gh', 'pr', 'edit']:
+                edited.append(list(argv))
+                return 0, ''
+            return fake_repo.git_runner(argv, cwd, env)
+
+        self.git_runner = runner
+        outcome = self.write_up(notes=self.notes, deliver=delivery.PR)
+        self.assertEqual([call[3] for call in edited], ['writeup/toy_bound'])
+        self.assertIn(outcome.delivered['sha256'], edited[0][-1])
+        self.assertNotIn('No person has read it', edited[0][-1])
+
+    def test_a_paper_without_a_draft_takes_no_notes(self):
+        writeup.state_path(self.root, NAME).unlink()
+        with self.assertRaisesRegex(pipeline.PipelineError, 'no draft'):
+            self.write_up(notes=self.notes)
+
+
 class DeliveryTest(_Case):
     """A paper that is built, on its way out."""
 

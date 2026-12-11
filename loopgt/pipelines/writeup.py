@@ -40,6 +40,12 @@ The menu
     asks for more: a push, or a pull request.
 *   ``stop``.
 
+A person who read the paper may have it written again: what they ask for
+(``WriteupOptions.notes``) stands as a review of the last draft that asks
+for a revision, whatever the verifier said, and every later run of the
+task is told it. The menu is then that of a draft that was not accepted,
+with ``drafts`` further drafts.
+
 The default policy takes them in that order. The order is fixed by what
 each needs, so no Orchestrator is asked. A run that does not start or
 fails, or whose file does not pass its check, ends the invocation: the
@@ -93,7 +99,7 @@ STATE_DIR = 'writeup'
 BRANCH_PREFIX = 'writeup/'
 WRITER = 'writer'
 VERIFIER = 'reviewer'
-OPERATOR = 'operator'
+OPERATOR = writeup_tasks.OPERATOR
 DRAFTS = 3
 
 COMPARE = actions.Action(
@@ -126,7 +132,10 @@ class WriteupOptions:
         results: The results that the paper covers, in its order; empty
             for a Comparator to pick them.
         title: The paper's title, with ``results``.
-        drafts: The most drafts that a writer makes.
+        drafts: The most drafts that a writer makes, from the start or
+            from the last notes on.
+        notes: What a person who read the last draft asks for, each a
+            text; empty for nothing.
         cap: The weighted tokens that the task's runs may use over every
             start of the command, or None.
         deliver: How far delivery goes (``delivery.LEVELS``). The paper's
@@ -139,6 +148,7 @@ class WriteupOptions:
     results: tuple[str, ...] = ()
     title: str = ''
     drafts: int = DRAFTS
+    notes: tuple[str, ...] = ()
     cap: float | None = None
     deliver: str = delivery.COMMIT
     permission: str | None = None
@@ -157,9 +167,10 @@ class WriteupOutcome:
         commit: The last commit on it.
         drafts: Each draft: its ``run_id``, its ``commit``, the ``digest``
             of the writer's files and its ``problems``.
-        reviews: Each verifier's run that was read: its ``run_id``, the
-            ``commit`` and ``digest`` of the draft, its ``verdict`` and
-            its ``notes``.
+        reviews: Each verifier's run that was read, and each time that a
+            person asked for a revision: its ``run_id``, ``operator`` for
+            a person, the ``commit`` and ``digest`` of the draft, its
+            ``verdict`` and its ``notes``.
         delivered: The paper as delivered: its ``branch``, ``commit``,
             ``sha256`` and ``pull_request``; None before.
         steps: Every step of the task.
@@ -200,13 +211,43 @@ def _load(root: pathlib.Path, options: WriteupOptions, base: str) -> dict:
     if not isinstance(found, dict) or found.get('domain') != options.domain:
         found = {'name': options.name, 'domain': options.domain, 'base': base}
     for key, empty in (('results', []), ('drafts', []), ('reviews', []),
-                       ('steps', []), ('run_ids', [])):
+                       ('asked', []), ('steps', []), ('run_ids', [])):
         if not isinstance(found.get(key), list):
             found[key] = empty
     for key in ('title', 'why', 'chosen_by', 'commit'):
         if not isinstance(found.get(key), str):
             found[key] = ''
     return found
+
+
+def _ask(state: dict, name: str, notes: Sequence[str]) -> None:
+    """Takes what a person who read the last draft asks for (module
+    docstring, "The menu").
+
+    The notes that were taken last are not taken twice, so that a command
+    that was interrupted goes on when it is run again.
+
+    Raises:
+        PipelineError: If there is no draft.
+    """
+    asked = state['asked']
+    if asked and asked[-1]['notes'] == list(notes):
+        return
+    if not state['drafts']:
+        raise pipeline.PipelineError(
+            f'the paper {name} has no draft on this machine, so there is '
+            'nothing to ask a revision of: leave --notes out')
+    last = state['drafts'][-1]
+    asked.append({'drafts': len(state['drafts']), 'notes': list(notes)})
+    state['reviews'].append({
+        'run_id': OPERATOR,
+        'commit': last['commit'],
+        'digest': last['digest'],
+        'verdict': writeup_tasks.REVISE,
+        'notes': list(notes)
+    })
+    for key in ('built', 'delivered'):
+        state.pop(key, None)
 
 
 @dataclasses.dataclass
@@ -270,6 +311,12 @@ class Task:
         drafts = self.state['drafts']
         return drafts[-1] if drafts else None
 
+    def _drafts_left(self) -> int:
+        """How many more drafts a writer may make."""
+        asked = self.state['asked']
+        before = asked[-1]['drafts'] if asked else 0
+        return self.options.drafts - (len(self.state['drafts']) - before)
+
     def menu(self) -> list[actions.Offer]:
         """The actions allowed now (module docstring, "The menu")."""
         stop = actions.Offer(actions.STOP)
@@ -307,11 +354,13 @@ class Task:
                 actions.Offer(DELIVER,
                               now='the verifier accepted the last draft.'), stop
             ]
-        if len(state['drafts']) >= self.options.drafts:
+        if self._drafts_left() <= 0:
             return [stop]
         now = ('there is no draft yet.' if last is None else
                f'the last draft has {len(last["problems"])} problem(s) of '
                'form or of the build.' if last['problems'] else
+               'a person asks for a revision of the last draft.'
+               if review is not None and review['run_id'] == OPERATOR else
                'the verifier asks for a revision of the last draft.')
         return [actions.Offer(WRITE, now=now), stop]
 
@@ -326,7 +375,7 @@ class Task:
             why = 'the paper is delivered'
         elif self.halted:
             why = self.halted
-        elif len(self.state['drafts']) >= self.options.drafts:
+        elif self._drafts_left() <= 0:
             why = (f'after {len(self.state["drafts"])} draft(s) the paper '
                    'has not passed: run the command again with more drafts, '
                    'or look at what the last draft was told')
@@ -496,6 +545,8 @@ class Task:
             latex = tree / writeups.folder(name) / writeups.LATEX_DIR
             for path in latex.glob('*.tex') if latex.is_dir() else ():
                 path.unlink()
+            # The PDF of a paper that a person asked to have written again.
+            (latex.parent / writeups.PDF_NAME).unlink(missing_ok=True)
             keys = self._prepare(tree)
             for file_name, text in texts.items():
                 if writeups.is_source_name(file_name):
@@ -630,11 +681,14 @@ class Task:
                 return self._halt(why)
         built = state['built']
         before = state.get('delivered') or {}
+        body = _pull_request_body(self.root, state)
         try:
             delivered = delivery.publish(self.repository, self.options.deliver,
                                          self.branch, [built['commit']],
-                                         f'Add the paper {state["name"]}',
-                                         _pull_request_body(self.root, state))
+                                         f'Add the paper {state["name"]}', body)
+            if delivered.pull_request and state['asked']:
+                # The pull request may be that of the paper as it was.
+                self.repository.edit_pull_request(self.branch, body)
         except delivery.DeliveryError as error:
             return self._halt(
                 f'the paper is built, on {self.branch}, and was not '
@@ -690,8 +744,8 @@ def _pull_request_body(root: pathlib.Path, state: Mapping[str, Any]) -> str:
         'of this branch. What each theorem rests on is in the `README.md` '
         'beside it.',
         f'*   Read by the paper verifier of run `{built["verifier"]}`, an '
-        f'agent, against the Lean statements of commit `{built["read"]}`. '
-        'No person has read it.',
+        f'agent, against the Lean statements of commit `{built["read"]}`.' +
+        ('' if state['asked'] else ' No person has read it.'),
         '*   Everything a paper says is public text: it merges when a '
         'person has read it. Below the review level `human` no result in '
         'it is final, and its `README.md` says so.'
@@ -720,6 +774,8 @@ def _check(root: pathlib.Path, options: WriteupOptions,
         raise pipeline.PipelineError(
             'a title comes with the results: give --results, or leave both '
             'to the Comparator')
+    if not all(note.strip() for note in options.notes):
+        raise pipeline.PipelineError('a note is a text')
     if options.drafts < 1:
         raise pipeline.PipelineError('drafts is a number from 1')
     if options.cap is not None and options.cap <= 0:
@@ -813,6 +869,8 @@ def auto_writeup(
             'to go on with it, or delete ' +
             str(state_path(root, options.name).relative_to(root)) +
             ' and the branch ' + branch_of(options.name) + ' to start again')
+    if options.notes:
+        _ask(state, options.name, options.notes)
     task = Task(root, options, state, context, repository, build_runner)
     ended = executor_lib.run(task, root, cap=options.cap, log=log)
     return WriteupOutcome(name=options.name,

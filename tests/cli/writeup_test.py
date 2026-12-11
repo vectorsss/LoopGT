@@ -98,12 +98,25 @@ class AutoWriteupTest(_Commands):
             'Delivered on writeup/toy_bound. Ended: the paper is '
             'delivered', errors)
 
+    def test_the_notes_of_a_person(self):
+        notes = self.root / 'notes.md'
+        notes.write_text('The first note,\non two lines.\n\n\nAnother.\n')
+        _, started = self.start('--notes', str(notes))
+        self.assertEqual(started.call_args.args[1].notes,
+                         ('The first note, on two lines.', 'Another.'))
+        notes.write_text(' \n')
+        for path, said in ((notes, 'is empty'), (self.root / 'no', 'No such')):
+            (code, output, _), started = self.start('--notes', str(path))
+            self.assertEqual(code, 2)
+            started.assert_not_called()
+            self.assertIn(said, output)
+
     def test_the_defaults(self):
         _, started = self.start()
         options = started.call_args.args[1]
         self.assertEqual((options.results, options.title, options.drafts,
-                          options.cap, options.deliver),
-                         ((), '', writeup.DRAFTS, None, delivery.COMMIT))
+                          options.notes, options.cap, options.deliver),
+                         ((), '', writeup.DRAFTS, (), None, delivery.COMMIT))
 
     def test_a_paper_that_is_not_delivered_is_an_error(self):
         (code, _, errors), _ = self.start(outcome=self.outcome(

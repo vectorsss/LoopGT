@@ -15,15 +15,18 @@ comes back to you in the task of the next draft.
     reviews where there are any), its Lean statement, in the file that the
     task names, down to the definitions of the Setup that it uses, and the
     whole of its proof, in the folder beside it. The theorem of the paper
-    says what the statement says, and the proof of the paper is the Lean
-    proof, written as mathematics.
+    says what the statement says, as the field says it: that instances
+    exist, which the Lean says with `Witness` so that no statement is
+    empty, is no part of it where it is plain. The proof of the paper is
+    the Lean proof, written as mathematics.
 *   The challenge that a solution solves, with its baseline, and the
     domain's `Setup.lean` and `sources.json`: the model, and what is
     known.
 *   `latex/main.tex`, the frame of the paper, and `latex/references.bib`.
     Both are generated: do not change them.
-*   The last draft and what was said of it, if the task has a section on
-    it. Change what it asks, and leave alone what passed.
+*   The last draft and what was said of it, by the verifier or by a person
+    who read it, if the task has a section on it. Change what it asks, and
+    leave alone what passed.
 
 Before you write, decide what the paper tells: the one question that it
 answers, the order in which a reader can follow the answer, and what each

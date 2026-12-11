@@ -31,10 +31,12 @@ the files that they read. For each result, find the theorem with the label
 
 *   It is **faithful** if it says what the Lean theorem says: no stronger
     bound, no larger family, no hypothesis dropped, no quantifier turned
-    round, the same claim that instances exist. It says it in the words of
-    the field, and need not name the encoding of the formal statement. A
-    statement that is weaker than the Lean theorem is faithful only if the
-    text says that it is weaker.
+    round. It says it in the words of the field, and need not name the
+    encoding of the formal statement. That instances exist, which a Lean
+    statement says with `Witness` so that it is not empty, is left to a
+    sentence of the text, or left out where it is plain. A statement that
+    is weaker than the Lean theorem in anything else is faithful only if
+    the text says that it is weaker.
 *   A statement that is no result of the task, a lemma, a proposition or
     a corollary, is proved on the page, and the text does not say that
     Lean verified it unless it is a step of a Lean proof that you read.
@@ -57,6 +59,9 @@ and `note`, and the challenge's baseline, are what you compare with. If
 the record does not say it, the citation is not supported.
 
 ## 4. The paper as a referee reads it
+
+If your task has a section on what a person asks for, check that the paper
+does it: what it leaves undone is a note of a revision.
 
 Now read the paper from the first line to the last, as a referee of a
 journal of the field who has never seen this repository. Ask for a
