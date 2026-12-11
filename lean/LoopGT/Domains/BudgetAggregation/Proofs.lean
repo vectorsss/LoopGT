@@ -2,6 +2,7 @@ module
 
 public import LoopGT.Domains.BudgetAggregation.Statements
 public import LoopGT.Domains.BudgetAggregation.Lemmas.Geometry
+public import LoopGT.Domains.BudgetAggregation.Lemmas.Lp
 
 /-!
 # Domain `budget_aggregation`: proofs
@@ -54,8 +55,9 @@ theorem triangleEquality : Stmt_triangleEquality :=
     fun _ hE hc x y z => ⟨disutility_triangle x z y, hc.mem_segment hE,
       disutility_add_of_mem_segment⟩⟩
 
-theorem lpStrictlyConvex : Stmt_lpStrictlyConvex := by
-  sorry
+theorem lpStrictlyConvex : Stmt_lpStrictlyConvex := fun p hp =>
+  ⟨⟨lpEnvironment 1 1 p hp.le, lpEnvironment_valid one_pos one_pos hp.le,
+    lpEnvironment_isLp 1 1 hp.le⟩, fun _ _ hE => IsLp.strictlyConvex hp hE⟩
 
 theorem l1NotStrictlyConvex : Stmt_l1NotStrictlyConvex := by
   sorry

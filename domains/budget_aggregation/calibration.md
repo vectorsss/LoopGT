@@ -64,3 +64,21 @@ strictly convex.
 *   **Hypotheses found unused.** `numVoters_pos` and `numProjects_pos`. Strict
     convexity and `norm_definite` serve only for "equality implies
     `z ∈ [x, y]`"; the inequality and its converse hold for any norm.
+
+## `lpStrictlyConvex` (calibration)
+
+`Stmt_lpStrictlyConvex`: for every `p > 1` some valid environment has the
+`ℓ_p` norm, and that norm is strictly convex ([BXL27], Section 3, before
+Corollary 1).
+
+*   **Proof idea.** For real `a ≠ b` the function `t ↦ t^p` gives
+    `|(a + b) / 2|^p < (|a|^p + |b|^p) / 2`: it is strictly convex on
+    `[0, ∞)`, which settles `|a| ≠ |b|`, and for `a = -b` the left side is
+    `0`. Summed over the coordinates of two distinct unit vectors, the `p`-th
+    power of the norm of the midpoint is below `1`. The witness restricts
+    Mathlib's norm on `PiLp` to the differences of divisions.
+*   **Helper lemmas.** In `Lemmas/Lp.lean`: `lpEnvironment`,
+    `lpEnvironment_isLp` and `lpEnvironment_valid` (the environment with the
+    `ℓ_p` norm), `abs_midpoint_rpow` (the inequality for two numbers) and
+    `IsLp.strictlyConvex`. From Mathlib, `strictConvexOn_rpow`.
+*   **Hypotheses found unused.** All of `Environment.Valid`.
