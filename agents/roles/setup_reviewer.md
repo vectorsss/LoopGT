@@ -85,8 +85,9 @@ sealed or frozen; do not review it again. Instead:
     faithful statement must say: the quantity, over which instances, and,
     for a bound, what a better lower or upper bound means.
 2.  For each baseline, open the source that the JSON file cites, before
-    you read the Lean file. Write down the bound it proves, its exact value
-    and its hypotheses.
+    you read the Lean file. A text that you cannot download may be in
+    `notes/sources/`, where a person leaves them. Write down the bound it
+    proves, its exact value and its hypotheses.
 3.  Now read the two files. Check:
     *   that `lower c`, `upper c` or `stmt` states the question, from the
         Setup alone, through the predicate that the JSON file names, with

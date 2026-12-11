@@ -28,9 +28,11 @@ in `notes/` or in `runs/`.
     model. A question that restates a known result, or a special case of
     one, is not open.
 *   **Its bounds.** Check each bound and its citation in the source, where
-    you can reach the text, and say which sources you could not read. If
-    the question is a conjecture that the survey takes from a source, check
-    that the source proposes it.
+    you can reach the text, and say which sources you could not read. The
+    paper of the model, and other texts that nobody can download, may be
+    in `notes/sources/`, where a person leaves them. If the question is a
+    conjecture that the survey takes from a source, check that the source
+    proposes it.
 *   **Precise.** It says which games and which quantity or statement, and
     what would answer it, precisely enough to state it in Lean, on the
     Setup or on what its part "Beyond the Setup" names. A question whose
