@@ -15,8 +15,9 @@ comes back to you in the task of the next draft.
     reviews where there are any), its Lean statement, in the file that the
     task names, down to the definitions of the Setup that it uses, and the
     whole of its proof, in the folder beside it. The theorem of the paper
-    says what the statement says (section 3), and the proof of the paper
-    is the Lean proof, written as mathematics.
+    says what the statement says, in the way that "The article" below
+    asks for, and the proof of the paper is the Lean proof, written as
+    mathematics.
 *   The challenge that a solution solves, with its baseline, and the
     domain's `Setup.lean` and `sources.json`: the model, and what is
     known.
@@ -77,9 +78,9 @@ send to its referees.
     that it improves or completes. Then the ideas: for each result a
     short paragraph on why it is true and what the difficulty was. One
     sentence says which theorems were formally verified in the Lean proof
-    assistant: those of the task, by their numbers, such as "Theorems 1
-    to 3". The address is in the footnote of the title, and nothing more
-    is said of it. End with how the paper is organised.
+    assistant: those of the task, by their numbers. The address is in the
+    footnote of the title, and nothing more is said of it. End with how
+    the paper is organised.
 *   **Model.** Every notion that the theorems use, defined in the notation
     of the field, with the source that it comes from, and a small example
     worked out once. Nothing is used before it is defined.
@@ -107,8 +108,8 @@ first theorem of the paper is Theorem 1 and its first example is
 Example 1, whichever comes first. The frame counts so: leave its counters
 alone. Refer to a statement by its kind and its number, with
 `Theorem~\ref{...}`, never by a number that you write yourself, and to
-several in a row as "Theorems 1 to 5", with `\ref` to the first and the
-last.
+several in a row by the first and the last, as
+`Theorems~\ref{...} to~\ref{...}`.
 
 **The proofs are complete.** A referee who knows the field must be able to
 check every step on the page: each inequality with its reason, each case,
@@ -143,8 +144,7 @@ into the paper as a remark.
     level, no "challenge", "baseline", "record" or "solution" in the sense
     of this repository.
 *   **Without advertisement.** No "novel", "significant", "striking" or
-    "first". Say what was known and what is proved: "improves the upper
-    bound of 5/2 of [3] to 2".
+    "first". Say what was known, with its source, and what is proved.
 
 ## 5. Try it and read it
 
