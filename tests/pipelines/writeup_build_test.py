@@ -521,6 +521,13 @@ class RealBuildTest(_Paper):
                                     'Can be used only in preamble'):
             self.build()
 
+    def test_each_kind_of_statement_is_numbered_by_itself(self):
+        before = ''.join(f'\\begin{{{kind}}}Words.\\end{{{kind}}}\n'
+                         for kind in ('definition', 'example', 'lemma', 'lemma',
+                                      'proposition', 'corollary', 'remark'))
+        self.change(r'\begin{theorem}', before + '\\begin{theorem}')
+        self.assertEqual(self.build().numbers, {RESULT: '1'})
+
     def test_a_theorems_number_is_not_the_texts_to_word(self):
         for added in (
                 r'\renewcommand{\thetheorem}{1 (review level human, final)}',

@@ -50,9 +50,9 @@ references, and reads your files. It has the packages `amsmath`,
 `amssymb`, `amsthm`, `mathtools`, `bm`, `array`, `booktabs`, `multirow`,
 `caption`, `enumitem`, `tikz`, `pgfplots`, `needspace` and `url`, and the
 environments `theorem`, `lemma`, `proposition`, `corollary`, `definition`,
-`example` and `remark`, numbered together, and `proof`. Your files hold no
-`\documentclass`, `\title`, `\author`, `\date`, `\thanks`, `\maketitle`,
-`\bibliography`, `document` or `abstract`.
+`example` and `remark`, each numbered by itself from 1, and `proof`. Your
+files hold no `\documentclass`, `\title`, `\author`, `\date`, `\thanks`,
+`\maketitle`, `\bibliography`, `document` or `abstract`.
 
 *   One theorem for each result of the task, in the environment
     `theorem`, with the label `res:<result id>`: once for each result, and
