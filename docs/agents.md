@@ -1036,7 +1036,7 @@ model of its own and judges no mathematics:
 *   **Rounds.** Each of `--solve-rounds` rounds (default 2) gives every
     direction one Solver, and the places left of `--solvers` (default 2,
     the most that run at once) to the directions in turn. A settled
-    conjecture gets no more.
+    conjecture gets no more, and neither does a bound whose sides meet.
 *   **Work trees.** Each Solver works in a work tree of its own, on an
     `agent/` branch from the paper's tip, which shares only the built Lean
     packages: freeze protection guards one tree per run. Its run's files are
@@ -1387,7 +1387,7 @@ default, so a command without `--orchestrator` does what it did.
 | `advise` | one run | an Advisor reads how the attempts went and leaves notes on the process (above, "Solvers in parallel") | when an attempt ran and did not hold that no Advisor has read; once before a round |
 | `plan` | one run | a planner gives each Solver of the next round a route | when the round has no plan; once before a round. Optional `sides`: the direction of each Solver that the plan is for |
 | `literature` | one run | a Reviewer searches for what the Solvers did not know (below) | when the last round verified nothing and no search has run since the last verified attempt; once before a round |
-| `solve_round` | a round of runs | a round of Solvers and the checks of their attempts | until the rounds are run or a conjecture is settled. A plan in force fixes its Solvers; else optional `sides`, from one Solver to the most that a round has |
+| `solve_round` | a round of runs | a round of Solvers and the checks of their attempts | until the rounds are run, a conjecture is settled or the two sides of a bound meet. A plan in force fixes its Solvers; else optional `sides`, from one Solver to the most that a round has |
 | `stop` | none | ends the task | always |
 
 ```bash

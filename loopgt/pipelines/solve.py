@@ -115,12 +115,15 @@ from collections.abc import Mapping, Sequence
 import concurrent.futures
 import contextlib
 import dataclasses
+import fractions
 import pathlib
 
 from loopgt.core import certificates
 from loopgt.core import challenges
+from loopgt.core import domains
 from loopgt.core import paths
 from loopgt.core import seal
+from loopgt.core import settled
 from loopgt.core import solutions
 from loopgt.launcher import run_record
 from loopgt.launcher import runner
@@ -328,10 +331,23 @@ class _Scheduler:
             self.repository.git('branch', '--list', '--format=%(refname:short)',
                                 branch))
 
-    def settled(self, best: Mapping[str, dict]) -> bool:
-        """Whether a conjecture is proved or refuted."""
-        return (self.challenge.kind == challenges.CONJECTURE and any(
-            side in best for side in (solutions.PROOF, solutions.REFUTATION)))
+    def settled(self, best: Mapping[str, dict]) -> str:
+        """Why the challenge leaves nothing to prove, or '': a conjecture
+        that is proved or refuted, or a bound whose sides meet
+        (``loopgt.core.settled``)."""
+        if self.challenge.kind == challenges.CONJECTURE:
+            return ('the conjecture is settled' if solutions.PROOF in best or
+                    solutions.REFUTATION in best else '')
+        pack = domains.load(self.root, self.domain)
+        lean_text = (self.root / challenges.lean_file(
+            pack, self.challenge.question)).read_text(encoding='utf-8')
+        point = settled.meeting(
+            self.challenge, lean_text, {
+                side: [fractions.Fraction(entry['value'])]
+                for side, entry in best.items()
+                if entry['value'] is not None
+            })
+        return '' if point is None else f'the bounds meet, at {point}'
 
     def sides(self) -> list[str]:
         """The direction of each Solver of the next round, as the scheduler

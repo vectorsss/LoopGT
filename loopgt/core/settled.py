@@ -24,13 +24,17 @@ The one that settles the question is, of those, for a bound the one sealed
 last, and for a conjecture the one sealed first. A reduction counts on
 neither side: it holds only under its hypothesis.
 
+A challenge that is settled gets no Solver: the scheduler of the Solvers
+asks ``meeting`` too, about the solutions in its tree and the attempts that
+it verified (``loopgt.pipelines.solve``).
+
 ``seal_solutions`` retires each settled question that is still open in its
 register (``loopgt.records.questions.retire``), as answered by the solution
 that settles it, and the result review accepts a question answered by a
 solution only if that solution closes its gap (``ci/gate/retirements.py``).
 """
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterable, Mapping
 import dataclasses
 import fractions
 import pathlib
@@ -100,6 +104,35 @@ def _sealed_solutions(
     return found
 
 
+def meeting(
+    challenge: challenges.Challenge, lean_text: str,
+    values: Mapping[str, Iterable[fractions.Fraction]]
+) -> fractions.Fraction | None:
+    """Returns the value at which the two sides of a bound meet (module
+    docstring), or None.
+
+    Args:
+        challenge: The challenge; a conjecture has no sides that meet.
+        lean_text: The text of its Lean file, for the baselines.
+        values: The values that solutions prove, by side.
+    """
+    lower = challenge.sides.get(challenges.LOWER)
+    if lower is None or challenges.UPPER not in challenge.sides or (
+            lower.predicate == _STRICT_LOWER):
+        return None
+    known = baselines(lean_text)
+    best = {}
+    for side, pick in ((challenges.LOWER, max), (challenges.UPPER, min)):
+        found = list(values.get(side, ()))
+        if side in known:
+            found.append(known[side])
+        if not found:
+            return None
+        best[side] = pick(found)
+    low, high = best[challenges.LOWER], best[challenges.UPPER]
+    return low if low == high else None
+
+
 def _closing(challenge: challenges.Challenge, lean_text: str,
              found: list[solutions.Solution],
              sealed_at: dict[str, str]) -> list[str]:
@@ -113,25 +146,15 @@ def _closing(challenge: challenges.Challenge, lean_text: str,
         if len({solution.side for solution in found}) != 1:
             return []
         return [solution.claim for solution in sorted(found, key=when)]
-    lower = challenge.sides.get(challenges.LOWER)
-    if lower is None or challenges.UPPER not in challenge.sides or (
-            lower.predicate == _STRICT_LOWER):
+    point = meeting(
+        challenge, lean_text, {
+            side: [
+                s.value for s in found if s.side == side and s.value is not None
+            ] for side in challenges.SIDES
+        })
+    if point is None:
         return []
-    known = baselines(lean_text)
-    best = {}
-    for side, pick in ((challenges.LOWER, max), (challenges.UPPER, min)):
-        values = [
-            s.value for s in found if s.side == side and s.value is not None
-        ]
-        values += [known[side]] if side in known else []
-        if not values:
-            return []
-        best[side] = pick(values)
-    if best[challenges.LOWER] != best[challenges.UPPER]:
-        return []
-    return [
-        s.claim for s in sorted(found, key=when) if s.value == best.get(s.side)
-    ]
+    return [s.claim for s in sorted(found, key=when) if s.value == point]
 
 
 def settled(root: pathlib.Path,
