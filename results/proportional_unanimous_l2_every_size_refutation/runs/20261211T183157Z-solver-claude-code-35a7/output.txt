@@ -1,0 +1,19 @@
+The conjecture is false: for two voters and four projects there is a strategy-proof, unanimous and proportional mechanism. The proof is committed as `4f5542e` on the current branch. The audit reports `proved` from the three standard axioms alone. The freeze check, the Lean lint, the result-review gate and the commit-message check pass.
+
+**The mechanism.** The unit divisions for four projects form a regular tetrahedron, whose corners are alternate corners of a cube. Use the cube's axes as coordinates:
+- `x = q₀+q₁−q₂−q₃`
+- `y = q₀−q₁+q₂−q₃`
+- `z = q₀−q₁−q₂+q₃`
+
+The mechanism selects, in each coordinate, the median of the two reports and 0. The point `(0, 0, 0)` is the uniform division.
+
+**Why it works.**
+- **Strategy-proof:** the axes are orthogonal, and the squared Euclidean distance is a quarter of the squared distance in these coordinates. No voter can move a median of their own value, another value and 0 closer to their own.
+- **Unanimous:** the median of `a`, `a` and 0 is `a`.
+- **Proportional:** two different unit divisions agree in one coordinate and are opposite in the other two, so the median is their midpoint.
+- **Always a division:** the median of two points of the tetrahedron and its center stays inside the tetrahedron.
+
+ATTEMPT: proved refutation
+METHOD: For n = 2 and m = 4, the coordinate-wise median of the two reports and the uniform division, along the three orthogonal axes of the cube in which the tetrahedron of divisions is inscribed, is strategy-proof, unanimous and proportional.
+OBSTACLE: none
+SEARCHED: none

@@ -1,0 +1,40 @@
+{
+  "run_id": "20261211T182345Z-setup_reviewer-claude-code-9852",
+  "status": "completed",
+  "role": "setup_reviewer",
+  "backend": "claude-code",
+  "backend_version": "2.1.345",
+  "model": "claude-opus-5-5",
+  "reported_model": "claude-opus-5-5",
+  "effort": "high",
+  "protocol": null,
+  "headless": true,
+  "permission": "auto",
+  "identity": null,
+  "base_commit": "ee2ab6461298cc6bf25f971d485f28b9b8d162cb",
+  "started": "2026-12-11T18:23:45+00:00",
+  "finished": "2026-12-11T18:29:14+00:00",
+  "exit_code": 0,
+  "stopped_because": null,
+  "parent_run": null,
+  "reviewed_unit": "budget_aggregation@proportional_unanimous_l2_every_size",
+  "review_kind": "content",
+  "reviewed_files": {
+    "domains/budget_aggregation/challenges/proportional_unanimous_l2_every_size.json": "d1dcde2c2920c13cbc2a9debaeaa553fc54d05b072021f28fdf3b8725895dd60",
+    "lean/LoopGT/Domains/BudgetAggregation/Challenges/ProportionalUnanimousL2EverySize.lean": "6f1c5d4fcb02c672c75c494b76325824127b97774749846fc16b4cadb623f41a",
+    "domains/budget_aggregation/challenges/proportional_unanimous_l2_every_size/calibration.json": "8ac954750ac8ccb8ba607400ad53abc3d21fb0f0ba9549dbb2d59420a0f782ea",
+    "lean/LoopGT/Domains/BudgetAggregation/Challenges/ProportionalUnanimousL2EverySize/Calibration.lean": "afa01a85843c2a8436353980a09ac3af84e5b4b279dcbda9ae5c8a8b1bb2fee5"
+  },
+  "reviewed_imports": {
+    "lean/LoopGT/Domains/BudgetAggregation/Setup.lean": "90d41c73b9d9ccc109be07896b878d64f11345339fa1e8163c7cbfe047f78a91"
+  },
+  "review_sha256": "ac2f0625b5a99ddce2b1a3d0dd3a1c1adbddef69ec970d7f421dd38afc3b4c90",
+  "frozen_violations": [],
+  "user_config_loaded": [],
+  "token_usage": {
+    "input_tokens": 30,
+    "output_tokens": 18225,
+    "cache_read_input_tokens": 1129463,
+    "cache_creation_input_tokens": 124783
+  }
+}

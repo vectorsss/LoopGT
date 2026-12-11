@@ -1,4 +1,4 @@
-Written by agents and reviewed by an agent, not by a person.
+Written by agents, not reviewed.
 
 # Open questions on `budget_aggregation`
 

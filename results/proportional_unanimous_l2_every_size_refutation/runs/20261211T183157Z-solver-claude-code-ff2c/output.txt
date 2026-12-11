@@ -1,0 +1,26 @@
+I committed nothing: **the conjecture is false, so there is no proof in this direction.** A strategy-proof, unanimous and proportional mechanism exists for `n = 2`, `m = 4`, which proves `¬ stmt`. I haven't formalised it in Lean, because this run's direction was `proof` only.
+
+**The mechanism.** For a division `(a, b, c, d)`, take the coordinates
+- `h₁ = a+b−c−d`
+- `h₂ = a−b+c−d`
+- `h₃ = a−b−c+d`
+
+In each coordinate, the outcome is the median of the two reports and `0`.
+
+- **Strategy-proof:** the coordinates are orthogonal, and the squared `ℓ₂` distance is `¼ ∑ (Δhᵢ)²`. No report can move a median closer to the voter's own value in any coordinate.
+- **Unanimous:** the median of `x, x, 0` is `x`.
+- **Proportional:** `e_a, e_b, e_c, e_d` have coordinates `(1,1,1)`, `(1,−1,−1)`, `(−1,1,−1)`, `(−1,−1,1)`. Two different ones agree in one coordinate and are opposite in the other two. The median with `0` is therefore their midpoint.
+- **Outcome is a division:** the shares are `(1 ± h₁ ± h₂ ± h₃)/4` with an even number of minus signs. Flipping two signs only permutes the projects, so it is enough to show `h₁+h₂+h₃ ≥ −1`:
+  - **At most one negative `hᵢ`:** this is clear, since each `hᵢ ≥ −1`.
+  - **Two negative, the third `0`:** some voter's value in the third coordinate is at most `0`. The outcome is at least her report in every coordinate, and her sum is at least `−1`.
+  - **Two negative, the third positive:** the same argument works for the voter whose value is that third median.
+  - **All three negative:** it works for either voter.
+
+**Checks.** `check_hadamard_median.py`, in the run directory, uses exact arithmetic. All three properties and feasibility hold on every profile with denominators 2 to 5, with misreports from the same grid. Without the misreport check, they also hold for denominators 8 and 10.
+
+**Next step.** Run the `refutation` direction with this mechanism. The earlier two-voter, three-project impossibility still stands, so the answer depends on `m`.
+
+ATTEMPT: failed
+METHOD: Looked for a two-group reduction to prove impossibility, and instead found a counterexample at two voters and four projects: the coordinate-wise median of both reports and 0 in the orthogonal coordinates a+b-c-d, a-b+c-d, a-b-c+d.
+OBSTACLE: The conjecture is false, so no proof exists; the refutation direction should formalise this mechanism for n = 2, m = 4 in Lean.
+SEARCHED: none

@@ -1,0 +1,17 @@
+The question is **not answered** in the literature I found: no published proof or refutation, either in general or for a single pair $(n, m)$. The report says `ANSWERED: no`; both bounds read "None", since the question asks for no value.
+
+**Closest results**
+- **Pareto efficiency instead of unanimity:** this is settled. Bei et al. (arXiv:2608.01228, Theorem 5.3) show that no such mechanism exists for any $n \ge 2$, $m \ge 3$. Bai, Xu and Li (Corollary 1) have the same for every strictly convex norm, but I could not read that paper. Bei et al.'s proof needs efficiency.
+- **Dropping efficiency:** the other impossibility results assume group strategy-proofness, an open set or the whole space, or more preferences than the Euclidean ones. Freeman et al. (2021) explicitly leave incentive-compatible $\ell_2$ mechanisms open.
+
+**Two remarks of mine in the report, marked as not from the literature and not reviewed**
+- The repository's result for $n = 2$, $m = 3$ already covers every even $n$ with $m = 3$, by merging voters into equal blocs.
+- Strategy-proofness and unanimity alone do not force a dictatorship for $m = 3$, so a proof has to use proportionality.
+
+**How far the search went**
+- **Searched:** web search, arXiv listings, the papers that cite the key works (via Semantic Scholar), Crossref and OpenAlex, and authors' and institutional pages.
+- **Did not work:** the arXiv API and DBLP returned no usable results. I did not search Google Scholar directly.
+- **Fetched:** 11 texts, including van der Stel's 1993 thesis. I read the relevant parts, not every text in full.
+- **Not obtained:** six texts, listed under "To fetch by hand". Bai, Xu and Li is the one most likely to change the verdict, and the domain's records say you have a copy. The Suksompong–Teh survey comes next, because its site blocks automated downloads.
+
+I committed nothing, and `git status` is clean. The report is `notes/sources/budget_aggregation/proportional_unanimous_l2_every_size_literature.md`.

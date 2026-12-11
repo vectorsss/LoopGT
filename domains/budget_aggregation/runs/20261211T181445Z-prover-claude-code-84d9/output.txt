@@ -1,0 +1,24 @@
+I proved all twelve calibration targets of `budget_aggregation@proportional_unanimous_l2_every_size`; none turned out false. `python -m loopgt audit budget_aggregation` exits 0 and reports each one as follows:
+
+| Target | Audit status | Axioms |
+|---|---|---|
+| `witness` | proved | `propext`, `Classical.choice`, `Quot.sound` |
+| `everyPair` | proved | same three |
+| `weakVersions` | proved | same three |
+| `anyFunction` | proved | same three |
+| `euclideanOnly` | proved | same three |
+| `range` | proved | same three |
+| `exactProportions` | proved | same three |
+| `everyReport` | proved | same three |
+| `everyDivision` | proved | same three |
+| `notTheMean` | proved | same three |
+| `twoProjects` | proved | same three |
+| `strongerVersions` | proved | same three |
+
+The domain's other targets are all still proved. The Lean lint finds nothing in the new files, and `freeze check` passes.
+
+- **Files:** I added `Calibration/Basic.lean` (helper lemmas) and `Calibration/Proof.lean` (the theorems), and changed no challenge or calibration statement.
+- **Copied material:** Much of both files is copied from the calibration of `proportional_unanimous_l2`, which has several of the same statements. I copied it rather than importing it so the two calibrations stay independent.
+- **New proofs:** The proofs that differ are `range`, `euclideanOnly`, `everyPair`, `everyReport`, `everyDivision` and `notTheMean`.
+
+Nothing is committed. My decisions are in `notes/calibration_proportional_unanimous_l2_every_size.md`, and the full audit output is `audit.json` in the run directory.
