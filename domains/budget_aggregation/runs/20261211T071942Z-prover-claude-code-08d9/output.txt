@@ -1,0 +1,19 @@
+All 16 targets in `lean/LoopGT/Domains/BudgetAggregation/Proofs.lean` are proved, and no `sorry` is left. `python -m loopgt audit budget_aggregation` reports `proved` 16 times, resting only on the standard axioms (`propext`, `Classical.choice`, `Quot.sound`). The freeze checks, Lean lint, protected-path check and commit-message check pass. No statement or protected file changed.
+
+Audit output for the main target, `impossibility` (Theorem 1 of the paper):
+
+```
+"theorem": "LoopGT.BudgetAggregation.impossibility",
+"status": "proved",
+"axioms": ["propext", "Classical.choice", "Quot.sound"]
+```
+
+- **Commits:** each target has its own commit on `agent/calibration-1211-0719`. Two more record the last finding and break a long line. Each message is a single subject line, as the task asked, so there is no co-author trailer. Nothing is pushed.
+- **Proofs:** they mostly follow the paper. For Proposition 1 I used a shorter argument for the second half: no limits, no intermediate value theorem, and no induction on the number of voters. Helper lemmas are in six files under `Lemmas/`.
+- **Findings about the paper:** nothing was false as printed. `domains/budget_aggregation/findings.md` has four entries:
+  - The remark in Section 1 on the `ℓ_1` norm's flat faces needs at least three projects, which it does not say.
+  - Lemma 3 does not need `m ≥ 2`.
+  - Proposition 1 does not need `n ≥ 2`.
+  - The remark after Theorem 1 can be read as giving each voter their own norm, while the model and proofs use one common norm.
+
+Each proof is explained in `domains/budget_aggregation/calibration.md`. My decisions and the calibration report are in `notes/budget_aggregation_prover_decisions.md` and `notes/calibration_budget_aggregation.md`.
