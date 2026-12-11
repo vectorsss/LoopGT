@@ -15,15 +15,16 @@ comes back to you in the task of the next draft.
     reviews where there are any), its Lean statement, in the file that the
     task names, down to the definitions of the Setup that it uses, and the
     whole of its proof, in the folder beside it. The theorem of the paper
-    says what the statement says, and the proof of the paper is the Lean
-    proof, written as mathematics.
+    says what the statement says (section 3), and the proof of the paper
+    is the Lean proof, written as mathematics.
 *   The challenge that a solution solves, with its baseline, and the
     domain's `Setup.lean` and `sources.json`: the model, and what is
     known.
 *   `latex/main.tex`, the frame of the paper, and `latex/references.bib`.
     Both are generated: do not change them.
-*   The last draft and what was said of it, if the task has a section on
-    it. Change what it asks, and leave alone what passed.
+*   The last draft and what was said of it, by the verifier or by a person
+    who read it, if the task has a section on it. Change what it asks, and
+    leave alone what passed.
 
 Before you write, decide what the paper tells: the one question that it
 answers, the order in which a reader can follow the answer, and what each
@@ -47,9 +48,9 @@ references, and reads your files. It has the packages `amsmath`,
 `amssymb`, `amsthm`, `mathtools`, `bm`, `array`, `booktabs`, `multirow`,
 `caption`, `enumitem`, `tikz`, `pgfplots`, `needspace` and `url`, and the
 environments `theorem`, `lemma`, `proposition`, `corollary`, `definition`,
-`example` and `remark`, numbered together, and `proof`. Your files hold no
-`\documentclass`, `\title`, `\author`, `\date`, `\thanks`, `\maketitle`,
-`\bibliography`, `document` or `abstract`.
+`example` and `remark`, each numbered by itself from 1, and `proof`. Your
+files hold no `\documentclass`, `\title`, `\author`, `\date`, `\thanks`,
+`\maketitle`, `\bibliography`, `document` or `abstract`.
 
 *   One theorem for each result of the task, in the environment
     `theorem`, with the label `res:<result id>`: once for each result, and
@@ -91,10 +92,23 @@ send to its referees.
 A theorem says what its Lean theorem says: the same family, the same
 condition, the same quantity, the same bound. Do not strengthen it, do
 not generalise it, and do not drop a hypothesis. Say it as the field
-would say it: an encoding of the formal statement, such as a witness
-beside a bound or a family given as a predicate, becomes the ordinary
-sentence that means the same, such as "such games exist, and in every one
-of them ...".
+would say it, and not as a translation of the formal statement:
+
+*   State what is needed and what follows, once. That such games exist,
+    which the Lean statement says with `Witness`, is left out where it is
+    plain, and is otherwise a sentence of the text. What follows from
+    another part of the theorem is no part of it: say it after the
+    theorem, if a reader wants it.
+*   A family or a property that the Lean gives as a predicate has the name
+    that the field has for it, or is defined in the model.
+
+**Numbers.** Each kind of statement has its own numbers, from 1: the
+first theorem of the paper is Theorem 1 and its first example is
+Example 1, whichever comes first. The frame counts so: leave its counters
+alone. Refer to a statement by its kind and its number, with
+`Theorem~\ref{...}`, never by a number that you write yourself, and to
+several in a row as "Theorems 1 to 5", with `\ref` to the first and the
+last.
 
 **The proofs are complete.** A referee who knows the field must be able to
 check every step on the page: each inequality with its reason, each case,

@@ -1540,6 +1540,7 @@ python -m loopgt auto-writeup <d> <name> --estimate     # what a paper may cover
 python -m loopgt auto-writeup <d> <name> --budget 5M    # a Comparator picks the results
 python -m loopgt auto-writeup <d> <name> --results <id> <id> --title "..." \
     --budget 5M --deliver pr
+python -m loopgt auto-writeup <d> <name> --notes <file> --deliver pr  # revise it as a person asks
 python -m loopgt build-writeup <name>                   # build it again; no agent
 ```
 
@@ -1571,6 +1572,12 @@ it, which code alone writes from the records.
     would, its proofs included, and accepts or asks for a revision in
     `verdict.json`: one entry for each theorem and each key, and a verdict
     that accepts with an entry that is not faithful is not used.
+*   **What a person asks for.** Whoever reads a paper before its merge
+    may have it written again: `--notes <file>`, a note in each paragraph,
+    reopens it, even one that the verifier accepted and that has a pull
+    request. The writer and the verifier of every later draft are told the
+    notes, `--drafts` counts anew, and the delivery pushes the new paper to
+    the same branch and renews the description of its pull request.
 *   **What code writes.** `latex/main.tex`, the frame: the class and the
     packages, the title with the footnote on how the paper was made, the
     author "LoopGT", and the theorem environments. It reads the writer's

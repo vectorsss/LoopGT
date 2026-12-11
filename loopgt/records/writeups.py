@@ -29,9 +29,10 @@ README as out of date until the paper is built again.
 So the writer's files hold prose alone:
 
 *   The frame sets the title, the author "LoopGT", the footnote, the
-    packages and the theorem environments, the same for every paper. It
-    reads the writer's files only once the title is typeset, its footnote
-    included, so that none of their commands says how.
+    packages and the theorem environments, each numbered by itself, the
+    same for every paper. It reads the writer's files only once the title
+    is typeset, its footnote included, so that none of their commands says
+    how.
 *   The text gives each covered result a theorem with
     ``\\label{res:<result id>}``: the number in the README is that label's.
 *   ``references.bib`` holds one entry for each source record of the
@@ -134,14 +135,14 @@ _PREAMBLE = (
     r'\pgfplotsset{compat=1.16}',
     r'\usepackage{needspace,url}',
     r'\newtheorem{theorem}{Theorem}',
-    r'\newtheorem{lemma}[theorem]{Lemma}',
-    r'\newtheorem{proposition}[theorem]{Proposition}',
-    r'\newtheorem{corollary}[theorem]{Corollary}',
+    r'\newtheorem{lemma}{Lemma}',
+    r'\newtheorem{proposition}{Proposition}',
+    r'\newtheorem{corollary}{Corollary}',
     r'\theoremstyle{definition}',
-    r'\newtheorem{definition}[theorem]{Definition}',
-    r'\newtheorem{example}[theorem]{Example}',
+    r'\newtheorem{definition}{Definition}',
+    r'\newtheorem{example}{Example}',
     r'\theoremstyle{remark}',
-    r'\newtheorem{remark}[theorem]{Remark}',
+    r'\newtheorem{remark}{Remark}',
 )
 _TEXT = (
     r'\begin{document}',

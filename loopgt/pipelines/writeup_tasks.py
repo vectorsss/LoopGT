@@ -27,6 +27,8 @@ VERDICT_NAME = 'verdict.json'
 ACCEPT = 'accept'
 REVISE = 'revise'
 VERDICTS = (ACCEPT, REVISE)
+# In place of a run, where a person decided.
+OPERATOR = 'operator'
 _LONGEST_WHY = 1200
 _LONGEST_NOTE = 800
 _MOST_NOTES = 12
@@ -234,19 +236,37 @@ def write_task(root: pathlib.Path, state: Mapping[str, Any]) -> str:
     ]
     if state.get('why'):
         lines += ['', '## Why these results make one paper', '', state['why']]
-    drafts, reviews = state['drafts'], state['reviews']
+    lines += _asked_lines(state)
+    drafts = state['drafts']
     if drafts:
         last = drafts[-1]
-        review = review_of(state, last)
-        said = last['problems'] or (review or {}).get('notes') or []
+        review = review_of(state, last) or {}
+        # What a person asked for has a section of its own.
+        said = last['problems'] or ([] if review.get('run_id') == OPERATOR else
+                                    review.get('notes', []))
         lines += [
             '', '## The last draft', '',
             'Your files of the last draft are in the folder. ' +
             ('It did not pass the checks that code makes:' if last['problems']
-             else 'The verifier asks for a revision:' if reviews else ''), '',
+             else 'The verifier asks for a revision:' if said else ''), '',
             *(f'*   {note}' for note in said)
         ]
     return '\n'.join(lines) + '\n'
+
+
+def _asked_lines(state: Mapping[str, Any]) -> list[str]:
+    """What the people who read the paper asked for, as a section of a
+    task."""
+    asked = [
+        note for entry in state.get('asked', ()) for note in entry['notes']
+    ]
+    if not asked:
+        return []
+    return [
+        '', '## What a person who read the paper asks for', '',
+        'It stands above what the verifier says of wording and order, and '
+        'never above a Lean statement.', '', *(f'*   {note}' for note in asked)
+    ]
 
 
 def verify_task(root: pathlib.Path, state: Mapping[str, Any],
@@ -272,8 +292,8 @@ def verify_task(root: pathlib.Path, state: Mapping[str, Any],
         *(f'*   `{key}`' for key in keys or ['none']), '',
         f'Their records are in `{top}/{writeups.LATEX_DIR}/'
         f'{writeups.BIB_NAME}`, generated from the `sources.json` of the '
-        'domain, of the results and of their challenges.', '',
-        f'Write your verdict to {VERDICT_NAME} in your run directory '
+        'domain, of the results and of their challenges.', *_asked_lines(state),
+        '', f'Write your verdict to {VERDICT_NAME} in your run directory '
         '(`LOOPGT_RUN_DIR`).'
     ]
     return '\n'.join(lines) + '\n'

@@ -10,6 +10,7 @@ import argparse
 import dataclasses
 import json
 import pathlib
+import re
 import sys
 
 from loopgt.cli import common
@@ -40,6 +41,21 @@ def _estimate(args: argparse.Namespace, root: pathlib.Path) -> int:
     return 0
 
 
+def _notes(path: str | None) -> tuple[str, ...]:
+    """The notes of a file: its paragraphs, each on one line."""
+    if path is None:
+        return ()
+    try:
+        text = pathlib.Path(path).read_text(encoding='utf-8')
+    except (OSError, UnicodeDecodeError) as error:
+        raise pipeline.PipelineError(f'--notes: {error}') from error
+    paragraphs = re.split(r'\n\s*\n', text)
+    notes = tuple(' '.join(part.split()) for part in paragraphs if part.strip())
+    if not notes:
+        raise pipeline.PipelineError(f'--notes: {path} is empty')
+    return notes
+
+
 def _cmd_auto_writeup(args: argparse.Namespace, root: pathlib.Path) -> int:
     if args.estimate:
         return _estimate(args, root)
@@ -50,6 +66,7 @@ def _cmd_auto_writeup(args: argparse.Namespace, root: pathlib.Path) -> int:
                                results=tuple(args.results or ()),
                                title=args.title or '',
                                drafts=args.drafts,
+                               notes=_notes(args.notes),
                                cap=args.budget,
                                deliver=args.deliver,
                                permission=common.permission_flag(args),
@@ -117,6 +134,12 @@ def add_commands(commands) -> None:
         default=writeup.DRAFTS,
         help='the most drafts that the writer makes, each checked by code '
         f'and, if it passes, read by the verifier (default: {writeup.DRAFTS})')
+    parser.add_argument(
+        '--notes',
+        metavar='file',
+        help='what a person who read the paper asks for, a note in each '
+        'paragraph of the file: the paper is written again, with --drafts '
+        'further drafts')
     parser.add_argument(
         '--budget',
         type=common.budget,
