@@ -23,3 +23,10 @@ preferences: An impossibility result*, Games and Economic Behavior 162 (2027)
 *   **Found**: a statement that holds more generally. The proof does not use
     `m ≥ 2`; with one project there is only one division.
 *   **Lean target**: `twoVoterSegment`.
+
+## Proposition 1 holds for one voter
+
+*   **Where**: Proposition 1, "when `m ≥ 3` and `n ≥ 2`".
+*   **Found**: a statement that holds more generally. The Lean proof does not
+    use `n ≥ 2`; for one voter, unanimity alone says that she is the dictator.
+*   **Lean target**: `dictatorshipIff`.

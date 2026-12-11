@@ -87,6 +87,66 @@ theorem Division.mix_mem_segment {m : ℕ} (p q : Division m) (t : ℝ) (h0 : 0 
   ext j
   simp [Division.mix]
 
+/-! ## Lines -/
+
+/-- With at least three projects, some division is off the line through two given ones. -/
+theorem exists_notMem_line {m : ℕ} (hm : 3 ≤ m)
+    (u v : Division m) : ∃ z : Division m, z ≠ u ∧
+      ∀ t : ℝ, z.share ≠ u.share + t • (v.share - u.share) := by
+  by_contra hcon
+  push Not at hcon
+  have hline : ∀ z : Division m, ∃ t : ℝ, z.share = u.share + t • (v.share - u.share) := by
+    intro z
+    by_cases hz : z = u
+    · exact ⟨0, by simp [hz]⟩
+    · exact hcon z hz
+  let a : Fin m := ⟨0, by omega⟩
+  let b : Fin m := ⟨1, by omega⟩
+  let c : Fin m := ⟨2, by omega⟩
+  have hab : a ≠ b := by simp [a, b]
+  have hac : a ≠ c := by simp [a, c]
+  have hbc : b ≠ c := by simp [b, c]
+  obtain ⟨r, hr⟩ := hline (unitDivision a)
+  obtain ⟨s, hs⟩ := hline (unitDivision b)
+  obtain ⟨t, ht⟩ := hline (unitDivision c)
+  have ra := congrFun hr a
+  have rb := congrFun hr b
+  have sa := congrFun hs a
+  have sb := congrFun hs b
+  have ta := congrFun ht a
+  have tb := congrFun ht b
+  simp [unitDivision, hab, hab.symm, hac, hbc] at ra rb sa sb ta tb
+  set d := v.share a - u.share a
+  set d' := v.share b - u.share b
+  have h1 : (s - r) * d' = 1 := by linarith
+  have h2 : (t - r) * d' = 0 := by linarith
+  have h3 : (t - r) * d = -1 := by linarith
+  rcases mul_eq_zero.mp h2 with h | h
+  · rw [h, zero_mul] at h3
+    norm_num at h3
+  · rw [h, mul_zero] at h1
+    norm_num at h1
+
+/-- The line through `u` and `v` contains every `w` with `u ∈ [v, w]`, for `u ≠ v`. -/
+theorem exists_line {m : ℕ} {u v w : Division m} (huv : u ≠ v)
+    (h : u.share ∈ segment ℝ v.share w.share) :
+    ∃ t : ℝ, w.share = u.share + t • (v.share - u.share) := by
+  obtain ⟨s, h0, h1, hs⟩ := Division.exists_mix h
+  have hs0 : s ≠ 0 := by
+    rintro rfl
+    apply huv
+    rw [hs]
+    ext j
+    simp [Division.mix]
+  refine ⟨-((1 - s) / s), ?_⟩
+  have hj : ∀ j, u.share j = (1 - s) * v.share j + s * w.share j := fun j =>
+    congrFun (congrArg Division.share hs) j
+  ext j
+  simp only [Pi.add_apply, Pi.smul_apply, Pi.sub_apply, smul_eq_mul]
+  rw [hj j]
+  field_simp
+  ring
+
 /-! ## The disutility as a distance -/
 
 namespace Environment

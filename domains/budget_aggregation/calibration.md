@@ -165,3 +165,50 @@ reports. The witness has two voters, two projects and the `ℓ_2` norm.
     `WeaklyGroupStrategyProof.mem_segment_of_two`.
 *   **Hypotheses found unused.** `2 ≤ E.numProjects`, `numVoters_pos` and
     `numProjects_pos`.
+
+## `dictatorshipIff` (calibration)
+
+`Stmt_dictatorshipIff` is [BXL27], Proposition 1: with a strictly convex norm,
+`m ≥ 3` and `n ≥ 2`, a mechanism is unanimous and weakly group strategy-proof
+if and only if it is a dictatorship. The witness is `exists_strictlyConvex`:
+two voters, three projects and the `ℓ_2` norm.
+
+*   **Proof idea.** "If" is `dictatorshipProperties`. "Only if" has two parts.
+
+    *Two reports.* Let `f(p, q)` be on the segment `[p, q]`, and let neither
+    report be replaceable to advantage. Suppose `f(u, v) = u ≠ v`. If `w` is
+    closer to `v` than `u` is, every point of `[u, w]` but `u` is closer to
+    `v` than `u`, so `f(u, w) = u`. Short steps along a segment that avoids
+    `u`, with a detour through a point off the line if `u` is in the way,
+    reach every `w`; this needs `m ≥ 3`. So a report that wins against one
+    report wins against all ([BXL27], Lemma 1 and the first half of Lemma 4).
+    From here the proof is not that of [BXL27]. An outcome `x = f(a, b)`
+    other than `a` and `b` would win as either report, by Lemma 2. For `z` off
+    the line through `a` and `x`, the outcome `f(a, z)` cannot be `a` or `z`,
+    which lose against `x`, so it wins as either report too and equals `x`;
+    but `x` is not on `[a, z]`. So `f(p, q)` is always `p` or `q`. If
+    `f(a, b) = a ≠ b`, then `a` wins as first report against all, so no
+    `q ≠ a` wins as second report, and the first report always wins.
+
+    *Any number of voters.* If the voters in `S` report `p` and all others
+    `q`, the outcome is always `p` ("`S` dictates") or always `q`. The set of
+    all voters dictates. If `S` dictates and neither `{D}` nor `S \ {D}` does
+    for a `D ∈ S`, fix the report `r` of the voters outside `S`: as a function
+    of the reports `p` of `D` and `q` of `S \ {D}`, one of them always wins,
+    but `r` wins for `q = r` and for `p = r`, a contradiction. So some `{D}`
+    dictates. At any profile, let all voters but `D` report the outcome
+    instead: by strategy-proofness it stays, and it is the report of `D`.
+*   **Helper lemmas.** In `Lemmas/TwoVoters.lean`, for a function of two
+    reports (`TwoReports`): `left_wins_of_near` and
+    `left_wins_of_notMem_segment` (one step, and the walk along a segment),
+    `left_wins` and `right_wins` (a report that wins once always wins),
+    `eq_or_eq` (the outcome is a report), `left_dictates` and
+    `TwoReports.dictatorship`. In `Lemmas/Geometry.lean`:
+    `exists_notMem_line` (a point off a line) and `exists_line`. In
+    `Lemmas/Dictatorship.lean`: `StrategyProof.le_of_agree` (voters with one
+    ideal division do not gain by a joint misreport),
+    `WeaklyGroupStrategyProof.block_dictatorship` (two blocks),
+    `WeaklyGroupStrategyProof.exists_voter` (from a coalition to one voter)
+    and `WeaklyGroupStrategyProof.dictatorship`.
+*   **Hypotheses found unused.** `2 ≤ E.numVoters`. Strict convexity serves
+    only for the segment lemma, `WeaklyGroupStrategyProof.mem_segment`.

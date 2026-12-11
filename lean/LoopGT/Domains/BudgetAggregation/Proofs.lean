@@ -5,6 +5,7 @@ public import LoopGT.Domains.BudgetAggregation.Lemmas.Geometry
 public import LoopGT.Domains.BudgetAggregation.Lemmas.Lp
 public import LoopGT.Domains.BudgetAggregation.Lemmas.Mechanisms
 public import LoopGT.Domains.BudgetAggregation.Lemmas.TwoVoters
+public import LoopGT.Domains.BudgetAggregation.Lemmas.Dictatorship
 
 /-!
 # Domain `budget_aggregation`: proofs
@@ -84,8 +85,22 @@ theorem twoVoterSegment : Stmt_twoVoterSegment := by
   rintro _ hV ⟨hE, _, hn⟩ _ hU hA _ i j hij
   exact hA.mem_segment_of_two hV hE hU hn hij
 
-theorem dictatorshipIff : Stmt_dictatorshipIff := by
-  sorry
+/-- For every `p > 1` some environment with three projects and two voters has the `ℓ_p` norm. -/
+theorem exists_isLp {p : ℝ} (hp : 1 < p) :
+    LoopGT.Witness family (fun E => E.IsLp p ∧ 3 ≤ E.numProjects ∧ 2 ≤ E.numVoters) :=
+  ⟨lpEnvironment 2 3 p hp.le, lpEnvironment_valid two_pos three_pos hp.le,
+    lpEnvironment_isLp 2 3 hp.le, le_refl 3, le_refl 2⟩
+
+/-- Some environment with three projects and two voters has a strictly convex norm. -/
+theorem exists_strictlyConvex :
+    LoopGT.Witness family (fun E => E.StrictlyConvex ∧ 3 ≤ E.numProjects ∧ 2 ≤ E.numVoters) := by
+  obtain ⟨E, hV, hE, hm, hn⟩ := exists_isLp one_lt_two
+  exact ⟨E, hV, hE.strictlyConvex one_lt_two, hm, hn⟩
+
+theorem dictatorshipIff : Stmt_dictatorshipIff :=
+  ⟨exists_strictlyConvex, fun _ hV ⟨hE, hm, _⟩ _ =>
+    ⟨fun ⟨hU, hA⟩ => hA.dictatorship hV hE hU hm,
+      fun hA => ⟨hA.unanimous, hA.weaklyGroupStrategyProof⟩⟩⟩
 
 theorem impossibility : Stmt_impossibility := by
   sorry
