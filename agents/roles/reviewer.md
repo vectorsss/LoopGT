@@ -179,10 +179,12 @@ Sources you could not read:
 *   List every source that matters to the verdict or the grade and that you
     could not read in full (paywall, refused or missing download), even if
     its record says that the Researcher read it, under **Unverified
-    sources**, one top-level list item per source. The item starts with the
-    exact citation; nested items say what the source might contain that
-    would change the verdict or the grade, and how confident you are in them
-    without it. Write only `none` if there are none.
+    sources**, one top-level list item per source. Look for the text in
+    `notes/sources/` first, where a person leaves those that nobody can
+    download. The item starts with the exact citation; nested items say
+    what the source might contain that would change the verdict or the
+    grade, and how confident you are in them without it. Write only `none`
+    if there are none.
 *   Go through the entries that `unverified_sources` of `result.json` has
     now, which are the Researcher's or an earlier Reviewer's. List each one
     again that you did not read in full yourself, even if it does not matter
