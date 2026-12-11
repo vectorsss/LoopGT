@@ -1,0 +1,30 @@
+I found no published proof or refutation of either part, so the report gives `ANSWERED: no`. Both bound sections say "None: the question asks for no value." The report is at `notes/sources/budget_aggregation/proportional_unanimous_four_projects_literature.md`.
+
+**What the literature has:**
+- Nobody states either part as a question. The nearest open questions are:
+  - Freeman et al. (2021), Section 7: are there truthful mechanisms for ℓ2 or ℓ∞?
+  - Bai, Xu and Li (2027), Section 5: design ℓ2 mechanisms by weakening Pareto efficiency. I quoted this from the repository, not from the paper.
+  - Brandt et al. (2025): a similar question about a different fairness axiom.
+- With Pareto efficiency in place of unanimity there is no such mechanism, so that variant doesn't answer this question either.
+- For ℓ1, which counts as a symmetric norm under your definition, part 2 already holds (Freeman et al. 2021). I found nothing on any other symmetric norm at four projects.
+- I found no definition of "symmetric norm" in this literature. Yours is the repository's `ProjectSymmetric`, and the report says how it differs from the usual meaning on all of ℝ^m.
+
+**My own observations, which no one has reviewed:**
+- **Part 1 probably follows from the repository's two-voter result.** Give each of the two voters k identical copies of their report in a 2k-voter mechanism. That would turn any 2k-voter mechanism into a two-voter one with all three properties. So the two-voter, three-project refutation gives part 1 for every even n. Odd n is still open, but you don't ask about it.
+- **A candidate mechanism for part 2.** It extends the repository's two-voter, four-project mechanism to n voters:
+  - It works in the three coordinates that compare one pair of projects with the other pair.
+  - In each coordinate it takes the median of the reports and n+1 evenly spaced fixed points.
+  - It is anonymous, unanimous and proportional by construction.
+  - It is strategy-proof for every symmetric norm, because such a norm cannot get larger when a coordinate moves closer to the voter's ideal.
+  - **What is not proved** is that its output always stays in the simplex. No case fell outside in 280,000 random profiles (up to 7 voters) or in an exhaustive check on a small grid. In separate random tests, no voter gained by misreporting under ℓ1, ℓ2, ℓ3, ℓ∞ or a fifth symmetric norm. A first version of that test reported gains, but they came from a bug that produced invalid reports; fixed, it found none. If the simplex property holds for every n, part 2 is true.
+
+**What I fetched:** nothing new. The AAAI survey by Suksompong and Teh is behind bot protection, and the authors' copy is gone. The report's Sources section reuses texts that an earlier search left in `notes/sources/budget_aggregation/`.
+
+**Five texts to fetch by hand**, listed at the end of the report:
+- Bai, Xu and Li (2027). This one is most likely to change the verdict, in case it has a remark on unanimity or four projects.
+- The Suksompong–Teh survey, which may list the question as open.
+- Kim and Roush (1984).
+- van der Stel (2000).
+- Zhou (1991).
+
+**Where I searched:** web searches; papers citing Freeman et al. (2021) on Semantic Scholar (the lookups for the GEB paper and Bei et al. returned no citing papers, and the one for Brandt et al. was rate-limited); arXiv abstracts on budget aggregation, where nothing new treats ℓ2 beyond Bei et al.; Suksompong's publication page; Crossref; and the texts already in the folder. I wrote only the report and kept the test scripts in my run directory. The work tree shows no other changes, and I committed nothing.
