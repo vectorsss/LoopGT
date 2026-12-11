@@ -17,6 +17,7 @@ from loopgt.pipelines import solve
 from loopgt.pipelines import solve_delivery
 from loopgt.pipelines import solve_literature
 from loopgt.pipelines import solve_planning
+from loopgt.records import scaffold
 from tests import fake_repo
 from tests.pipelines import solve_test
 
@@ -69,10 +70,14 @@ def finding(**fields) -> dict:
 class StepsTest(fake_repo.TestCase):
     """The steps on the toy challenge, a bound with two sides."""
 
+    # The predicate of its lower side: one whose value the worst case
+    # exceeds, so that the two sides never meet.
+    lower = 'RaisesLowerBound'
+
     def setUp(self):
         super().setUp()
         fake_repo.report_as_claude_code(self.root)
-        fake_repo.write_solvable(self.root)
+        fake_repo.write_solvable(self.root, lower=self.lower)
         (self.root / 'agents' / 'roles' /
          f'{orchestrator.ROLE}.md').write_text('# Role: orchestrator\n')
         fake_repo.init_git(self.root)
@@ -510,6 +515,47 @@ class OrchestratedTest(StepsTest):
         self.assertTrue(set(decided) <= set(carried['lower'].runs))
         self.assertFalse(set(decided) & set(carried['upper'].runs))
         self.assertEqual(carried['lower'].left_out, {})
+
+
+class MeetingTest(StepsTest):
+    """A bound whose two sides meet leaves nothing to prove."""
+
+    lower = 'RaisesLowerBoundInLimit'
+
+    def test_no_round_follows_the_one_that_made_them_meet(self):
+        plans = {'lower': [{'value': '3/2'}], 'upper': [{'value': '3/2'}]}
+        outcome = self.solve(plans, rounds=3)
+        self.assertEqual(sorted(outcome.best), ['lower', 'upper'])
+        self.assertEqual(len(outcome.attempts), 2)
+        self.assertEqual(outcome.ended, 'the bounds meet, at 3/2')
+
+    def test_sides_that_do_not_meet_get_their_rounds(self):
+        outcome = self.solve(
+            {
+                'lower': [{
+                    'value': '3/2'
+                }, {
+                    'value': '8/5'
+                }],
+                'upper': [{
+                    'value': '2'
+                }, {
+                    'value': '9/5'
+                }]
+            },
+            rounds=2)
+        self.assertEqual(len(outcome.attempts), 4)
+
+    def test_solutions_that_meet_on_main_start_no_run(self):
+        for side in ('lower', 'upper'):
+            scaffold.new_solution(self.root, QUESTION, side, '3/2', 'someone',
+                                  'some-model')
+        fake_repo.git(self.root, 'add', '-A')
+        fake_repo.git(self.root, 'commit', '-q', '-m', 'Two solutions')
+        outcome = self.solve({}, decisions=[], rounds=3)
+        self.assertEqual((outcome.attempts, outcome.best), ((), {}))
+        self.assertEqual(outcome.ended, 'the bounds meet, at 3/2')
+        self.assertEqual(self.decider.tasks, [])
 
 
 class DecideTest(StepsTest):

@@ -19,9 +19,9 @@ The menu
 
 Before each step the task says which actions are allowed (``Task.menu``):
 
-*   no round after ``rounds`` rounds, once a conjecture is settled, or
-    after a search whose conclusion a person has to read: then ``stop``
-    alone;
+*   no round after ``rounds`` rounds, once a conjecture is settled or the
+    two sides of a bound meet, or after a search whose conclusion a person
+    has to read: then ``stop`` alone;
 *   an Advisor where an attempt ran and did not hold that no Advisor has
     read, a planner where the round has no plan yet, a search where the
     attempts stall (``solve_literature.wanted``): each at most once before
@@ -209,11 +209,10 @@ class Task:
         if actions.offered(menu, ROUND.name) is None:
             if scheduler.halted:
                 why = scheduler.halted
-            elif scheduler.settled(scheduler.best()):
-                why = 'the conjecture is settled'
             else:
-                why = (f'the {options.rounds} round(s) that the command gives '
-                       'the challenge from this commit are run')
+                why = scheduler.settled(scheduler.best()) or (
+                    f'the {options.rounds} round(s) that the command gives '
+                    'the challenge from this commit are run')
             return actions.Decision(actions.STOP.name, {}, why)
         if options.advisor and actions.offered(menu, ADVISE.name):
             return actions.Decision(
