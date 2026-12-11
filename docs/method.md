@@ -14,9 +14,12 @@ What this site shows, who made it, and how far it can be trusted.
 
 ## From a paper to a result
 
-The pictures above show the seven stages of a paper, the recheck that comes
-later, and who does the work of each: agents propose, machines verify,
-people judge.
+The pictures above show the seven stages of a paper, the paper that is
+written about its results, the recheck that comes later, and who does the
+work of each: agents propose, machines verify, people judge. A source is a
+paper or a question of your own; a question starts with a search of the
+literature, and skips the model if one exists (`docs/agents.md`, "A whole
+paper").
 
 1.  **Model.** A paper is yours, or one that an agent, scout, finds from a
     list of open questions, with the texts it cites. An agent, the Modeler,
@@ -57,7 +60,13 @@ people judge.
 7.  **Seal.** An approved claim is sealed with its review, and a proved
     solution is sealed. Neither can change any more. Surveys that come later
     start from the sealed results.
-8.  **Later: recheck.** What a review could not read in full stays listed
+8.  **Write-up.** A Writer writes a paper about sealed results: an
+    article for peer review, with full proofs. Another agent, the verifier,
+    compares each theorem of the text with its Lean statement, and the
+    paper is written again until it agrees. The pipeline builds the PDF and
+    writes the levels and the Lean names of the results from the records,
+    and a person merges the paper (`auto-writeup`).
+9.  **Later: recheck.** What a review could not read in full stays listed
     with the result, the challenge or the model, and the report of the
     paper lists the texts to fetch. Once a person has them, a reviewer
     reads them and checks what is sealed against them (*recheck*). If a text
@@ -68,11 +77,23 @@ people judge.
     have it revised and reviewed in full.
 
 Each stage is also a command of its own (`docs/agents.md`): `auto-paper`
-runs the first seven in order for one paper, as one pull request, and
+runs the first seven for one paper, as one pull request, and
 `auto-setup`, `calibrate`, `auto-challenge`, `auto-solve` and
-`auto-research` run one. `recheck` and `correct` come later, when the texts
-are in. `auto-solve` is the one a contributor runs most: it takes one
+`auto-research` run one. `auto-writeup` writes the paper of stage 8.
+`recheck` and `correct` come later, when the texts are in. `auto-solve` is the one a contributor runs most: it takes one
 question, and its solutions are checked by Lean alone.
+
+## Who picks each step
+
+A command runs its task as steps. Code gives the menu of the steps that may
+come next, for example another round of Solvers, a planner before it, a
+search of the literature, or the stop, and runs and records the one that is
+picked (the executor). By default a fixed order picks it. With
+`--orchestrator`, an agent, the Orchestrator, picks it instead, in one short
+run for each step, from the menu and the record of what happened so far; it
+starts no run itself, changes no file and judges no result. Either way the
+task stops at its budget of tokens (`docs/agents.md`, "Actions, the executor
+and the Orchestrator").
 
 ## How much a run does
 
