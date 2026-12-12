@@ -47,16 +47,8 @@ unanimous. They asked for strategy-proof mechanisms for the $\ell_2$ and the $\e
 Suksompong~\cite{brandt2025} proved that Pareto efficiency is too much to ask for:
 for the $\ell_1$ and for the $\ell_\infty$ norm, with at least three projects and at
 least three voters, no mechanism is strategy-proof, Pareto efficient and
-proportional. For the $\ell_1$ norm, neither bound can be lowered. They conjectured that for
-every $\ell_p$ norm with $1\le p\le\infty$, and with the same bounds, strategy-proofness and
-Pareto efficiency are incompatible with weak conditions of fairness, and they asked which
-properties of the preferences cause such an impossibility.
-
-For the $\ell_1$ norm, Bei, Brandt, Greger, Peters, Segal-Halevi and
-Suksompong~\cite{bei2026} strengthened the theorem of Brandt et al. They replaced
-proportionality by a weaker condition, \emph{single-minded positive share}. It requires that, if
-every voter wants to spend the whole budget on a single project, no voter receives a worst possible
-division. For the $\ell_1$ norm this condition says the same as sign proportionality.
+proportional. For the $\ell_1$ norm, neither bound can be lowered. They asked which conditions
+on the domain of preferences cause such impossibilities.
 
 For strictly convex norms, Bai, Xu and Li~\cite{bai2027} proved that sign proportionality is
 impossible, too, and already for two voters. With at least three projects and at least two
@@ -64,9 +56,12 @@ voters, no mechanism is strategy-proof, Pareto efficient and sign proportional. 
 mechanism is unanimous and immune to misreports of whole coalitions, in the sense
 that no coalition can make all its members better off, if and only if it is a
 dictatorship. They proposed to look for strategy-proof mechanisms under a
-weaker notion of efficiency, especially for the Euclidean norm. For this norm, Bei et
-al.~\cite{bei2026} proved independently that, with at least three projects and at least two
-voters, no strategy-proof and Pareto efficient mechanism satisfies single-minded positive share.
+weaker notion of efficiency, especially for the Euclidean norm. For this norm, Bei, Brandt,
+Greger, Peters, Segal-Halevi and Suksompong~\cite{bei2026} proved independently a theorem of the
+same kind for a condition weaker than sign proportionality, \emph{single-minded positive share}. It
+requires that, if every voter wants to spend the whole budget on a single project, no voter
+receives a worst possible division. With at least three projects and at least two voters, no
+strategy-proof and Pareto efficient mechanism satisfies it.
 For two voters they proved more, namely that every strategy-proof and Pareto efficient
 mechanism is a dictatorship. For more than two voters they
 showed that some group of voters, which does not contain all of them, determines the
@@ -92,8 +87,8 @@ ones. Table~\ref{tab:results} places them beside what was known.
 \caption{Strategy-proof mechanisms that have the properties in the first column, for
 $m$ projects and $n$ voters. A norm is symmetric if it treats all projects alike, as
 every $\ell_p$ norm does. Every proportional mechanism is sign proportional, so the
-impossibilities in the first block also hold for proportional mechanisms, and the
-mechanisms of the sixth block are also sign proportional.}
+impossibility in the first block also holds for proportional mechanisms, and the
+mechanisms of the fifth block are also sign proportional.}
 \label{tab:results}
 \renewcommand{\arraystretch}{1.2}
 \begin{tabular}{@{}lllll@{}}
@@ -102,8 +97,7 @@ Properties & Norm & $m$ & $n$ & Such mechanisms\\
 \midrule
 Pareto efficient & strictly convex & $\ge 3$ & $\ge 2$ &
 do not exist \cite{bai2027}\\
-\quad and sign proportional & $\ell_1$ & $\ge 3$ & $\ge 3$ &
-do not exist \cite{bei2026}\\
+\quad and sign proportional & & & & \\
 \addlinespace
 Pareto efficient & $\ell_1$ and $\ell_\infty$ & $\ge 3$ & $\ge 3$ &
 do not exist \cite{brandt2025}\\
@@ -136,9 +130,7 @@ Theorem~\ref{res:every_norm_proportional_proof} says that, for \emph{every} norm
 least three projects and at least three voters, no mechanism is strategy-proof, Pareto
 efficient and proportional. It covers the results for proportional mechanisms with at
 least three voters that were known for strictly convex norms, for the $\ell_1$ norm and
-for the $\ell_\infty$ norm, by one proof. For proportional mechanisms, these earlier results together
-confirm the conjecture of Brandt et al.\ on the $\ell_p$ norms, and the theorem shows that no
-restriction to such norms is needed. It also covers, for example, all norms whose unit ball has some flat
+for the $\ell_\infty$ norm, by one proof, and it also covers, for example, all norms whose unit ball has some flat
 faces and some round parts. With three or more voters, the impossibility thus does not
 depend on the geometry of the norm. With two voters it does: no such mechanism exists for
 strictly convex norms~\cite{bai2027}, but one exists for the $\ell_1$ norm~\cite{brandt2025}.
@@ -379,8 +371,8 @@ efficient and proportional.
 \end{theorem}
 
 Bai, Xu and Li~\cite{bai2027} proved this for strictly convex norms, and Brandt et
-al.~\cite{brandt2025} for the $\ell_1$ and the $\ell_\infty$ norm. For strictly convex norms~\cite{bai2027} and for the
-$\ell_1$ norm~\cite{bei2026}, the same is known for sign proportional mechanisms. The condition on the number of voters
+al.~\cite{brandt2025} for the $\ell_1$ and the $\ell_\infty$ norm. For strictly convex norms, the same is known for sign
+proportional mechanisms, and already for two voters~\cite{bai2027}. The condition on the number of voters
 cannot be dropped, since for the $\ell_1$ norm there are such mechanisms for two voters~\cite{brandt2025}.
 
 For the proof, suppose that $A$ is strategy-proof, Pareto efficient and proportional, and that $n\ge3$ and
@@ -552,7 +544,7 @@ This contradicts $d(o,a)\le d(a,b)$ in~\eqref{eq:triangle}.
 
 In this section and the next one the norm is Euclidean. The distance between $p$ and $q$ is then $\abs{p-q}$, and we
 use the geometry of Euclidean space. Pareto efficiency then has a simple description: the Pareto efficient divisions are
-those in the convex hull of the reports. This is a result of Bei et al.~\cite{bei2026}; we include a short proof, because
+those in the convex hull of the reports. This is a standard fact, and we include its short proof, because
 part~(i) of the following lemma is used again below. We write $\hull\{\dots\}$ for the convex hull.
 
 \begin{lemma}
@@ -672,7 +664,9 @@ $d(x,A(Q))\le d(x,A(P))=0$, so $A(Q)=x$. But $\{i\}$ is winning, so $A(Q)=p_i$. 
 dictatorship, a contradiction.
 
 Now choose a voter $i\in S$. Let $F(p,q,r)$ be the outcome of $A$ if voter $i$ reports $p$, the other voters of $S$
-report $q$, and the voters outside $S$, if there are any, report $r$. Then~(i) follows from Lemma~\ref{lem:agree}, and~(ii) from
+report $q$, and the voters outside $S$ report $r$. There are such voters: if $S$ were all of $N$, the set $S\setminus\{i\}$, which
+is smaller than $S$, would not be winning, so its complement $\{i\}$ would be winning by Lemma~\ref{lem:twoblocks}, against the
+choice of $S$. Then~(i) follows from Lemma~\ref{lem:agree}, and~(ii) from
 Pareto efficiency. For~(iii) we use that $S$ is winning, while $\{i\}$ and $S\setminus\{i\}$, which are smaller, are not. By
 Lemma~\ref{lem:twoblocks} their complements are winning. If the first two reports are equal, the set
 $S$ wins; if the first and the third are equal, the complement of $S\setminus\{i\}$ wins; and if the last two are equal, the complement
@@ -717,8 +711,9 @@ $K=\hull\{p,q,r\}$. Otherwise, by Lemma~\ref{lem:hull}, the point $z$ of $K$ nea
 $q$ and $r$ than $x$ is. Since $c+\frac1kz$ is in the convex hull of three divisions, it is a division, and this contradicts property~(ii)
 of $F$.
 
-It remains to find a limit. Each $G_k$ is a point of the product of the compact sets $\hull\{p,q,r\}$ over all triples
-$(p,q,r)$, except that at any given triple we may have to disregard finitely many $k$. By Tychonoff's theorem this product is compact, so the sequence $G_1,G_2,\dots$ has a cluster point
+It remains to find a limit. For small $k$ the value $G_k(p,q,r)=p$ lies in $\hull\{p,q,r\}$ as well. So each $G_k$ is a point of
+the product of the compact sets $\hull\{p,q,r\}$ over all triples $(p,q,r)$, and at each triple the conditions above hold for
+$G_k$ once $k$ is large enough. By Tychonoff's theorem this product is compact, so the sequence $G_1,G_2,\dots$ has a cluster point
 $g$. That is, for any finitely many triples and every $\varepsilon>0$, there are infinitely many $k$ for which $G_k$ is within $\varepsilon$ of
 $g$ at all these triples. Each condition in the definition of a majority rule concerns at most two triples, is preserved by limits, and
 holds for $G_k$ if $k$ is large enough. So it holds for $g$.
@@ -1682,11 +1677,11 @@ The second question is what happens with three projects. For the Euclidean norm 
 proportional. Our proof treats two voters with arguments such as Lemma~\ref{lem:angle}, and it reaches an even number of voters through blocks of equal size, which an odd number does not
 allow. For norms other than the Euclidean norm, the $\ell_1$ norm and the $\ell_\infty$ norm, which is half the $\ell_1$ norm on~$\diffs$, the question is open for every number of voters.
 
-The third question is whether proportionality can be weakened to sign proportionality in Theorem~\ref{res:every_norm_proportional_proof}. It goes back to Brandt et
-al.~\cite{brandt2025}, who conjecture that, for at least three projects and three voters and for every $\ell_p$ norm with $1\le p\le\infty$, strategy-proofness and Pareto efficiency are incompatible with weak
-conditions of fairness. For sign proportionality, the answer is yes for strictly convex norms~\cite{bai2027}, which include the $\ell_p$ norms with $1<p<\infty$. It is also yes for the $\ell_1$ norm, by the
-theorem of Bei et al.~\cite{bei2026} on single-minded positive share and Lemma~\ref{lem:positiveshare}, and hence for the $\ell_\infty$ norm with three projects, which is half the $\ell_1$ norm
-on~$\diffs$. Among the $\ell_p$ norms, this leaves the $\ell_\infty$ norm with at least four projects. Beyond them, it leaves the other norms that are not strictly convex.
+The third question is whether proportionality can be weakened to sign proportionality in Theorem~\ref{res:every_norm_proportional_proof}, or even to single-minded
+positive share. For strictly convex norms, which include the $\ell_p$ norms with $1<p<\infty$, the answer is yes for sign proportionality, already for two voters~\cite{bai2027}, and for the
+Euclidean norm it is yes for single-minded positive share~\cite{bei2026}. Our proof uses the exact shares that proportionality prescribes at single-minded profiles, since they say how far
+from the division $o$ the two moving voters can go. The question therefore concerns the norms that are not strictly convex, among them the $\ell_1$ and the $\ell_\infty$ norm. It is a case of
+the question of Brandt et al.~\cite{brandt2025}, which conditions on the domain of preferences cause such impossibilities.
 
 The fourth question is whether Theorem~\ref{res:efficient_strategyproof_dictatorship_proof} extends to other strictly convex norms. Its proof uses right angles and inner products throughout.
 
