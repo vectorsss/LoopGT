@@ -23,9 +23,12 @@ runs after the merge, outside any agent run:
 
 A claim graded ``SUBSTANTIVE`` gets a second review first, blind and by
 another model (``second_review``), whose file and run go into the same
-commit. Only if it approves with the same grade is the claim sealed;
-otherwise nothing is sealed, the commit holds the second review alone, and a
-human decides (``docs/review_modes.md``, "Second review").
+commit. If it approves with the same grade, the claim is sealed as above.
+If it approves with the grade ``INCREMENTAL``, the claim is sealed at the
+lower grade, which both reviews grant: its status goes up to ``verified``
+(``SealClaimOutcome.significance``). Otherwise, a revision or a rejection or
+the grade ``KNOWN``, nothing is sealed and the commit holds the second
+review alone (``docs/review_modes.md``, "Second review").
 """
 
 import dataclasses
@@ -58,7 +61,8 @@ class SealClaimOutcome:
         entry: The ``sealed.lock`` entry.
         holds: Whether the audit and the certificates confirm the claim.
         reason: Why not, or ''.
-        significance: The Reviewer's grade.
+        significance: The grade the claim is sealed at: the Reviewer's, or
+            the lower one of an approving second review (``lower_grade``).
         status: The status of the result afterwards: ``approved`` for the
             grade ``SUBSTANTIVE``, ``verified`` for another grade, or the
             status before if the claim does not hold.
@@ -276,8 +280,12 @@ def seal_claim(
                                    git_runner, log)
               if grade == ledger.SUBSTANTIVE else None)
     if second is not None and not second.agrees:
-        return _disagreement(root, result_id, unit, record, grade, second,
-                             deliver, git_runner)
+        if not lower_grade(second):
+            return _disagreement(root, result_id, unit, record, grade, second,
+                                 deliver, git_runner)
+        log(f'{unit}: both reviews approve, the second with the grade '
+            f'{second.grade}, at which the claim is sealed')
+        grade = second.grade
     entry = seal.seal(root, unit, review_run, runner=build_runner)
     log(f'{unit}: sealed on review run {review_run}')
     reason = _claim_holds(root, domains.load(root, record['domain']), unit,
@@ -302,6 +310,13 @@ def seal_claim(
                          status=record['status'],
                          second_review_run=second.run_id if second else None),
         second, deliver, git_runner)
+
+
+def lower_grade(second: second_review.SecondReview) -> bool:
+    """Whether a second review that does not agree still lets the claim be
+    sealed, at its own grade: it approves with the grade ``INCREMENTAL``
+    (module docstring)."""
+    return second.verdict == seal.APPROVE and second.grade == ledger.INCREMENTAL
 
 
 def _deliver_seal(root: pathlib.Path, outcome: SealClaimOutcome,
@@ -333,8 +348,8 @@ def _disagreement(root: pathlib.Path, result_id: str, unit: str, record: dict,
     """Keeps a second review that does not agree, and seals nothing."""
     reason = (f'the second review {second.run_id} says {second.grade}, '
               f'{second.verdict}, and the first {grade}, '
-              f'{seal.APPROVE}: nothing is sealed, and a human decides '
-              '(docs/review_modes.md, "Second review")')
+              f'{seal.APPROVE}: nothing is sealed (docs/review_modes.md, '
+              '"Second review")')
     outcome = SealClaimOutcome(unit=unit,
                                review_run=str(record.get('review_run')),
                                entry={},
@@ -346,8 +361,7 @@ def _disagreement(root: pathlib.Path, result_id: str, unit: str, record: dict,
     message = f'Keep the second review of the claim {result_id}'
     body = (f'The second review `{second.run_id}` of `{unit}` says '
             f'`{second.grade}`, `{second.verdict}`; the first one says '
-            f'`{grade}`, `{seal.APPROVE}`. Nothing is sealed: a human '
-            'decides.\n')
+            f'`{grade}`, `{seal.APPROVE}`. Nothing is sealed.\n')
     return dataclasses.replace(outcome,
                                delivered=_deliver(root, result_id,
                                                   level, git_runner,

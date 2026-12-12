@@ -685,9 +685,22 @@ def _status(result: Result, state: informal.State | None) -> str:
     return f'{result.status}, {state.name}' + (f' ({by})' if by else '')
 
 
-def _grade_order(result: Result) -> tuple[int, str]:
-    """Returns a row's sort key: its grade, ungraded last, then its id."""
+def sealed_grade(root: pathlib.Path, result: Result) -> str | None:
+    """Returns the grade that a result stands at: the Reviewer's, or, for a
+    claim graded ``SUBSTANTIVE`` and ``verified``, the lower grade
+    ``INCREMENTAL`` of the approving second review at which ``seal_claim``
+    sealed it (``loopgt.pipelines.seal_claim``)."""
     grade = result.review_significance
+    path = root / paths.RESULTS_DIR / result.result_id / SECOND_REVIEW_NAME
+    if (grade == SUBSTANTIVE and result.status == 'verified' and
+            path.is_file() and seal.verdict(path) == seal.APPROVE and
+            significance(path) == INCREMENTAL):
+        return INCREMENTAL
+    return grade
+
+
+def _grade_order(grade: str | None, result: Result) -> tuple[int, str]:
+    """Returns a row's sort key: its grade, ungraded last, then its id."""
     rank = GRADES.index(grade) if grade in GRADES else len(GRADES)
     return rank, result.result_id
 
@@ -709,8 +722,8 @@ def render_table(root: pathlib.Path, results: list[Result]) -> str:
         the lower level of its Setup and its challenge
         (``informal.specification``). ``Status`` of an informal result has
         its state after it (``informal.states``), which is derived from
-        ``results``: pass every record. ``Grade`` is the Reviewer's grade,
-        ``-`` before the first review.
+        ``results``: pass every record. ``Grade`` is the grade the result
+        stands at (``sealed_grade``), ``-`` before the first review.
     """
     lines = [
         '| Result | Domain | Class | Status | Grade | Review level | Trust '
@@ -718,7 +731,10 @@ def render_table(root: pathlib.Path, results: list[Result]) -> str:
         '|---|---|---|---|---|---|---|---|',
     ]
     states = informal.states(root, results)
-    for result in sorted(results, key=_grade_order):
+    grades = {found.result_id: sealed_grade(root, found) for found in results}
+    for result in sorted(
+            results,
+            key=lambda result: _grade_order(grades[result.result_id], result)):
         summary = root / paths.RESULTS_DIR / result.result_id / SUMMARY_NAME
         target = f'{result.result_id}/'
         if summary.is_file():
@@ -729,7 +745,7 @@ def render_table(root: pathlib.Path, results: list[Result]) -> str:
             for cell in (f'[{result.result_id}]({target})', result.domain,
                          result.result_class,
                          _status(result, states.get(result.result_id)),
-                         result.review_significance or _UNGRADED)
+                         grades[result.result_id] or _UNGRADED)
         ]
         cells.append(_text_cell(level))
         cells.append(_cell(result.trust_level))

@@ -802,7 +802,7 @@ The owner's policy for approved claims:
 
 | Grade | What happens to the pull request |
 |---|---|
-| `SUBSTANTIVE` | merged, then sealed with `seal-claim` after a second review by another model: status `approved` |
+| `SUBSTANTIVE` | merged, then sealed with `seal-claim` after a second review by another model: status `approved`, or `verified` if the second review grades it `INCREMENTAL` |
 | `INCREMENTAL` | merged, then sealed with `seal-claim`: status `verified` |
 | `KNOWN` | by default closed without merging, after its lesson is recorded |
 
@@ -873,7 +873,8 @@ python -m loopgt seal-claim <claim> --deliver pr
     verifies its certificates;
 5.  only if they hold and the claim is not stale, sets the status by the
     grade: `approved` for `SUBSTANTIVE`, `verified` for `INCREMENTAL` or
-    `KNOWN`;
+    `KNOWN`, and `verified` for a claim whose second review approves it
+    graded `INCREMENTAL`;
 6.  regenerates the index of the results, `results/README.md`, which agent
     pull requests leave alone (`docs/ci.md`);
 7.  with `--deliver commit` or more, commits `sealed.lock`, `result.json`
@@ -942,15 +943,35 @@ record of runs, with its published files.
 
 *   It approves with the grade `SUBSTANTIVE`: `seal-claim` goes on and
     seals the claim, which becomes `approved`.
-*   It says anything else: nothing is sealed, the status stays
-    `candidate`, and the commit holds the second review alone. A human
-    decides, for example on a revision round that answers the second
-    review (`auto-research <domain> --revise <claim>
+*   It approves with the grade `INCREMENTAL`: both Reviewers find the
+    claim sound and grant it at least that grade, so `seal-claim` seals it
+    at the lower grade, and it becomes `verified`. `result.json` keeps the
+    first review's grade; once the claim is `verified`, the index of the
+    results and the site show the grade it stands at, `INCREMENTAL`. A revision cannot settle how two
+    Reviewers weigh a result, so a difference of grade never asks for one.
+*   It says anything else, `REVISE`, `REJECT` or the grade `KNOWN`:
+    nothing is sealed, the status stays `candidate`, and the commit holds
+    the second review alone. A revision round may answer a `REVISE`
+    (`auto-research <domain> --revise <claim>
     results/<claim>/review_second.md`, "A revision the operator asks for"),
-    after which the claim is sealed as usual. In a paper, the stage of the
-    seal stays aside, and the report lists it; `auto-paper <domain>
-    --revise <claim> <review file>`, on the paper's branch, runs the
-    revision there and seals the claim again (below).
+    after which the claim is sealed as usual.
+
+A second review is not asked for again while the claim stays as it was.
+`seal-claim` reuses the latest blind review on this machine whose run saw
+the claim's files and imports as they are, on another model than the first
+review, if nothing in `results/<claim>/` and the claim's Lean files changed
+since its commit but the record of runs and `review_second.md`. So a seal
+that stopped is made again without a run, and a second review is never
+drawn again in the hope of a better one.
+
+In a paper the second review ends the claim without a person. If it asks
+for changes, one revision answers them at once, on the paper's branch
+(below), and the claim is sealed again, with a new second review. That is
+the claim's only revision: if the next second review does not let it be
+sealed either, the claim stays merged and `candidate`, and the report lists
+the seal that stayed aside. In every case the paper goes on. After a change
+of these rules, a merged claim whose seal stayed aside is sealed again at
+the next `auto-paper`, from the second review that covers it, with no run.
 
 The gate checks the second review of every claim that a pull request
 raises to `approved` (`docs/ci.md`, "Result review"). A claim `approved`
@@ -1032,9 +1053,10 @@ round changed another claim, no Reviewer starts. An interrupted revision is
 continued like any interrupted round, without `--revise`.
 
 In a paper, the claim was merged in a `research` stage and its seal stayed
-aside, because the second review did not agree. Copy that review into the
-repository, for example from the seal's branch to `notes/`, and run on the
-paper's branch:
+aside, because the second review did not let it be sealed. A second review
+that asks for changes gets one revision by itself ("Second review"). To ask
+for another, copy the review into the repository, for example from the
+seal's branch to `notes/`, and run on the paper's branch:
 
 ```bash
 python -m loopgt auto-paper <domain> \
@@ -1046,8 +1068,8 @@ round to a final verdict. If it is approved, graded `SUBSTANTIVE` or
 `INCREMENTAL`, it is merged as a second `research <domain>:<claim>` stage
 and the claim is sealed again, with a new second review; otherwise its
 branch stays aside and the report says why. An interrupted revision goes on
-with the same command. A review file is answered once, unless its revision
-had problems.
+at the next `auto-paper` on the paper's branch. A review file is answered
+once, unless a revision that you asked for had problems.
 
 ### Corrections
 

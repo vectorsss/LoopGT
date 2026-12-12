@@ -45,8 +45,8 @@ class _SecondReviewer:
 
 
 @unittest.skipUnless(shutil.which('git'), 'git is not installed')
-class SealClaimTest(fake_repo.TestCase):
-    """Sealing an approved claim after its pull request was merged."""
+class SealClaimCase(fake_repo.TestCase):
+    """A merged claim, approved and graded SUBSTANTIVE, to seal."""
 
     def setUp(self):
         super().setUp()
@@ -93,6 +93,11 @@ class SealClaimTest(fake_repo.TestCase):
         (self.root /
          fake_repo.PROVED_FILE).write_text('LoopGT.Toy.better_bound\n')
 
+
+@unittest.skipUnless(shutil.which('git'), 'git is not installed')
+class SealClaimTest(SealClaimCase):
+    """Sealing an approved claim after its pull request was merged."""
+
     def test_proved_claim_is_sealed_approved_and_committed(self):
         self._prove()
         outcome = self._seal_claim(delivery.PR)
@@ -120,30 +125,6 @@ class SealClaimTest(fake_repo.TestCase):
                           f'{delivered.commits[0]}:results/README.md'))
         self.assertEqual(delivered.pull_request,
                          'https://github.com/o/r/pull/9')
-
-    def _disagree(self, grade, verdict):
-        """Seals with a second review that says ``grade`` and ``verdict``,
-        and checks that nothing is sealed."""
-        self._prove()
-        outcome = self._seal_claim(delivery.COMMIT,
-                                   _SecondReviewer(grade, verdict))
-        self.assertFalse(outcome.holds)
-        self.assertEqual(outcome.entry, {})
-        self.assertIn('a human decides', outcome.reason)
-        self.assertEqual(seal.level(self.root, f'toy:{_CLAIM}'), seal.DRAFT)
-        self.assertEqual(self._status(), 'candidate')
-        files = fake_repo.git(self.root, 'show', '--name-only', '--format=',
-                              outcome.delivered.commits[0]).split()
-        self.assertIn(f'{_RESULT}/review_second.md', files)
-        self.assertNotIn('sealed.lock', files)
-        self.assertIn(f'VERDICT: {verdict}',
-                      (self.root / _RESULT / 'review_second.md').read_text())
-
-    def test_a_second_review_that_does_not_approve_seals_nothing(self):
-        self._disagree('SUBSTANTIVE', 'REVISE')
-
-    def test_a_second_review_with_a_lower_grade_seals_nothing(self):
-        self._disagree('INCREMENTAL', 'APPROVE')
 
     def test_no_second_reviewer_is_refused_before_any_run(self):
         second = _SecondReviewer()
@@ -337,6 +318,72 @@ class SealClaimTest(fake_repo.TestCase):
         with self.assertRaisesRegex(pipeline.PipelineError, 'agent/'):
             self._seal_claim(delivery.COMMIT)
         self.assertEqual(seal.level(self.root, f'toy:{_CLAIM}'), seal.DRAFT)
+
+
+@unittest.skipUnless(shutil.which('git'), 'git is not installed')
+class SecondReviewTest(SealClaimCase):
+    """What the second review of a claim graded SUBSTANTIVE lets be sealed."""
+
+    def _disagree(self, grade, verdict):
+        """Seals with a second review that says ``grade`` and ``verdict``,
+        and checks that nothing is sealed."""
+        self._prove()
+        outcome = self._seal_claim(delivery.COMMIT,
+                                   _SecondReviewer(grade, verdict))
+        self.assertFalse(outcome.holds)
+        self.assertEqual(outcome.entry, {})
+        self.assertIn('nothing is sealed', outcome.reason)
+        self.assertEqual(seal.level(self.root, f'toy:{_CLAIM}'), seal.DRAFT)
+        self.assertEqual(self._status(), 'candidate')
+        files = fake_repo.git(self.root, 'show', '--name-only', '--format=',
+                              outcome.delivered.commits[0]).split()
+        self.assertIn(f'{_RESULT}/review_second.md', files)
+        self.assertNotIn('sealed.lock', files)
+        self.assertIn(f'VERDICT: {verdict}',
+                      (self.root / _RESULT / 'review_second.md').read_text())
+
+    def test_a_second_review_that_does_not_approve_seals_nothing(self):
+        self._disagree('SUBSTANTIVE', 'REVISE')
+
+    def test_a_second_review_that_approves_as_known_seals_nothing(self):
+        self._disagree('KNOWN', 'APPROVE')
+
+    def test_a_second_review_with_a_lower_grade_seals_at_that_grade(self):
+        self._prove()
+        outcome = self._seal_claim(delivery.COMMIT,
+                                   _SecondReviewer('INCREMENTAL', 'APPROVE'))
+        self.assertTrue(outcome.holds)
+        self.assertEqual(outcome.significance, 'INCREMENTAL')
+        self.assertEqual(seal.level(self.root, f'toy:{_CLAIM}'), seal.AGENT)
+        self.assertEqual(self._status(), 'verified')
+        files = fake_repo.git(self.root, 'show', '--name-only', '--format=',
+                              outcome.delivered.commits[0]).split()
+        self.assertIn(f'{_RESULT}/review_second.md', files)
+        self.assertIn('sealed.lock', files)
+        index = (self.root / 'results/README.md').read_text()
+        self.assertIn('| verified | INCREMENTAL | agent |', index)
+        # Both reviews stay: the first one still grades it SUBSTANTIVE.
+        record = json.loads((self.root / _RESULT / 'result.json').read_text())
+        self.assertEqual(record['review_significance'], 'SUBSTANTIVE')
+
+    def test_a_second_review_of_the_same_content_is_not_asked_again(self):
+        self._prove()
+        second = _SecondReviewer('SUBSTANTIVE', 'REVISE')
+        first = self._seal_claim(delivery.COMMIT, second)
+        self.assertFalse(first.holds)
+        again = self._seal_claim(delivery.COMMIT, second)
+        self.assertEqual(second.calls, 1)
+        self.assertFalse(again.holds)
+        self.assertEqual(again.second_review_run, first.second_review_run)
+
+    def test_a_changed_claim_gets_a_new_second_review(self):
+        self._prove()
+        second = _SecondReviewer('SUBSTANTIVE', 'REVISE')
+        first = self._seal_claim(delivery.COMMIT, second)
+        (self.root / _RESULT / 'evidence.md').write_text('Revised.\n')
+        again = self._seal_claim(delivery.COMMIT, second)
+        self.assertEqual(second.calls, 2)
+        self.assertNotEqual(again.second_review_run, first.second_review_run)
 
 
 if __name__ == '__main__':

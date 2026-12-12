@@ -292,10 +292,10 @@ class _Paper:
         paper_record.save_state(self.root, self.state)
 
     def record_runs(self, line: str, run_ids: Sequence[str]) -> None:
-        """Notes the agent runs of a stage."""
-        if run_ids:
-            self.state.runs.setdefault(line, []).extend(run_ids)
-            self.save()
+        """Notes the agent runs of a stage, each once."""
+        noted = self.state.runs.setdefault(line, [])
+        noted.extend(run for run in run_ids if run not in noted)
+        self.save()
 
     def _used(self) -> float:
         """The weighted tokens that the runs of this command have used."""

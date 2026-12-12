@@ -263,7 +263,8 @@ it is acceptable (`docs/ci.md`).
     audited in a pull request of its own, which sets `approved`
     (`SUBSTANTIVE`) or `verified` (`INCREMENTAL`). A claim graded
     `SUBSTANTIVE` is sealed only after a second review by another model
-    agrees ("Second review"). An approved claim graded `KNOWN` is by
+    approves it: `approved` if it agrees, `verified` if it grades it
+    `INCREMENTAL` ("Second review"). An approved claim graded `KNOWN` is by
     default closed without merging, after the owner has recorded its
     lesson in `agents/review_examples/negative_examples.md`.
 *   A commit message is a subject of at most 72 characters, then, after a
