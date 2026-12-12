@@ -70,7 +70,8 @@ def _cmd_auto_writeup(args: argparse.Namespace, root: pathlib.Path) -> int:
                                cap=args.budget,
                                deliver=args.deliver,
                                permission=common.permission_flag(args),
-                               allow_unlocked=args.allow_unlocked))
+                               allow_unlocked=args.allow_unlocked,
+                               update=args.update))
     print(json.dumps(dataclasses.asdict(outcome), indent=2))
     delivered = outcome.delivered or {}
     print(f'WRITE-UP {outcome.name}: {len(outcome.results)} result(s), '
@@ -141,6 +142,14 @@ def add_commands(commands) -> None:
         'paragraph of the file: the paper is written again, with --drafts '
         'further drafts')
     parser.add_argument(
+        '--update',
+        action='store_true',
+        help='write the new version of the published paper of that name '
+        'from the ledger: a Comparator picks what the results that came '
+        'since change, the writer revises the published text, and the '
+        'verifier reads it again; nothing starts if no result came since '
+        'and no --notes are given')
+    parser.add_argument(
         '--budget',
         type=common.budget,
         help='the cap of the task: the weighted tokens that its runs may '
@@ -163,7 +172,8 @@ def add_commands(commands) -> None:
         choices=(delivery.COMMIT, delivery.PUSH, delivery.PR),
         default=delivery.COMMIT,
         help='how far the paper is delivered. Its branch, writeup/<name>, '
-        'is always made on this machine; push: also push it; pr: also open '
+        'or writeup/<name>-<stamp> for an update, is always made on this '
+        'machine; push: also push it; pr: also open '
         'its pull request, which a person reads and merges (default: '
         'commit)')
     parser.set_defaults(run=_cmd_auto_writeup)

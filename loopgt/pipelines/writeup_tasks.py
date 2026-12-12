@@ -186,17 +186,71 @@ def _result_lines(root: pathlib.Path, rows: Sequence[writeups.Row]) -> list:
     return lines
 
 
-def compare_task(root: pathlib.Path, domain: str, name: str) -> str:
-    """Returns the task of the Comparator for a paper of a domain."""
+def compare_rows(root: pathlib.Path, domain: str,
+                 update: Mapping[str, Any] | None) -> list[writeups.Row]:
+    """The results that a Comparator chooses from: those that a paper of the
+    domain may cover, or for a new version of a published paper those of
+    its last version that a paper may still cover and the new ones."""
     rows = writeups.candidates(root, domain)
-    lines = [
-        f'Choose the results of the domain `{domain}` that make one paper, '
-        f'the paper `{name}`.', '',
-        f'This run compares: follow `{COMPARE_PROMPT}` in place of '
-        f'`{WRITE_PROMPT}`. Write no LaTeX, start no other agent and change '
-        'no file of this work tree.', '', '## The results that a paper may '
-        'cover', '', *_result_lines(root, rows), '',
-        f'Write your choice to {SELECTION_NAME} in your run directory '
+    if not update:
+        return rows
+    by_id = {row.result: row for row in rows}
+    return [
+        by_id[result]
+        for result in dict.fromkeys([*update['results'], *update['fresh']])
+        if result in by_id
+    ]
+
+
+def compare_task(root: pathlib.Path,
+                 domain: str,
+                 name: str,
+                 update: Mapping[str, Any] | None = None) -> str:
+    """Returns the task of the Comparator for a paper of a domain, or for
+    the new version of a published paper (``update``, the record's)."""
+    rows = compare_rows(root, domain, update)
+    if not update:
+        lines = [
+            f'Choose the results of the domain `{domain}` that make one '
+            f'paper, the paper `{name}`.', '',
+            f'This run compares: follow `{COMPARE_PROMPT}` in place of '
+            f'`{WRITE_PROMPT}`. Write no LaTeX, start no other agent and '
+            'change no file of this work tree.', '', '## The results that a '
+            'paper may cover', '', *_result_lines(root, rows)
+        ]
+    else:
+        listed = [row.result for row in rows]
+        published = [result for result in update['results'] if result in listed]
+        gone = [result for result in update['results'] if result not in listed]
+        lines = [
+            f'Choose the results of the new version of the paper `{name}` of '
+            f'the domain `{domain}`.', '',
+            f'This run compares: follow `{COMPARE_PROMPT}`, and its section '
+            f'"A new version of a published paper", in place of '
+            f'`{WRITE_PROMPT}`. Write no LaTeX, start no other agent and '
+            'change no file of this work tree.', '', '## The published '
+            'version', '',
+            f'In `{writeups.folder(name)}/`, from commit `{update["commit"]}`: '
+            f'"{update["title"]}", with the results ' +
+            ', '.join(f'`{result}`' for result in update['results']) + ', in '
+            'its order.'
+        ]
+        if gone:
+            lines += [
+                '', 'A paper may no longer cover ' +
+                ', '.join(f'`{result}`' for result in gone) +
+                ': the new version leaves it out.'
+            ]
+        lines += [
+            '', '## The results of the published version that a paper may '
+            'still cover', '', *(_result_lines(
+                root, [row for row in rows if row.result in published]) or
+                                 ['None.']), '',
+            '## The results that came since', '', *_result_lines(
+                root, [row for row in rows if row.result not in published])
+        ]
+    lines += [
+        '', f'Write your choice to {SELECTION_NAME} in your run directory '
         '(`LOOPGT_RUN_DIR`).'
     ]
     return '\n'.join(lines) + '\n'
@@ -234,10 +288,27 @@ def write_task(root: pathlib.Path, state: Mapping[str, Any]) -> str:
         'order', '', *_result_lines(root, rows), '',
         '## The keys that the paper may cite', '', *_key_lines(root, state)
     ]
+    update = state.get('update')
     if state.get('why'):
-        lines += ['', '## Why these results make one paper', '', state['why']]
+        lines += [
+            '', '## What the new version changes' if update else
+            '## Why these results make one paper', '', state['why']
+        ]
     lines += _asked_lines(state)
     drafts = state['drafts']
+    if update and not drafts:
+        lines += [
+            '', '## The published version', '',
+            f'The folder holds the paper as published at commit '
+            f'`{update["commit"]}`, "{update["title"]}", which covers ' +
+            ', '.join(f'`{result}`' for result in update['results']) +
+            '. Its files are your last draft: write the new version by '
+            'revising them, not anew. Keep what still holds, with its order, '
+            'its proofs and its remarks, and change what the results above '
+            'ask. A result that the new version does not cover keeps no '
+            'theorem and no label of its own: where the text still needs '
+            'it, say what implies it.'
+        ]
     if drafts:
         last = drafts[-1]
         review = review_of(state, last) or {}

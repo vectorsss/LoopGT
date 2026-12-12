@@ -46,6 +46,12 @@ for a revision, whatever the verifier said, and every later run of the
 task is told it. The menu is then that of a draft that was not accepted,
 with ``drafts`` further drafts.
 
+A new version of a published paper
+==================================
+
+With ``update`` the command writes the new version of a paper that is
+published, from what ``main`` holds (``writeup_update``).
+
 The default policy takes them in that order. The order is fixed by what
 each needs, so no Orchestrator is asked. A run that does not start or
 fails, or whose file does not pass its check, ends the invocation: the
@@ -92,6 +98,7 @@ from loopgt.pipelines import pipeline
 from loopgt.pipelines import seal_solutions
 from loopgt.pipelines import writeup_build
 from loopgt.pipelines import writeup_tasks
+from loopgt.pipelines import writeup_update
 from loopgt.records import unit_runs
 from loopgt.records import writeups
 
@@ -142,6 +149,8 @@ class WriteupOptions:
             branch is always made, on this machine.
         permission: The permission level of the runs, or None.
         allow_unlocked: Start runs even if ``freeze.check`` fails.
+        update: Write the new version of the published paper (module
+            docstring, "A new version of a published paper").
     """
     domain: str
     name: str
@@ -153,6 +162,7 @@ class WriteupOptions:
     deliver: str = delivery.COMMIT
     permission: str | None = None
     allow_unlocked: bool = False
+    update: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
@@ -220,6 +230,36 @@ def _load(root: pathlib.Path, options: WriteupOptions, base: str) -> dict:
     return found
 
 
+def _load_update(root: pathlib.Path, options: WriteupOptions,
+                 repository: delivery.Repository, base: str) -> dict:
+    """Returns the record of the new version of a published paper
+    (``writeup_update``).
+
+    The record of a task that updates the folder as it is now goes on; any
+    other record of the paper is kept beside it, and a new task starts.
+
+    Raises:
+        PipelineError: If there is nothing to update.
+    """
+    name = options.name
+    found = _load(root, options, base)
+    if ((found.get('update') or
+         {}).get('tree') == writeup_update.tree(repository, name)):
+        return found
+    begun = writeup_update.begin(root, repository, name, options.domain,
+                                 branch_of(name),
+                                 bool(options.notes or options.results))
+    path = state_path(root, name)
+    if path.is_file():
+        path.replace(
+            path.with_name(f'{name}.{found.get("base", "")[:12]}.json'))
+    state = _load(root, options, base)
+    state.update(begun)
+    if not (begun['update']['fresh'] or options.results):
+        writeup_update.keep(state)
+    return state
+
+
 def _ask(state: dict, name: str, notes: Sequence[str]) -> None:
     """Takes what a person who read the last draft asks for (module
     docstring, "The menu").
@@ -232,6 +272,14 @@ def _ask(state: dict, name: str, notes: Sequence[str]) -> None:
     """
     asked = state['asked']
     if asked and asked[-1]['notes'] == list(notes):
+        return
+    update = state.get('update')
+    if not state['drafts'] and update:
+        # They are notes on the published version, which the first draft
+        # revises, even where a Comparator kept its results.
+        asked.append({'drafts': 0, 'notes': list(notes)})
+        if state.pop('unchanged', None) and not state['results']:
+            writeup_update.keep(state)
         return
     if not state['drafts']:
         raise pipeline.PipelineError(
@@ -279,8 +327,8 @@ class Task:
 
     @property
     def branch(self) -> str:
-        """The paper's branch."""
-        return branch_of(self.state['name'])
+        """The paper's branch: that of its new version for an update."""
+        return self.state.get('branch') or branch_of(self.state['name'])
 
     def _save(self) -> None:
         path = state_path(self.root, self.state['name'])
@@ -321,7 +369,7 @@ class Task:
         """The actions allowed now (module docstring, "The menu")."""
         stop = actions.Offer(actions.STOP)
         state = self.state
-        if self.halted:
+        if self.halted or state.get('unchanged'):
             return [stop]
         delivered = state.get('delivered')
         if delivered:
@@ -373,6 +421,8 @@ class Task:
                     'the next step of the paper')
         if self.state.get('delivered'):
             why = 'the paper is delivered'
+        elif self.state.get('unchanged'):
+            why = self.state['unchanged']
         elif self.halted:
             why = self.halted
         elif self._drafts_left() <= 0:
@@ -438,14 +488,16 @@ class Task:
         return record.run_id
 
     def compare(self) -> str:
-        """Has a Comparator pick the results and the title."""
+        """Has a Comparator pick the results and the title, or those of the
+        new version of a published paper."""
+        update = self.state.get('update')
         candidates = [
-            row.result
-            for row in writeups.candidates(self.root, self.state['domain'])
+            row.result for row in writeup_tasks.compare_rows(
+                self.root, self.state['domain'], update)
         ]
         run_id = self._run(
             WRITER, self.state['base'], lambda tree: writeup_tasks.compare_task(
-                tree, self.state['domain'], self.state['name']),
+                tree, self.state['domain'], self.state['name'], update),
             lambda tree: None)
         if run_id is None:
             return self.halted
@@ -455,6 +507,14 @@ class Task:
         if chosen is None:
             return self._halt(f'what the Comparator of run {run_id} wrote is '
                               'not used: ' + '; '.join(wrong))
+        if update and not self.state['asked'] and (
+                chosen['results'], chosen['title']) == (update['results'],
+                                                        update['title']):
+            self.state['unchanged'] = (
+                f'the Comparator of run {run_id} keeps the paper as it is: '
+                f'{chosen["why"]}')
+            self._save()
+            return self.state['unchanged']
         self.state.update(chosen, chosen_by=run_id)
         self._save()
         return (
@@ -645,7 +705,7 @@ class Task:
         facts = self._facts(verifier=review['run_id'],
                             commit=last['commit'],
                             source=last['digest'],
-                            runs=tuple(state['run_ids']))
+                            runs=writeup_update.runs(state, state['run_ids']))
         try:
             with seal_solutions.fresh_tree(self.root, self.repository,
                                            last['commit']) as tree:
@@ -682,10 +742,12 @@ class Task:
         built = state['built']
         before = state.get('delivered') or {}
         body = _pull_request_body(self.root, state)
+        subject = ('Update the paper'
+                   if state.get('update') else 'Add the paper')
         try:
             delivered = delivery.publish(self.repository, self.options.deliver,
                                          self.branch, [built['commit']],
-                                         f'Add the paper {state["name"]}', body)
+                                         f'{subject} {state["name"]}', body)
             if delivered.pull_request and state['asked']:
                 # The pull request may be that of the paper as it was.
                 self.repository.edit_pull_request(self.branch, body)
@@ -706,7 +768,8 @@ class Task:
         if not before:
             inbox.add(
                 self.root, self.unit,
-                f'The paper "{state["title"]}" is written, on {where}: '
+                ('A new version of the paper' if state.get('update') else
+                 'The paper') + f' "{state["title"]}" is written, on {where}: '
                 f'{len(state["results"])} result(s), accepted by the '
                 f'verifier of run {built["verifier"]}, an agent.',
                 'Your reading. Everything a paper says is public text, and '
@@ -728,12 +791,24 @@ class Task:
 def _pull_request_body(root: pathlib.Path, state: Mapping[str, Any]) -> str:
     """The description of the pull request of a paper that is built."""
     built = state['built']
+    update = state.get('update')
     rows, _ = writeups.rows(root, state['domain'], state['results'])
     lines = [
-        f'The paper "{state["title"]}", written by the write-up pipeline '
-        f'(`python -m loopgt auto-writeup`), in '
-        f'`{writeups.folder(state["name"])}/`.', '',
-        '| Theorem | Result | Trust level | Review level |', '|---|---|---|---|'
+        ('A new version of the paper' if update else 'The paper') +
+        f' "{state["title"]}", written by the write-up pipeline '
+        f'(`python -m loopgt auto-writeup' + (' --update' if update else '') +
+        f'`), in `{writeups.folder(state["name"])}/`.'
+    ]
+    if update:
+        lines += [
+            '', f'It revises the version of commit `{update["commit"]}`, '
+            'which covered ' +
+            ', '.join(f'`{result}`' for result in update['results']) + '.' +
+            (f' What changes: {state["why"]}' if state.get('why') else '')
+        ]
+    lines += [
+        '', '| Theorem | Result | Trust level | Review level |',
+        '|---|---|---|---|'
     ]
     lines += [
         f'| {built["numbers"].get(row.result, "-")} | `{row.result}` | '
@@ -783,10 +858,7 @@ def _check(root: pathlib.Path, options: WriteupOptions,
     if options.deliver not in delivery.LEVELS:
         raise pipeline.PipelineError(
             f'unknown delivery level "{options.deliver}"')
-    if (root / writeups.folder(options.name)).exists():
-        raise pipeline.PipelineError(
-            f'{writeups.folder(options.name)} exists: a paper is written '
-            'once, and built again with `python -m loopgt build-writeup`')
+    writeup_update.check(root, options.name, options.domain, options.update)
     if options.results:
         _, wrong = writeups.rows(root, options.domain, options.results)
         if wrong:
@@ -824,10 +896,11 @@ def auto_writeup(
 
     Raises:
         PipelineError: If this runs inside an agent's run, the options do
-            not fit, the paper's folder exists, the paper cannot cover a
-            result that the operator named, the domain has none that a
-            paper may cover, a tool of the build is missing, or HEAD is not
-            on ``main``.
+            not fit, the paper's folder exists, or for an update does not
+            or has nothing to update, the paper cannot cover a result that
+            the operator named, the domain has none that a paper may
+            cover, a tool of the build is missing, or HEAD is not on
+            ``main``.
         delivery.DeliveryError: If the work tree has uncommitted changes.
         run_record.RunRefusedError: If a role would run at a permission
             level that a headless run cannot work at.
@@ -855,7 +928,9 @@ def auto_writeup(
                                     executor=executor,
                                     log=log,
                                     roles=(WRITER, VERIFIER))
-    state = _load(root, options, repository.git('rev-parse', 'HEAD'))
+    head = repository.git('rev-parse', 'HEAD')
+    state = (_load_update(root, options, repository, head)
+             if options.update else _load(root, options, head))
     if options.results and not state['results']:
         state.update(results=list(options.results),
                      title=options.title,
@@ -868,7 +943,9 @@ def auto_writeup(
             ', '.join(state['results']) + '. Leave --results and --title out '
             'to go on with it, or delete ' +
             str(state_path(root, options.name).relative_to(root)) +
-            ' and the branch ' + branch_of(options.name) + ' to start again')
+            ' and the branch ' +
+            (state.get('branch') or branch_of(options.name)) +
+            ' to start again')
     if options.notes:
         _ask(state, options.name, options.notes)
     task = Task(root, options, state, context, repository, build_runner)

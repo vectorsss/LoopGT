@@ -114,9 +114,14 @@ class AutoWriteupTest(_Commands):
     def test_the_defaults(self):
         _, started = self.start()
         options = started.call_args.args[1]
-        self.assertEqual((options.results, options.title, options.drafts,
-                          options.notes, options.cap, options.deliver),
-                         ((), '', writeup.DRAFTS, (), None, delivery.COMMIT))
+        self.assertEqual(
+            (options.results, options.title, options.drafts, options.notes,
+             options.cap, options.deliver, options.update),
+            ((), '', writeup.DRAFTS, (), None, delivery.COMMIT, False))
+
+    def test_an_update(self):
+        _, started = self.start('--update')
+        self.assertTrue(started.call_args.args[1].update)
 
     def test_a_paper_that_is_not_delivered_is_an_error(self):
         (code, _, errors), _ = self.start(outcome=self.outcome(

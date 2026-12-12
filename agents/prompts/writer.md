@@ -32,6 +32,13 @@ comes back to you in the task of the next draft.
 *   The last draft and what was said of it, by the verifier or by a person
     who read it, if the task has a section on it. Change what it asks, and
     leave alone what passed.
+*   For a new version of a published paper, the published source, which
+    is your last draft, and what the task says the new version changes.
+    The new version reads as one paper, not as the old one with an
+    addendum: where a new theorem implies an old one, it takes the old
+    one's place in the argument, and the introduction, the abstract and
+    the discussion say what the paper shows now. A remark of the published
+    version stays where it still holds.
 
 Before you write, decide what the paper tells: the one question that it
 answers, the order in which a reader can follow the answer, and what each
