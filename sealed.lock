@@ -1763,6 +1763,34 @@
       ],
       "sealed_at": "2026-12-07T02:07:21+00:00"
     },
+    "affine_congestion:k_uniform_symmetric_upper_1072741752_over_793515661": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "affine_congestion@k_uniform_symmetric",
+        "side": "upper",
+        "theorem": "LoopGT.AffineCongestion.KUniformSymmetricUpper1072741752Over793515661.solution",
+        "value": "1072741752/793515661"
+      },
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/claims/k_uniform_symmetric_upper_1072741752_over_793515661.json": "72d513b99ec0c038102edd0a5861ee8dfc1b13640739b40a003b85b03354c623",
+        "lean/LoopGT/Domains/AffineCongestion/Claims/KUniformSymmetricUpper1072741752Over793515661.lean": "de54aaae829cf4f18ddc93cdadfa311b4051731005e5549533272306c1a02795"
+      },
+      "imports": {
+        "domains/affine_congestion/challenges/k_uniform_symmetric.json": "73e7a9584ff4a495a2bf82e27e834d9c28ada01142a4c4dd925acb5381ab1286",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/KUniformSymmetric.lean": "ed6e2ed2aebe5f16aaecbfb5373f07f492bbdc22bb46211a5efdda1776c0051c",
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "affine_congestion@k_uniform_symmetric/calibration/20261206T222524Z"
+      ],
+      "sealed_at": "2026-12-12T09:40:48+00:00"
+    },
     "affine_congestion:k_uniform_symmetric_upper_2000_over_1469": {
       "derived": {
         "axioms": [
@@ -2512,6 +2540,34 @@
         "maximin_share@mms_three_agents_goods/calibration/20261210T010302Z"
       ],
       "sealed_at": "2026-12-10T07:02:01+00:00"
+    },
+    "maximin_share:mms_three_agents_goods_upper_1_over_25": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "maximin_share@mms_three_agents_goods",
+        "side": "upper",
+        "theorem": "LoopGT.MaximinShare.MmsThreeAgentsGoodsUpper1Over25.solution",
+        "value": "1/25"
+      },
+      "domain": "maximin_share",
+      "files": {
+        "domains/maximin_share/claims/mms_three_agents_goods_upper_1_over_25.json": "640713a7fc780f49f029acdf8117699aa57f22b233e584c5d07731bcbb44c8c6",
+        "lean/LoopGT/Domains/MaximinShare/Claims/MmsThreeAgentsGoodsUpper1Over25.lean": "77d01f9a7ea2067a6e6f878eb79287a33da70b7a793c503266de6bc7b17672b1"
+      },
+      "imports": {
+        "domains/maximin_share/challenges/mms_three_agents_goods.json": "bf30c34a5d9c4d5fe88984ebf3f394b3f0fa0cf331a1895b26b860e99bb1c9a9",
+        "lean/LoopGT/Domains/MaximinShare/Challenges/MmsThreeAgentsGoods.lean": "beef8fec87b52d2833c7db22330582d2363439f1b88de5d68d84ba794259aff4",
+        "lean/LoopGT/Domains/MaximinShare/Setup.lean": "73792c8a7db7875e764e09d056fa7c764c920dfd0a66debf65c6d31983aa39e2"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "maximin_share@mms_three_agents_goods/calibration/20261210T010302Z"
+      ],
+      "sealed_at": "2026-12-12T09:43:11+00:00"
     },
     "maximin_share@mms_three_agents_goods": {
       "domain": "maximin_share",
