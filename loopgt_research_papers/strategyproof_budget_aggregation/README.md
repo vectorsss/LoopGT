@@ -5,10 +5,10 @@
 *   Author: LoopGT
 *   Domain: `budget_aggregation`
 *   Licence of this folder: CC-BY-4.0. The code of the repository is Apache-2.0.
-*   `paper.pdf`: sha256 `-`. It is built from `latex/`.
+*   `paper.pdf`: sha256 `b8853502afec0a1f3a4798e652844e84e94cad201599436956825c4e8aba5b9b`. It is built from `latex/`.
 *   `latex/references.bib`: sha256 `83a55e98cbdc04bafbb98d0f2596869a77099660ae05c6324e003bf5d81e4be9`, generated from the source records as they were at that build.
-*   Checked: no verifier has accepted this source.
-*   Made by the runs: -. Their records are on the machine that ran them, not in the repository.
+*   Checked: run `20261212T101656Z-reviewer-claude-code-125b` read the source at commit `a657feb2a969da253164db153ea1ed1b08781fa0` (sha256 of the writer's files `09175493636cbc08fee265900d8cf7c2091c8d0116850ec8f450770ebe40de91`), compared each theorem with its Lean statement, and accepted the paper. It is an agent's reading, and no person's.
+*   Made by the runs: `20261211T165126Z-writer-claude-code-12bb`, `20261211T170451Z-reviewer-claude-code-33be`, `20261211T170927Z-writer-claude-code-c7d6`, `20261211T171238Z-reviewer-claude-code-57e8`, `20261212T093209Z-writer-claude-code-b37e`, `20261212T093332Z-writer-claude-code-2e4c`, `20261212T094053Z-reviewer-claude-code-29b5`, `20261212T094814Z-writer-claude-code-69cb`, `20261212T095038Z-reviewer-claude-code-5a7b`, `20261212T095828Z-writer-claude-code-1fba`, `20261212T100221Z-reviewer-claude-code-16fb`, `20261212T101512Z-writer-claude-code-24fc`, `20261212T101656Z-reviewer-claude-code-125b`. Their records are on the machine that ran them, not in the repository.
 
 ## How it was made
 
@@ -20,10 +20,10 @@ What stands behind a theorem is its trust level, which says what checked the pro
 
 | Theorem | Result | Lean theorem | File | Trust level | Review level | Status |
 |---|---|---|---|---|---|---|
-| - | `every_norm_proportional_proof` | `LoopGT.BudgetAggregation.EveryNormProportionalProof.solution` | `lean/LoopGT/Domains/BudgetAggregation/Claims/EveryNormProportionalProof.lean` | L1 | agent | verified |
-| - | `efficient_strategyproof_dictatorship_proof` | `LoopGT.BudgetAggregation.EfficientStrategyproofDictatorshipProof.solution` | `lean/LoopGT/Domains/BudgetAggregation/Claims/EfficientStrategyproofDictatorshipProof.lean` | L1 | agent | verified |
-| - | `proportional_unanimous_four_projects_proof` | `LoopGT.BudgetAggregation.ProportionalUnanimousFourProjectsProof.solution` | `lean/LoopGT/Domains/BudgetAggregation/Claims/ProportionalUnanimousFourProjectsProof.lean` | L1 | agent | verified |
-| - | `unanimity_restores_possibility` | `LoopGT.BudgetAggregation.UnanimityRestoresPossibility.unanimityRestoresPossibility` | `lean/LoopGT/Domains/BudgetAggregation/Claims/UnanimityRestoresPossibility.lean` | L1 | agent | verified |
+| 1 | `every_norm_proportional_proof` | `LoopGT.BudgetAggregation.EveryNormProportionalProof.solution` | `lean/LoopGT/Domains/BudgetAggregation/Claims/EveryNormProportionalProof.lean` | L1 | agent | verified |
+| 2 | `efficient_strategyproof_dictatorship_proof` | `LoopGT.BudgetAggregation.EfficientStrategyproofDictatorshipProof.solution` | `lean/LoopGT/Domains/BudgetAggregation/Claims/EfficientStrategyproofDictatorshipProof.lean` | L1 | agent | verified |
+| 3 | `proportional_unanimous_four_projects_proof` | `LoopGT.BudgetAggregation.ProportionalUnanimousFourProjectsProof.solution` | `lean/LoopGT/Domains/BudgetAggregation/Claims/ProportionalUnanimousFourProjectsProof.lean` | L1 | agent | verified |
+| 4 | `unanimity_restores_possibility` | `LoopGT.BudgetAggregation.UnanimityRestoresPossibility.unanimityRestoresPossibility` | `lean/LoopGT/Domains/BudgetAggregation/Claims/UnanimityRestoresPossibility.lean` | L1 | agent | verified |
 
 The levels are those of `docs/trust_levels.md` and `docs/review_modes.md`, as the ledger gives them for this commit. Below the review level `human`, no result is final.
 
