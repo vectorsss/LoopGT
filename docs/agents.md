@@ -821,7 +821,7 @@ entry per candidate, and with `--survey` one object.
 | `challenge-sources <d> [<question>...]` | for each sealed challenge without records of its sources, one Setup Reviewer that writes them from the challenge, its calibration and its reviews, with the list of those its reviews could not read in full, without a search (`docs/source_records.md`, "Where") | itself, with `--deliver commit` or more: one commit on a `records/` branch |
 | `calibrate [<d>...]` | one Prover per domain on the open `nonempty` and `calibration` targets, then a report in `runs/calibration_report.md` built from the audit and the run records | the Prover, on an `agent/` branch: one commit per proved target; then `calibrate` the record of runs |
 | `seal-solutions` | after solutions are merged: seals each that is still a draft without a review, after an audit in a fresh work tree of HEAD with no credentials, sets it `verified`, regenerates `results/README.md` and retires the open questions that sealed solutions settle; with nothing to seal, it still regenerates an index that is out of date; a reduction waits until its hypothesis is sealed; starts no agent (`docs/review_modes.md`, "Solutions") | itself, with `--deliver commit` or more: one commit on a `seal/` branch |
-| `auto-writeup <d> <name>` | a paper about results of a domain that machines checked: a Comparator picks them, unless `--results` names them, a Writer writes the LaTeX, a Reviewer reads each theorem against its Lean statement, and code generates every fact of a result, checks each draft and builds the PDF (below, "A paper about results") | itself, on the branch `writeup/<name>`: each draft, then the built paper; `--deliver push` or `pr` takes it further, and the pull request waits for a person |
+| `auto-writeup <d> <name>` | a paper about results of a domain that machines checked: a Comparator picks them, unless `--results` names them, a Writer writes the LaTeX, a Reviewer reads each theorem against its Lean statement, and code generates every fact of a result, checks each draft and builds the PDF (below, "A paper about results") | itself, on the branch `writeup/<name>`, or `writeup/<name>-<stamp>` for the new version of a published paper (`--update`): each draft, then the built paper; `--deliver push` or `pr` takes it further, and the pull request waits for a person |
 | `build-writeup <name>` | builds a paper of the work tree again from its source and the records; starts no agent | nothing: it changes the paper's folder in the work tree |
 | `seal-claim <id>` | after an approved claim is merged: for the grade `SUBSTANTIVE`, first a blind second review by another model, set by `LOOPGT_*_SECOND_REVIEWER`, and nothing sealed unless it agrees; then seals the claim from the review run named in `result.json`, audits it and, if it holds, sets `approved` for the grade `SUBSTANTIVE` and `verified` otherwise, and regenerates `results/README.md` (`docs/review_modes.md`, "Sealing an approved claim" and "Second review") | itself, with `--deliver commit` or more: one commit on a `seal/` branch |
 
@@ -1541,6 +1541,7 @@ python -m loopgt auto-writeup <d> <name> --budget 5M    # a Comparator picks the
 python -m loopgt auto-writeup <d> <name> --results <id> <id> --title "..." \
     --budget 5M --deliver pr
 python -m loopgt auto-writeup <d> <name> --notes <file> --deliver pr  # revise it as a person asks
+python -m loopgt auto-writeup <d> <name> --update --deliver pr  # its new version, after new results
 python -m loopgt build-writeup <name>                   # build it again; no agent
 ```
 
@@ -1578,6 +1579,21 @@ it, which code alone writes from the records.
     request. The writer and the verifier of every later draft are told the
     notes, `--drafts` counts anew, and the delivery pushes the new paper to
     the same branch and renews the description of its pull request.
+*   **A new version.** A paper is written once and the ledger goes on.
+    `--update` writes the new version of a published paper from what
+    `main` holds, on any machine. Code reads the published version from
+    its folder and lists the results that a paper may cover which it does
+    not, among those that changed since the folder's last commit; with
+    none, and no `--notes`, nothing starts. A Comparator, in the update
+    form of its prompt, keeps each published result unless a new one
+    implies it, adds the new ones that belong to the paper's question,
+    keeps the title unless what the paper shows changed, and says what
+    changes, theorem by theorem; if it keeps the paper as it is, nothing
+    more starts. The writer's first draft revises the published source,
+    the verifier reads the whole as for any paper, and the paper goes on
+    the branch `writeup/<name>-<stamp>`, whose pull request a person
+    merges. Its README names the runs of every version. `--notes` with
+    `--update` are notes on the published text, and need no new result.
 *   **What code writes.** `latex/main.tex`, the frame: the class and the
     packages, the title with the footnote on how the paper was made, the
     author "LoopGT", and the theorem environments. It reads the writer's

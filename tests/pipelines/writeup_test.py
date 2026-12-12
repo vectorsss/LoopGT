@@ -509,6 +509,163 @@ class NotesTest(_Case):
             self.write_up(notes=self.notes)
 
 
+STRONGER = 'stronger_bound'
+# The source of the new version, which covers both results.
+UPDATED = {
+    **TEXTS, 'body.tex':
+        BODY + '\\begin{theorem}\\label{res:stronger_bound}\n'
+        'The ratio is at most $3/2$.\n\\end{theorem}\n'
+}
+UPDATE_SELECTION = {
+    'title': TITLE,
+    'results': [RESULT, STRONGER],
+    'why': 'Theorem 2 adds the bound 3/2, which strengthens Theorem 1.'
+}
+
+
+def update_verdict() -> dict:
+    """What a verifier wrote of the new version of the test's paper."""
+    found = verdict()
+    found['theorems'].append({
+        'result': STRONGER,
+        'reading': 'For every instance the ratio is at most 3/2.',
+        'faithful': True,
+        'note': ''
+    })
+    return found
+
+
+class UpdateTest(_Case):
+    """The new version of a published paper."""
+
+    def setUp(self):
+        super().setUp()
+        self.agents = Agents([SELECTION], [TEXTS], [verdict()])
+        self.first = self.write_up()
+        fake_repo.git(self.root, 'merge', '-q', '--ff-only',
+                      'writeup/toy_bound')
+        self.published = fake_repo.git(self.root, 'rev-parse', 'HEAD')
+        self.agents = Agents()
+
+    def add_result(self) -> None:
+        """Adds a second result that a paper may cover, on main."""
+        fake_repo.write_claim(self.root, claim=STRONGER, namespaced=True)
+        writeups_test.write_result(self.root,
+                                   id=STRONGER,
+                                   claim='A stronger bound.',
+                                   lean_theorem=fake_repo.claim_names(
+                                       claim=STRONGER, namespaced=True)[0])
+        # write_result writes the record of better_bound: move it.
+        (self.root / 'results' / STRONGER).mkdir(parents=True, exist_ok=True)
+        (self.root / 'results' / RESULT / 'result.json').replace(
+            self.root / 'results' / STRONGER / 'result.json')
+        fake_repo.git(self.root, 'checkout', '-q', '--',
+                      f'results/{RESULT}/result.json')
+        fake_repo.hand_seal(self.root, f'toy:{STRONGER}')
+        fake_repo.git(self.root, 'add', '-A')
+        fake_repo.git(self.root, 'commit', '-q', '-m', 'Add a stronger bound')
+
+    def test_a_new_result_gives_a_new_version(self):
+        self.add_result()
+        self.agents = Agents([UPDATE_SELECTION], [UPDATED], [update_verdict()])
+        outcome = self.write_up(update=True)
+        self.assertEqual(self.actions(outcome),
+                         ['compare', 'write', 'verify', 'deliver', 'stop'])
+        self.assertEqual(outcome.results, (RESULT, STRONGER))
+        self.assertRegex(outcome.branch, r'^writeup/toy_bound-\d{4}-\d{4}$')
+        self.assertEqual(
+            fake_repo.git(self.root, 'log', '--format=%s',
+                          f'main..{outcome.branch}').splitlines(),
+            ['Build paper toy_bound', 'Draft paper toy_bound'])
+        compare, write = self.agents.tasks_of(writeup.WRITER)
+        self.assertIn('## The published version', compare)
+        self.assertIn(f'*   `{STRONGER}`:', compare.split('came since')[1])
+        self.assertIn('## What the new version changes', write)
+        self.assertIn(UPDATE_SELECTION['why'], write)
+        self.assertIn('Its files are your last draft', write)
+        # The README names the runs of both versions; the record of the
+        # first is kept beside the new one.
+        facts = writeups.parse_readme(NAME,
+                                      self.show(outcome.branch, 'README.md'))
+        self.assertEqual(len(facts.runs), 6)
+        self.assertEqual(facts.numbers, {RESULT: '1', STRONGER: '2'})
+        self.assertEqual(
+            len(list(writeup.state_path(self.root, NAME).parent.iterdir())), 2)
+        fake_repo.git(self.root, 'checkout', '-q', outcome.branch)
+        self.assertEqual(writeups.problems(self.root), [])
+
+    def test_the_writer_starts_from_the_published_source(self):
+        self.add_result()
+        seen = []
+
+        def draft(tree: pathlib.Path) -> None:
+            body = tree / LATEX / 'body.tex'
+            seen.append(body.read_text())
+            body.write_text(UPDATED['body.tex'])
+
+        self.agents = Agents([UPDATE_SELECTION], [draft], [update_verdict()])
+        self.assertIsNotNone(self.write_up(update=True).delivered)
+        self.assertEqual(seen, [BODY])
+
+    def test_nothing_new_starts_nothing(self):
+        with self.assertRaisesRegex(pipeline.PipelineError,
+                                    'nothing to update'):
+            self.write_up(update=True)
+        self.assertEqual(self.agents.tasks, [])
+
+    def test_notes_alone_revise_the_published_text(self):
+        notes = ('Say what is known before the model.',)
+        self.agents = Agents([], [{
+            **TEXTS, 'body.tex': BODY + '\nMore.\n'
+        }], [verdict()])
+        outcome = self.write_up(update=True, notes=notes)
+        self.assertEqual(self.actions(outcome),
+                         ['write', 'verify', 'deliver', 'stop'])
+        self.assertEqual(outcome.results, (RESULT,))
+        write, = self.agents.tasks_of(writeup.WRITER)
+        self.assertIn(f'*   {notes[0]}', write)
+        self.assertIn('## The published version', write)
+
+    def test_a_comparator_may_keep_the_paper_as_it_is(self):
+        self.add_result()
+        self.agents = Agents([{**SELECTION, 'why': 'Another question.'}])
+        outcome = self.write_up(update=True)
+        self.assertEqual(self.actions(outcome), ['compare', 'stop'])
+        self.assertIn('keeps the paper as it is: Another question.',
+                      outcome.ended)
+        self.assertIsNone(outcome.delivered)
+        # Started again, it starts nothing more.
+        self.agents = Agents()
+        self.assertIn('keeps the paper as it is',
+                      self.write_up(update=True).ended)
+        self.assertEqual(self.agents.tasks, [])
+
+    def test_started_again_it_goes_on_with_its_version(self):
+        self.add_result()
+        self.agents = Agents([UPDATE_SELECTION], [None])
+        first = self.write_up(update=True)
+        self.agents = Agents([], [UPDATED], [update_verdict()])
+        outcome = self.write_up(update=True)
+        self.assertEqual(outcome.results, (RESULT, STRONGER))
+        self.assertEqual(
+            self.agents.tasks_of(
+                writeup.WRITER)[0].count('## The published version'), 1)
+        self.assertIsNotNone(outcome.delivered)
+        self.assertEqual(first.title, outcome.title)
+
+    def test_an_update_needs_a_published_paper(self):
+        with self.assertRaisesRegex(pipeline.PipelineError, 'does not exist'):
+            self.write_up(update=True, name='other_paper')
+        with self.assertRaisesRegex(pipeline.PipelineError,
+                                    'one of the domain toy, not other'):
+            self.write_up(update=True, domain='other')
+
+    def test_without_update_a_published_paper_is_refused(self):
+        with self.assertRaisesRegex(pipeline.PipelineError,
+                                    '--update writes its new version'):
+            self.write_up()
+
+
 class DeliveryTest(_Case):
     """A paper that is built, on its way out."""
 

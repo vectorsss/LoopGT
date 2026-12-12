@@ -55,3 +55,26 @@ else:
 *   No other field.
 
 Code checks the file against the list before anything is written.
+
+## A new version of a published paper
+
+When your task names a published paper, it lists the results of that
+version that a paper may still cover and the results that came since. You
+choose the results of its next version, in the same file:
+
+*   Keep each published result, unless one that came since implies it, or
+    makes it a special case not worth a theorem of its own: then the new
+    one takes its place in the order.
+*   Add a result that came since if it answers the paper's question, or a
+    question that the paper raises. Leave out one that only shares the
+    domain.
+*   Keep the title, unless what the paper shows changed and the old title
+    no longer says it.
+*   `why`: what the new version changes, theorem by theorem: which result
+    replaces which and why it implies it, which one strengthens a
+    statement and how, and which are new. The writer revises the
+    published text from it.
+
+If no result that came since belongs to the paper, choose the published
+results and the title as they are, and say why in `why`: the paper then
+stays as it is.
