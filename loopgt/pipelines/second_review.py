@@ -17,8 +17,16 @@ on different models approve it with that grade (``docs/review_modes.md``,
 3.  Its review is kept as ``results/<id>/review_second.md``
     (``ledger.SECOND_REVIEW_NAME``), and its run is added to the result's
     record of runs with its published files (``unit_runs``), whatever it
-    says. It agrees if it approves with the grade ``SUBSTANTIVE``; anything
-    else is a disagreement, which a human settles.
+    says. It agrees if it approves with the grade ``SUBSTANTIVE``. If it
+    approves with the grade ``INCREMENTAL``, ``seal_claim`` seals the claim
+    at that grade; anything else leaves it unsealed (``seal_claim``).
+
+A second review that still covers the claim is not asked for again
+(``covering``): a blind review run of this machine on the claim, on
+another model than the review run of the seal, whose record shows the
+claim's files and imports as they are, and since whose commit nothing in
+the claim's results folder and its proof changed but the record of runs and
+the second review. So a seal that stopped can be made again without a run.
 """
 
 from collections.abc import Mapping
@@ -28,8 +36,11 @@ import os
 import pathlib
 import shutil
 
+from loopgt.core import freeze
 from loopgt.core import paths
+from loopgt.core import review_runs
 from loopgt.core import seal
+from loopgt.core import units
 from loopgt.launcher import backends
 from loopgt.launcher import profiles
 from loopgt.launcher import run_record
@@ -39,6 +50,7 @@ from loopgt.pipelines import claim_review
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.records import ledger
+from loopgt.records import run_files
 from loopgt.records import unit_runs
 
 # The suffix of the second Reviewer's settings.
@@ -76,12 +88,14 @@ class SecondReview:
         grade: Its grade.
         agrees: Whether it approves with the grade ``SUBSTANTIVE``.
         files: What it added to the repository, from the root.
+        reused: Whether it is an earlier run's review (``covering``).
     """
     run_id: str
     verdict: str
     grade: str
     agrees: bool
     files: tuple[str, ...]
+    reused: bool = False
 
 
 def environ_for(environ: Mapping[str, str]) -> dict[str, str]:
@@ -201,6 +215,96 @@ def check_settings(root: pathlib.Path, first_run: str,
             f'{backends.ENV_PREFIX}MODEL{SUFFIX} to another model')
 
 
+def _unchanged_since(root: pathlib.Path, repository: delivery.Repository,
+                     commit: str, result_id: str, unit: seal.Unit) -> bool:
+    """Whether the claim's results folder and its proof are as at ``commit``,
+    but for the record of runs and the second review."""
+    unit_dir = f'{paths.RESULTS_DIR}/{result_id}'
+    proofs = [
+        name.removesuffix('.lean')
+        for name in units.unit_files(root, unit)
+        if name.endswith('.lean')
+    ]
+    excluded = [
+        f':(exclude){unit_dir}/{name}' for name in (ledger.SECOND_REVIEW_NAME,
+                                                    unit_runs.FILE_NAME,
+                                                    run_files.DIR_NAME)
+    ]
+    try:
+        changed = repository.git('diff', '--name-only', commit, 'HEAD', '--',
+                                 unit_dir, *proofs, *excluded)
+    except delivery.DeliveryError:
+        return False
+    return not changed.strip()
+
+
+def _covers(root: pathlib.Path, unit: seal.Unit, folder: pathlib.Path,
+            first: dict, task: str) -> bool:
+    """Whether the run in ``folder`` is a blind review that saw the unit's
+    content as it is, on another model than ``first``, the first review."""
+    review_path = folder / seal.CLAIM_REVIEW_FILE
+    prompt = folder / run_record.PROMPT_NAME
+    if (not review_path.is_file() or not prompt.is_file() or
+            task not in prompt.read_text(encoding='utf-8', errors='replace')):
+        return False
+    try:
+        run = _read_run(root, folder.name)
+    except pipeline.PipelineError:
+        return False
+    return (run.get('reviewed_unit') == unit.name and
+            not review_runs.content_review_problems(
+                root, unit, folder.name, run, units.hashes(root, unit),
+                units.imports(root, unit), freeze.digest(review_path)) and
+            not unit_runs.same_model(first, str(run.get('backend')),
+                                     unit_runs.model_of(run)))
+
+
+def covering(root: pathlib.Path, result_id: str, first_run: str,
+             git_runner: delivery.Runner) -> str | None:
+    """Returns the latest second review of the claim that still covers it, or
+    None (module docstring)."""
+    record = json.loads((root / paths.RESULTS_DIR / result_id /
+                         ledger.RECORD_NAME).read_text(encoding='utf-8'))
+    unit = seal.parse_unit(f'{record.get("domain")}:{result_id}')
+    first = _read_run(root, first_run)
+    task = blind_review.reviewer_task(result_id).split(':', 1)[0]
+    repository = delivery.Repository(root, git_runner)
+    runs = root / paths.RUNS_DIR
+    for folder in sorted(runs.iterdir() if runs.is_dir() else (), reverse=True):
+        if folder.name == first_run or not _covers(root, unit, folder, first,
+                                                   task):
+            continue
+        base = str(_read_run(root, folder.name).get('base_commit'))
+        if _unchanged_since(root, repository, base, result_id, unit):
+            return folder.name
+    return None
+
+
+def _new_review(root: pathlib.Path, result_id: str, first_run: str,
+                reviewer: Reviewer, git_runner: delivery.Runner,
+                log: pipeline.Log) -> blind_review.BlindReview:
+    """Runs the second Reviewer, on another model than the first review."""
+    environ = os.environ if reviewer.environ is None else reviewer.environ
+    check_settings(root, first_run, environ)
+    found = blind_review.blind_review(root,
+                                      result_id,
+                                      dataclasses.replace(reviewer.options,
+                                                          commit='HEAD'),
+                                      environ=environ_for(environ),
+                                      executor=reviewer.executor,
+                                      git_runner=git_runner,
+                                      log=log)
+    record = _read_run(root, found.run_id)
+    if unit_runs.same_model(_read_run(root, first_run),
+                            str(record.get('backend')),
+                            unit_runs.model_of(record)):
+        raise pipeline.PipelineError(
+            f'the second review run {found.run_id} ran on the model of review '
+            f'run {first_run}, so it is no second review; its files are in '
+            f'{paths.RUNS_DIR}/{found.run_id}/')
+    return found
+
+
 def review(root: pathlib.Path,
            result_id: str,
            first_run: str,
@@ -226,36 +330,26 @@ def review(root: pathlib.Path,
             came about, or the run's record shows the first review's model.
         Whatever ``blind_review.blind_review`` raises.
     """
-    environ = os.environ if reviewer.environ is None else reviewer.environ
-    check_settings(root, first_run, environ)
-    found = blind_review.blind_review(root,
-                                      result_id,
-                                      dataclasses.replace(reviewer.options,
-                                                          commit='HEAD'),
-                                      environ=environ_for(environ),
-                                      executor=reviewer.executor,
-                                      git_runner=git_runner,
-                                      log=log)
-    record = _read_run(root, found.run_id)
-    if unit_runs.same_model(_read_run(root, first_run),
-                            str(record.get('backend')),
-                            unit_runs.model_of(record)):
-        raise pipeline.PipelineError(
-            f'the second review run {found.run_id} ran on the model of review '
-            f'run {first_run}, so it is no second review; its files are in '
-            f'{paths.RUNS_DIR}/{found.run_id}/')
+    run_id = covering(root, result_id, first_run, git_runner)
+    reused = run_id is not None
+    if reused:
+        log(f'{result_id}: the second review {run_id} covers the claim as it '
+            'is, so no second Reviewer runs')
+    else:
+        run_id = _new_review(root, result_id, first_run, reviewer, git_runner,
+                             log).run_id
+    source = root / paths.RUNS_DIR / run_id / seal.CLAIM_REVIEW_FILE
+    verdict, grade = seal.verdict(source), ledger.significance(source)
     unit_dir = f'{paths.RESULTS_DIR}/{result_id}'
-    target = f'{unit_dir}/{ledger.SECOND_REVIEW_NAME}'
-    shutil.copyfile(root / found.files[0], root / target)
-    files = [target]
-    if unit_runs.record_runs(root, unit_dir, [(found.run_id, None)]):
+    files = [f'{unit_dir}/{ledger.SECOND_REVIEW_NAME}']
+    shutil.copyfile(source, root / files[0])
+    if unit_runs.record_runs(root, unit_dir, [(run_id, None)]):
         files += unit_runs.committed_paths(unit_dir)
-    agrees = (found.verdict == seal.APPROVE and
-              found.grade == ledger.SUBSTANTIVE)
-    log(f'{result_id}: second review {found.run_id}: {found.grade}, '
-        f'{found.verdict}' + ('' if agrees else ' (a human decides)'))
-    return SecondReview(run_id=found.run_id,
-                        verdict=found.verdict,
-                        grade=found.grade,
+    agrees = verdict == seal.APPROVE and grade == ledger.SUBSTANTIVE
+    log(f'{result_id}: second review {run_id}: {grade}, {verdict}')
+    return SecondReview(run_id=run_id,
+                        verdict=str(verdict),
+                        grade=str(grade),
                         agrees=agrees,
-                        files=tuple(files))
+                        files=tuple(files),
+                        reused=reused)

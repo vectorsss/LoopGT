@@ -98,6 +98,7 @@ class Result:
             runs is what its contributor reports (``solution_records``).
         checks: Its last recheck and the review of its last correction,
             at the commit that the site is built from.
+        stands_at: The grade it stands at (``ledger.sealed_grade``).
         informal: What it proves, if it is an informal result: a proof in
             natural language of what a challenge asks
             (``loopgt.records.informal``). Its ``level`` is then the lower
@@ -123,6 +124,7 @@ class Result:
     stale: tuple[str, ...] = ()
     solution: bool = False
     checks: tuple[File, ...] = ()
+    stands_at: str | None = None
     informal: informal_lib.Informal | None = None
     state: informal_lib.State | None = None
 
@@ -140,8 +142,9 @@ class Result:
 
     @property
     def grade(self) -> str | None:
-        """The grade of its last review."""
-        return self.record.review_significance
+        """The grade it stands at: that of its last review, or the lower
+        grade of an approving second review (``ledger.sealed_grade``)."""
+        return self.stands_at or self.record.review_significance
 
     @property
     def is_rejected(self) -> bool:
@@ -370,7 +373,8 @@ def _load(root: pathlib.Path, repository: gitlog.Repository, head: str,
                   stale=tuple(
                       ledger.result_stale(root, manifest.name, result_id)),
                   solution=isinstance(_raw(root, record).get('solves'), dict),
-                  checks=_checks(now, directory))
+                  checks=_checks(now, directory),
+                  stands_at=ledger.sealed_grade(root, record))
 
 
 def load(root: pathlib.Path,

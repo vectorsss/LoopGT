@@ -82,15 +82,19 @@ class SecondReviewer:
         calls: How many times it ran.
     """
 
-    def __init__(self, verdict='APPROVE'):
-        self._verdict = verdict
+    def __init__(self, *reviews):
+        """Takes each run's review, a verdict or a text; the last repeats."""
+        self._reviews = list(reviews) or ['APPROVE']
         self.calls = 0
 
     def __call__(self, argv, cwd, env, stdin):
         del argv, env, stdin  # Unused.
+        review = self._reviews[min(self.calls, len(self._reviews) - 1)]
         self.calls += 1
-        (cwd / 'results' / CLAIM / 'review.md').write_text(
-            f'Second.\n\nSIGNIFICANCE: SUBSTANTIVE\nVERDICT: {self._verdict}\n')
+        if '\n' not in review:
+            review = ('Second.\n\nSIGNIFICANCE: SUBSTANTIVE\n'
+                      f'VERDICT: {review}\n')
+        (cwd / 'results' / CLAIM / 'review.md').write_text(review)
         return 0
 
 
@@ -695,7 +699,7 @@ class ResearchTest(PaperTestCase):
         self.assertNotIn(f'seal toy:{CLAIM}', outcome.merged)
         self.assertEqual(self.status(), 'candidate')
         state = paper_record.load_state(self.root, outcome.branch, 'toy')
-        self.assertIn('a human decides', state.left[-1]['why'])
+        self.assertIn('nothing is sealed', state.left[-1]['why'])
 
     def test_a_known_claim_stays_aside_and_the_next_researcher_knows(self):
         known = fake_research.ScriptedResearcher(reviews=[('APPROVE', 'KNOWN')],

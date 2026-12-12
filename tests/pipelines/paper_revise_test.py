@@ -3,10 +3,13 @@ claim whose seal stays aside (``auto-paper --revise``), and the second
 Reviewer that its seal needs."""
 
 import unittest
+from unittest import mock
 
 from loopgt.pipelines import paper
 from loopgt.pipelines import paper_record
+from loopgt.pipelines import paper_research
 from loopgt.pipelines import pipeline
+from loopgt.pipelines import seal_claim
 from tests import fake_repo
 from tests import fake_research
 from tests.pipelines import paper_test
@@ -69,6 +72,102 @@ class ReviseTest(paper_test.PaperTestCase):
         again = self.run_paper(revise=(CLAIM, 'runs/second/review.md'))
         self.assertTrue(again.complete, again.stopped)
         self.assertEqual(len(self.agents.roles), roles)
+
+    def test_a_second_review_that_asks_for_changes_gets_one_revision(self):
+        researcher = _Reviser(reviews=[('APPROVE', 'SUBSTANTIVE'),
+                                       ('APPROVE', 'SUBSTANTIVE')],
+                              namespaced=True)
+        self.agents = paper_test.Agents(researcher=researcher)
+        self.agents.second_reviewer = paper_test.SecondReviewer(
+            _SECOND_REVIEW, 'APPROVE')
+        outcome = self.run_paper()
+        self.assertTrue(outcome.complete, outcome.stopped)
+        stages = self.stages(outcome.branch)
+        self.assertEqual(stages.count(f'research toy:{CLAIM}'), 2)
+        self.assertEqual(stages.count(f'seal toy:{CLAIM}'), 1)
+        self.assertEqual(self.status(), 'approved')
+        self.assertEqual(self.agents.second_reviewer.calls, 2)
+        self.assertIn('Name the assumption.', researcher.tasks[-1])
+        # The seal that stayed aside is gone, from the report too.
+        state = paper_record.load_state(self.root, outcome.branch, 'toy')
+        self.assertEqual(state.left, [])
+        self.assertEqual(self.git('branch', '--list', 'seal/*'), '')
+        base = self.git('merge-base', 'main', outcome.branch)
+        self.assertEqual(
+            paper_test.gate(self.root, base, 'HEAD', outcome.branch,
+                            paper_record.GATE_MODULES), [])
+
+    def test_a_claim_gets_one_revision_and_the_paper_goes_on(self):
+        researcher = _Reviser(reviews=[('APPROVE', 'SUBSTANTIVE')],
+                              namespaced=True)
+        self.agents = paper_test.Agents(researcher=researcher)
+        self.agents.second_reviewer = paper_test.SecondReviewer(_SECOND_REVIEW)
+        outcome = self.run_paper()
+        self.assertTrue(outcome.complete, outcome.stopped)
+        stages = self.stages(outcome.branch)
+        self.assertEqual(stages.count(f'research toy:{CLAIM}'), 2)
+        self.assertNotIn(f'seal toy:{CLAIM}', stages)
+        self.assertEqual(self.agents.second_reviewer.calls, 2)
+        self.assertEqual(len(researcher.reviews), 2)
+        self.assertEqual(self.status(), 'candidate')
+        # Run again, it neither revises nor reviews the claim again.
+        again = self.run_paper()
+        self.assertTrue(again.complete, again.stopped)
+        self.assertEqual(self.agents.second_reviewer.calls, 2)
+        self.assertEqual(len(researcher.reviews), 2)
+
+    def test_a_revision_that_did_not_start_starts_at_the_next_run(self):
+        researcher = _Reviser(reviews=[('APPROVE', 'SUBSTANTIVE'),
+                                       ('APPROVE', 'SUBSTANTIVE')],
+                              namespaced=True)
+        self.agents = paper_test.Agents(researcher=researcher)
+        self.agents.second_reviewer = paper_test.SecondReviewer(
+            _SECOND_REVIEW, 'APPROVE')
+        # The paper stops after the second review, before the revision.
+        with mock.patch.object(paper_research, '_answer'):
+            first = self.run_paper()
+        self.assertNotIn(f'seal toy:{CLAIM}', self.stages(first.branch))
+        outcome = self.run_paper()
+        self.assertTrue(outcome.complete, outcome.stopped)
+        self.assertEqual(
+            self.stages(outcome.branch).count(f'research toy:{CLAIM}'), 2)
+        self.assertEqual(self.agents.second_reviewer.calls, 2)
+        self.assertEqual(self.status(), 'approved')
+
+    def test_a_lower_grade_of_the_second_review_seals_the_claim(self):
+        self.agents = paper_test.Agents(
+            researcher=fake_research.ScriptedResearcher(
+                reviews=[('APPROVE', 'SUBSTANTIVE')], namespaced=True))
+        self.agents.second_reviewer = paper_test.SecondReviewer(
+            'Second.\n\nSIGNIFICANCE: INCREMENTAL\nVERDICT: APPROVE\n')
+        outcome = self.run_paper()
+        self.assertTrue(outcome.complete, outcome.stopped)
+        self.assertIn(f'seal toy:{CLAIM}', self.stages(outcome.branch))
+        self.assertEqual(self.status(), 'verified')
+        self.assertIn('| verified | INCREMENTAL |',
+                      (self.root / 'results' / 'README.md').read_text())
+        base = self.git('merge-base', 'main', outcome.branch)
+        self.assertEqual(
+            paper_test.gate(self.root, base, 'HEAD', outcome.branch,
+                            paper_record.GATE_MODULES), [])
+
+    def test_a_seal_left_aside_is_made_from_the_review_that_covers_it(self):
+        self.agents = paper_test.Agents(
+            researcher=fake_research.ScriptedResearcher(
+                reviews=[('APPROVE', 'SUBSTANTIVE')], namespaced=True))
+        self.agents.second_reviewer = paper_test.SecondReviewer(
+            'Second.\n\nSIGNIFICANCE: INCREMENTAL\nVERDICT: APPROVE\n')
+        # Under the earlier rules, a lower grade sealed nothing.
+        with mock.patch.object(seal_claim, 'lower_grade', return_value=False):
+            first = self.run_paper()
+        self.assertNotIn(f'seal toy:{CLAIM}', self.stages(first.branch))
+        outcome = self.run_paper()
+        self.assertTrue(outcome.complete, outcome.stopped)
+        self.assertIn(f'seal toy:{CLAIM}', self.stages(outcome.branch))
+        self.assertEqual(self.agents.second_reviewer.calls, 1)
+        self.assertEqual(self.status(), 'verified')
+        state = paper_record.load_state(self.root, outcome.branch, 'toy')
+        self.assertEqual(state.left, [])
 
     def test_a_revision_needs_a_merged_claim(self):
         self.agents = paper_test.Agents(

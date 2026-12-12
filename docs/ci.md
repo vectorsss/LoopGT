@@ -829,8 +829,9 @@ An approved claim arrives with the status `candidate`, because a pull
 request under the strict rules cannot seal it. `seal-claim` seals it after
 the merge, in a pull request of its own that changes `sealed.lock`, the
 index `results/README.md` and the status: `approved` for the grade
-`SUBSTANTIVE`, after a second review that it adds, and `verified` for
-another grade (`docs/review_modes.md`).
+`SUBSTANTIVE`, after a second review that it adds and that agrees, and
+`verified` for another grade or a second review that approves the claim
+graded `INCREMENTAL` (`docs/review_modes.md`).
 
 ### Solutions
 
