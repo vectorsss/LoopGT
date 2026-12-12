@@ -72,9 +72,10 @@ outcome whenever its members agree.
 
 In the Euclidean case the model is close to the older problem of locating a public
 facility, in which the outcome may be any point of a Euclidean space. On a space of
-dimension at least three, Peters, van der Stel and Storcken~\cite{peters1992} proved
-that no strategy-proof and Pareto efficient rule is anonymous. Van der
-Stel~\cite{stel2000} states more, namely that every such rule is a dictatorship. The
+dimension at least three and for at least two voters, Peters, van der Stel and
+Storcken~\cite{peters1992} proved that no strategy-proof and Pareto efficient rule is
+anonymous. Van der Stel~\cite{stel2000} states more, namely that for at least two voters
+every such rule is a dictatorship. The
 paper says that this can be shown by the same way of reasoning, and gives no proof.
 These results do not apply to budgets directly, because the set of divisions is
 bounded, so that there are fewer reports and fewer outcomes. On the plane the
@@ -557,7 +558,7 @@ This contradicts $d(o,a)\le d(a,b)$ in~\eqref{eq:triangle}.
 \section{Pareto efficient mechanisms for the Euclidean norm}
 \label{sec:dictatorship}
 
-In this section and the next one the norm is Euclidean. The distance between $p$ and $q$ is then $\abs{p-q}$, and we
+In this section the norm is Euclidean. The distance between $p$ and $q$ is then $\abs{p-q}$, and we
 use the geometry of Euclidean space. Pareto efficiency then has a simple description: the Pareto efficient divisions are
 those in the convex hull of the reports. This is a standard fact, and we include its short proof, because
 part~(i) of the following lemma is used again below. We write $\hull\{\dots\}$ for the convex hull.
@@ -606,9 +607,9 @@ strategy-proof and Pareto efficient mechanism is a dictatorship.
 \end{theorem}
 
 For two voters and at least three projects, this is a theorem of Bei et al.~\cite{bei2026}. On the whole Euclidean
-space of dimension at least three, the corresponding statement is announced by van der Stel~\cite{stel2000}, without a
-proof, and Peters, van der Stel and Storcken~\cite{peters1992} proved it for anonymous rules, in the sense that
-there are none.
+space of dimension at least three and for at least two voters, the corresponding statement is announced by van der
+Stel~\cite{stel2000}, without a proof, and Peters, van der Stel and Storcken~\cite{peters1992} proved it for anonymous
+rules, in the sense that there are none.
 
 The proof has three parts. Section~\ref{sec:blocks} reduces the theorem to three blocks of voters, and
 Section~\ref{sec:magnify} to rules on the whole Euclidean space. Section~\ref{sec:corners} proves that such
@@ -1407,14 +1408,16 @@ and unanimous rules, as generalised medians along these axes with a property tha
 minimum, on sets that include the divisions if the last project is left to take what remains of the budget. They also describe
 the following rule for an arbitrary convex set: take a box in the set, with a generalised median in it, and leave the box along each axis only as far as all voters
 agree. They say that the outcome always remains in the set, and leave the proof to the reader. If the box is a single point, this
-is the rule that we use. For four projects it can leave the set of divisions, as Example~\ref{ex:leave} shows, so that the axes and the
-default have to be chosen with care.
+is the rule that we use. For four projects this assertion is false: in Example~\ref{ex:leave} the set is that of the divisions, the box is the uniform division alone or a small box around it, and the outcome is not a division. So for four projects the axes and the default
+have to be chosen with care. In the plane, that is, for three projects, the assertion holds for the rule that we use, as the next
+paragraph explains.
 
 Which axes make such rules strategy-proof is also known. Gershkov, Moldovanu and Shi~\cite{gershkov2020} showed that coordinate-wise medians
 on the whole space are strategy-proof exactly if the norm is monotone along the axes, in a sense that we define below, and that in the plane
 there are always such axes. For strictly convex norms on the plane, such axes were found by Peters, van der Stel and
 Storcken~\cite{peters1993a}. Gershkov, Moldovanu and Shi also note that, in the plane, the coordinate-wise median of an odd number of points is in the convex hull of
-the points. Our rule is the coordinate-wise median of the $n$ reports and $n-1$ copies of the default. The cube median of
+the points. Our rule is the coordinate-wise median of the $n$ reports and $n-1$ copies of the default, an odd number of points of the
+set, so that in the plane the outcome is in their convex hull and hence in the set. The cube median of
 Section~\ref{sec:cube} is also a median taken separately along axes, with $n+1$ phantoms in place of the copies of the
 default. For three projects these results
 therefore yield at once a mechanism that is strategy-proof, unanimous and anonymous, for every norm. What part~\ref{it:three} adds is a choice of the default
@@ -1691,6 +1694,9 @@ p_1=\bigl(0,\tfrac23,\tfrac16,\tfrac16\bigr)\qquad\text{and}\qquad p_2=\bigl(0,\
 The numbers $2x_2$, $3x_3$ and $4x_4$ are $\frac23$, $-\frac13$ and $-\frac13$ for $p_1$, and $\frac23$, $-\frac23$ and $\frac13$ for $p_2$. The consent rule takes
 $2c_2=\frac23$, $3c_3=-\frac13$ and $c_4=0$. The outcome would be $(-\frac1{36},\frac{23}{36},\frac5{36},\frac14)$, with a negative share for project $1$.
 If the default is replaced by a small box around it, the outcome changes only a little, so that the share remains negative.
+So the rule of Barber\`a, Mass\'o and Serizawa~\cite{barbera1998} for a convex set, applied to the set of divisions with these axes and
+this default, or with a small box around it, selects a point outside the set, contrary to their assertion that the outcome always
+remains in the set.
 \end{example}
 
 \section{Conclusion}
