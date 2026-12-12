@@ -92,7 +92,8 @@ ones. Table~\ref{tab:results} places them beside what was known.
 \caption{Strategy-proof mechanisms that have the properties in the first column, for
 $m$ projects and $n$ voters. A norm is symmetric if it treats all projects alike, as
 every $\ell_p$ norm does. Every proportional mechanism is sign proportional, so the
-impossibilities in the first block also hold for proportional mechanisms.}
+impossibilities in the first block also hold for proportional mechanisms, and the
+mechanisms of the sixth block are also sign proportional.}
 \label{tab:results}
 \renewcommand{\arraystretch}{1.2}
 \begin{tabular}{@{}lllll@{}}
@@ -114,15 +115,16 @@ are dictatorships \cite{bei2026}\\
  & Euclidean & $\ge 4$ & $\ge 3$ &
 are dictatorships (Theorem~\ref{res:efficient_strategyproof_dictatorship_proof})\\
 \addlinespace
-Unanimous & $\ell_1$ & any & any & exist \cite{freeman2021}\\
-\quad and proportional & Euclidean & $3$ & $2$ &
-do not exist (Proposition~\ref{prop:twothree})\\
+Unanimous and proportional & Euclidean & $3$ & even &
+do not exist (Theorem~\ref{res:proportional_unanimous_four_projects_proof})\\
 \addlinespace
 Unanimous, anonymous & $\ell_1$ & any & any & exist \cite{freeman2021}\\
-\quad and sign proportional & every norm & $3$ & any &
+\quad and proportional & symmetric & $4$ & any &
+exist (Theorem~\ref{res:proportional_unanimous_four_projects_proof})\\
+\addlinespace
+Unanimous, anonymous & every norm & $3$ & any &
 exist (Theorem~\ref{res:unanimity_restores_possibility})\\
- & symmetric & $4$ & any &
-exist (Theorem~\ref{res:unanimity_restores_possibility})\\
+\quad and sign proportional & & & & \\
 \addlinespace
 Unanimous and anonymous & Euclidean & any & any &
 exist (Theorem~\ref{res:unanimity_restores_possibility})\\
@@ -149,23 +151,39 @@ the counterpart, for the bounded set of divisions, of what van der Stel~\cite{st
 mechanisms (Example~\ref{ex:median}).
 
 The two other theorems weaken Pareto efficiency, as Bai, Xu and Li propose, and ask for
-unanimity only. Theorem~\ref{res:proportional_unanimous_l2_refutation} says that, for the
-Euclidean norm, this does not suffice for proportionality. There are numbers of voters
-and projects, in fact two voters and three projects, for which no mechanism is
-strategy-proof, unanimous and proportional. The Euclidean norm thus differs from the
-$\ell_1$ norm, for which such mechanisms exist.
+unanimity only. Theorem~\ref{res:proportional_unanimous_four_projects_proof} is about
+proportionality, and its answer depends on the number of projects. For the Euclidean norm,
+three projects and every even number of voters, no mechanism is strategy-proof, unanimous
+and proportional. The Euclidean norm thus differs from the $\ell_1$ norm, for which such
+mechanisms exist~\cite{freeman2021}. For four projects, on the other hand, every symmetric norm and
+every number $n$ of voters, there is a mechanism that is strategy-proof, unanimous, anonymous
+and proportional. We call it the \emph{cube median}. It looks at the three ways of splitting
+the four projects into two pairs, and for each of them it divides the budget between the two
+pairs by the median of the reported shares of one pair and of the $n+1$ fixed numbers
+$0,\frac1n,\frac2n,\dots,1$. At a single-minded profile, at which every voter supports a single project, its outcome is
+\[
+A(P)_k=\frac{\text{number of voters who support project $k$}}n\qquad\text{for }k=1,2,3,4.
+\]
+For the Euclidean norm, four projects are therefore easier than three. If the norm is strictly
+convex, as the Euclidean norm is, and there are at least two voters, the cube median cannot be
+Pareto efficient, by the result of Bai, Xu and Li, and for at least three voters this holds for
+every norm, by Theorem~\ref{res:every_norm_proportional_proof}.
 
-Theorem~\ref{res:unanimity_restores_possibility} is positive. For three projects and
-every norm, and for four projects and every norm that treats the projects alike, some
-mechanism is strategy-proof, unanimous, anonymous and sign proportional. If the norm is
-strictly convex and there are at least two voters, none of these mechanisms can be
-Pareto efficient, by the result of Bai, Xu and Li. In these cases their impossibility thus disappears when Pareto
-efficiency is weakened to unanimity. For the Euclidean norm and any
-number of projects, some mechanism is strategy-proof, unanimous and anonymous. The
-mechanisms are of a kind that Barber\`a, Mass\'o and Serizawa~\cite{barbera1998}
-describe: they start from a default division and move away from it, along each of
-several axes, only as far as all voters agree. For three projects, known results give
-such a mechanism at once, and the theorem adds that it can be made sign proportional.
+Theorem~\ref{res:unanimity_restores_possibility} is about weaker conditions. For three projects
+and every norm, some mechanism is strategy-proof, unanimous, anonymous and sign proportional,
+and so it satisfies single-minded positive share. The same holds for four projects and every
+symmetric norm, where it follows from
+Theorem~\ref{res:proportional_unanimous_four_projects_proof}. If the norm is strictly convex and
+there are at least two voters, none of these mechanisms can be Pareto efficient, by the result of
+Bai, Xu and Li. In these cases their impossibility thus disappears when Pareto efficiency is
+weakened to unanimity. For the Euclidean norm and an even number of voters, sign proportionality
+cannot be strengthened to proportionality in the case of three projects, by
+Theorem~\ref{res:proportional_unanimous_four_projects_proof}. For the Euclidean norm and any
+number of projects, some mechanism is strategy-proof, unanimous and anonymous. The mechanisms of
+Theorem~\ref{res:unanimity_restores_possibility} for three projects and for the Euclidean norm are of a kind that Barber\`a, Mass\'o and
+Serizawa~\cite{barbera1998} describe: they start from a default division and move away from it,
+along each of several axes, only as far as all voters agree. For three projects, known results
+give such a mechanism at once, and the theorem adds that it can be made sign proportional.
 Section~\ref{sec:possibility} compares the theorem with the literature in detail.
 
 Theorems~\ref{res:every_norm_proportional_proof}
@@ -195,11 +213,25 @@ median is one, and its two axes are perpendicular directions in which it behaves
 higher dimension there is room to turn such a pair of directions into every other one, and a
 rule that is special in all directions contradicts itself.
 
-The proof of Theorem~\ref{res:proportional_unanimous_l2_refutation} studies which divisions
-a voter can reach, given the report of the other. Strategy-proofness and unanimity imply
-that this set is star-shaped around the report of the other voter. Proportionality fixes
-a few outcomes, the star-shape fixes more, and in the end five inequalities on one outcome
-contradict one another.
+The first part of Theorem~\ref{res:proportional_unanimous_four_projects_proof} is proved
+for two voters first. There we study which divisions a voter can reach, given the report of the
+other. Strategy-proofness and unanimity imply that this set is star-shaped around the report of
+the other voter. Proportionality fixes a few outcomes, the star-shape fixes more, and in the end
+five inequalities on one outcome contradict one another. For $2k$ voters, we let the first $k$
+voters report one division and the other $k$ another one. This gives a mechanism for two voters
+that inherits all three properties.
+
+The second part rests on a piece of geometry. The divisions of four projects form a regular
+tetrahedron, and a regular tetrahedron is inscribed in a cube: its vertices are four of the eight
+corners. The coordinates along the edges of this cube say how the budget is divided in each of the three
+splittings into pairs. A symmetric norm does not change when these coordinates are permuted or change their
+signs, and from this we derive that it grows with the absolute value of each of them. Medians
+taken separately along these coordinates are therefore strategy-proof. The fixed numbers make the
+cube median proportional, because at a single-minded profile every report is a corner of the cube,
+and the median of corners and of evenly spaced numbers is their mean. The difficulty is that a
+coordinate-wise median of points of the tetrahedron could lie outside it, near one of the four
+corners of the cube that do not belong to it. A count of the reports on either side of each median
+shows that this does not happen.
 
 For Theorem~\ref{res:unanimity_restores_possibility} we have to choose the axes and
 the default division of the mechanism. The norm must not decrease when an outcome moves away
@@ -210,9 +242,10 @@ more. Finally, the default must be placed so that no supported project ends up w
 \paragraph{Organisation.}
 Section~\ref{sec:model} defines the model. Section~\ref{sec:everynorm} is about proportional
 mechanisms for arbitrary norms, and Section~\ref{sec:dictatorship} about Pareto efficient
-mechanisms for the Euclidean norm. Section~\ref{sec:unanimous} proves that proportionality can
-fail with unanimity, and Section~\ref{sec:possibility} constructs the mechanisms of
-Theorem~\ref{res:unanimity_restores_possibility}. Section~\ref{sec:conclusion} concludes with open
+mechanisms for the Euclidean norm. Section~\ref{sec:unanimous} is about unanimous
+and proportional mechanisms and proves
+Theorem~\ref{res:proportional_unanimous_four_projects_proof}, and Section~\ref{sec:possibility}
+constructs the mechanisms of Theorem~\ref{res:unanimity_restores_possibility}. Section~\ref{sec:conclusion} concludes with open
 questions.
 
 \section{Model}
@@ -890,27 +923,42 @@ strategy-proofness gives $y=\frac12p$.
 
 This completes the proof of Theorem~\ref{res:efficient_strategyproof_dictatorship_proof}.
 
-\section{Unanimity is not enough for proportionality}
+\section{Proportional and unanimous mechanisms}
 \label{sec:unanimous}
 
-The norm is still Euclidean. We now ask for unanimity instead of Pareto efficiency. Bai, Xu and Li~\cite{bai2027} showed that
-for at least three projects and at least two voters, no mechanism is strategy-proof, Pareto efficient and proportional. With
-unanimity the question is more delicate, since many more mechanisms are unanimous, as Section~\ref{sec:possibility} will show. Still the answer is no in general.
+We now ask for unanimity instead of Pareto efficiency, and we ask whether a strategy-proof and unanimous
+mechanism can be proportional. Bai, Xu and Li~\cite{bai2027} showed that for strictly convex norms, at least
+three projects and at least two voters, no mechanism is strategy-proof, Pareto efficient and proportional,
+and Theorem~\ref{res:every_norm_proportional_proof} shows the same for every norm and at least three voters.
+With unanimity the question is more delicate, since many more mechanisms are unanimous. For the $\ell_1$ norm,
+such mechanisms exist for all numbers of voters and projects~\cite{freeman2021}. For other norms the answer
+depends on the number of projects.
 
 \begin{theorem}
-\label{res:proportional_unanimous_l2_refutation}
-For the Euclidean norm, there are numbers $n\ge2$ of voters and $m\ge3$ of projects for which no mechanism is strategy-proof,
-unanimous and proportional.
+\label{res:proportional_unanimous_four_projects_proof}
+\begin{enumerate}[label=(\arabic*)]
+\item\label{it:pthree} For the Euclidean norm, three projects and every even number $n\ge2$ of voters, no mechanism is
+strategy-proof, unanimous and proportional.
+\item\label{it:pfour} For four projects, every symmetric norm and every number $n\ge1$ of voters, there is a mechanism that is
+strategy-proof, unanimous, anonymous and proportional.
+\end{enumerate}
 \end{theorem}
 
-The numbers can be taken as small as the theorem permits, and the theorem follows from the next proposition.
+Since the $\ell_p$ norms are symmetric, part~\ref{it:pfour} applies to all of them, and in particular to the Euclidean
+norm. Section~\ref{sec:twothree} proves part~\ref{it:pthree} for two voters, Section~\ref{sec:even} extends it to every
+even number of voters, and Section~\ref{sec:cube} proves part~\ref{it:pfour}.
+
+\subsection{Two voters and three projects}
+\label{sec:twothree}
+
+In this subsection and the next, the norm is Euclidean. The first step is the case of two voters.
 
 \begin{proposition}
 \label{prop:twothree}
 For the Euclidean norm, two voters and three projects, no mechanism is strategy-proof, unanimous and proportional.
 \end{proposition}
 
-In contrast, for the $\ell_1$ norm such mechanisms exist for all numbers of voters and projects~\cite{freeman2021}. For the rest of the section, let there be two voters and three projects, and let
+For the rest of this subsection, let there be two voters and three projects, and let
 $F(p,q)$ be the outcome of a strategy-proof and unanimous mechanism at the reports $p$ and $q$ of voters $1$ and $2$. We call the divisions $F(p,q)$, for
 all $p$, the \emph{options} of voter $1$ at $q$. These are the outcomes that voter $1$ can reach if voter $2$ reports $q$, and strategy-proofness
 means that voter $1$ always receives the option that is nearest to the own ideal. By Lemma~\ref{lem:report}, a division $z$ is an option of voter $1$ at
@@ -1053,6 +1101,252 @@ $L^2-LU+U^2$. Since $0\le L\le U$, none of these is larger than $U^2$. We obtain
 But $\frac29\le M\le\frac12$ implies $\frac16<M<\frac23$, so the right side is negative, a contradiction.
 \end{proof}
 
+\subsection{An even number of voters}
+\label{sec:even}
+
+A mechanism for $2k$ voters gives one for two voters if the first $k$ voters always report the same division and the
+last $k$ voters another one. Lemma~\ref{lem:agree} shows that strategy-proofness survives this, since a block of voters
+who share an ideal cannot gain by a joint misreport.
+
+\begin{lemma}
+\label{lem:blocks}
+Let $k\ge1$, let $A$ be a mechanism for $2k$ voters and $m$ projects, and for two divisions $p$ and $q$ let
+\[
+F(p,q)=A(\underbrace{p,\dots,p}_{k},\underbrace{q,\dots,q}_{k}).
+\]
+If $A$ is strategy-proof, unanimous and proportional, then so is $F$, as a mechanism for two voters and $m$ projects.
+This holds for every norm.
+\end{lemma}
+
+\begin{proof}
+Let $p$, $q$ and $r$ be divisions. The profiles $(p,\dots,p,q,\dots,q)$ and $(r,\dots,r,q,\dots,q)$ differ only in the
+reports of the first $k$ voters, who all report $p$ in the first profile. By Lemma~\ref{lem:agree},
+$d(p,F(p,q))\le d(p,F(r,q))$. In the same way, $d(q,F(p,q))\le d(q,F(p,r))$, so $F$ is strategy-proof. It is unanimous,
+since $F(p,p)=A(p,\dots,p)=p$. Finally, let the two voters support the projects $i$ and $j$. Then
+$F(e_i,e_j)$ is the outcome of $A$ at a single-minded profile at which $k$ voters support $i$ and $k$ voters support
+$j$. If $i\ne j$, proportionality of $A$ gives $i$ and $j$ the share $\frac k{2k}=\frac12$ each and every other project
+nothing, and if $i=j$ it gives project $i$ everything. In both cases $F(e_i,e_j)=\frac12(e_i+e_j)$, which is what
+proportionality asks of a mechanism for two voters.
+\end{proof}
+
+\begin{proof}[Proof of part~\ref{it:pthree} of Theorem~\ref{res:proportional_unanimous_four_projects_proof}]
+Let $n=2k$ with $k\ge1$, and suppose that a mechanism for the Euclidean norm, three projects and $n$ voters is
+strategy-proof, unanimous and proportional. By Lemma~\ref{lem:blocks}, so is a mechanism for two voters, which
+contradicts Proposition~\ref{prop:twothree}.
+\end{proof}
+
+The argument needs two blocks of the same size, so that proportionality of $A$ turns into proportionality of $F$. For
+an odd number of voters it does not apply.
+
+\subsection{Four projects: the cube median}
+\label{sec:cube}
+
+In this subsection there are four projects and the norm is symmetric. We construct the mechanism of
+part~\ref{it:pfour} of Theorem~\ref{res:proportional_unanimous_four_projects_proof}.
+
+\paragraph{The cube coordinates.}
+For a vector $v\in\RR^4$ we define the three \emph{cube coordinates}
+\[
+a(v)=v_1+v_2-v_3-v_4,\qquad b(v)=v_1-v_2+v_3-v_4,\qquad c(v)=v_1-v_2-v_3+v_4 .
+\]
+Each of them belongs to one of the three ways of splitting the projects into two pairs. For a division $p$, the
+coordinate $a(p)=2(p_1+p_2)-1$ says how the budget is divided between the pairs $\{1,2\}$ and $\{3,4\}$, the coordinate
+$b(p)$ does the same for $\{1,3\}$ and $\{2,4\}$, and $c(p)$ for $\{1,4\}$ and $\{2,3\}$. A vector of $\diffs$ is
+determined by its cube coordinates. If $a$, $b$ and $c$ are any numbers, the only vector of $\diffs$ with these cube
+coordinates is
+\[
+w(a,b,c)=\tfrac14\,\bigl(a+b+c,\;a-b-c,\;-a+b-c,\;-a-b+c\bigr),
+\]
+as one checks by adding and subtracting the entries. A division $p$ is determined by its cube coordinates as well:
+$p-\frac14(1,1,1,1)$ lies in $\diffs$ and has the same cube coordinates $(a,b,c)=(a(p),b(p),c(p))$ as $p$, so it is
+$w(a,b,c)$. Written out, this says that
+\begin{equation}
+\label{eq:cubeshare}
+p_k=\tfrac14\bigl(1+\inner{\sigma_k}{(a,b,c)}\bigr)\qquad\text{for }k=1,2,3,4,
+\end{equation}
+where
+\[
+\sigma_1=(1,1,1),\qquad\sigma_2=(1,-1,-1),\qquad\sigma_3=(-1,1,-1),\qquad\sigma_4=(-1,-1,1).
+\]
+The unit division $e_k$ has the cube coordinates $\sigma_k$. So the vectors $(a(p),b(p),c(p))$ of the divisions $p$ form the
+tetrahedron with the vertices $\sigma_1,\dots,\sigma_4$, which are four of the eight corners of the cube $[-1,1]^3$.
+By~\eqref{eq:cubeshare}, a point $(a,b,c)$ belongs to this tetrahedron if and only if
+\begin{equation}
+\label{eq:tetra}
+1+\inner{\sigma_k}{(a,b,c)}\ge0\qquad\text{for }k=1,2,3,4.
+\end{equation}
+Each cube coordinate of a division lies between $-1$ and $1$, since $a(p)=2(p_1+p_2)-1$ and $0\le p_1+p_2\le1$, and in the
+same way for $b$ and $c$.
+
+\paragraph{The norm in cube coordinates.}
+A permutation of the projects acts on the cube coordinates in a simple way. Exchanging the projects $2$ and $3$ exchanges $a$
+and $b$, and exchanging the projects $2$ and $4$ exchanges $a$ and $c$. Exchanging the projects $1$ and $2$ and at the
+same time the projects $3$ and $4$ keeps $a$ and changes the signs of $b$ and $c$, and replacing $v$ by $-v$ changes all
+three signs. Since the norm is symmetric and $\norm{-v}=\norm v$, we obtain that $\norm{w(a,b,c)}$ does not change if
+$a$, $b$ and $c$ are permuted, or if the sign of $a$ is changed, and hence of any of them.
+
+\begin{lemma}
+\label{lem:cubemono}
+Let the norm be symmetric. If $\abs a\le\abs{a'}$, $\abs b\le\abs{b'}$ and $\abs c\le\abs{c'}$, then
+$\norm{w(a,b,c)}\le\norm{w(a',b',c')}$.
+\end{lemma}
+
+\begin{proof}
+We first change only the first coordinate. Let $\abs a\le\abs{a'}$, and write $a=ta'$ with $-1\le t\le1$; if $a'=0$, then
+$a=0$ and we take $t=0$. Since $w$ is linear,
+\[
+w(a,b,c)=\tfrac{1+t}2\,w(a',b,c)+\tfrac{1-t}2\,w(-a',b,c),
+\]
+with nonnegative weights that sum to $1$. By the triangle inequality and since $\norm{w(-a',b,c)}=\norm{w(a',b,c)}$, we
+obtain $\norm{w(a,b,c)}\le\norm{w(a',b,c)}$. To change the second coordinate, we exchange it with the first one, which does
+not change the norm, apply what we have just shown, and exchange back. The third coordinate is treated in the same way.
+\end{proof}
+
+\paragraph{The median with uniform phantoms.}
+For $n$ numbers $x_1,\dots,x_n$ in $[-1,1]$, let $\operatorname{med}(x)$ be the median of the $2n+1$ numbers
+\[
+x_1,\dots,x_n\qquad\text{and}\qquad\phi_j=-1+\frac{2j}n\quad(j=0,1,\dots,n),
+\]
+that is, the $(n+1)$st smallest of them, counted with multiplicity. The numbers $\phi_j$, which are spread evenly over $[-1,1]$,
+are called \emph{phantoms}. All $2n+1$ numbers lie in $[-1,1]$, and so does $\operatorname{med}(x)$. Everything we need about
+this median follows from two counts.
+
+\begin{lemma}
+\label{lem:counts}
+Let $n\ge1$ and $x\in[-1,1]^n$. A number $M\in[-1,1]$ is equal to $\operatorname{med}(x)$ if and only if
+\begin{equation}
+\label{eq:counts}
+\#\{i:x_i>M\}\le\frac n2\,(1+M)\qquad\text{and}\qquad\#\{i:x_i<M\}\le\frac n2\,(1-M).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Let $M=\operatorname{med}(x)$. At most $n$ of the $2n+1$ numbers are larger than $M$. Let $y=\frac n2(1+M)$, which lies
+in $[0,n]$. The phantom $\phi_j$ is larger than $M$ if and only if $j>y$, and the number of such $j\in\{0,\dots,n\}$ is
+$n-\lfloor y\rfloor\ge n-y$. So at most $n-(n-y)=y$ of the numbers $x_i$ are larger than $M$, which is the first inequality.
+In the same way, at most $n$ of the $2n+1$ numbers are smaller than $M$, the phantom $\phi_j$ is smaller than $M$ if and only
+if $j<y$, and the number of such $j$ is $\lceil y\rceil\ge y$. So at most $n-y=\frac n2(1-M)$ of the numbers $x_i$ are smaller
+than $M$.
+
+Conversely, it suffices to show that two numbers $M<M'$ cannot both satisfy~\eqref{eq:counts}. Every $i$ has $x_i>M$ or
+$x_i<M'$, since $x_i\le M$ implies $x_i<M'$. So
+\[
+n\le\#\{i:x_i>M\}+\#\{i:x_i<M'\}\le\frac n2(1+M)+\frac n2(1-M')=n-\frac n2(M'-M)<n,
+\]
+a contradiction.
+\end{proof}
+
+The covering argument at the end of this proof is used twice more below.
+
+\begin{lemma}
+\label{lem:medprops}
+Let $n\ge1$ and $x\in[-1,1]^n$.
+\begin{enumerate}[label=(\roman*)]
+\item\label{it:medperm} $\operatorname{med}(x)$ does not change when the numbers $x_i$ are permuted.
+\item\label{it:medconst} If $x_i=t$ for all $i$, then $\operatorname{med}(x)=t$.
+\item\label{it:medsigns} If $x_i\in\{-1,1\}$ for all $i$, then $\operatorname{med}(x)=\frac1n(x_1+\dots+x_n)$.
+\item\label{it:medsp} If $x'\in[-1,1]^n$ differs from $x$ only in the $i$th entry, then
+$\abs{x_i-\operatorname{med}(x)}\le\abs{x_i-\operatorname{med}(x')}$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Part~\ref{it:medperm} holds because the median of a list of numbers does not depend on their order. For
+part~\ref{it:medconst}, no $x_i$ is larger or smaller than $t$, so $M=t$ satisfies~\eqref{eq:counts}, and
+Lemma~\ref{lem:counts} gives $\operatorname{med}(x)=t$.
+
+For part~\ref{it:medsigns}, let $s$ be the number of $i$ with $x_i=1$, and let $M=\frac1n(x_1+\dots+x_n)=\frac{2s-n}n$. Then
+$M\in[-1,1]$, $\frac n2(1+M)=s$ and $\frac n2(1-M)=n-s$. Every $x_i>M$ is equal to $1$, so there are at most $s$ of them, and
+every $x_i<M$ is equal to $-1$, so there are at most $n-s$ of them. By Lemma~\ref{lem:counts}, $\operatorname{med}(x)=M$.
+
+For part~\ref{it:medsp}, let $M=\operatorname{med}(x)$ and $M'=\operatorname{med}(x')$. If $x_i=M$, there is nothing to show.
+Let $x_i<M$. We claim that $M\le M'$. Otherwise $M'<M$, and every $j$ has $x'_j>M'$ or $x_j<M$: for $j=i$ because $x_i<M$, and
+for $j\ne i$ because $x'_j=x_j$ and $x_j\le M'$ implies $x_j<M$. By Lemma~\ref{lem:counts}, applied to $x'$ and to $x$,
+\[
+n\le\#\{j:x'_j>M'\}+\#\{j:x_j<M\}\le\frac n2(1+M')+\frac n2(1-M)<n,
+\]
+a contradiction. So $x_i<M\le M'$, and $\abs{x_i-M}=M-x_i\le M'-x_i=\abs{x_i-M'}$. The case $x_i>M$ is symmetric.
+\end{proof}
+
+Part~\ref{it:medsp} says that the median, as a rule for one-dimensional reports, is strategy-proof when every voter dislikes
+the distance from the own value. Part~\ref{it:medsigns} explains the choice of the phantoms. If $x_i=2y_i-1$, the median
+of $x$ corresponds to the median of $y_1,\dots,y_n$ and the phantoms $0,\frac1n,\dots,1$, and part~\ref{it:medsigns} says
+that this median gives two projects their proportional shares when every voter supports one of them.
+
+\paragraph{The mechanism.}
+Let $n\ge1$. At a profile $P=(p_1,\dots,p_n)$, let
+\[
+M_a=\operatorname{med}\bigl(a(p_1),\dots,a(p_n)\bigr),\qquad M_b=\operatorname{med}\bigl(b(p_1),\dots,b(p_n)\bigr),\qquad
+M_c=\operatorname{med}\bigl(c(p_1),\dots,c(p_n)\bigr).
+\]
+The \emph{cube median} selects the vector $A(P)$ with the cube coordinates $M_a$, $M_b$ and $M_c$, that is,
+\[
+A(P)_k=\tfrac14\bigl(1+\inner{\sigma_k}{(M_a,M_b,M_c)}\bigr)\qquad\text{for }k=1,2,3,4.
+\]
+Its entries sum to $1$, since $\sigma_1+\dots+\sigma_4=0$. Each splitting into pairs is decided by the median of the
+reported shares of one pair and the phantoms, separately for each splitting.
+
+\begin{example}
+\label{ex:cube}
+Let there be three voters, two of whom support project $1$ and one of whom supports project $2$. The phantoms are $-1$,
+$-\frac13$, $\frac13$ and $1$. The cube coordinates of the reports are $\sigma_1=(1,1,1)$, $\sigma_1$ and $\sigma_2=(1,-1,-1)$. In
+the first coordinate all three reports are $1$, so $M_a=1$. In the second coordinate the seven numbers are, in increasing
+order, $-1,-1,-\frac13,\frac13,1,1,1$, so $M_b=\frac13$, and in the same way $M_c=\frac13$. By~\eqref{eq:cubeshare}, the outcome
+is $(\frac23,\frac13,0,0)$: each project receives the fraction of the voters who support it.
+\end{example}
+
+It remains to show that the cube median always selects a division. The reports are points of the tetrahedron, and the
+outcome is a point of the cube $[-1,1]^3$, which has four more corners. The phantoms are needed here. Let three voters support
+the projects $1$, $2$ and $3$, with the cube coordinates $\sigma_1=(1,1,1)$, $\sigma_2=(1,-1,-1)$ and $\sigma_3=(-1,1,-1)$. The
+coordinate-wise median of these three points alone is $(1,1,-1)$, a corner of the cube that violates~\eqref{eq:tetra} for
+$k=4$; by~\eqref{eq:cubeshare} it would give project $4$ the share $-\frac12$. With the phantoms, each median is the mean,
+by part~\ref{it:medsigns} of Lemma~\ref{lem:medprops}, so the cube median selects $(\frac13,\frac13,-\frac13)$, that is, the
+division $(\frac13,\frac13,\frac13,0)$. In general a count shows that the outcome stays in the tetrahedron.
+
+\begin{lemma}
+\label{lem:cubefeasible}
+For every profile, the cube median selects a division.
+\end{lemma}
+
+\begin{proof}
+We have to show~\eqref{eq:tetra} for $(M_a,M_b,M_c)$. Fix a project $k$, write $\sigma_k=(s_1,s_2,s_3)$, whose entries are $1$
+or $-1$, and write $x_{i1}=a(p_i)$, $x_{i2}=b(p_i)$ and $x_{i3}=c(p_i)$ for the cube coordinates of voter $i$'s report, and
+$M_1=M_a$, $M_2=M_b$ and $M_3=M_c$. Lemma~\ref{lem:counts}, applied to the first count if $s_l=1$ and to the second count if
+$s_l=-1$, gives
+\begin{equation}
+\label{eq:signedcount}
+\#\{i:s_lx_{il}>s_lM_l\}\le\frac n2\,(1+s_lM_l)\qquad\text{for }l=1,2,3.
+\end{equation}
+Suppose that $1+s_1M_1+s_2M_2+s_3M_3<0$. Every voter $i$ has $s_lx_{il}>s_lM_l$ for some $l$. Otherwise
+$1+\sum_ls_lx_{il}\le1+\sum_ls_lM_l<0$, while $1+\sum_ls_lx_{il}=4p_{i,k}\ge0$ by~\eqref{eq:cubeshare}, where $p_{i,k}$ is the
+share of project $k$ in voter $i$'s report. Hence, by~\eqref{eq:signedcount},
+\[
+n\le\sum_{l=1}^3\#\{i:s_lx_{il}>s_lM_l\}\le\frac n2\Bigl(3+\sum_ls_lM_l\Bigr)<\frac n2\,(3-1)=n,
+\]
+a contradiction. So $A(P)_k=\frac14(1+\sum_ls_lM_l)\ge0$ for every project $k$.
+\end{proof}
+
+\begin{proof}[Proof of part~\ref{it:pfour} of Theorem~\ref{res:proportional_unanimous_four_projects_proof}]
+By Lemma~\ref{lem:cubefeasible}, the cube median is a mechanism. We show that it has the four properties.
+
+\emph{Strategy-proofness.} Let voter $i$ report $r$ instead of $p_i$, and let $(M'_a,M'_b,M'_c)$ be the cube coordinates of the
+new outcome $A(r,P_{-i})$. The vector $p_i-A(P)$ of $\diffs$ has the cube coordinates $a(p_i)-M_a$, $b(p_i)-M_b$ and
+$c(p_i)-M_c$, so it is $w(a(p_i)-M_a,\,b(p_i)-M_b,\,c(p_i)-M_c)$, and in the same way for $p_i-A(r,P_{-i})$. Since the misreport
+changes only the $i$th entry in each coordinate, part~\ref{it:medsp} of Lemma~\ref{lem:medprops} gives
+$\abs{a(p_i)-M_a}\le\abs{a(p_i)-M'_a}$, and in the same way for $b$ and $c$. By Lemma~\ref{lem:cubemono},
+$d(p_i,A(P))\le d(p_i,A(r,P_{-i}))$.
+
+\emph{Unanimity and anonymity.} If every voter reports $p$, then by part~\ref{it:medconst} of Lemma~\ref{lem:medprops} the
+outcome has the cube coordinates of $p$, so it is $p$. A permutation of the reports permutes the numbers of which each median
+is taken, so by part~\ref{it:medperm} it does not change the outcome.
+
+\emph{Proportionality.} At a single-minded profile, every report is a unit division, whose cube coordinates are $1$ or $-1$.
+By part~\ref{it:medsigns} of Lemma~\ref{lem:medprops}, each of $M_a$, $M_b$ and $M_c$ is the mean of the corresponding cube
+coordinates of the reports. Since the share of project $k$ is an affine function of the cube coordinates,
+by~\eqref{eq:cubeshare}, $A(P)_k$ is the mean of the shares $p_{1,k},\dots,p_{n,k}$ of project $k$ in the reports, which is the
+fraction of the voters who support project $k$.
+\end{proof}
+
 \section{Fair mechanisms under unanimity}
 \label{sec:possibility}
 
@@ -1071,11 +1365,13 @@ anonymous.
 
 Since the $\ell_p$ norms are symmetric, part~\ref{it:four} applies to all of them. For strictly convex norms, such as the $\ell_p$ norms with $1<p<\infty$, parts~\ref{it:three} and~\ref{it:four} contrast
 with the theorem of Bai, Xu and Li~\cite{bai2027} that, with at least three projects and at least two voters, no mechanism is strategy-proof, Pareto efficient and sign
-proportional. By Proposition~\ref{prop:twothree}, sign proportionality cannot be
-replaced by proportionality in part~\ref{it:three}.
+proportional. By part~\ref{it:pthree} of Theorem~\ref{res:proportional_unanimous_four_projects_proof}, sign proportionality
+cannot be replaced by proportionality in part~\ref{it:three} for the Euclidean norm and an even number of voters. In
+part~\ref{it:four} it can: this part follows from part~\ref{it:pfour} of
+Theorem~\ref{res:proportional_unanimous_four_projects_proof}, as Section~\ref{sec:fourproj} shows.
 
 \paragraph{The mechanisms and their origin.}
-All our mechanisms are of one kind. There are a default division $z$ and axes. Along each axis, the outcome leaves the default only as far as all voters agree. This
+The mechanisms of parts~\ref{it:three} and~\ref{it:euclid} are of one kind. There are a default division $z$ and axes. Along each axis, the outcome leaves the default only as far as all voters agree. This
 kind of rule is known. Barber\`a, Mass\'o and Serizawa~\cite{barbera1998} study
 preferences that are single-peaked along given axes, with a compact set of possible outcomes. They characterise the strategy-proof
 and unanimous rules, as generalised medians along these axes with a property that keeps the outcome in the set. Among their examples is the coordinate-wise
@@ -1089,7 +1385,9 @@ Which axes make such rules strategy-proof is also known. Gershkov, Moldovanu and
 on the whole space are strategy-proof exactly if the norm is monotone along the axes, in a sense that we define below, and that in the plane
 there are always such axes. For strictly convex norms on the plane, such axes were found by Peters, van der Stel and
 Storcken~\cite{peters1993a}. Gershkov, Moldovanu and Shi also note that, in the plane, the coordinate-wise median of an odd number of points is in the convex hull of
-the points. Our rule is the coordinate-wise median of the $n$ reports and $n-1$ copies of the default. For three projects these results
+the points. Our rule is the coordinate-wise median of the $n$ reports and $n-1$ copies of the default. The cube median of
+Section~\ref{sec:cube} is also a median taken separately along axes, with $n+1$ phantoms in place of the copies of the
+default. For three projects these results
 therefore yield at once a mechanism that is strategy-proof, unanimous and anonymous, for every norm. What part~\ref{it:three} adds is a choice of the default
 for which the mechanism is sign proportional. For the $\ell_1$ norm, parts~\ref{it:three} and~\ref{it:four} follow from the moving-phantom mechanisms
 of Freeman et al.~\cite{freeman2021}, and so does the case of the $\ell_\infty$ norm with three projects, where this norm
@@ -1291,35 +1589,26 @@ $u_h$ the same sign as $u_k$. So $(u_h,v_h)=\frac{\omega_h}{\omega_k}(u_k,v_k)$,
 By Lemmas~\ref{lem:consentsp} to~\ref{lem:signprop}, the consent rule has all the properties claimed in part~\ref{it:three}.\qed
 
 \subsection{Four projects}
+\label{sec:fourproj}
 
-We prove part~\ref{it:four}. Let the norm be symmetric. We take the default $z=(\frac14,\frac14,\frac14,\frac14)$ and the axes
-\[
-a_1=(1,-1,0,0),\qquad a_2=(0,0,1,-1),\qquad a_3=(1,1,-1,-1).
-\]
-The first coordinate says how the first pair of projects shares its money, the second says the same for the second pair, and the third says how the two pairs share the
-budget. Each project occurs in two of the axes, so the condition of Lemma~\ref{lem:twocoords} holds. The vector $v=s_1a_1+s_2a_2+s_3a_3$ is
-\[
-v=(s_3+s_1,\;s_3-s_1,\;-s_3+s_2,\;-s_3-s_2).
-\]
+Part~\ref{it:four} follows from the cube median of Section~\ref{sec:cube}, since proportionality is the stronger condition.
 
-\paragraph{Monotonicity.}
-Exchanging the first two entries of $v$ changes the sign of $s_1$, and exchanging the last two changes the sign of $s_2$. Since the norm is symmetric, $\norm v$ does not
-change. If we do both and then replace $v$ by $-v$, only the sign of $s_3$ changes, and again $\norm v$ does not change. So $\norm v$ is an even function of each of $s_1$,
-$s_2$ and $s_3$. It is also convex in each of them, and so it does not increase if one of them is moved towards $0$. Hence the norm is monotone along the axes.
+\begin{corollary}
+\label{cor:cube}
+For four projects, every symmetric norm and every number of voters, the cube median is sign proportional and satisfies
+single-minded positive share.
+\end{corollary}
 
-\paragraph{Sign proportionality.}
-The unit divisions have the coordinates
-\[
-e_1\colon(\tfrac12,0,\tfrac14),\qquad e_2\colon(-\tfrac12,0,\tfrac14),\qquad e_3\colon(0,\tfrac12,-\tfrac14),\qquad e_4\colon(0,-\tfrac12,-\tfrac14).
-\]
-Let $k$ and $l$ be different projects. If they belong to the same pair, let $a_j$ be the axis $a_1$ or $a_2$ of this pair, and otherwise let $a_j=a_3$. In each
-case $a_{jk}\ne0$ and $x_j(e_k)=-x_j(e_l)\ne0$. So $x_j(e_l)\cdot(x_j(e_l)-x_j(e_k))=2x_j(e_l)^2>0$, which is~\eqref{eq:sameside}.
+\begin{proof}
+At a single-minded profile, the cube median gives each project the fraction of the voters who support it, by
+part~\ref{it:pfour} of Theorem~\ref{res:proportional_unanimous_four_projects_proof}. A project with a supporter thus receives
+at least $\frac1n>0$, so the cube median is sign proportional. By Lemma~\ref{lem:positiveshare}, it satisfies single-minded
+positive share.
+\end{proof}
 
-By Lemmas~\ref{lem:consentsp} to~\ref{lem:signprop}, the consent rule has all the properties claimed in part~\ref{it:four}.\qed
-
-\medskip
-At a single-minded profile, this rule is cautious. If the supported projects are exactly the first two or exactly the last two, they share the budget
-equally, however many supporters each has. If only one project is supported, it receives everything. In all other cases the outcome is the default.
+Since the cube median is also strategy-proof, unanimous and anonymous, by
+Theorem~\ref{res:proportional_unanimous_four_projects_proof}, Corollary~\ref{cor:cube} proves part~\ref{it:four} of
+Theorem~\ref{res:unanimity_restores_possibility}.\qed
 
 \subsection{Any number of projects}
 
@@ -1380,16 +1669,18 @@ If the default is replaced by a small box around it, the outcome changes only a 
 
 For voters whose preferences are given by a common norm, our results show what strategy-proofness permits. If the mechanism has to be Pareto efficient, it cannot be
 proportional, whatever the norm is, as soon as there are three projects and three voters. For the Euclidean norm and at least four projects, it can only be a dictatorship. If
-unanimity is enough, then for the Euclidean norm proportionality can still be out of reach, but sign proportionality is attainable for three projects and every norm, and for four
-projects and every symmetric norm.
+unanimity is enough, the answer depends on the number of projects. For the Euclidean norm, three projects and an even number of voters, proportionality is out of reach, but
+for four projects and every symmetric norm the cube median is proportional, and sign proportionality is attainable for three projects and every norm.
 
 Several questions remain open. The first is how far the positive results extend. For the $\ell_1$ norm, the moving-phantom mechanisms of Freeman et al.~\cite{freeman2021} include
-one that is strategy-proof, unanimous and sign proportional for every number of projects. Is there such a mechanism for five or more projects and other norms, for example for the
-Euclidean norm? The consent rule with suitable axes is a natural candidate, but the condition that each share depends on at most two coordinates, on which our proof relies, restricts the
-choice of the axes. For four projects, the question is open for norms that are not symmetric.
+one that is strategy-proof, unanimous and proportional for every number of projects. Is there a strategy-proof and unanimous mechanism that is proportional, or at least sign
+proportional, for five or more projects and other norms, for example for the Euclidean norm? The cube median relies on the fact that the tetrahedron of divisions is inscribed in a cube,
+along whose edges every symmetric norm is monotone and whose corners are the reports of single-minded voters. The consent rule with suitable axes is another candidate, but the condition that each share depends on at
+most two coordinates, on which our proof relies, restricts the choice of the axes. For four projects, the question is open for norms that are not symmetric.
 
-The second question is for which numbers of voters and projects the impossibility of Theorem~\ref{res:proportional_unanimous_l2_refutation} holds. Our proof treats two voters and three projects, and it
-relies on two-voter arguments such as Lemma~\ref{lem:angle}.
+The second question is what happens with three projects. For the Euclidean norm and an odd number of voters, it is open whether a strategy-proof and unanimous mechanism can be
+proportional. Our proof treats two voters with arguments such as Lemma~\ref{lem:angle}, and it reaches an even number of voters through blocks of equal size, which an odd number does not
+allow. For norms other than the Euclidean norm, the $\ell_1$ norm and the $\ell_\infty$ norm, which is half the $\ell_1$ norm on~$\diffs$, the question is open for every number of voters.
 
 The third question is whether proportionality can be weakened to sign proportionality in Theorem~\ref{res:every_norm_proportional_proof}. It goes back to Brandt et
 al.~\cite{brandt2025}, who conjecture that, for at least three projects and three voters and for every $\ell_p$ norm with $1\le p\le\infty$, strategy-proofness and Pareto efficiency are incompatible with weak
