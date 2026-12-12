@@ -52,16 +52,19 @@ on the domain of preferences cause such impossibilities.
 
 For strictly convex norms, Bai, Xu and Li~\cite{bai2027} proved that sign proportionality is
 impossible, too, and already for two voters. With at least three projects and at least two
-voters, no mechanism is strategy-proof, Pareto efficient and sign proportional. They also proved that a
+voters, no mechanism is strategy-proof, Pareto efficient and sign proportional. The same holds
+for a condition weaker than sign proportionality, \emph{single-minded positive share}, which
+requires that, if every voter wants to spend the whole budget on a single project, no voter
+receives a worst possible division: by their Corollary~4, for every strictly convex norm, at least
+three projects and at least two voters, no strategy-proof and Pareto efficient mechanism satisfies
+it. They also proved that a
 mechanism is unanimous and immune to misreports of whole coalitions, in the sense
 that no coalition can make all its members better off, if and only if it is a
-dictatorship. They proposed to look for strategy-proof mechanisms under a
+dictatorship (their Proposition~1). They proposed to look for strategy-proof mechanisms under a
 weaker notion of efficiency, especially for the Euclidean norm. For this norm, Bei, Brandt,
-Greger, Peters, Segal-Halevi and Suksompong~\cite{bei2026} proved independently a theorem of the
-same kind for a condition weaker than sign proportionality, \emph{single-minded positive share}. It
-requires that, if every voter wants to spend the whole budget on a single project, no voter
-receives a worst possible division. With at least three projects and at least two voters, no
-strategy-proof and Pareto efficient mechanism satisfies it.
+Greger, Peters, Segal-Halevi and Suksompong~\cite{bei2026} gave an independent proof of the
+impossibility with single-minded positive share, with at least three projects and at least two
+voters.
 For two voters they proved more, namely that every strategy-proof and Pareto efficient
 mechanism is a dictatorship. For more than two voters they
 showed that some group of voters, which does not contain all of them, determines the
@@ -86,9 +89,12 @@ ones. Table~\ref{tab:results} places them beside what was known.
 \centering
 \caption{Strategy-proof mechanisms that have the properties in the first column, for
 $m$ projects and $n$ voters. A norm is symmetric if it treats all projects alike, as
-every $\ell_p$ norm does. Every proportional mechanism is sign proportional, so the
-impossibility in the first block also holds for proportional mechanisms, and the
-mechanisms of the fifth block are also sign proportional.}
+every $\ell_p$ norm does. Every proportional mechanism is sign proportional, and with at
+least two projects every sign proportional mechanism satisfies single-minded positive
+share. So the second impossibility in the first block implies the first one, both also
+hold for proportional mechanisms, and the mechanisms of the fifth block are also sign
+proportional. For the Euclidean norm, the second impossibility in the first block
+was also proved by Bei et al.~\cite{bei2026}.}
 \label{tab:results}
 \renewcommand{\arraystretch}{1.2}
 \begin{tabular}{@{}lllll@{}}
@@ -98,6 +104,9 @@ Properties & Norm & $m$ & $n$ & Such mechanisms\\
 Pareto efficient & strictly convex & $\ge 3$ & $\ge 2$ &
 do not exist \cite{bai2027}\\
 \quad and sign proportional & & & & \\
+Pareto efficient and & strictly convex & $\ge 3$ & $\ge 2$ &
+do not exist \cite{bai2027}\\
+\quad single-minded positive share & & & & \\
 \addlinespace
 Pareto efficient & $\ell_1$ and $\ell_\infty$ & $\ge 3$ & $\ge 3$ &
 do not exist \cite{brandt2025}\\
@@ -156,7 +165,9 @@ $0,\frac1n,\frac2n,\dots,1$. At a single-minded profile, at which every voter su
 \[
 A(P)_k=\frac{\text{number of voters who support project $k$}}n\qquad\text{for }k=1,2,3,4.
 \]
-For the Euclidean norm, four projects are therefore easier than three. If the norm is strictly
+For the Euclidean norm and an even number of voters, four projects are therefore easier than
+three; for three projects and an odd number of voters the question is open
+(Section~\ref{sec:conclusion}). If the norm is strictly
 convex, as the Euclidean norm is, and there are at least two voters, the cube median cannot be
 Pareto efficient, by the result of Bai, Xu and Li, and for at least three voters this holds for
 every norm, by Theorem~\ref{res:every_norm_proportional_proof}.
@@ -218,7 +229,10 @@ tetrahedron, and a regular tetrahedron is inscribed in a cube: its vertices are 
 corners. The coordinates along the edges of this cube say how the budget is divided in each of the three
 splittings into pairs. A symmetric norm does not change when these coordinates are permuted or change their
 signs, and from this we derive that it grows with the absolute value of each of them. Medians
-taken separately along these coordinates are therefore strategy-proof. The fixed numbers make the
+taken separately along these coordinates are therefore strategy-proof, by the argument of Gershkov,
+Moldovanu and Shi~\cite{gershkov2020}, and along each coordinate the cube median is the median
+with uniform phantoms of two projects~\cite{freeman2021,bei2026}. What is particular to four
+projects is the choice of these three axes and the proof that the outcome is a division. The fixed numbers make the
 cube median proportional, because at a single-minded profile every report is a corner of the cube,
 and the median of corners and of evenly spaced numbers is their mean. The difficulty is that a
 coordinate-wise median of points of the tetrahedron could lie outside it, near one of the four
@@ -372,7 +386,8 @@ efficient and proportional.
 
 Bai, Xu and Li~\cite{bai2027} proved this for strictly convex norms, and Brandt et
 al.~\cite{brandt2025} for the $\ell_1$ and the $\ell_\infty$ norm. For strictly convex norms, the same is known for sign
-proportional mechanisms, and already for two voters~\cite{bai2027}. The condition on the number of voters
+proportional mechanisms, and even for mechanisms with single-minded positive share, already for two
+voters~\cite{bai2027}. The condition on the number of voters
 cannot be dropped, since for the $\ell_1$ norm there are such mechanisms for two voters~\cite{brandt2025}.
 
 For the proof, suppose that $A$ is strategy-proof, Pareto efficient and proportional, and that $n\ge3$ and
@@ -1203,8 +1218,10 @@ For $n$ numbers $x_1,\dots,x_n$ in $[-1,1]$, let $\operatorname{med}(x)$ be the 
 x_1,\dots,x_n\qquad\text{and}\qquad\phi_j=-1+\frac{2j}n\quad(j=0,1,\dots,n),
 \]
 that is, the $(n+1)$st smallest of them, counted with multiplicity. The numbers $\phi_j$, which are spread evenly over $[-1,1]$,
-are called \emph{phantoms}. All $2n+1$ numbers lie in $[-1,1]$, and so does $\operatorname{med}(x)$. Everything we need about
-this median follows from two counts.
+are called \emph{phantoms}. All $2n+1$ numbers lie in $[-1,1]$, and so does $\operatorname{med}(x)$. After the change of variable
+$x=2y-1$, this is the median of $y_1,\dots,y_n$ and the uniform phantoms $0,\frac1n,\dots,1$, the rule for two projects that is
+strategy-proof, Pareto efficient and proportional~\cite{freeman2021,bei2026}, as recalled in the introduction. We prove the facts
+about it that we use, since they are short. Everything we need follows from two counts.
 
 \begin{lemma}
 \label{lem:counts}
@@ -1280,6 +1297,15 @@ A(P)_k=\tfrac14\bigl(1+\inner{\sigma_k}{(M_a,M_b,M_c)}\bigr)\qquad\text{for }k=1
 \]
 Its entries sum to $1$, since $\sigma_1+\dots+\sigma_4=0$. Each splitting into pairs is decided by the median of the
 reported shares of one pair and the phantoms, separately for each splitting.
+
+The cube median is thus a coordinate-wise median, and its strategy-proofness rests on the argument of Gershkov, Moldovanu
+and Shi~\cite[Theorem~1]{gershkov2020}: on the whole space, a median taken separately along the coordinates of a basis is
+strategy-proof when the norm does not decrease as the absolute value of any coordinate grows, which is what
+Lemma~\ref{lem:cubemono} establishes for the cube coordinates. Along each coordinate, the cube median is the median with uniform
+phantoms of two projects~\cite{freeman2021,bei2026}, applied to the two pairs of a splitting. What is particular to four
+projects is the choice of the three axes, one for each splitting of the projects into two pairs, which makes every symmetric
+norm monotone along them and turns single-minded reports into corners of the cube, and the count of
+Lemma~\ref{lem:cubefeasible} below, which shows that the outcome is always a division.
 
 \begin{example}
 \label{ex:cube}
@@ -1360,7 +1386,15 @@ anonymous.
 
 Since the $\ell_p$ norms are symmetric, part~\ref{it:four} applies to all of them. For strictly convex norms, such as the $\ell_p$ norms with $1<p<\infty$, parts~\ref{it:three} and~\ref{it:four} contrast
 with the theorem of Bai, Xu and Li~\cite{bai2027} that, with at least three projects and at least two voters, no mechanism is strategy-proof, Pareto efficient and sign
-proportional. By part~\ref{it:pthree} of Theorem~\ref{res:proportional_unanimous_four_projects_proof}, sign proportionality
+proportional. For strictly convex norms and at least two voters, strategy-proofness in Theorem~\ref{res:unanimity_restores_possibility} cannot
+be strengthened to immunity against coalitions. Bai, Xu and Li call a
+mechanism \emph{weakly group strategy-proof} if no group of voters can misreport so that each of its members is better off, and by
+their Proposition~1, for a strictly convex norm, at least three projects and at least two voters, a mechanism is unanimous and weakly group
+strategy-proof only if it is a dictatorship. With at least two voters an anonymous mechanism is not a dictatorship: if voter $i$ were a
+dictator, the profile in which $i$ reports $e_1$ and another voter $e_2$ would have the outcome $e_1$, and the profile with the two
+reports exchanged, which has the same outcome by anonymity, would have the outcome $e_2$. So in these cases none of the mechanisms of
+Theorem~\ref{res:unanimity_restores_possibility} is weakly group strategy-proof, as also follows from Corollary~2 of Bai, Xu and Li. By
+part~\ref{it:pthree} of Theorem~\ref{res:proportional_unanimous_four_projects_proof}, sign proportionality
 cannot be replaced by proportionality in part~\ref{it:three} for the Euclidean norm and an even number of voters. In
 part~\ref{it:four} it can: this part follows from part~\ref{it:pfour} of
 Theorem~\ref{res:proportional_unanimous_four_projects_proof}, as Section~\ref{sec:fourproj} shows.
@@ -1678,8 +1712,9 @@ proportional. Our proof treats two voters with arguments such as Lemma~\ref{lem:
 allow. For norms other than the Euclidean norm, the $\ell_1$ norm and the $\ell_\infty$ norm, which is half the $\ell_1$ norm on~$\diffs$, the question is open for every number of voters.
 
 The third question is whether proportionality can be weakened to sign proportionality in Theorem~\ref{res:every_norm_proportional_proof}, or even to single-minded
-positive share. For strictly convex norms, which include the $\ell_p$ norms with $1<p<\infty$, the answer is yes for sign proportionality, already for two voters~\cite{bai2027}, and for the
-Euclidean norm it is yes for single-minded positive share~\cite{bei2026}. Our proof uses the exact shares that proportionality prescribes at single-minded profiles, since they say how far
+positive share. For strictly convex norms, which include the $\ell_p$ norms with $1<p<\infty$, the answer is yes in both cases, already for two voters: Bai, Xu and
+Li~\cite{bai2027} proved the impossibility with sign proportionality, and by their Corollary~4 it holds with single-minded positive share as well, which for the
+Euclidean norm Bei et al.~\cite{bei2026} proved independently. Our proof uses the exact shares that proportionality prescribes at single-minded profiles, since they say how far
 from the division $o$ the two moving voters can go. The question therefore concerns the norms that are not strictly convex, among them the $\ell_1$ and the $\ell_\infty$ norm. It is a case of
 the question of Brandt et al.~\cite{brandt2025}, which conditions on the domain of preferences cause such impossibilities.
 
