@@ -16,6 +16,7 @@ from loopgt.core import seal
 from loopgt.pipelines import delivery
 from loopgt.pipelines import pipeline
 from loopgt.pipelines import redelivery
+from loopgt.records import ledger
 from loopgt.records import scaffold
 from tests import fake_repo
 from tests import git_fixture
@@ -244,6 +245,59 @@ class RedeliverTest(fake_repo.TestCase):
         with self.assertRaisesRegex(delivery.DeliveryError, 'not an agent/'):
             self._redeliver(branch='main')
         self.assertEqual(self._remote(_BRANCH), self.pushed)
+
+
+@unittest.skipUnless(shutil.which('git'), 'git is not installed')
+class IndexStageTest(fake_repo.TestCase):
+    """A paper's branch whose index of the results misses what main
+    brought."""
+
+    def setUp(self):
+        super().setUp()
+        fake_repo.write_domain(self.root)
+        fake_repo.write_claim(self.root)
+        result = self.root / 'results' / 'better_bound'
+        result.mkdir(parents=True)
+        (result / 'result.json').write_text(fake_repo.result_record(None))
+        ledger.update_index(self.root)
+        fake_repo.init_git(self.root)
+        fake_repo.git(self.root, 'switch', '-q', '-c', 'paper/toy-1201-0000')
+        self.repository = delivery.Repository(self.root, fake_repo.git_runner)
+
+    def _bring_a_result(self) -> None:
+        """Commits a second result without the index, as the merge of a
+        solution brings one."""
+        record = json.loads(fake_repo.result_record(None))
+        record['id'] = 'second_bound'
+        folder = self.root / 'results' / 'second_bound'
+        folder.mkdir(parents=True)
+        (folder / 'result.json').write_text(json.dumps(record))
+        fake_repo.git(self.root, 'add', '-A')
+        fake_repo.git(self.root, 'commit', '-q', '-m', 'Solve it')
+
+    def test_the_index_is_regenerated_as_a_stage(self):
+        self._bring_a_result()
+        self.assertTrue(ledger.index_diff(self.root))
+        self.assertTrue(redelivery.index_stage(self.repository))
+        self.assertEqual(ledger.index_diff(self.root), [])
+        self.assertEqual(
+            fake_repo.git(self.root, 'log', '-1', '--format=%P').count(' '), 1)
+        self.assertEqual(
+            fake_repo.git(self.root, 'log', '-1', '--format=%B').splitlines(),
+            ['Merge the index of the results', '', 'LoopGT-Stage: index'])
+        self.assertEqual(
+            fake_repo.git(self.root, 'show', '--format=', '--name-only',
+                          'HEAD^2'), 'results/README.md')
+        self.assertEqual(fake_repo.git(self.root, 'branch', '--show-current'),
+                         'paper/toy-1201-0000')
+        self.assertEqual(fake_repo.git(self.root, 'branch', '--list', 'seal/*'),
+                         '')
+        self.assertEqual(fake_repo.git(self.root, 'status', '--porcelain'), '')
+
+    def test_an_index_that_is_right_gets_no_stage(self):
+        head = fake_repo.git(self.root, 'rev-parse', 'HEAD')
+        self.assertFalse(redelivery.index_stage(self.repository))
+        self.assertEqual(fake_repo.git(self.root, 'rev-parse', 'HEAD'), head)
 
 
 class TouchedTest(fake_repo.TestCase):

@@ -39,7 +39,10 @@ request opened by the bot must get its pushes from the bot (``delivery``,
     it rests on now, or its result lowered, first (``docs/review_modes.md``). A
     claim that ``main`` leaves stale, as it does after the owner changes or
     revokes what the claim rests on, is ``main``'s to seal again, and stops no
-    branch.
+    branch. A paper's branch whose index of the results is not what the
+    ledger generates, because ``main`` brought results without changing the
+    index, as the merge of a solution does, gets the index regenerated as a
+    stage of its own (``index_stage``), as ``auto-paper`` does at its end.
 4.  It checks the frozen files, also against ``origin/main``, and audits
     every domain that the branch changes, or every domain if it changes
     Lean files that belong to none. It stops on the statuses CI fails on
@@ -456,6 +459,33 @@ def rebase_paper(repository: delivery.Repository,
     return True
 
 
+def index_stage(repository: delivery.Repository) -> bool:
+    """Regenerates the index of the results of a paper's branch, at HEAD, as
+    a stage of its own, if it is not what the ledger generates (module
+    docstring, step 3).
+
+    Returns:
+        Whether a stage was merged.
+    """
+    root = repository.root
+    if not ledger.index_diff(root):
+        return False
+    paper = repository.branch()
+    side = repository.free_name(
+        f'{delivery.SEAL_PREFIX}index-{delivery.stamp()}')
+    repository.switch_new(side)
+    ledger.update_index(root)
+    repository.commit(
+        'Regenerate the index of the results\n\nThe results that main '
+        'brought are not in it.', [ledger.INDEX_PATH])
+    repository.git('switch', '-q', paper)
+    repository.git('merge', '--quiet', '--no-ff', '-m',
+                   'Merge the index of the results', '-m',
+                   f'{paper_record.TRAILER}: {paper_record.INDEX_LINE}', side)
+    repository.git('branch', '-q', '-D', side)
+    return True
+
+
 def _go_on(repository: delivery.Repository, stopped: str,
            log: pipeline.Log) -> None:
     """Resolves the conflicts of a paper's rebase that stopped, until it
@@ -734,6 +764,8 @@ def redeliver(root: pathlib.Path,
         rebased = _rebase(repository)
         log(f'{branch}: ' + (f'rebased onto {UPSTREAM}'
                              if rebased else f'already contains {UPSTREAM}'))
+        if branch.startswith(delivery.PAPER_PREFIX) and index_stage(repository):
+            log(f'{branch}: regenerated the index of the results, as a stage')
         audits = _check(root, repository, rebased, build_runner, log)
         head = _push(repository, remote, identity, log)
         base = repository.git('rev-parse', UPSTREAM)
