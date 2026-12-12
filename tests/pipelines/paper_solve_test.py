@@ -88,16 +88,20 @@ class AutoSolveTest(paper_test.PaperTestCase):
                 agent = planner
             return agent(argv, cwd, env, stdin)
 
-        return paper.auto_paper(self.root,
-                                'toy',
-                                paper.PaperOptions(**options),
-                                environ=fake_repo.ENVIRON,
-                                executor=fake_repo.reporting(agents),
-                                build_runner=self.lean,
-                                git_runner=fake_repo.git_runner,
-                                gate=gate,
-                                log=self.lines.append,
-                                runner_factory=lambda env: self.lean)
+        return paper.auto_paper(
+            self.root,
+            'toy',
+            paper.PaperOptions(**options),
+            environ={
+                **fake_repo.ENVIRON, 'LOOPGT_BACKEND_SECOND_REVIEWER': 'fake',
+                'LOOPGT_MODEL_SECOND_REVIEWER': 'other'
+            },
+            executor=fake_repo.reporting(agents),
+            build_runner=self.lean,
+            git_runner=fake_repo.git_runner,
+            gate=gate,
+            log=self.lines.append,
+            runner_factory=lambda env: self.lean)
 
     def solution_runs(self, branch: str) -> list[dict]:
         """The record of runs of the solution on a branch."""

@@ -199,6 +199,8 @@ class PaperOptions:
         allow_unlocked: Start runs even if ``freeze.check`` fails.
         bot: The agents act on GitHub as the bot.
         deliver: ``commit``, ``push`` or ``pr`` (module docstring).
+        revise: A merged claim that is not sealed and the path of a review
+            file to revise it by first (``paper_research``), or None.
     """
     source: str | None = None
     until: str = RESEARCH
@@ -222,6 +224,7 @@ class PaperOptions:
     allow_unlocked: bool = False
     bot: bool = False
     deliver: str = delivery.COMMIT
+    revise: tuple[str, str] | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -878,6 +881,8 @@ def auto_paper(root: pathlib.Path,
     asked = (paper_statement.read(root, options.statement)
              if options.statement else None)
     pipeline.require_idle(root)
+    if asked is None:
+        paper_research.check_start(root, environ, options)
     repository = delivery.Repository(root, git_runner)
     if asked is not None:
         paper_statement.require_unlisted(repository, root, domain, asked[1])
@@ -943,6 +948,10 @@ def check_options(domain: str, options: PaperOptions) -> None:
                                   options.challenges < 0):
         raise pipeline.PipelineError(
             'candidates and challenges are numbers from 0')
+    if options.revise and (options.until != RESEARCH or options.statement):
+        raise pipeline.PipelineError(
+            'a revision is part of the research stage: --revise needs '
+            f'--until {RESEARCH}, and a paper with a source')
     if options.solvers < 1 or options.solve_rounds < 0:
         raise pipeline.PipelineError(
             'solvers is a number from 1, and solve rounds a number from 0')

@@ -185,6 +185,31 @@ class SealClaimTest(fake_repo.TestCase):
                 'HOME': '/home/someone',
             })
 
+    def test_the_second_reviewer_is_checked_before_any_run(self):
+        second_review.check_start(
+            self.root, {
+                **fake_repo.ENVIRON, 'LOOPGT_BACKEND_SECOND_REVIEWER': 'fake',
+                'LOOPGT_MODEL_SECOND_REVIEWER': 'gpt-6-astra'
+            })
+        cases = {
+            'LOOPGT_BACKEND_SECOND_REVIEWER': fake_repo.ENVIRON,
+            'as the Reviewer is': {
+                **fake_repo.ENVIRON, 'LOOPGT_BACKEND_SECOND_REVIEWER': 'fake'
+            },
+            'as the Reviewer is,': {
+                **fake_repo.ENVIRON, 'LOOPGT_MODEL_REVIEWER': 'm',
+                'LOOPGT_BACKEND_SECOND_REVIEWER': 'fake',
+                'LOOPGT_MODEL_SECOND_REVIEWER': 'm'
+            },
+            'unknown backend': {
+                **fake_repo.ENVIRON, 'LOOPGT_BACKEND_SECOND_REVIEWER': 'nobody'
+            },
+        }
+        for message, environ in cases.items():
+            with self.subTest(message=message):
+                with self.assertRaisesRegex(Exception, message):
+                    second_review.check_start(self.root, environ)
+
     def test_claim_graded_below_substantive_is_verified(self):
         for grade in ('INCREMENTAL', 'KNOWN'):
             with self.subTest(grade=grade):

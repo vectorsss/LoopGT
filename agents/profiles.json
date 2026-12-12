@@ -1,5 +1,10 @@
 {
   "default": "standard",
+  "environment": {
+    "LOOPGT_BACKEND_SECOND_REVIEWER": "claude-code",
+    "LOOPGT_MODEL_SECOND_REVIEWER": "claude-fable-5-2",
+    "LOOPGT_EFFORT_SECOND_REVIEWER": "high"
+  },
   "profiles": {
     "deep": {
       "description": "For one question worked on in depth: one challenge, three Solvers for five rounds, a planner before each round, an Advisor after a round with an attempt that did not hold, and a wait when the usage limit is reached. Several times the Solvers of standard: price it with --estimate first.",

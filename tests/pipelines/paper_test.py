@@ -75,7 +75,7 @@ _SECOND = {**fake_repo.ENVIRON, 'LOOPGT_BACKEND_SECOND_REVIEWER': 'other'}
 _SECOND_MODEL = 'gpt-6-astra'
 
 
-class _SecondReviewer:
+class SecondReviewer:
     """Plays the second Reviewer of a claim graded SUBSTANTIVE.
 
     Attributes:
@@ -133,7 +133,7 @@ class Agents:
         self.researcher = researcher or fake_research.ScriptedResearcher(
             reviews=[('APPROVE', 'INCREMENTAL')], namespaced=True)
         self.solver = solver
-        self.second_reviewer = _SecondReviewer()
+        self.second_reviewer = SecondReviewer()
         self.roles = []
 
     def __call__(self, argv, cwd, env, stdin):
@@ -688,7 +688,7 @@ class ResearchTest(PaperTestCase):
     def test_a_second_review_that_does_not_agree_leaves_the_seal_aside(self):
         self.agents = Agents(researcher=fake_research.ScriptedResearcher(
             reviews=[('APPROVE', 'SUBSTANTIVE')], namespaced=True))
-        self.agents.second_reviewer = _SecondReviewer('REVISE')
+        self.agents.second_reviewer = SecondReviewer('REVISE')
         outcome = self.run_paper()
         self.assertTrue(outcome.complete, outcome.stopped)
         self.assertIn(f'research toy:{CLAIM}', outcome.merged)

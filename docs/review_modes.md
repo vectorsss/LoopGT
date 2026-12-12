@@ -907,13 +907,20 @@ second review on `shapley_side_payments`, the first claim graded
 `SUBSTANTIVE`, agreed with the grade and still asked for two corrections of
 its English text and its source records.
 
-The second Reviewer's settings are its own variables, and only those:
+The second Reviewer's settings are its own variables, and only those. By
+default they come from `agents/profiles.json`, whose `environment` every
+profile shares: Claude Code with `claude-fable-5-2` at `high` effort, since
+the Reviewers' runs record `claude-opus-5-5`. Set them to choose another:
 
 ```bash
 export LOOPGT_BACKEND_SECOND_REVIEWER=codex
 export LOOPGT_MODEL_SECOND_REVIEWER=<model>    # optional
 export LOOPGT_EFFORT_SECOND_REVIEWER=high      # optional
 ```
+
+A backend that you set takes none of the profile's model and effort with it.
+`auto-paper` checks these settings before its first run, when it may
+research, so that no seal waits for them hours later.
 
 `LOOPGT_<NAME>_SECOND_REVIEWER` takes the place of the Reviewer's settings,
 for `BACKEND`, `MODEL`, `EFFORT`, `BASE_URL`, `API_KEY`, `PROTOCOL` and
@@ -941,7 +948,9 @@ record of runs, with its published files.
     review (`auto-research <domain> --revise <claim>
     results/<claim>/review_second.md`, "A revision the operator asks for"),
     after which the claim is sealed as usual. In a paper, the stage of the
-    seal stays aside, and the report lists it.
+    seal stays aside, and the report lists it; `auto-paper <domain>
+    --revise <claim> <review file>`, on the paper's branch, runs the
+    revision there and seals the claim again (below).
 
 The gate checks the second review of every claim that a pull request
 raises to `approved` (`docs/ci.md`, "Result review"). A claim `approved`
@@ -1021,6 +1030,24 @@ the pipeline reports, as a problem, a `response.md` or `summary.md` that the
 round did not rewrite and a `research_run` that is not the round's. If the
 round changed another claim, no Reviewer starts. An interrupted revision is
 continued like any interrupted round, without `--revise`.
+
+In a paper, the claim was merged in a `research` stage and its seal stayed
+aside, because the second review did not agree. Copy that review into the
+repository, for example from the seal's branch to `notes/`, and run on the
+paper's branch:
+
+```bash
+python -m loopgt auto-paper <domain> \
+  --revise <claim> <review file> --candidates 0
+```
+
+The revision runs on a new `agent/` branch from the paper's tip, round by
+round to a final verdict. If it is approved, graded `SUBSTANTIVE` or
+`INCREMENTAL`, it is merged as a second `research <domain>:<claim>` stage
+and the claim is sealed again, with a new second review; otherwise its
+branch stays aside and the report says why. An interrupted revision goes on
+with the same command. A review file is answered once, unless its revision
+had problems.
 
 ### Corrections
 

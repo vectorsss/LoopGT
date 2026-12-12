@@ -10,10 +10,24 @@ policy, ``docs/review_modes.md``); the next Researcher is told about them.
 A round that is interrupted, waits for its review or has problems stops the
 paper.
 
+A merged claim whose seal stays aside, because its second review did not
+agree, is revised when the operator names it with a review file
+(``PaperOptions.revise``): before any new candidate, ``auto-research
+--revise`` runs a round on a new ``agent/`` branch from the paper's tip, by
+the required changes of that review, and later rounds until a final
+verdict. If it approves the claim, graded ``SUBSTANTIVE`` or
+``INCREMENTAL``, the branch is merged as a ``research`` stage of the claim,
+and the claim is sealed again, with a new second review; otherwise the
+branch stays aside. A review file is answered once, unless its revision had
+problems.
+
 The functions take the invocation of ``auto-paper`` (``paper._Paper``),
 which imports this module.
 """
 
+from collections.abc import Mapping
+import os
+import pathlib
 from typing import Any
 
 from loopgt.core import seal
@@ -24,6 +38,7 @@ from loopgt.pipelines import delivery
 from loopgt.pipelines import paper_record
 from loopgt.pipelines import research
 from loopgt.pipelines import research_outcome
+from loopgt.pipelines import revision
 from loopgt.pipelines import seal_claim
 from loopgt.pipelines import second_review
 from loopgt.records import ledger
@@ -145,9 +160,115 @@ def _seal_merged(paper: Any, claim: str) -> None:
     for entry in paper.state.candidates:
         if claim in entry['verdicts']:
             entry['status'] = sealed.status
-            if not sealed.holds:
+            if sealed.holds:
+                # A seal that a revision made holds where the last did not.
+                entry.pop('why', None)
+            else:
                 entry['why'] = sealed.reason
     paper.save()
+
+
+def check_start(root: pathlib.Path, environ: Mapping[str, str] | None,
+                options: Any) -> None:
+    """Refuses, before a paper that may research starts, a second Reviewer
+    that could not let a claim graded ``SUBSTANTIVE`` be sealed, so that no
+    seal waits on it hours later (``second_review.check_start``).
+
+    Args:
+        root: Repository root.
+        environ: The paper's environment, or None for ``os.environ``.
+        options: The paper's options (``paper.PaperOptions``).
+    """
+    if options.until == RESEARCH and (options.candidates or options.revise):
+        second_review.check_start(root,
+                                  os.environ if environ is None else environ,
+                                  options.permission, options.allow_unlocked)
+
+
+def _revise(paper: Any, claim: str, review: str) -> None:
+    """Revises a merged claim that is not sealed by the required changes of
+    a review file, merges the round if it is approved and seals the claim
+    again (module docstring).
+
+    Raises:
+        paper_record.Stop: If the paper merged no such claim, the claim is
+            sealed, or the round is interrupted, waits or has problems.
+        PipelineError: If the review file lists no required change.
+    """
+    name = paper.domain
+    entry = next((found for found in paper.state.candidates
+                  if found['merged'] and claim in found['verdicts']), None)
+    if entry is None:
+        raise paper_record.Stop(
+            f'the paper merged no claim {claim}, so there is nothing to revise')
+    if review in entry.get('revised', ()):
+        return
+    if seal.level(paper.root, f'{name}:{claim}') != seal.DRAFT:
+        raise paper_record.Stop(
+            f'{claim} is sealed: its owner unseals it before a revision')
+    line = f'{RESEARCH} {name}:{claim}'
+    # A revision that stopped goes on as a later round, without the review.
+    asked = None if paper.resuming(line) else revision.read(
+        paper.root, claim, paper.root / review)
+    if asked:
+        paper.home()
+    options = paper.options
+    while True:
+        paper.check_budget()
+        outcome = research.auto_research(
+            paper.root,
+            name,
+            research_outcome.ResearchOptions(
+                permission=options.permission,
+                allow_unlocked=options.allow_unlocked,
+                deliver=delivery.COMMIT,
+                candidates=1,
+                bot=options.bot,
+                revise=asked),
+            environ=paper.environ,
+            executor=paper.executor,
+            git_runner=paper.git_runner,
+            log=paper.log)[-1]
+        paper.record_runs(line, [
+            run for run in (outcome.run_id, outcome.refutation_run,
+                            outcome.review_run) if run
+        ])
+        asked = None
+        paper.state.in_progress = {'branch': outcome.branch, 'stage': line}
+        paper.save()
+        if not _under_review(outcome):
+            break
+    if outcome.interrupted or outcome.waiting:
+        raise paper_record.Stop(
+            f'the revision of {claim} on {outcome.branch} did not end: ' +
+            ' '.join(outcome.next_steps) + ' Run auto-paper again on that '
+            'branch, with the same --revise, to continue it.')
+    paper.state.in_progress = None
+    if outcome.problems or set(outcome.verdicts) != {claim}:
+        problems = outcome.problems or (
+            'the round touches ' + (', '.join(outcome.verdicts) or 'no claim'),)
+        paper.leave(outcome.branch,
+                    f'the revision of {claim} has problems: ' +
+                    '; '.join(problems),
+                    unit=f'{name}:{claim}')
+        raise paper_record.Stop(f'the revision of {claim} on {outcome.branch} '
+                                'has problems, so it was not merged:\n  ' +
+                                '\n  '.join(problems))
+    entry.setdefault('revised', []).append(review)
+    verdict, grade = outcome.verdicts[claim], outcome.grades.get(claim)
+    entry['verdicts'][claim] = verdict
+    entry['grades'][claim] = grade
+    entry['statuses'].update(outcome.statuses)
+    paper.save()
+    if verdict == seal.APPROVE and grade in (ledger.SUBSTANTIVE,
+                                             ledger.INCREMENTAL):
+        paper.merge(outcome.branch, line, f'Merge the revision of {claim}')
+        _seal_merged(paper, claim)
+        return
+    paper.leave(outcome.branch,
+                f'the revision of {claim} ends at {verdict}' +
+                (f', graded {grade}' if grade else ''),
+                unit=f'{name}:{claim}')
 
 
 def research_stage(paper: Any) -> None:
@@ -166,6 +287,13 @@ def research_stage(paper: Any) -> None:
                            stage.split(':', 1)[1]) is None):
         # A claim was merged, and its seal stopped halfway.
         _seal_merged(paper, stage.split(':', 1)[1])
+    if paper.options.revise:
+        _revise(paper, *paper.options.revise)
+    elif stage.startswith(f'{RESEARCH} {name}:'):
+        raise paper_record.Stop(
+            f'the revision of {stage.split(":", 1)[1]} on {found["branch"]} '
+            'did not end: run auto-paper again on that branch with the same '
+            '--revise to continue it')
     while len(paper.state.candidates) < paper.options.candidates:
         paper.check_budget()
         found = paper.state.in_progress
