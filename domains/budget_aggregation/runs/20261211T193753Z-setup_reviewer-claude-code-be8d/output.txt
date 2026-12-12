@@ -1,0 +1,14 @@
+I've written eight likely misreadings of `proportional_unanimous_four_projects` to `runs/20261211T193753Z-setup_reviewer-claude-code-be8d/misreadings.md`. Each one comes with a small fact that tells it apart from the intended question, for the Modeler to turn into a `distinguish` target. I committed nothing and wrote nothing else to the repository, and I did not open any files of this challenge.
+
+The eight, most likely first:
+
+1. **Part 1 stated for some even number of voters, not every one.** That is the form of the existing refutation's Lean theorem, which the case of two voters already proves. Tells it apart: `stmt` must rule out a mechanism for 4 voters, 3 projects and the Euclidean norm.
+2. **Part 2 stated for some number of voters or some symmetric norm.** That is the form of the existing every-size refutation, which already holds for 2 voters, 4 projects and the Euclidean norm. Tells it apart: `stmt` must give a mechanism for 3 voters, 4 projects and the ℓ∞ norm.
+3. **Part 1 covering the wrong environments.** Odd numbers of voters, a missing `n ≥ 2`, or "at least three projects". The last one makes part 1 false, because the repository already has a mechanism for 2 voters and 4 projects with the Euclidean norm. Tells it apart: the condition holds for 2 and 4 voters with 3 projects, and fails for 3 voters, 1 voter, and 4 projects.
+4. **"Symmetric norm" read too broadly or too narrowly.** Too broad is `‖-v‖ = ‖v‖`, which every norm satisfies. Too narrow is "some ℓ_p norm", which drops ℓ∞, or strict convexity. Tells it apart: ℓ∞ on four projects passes, and the weighted norm `max(2|v_0|, |v_1|, |v_2|, |v_3|)` fails.
+5. **Proportionality weakened or miscomputed.** Sign proportionality in its place, the voter share divided in whole numbers (which gives 0), or the average demanded at every profile. Tells it apart: when one voter reports project 0 and the other project 1, project 0 must get exactly 1/2.
+6. **Anonymity in the wrong part.** Part 2 must require it. Part 1 must also forbid mechanisms that are not anonymous.
+7. **The two parts joined wrongly, or part 2's quantifiers in the wrong order.** The parts might be joined by "or", one might be dropped, or one mechanism might be required to work for every norm. Tells it apart: `stmt` must be equivalent to the conjunction of the two parts, stated for each environment separately.
+8. **A part made vacuous by a condition no valid environment meets.** One way is a Euclidean norm written by hand with `1/2` computed in whole numbers, which is 0. Tells it apart: both conditions need an example environment, and the Euclidean distance between the two single-project divisions for projects 0 and 1 must be √2.
+
+I did not open the cited papers. The owner's definitions and the Setup settle every point in the list, so I worked from those.

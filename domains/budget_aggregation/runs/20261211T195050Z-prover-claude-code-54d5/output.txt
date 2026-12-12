@@ -1,0 +1,29 @@
+I proved all 13 calibration targets of `budget_aggregation@proportional_unanimous_four_projects`. None of them turned out false, so I wrote no `calibration_report.md`. Nothing is committed.
+
+**Audit** (`python -m loopgt audit budget_aggregation`): exit 0, and every target in the domain is `proved`. Each of the 13 new theorems uses only `propext`, `Classical.choice` and `Quot.sound`:
+
+```
+witness, everyEvenNumber, everySymmetricNorm, partOneRange, symmetricNorm,
+partTwoRange, exactProportions, anonymityPlace, bothParts, nonVacuous,
+oneVoter, strongerVersions, taxicabFourProjects   → proved
+```
+
+The files are all in `Challenges/ProportionalUnanimousFourProjects/Calibration/`, and I changed no other file:
+- **`Proof.lean`**: the 13 theorems.
+- **`Basic.lean`**:
+  - Helpers copied from the calibration of `proportional_unanimous_l2_every_size`: ℓ₂ distance, medians, rotated median, box median.
+  - New lemmas:
+    - every ℓ_p norm is symmetric;
+    - the maximum norm is valid and symmetric, but is not an ℓ_p norm and not strictly convex;
+    - the weighted maximum norm is valid, is not symmetric, and is invariant under permutations that fix `k`.
+- **`Mechanisms.lean`**: the rotated median, the changed box median and the phantom median, copied from that calibration. I added proofs that the rotated median and the phantom median are anonymous, that the changed box median is not, and that the rotated median is not proportional.
+- **`Taxicab.lean`**: the one piece of new mathematics, needed for `taxicabFourProjects`. It builds the independent markets mechanism for two voters and any number of projects:
+  - Each project's share is `min(max(min(p_j,p'_j), t), min(max(p_j,p'_j), 2t))`.
+  - The intermediate value theorem gives a `t` in [0,1] at which the shares sum to 1. Any such `t` gives the same outcome, which is why the mechanism is anonymous.
+  - Strategy-proofness for ℓ₁ comes from a short argument. The ℓ₁ distance is twice the total excess, and also twice the total shortfall. If a misreport raises `t`, no share above the voter's ideal goes down; if it lowers `t`, no share below it goes up.
+
+**Checks:** all four files pass the Lean lint (`ci/gate/lean_lint.py`) and build with no warnings. `freeze check` reports frozen files OK. No `sorry`, `axiom` or `native_decide`.
+
+**Decisions** (also written to `notes/proportional_unanimous_four_projects_calibration.md`):
+- I copied the helpers from the other calibration instead of importing them. Its proof files are not a sealed or frozen unit, and a record's material may import only those. I import only `Lemmas.Fairness` and `Lemmas.Lp`, which earlier calibrations already import.
+- I left `domains/budget_aggregation/calibration.md` unchanged. It covers only the Setup's own targets, and no earlier challenge calibration added sections to it.
