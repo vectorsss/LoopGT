@@ -153,7 +153,8 @@ def _paper_options(args: argparse.Namespace) -> paper.PaperOptions:
         permission=common.permission_flag(args),
         allow_unlocked=args.allow_unlocked,
         bot=args.bot,
-        deliver=args.deliver)
+        deliver=args.deliver,
+        revise=tuple(args.revise) if args.revise else None)
 
 
 def _cmd_auto_paper(args: argparse.Namespace, root: pathlib.Path,
@@ -220,6 +221,15 @@ def _add_paper_command(commands) -> None:
         default=1,
         help='research candidates to take to a final outcome; 0 runs no '
         'research (default: 1)')
+    paper_parser.add_argument(
+        '--revise',
+        nargs=2,
+        metavar=('CLAIM', 'REVIEW'),
+        help='first revise CLAIM, a claim of the paper that was merged and '
+        'is not sealed, as when its second review does not agree, by the '
+        'required changes of the review file REVIEW, which lies in the '
+        'repository; the round is merged as a research stage if it is '
+        'approved, and the claim is sealed again')
     paper_parser.add_argument(
         '--challenges',
         type=_challenges,

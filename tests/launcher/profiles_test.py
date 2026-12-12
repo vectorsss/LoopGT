@@ -100,12 +100,57 @@ class LoadTest(fake_repo.TestCase):
                 name for name, profile in found.items()
                 if profile.options.get('advisor')
             }, {'deep'})
+        # Every profile has a second Reviewer, on another model than the
+        # Reviewer, whose runs record claude-opus-5-5.
+        for profile in found.values():
+            self.assertEqual(
+                profile.environment['LOOPGT_BACKEND_SECOND_REVIEWER'],
+                'claude-code')
+            self.assertNotIn(
+                profile.environment['LOOPGT_MODEL_SECOND_REVIEWER'],
+                ('', 'claude-opus-5-5'))
         # The Reviewers keep the model that the operator sets.
         for profile in found.values():
             for by_role in profile.models.values():
                 self.assertFalse({'reviewer', 'setup_reviewer'} & set(by_role))
         self.assertLess(found['lite'].options['challenges'],
                         found['standard'].options['challenges'])
+
+    def test_the_shared_environment_is_under_each_profile(self):
+        _write(
+            self.root, {
+                'environment': {
+                    'LOOPGT_BACKEND_SECOND_REVIEWER': 'claude-code',
+                    'LOOPGT_EFFORT_SECOND_REVIEWER': 'high'
+                },
+                'profiles': {
+                    'small': {
+                        'environment': {
+                            'LOOPGT_EFFORT_SECOND_REVIEWER': 'medium'
+                        }
+                    },
+                    'full': {}
+                }
+            })
+        found = profiles.load(self.root, _ROLES)
+        self.assertEqual(
+            found['small'].environment, {
+                'LOOPGT_BACKEND_SECOND_REVIEWER': 'claude-code',
+                'LOOPGT_EFFORT_SECOND_REVIEWER': 'medium'
+            })
+        self.assertEqual(
+            found['full'].environment['LOOPGT_EFFORT_SECOND_'
+                                      'REVIEWER'], 'high')
+        _write(
+            self.root, {
+                'environment': {
+                    'LOOPGT_API_KEY_SECOND_REVIEWER': 'secret'
+                },
+                'profiles': {}
+            })
+        with self.assertRaisesRegex(profiles.ProfileError,
+                                    'not a setting a profile may set'):
+            profiles.load(self.root, _ROLES)
 
     def test_a_default_that_is_no_name(self):
         _write(self.root, {'default': 3, 'profiles': {}})
@@ -156,6 +201,32 @@ class EnvironmentTest(unittest.TestCase):
 
     def test_no_model_without_a_backend(self):
         self.assertEqual(self._added({}), {'LOOPGT_EFFORT_PROVER': 'medium'})
+
+    def test_a_model_goes_with_the_backend_of_the_profile(self):
+        second = profiles.Profile(
+            name='standard',
+            description='',
+            options={},
+            environment={
+                'LOOPGT_BACKEND_SECOND_REVIEWER': 'claude-code',
+                'LOOPGT_MODEL_SECOND_REVIEWER': 'claude-fable-5-2',
+                'LOOPGT_EFFORT_SECOND_REVIEWER': 'max'
+            },
+            models={})
+        self.assertEqual(profiles.environment(second, {}, _ROLES),
+                         second.environment)
+        # Another backend set for the second Reviewer gets none of them.
+        self.assertEqual(
+            profiles.environment(second,
+                                 {'LOOPGT_BACKEND_SECOND_REVIEWER': 'codex'},
+                                 _ROLES), {})
+        self.assertEqual(
+            profiles.environment(
+                second, {'LOOPGT_BACKEND_SECOND_REVIEWER': 'claude-code'},
+                _ROLES), {
+                    'LOOPGT_MODEL_SECOND_REVIEWER': 'claude-fable-5-2',
+                    'LOOPGT_EFFORT_SECOND_REVIEWER': 'max'
+                })
 
 
 class FlagTest(fake_repo.TestCase):

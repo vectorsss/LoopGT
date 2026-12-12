@@ -33,6 +33,13 @@ The profiles are in ``agents/profiles.json`` (``PROFILES_FILE``):
 *   ``environment`` are defaults of agent settings (``backends``,
     ``SETTINGS``), general or of one role, such as ``LOOPGT_EFFORT_PROVER``.
     A variable that is set wins.
+*   An ``environment`` beside ``profiles`` is shared by every profile,
+    under its own. It sets the second Reviewer of a claim graded
+    ``SUBSTANTIVE``, ``LOOPGT_BACKEND_SECOND_REVIEWER`` and the model and
+    effort beside it (``loopgt.pipelines.second_review``), so that no
+    command waits for them. A model or an effort goes with the backend that
+    the profile gives the same role, or every role: where the environment
+    sets another backend, it is left out.
 *   ``models`` are the model of a role on a backend: they apply to a role
     whose backend is set and is that one, ``LOOPGT_BACKEND_<ROLE>`` or else
     ``LOOPGT_BACKEND``, and whose ``LOOPGT_MODEL_<ROLE>`` is not set. A model
@@ -85,6 +92,12 @@ def defaults(profile: 'Profile', has: Callable[[str], bool],
 # The agent settings a profile may set, general or of a role: never an
 # endpoint, a key or a permission.
 SETTINGS = ('BACKEND', 'MODEL', 'EFFORT')
+# The settings that go with a backend: a model or an effort of another one
+# would not fit it.
+_WITH_BACKEND = ('MODEL', 'EFFORT')
+# Who else has settings of their own: the second Reviewer of a claim
+# (``loopgt.pipelines.second_review``), which is no role.
+OTHER_SCOPES = ('second_reviewer',)
 
 
 class ProfileError(backends.BackendError):
@@ -116,11 +129,23 @@ def _setting_problem(key: str, roles: set[str]) -> str | None:
         base = f'{prefix}{name}'
         if key == base:
             return None
-        if key.startswith(f'{base}_') and key[len(base) + 1:].lower() in roles:
+        if key.startswith(f'{base}_') and key[len(base) + 1:].lower() in (
+                roles | set(OTHER_SCOPES)):
             return None
     return (f'{key} is not a setting a profile may set: '
             f'{", ".join(prefix + name for name in SETTINGS)}, '
-            'each also with the suffix of a role')
+            'each also with the suffix of a role or _SECOND_REVIEWER')
+
+
+def _check_settings(where: str, variables: object, roles: set[str]) -> None:
+    """Refuses an ``environment`` that is not settings a profile may set."""
+    if not isinstance(variables, dict) or not all(
+            isinstance(value, str) for value in variables.values()):
+        raise ProfileError(f'{where}: "environment" maps settings to strings')
+    for key in variables:
+        problem = _setting_problem(key, roles)
+        if problem:
+            raise ProfileError(f'{where}: {problem}')
 
 
 def _parse(name: str, raw: object, roles: set[str]) -> Profile:
@@ -138,14 +163,7 @@ def _parse(name: str, raw: object, roles: set[str]) -> Profile:
         raise ProfileError(
             f'profile "{name}": "options" is an object with keys among '
             f'{", ".join(OPTIONS)}')
-    if not isinstance(variables, dict) or not all(
-            isinstance(value, str) for value in variables.values()):
-        raise ProfileError(
-            f'profile "{name}": "environment" maps settings to strings')
-    for key in variables:
-        problem = _setting_problem(key, roles)
-        if problem:
-            raise ProfileError(f'profile "{name}": {problem}')
+    _check_settings(f'profile "{name}"', variables, roles)
     if not isinstance(models, dict) or not all(
             isinstance(by_role, dict) and set(by_role) <= roles and all(
                 isinstance(model, str) and model
@@ -208,9 +226,17 @@ def load(root: pathlib.Path, roles: set[str]) -> dict[str, Profile]:
     profiles = table.get('profiles') if isinstance(table, dict) else None
     if not isinstance(profiles, dict):
         raise ProfileError(f'{PROFILES_FILE} has no object "profiles"')
-    return {
-        name: _parse(name, raw, roles) for name, raw in sorted(profiles.items())
-    }
+    shared = table.get('environment', {})
+    _check_settings(PROFILES_FILE, shared, roles)
+    found = {}
+    for name, raw in sorted(profiles.items()):
+        profile = _parse(name, raw, roles)
+        found[name] = dataclasses.replace(profile,
+                                          environment={
+                                              **shared,
+                                              **profile.environment
+                                          })
+    return found
 
 
 def find(root: pathlib.Path, name: str, roles: set[str]) -> Profile:
@@ -225,6 +251,22 @@ def find(root: pathlib.Path, name: str, roles: set[str]) -> Profile:
             f'no profile "{name}" in {PROFILES_FILE}; there are: '
             f'{", ".join(found) or "none"}')
     return found[name]
+
+
+def _fits(key: str, variables: Mapping[str, str],
+          environ: Mapping[str, str]) -> bool:
+    """Whether a setting of a profile fits the backend that will run: a
+    model or an effort does not if the profile gives its role, or every
+    role, a backend and the environment sets another one."""
+    prefix = backends.ENV_PREFIX
+    for name in _WITH_BACKEND:
+        base = f'{prefix}{name}'
+        if key == base or key.startswith(f'{base}_'):
+            backend = f'{prefix}BACKEND{key[len(base):]}'
+            given = variables.get(backend, '').strip()
+            chosen = environ.get(backend, '').strip()
+            return not (given and chosen and chosen != given)
+    return True
 
 
 def environment(profile: Profile, environ: Mapping[str, str],
@@ -244,7 +286,8 @@ def environment(profile: Profile, environ: Mapping[str, str],
     added = {
         key: value
         for key, value in profile.environment.items()
-        if not environ.get(key, '').strip()
+        if not environ.get(key, '').strip() and
+        _fits(key, profile.environment, environ)
     }
     merged = {**environ, **added}
     for role in sorted(roles):

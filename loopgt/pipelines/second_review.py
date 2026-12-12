@@ -31,6 +31,7 @@ import shutil
 from loopgt.core import paths
 from loopgt.core import seal
 from loopgt.launcher import backends
+from loopgt.launcher import profiles
 from loopgt.launcher import run_record
 from loopgt.launcher import runner
 from loopgt.pipelines import blind_review
@@ -100,7 +101,8 @@ def environ_for(environ: Mapping[str, str]) -> dict[str, str]:
             f'a claim graded {ledger.SUBSTANTIVE} is approved only after a '
             'second review by another model, and nothing says which: set '
             f'{prefix}BACKEND{SUFFIX}, for example to codex, and if needed '
-            f'{prefix}MODEL{SUFFIX} and {prefix}EFFORT{SUFFIX} '
+            f'{prefix}MODEL{SUFFIX} and {prefix}EFFORT{SUFFIX}, or name a '
+            f'profile of {profiles.PROFILES_FILE} that sets them '
             '(docs/review_modes.md, "Second review")')
     found = {
         key: value
@@ -114,6 +116,51 @@ def environ_for(environ: Mapping[str, str]) -> dict[str, str]:
         if value:
             found[f'{prefix}{name}{_REVIEWER_SUFFIX}'] = value
     return found
+
+
+def check_start(root: pathlib.Path,
+                environ: Mapping[str, str],
+                permission: str | None = None,
+                allow_unlocked: bool = False) -> None:
+    """Refuses, before a pipeline starts its first run, settings under which
+    a claim graded ``SUBSTANTIVE`` could not have its second review, so that
+    no run waits on them hours later.
+
+    The model is checked against the Reviewer's settings, where both name
+    one or neither does; ``check_settings`` checks it against the review
+    run itself.
+
+    Args:
+        root: Repository root.
+        environ: Environment with the ``LOOPGT_*`` settings.
+        permission: Permission level from the command line, or None.
+        allow_unlocked: Start runs even if ``freeze.check`` fails.
+
+    Raises:
+        PipelineError: If no backend is set for the second Reviewer
+            (``environ_for``), or it is set to the Reviewer's model.
+        backends.BackendError: If the settings are not valid.
+        run_record.RunRefusedError: If its run would be refused.
+    """
+    second = environ_for(environ)
+    pipeline.check_start(
+        pipeline.make_context(root,
+                              permission,
+                              allow_unlocked,
+                              second,
+                              log=lambda line: None),
+        claim_review.REVIEWER_ROLE)
+    chosen = backends.settings_from_environ(second, claim_review.REVIEWER_ROLE)
+    first = backends.settings_from_environ(environ, claim_review.REVIEWER_ROLE)
+    same = (chosen.model == first.model
+            if chosen.model and first.model else not chosen.model and
+            not first.model and chosen.backend == first.backend)
+    if same:
+        raise pipeline.PipelineError(
+            f'the second Reviewer is set to {chosen.backend} with the model '
+            f'{chosen.model or "the agent chooses"}, as the Reviewer is, so '
+            'it would give no second review: set '
+            f'{backends.ENV_PREFIX}MODEL{SUFFIX} to another model')
 
 
 def _read_run(root: pathlib.Path, run_id: str) -> dict:

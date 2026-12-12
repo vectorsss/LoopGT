@@ -1015,7 +1015,7 @@ every open question.
 | `challenge <d>@<q>` | `auto-challenge` | per open question without a sealed challenge, in the order of `frontier.md`, the most important first, up to `--challenges`; none for a question with no statement yet (above, "Survey") | it is sealed |
 | `solve <d>:<claim>` | the scheduler of `loopgt/pipelines/solve.py` (below, "Solvers in parallel") | with `--auto-solve`, per sealed, calibrated challenge | the best verified solution of each direction; nothing if the sides cross |
 | `seal <d>:<claim>` | `seal-solutions`, for that solution alone | right after each merged solution | it holds |
-| `research <d>:<claim>` | `auto-research`, one candidate at a time, round by round | up to `--candidates` (default 1) | `APPROVE` graded `SUBSTANTIVE` or `INCREMENTAL` |
+| `research <d>:<claim>` | `auto-research`, one candidate at a time, round by round; first, with `--revise <claim> <review>`, a revision of a merged claim whose seal stayed aside (`docs/review_modes.md`) | up to `--candidates` (default 1) | `APPROVE` graded `SUBSTANTIVE` or `INCREMENTAL` |
 | `seal <d>:<claim>` | `seal-claim` | right after each merged claim | always |
 | `index` | writes the record of the paper and runs `status --write` | the record or the index differs from what the repository gives | always |
 
@@ -1903,8 +1903,12 @@ fifteen runs, so price it with `--estimate` first, and give it a
     command line wins, and a command without the flag ignores it.
     `solve_rounds` is `auto-solve`'s `--rounds` too.
 *   Its `environment` holds defaults of `LOOPGT_BACKEND`, `LOOPGT_MODEL` and
-    `LOOPGT_EFFORT`, general or of one role; a variable that is set wins.
-    Never an endpoint, a key or a permission level.
+    `LOOPGT_EFFORT`, general, of one role or of the second Reviewer
+    (`_SECOND_REVIEWER`); a variable that is set wins, and a backend that
+    is set takes none of the profile's model and effort for the same role.
+    Never an endpoint, a key or a permission level. The file's own
+    `environment` is every profile's, under the profile's: it names the
+    second Reviewer (`docs/review_modes.md`, "Second review").
 *   Its `models` give a role a model on one backend: only if that role's
     backend is set and is that one (`LOOPGT_BACKEND_<ROLE>`, else
     `LOOPGT_BACKEND`), and its `LOOPGT_MODEL_<ROLE>` is not. A Solver that
