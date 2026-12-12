@@ -1,17 +1,18 @@
 """The loop: the picture of the method at the top of the overview and of
 the page about the method, drawn as by hand and animated.
 
-Eight stations stand on a track, from the paper to the seal. Dots, each a
-statement or a claim, ride the track and wait at each station; one goes
+Nine stations stand on a track, from the source, a paper or a question, to
+the seal and the paper written about what is sealed. Dots, each a statement
+or a claim, ride the track and wait at each station up to the seal; one goes
 back from the review to the proof once. The agents' loop circles the proof
 and the review; the survey's questions are reviewed and ranked by an agent
 too. Below the track a solution goes from the proof to the seal past the
 review, since the audit alone checks it. The people's loop goes from the
 seal back to the model, and lower down the next survey starts from what is
-sealed. Beside the seal a person's loop comes later: what is sealed is
-rechecked against the texts that people fetch. Green badges mark what a
-machine checks. The numbers of the records stand
-in a line below the picture, which the page writes (``picture``).
+sealed. Below the first stations, a note says who picks each step: a fixed
+order or an Orchestrator, from a menu that code gives. Green badges mark
+what a machine checks. The numbers of the records stand in a line below the
+picture, which the page writes (``picture``).
 
 The motion is SMIL and the colours are classes of the style sheet, so the
 picture needs no script and no style of its own, as the content security
@@ -25,14 +26,14 @@ from loopgt.website import markup
 from loopgt.website.markup import el
 from loopgt.website import sketch
 
-_WIDTH, _HEIGHT = 1090, 422
+_WIDTH, _HEIGHT = 1140, 422
 _TOP = 44  # The top of the picture: the people's loop is above it.
 _TRACK = 178
 _FIRST, _STEP = 62, 125  # Where the first station is, and the next ones.
 _RADIUS = 30
 # The stations, by their place on the track.
-(_PAPER, _MODEL, _REPRODUCE, _SURVEY, _CHALLENGE, _PROVE, _REVIEW,
- _SEALED) = range(8)
+(_SOURCE, _MODEL, _REPRODUCE, _SURVEY, _CHALLENGE, _PROVE, _REVIEW, _SEALED,
+ _WRITEUP) = range(9)
 # How long a dot takes from the paper to the seal, in seconds, and which
 # share of the way between two stations it waits.
 _PERIOD = 16
@@ -58,16 +59,16 @@ def _path(d: str, class_: str) -> markup.Html:
 
 
 def _track(pen: sketch.Pen) -> list[markup.Html]:
-    """Returns two rails from the paper to the seal, and an arrow between
-    each two stations."""
-    first, last = _x(_PAPER), _x(_SEALED)
+    """Returns two rails from the source to the write-up, and an arrow
+    between each two stations."""
+    first, last = _x(_SOURCE), _x(_WRITEUP)
     found = [
         _path(
             pen.line(
                 (first, _TRACK - 8), (last, _TRACK - 8), bow=2.5) + pen.line(
                     (first, _TRACK + 8), (last, _TRACK + 8), bow=2.5), 'rail')
     ]
-    for station in range(_SEALED):
+    for station in range(_WRITEUP):
         middle = _x(station) + _STEP / 2
         found.append(
             _path(
@@ -83,7 +84,8 @@ def _track(pen: sketch.Pen) -> list[markup.Html]:
 def _loops(pen: sketch.Pen) -> list[markup.Html]:
     """Returns the agents' loop around the proof and the review, the words on
     the survey's review, the people's loop from the seal back to the model,
-    and the next survey's way back from the seal, with their words."""
+    the next survey's way back from the seal, with their words, and the note
+    on the steps."""
     centre = (_x(_PROVE) + _x(_REVIEW)) / 2
     rx, ry = 114, 54
     found = [
@@ -103,7 +105,7 @@ def _loops(pen: sketch.Pen) -> list[markup.Html]:
         _text(_x(_SURVEY), _TRACK - _RADIUS - 22, figure_wording.LOOP_SURVEY,
               'label label-agent'),
     ]
-    found += _solutions(pen) + _next_survey(pen) + _recheck(pen)
+    found += _solutions(pen) + _next_survey(pen) + _steps(pen)
     top = 48
     start, end = _x(_SEALED), _x(_MODEL)
     arc = []
@@ -188,25 +190,17 @@ def _solutions(pen: sketch.Pen) -> list[markup.Html]:
     ]
 
 
-def _recheck(pen: sketch.Pen) -> list[markup.Html]:
-    """Returns the person's loop beside the seal: later, what is sealed is
-    rechecked against the texts that people fetch."""
-    x = _x(_SEALED) + _RADIUS + 4
-    start, end = (x, _TRACK - 14), (x, _TRACK + 14)
-    far = x + 44
-    arc = []
-    for i in range(13):
-        t = i / 12
-        u = 1 - t
-        arc.append((u**3 * start[0] + 3 * u * t * far + t**3 * end[0],
-                    u**3 * start[1] + 3 * u * u * t * (_TRACK - 46) +
-                    3 * u * t * t * (_TRACK + 46) + t**3 * end[1]))
-    first, second = figure_wording.LOOP_RECHECK
+def _steps(pen: sketch.Pen) -> list[markup.Html]:
+    """Returns the note on the steps, in a pill below the first stations:
+    a fixed order or an Orchestrator picks each step from a menu."""
+    first, second = figure_wording.LOOP_STEPS
+    left, right = _x(_SOURCE) - 30, _x(_REPRODUCE) + 40
+    top = _TRACK + 128
     return [
-        _path(pen.through(arc, jitter=0.8, step=20), 'loop loop-people'),
-        _path(pen.head(end, (-1, -0.4)), 'head-people'),
-        _text(x + 82, _TRACK - 4, first, 'label label-people'),
-        _text(x + 82, _TRACK + 16, second, 'label label-people'),
+        _path(pen.rectangle(left, top, right - left, 52, 16, jitter=0.6),
+              'pill'),
+        _text((left + right) / 2, top + 22, first, 'does'),
+        _text((left + right) / 2, top + 40, second, 'does'),
     ]
 
 
@@ -229,7 +223,11 @@ def _stations(pen: sketch.Pen) -> list[markup.Html]:
     found = []
     for station, (name, does) in enumerate(figure_wording.LOOP_STATIONS):
         x = _x(station)
-        kind = {_PAPER: 'paper', _SEALED: 'sealed'}.get(station, 'stage')
+        kind = {
+            _SOURCE: 'paper',
+            _SEALED: 'sealed',
+            _WRITEUP: 'paper'
+        }.get(station, 'stage')
         found.append(
             el('circle',
                cx=str(x),
@@ -269,15 +267,18 @@ def _stations(pen: sketch.Pen) -> list[markup.Html]:
                             (_CHALLENGE, True), (_PROVE, False), (_SEALED,
                                                                   True)):
         found += _mark(pen, _x(station), sealed)
-    # A sheet with a folded corner, above where the dots wait.
-    x = _x(_PAPER)
-    corners = [(x - 7, _TRACK - 21), (x + 3, _TRACK - 21), (x + 7, _TRACK - 17),
-               (x + 7, _TRACK - 4), (x - 7, _TRACK - 4), (x - 7, _TRACK - 21)]
-    found.append(
-        _path(
-            ''.join(
-                pen.line(a, b, passes=1, bow=0.4, jitter=0.3)
-                for a, b in zip(corners, corners[1:])), 'paper'))
+    # A sheet with a folded corner at the source, above where the dots wait,
+    # and one at the write-up.
+    for station in (_SOURCE, _WRITEUP):
+        x = _x(station)
+        corners = [(x - 7, _TRACK - 21), (x + 3, _TRACK - 21),
+                   (x + 7, _TRACK - 17), (x + 7, _TRACK - 4),
+                   (x - 7, _TRACK - 4), (x - 7, _TRACK - 21)]
+        found.append(
+            _path(
+                ''.join(
+                    pen.line(a, b, passes=1, bow=0.4, jitter=0.3)
+                    for a, b in zip(corners, corners[1:])), 'paper'))
     return found
 
 
@@ -334,7 +335,7 @@ def _dot(path: str, stops: list[float], length: float,
 def _dots() -> list[markup.Html]:
     """Returns three dots on the straight way and one that goes back from
     the review to the proof once."""
-    first = _x(_PAPER)
+    first = _x(_SOURCE)
     stops = [_x(station) - first for station in range(_SEALED + 1)]
     straight = f'M{first} {_TRACK}H{_x(_SEALED)}'
     found = [

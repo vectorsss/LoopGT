@@ -2018,6 +2018,10 @@ details.refs h3 {
   fill: var(--violet-fg);
 }
 
+.roles .lane-steps {
+  fill: var(--ink);
+}
+
 .roles .lane-does {
   fill: var(--faint);
   font-size: 14px;

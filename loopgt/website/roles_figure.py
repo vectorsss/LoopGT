@@ -2,12 +2,15 @@
 the work of each, drawn as by hand. It stands on the page about the method,
 below the loop (``loop_figure``).
 
-Agents propose in the top row, machines verify in the middle one, people
-judge in the bottom one. Solid arrows carry the work on; dashed ones are a
-person's check, which raises a review level to human, or the texts a person
-fetches. The last column comes later, after the seal: the recheck against
-those texts, and the correction of prose that they contradict. The words
-stand in ``wording``; this module only places them.
+The top row is the steps: the executor runs a task as steps from a menu that
+code gives, and the fixed order or an Orchestrator picks each one; its two
+boxes run across the columns. Below it, agents propose, machines verify and
+people judge. Solid arrows carry the work on; dashed ones are a person's
+check, which raises a review level to human, a person's merge of a paper, or
+the texts a person fetches. After the seal comes the write-up, a paper about
+sealed results; the last column comes later: the recheck against the
+fetched texts, and the correction of prose that they contradict. The words
+stand in ``figure_wording``; this module only places them.
 """
 
 from loopgt.website import figure_wording
@@ -18,7 +21,7 @@ from loopgt.website import sketch
 _LABEL = 92  # The width of the column of the rows' names.
 _COLUMN, _GAP = 150, 16
 _LEFT = _LABEL + 10
-_COLUMNS = 8
+_COLUMNS = 9
 # Room right of the last column for the way of the fetched texts.
 _RIGHT = 22
 _WIDTH = _LEFT + _COLUMNS * _COLUMN + (_COLUMNS - 1) * _GAP + _RIGHT
@@ -26,11 +29,11 @@ _BOX = 78  # The height of a box.
 _TOP = 40  # Above it: the outer loop and its words.
 _STAGES = 34  # The height of the row of the stages' names.
 _SEED = 11
-_AGENTS, _MACHINES, _PEOPLE = 'agent', 'machine', 'people'
+_STEPS, _AGENTS, _MACHINES, _PEOPLE = 'steps', 'agent', 'machine', 'people'
 # Each row: its kind and its height. The agents' row has two boxes above
-# each other in some columns.
-_ROWS = ((_AGENTS, 26 + 2 * _BOX + 3 * 14), (_MACHINES, _BOX + 28), (_PEOPLE,
-                                                                     _BOX + 28))
+# each other in some columns; the row of the steps has two wide boxes.
+_ROWS = ((_STEPS, _BOX + 20), (_AGENTS, 26 + 2 * _BOX + 3 * 14),
+         (_MACHINES, _BOX + 28), (_PEOPLE, _BOX + 28))
 # Each box: its row, its column, and in the agents' row whether it is the
 # lower one.
 _BOXES = {
@@ -52,9 +55,19 @@ _BOXES = {
     'review': (_AGENTS, 5, 0),
     'sealed': (_MACHINES, 6, 0),
     'judge': (_PEOPLE, 6, 0),
-    'recheck': (_AGENTS, 7, 0),
-    'correct': (_AGENTS, 7, 1),
-    'fetch': (_PEOPLE, 7, 0),
+    'writer': (_AGENTS, 7, 0),
+    'verifier': (_AGENTS, 7, 1),
+    'built': (_MACHINES, 7, 0),
+    'merge': (_PEOPLE, 7, 0),
+    'recheck': (_AGENTS, 8, 0),
+    'correct': (_AGENTS, 8, 1),
+    'fetch': (_PEOPLE, 8, 0),
+}
+# The boxes of the steps: their kind of box, and the first and the last
+# column that each spans.
+_STEP_BOXES = {
+    'executor': (_MACHINES, 0, 3),
+    'orchestrator': (_AGENTS, 4, 8),
 }
 # The work, from box to box; then what a person does: the checks, and the
 # texts fetched for a recheck, whose way goes round the correction.
@@ -63,13 +76,14 @@ _FLOW = (('modeler', 'setup_reviewer'), ('setup_reviewer', 'setup_sealed'),
          ('survey', 'survey_reviewer'), ('survey_reviewer', 'challenge'),
          ('challenge', 'challenge_reviewer'), ('challenge_reviewer',
                                                'challenge_sealed'),
-         ('challenge_sealed', 'claim'), ('challenge_sealed', 'solver'),
-         ('claim', 'review'), ('review', 'sealed'), ('solver',
-                                                     'solution_audit'),
-         ('solution_audit', 'sealed'), ('sealed', 'recheck'), ('recheck',
-                                                               'correct'))
+         ('challenge_sealed', 'claim'), ('challenge_sealed',
+                                         'solver'), ('claim', 'review'),
+         ('review', 'sealed'), ('solver', 'solution_audit'), ('solution_audit',
+                                                              'sealed'),
+         ('sealed', 'writer'), ('writer', 'verifier'), ('verifier', 'built'),
+         ('sealed', 'recheck'), ('recheck', 'correct'))
 _CHECKS = (('freeze', 'setup_sealed'), ('challenge_review', 'challenge_sealed'),
-           ('fetch', 'recheck'), ('judge', 'sealed'))
+           ('fetch', 'recheck'), ('judge', 'sealed'), ('merge', 'built'))
 
 
 def _rows() -> dict[str, tuple[float, float]]:
@@ -112,7 +126,16 @@ def _side(name: str, side: str) -> sketch.Point:
 def _route(start: str, end: str) -> list[sketch.Point]:
     """Returns the way from one box to another: straight down or up in one
     column, otherwise out to the right, along the gap and in from the
-    left; the fetched texts go up the right edge to the recheck."""
+    left; the fetched texts go up the right edge to the recheck, and the
+    seal reaches the recheck past the write-up, between its rows."""
+    if (start, end) == ('sealed', 'recheck'):
+        # Up from the seal, right between the agents' row and the
+        # machines' one, and up the gap after the write-up.
+        out, into = _side(start, 'top'), _side(end, 'left')
+        top, height = _ROW_PLACES[_AGENTS]
+        between = top + height + 4
+        gap = into[0] - _GAP / 2
+        return [out, (out[0], between), (gap, between), (gap, into[1]), into]
     if (start, end) == ('fetch', 'recheck'):
         # Up the right edge, past the correction below the recheck.
         out, into = _side(start, 'right'), _side(end, 'right')
@@ -268,10 +291,40 @@ def _boxes(pen: sketch.Pen) -> list[markup.Html]:
     return found
 
 
+def _steps(pen: sketch.Pen) -> list[markup.Html]:
+    """Returns the two wide boxes of the steps: the executor and the one
+    that picks each step."""
+    top, height = _ROW_PLACES[_STEPS]
+    found = []
+    for name, (kind, first, last) in _STEP_BOXES.items():
+        x = _column(first)
+        width = _column(last) + _COLUMN - x
+        y = top + (height - _BOX) / 2
+        title, lines = figure_wording.ROLES_STEPS[name]
+        found += [
+            el('rect',
+               x=sketch.number(x),
+               y=sketch.number(y),
+               width=sketch.number(width),
+               height=str(_BOX),
+               rx='10',
+               class_=f'box-fill box-fill-{kind}'),
+            _path(pen.rectangle(x, y, width, _BOX, 10, jitter=0.7),
+                  f'box box-{kind}'),
+            _text(x + 11, y + 22, title, f'box-title box-title-{kind}'),
+        ]
+        found += [
+            _text(x + 11, y + 41 + i * 15, line, 'box-line')
+            for i, line in enumerate(lines)
+        ]
+    return found
+
+
 def svg() -> markup.Html:
     """Returns who does what as one picture."""
     pen = sketch.Pen(_SEED)
-    drawn = _bands(pen) + _loops(pen) + _arrows(pen) + _boxes(pen)
+    drawn = (_bands(pen) + _loops(pen) + _arrows(pen) + _boxes(pen) +
+             _steps(pen))
     return el('svg',
               el('title', figure_wording.ROLES, id='roles-title'),
               el('desc',
