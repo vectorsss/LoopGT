@@ -1,0 +1,10 @@
+# Rebuild derived paper and figure files locally.
+*.pdf
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+paper/build/
+__pycache__/
+.lint-tools/
