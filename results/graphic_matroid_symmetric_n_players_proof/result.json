@@ -1,0 +1,26 @@
+{
+  "id": "graphic_matroid_symmetric_n_players_proof",
+  "title": "Q5: a proof of the conjecture",
+  "domain": "affine_congestion",
+  "result_class": "property",
+  "claim": "Solves the challenge affine_congestion@graphic_matroid_symmetric_n_players of Q5: a proof of the conjecture.",
+  "trust_level": "L1",
+  "status": "candidate",
+  "lean_theorem": "LoopGT.AffineCongestion.GraphicMatroidSymmetricNPlayersProof.solution",
+  "certificates": [],
+  "review_verdict": null,
+  "review_significance": null,
+  "human_signoff": null,
+  "research_run": null,
+  "review_run": null,
+  "unverified_sources": [],
+  "solves": {
+    "challenge": "affine_congestion@graphic_matroid_symmetric_n_players",
+    "side": "proof",
+    "value": null
+  },
+  "declared": {
+    "agent": "OpenAI Codex",
+    "model": "GPT-6"
+  }
+}
