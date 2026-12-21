@@ -1952,6 +1952,34 @@
       ],
       "sealed_at": "2026-12-07T02:07:21+00:00"
     },
+    "affine_congestion:graphic_matroid_symmetric_n_players_proof": {
+      "derived": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "challenge": "affine_congestion@graphic_matroid_symmetric_n_players",
+        "side": "proof",
+        "theorem": "LoopGT.AffineCongestion.GraphicMatroidSymmetricNPlayersProof.solution",
+        "value": null
+      },
+      "domain": "affine_congestion",
+      "files": {
+        "domains/affine_congestion/claims/graphic_matroid_symmetric_n_players_proof.json": "56cd4009aab5a98ae1700e836f899e907d68da7d3992339f2ec212df85766b4b",
+        "lean/LoopGT/Domains/AffineCongestion/Claims/GraphicMatroidSymmetricNPlayersProof.lean": "62b81d9d3dc535b401107acca9f3e59ab891e851f1f6425f8bbb4e7735864dad"
+      },
+      "imports": {
+        "domains/affine_congestion/challenges/graphic_matroid_symmetric_n_players.json": "328628ddfff38d44de5518230535fe5419195eabced25d03cb16b4462c3ebd48",
+        "lean/LoopGT/Domains/AffineCongestion/Challenges/GraphicMatroidSymmetricNPlayers.lean": "ed7d61e24d82d8308181f2d0bae2a81947857787df2d3030b107ec0ff44031d4",
+        "lean/LoopGT/Domains/AffineCongestion/Setup.lean": "6960d4b7ee52a6c70b7f1d23ea1a3bc1fa479ee00b9ff757abb2b1e8b6262ae0"
+      },
+      "kind": "claim",
+      "relies_on": [
+        "affine_congestion@graphic_matroid_symmetric_n_players/calibration/20261207T131303Z"
+      ],
+      "sealed_at": "2026-12-21T08:29:15+00:00"
+    },
     "affine_congestion:k_uniform_symmetric_upper_1072741752_over_793515661": {
       "derived": {
         "axioms": [

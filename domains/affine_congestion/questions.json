@@ -30,7 +30,8 @@
     "number": 5,
     "title": "Symmetric graphic matroid games with $N \\ge 5$ players",
     "listed": "2026-12-02",
-    "status": "open"
+    "status": "answered",
+    "answered_by": "graphic_matroid_symmetric_n_players_proof"
   },
   "paving_matroid_symmetric": {
     "number": 6,

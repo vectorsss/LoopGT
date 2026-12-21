@@ -100,35 +100,6 @@ below as open.
     the outcome profile of a strategy profile. The Setup has only the
     simultaneous game and its pure Nash equilibria.
 
-## Symmetric graphic matroid games with $N \ge 5$ players
-
-*   **Id.** `graphic_matroid_symmetric_n_players`
-*   **Question.** For symmetric games in which the facilities are the edges
-    of a graph and the strategies of every player are its spanning trees,
-    with exactly $N$ players and affine latencies, is the pure price of
-    anarchy of the sum social cost equal to $(5N - 2)/(2N + 1)$, the value
-    for all symmetric games, for every $N \ge 5$? The same question is open
-    for symmetric matroid congestion games in general (Hao and Michini, TEAC
-    2026, Section 6).
-*   **Lower bound.** $5N/(2N + 3)$ for every $N$, from the instances of
-    W. Fokkema, R. Hoeksma and M. Uetz, *Price of anarchy for graphic matroid
-    congestion games*, SAGT 2024, LNCS 15156, pp. 371-388,
-    https://doi.org/10.1007/978-3-031-71033-9_21, proof of Theorem 6 (cost
-    ratio $10N^{2}/(4N^{2} + 6N)$; the paper lists $1.923$, $2$, $2.058$ and
-    $2.105$ for $N = 5, 6, 7, 8$). The value $(5N - 2)/(2N + 1)$ is reached
-    in the limit for $N = 2$ (Theorem 3), $N = 3$ and $N = 4$ (Theorem 5),
-    and $5/2$ as $N \to \infty$ (Theorem 6), with linear costs, which the
-    Setup contains ($b_{e} = 0$). Their Theorem 4 states that no finite graph
-    attains $(5N - 2)/(2N + 1)$ exactly. Their Section 5 names the
-    constructions for each finite $N \ge 5$ as the remaining problem. Read in
-    full.
-*   **Upper bound.** $(5N - 2)/(2N + 1)$: [CK05], Theorem 3, which holds for
-    all symmetric games (calibration target `symmetricSumUpperBound`).
-*   **Our claims.** none
-*   **Beyond the Setup.** A graph on the facilities and the set of its
-    spanning trees (a multigraph if parallel edges are needed, as in the
-    constructions of Fokkema, Hoeksma and Uetz).
-
 ## Symmetric paving matroid games
 
 *   **Id.** `paving_matroid_symmetric`
