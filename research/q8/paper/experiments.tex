@@ -1,0 +1,191 @@
+\section{Computational experiments}\label{sec:experiments}
+
+\subsection{Recovering the common-stock thresholds}
+
+Set \(\rho=\delta=\gamma=1\), \(\pi=2\), and the initial stock to zero.
+Thus the Nash threshold is \(a=1\). For each \(n=2,\ldots,6\) we take every
+unordered multiset of \(n\) caps from \(\{1/2,1,3/2,2,3,4,5,6,7\}\).
+Relabeling players preserves the outcomes being counted. Each of the 4,995
+cap multisets contributes once. The grid includes caps equal to the Nash,
+intersection, and grand-coalition thresholds. At each coalition we evaluate
+abatement and damage directly at the constrained emissions, storing \(8v(A)\)
+as an integer. We compute Shapley charges by summing marginal costs with
+predecessor weights \(k!(n-k-1)!/n!\).
+
+Of 4,452,603 unordered incomparable pairs, exactly 49,462 have zero
+difference. Equation~\eqref{eq:original} identifies every one of them. Of
+232,806 proper-coalition ceilings, exactly 714 are tight at the Shapley
+allocation. All 714 arise in the 25 profiles with no active source.
+Replacing constrained emissions by the interior formula would give an
+incorrect grand cost in 4,876 profiles. These are counts over the specified
+grid, with each cap multiset given equal weight.
+
+\subsection{Exhausting directed exposure patterns}
+
+The second experiment holds magnitudes fixed to isolate the role of
+network structure. Set \(n=4\), \(\rho=\gamma_j=w_{jj}=1\) and initial
+stocks to zero. Give each of the 12 directed off-diagonal weights an
+independent choice of 0 or \(1/2\). Independently give each player a cap
+of \(1/2\) or \(3/2\), producing Nash emissions of 0 or \(1/2\).
+The 4,096 directed support patterns and 16 labeled cap profiles give
+65,536 games. Every resulting effective matrix is attainable in the stock
+model; for example use one receptor per emitter, unit diagonal loadings,
+zero other loadings, and \(d_{ij}=(\rho+\delta_j)w_{ij}\).
+
+For each game we compute all 16 costs from the emissions in
+\eqref{eq:controls} and the original abatement and damage charges, without
+using the savings decomposition. We average the 24 marginal vectors for
+the Shapley cost and calculate the affine rank of those vectors using
+integer arithmetic. We compare these outcomes with all 55 unordered
+incomparable pairs, all 14 proper coalition ceilings, and both cut bounds.
+The construction includes symmetric and one-way exposure, inactive
+sources that receive damage, and active sources with no external receivers.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Four-player games by number of sources with positive Nash emissions.
+The last two columns count games in which all 14 ceilings are strict at the
+Shapley allocation and all 55 incomparable pairs have a strict cost inequality,
+respectively. Physical connectivity uses every positive exposure arc and ignores its direction.}
+\label{tab:network}
+\begin{tabular}{rrrrr}
+\toprule
+Active sources & Games & Physically connected & All ceilings strict & All pairs strict\\
+\midrule
+0 & 4,096 & 3,834 & 0 & 0\\
+1 & 16,384 & 15,336 & 2,048 & 0\\
+2 & 24,576 & 23,004 & 12,288 & 0\\
+3 & 16,384 & 15,336 & 12,992 & 864\\
+4 & 4,096 & 3,834 & 3,834 & 729\\
+\midrule
+Total & 65,536 & 61,344 & 31,162 & 1,593\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Physical connectivity occurs in 61,344 games. After the outgoing arcs of
+inactive sources are removed, 31,162 connected graphs remain, exactly the
+games with strict Shapley savings for every proper coalition
+(Table~\ref{tab:network}). With one active source, full connectivity requires
+all three of its outgoing arcs, a condition met in one eighth of that
+stratum. Only 1,593 games have a complete active graph. The observed counts
+at affine ranks 0, 1, 2, and 3 are 6,561, 9,234, 18,579, and 31,162. The
+rank equals \(4-c\) in every game.
+
+Across the 3,604,480 incomparable pairs, 1,395,984 give equality.
+Of the strict pairs, 1,915,120 have only an exclusive-source witness in
+Theorem~\ref{thm:pair}, 133,920 have only a shared-source witness, and
+159,456 have both. Omitting shared sources would therefore miss genuine
+cooperation gains even in this binary network design. Across 917,504
+proper-coalition ceilings, the bilateral bound~\eqref{eq:cut-bound} is
+attained at zero 184,416 times and at a positive value 150,912 times.
+The remaining 582,176 margins exceed the bound, by at most \(1/2\) on this grid.
+
+\paragraph{Two networks with the same grand cost.}
+In the physical chain \(1\to2\to3\to4\), let player 1 be the sole active
+source (Figure~\ref{fig:chain}). Only the arc \(1\to2\) survives, and \(\{1,2\}\) pays exactly \(5/4\),
+its stand-alone cost. Players 3 and 4 are isolated, so the core has dimension
+one. Adding \(1\to3\) and \(1\to4\) leaves the grand cost at \(3/2\) and
+raises the dimension to three. The four Shapley charges change from
+\((15/16,5/16,1/8,1/8)\) to \((23/32,25/96,25/96,25/96)\).
+Every proper coalition now saves at least \(11/96\). The grand cost by
+itself gives no indication of this change in participation incentives.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.95\linewidth]{../experiments/network/chain-figure.pdf}
+\caption{Two physical networks with one active emitter. Solid arrows leave
+source 1, which can reduce its emissions. Dashed arrows leave sources
+that already emit zero. The added links connect players 3 and 4 to the
+cooperative savings generated by source 1.}
+\label{fig:chain}
+\end{figure}
+
+\subsection{Opening a transport link between two regions}
+
+To separate connectivity from the size of a gain, divide four players into
+\(A=\{1,2\}\) and \(B=\{3,4\}\). Set \(\rho=1\), \(\delta=(1,2)\),
+\(\gamma=(1,2,3/2,3)\), and \(\bar e=(1,11/12,1/2,1)\). The loading and
+damage matrices are
+\[
+ (b_{rj})=
+ \begin{pmatrix}1&1/2&0&0\\0&\epsilon/2&1/2&3/4\end{pmatrix},
+ \qquad
+ (d_{ir})=
+ \begin{pmatrix}3&0\\2&0\\0&4\\0&3\end{pmatrix},
+ \qquad 0\le\epsilon\le1 .
+\]
+Source 2 can transport emissions to the second stock. Its own marginal
+damage and the Nash profile \(q=(0,2/3,1/18,3/4)\) stay fixed throughout.
+Denote the Shapley margin of \(S\) by \(m(S)=v(S)-\phi(S)\).
+At \(\epsilon=0\), both block margins vanish. Every positive \(\epsilon\)
+joins the blocks and makes both margins strict. Source 2 reaches zero
+grand-coalition emissions at \(\epsilon=1/2\) (Figure~\ref{fig:bridge}).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{../experiments/spatial/bridge-figure.pdf}
+\caption{Opening the transport link from source 2. Curves give the analytic
+values. Symbols on the margin curves give rational Shapley calculations at
+\(\epsilon=k/8\), \(k=0,\ldots,8\). The shaded region starts where the
+grand coalition shuts down source 2.}
+\label{fig:bridge}
+\end{figure}
+
+The rates near zero have a simple interpretation. In a coalition containing
+source 2, the extra marginal prices from receivers 1, 3, and 4 are
+\(3/4,2\epsilon/3,\epsilon/2\). For \(\epsilon\le1/2\) their sum never
+exceeds \(r_2=4/3\). The savings from this source are then one quarter of
+the squared sum of the prices of its member receivers. Expanding the square
+gives terms supported on pairs and triples. In a term supported on a given
+set, each required member has the same probability of entering last, hence
+receives an equal share. All other sources operate within one block alone.
+This gives, throughout the interval \(0\le\epsilon\le1/2\),
+\begin{equation}
+ m(A)=\tfrac{7}{24}\epsilon+\tfrac{41}{288}\epsilon^2,\qquad
+ m(B)=\tfrac{7}{48}\epsilon+\tfrac{19}{96}\epsilon^2. \label{eq:bridge}
+\end{equation}
+The bilateral lower bound across this cut is \(25\epsilon^2/288\).
+Additional damage at a receiver across the cut interacts with the price
+already internalized at receiver 1. This interaction accounts for the
+linear term and explains why the bound can be conservative near zero.
+At \(\epsilon=1/2\) the margins reach \(209/1152\) and \(47/384\). At
+\(\epsilon=1\) they reach \(169/432\) and \(521/1728\), respectively.
+Beyond the shutdown point the quadratic formula overstates the savings
+at source 2 by \(L_N=(7\epsilon/6-7/12)_+^2/4\) for the grand coalition
+and \(L_T=(2\epsilon/3-7/12)_+^2/4\) for \(T=\{1,2,3\}\).
+It remains exact for all other coalitions. The corresponding losses in the two
+Shapley margins are \(L_N/2+L_T/6\) for \(A\) and \(L_N/2-L_T/6\) for
+\(B\). The triple term has weight \(L_T\), and the remaining
+grand-coalition term has weight \(L_N-L_T\). Subtracting these losses
+from~\eqref{eq:bridge} gives the full curves. All 18 block margins agree
+exactly with separate permutation calculations.
+
+\subsection{Optimizing the original stock paths}
+
+The last experiment tests the reduction in Proposition~\ref{prop:value}
+against an optimizer that propagates the stocks in \eqref{eq:stock}. At each
+of the nine bridge settings, we solve all 15 nonempty coalition problems
+for two initial-stock and horizon combinations,
+\((s_1,s_2,T)=(0,0,5/4)\) and \((3/2,1/4,5/2)\). Each member chooses
+eight independently bounded, piecewise-constant emissions, starting from
+interval-varying interior values. Outsiders retain their Nash controls.
+We integrate each stock and its discounted damage exactly over each interval.
+Writing \(D_r=\sum_{i\in S} d_{ir}\), we add
+\(e^{-\rho T}\sum_r D_r S_r(T)/(\rho+\delta_r)\) to the objective.
+This term charges the residual damage from stocks present at \(T\).
+The stationary continuation's remaining flow cost is independent of the
+pre-\(T\) path and is omitted from both sides of the objective comparison.
+
+L-BFGS-B minimizes this forward objective with a backward adjoint. We
+check the adjoint by complex-step differentiation at the initial path and
+compare the computed emissions and attained cost with the analytic solution
+after optimization. All 270 runs converged within the specified absolute
+tolerances of \(10^{-6}\) for emissions, \(10^{-11}\) for discounted
+cost, and \(10^{-12}\) for the gradient check. The respective maximum errors,
+rounded to three significant figures, were \(2.05\times10^{-7}\),
+\(1.33\times10^{-14}\), and \(1.80\times10^{-16}\).
+In 162 runs the optimal coalition had both
+a zero and a positive member emission. The stationary optimum belongs
+to the path class at any grid resolution, so discrepancies here measure
+numerical optimization and evaluation error.

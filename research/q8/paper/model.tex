@@ -1,0 +1,159 @@
+\section{From pollution stocks to coalition costs}\label{sec:model}
+
+There are \(n\ge1\) players \(N=\{1,\dots,n\}\) and \(m\ge1\) pollution stocks.
+Time is measured from the start of a subgame. Stock \(r\) starts at \(s_r\ge0\),
+decays at rate \(\delta_r>0\), and receives emissions from source \(j\) with loading \(b_{rj}\ge0\).
+Player \(i\) incurs marginal damage \(d_{ir}\ge0\) at this stock. With discount
+rate \(\rho>0\), the dynamics and player \(i\)'s lifetime cost are
+\begin{align}
+ \dot S_r(t)&=\sum_{j\in N} b_{rj}e_j(t)-\delta_r S_r(t),\quad S_r(0)=s_r, \label{eq:stock}\\
+ J_i(e;s)&=\int_0^\infty e^{-\rho t}
+ \left[C_i(e_i(t))+\sum_{r=1}^m d_{ir}S_r(t)\right]dt,\qquad
+ C_i(x)=\tfrac{\gamma_i}{2}(\bar e_i-x)^2. \label{eq:cost}
+\end{align}
+Controls are measurable, \(0\le e_i(t)\le\bar e_i<\infty\), and \(\gamma_i>0\).
+The cap \(\bar e_i\) is the emission level at which private abatement costs vanish.
+Let \(q\) be the constant feedback Nash profile. For a coalition \(A\subseteq N\),
+outsiders continue to use \(q\); the coalition minimizes \(\sum_{i\in A}J_i\)
+over its members' controls. Its minimized cost is \(v(A)\), with \(v(\varnothing)=0\).
+This specifies the outsiders' behavior for every deviation.
+
+One unit emitted by \(j\) creates discounted marginal damage \(w_{ij}\) for
+player \(i\). For any coalition \(A\), write
+\begin{equation}
+ w_{ij}=\sum_{r=1}^{m}\frac{d_{ir}b_{rj}}{\rho+\delta_r},\qquad
+ P_{A,j}=\sum_{i\in A}w_{ij}. \label{eq:pressure}
+\end{equation}
+Columns are emitters and rows are damage bearers. We call a player exposed to
+another player's emissions a receiver. A receiver can incur damage at several
+physical receptors. Thus \(P_{A,j}\) is the price
+per unit of emissions from \(j\) internalized by \(A\). Self-exposure and
+cross-border exposure can independently be zero.
+
+\begin{proposition}[Stationary emissions and coalition savings]\label{prop:value}
+Write \(x_+=\max\{x,0\}\). The unique constant Nash profile and the optimal
+emissions of a member \(j\in A\) are
+\begin{equation}
+ q_j=(\bar e_j-w_{jj}/\gamma_j)_+,\qquad
+ x^A_j=(\bar e_j-P_{A,j}/\gamma_j)_+ . \label{eq:controls}
+\end{equation}
+Let \(B_i=J_i(q;s)\), \(r_j=\gamma_j q_j\), and define
+\[
+ H(z,r)=\int_0^z\min\{u,r\}\,du
+       =\tfrac12\bigl[z^2-(z-r)_+^2\bigr]\qquad(z,r\ge0).
+\]
+For all \(A\subseteq N\), the coalition cost is
+\begin{equation}
+ v(A)=\sum_{i\in A}B_i-
+ \sum_{j\in A}\frac{H(P_{A,j}-w_{jj},r_j)}{\rho\gamma_j} . \label{eq:value}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+The bounded controls and positive decay rates bound the stocks. Multiplying
+\eqref{eq:stock} by \(e^{-\rho t}\) and integrating by parts gives
+\[
+ (\rho+\delta_r)\int_0^\infty e^{-\rho t}S_r(t)\,dt
+ =s_r+\int_0^\infty e^{-\rho t}\sum_j b_{rj}e_j(t)\,dt .
+\]
+After this substitution in \eqref{eq:cost}, the choice of \(e_j(t)\) for
+\(j\in A\) minimizes \(C_j(x)+P_{A,j}x\) pointwise on \([0,\bar e_j]\).
+The quadratic has the unique minimizer in \eqref{eq:controls}. A singleton
+gives \(q_j\) for every initial stock, hence the profile is a constant
+feedback Nash equilibrium against any admissible unilateral deviation.
+Any constant Nash profile must have these same coordinates. The optimum
+for each member is unique up to null sets in time.
+
+At the benchmark,
+\(
+ B_i=\sum_r d_{ir}s_r/(\rho+\delta_r)
+ +[C_i(q_i)+\sum_j w_{ij}q_j]/\rho.
+\)
+If \(q_j=0\), the coalition cannot lower \(j\)'s emissions further and its
+saving from controlling \(j\) is zero. Otherwise write the extra abatement
+as \(u/\gamma_j=q_j-x\). Since \(P_{A,j}\ge w_{jj}\), an optimum has
+\(0\le u\le r_j\). Relative to \(q_j\), its saving is
+\((zu-u^2/2)/(\rho\gamma_j)\), with \(z=P_{A,j}-w_{jj}\).
+The optimum \(u=\min\{z,r_j\}\) gives \(H(z,r_j)/(\rho\gamma_j)\).
+Adding the savings over member sources gives \eqref{eq:value}.
+\end{proof}
+
+Initial pollution changes the cost \(B_i\) charged to each player. Its effect is
+additive over members, so it cancels in every comparison of cooperation gains
+below. The same reasoning applies at every starting date by time homogeneity.
+
+\section{When joining coalitions produces a strict gain}\label{sec:strict}
+
+For a pair of coalitions define the cost difference
+\[
+ D(K,M)=v(K)+v(M)-v(K\cup M)-v(K\cap M).
+\]
+Submodularity of costs means \(D(K,M)\ge0\) for all pairs. Nested pairs
+give zero by definition. For incomparable pairs, sources shared by both
+coalitions face a different test from those belonging to just one.
+
+\begin{theorem}[Exact strictness test]\label{thm:pair}
+The cost game is submodular. Put \(L=K\setminus M\), \(R=M\setminus K\),
+and \(I=K\cap M\). Then \(D(K,M)>0\) if and only if at least one of the
+following conditions holds.
+\begin{enumerate}[label=\textup{(\roman*)},topsep=3pt,itemsep=1pt]
+\item Some \(j\in L\) has \(q_j>0\) and \(P_{R,j}>0\), or some \(j\in R\)
+has \(q_j>0\) and \(P_{L,j}>0\).
+\item Some \(j\in I\) has \(P_{L,j}>0\), \(P_{R,j}>0\), and
+\(\gamma_j\bar e_j>P_{I,j}\).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+The terms \(B_i\) cancel. Suppress the positive factor \(1/(\rho\gamma_j)\)
+for source \(j\), and write \(H_j(z)=H(z,r_j)\).
+For \(j\in L\) the contribution from \eqref{eq:value} is
+\[
+ H_j(z+P_{R,j})-H_j(z)=\int_z^{z+P_{R,j}}\min\{u,r_j\}\,du,
+ \qquad z=P_{K,j}-w_{jj}\ge0 .
+\]
+It is positive exactly when \(r_j>0\) and \(P_{R,j}>0\).
+Interchanging \(K\) and \(M\) covers \(j\in R\).
+For \(j\in I\), set \(z=P_{I,j}-w_{jj}\), \(a=P_{L,j}\), \(b=P_{R,j}\).
+Its contribution is
+\begin{align}
+ H_j(z+a+b)-H_j(z+a)-H_j(z+b)+H_j(z)
+ =\int_0^a\!\int_0^b {\bf1}_{\{z+x+y<r_j\}}\,dy\,dx . \label{eq:rectangle}
+\end{align}
+Indeed, \(H_j'(u)=\min\{u,r_j\}\) is absolutely continuous and has
+derivative \({\bf1}_{\{u<r_j\}}\) almost everywhere. The integral has
+positive area precisely when \(a,b>0\) and \(r_j>z\).
+Since \(z\ge0\), the last inequality is equivalent to
+\(\gamma_j\bar e_j>P_{I,j}\). Every term is nonnegative, so one
+strict contribution is both necessary and sufficient.
+\end{proof}
+
+In condition (i), an emitter belongs to just one of the coalitions, and a
+member of the other coalition bears some of its damage. In condition (ii),
+both sides benefit from controlling the same source. This second gain
+requires the source still to emit when the common members act together.
+With positive exposure on both sides, the contribution vanishes throughout
+the range in which the intersection has already shut the source down.
+
+\paragraph{The shared-stock question.}
+In LoopGT Q8, \(m=1\), \(b_{1j}=1\), \(d_{i1}=\pi>0\), and
+\(\gamma_i=\gamma\). Let \(a=\pi/[\gamma(\rho+\delta)]\).
+For incomparable \(K,M\), Theorem~\ref{thm:pair} reduces to
+\begin{equation}
+ D(K,M)=0 \iff
+ \begin{cases}
+ \bar e_j\le a &\text{for every }j\in K\mathbin{\triangle} M,\\
+ \bar e_j\le |I|a &\text{for every }j\in I.
+ \end{cases}\label{eq:original}
+\end{equation}
+Nonnegativity therefore persists when some cap lies strictly below the
+grand-coalition threshold \(na\), as Q8 asks. Such games exist, for example
+with a zero cap. An alternative derivation of the weak inequality uses
+Topkis's waste-treatment game \cite[Theorem 5.4.1 and \S5.5.5]{topkis}.
+Give each player waste endowment \(q_i\), extra treatment \(y_i=q_i-e_i\)
+at private cost \(C_i(q_i-y_i)-C_i(q_i)\), and cleanup cost
+\(\pi\sum_j(q_j-y_j)/(\rho+\delta)\) per member. Outsiders choose \(y_j=0\).
+Equation~\eqref{eq:controls} places every optimum in \(0\le y_i\le q_i\).
+The cleanup cost is linear, and hence increasing and concave. Topkis's
+supermodular surplus therefore gives a submodular cost after a change of sign,
+positive rescaling, and addition of member-specific constants.

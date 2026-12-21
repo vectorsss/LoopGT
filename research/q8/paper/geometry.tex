@@ -1,0 +1,70 @@
+\section{Tight coalitions and the dimension of the core}\label{sec:geometry}
+
+A coalition's cost ceiling is the cost it can achieve with outsiders at their Nash emissions. For an allocation~$x\in\mathbb R^N$, write~$x(S)=\sum_{i\in S}x_i$. The cost core consists of the allocations with~$x(N)=v(N)$ and~$x(S)\le v(S)$ for every~$S\subseteq N$. The Shapley allocation~$\phi$ averages the marginal costs over all orders of entry. Its slack~$v(S)-\phi(S)$ measures the cost that coalition~$S$ saves by accepting its share.
+
+For any submodular cost game with~$v(\varnothing)=0$, every order yields a core allocation. Indeed, if~$P_i$ is the set preceding~$i$, submodularity gives, for~$i\in S$,
+\begin{equation*}
+ v(P_i\cup\{i\})-v(P_i)
+ \le v((P_i\cap S)\cup\{i\})-v(P_i\cap S)\,.
+\end{equation*}
+Summing the right-hand side over~$S$ in its order of entry gives~$v(S)$. For~$S=N$, the two sides coincide, so the marginal costs also satisfy efficiency. Their average~$\phi$ therefore belongs to the core~\cite[Theorem~7]{shapley}. When all players outside~$S$ precede all its members, the total marginal cost assigned to~$S$ is~$v(N)-v(N\setminus S)$. This event has probability~$\binom{n}{|S|}^{-1}$ under a uniform order, and all other orders have nonnegative slack. Hence
+\begin{equation}
+ v(S)-\phi(S)\ \ge\
+ \frac{v(S)+v(N\setminus S)-v(N)}{\binom{n}{|S|}}\,.
+ \label{eq:order-bound}
+\end{equation}
+
+Form an undirected graph~$G$ on~$N$ by joining distinct players~$i,j$ when~$q_j>0$ and~$w_{ij}>0$, or when~$q_i>0$ and~$w_{ji}>0$. Each edge thus records a source that can reduce its Nash emissions and a receiver that benefits from the reduction. A player with zero Nash emissions can still be such a receiver. Let~$\mathcal C$ be the connected components of~$G$, including isolated vertices, and let~$c=|\mathcal C|$.
+
+\begin{theorem}\label{thm:geometry}
+At the Shapley allocation, $v(S)=\phi(S)$ holds exactly for unions of components of~$G$. The cost core is the Cartesian product of the cores of the restrictions of~$v$ to the components. Its affine hull is given by~$x(C)=v(C)$ for all~$C\in\mathcal C$, and its dimension is~$n-c$.
+\end{theorem}
+
+\begin{proof}
+For complementary coalitions~$S,N\setminus S$, Theorem~\ref{thm:pair} has no common members. Its strictness condition reduces to the existence of an active source on one side with positive exposure on the other, precisely an edge crossing the cut. Whenever~$S$ splits a component, the numerator in~\eqref{eq:order-bound} is therefore positive.
+
+In~\eqref{eq:value} the saving at any source with~$q_j=0$ vanishes. For a source with~$q_j>0$, every other player with~$w_{ij}>0$ lies in its own component. Thus its saving depends only on the members present in that component. Together with the additive Nash costs~$B_i$, this gives
+\begin{equation}
+ v(S)=\sum_{C\in\mathcal C}v(S\cap C)\,. \label{eq:component-sum}
+\end{equation}
+For a core allocation~$x$, the component ceilings~$x(C)\le v(C)$ sum to equality by efficiency and~\eqref{eq:component-sum}. Each component ceiling is therefore tight, as is every union of components. The restriction of~$x$ to each~$C$ satisfies the core inequalities there. Conversely, any collection of component core allocations satisfies every coalition ceiling by~\eqref{eq:component-sum}, proving the product formula.
+
+Inside the affine space defined by the component equalities, all union-of-components equalities already hold. The remaining finitely many ceilings are strict at~$\phi$, so a relative neighborhood of~$\phi$ in that space lies in the core. The~$c$ component indicators have disjoint, nonempty supports and are linearly independent. This gives the stated affine hull and dimension.
+\end{proof}
+
+Shapley's product and dimension formulas for convex games~\cite[Theorem~6(b)]{shapley} and the corresponding result for a submodular base polyhedron~\cite[Corollary~3.10]{fujishige} use its inseparable components. Here those components can be read from emissions and exposures. Every nonempty proper coalition saves strictly at~$\phi$ exactly when~$G$ is connected. Strict submodularity for \emph{every} incomparable pair holds exactly when~$G$ is complete. Indeed, two singletons corresponding to a missing edge give equality in Theorem~\ref{thm:pair}. Conversely, for incomparable~$K,M$ in a complete graph, any~$i\in K\setminus M$ and~$j\in M\setminus K$ are joined, so one exclusive source makes the inequality strict. For~$n=1$ the core is a point and both strictness statements are vacuous.
+
+The size of the Shapley slack can also be bounded using only the two-player savings on the cut. For distinct~$i,j$, write
+\begin{equation*}
+ h_{ij}=\frac{H(w_{ij},r_j)}{\rho\gamma_j}\,,\qquad \beta_{ij}=h_{ij}+h_{ji}\,.
+\end{equation*}
+Here~$h_{ij}$ is the saving generated at source~$j$ when it cooperates with receiver~$i$ alone, and~$\beta_{ij}=B_i+B_j-v(\{i,j\})$.
+
+\begin{proposition}\label{prop:cut-bound}
+For every~$S\subseteq N$,
+\begin{equation}
+ v(S)-\phi(S)\ \ge\ \frac12\sum_{i\in S,\,j\notin S} \beta_{ij}\,. \label{eq:cut-bound}
+\end{equation}
+Equality holds for all~$S$ if each source with positive Nash emissions reaches at most one other receiver. The factor~$1/2$ is sharp.
+\end{proposition}
+
+\begin{proof}
+Let~$g(S)=\sum_{i\in S} B_i-v(S)$ be the savings game. Remove from~$g$ the pair savings~$\beta_{ij}$ for every unordered pair contained in~$S$. By~\eqref{eq:value}, the remainder is a sum over sources~$j$. Its summand vanishes when~$j\notin S$. When~$j\in S$, the summand multiplied by~$\rho\gamma_j$ is
+\begin{equation*}
+ H\left(\sum_{i\in S\setminus\{j\}}w_{ij},r_j\right)
+     -\sum_{i\in S\setminus\{j\}}H(w_{ij},r_j)\,.
+\end{equation*}
+Each summand is supermodular. To check its mixed difference for two receivers distinct from~$j$, observe that it is zero if~$j$ is absent. If~$j$ is present, the single-receiver terms cancel, and convexity of~$H(\cdot,r_j)$ gives a nonnegative mixed difference. For a pair consisting of the source~$j$ and a receiver~$i$, let~$t$ be the total exposure weight from~$j$ of the other receivers present. The scaled mixed difference is~$H(t+w_{ij},r_j)-H(t,r_j)-H(w_{ij},r_j)\ge0$, again by convexity and~$H(0,r_j)=0$.
+
+The remainder thus has a Shapley allocation in its savings core, by applying the order argument above to its negative. Its Shapley payoff to~$S$ covers its worth. Each removed pair pays half of~$\beta_{ij}$ to each endpoint since either endpoint is equally likely to enter last. Its contribution to the Shapley payoff in excess of the coalition's worth is~$\beta_{ij}/2$ for a crossing pair and zero otherwise. By linearity of the Shapley value, this proves~\eqref{eq:cut-bound}. Under the stated restriction on receivers, each source summand in the remainder vanishes identically. A network of two players with a positive pair saving then attains equality on a singleton with a positive right-hand side.
+\end{proof}
+
+The two bounds use different information. With one positive pair saving
+\(\beta\) and a third, isolated player, a singleton endpoint of the pair
+has bounds \(\beta/3\) in~\eqref{eq:order-bound} and \(\beta/2\)
+in~\eqref{eq:cut-bound}. The ordering can reverse when an emitter reaches
+two receivers. Let only source 1 be active, set
+\(\rho=\gamma_1=1,\ r_1=1/2,\ w_{21}=1/2,\ w_{31}=1/10\), and
+take \(S=\{1,2\}\). Its complementary gap is
+\(H(3/5,1/2)-H(1/2,1/2)=1/20\). The order bound is \(1/60\) and the
+bilateral bound is \(H(1/10,1/2)/2=1/400\).

@@ -1,0 +1,134 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,amsthm,booktabs,graphicx,enumitem}
+\usepackage[a4paper,textwidth=6.5in,top=.91in,bottom=.95in]{geometry}
+\usepackage{xcolor}
+\definecolor{inkblue}{HTML}{24556D}
+\usepackage[colorlinks=true,allcolors=inkblue,pdftitle={Binding Emission Constraints and the Core of Pollution Networks},pdfauthor={}]{hyperref}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\setlength{\emergencystretch}{1em}
+\setlength{\parindent}{1.25em}
+\setlength{\textfloatsep}{13pt plus 2pt minus 2pt}
+\setlength{\intextsep}{12pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{6pt}
+\setlength{\belowcaptionskip}{4pt}
+\renewcommand{\topfraction}{.9}
+\renewcommand{\textfraction}{.08}
+\clubpenalty=4000 \widowpenalty=4000
+\begin{document}
+\begin{center}
+{\LARGE\bfseries Binding Emission Constraints and the\\[2pt] Core of Pollution Networks\par}
+\vspace{.6em}
+{\small Working paper \enspace$\cdot$\enspace 5 December 2026}
+\end{center}
+\begin{abstract}\noindent
+When a polluter already emits zero, a neighboring region cannot induce
+further abatement at that source. Which coalitions still gain from cooperation?
+We solve a discounted pollution game with nonnegative emissions, quadratic
+abatement costs, and linear damages at multiple receptors. Coalitional costs
+are submodular, including when an unconstrained optimum would require
+negative emissions. We give necessary and sufficient conditions for equality.
+Join an emitter with positive Nash emissions to every other player it harms.
+A coalition pays exactly its stand-alone cost at the Shapley allocation if
+and only if it is a union of components of this undirected graph. Every
+proper nonempty coalition consequently saves strictly when the graph is
+connected, whereas strict submodularity on all incomparable pairs requires
+a complete graph. Half the sum of bilateral savings across a cut gives a
+sharp lower bound on that coalition's saving. Exact enumeration of 65,536
+four-player games and 270 direct stock-path optimizations check the
+classification, the bound, and the emission thresholds.
+\end{abstract}
+\begin{center}\small
+\textit{Keywords}\quad Pollution control, cooperative games, Shapley value, coalition stability
+\end{center}
+
+\section{Introduction}
+
+Two regions that share a pollutant can both save by coordinating abatement.
+If one region already emits zero, its role changes. It can still gain from a
+neighbor's abatement, but it has no further emissions of its own to offer.
+With localized pollution, even a physically connected network of regions may
+therefore split into groups with no gains from cooperating across their borders.
+This distinction matters for cost sharing. A coalition that pays exactly its
+stand-alone cost has no margin for accepting a higher assessment.
+
+Petrosjan and Zaccour \cite{pz} study a shared pollution stock and allocate
+costs at the Shapley value. Their Proposition~2 gives a convex cooperative
+cost game. The appendix uses their cost formula~(12), whose associated
+emissions in~(13) can be negative for a sufficiently large coalition.
+LoopGT question Q8 asks whether the inequality
+continues to hold when the lower bound binds \cite{loopgt}. The answer is
+yes. It also follows from Topkis's bounded waste-treatment model
+\cite{topkis}. We identify exactly which inequalities become equalities at
+the boundary. This enables a second question. When pollution travels
+between different sources and receptors, which coalitions strictly prefer
+the Shapley agreement to acting on their own?
+
+Source--receptor matrices have a long history in environmental cooperation.
+Kaitala, M\"aler, and Tulkens \cite{kmt} use a sulfur transport matrix in
+their acid-rain game. In a river-abatement model, Gudmundsson and Hougaard
+\cite[Theorem~2]{gh} apply Topkis's result to establish convexity. For
+convex games, Shapley's result places the average of marginal allocations
+in the core \cite{shapley}. The dimension of a submodular base polyhedron
+is also known from its inseparable components \cite{fujishige}. These
+results ground our analysis. The model-specific step is to identify the
+components from observable model inputs, namely the direction of exposure
+and the emissions available for further reduction. The same inputs give
+an explicit bound on how much a coalition saves.
+
+Three experiments probe different steps of the argument. A shared-stock
+grid checks the original question at and across its emission thresholds.
+An exhaustive four-player network design compares the graph predictions
+with independently computed coalition costs, marginal allocations, and
+their affine rank. Finally, a two-stock family varies one transport link
+continuously. It shows how fast savings emerge when an agreement first
+connects two regions, and checks the analytic controls against numerical
+optimization of the original stock paths.
+
+\input{model}
+\input{geometry}
+\input{experiments}
+
+\section{Discussion}
+
+The physical transport map alone cannot determine who gains from a
+cooperative allocation. A region whose emissions have reached zero can
+still have a strict incentive to participate as a damage bearer. A physical
+link originating at that region cannot transmit further abatement. A
+coalition's binding participation constraint can be identified by screening
+the outgoing links at each source's Nash emissions and then finding the
+connected components. Testing all incomparable coalition pairs imposes a
+stronger requirement. Every pair of distinct players must be linked.
+
+Connectivity is qualitative. A small positive transport coefficient can make
+every proper-coalition margin strictly positive while leaving a particular
+coalition arbitrarily close to indifference. Bilateral cooperation across a
+cut provides a computable floor. The multi-stock experiment shows why
+coalition-level gains can grow more quickly than that floor when abatement
+also benefits a receptor on the emitter's side of the cut.
+
+These conclusions use linear stock damages, nonnegative transport,
+quadratic abatement costs, and outsiders who maintain their constant Nash
+emissions. Linear damages make initial stocks enter through additive costs.
+With nonlinear damages, a source's marginal effect can depend on the state
+and on the emission path of other sources. Establishing whether the
+component test survives that change requires a new argument. The experiments
+use designed economies and quantify mathematical and numerical behavior;
+estimating participation margins for a specific region would require its
+transport, damage, and abatement data.
+
+\paragraph{Reproducibility and formal verification.}
+The accompanying research package supplies the English manuscript, exact enumeration
+programs, stock-path optimizer, figure source, and machine-readable results.
+A Lean~4 proof discharges the original Q8 statement against the published
+LoopGT definitions at revision \texttt{897a7b417783}. The upstream audit
+returned \texttt{checked} with the standard axioms \texttt{propext},
+\texttt{Classical.choice}, and \texttt{Quot.sound}. The spatial and strictness
+results above are proved in the manuscript and checked computationally.
+The working paper, proofs, and replication code were prepared with AI
+assistance.
+
+\input{references}
+\end{document}
